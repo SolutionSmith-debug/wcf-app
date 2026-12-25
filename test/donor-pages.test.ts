@@ -10,7 +10,7 @@ import { TOOLS } from "../worker/agent-tools";
 import { giveLink, formsReady, shapeReport } from "../worker/donor-data";
 import { cleanListing, cleanReport, shapeFunds, shapeSponsors } from "../worker/donor-pages";
 import {
-  dogLine, isLink, listingProblems, openUntil, percentOf, readMoney, reportProblems, restOf, sponsorTotals, standing, totalOf,
+  asDonorsSee, dogLine, isLink, listingProblems, openUntil, percentOf, readMoney, reportProblems, restOf, sponsorTotals, standing, totalOf,
   type ListingInput, type ReportInput, type StaffFunds, type StaffListing, type StaffReport, type StaffSponsors,
 } from "../src/lib/donor-pages";
 import { roleInfo } from "../src/lib/staff-access";
@@ -103,6 +103,17 @@ describe("a listing", () => {
     expect(openUntil({ ...l, raised: 100 }, false)).toBeNull();
     expect(openUntil({ ...l, goal: null, raised: 500 }, false)).toBe("2027-03-01");
     expect(openUntil({ ...l, ends: null }, false)).toBeNull();
+  });
+
+  it("shows staff a stopped listing the way donors get it: the closed card, with no word on where the dog is", () => {
+    const dog = { sex: "Female" as const, breed: "Belgian Malinois", born: "2025-06-01", stage: "In Training" as const };
+    const see = (status: StaffListing["status"], stopped: StaffListing["stopped"]) => asDonorsSee({ status, stopped, dog });
+    // The dog was matched or left, the event is over, the last day passed: nobody can give, and only people who gave still see it.
+    for (const why of ["dog_matched", "dog_left", "event_off", "ended"] as const) expect(see("Open", why), why).toEqual({ closed: true, l: { status: "Open", stopped: why, dog: { ...dog, stage: null } } });
+    expect(see("Closed", null)).toEqual({ closed: true, l: { status: "Closed", stopped: null, dog: { ...dog, stage: null } } });
+    // Reaching its goal doesn't close it, and a draft shows as it will look once it is open.
+    for (const [status, stopped] of [["Open", "funded"], ["Open", null], ["Draft", "ended"]] as const) expect(see(status, stopped), `${status} ${stopped}`).toEqual({ closed: false, l: { status, stopped, dog } });
+    expect(asDonorsSee({ status: "Open", stopped: "ended", dog: null })).toEqual({ closed: true, l: { status: "Open", stopped: "ended", dog: null } });
   });
 
   it("describes a dog without its record: sex, breed and age only", () => {

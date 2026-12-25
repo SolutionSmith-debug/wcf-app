@@ -208,6 +208,16 @@ export interface ListingInput {
 export const standing = (l: Pick<StaffListing, "status" | "stopped">): string =>
   l.status === "Draft" ? "Draft" : l.status === "Closed" ? "Closed" : !l.stopped ? "Open to donors" : l.stopped === "funded" ? "Fully sponsored" : "Stopped";
 
+/**
+ * A listing as the donors who still see it get it, for the staff page's "See it as donors do". One that is closed, or open but stopped
+ * by anything except reaching its goal, is the closed card: no goal, no last day, and nothing on where the dog is, as Salesforce
+ * sends it to them (WCF_MemberDonorPages.visible). A draft shows as it will look once it is open.
+ */
+export function asDonorsSee<T extends Pick<StaffListing, "status" | "stopped" | "dog">>(l: T): { l: T; closed: boolean } {
+  const closed = l.status === "Closed" || (l.status === "Open" && l.stopped !== null && l.stopped !== "funded");
+  return { l: closed && l.dog ? { ...l, dog: { ...l.dog, stage: null } } : l, closed };
+}
+
 export interface SponsorTotals {
   /** Everything donors were ever offered, open ones first, the closest to its goal at the top of each group. */
   offered: StaffListing[];
