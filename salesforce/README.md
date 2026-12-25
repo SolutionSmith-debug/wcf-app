@@ -916,7 +916,7 @@ For anyone matched with a dog (Recipient on a Placement that is Pending or Activ
   quiz, sign the acknowledgment.
 - `classes/WCF_AppTraining.cls` — `/services/apexrest/wcftrain/v1/*` for staff, `with sharing` + USER_MODE:
   tries waiting to be marked, every handler's modules, one try with the marking guide, give marks, open a
-  module early.
+  module early. Nobody gets their own: a trainer who is a dog handler too has their answers marked by someone else.
 - `permissionsets/WCF_Training_Staff` — trainers: edit modules and questions, read every handler's progress
   and tries, give written marks, open a module early. Never delete. Tabs "Training Modules" and
   "Quiz Tries". Progress and tries are Public Read/Write so trainers can mark records the service user
