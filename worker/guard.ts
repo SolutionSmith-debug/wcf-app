@@ -57,7 +57,7 @@ export const requireSession = createMiddleware<{ Bindings: Env; Variables: Vars 
     return c.json({ error: r.reason === "none" ? "unauthenticated" : r.reason }, 401);
   }
   // One person asking for far too much, such as a page stuck in a loop (flood.ts).
-  if (!(await under(c.env.PERSON_LIMIT, `staff ${r.session.sfUserId}`))) return c.json({ error: "busy", seconds: 60 }, 429, { "Retry-After": "60" });
+  if (!useMock(c.env, c.req.url) && !(await under(c.env.PERSON_LIMIT, `staff ${r.session.sfUserId}`))) return c.json({ error: "busy", seconds: 60 }, 429, { "Retry-After": "60" });
   c.set("session", r.session);
   await next();
 });

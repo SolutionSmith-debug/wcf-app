@@ -63,9 +63,9 @@ export const requireMember = createMiddleware<{ Bindings: Env; Variables: Member
     dropCookie(c, "member");
     return c.json({ error: m === "none" ? "unauthenticated" : m }, 401);
   }
-  // One account asking for far too much (flood.ts). After a very large day each request weighs more, so it slows and never stops.
+  // One account asking for far too much (flood.ts; sample data on your own computer is never counted, as there). After a very large day each request weighs more, so it slows and never stops.
   const heavy = m.today >= DAY_MAX && !isShared(c.env, m.contactId);
-  if (!(await under(c.env.PERSON_LIMIT, `member ${m.memberId}`, heavy ? 100 : 1))) return wait(c, 60);
+  if (!useMock(c.env, c.req.url) && !(await under(c.env.PERSON_LIMIT, `member ${m.memberId}`, heavy ? 100 : 1))) return wait(c, 60);
   c.executionCtx.waitUntil(countDay(c.env, m.countKey).catch(() => undefined));
   c.set("member", m);
   await next();
