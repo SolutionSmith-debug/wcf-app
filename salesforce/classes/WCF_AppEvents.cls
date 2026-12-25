@@ -369,6 +369,32 @@ global with sharing class WCF_AppEvents {
         }
     }
 
+    /**
+     * Whose mobile this number is. Salesforce keeps a number the way it was typed, "(561) 555-0199" or "561-555-0199", and the
+     * page sends its digits: so the search index looks for it as well, and the digits are compared here. A home or work
+     * number never counts. Without this, someone WCF already has got a second record when they gave only their mobile.
+     */
+    static List<Contact> withMobile(String phone) {
+        Map<Id, Contact> out = new Map<Id, Contact>([SELECT Id, LastName FROM Contact WHERE MobilePhone = :phone WITH USER_MODE LIMIT 5]);
+        List<List<SObject>> hits;
+        try {
+            hits = [FIND :phone IN PHONE FIELDS RETURNING Contact(Id ORDER BY LastName, FirstName LIMIT 50) WITH USER_MODE];
+        } catch (System.SearchException e) { return out.values(); }
+        Set<Id> ids = new Set<Id>();
+        for (SObject h : hits[0]) ids.add(h.Id);
+        if (!ids.isEmpty()) for (Contact x : [SELECT Id, LastName, MobilePhone FROM Contact WHERE Id IN :ids WITH USER_MODE LIMIT 50])
+            if (sameNumber(x.MobilePhone, phone)) out.put(x.Id, x);
+        return out.values();
+    }
+
+    /** A number as Salesforce keeps it against the digits the page sent: the country's 1 before a 10-digit number is left off. */
+    @TestVisible static Boolean sameNumber(String kept, String digits) {
+        if (kept == null) return false;
+        String d = kept.replaceAll('[^0-9]', '');
+        if (d.length() == 11 && d.startsWith('1')) d = d.substring(1);
+        return d == digits;
+    }
+
     /** Someone who didn't sign up. An existing Contact is used only when the email (or mobile) AND last name match exactly one. */
     static Answer walkIn(Campaign c, Date d0, Map<String, Object> body) {
         if (!openNow(c, d0)) return fail(400, 'not_open');
@@ -384,7 +410,7 @@ global with sharing class WCF_AppEvents {
 
         List<Contact> same = email != null
             ? [SELECT Id, LastName FROM Contact WHERE Email = :email WITH USER_MODE LIMIT 5]
-            : [SELECT Id, LastName FROM Contact WHERE MobilePhone = :phone WITH USER_MODE LIMIT 5];
+            : withMobile(phone);
         List<Contact> named = new List<Contact>();
         for (Contact x : same) if (x.LastName != null && x.LastName.equalsIgnoreCase(last)) named.add(x);
         Id p;

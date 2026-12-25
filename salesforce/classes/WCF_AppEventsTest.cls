@@ -195,6 +195,31 @@ private class WCF_AppEventsTest {
         System.assertEquals(0, [SELECT COUNT() FROM Contact WHERE LastName = 'Other']);
     }
 
+    @IsTest static void aWalkInIsFoundByMobileHoweverItWasTyped() {
+        Id e = ev('ZZTEST Pantry Today'), ava = who('ZZTESTVolOne'), ben = who('ZZTESTVolTwo');
+        // Salesforce keeps a number as someone typed it; the page sends its digits.
+        update new List<Contact>{ new Contact(Id = ava, MobilePhone = '(561) 555-0142'), new Contact(Id = ben, HomePhone = '561-555-0143') };
+        Test.setFixedSearchResults(new List<Id>{ ava, ben });   // what the search index would find for either number
+        System.runAs(staff()) {
+            Map<String, Object> d = call('POST', 'walkin', null, new Map<String, Object>{ 'eventId' => e, 'firstName' => 'Ava',
+                'lastName' => 'ZZTESTVolOne', 'phone' => '5615550142' }, 200);
+            System.assertEquals(String.valueOf(ava), ((Map<String, Object>) d.get('last')).get('contactId'), 'the person WCF already has, not a second record');
+            // The same mobile with another last name: staff search instead.
+            call('POST', 'walkin', null, new Map<String, Object>{ 'eventId' => e, 'firstName' => 'Zed', 'lastName' => 'Other', 'phone' => '5615550142' }, 400);
+            // A number that is only someone's home phone is nobody's mobile: a new Contact.
+            d = call('POST', 'walkin', null, new Map<String, Object>{ 'eventId' => e, 'firstName' => 'Fay', 'lastName' => 'ZZTESTWalkin',
+                'phone' => '5615550143' }, 200);
+            System.assertNotEquals(String.valueOf(ben), ((Map<String, Object>) d.get('last')).get('contactId'));
+        }
+        System.assertEquals(1, [SELECT COUNT() FROM Contact WHERE LastName = 'ZZTESTVolOne'], 'no second Ava');
+        System.assertEquals(0, [SELECT COUNT() FROM Contact WHERE LastName = 'Other']);
+        System.assertEquals(1, [SELECT COUNT() FROM Contact WHERE LastName = 'ZZTESTWalkin']);
+        System.assert(WCF_AppEvents.sameNumber('+1 (561) 555-0142', '5615550142'));
+        System.assert(WCF_AppEvents.sameNumber('561.555.0142', '5615550142'));
+        System.assert(!WCF_AppEvents.sameNumber('561-555-0143', '5615550142'));
+        System.assert(!WCF_AppEvents.sameNumber(null, '5615550142'));
+    }
+
     @IsTest static void nobodyChecksThemselvesIn() {
         User u = staff();
         Id ava = who('ZZTESTVolOne'), e = ev('ZZTEST Pantry Today');
