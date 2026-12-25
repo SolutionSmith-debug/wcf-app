@@ -41,6 +41,14 @@ export const DOC_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/h
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/heic"] as const;
 export const VIDEO_TYPES = ["video/mp4", "video/quicktime"] as const;
 
+/**
+ * How staff are shown a training photo or video they asked for: played, drawn in the page, or handed over as a file.
+ * A HEIC photo (kept as it came when the handler's browser couldn't redraw it) is a file: most browsers can't draw one,
+ * and the Worker sends it to be downloaded (fileHeaders in worker/media.ts).
+ */
+export type MediaLook = "video" | "picture" | "file";
+export const mediaLook = (type: string): MediaLook => (type.startsWith("video/") ? "video" : type === "image/heic" ? "file" : "picture");
+
 /** One of the handler's dogs. ref is an opaque handle for this member only, never a Salesforce id. */
 export interface HandlerDog { ref: string; name: string; /** Whether the dog has a photo (GET /api/member/handler/dog/<ref>/photo). */ photo: boolean }
 
