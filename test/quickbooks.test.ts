@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { json, outside, type Seen } from "./member-helpers";
 import { forgetBooks, shapeReport } from "../worker/quickbooks";
-import { accounts, againstLastYear, bookMonths, finishedThrough, inMonth, isUnsorted, restByMonth, type Books, type BooksAnswer } from "../src/lib/books";
+import { accounts, againstLastYear, bookMonths, finishedThrough, inMonth, isUnsorted, notCompared, restByMonth, type Books, type BooksAnswer } from "../src/lib/books";
 import { sum } from "../src/lib/finance";
 
 const APP = "https://app.warriorschoice.org";
@@ -99,6 +99,11 @@ describe("the page's sums", () => {
     expect(againstLastYear({ ...d, today: "2026-01-20" })).toBeNull();
     expect(againstLastYear({ ...d, spent: year(2026, 150, 11) })).toBeNull();
     expect(finishedThrough({ spent: [], income: [], today: "2026-12-23" })).toBeNull();
+    // In January last year is all there: what is missing is a finished month of this year, and the page must not say otherwise.
+    expect(notCompared({ ...d, today: "2026-01-20" })).toBe("early");
+    expect(notCompared({ ...d, spent: year(2026, 150, 11) })).toBe("none");
+    expect(notCompared({ spent: [], income: [], today: "2026-12-23" })).toBe("none");
+    expect(notCompared(d)).toBeNull();
   });
 });
 

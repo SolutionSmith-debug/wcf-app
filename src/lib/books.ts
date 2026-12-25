@@ -86,3 +86,13 @@ export function againstLastYear(d: Pick<Books, "spent" | "income" | "today">): {
   const before = upTo(last);
   return before > 0 ? { through, now: upTo(year), before } : null;
 }
+
+/**
+ * Why this year isn't set against last. "early": last year is in the books, and no month of this year looks finished yet
+ * (all of January, and February until the books catch up). "none": the books have nothing for last year's same months.
+ */
+export function notCompared(d: Pick<Books, "spent" | "income" | "today">): "early" | "none" | null {
+  if (againstLastYear(d)) return null;
+  const through = finishedThrough(d), year = d.today.slice(0, 4);
+  return d.spent.some((r) => r.month < year && r.amount !== 0) && (!through || through < year) ? "early" : "none";
+}

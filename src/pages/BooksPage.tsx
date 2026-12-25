@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { accounts, againstLastYear, bookMonths, finishedThrough, inMonth, restByMonth, type Account, type Books, type BooksAnswer } from "../lib/books";
+import { accounts, againstLastYear, bookMonths, finishedThrough, inMonth, notCompared, restByMonth, type Account, type Books, type BooksAnswer } from "../lib/books";
 import { booksApi, booksErrorText } from "../lib/books-api";
 import { change, money, monthLabel, plural } from "../lib/development-api";
 import { sum, type Period } from "../lib/finance";
@@ -115,7 +115,7 @@ function Display({ d, period, picked: asked }: { d: Books; period: Period; picke
               { figure: money(all[0].amount), text: <>on {all[0].name}, {share(all[0].amount)} of it</> },
               { figure: money(Math.abs(sum([cameIn, -total]))), text: cameIn >= total ? "more came in than went out, by the books" : "more went out than came in, by the books" },
               against && vs ? { figure: vs, text: <>{span}, against the same months last year ({money(against.now)}, was {money(against.before)})</> }
-                : { figure: money(ytd), text: <>this year so far. Nothing for {lastYear} to compare with</> },
+                : { figure: money(ytd), text: notCompared(d) === "early" ? <>this year so far. No month of {thisYear} is finished yet to set against {lastYear}</> : <>this year so far. Nothing for {lastYear} to compare with</> },
             ]} />
 
           <Section id="bk-where" title="Where it went" hint="Accounts as they are named in QuickBooks, biggest first. Pick one to follow it on its own.">
