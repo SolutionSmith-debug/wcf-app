@@ -950,10 +950,11 @@ Trainers mark written answers in the app (Handler training page) or on the Quiz 
 ## Emergency patch: a dog's page, insurance and training record (Seth and A.J., Dec 24 2026)
 
 - `objects/WCF_Dog_Emergency__c`: one a handler and dog. What the handler typed, which parts they show (`Shows__c`), the patch's code, whether the page is
-  up (`Page_On__c`), the words they agreed to, how often it was opened, and their insurance. Private, and no permission set opens it: only Salesforce
+  up (`Page_On__c`), what they typed about their own health (`Own_Health__c`, one answer a question), the words they agreed to, how often it was opened, and their insurance. Private, and no permission set opens it: only Salesforce
   admins see it. To take a page down for someone, an admin unticks Page On.
 - `classes/WCF_MemberDogTag.cls` (`/services/apexrest/wcfmemberdogtag/v1/*`), called by the member service user (`WCF_Member_Service`). `open` and `photo` answer
-  whoever has the patch, and only with the parts the handler ticked.
+  whoever has the patch, and only with the parts the handler ticked. A full name and health details also need the words of Dec 25 2026 or later (`OWN_TERMS`).
+  A new question goes in `OWN_FIELDS` and in the app's `src/lib/about-you.ts`; a test compares them.
 - The training record reads `Evaluation__c` (a plain Pass only), `Training_Record__c`, the handler's modules, practice, and dog records.
 - Deploy order: the object and its fields, `WCF_MemberHandler`, `WCF_MemberDogTag`, then `WCF_MemberDogTagTest` and `WCF_PersonMergeTest`. Then give `WCF_Member_Service`
   access to the class `WCF_MemberDogTag` (one record; don't deploy the whole permission set). No records to load.

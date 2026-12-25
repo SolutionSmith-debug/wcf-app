@@ -1,6 +1,6 @@
 @IsTest
 private class WCF_MemberDogTagTest {
-    static final String TERMS = '2026-12-24';
+    static final String TERMS = '2026-12-25', OLD_TERMS = '2026-12-24';
 
     @TestSetup
     static void data() {
@@ -35,7 +35,8 @@ private class WCF_MemberDogTagTest {
     static Map<String, Object> page(Id cid, Id dogId, List<String> shows) {
         Map<String, Object> b = mine(cid, dogId);
         b.putAll(new Map<String, Object>{ 'shows' => shows, 'care' => 'Keep the leash on. Ranger is friendly.', 'health' => 'Allergic to chicken',
-            'kinName' => 'Sam Example', 'kinRelation' => 'Brother', 'kinPhone' => '(555) 010-0101', 'vetName' => 'Sample Vet', 'vetPhone' => '555-010-0102' });
+            'kinName' => 'Sam Example', 'kinRelation' => 'Brother', 'kinPhone' => '(555) 010-0101', 'vetName' => 'Sample Vet', 'vetPhone' => '555-010-0102',
+            'own' => new Map<String, Object>{ 'born' => '1986', 'blood' => 'O positive', 'seizureHelp' => 'Stay with me', 'doctorPhone' => '555-010-0104', 'more' => ' ' } });
         return b;
     }
     static Map<String, Object> first(Map<String, Object> r) { return (Map<String, Object>) ((List<Object>) r.get('pages'))[0]; }
@@ -58,19 +59,21 @@ private class WCF_MemberDogTagTest {
         System.assertEquals(200, r.get('_status'), String.valueOf(r));
         System.assertEquals('Keep the leash on. Ranger is friendly.', r.get('care'));
         System.assertEquals('(555) 010-0101', r.get('kinPhone'));
-        for (String no : new List<String>{ 'dogName', 'health', 'vetName', 'vetPhone', 'owner' }) System.assertEquals(null, r.get(no), no);
+        for (String no : new List<String>{ 'dogName', 'health', 'vetName', 'vetPhone', 'person' }) System.assertEquals(null, r.get(no), no);
         System.assertEquals(false, r.get('photo'));
-        System.assertEquals(new Set<String>{ '_status', 'code', 'dogName', 'photo', 'care', 'health', 'kinName', 'kinRelation', 'kinPhone', 'vetName', 'vetPhone', 'owner' }, r.keySet());
+        System.assertEquals(new Set<String>{ '_status', 'code', 'dogName', 'photo', 'care', 'health', 'kinName', 'kinRelation', 'kinPhone', 'vetName', 'vetPhone', 'person', 'own' }, r.keySet());
+        System.assertEquals(new Map<String, Object>(), r.get('own'));
         System.assertEquals(404, post('photo', new Map<String, Object>{ 'code' => code }).get('_status'));
         WCF_Dog_Emergency__c x = [SELECT Times_Opened__c, Last_Opened__c FROM WCF_Dog_Emergency__c];
         System.assertEquals(1, x.Times_Opened__c);
         System.assertNotEquals(null, x.Last_Opened__c);
 
-        System.assertEquals(200, post('save', page(a, d, new List<String>{ 'name', 'photo', 'care', 'health', 'kin', 'vet', 'owner' })).get('_status'));
+        System.assertEquals(200, post('save', page(a, d, new List<String>{ 'name', 'photo', 'care', 'health', 'kin', 'vet', 'person', 'blood', 'seizure' })).get('_status'));
         r = scan(code);
         System.assertEquals('ZZTEST Ranger', r.get('dogName'));
-        System.assertEquals('Alex', r.get('owner'), 'a first name only');
-        System.assert(!JSON.serialize(r).contains('Tag A') && !JSON.serialize(r).contains(a) && !JSON.serialize(r).contains(d));
+        System.assertEquals('Alex ZZTEST Tag A', r.get('person'));
+        System.assertEquals(new Map<String, Object>{ 'blood' => 'O positive', 'seizureHelp' => 'Stay with me' }, r.get('own'), 'nothing from a part that is not ticked');
+        System.assert(!JSON.serialize(r).contains(a) && !JSON.serialize(r).contains(d));
         WCF_DogPhoto.save(d, WCF_MemberDogTagTest.jpeg());
         System.assertEquals(true, scan(code).get('photo'));
         System.assertEquals(200, post('photo', new Map<String, Object>{ 'code' => code }).get('_status'));
@@ -108,7 +111,7 @@ private class WCF_MemberDogTagTest {
         Map<String, Object> up = mine(a, d);
         up.put('terms', TERMS);
         System.assertEquals('nothing_shown', post('start', up).get('error'));
-        post('save', page(a, d, new List<String>{ 'name', 'owner' }));
+        post('save', page(a, d, new List<String>{ 'name', 'person', 'born' }));
         System.assertEquals('nothing_shown', post('start', up).get('error'));
         putUp(a, d, new List<String>{ 'care' });
         System.assertEquals('nothing_shown', post('save', page(a, d, new List<String>{ 'name' })).get('error'), 'not while the page is up');
@@ -120,6 +123,34 @@ private class WCF_MemberDogTagTest {
             b.put('shows', bad);
             System.assertEquals('bad_request', post('save', b).get('error'));
         }
+    }
+
+    @IsTest
+    static void aNameAndHealthNeedTheNewWords() {
+        Id a = person('ZZTEST Tag A').Id, d = dog('ZZTEST Ranger');
+        post('save', page(a, d, new List<String>{ 'care' }));
+        Map<String, Object> b = mine(a, d);
+        b.put('terms', OLD_TERMS);
+        String code = (String) first(post('start', b)).get('code');
+        System.assertEquals('agree_first', post('save', page(a, d, new List<String>{ 'care', 'blood' })).get('error'));
+        System.assertEquals('agree_first', post('save', page(a, d, new List<String>{ 'care', 'person' })).get('error'));
+        update new WCF_Dog_Emergency__c(Id = [SELECT Id FROM WCF_Dog_Emergency__c].Id, Shows__c = 'care,person,blood');
+        System.assertEquals(null, scan(code).get('person'));
+        System.assertEquals(new Map<String, Object>(), scan(code).get('own'));
+        b.put('terms', TERMS);
+        System.assertEquals('1986', ((Map<String, Object>) first(post('start', b)).get('own')).get('born'), 'theirs to see, ticked or not');
+        System.assertEquals('Alex ZZTEST Tag A', scan(code).get('person'));
+        System.assertEquals(new Map<String, Object>{ 'blood' => 'O positive' }, scan(code).get('own'));
+
+        System.assertEquals(200, post('save', page(a, d, new List<String>{ 'seizure' })).get('_status'), 'health alone is a page');
+        for (Object bad : new List<Object>{ 'x', new Map<String, Object>{ 'ssn' => '1' }, new Map<String, Object>{ 'blood' => 5 }, new Map<String, Object>{ 'born' => '19866' } }) {
+            Map<String, Object> x = page(a, d, new List<String>{ 'care' });
+            x.put('own', bad);
+            System.assertEquals('bad_request', post('save', x).get('error'));
+        }
+        Map<String, Object> y = page(a, d, new List<String>{ 'care' });
+        y.put('own', new Map<String, Object>{ 'doctorPhone' => 'ask' });
+        System.assertEquals('bad_phone', post('save', y).get('error'));
     }
 
     @IsTest

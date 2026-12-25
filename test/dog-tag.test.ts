@@ -8,17 +8,19 @@ import { APP, CONTACT_A, SF_SERVICE, type Browser } from "./member-helpers";
 import { member, resetFake, salesforce } from "./handler-fake";
 import { resetTags, tagFake, tf } from "./dog-tag-fake";
 import { dogCardPdf } from "../worker/dog-card-pdf";
-import { TAG_CODE, TAG_PARTS, TAG_TERMS, isPhone, shownTag, tagUrl, telHref, type MemberTags, type TagPart, type TagText } from "../src/lib/dog-tag";
+import { TAG_CODE, TAG_PARTS, TAG_TERMS, isPhone, shownTag, tagUrl, telHref, type MemberTags, type ShownTag, type TagPart, type TagText } from "../src/lib/dog-tag";
+import { ownBlocks, ownFields } from "../src/lib/about-you";
 import type { Env } from "../worker/types";
 
 const make = (over: Record<string, string | undefined> = {}): Env => makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP, DOG_EMERGENCY: "1", ...SF_SERVICE, ...over });
 const HOME = "/api/member/dog-emergency";
 const TEXT: TagText = { care: "Keep the leash on.\nCall Sam.", health: "No chicken", kinName: "Sam Example", kinRelation: "Brother", kinPhone: "(555) 010-0101", vetName: "Sample Animal Hospital", vetPhone: "(555) 010-0102" };
+const OWN = { born: "1986", blood: "O positive", allergyWhat: "Penicillin", seizureLooks: "I stare.\nAbout a minute.", seizureCall: "Longer than 5 minutes", doctorPhone: "(555) 010-0104", more: "I speak Spanish" };
 const ALL = TAG_PARTS.map((p) => p.key);
 let e: Env, a: Browser, dog: string;
 
 const tags = async (b = a) => (await b.go(HOME)).json<MemberTags>();
-const save = (shows: TagPart[], text: Partial<TagText> = {}) => a.post(`${HOME}/save`, { dog, shows, ...TEXT, ...text });
+const save = (shows: TagPart[], text: Partial<TagText> = {}) => a.post(`${HOME}/save`, { dog, shows, own: OWN, ...TEXT, ...text });
 const start = () => a.post(`${HOME}/start`, { dog, agree: TAG_TERMS.version });
 const up = async (shows: TagPart[]) => { expect((await save(shows)).status).toBe(200); const r = await start(); expect(r.status).toBe(200); return (r.body as unknown as MemberTags).dogs[0].page!.code!; };
 /** Somebody with a phone, signed in to nothing. */
@@ -37,14 +39,21 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("what a stranger sees", () => {
   it("is only what the handler ticked, and what the preview showed", async () => {
-    for (const shows of [["care"], ["name", "kin"], ["name", "care", "vet", "owner"], ALL] as TagPart[][]) {
+    for (const shows of [["care"], ["name", "kin"], ["name", "care", "vet", "person"], ["seizure", "blood"], ALL] as TagPart[][]) {
       const code = await up(shows);
       const r = await scan(code), text = await r.clone().text(), t = await tags();
-      expect(await r.json()).toEqual(shownTag(shows, t.dogs[0].page!, { name: "Ranger", photo: true }, t.firstName));
+      expect(await r.json()).toEqual(shownTag(shows, t.dogs[0].page!, { name: "Ranger", photo: true }, t.fullName));
       expect(text).not.toMatch(/leak|003WK|a0X|UMB|shows|times/i);
       expect(r.headers.get("x-robots-tag")).toContain("noindex");
       expect(r.headers.get("cache-control")).toContain("no-store");
     }
+  });
+
+  it("has the handler's health only in the parts they ticked", async () => {
+    const r = await (await scan(await up(["seizure", "blood"]))).json<ShownTag>();
+    expect([r.person, r.own]).toEqual([null, { blood: "O positive", seizureLooks: "I stare.\nAbout a minute.", seizureCall: "Longer than 5 minutes" }]);
+    const all = await (await scan(await up(ALL))).json<ShownTag>();
+    expect([all.person, all.own]).toEqual(["Ann Sample", OWN]);
   });
 
   it("says the same for a page that is down, a lost patch, a made-up code and no code", async () => {
@@ -85,7 +94,7 @@ describe("the handler's page", () => {
   it("starts with nothing on it, and goes up only with something useful and the words agreed to", async () => {
     expect((await tags()).dogs[0].page).toBeNull();
     expect((await start()).body).toEqual({ error: "nothing_shown" });
-    await save(["name", "owner"]);
+    await save(["name", "person"]);
     expect((await start()).body).toEqual({ error: "nothing_shown" });
     await save(["care"]);
     for (const agree of [undefined, "", "2020-01-01", true]) expect((await a.post(`${HOME}/start`, { dog, agree })).status).toBe(400);
@@ -94,12 +103,14 @@ describe("the handler's page", () => {
   });
 
   it("refuses what it can't keep, before Salesforce hears of it", async () => {
-    const n = tf.calls.length;
+    const n = tf.calls.length, W = { ...TEXT, own: {} };
     for (const [body, error] of [
-      [{ dog, shows: ["care"], ...TEXT, contact: CONTACT_A }, "bad_request"], [{ dog, shows: ["insurance"], ...TEXT }, "bad_request"], [{ dog, shows: ["care", "care"], ...TEXT }, "bad_request"], [{ dog, shows: "care", ...TEXT }, "bad_request"],
-      [{ dog, shows: [], ...TEXT, care: "x".repeat(1001) }, "bad_request"], [{ dog, shows: [], ...TEXT, health: 5 }, "bad_request"],
-      [{ dog, shows: [], ...TEXT, kinPhone: "call Sam" }, "bad_phone"], [{ dog, shows: [], ...TEXT, vetPhone: "((((((((" }, "bad_phone"], [{ dog: "a0XWK0000000DOGAAA", shows: [], ...TEXT }, "bad_dog"],
+      [{ dog, shows: ["care"], ...W, contact: CONTACT_A }, "bad_request"], [{ dog, shows: ["insurance"], ...W }, "bad_request"], [{ dog, shows: ["care", "care"], ...W }, "bad_request"], [{ dog, shows: "care", ...W }, "bad_request"],
+      [{ dog, shows: [], ...W, care: "x".repeat(1001) }, "bad_request"], [{ dog, shows: [], ...W, health: 5 }, "bad_request"],
+      [{ dog, shows: [], ...W, kinPhone: "call Sam" }, "bad_phone"], [{ dog, shows: [], ...W, vetPhone: "((((((((" }, "bad_phone"], [{ dog: "a0XWK0000000DOGAAA", shows: [], ...W }, "bad_dog"],
     ] as const) expect([(await a.post(`${HOME}/save`, body)).body, JSON.stringify(body).slice(0, 60)]).toEqual([{ error }, JSON.stringify(body).slice(0, 60)]);
+    for (const [own, error] of [[undefined, "bad_request"], [[], "bad_request"], [{ ssn: "1" }, "bad_request"], [{ blood: "Purple" }, "bad_request"], [{ born: "86" }, "bad_request"], [{ born: "2999" }, "bad_request"], [{ seizureHelp: "x".repeat(301) }, "bad_request"], [{ doctorPhone: "ask" }, "bad_phone"]] as const)
+      expect((await a.post(`${HOME}/save`, { dog, shows: [], ...TEXT, own })).body).toEqual({ error });
     for (const over of [{ ends: "2026-02-30" }, { ends: "1999-01-01" }, { ends: "2099-01-01" }, { insurer: "x".repeat(81) }, { file: "x" }]) expect((await a.post(`${HOME}/insurance`, { dog, insurer: null, policy: null, phone: null, ends: null, ...over })).body).toEqual({ error: "bad_request" });
     expect(tf.calls.length).toBe(n);
   });
@@ -116,7 +127,7 @@ describe("the handler's page", () => {
     await a.post(`${HOME}/lost`, { dog });
     const log = (await env.DB.prepare("SELECT * FROM audit_log WHERE action = 'member.dog_page' ORDER BY id").all<{ detail: string }>()).results;
     expect(log.map((x) => x.detail)).toEqual(["save", "start", "lost"]);
-    expect(JSON.stringify(log)).not.toMatch(/Sam|chicken|0101|Hospital/);
+    expect(JSON.stringify(log)).not.toMatch(/Sam|chicken|0101|Hospital|Penicillin|positive|1986/);
     expect(JSON.stringify(log)).not.toContain(code);
     expect(tf.calls.filter((x) => x.url.includes(code))).toEqual([]);
     expect(new URL(tagUrl(APP, code)).pathname + new URL(tagUrl(APP, code)).search).toBe("/tag");
@@ -154,6 +165,11 @@ describe("the papers", () => {
 describe("rules the app and Salesforce share", () => {
   it("lists the same parts, letters and limits", () => {
     expect(apex.match(/PARTS = new List<String>\{ ([^}]*) \}/)![1].replace(/'/g, "").split(", ")).toEqual(ALL);
+    const inApex = [...apex.matchAll(/^        '(\w+)' => new Map<String, Integer>\{ (.*) \},?$/gm)].map((m) => [m[1], [...m[2].matchAll(/'(\w+)' => (\d+)/g)].map((f) => [f[1], Number(f[2])])]);
+    expect(inApex).toEqual(ownBlocks.map((x) => [x.key, x.fields.map((f) => [f.key, f.max])]));
+    expect(ownFields.size).toBe(ownBlocks.flatMap((x) => x.fields).length);
+    expect(ALL.join(",").length).toBeLessThanOrEqual(255);
+    expect(apex.match(/OWN_TERMS = '([^']*)'/)![1] <= TAG_TERMS.version).toBe(true);
     const letters = apex.match(/LETTERS = '([^']*)'/)![1];
     expect(letters).toHaveLength(32);
     for (const c of letters) expect(c.repeat(16)).toMatch(TAG_CODE);

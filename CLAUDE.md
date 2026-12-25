@@ -197,8 +197,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 ## Emergency patch (Seth and A.J., Dec 24 2026)
 - `/member/dog-emergency` (`worker/dog-tag.ts`, `src/member/DogTagPage.tsx`, Apex `WCF_MemberDogTag`), reached from My dog: a page for each dog that opens at `/tag#<code>` when someone
   scans the vest patch (`src/tag/TagPage.tsx`, no sign-in). Off unless `DOG_EMERGENCY` is "1". Rules both share: `src/lib/dog-tag.ts`.
-- Anyone can read that page, so nothing is ticked for the handler, and `WCF_MemberDogTag.shown` alone decides what leaves. Never a last name, address, program,
-  insurance or the handler's own health. The preview uses the same card (`TagCard.tsx`). New words in `TAG_TERMS` need a new version.
+- Anyone can read that page, so nothing is ticked for the handler, and `WCF_MemberDogTag.shown` alone decides what leaves. Never an address, program or insurance.
+  The handler's full name and own health are parts they tick (Seth, Dec 24 2026: "definitely include things such as blood type"), each disability with its own
+  questions (`src/lib/about-you.ts`), and need the words that say so (`OWN_TERMS`). WCF writes no medical advice there. Staff never see it in the app. The preview uses the same card (`TagCard.tsx`). New words in `TAG_TERMS` need a new version.
 - A code never made, one that ended, a page that is down and a dog no longer placed all give the same answer. Taking a page down never waits. "I lost the patch" ends that code for good.
 - The code is after the # and in request bodies only: never in a log, a server address or the audit log. Openings are counted, never who or where.
 - The training record PDF lists plain passes only: never another result, a note, a score, an incident or a staff name, and it says so. The practice numbers are the handler's word.

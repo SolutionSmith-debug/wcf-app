@@ -4,6 +4,8 @@
 // Anyone who scans the patch can read the page, so the handler picks each part and nothing is ticked for them. shownTag()
 // makes the handler's preview; Salesforce decides again what leaves (WCF_MemberDogTag.shown), and a test compares the two.
 
+import { OWN_BLOCKS, ownShown, type OwnAnswers } from "./about-you";
+
 /** What a handler can show, in the order the page shows it. The same list as PARTS in WCF_MemberDogTag. */
 export const TAG_PARTS = [
   { key: "name", label: "Your dog’s name", hint: null },
@@ -12,7 +14,8 @@ export const TAG_PARTS = [
   { key: "health", label: "Your dog’s allergies and medicine", hint: null },
   { key: "kin", label: "Who to call", hint: "Their name, how you know them and their phone number." },
   { key: "vet", label: "Your dog’s vet", hint: null },
-  { key: "owner", label: "Your first name", hint: "Never your last name." },
+  { key: "person", label: "Your full name", hint: null },
+  ...OWN_BLOCKS.map(({ key, label, hint }) => ({ key, label, hint })),
 ] as const;
 export type TagPart = (typeof TAG_PARTS)[number]["key"];
 export const isTagPart = (x: unknown): x is TagPart => TAG_PARTS.some((p) => p.key === x);
@@ -27,6 +30,8 @@ export const NO_TEXT: TagText = { care: null, health: null, kinName: null, kinRe
 export const TAG_LIMITS: Record<keyof TagText, number> = { care: CARE_MAX, health: HEALTH_MAX, kinName: KIN_NAME_MAX, kinRelation: RELATION_MAX, kinPhone: 30, vetName: VET_MAX, vetPhone: 30 };
 
 export interface TagPage extends TagText {
+  /** What they typed about themselves (src/lib/about-you.ts). */
+  own: OwnAnswers;
   up: boolean;
   /** The code in the patch's address. Null until the page is first turned on. */
   code: string | null;
@@ -42,17 +47,18 @@ export interface TagPage extends TagText {
 export interface DogInsurance { insurer: string | null; policy: string | null; phone: string | null; ends: string | null }
 export interface TagDog { ref: string; name: string; photo: boolean; page: TagPage | null; insurance: DogInsurance | null }
 /** GET /api/member/dog-emergency, and the answer to every change. */
-export interface MemberTags { firstName: string | null; dogs: TagDog[] }
+export interface MemberTags { fullName: string | null; dogs: TagDog[] }
 
 /** What a stranger gets: POST /api/tag/open. */
 export interface ShownTag {
   dogName: string | null; photo: boolean; care: string | null; health: string | null;
   kin: { name: string | null; relation: string | null; phone: string } | null;
   vet: { name: string | null; phone: string | null } | null;
-  owner: string | null;
+  /** The handler's full name, and what they chose to say about their own health. */
+  person: string | null; own: OwnAnswers;
 }
 
-export function shownTag(shows: readonly TagPart[], t: TagText, dog: { name: string; photo: boolean }, firstName: string | null): ShownTag {
+export function shownTag(shows: readonly TagPart[], t: TagText & { own: OwnAnswers }, dog: { name: string; photo: boolean }, fullName: string | null): ShownTag {
   const on = (p: TagPart) => shows.includes(p);
   return {
     dogName: on("name") ? dog.name : null,
@@ -61,11 +67,12 @@ export function shownTag(shows: readonly TagPart[], t: TagText, dog: { name: str
     health: on("health") ? t.health : null,
     kin: on("kin") && t.kinPhone ? { name: t.kinName, relation: t.kinRelation, phone: t.kinPhone } : null,
     vet: on("vet") && (t.vetName || t.vetPhone) ? { name: t.vetName, phone: t.vetPhone } : null,
-    owner: on("owner") ? firstName : null,
+    person: on("person") ? fullName : null,
+    own: ownShown(shows, t.own),
   };
 }
-/** A page has to say what to do with the dog or who to call. */
-export const isUseful = (s: ShownTag): boolean => s.care !== null || s.kin !== null;
+/** A page has to say what to do with the dog, who to call, or something about the handler's health. A year of birth alone doesn't help. */
+export const isUseful = (s: ShownTag): boolean => s.care !== null || s.kin !== null || Object.keys(s.own).some((k) => k !== "born");
 
 /** 16 characters without the ones that look alike (no 0, 1, i or l). */
 export const TAG_CODE = /^[2-9a-hj-km-z]{16}$/;
@@ -78,10 +85,11 @@ export const telHref = (s: string): string => `tel:${s.split("x")[0].replace(/[^
 
 /** What a handler agrees to each time they put the page up. New words are a new version, and Salesforce keeps which one. */
 export const TAG_TERMS = {
-  version: "2026-12-24",
+  version: "2026-12-25",
   points: [
     "Anyone who scans the patch, or gets its address, can read this page and keep a copy. WCF can’t see who.",
     "The page is on WCF’s website, so it may tell people you’re a veteran or that you have a disability.",
+    "My name and the health details I tick are public too. An employer, a landlord or a stranger could read them, and a copy can’t be taken back.",
     "Everyone named on it said I can share their name and number.",
     "If I lose the patch, I’ll come back here and press “I lost the patch”.",
   ],

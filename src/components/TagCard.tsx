@@ -1,15 +1,33 @@
+import { ownBlocks } from "../lib/about-you";
 import { telHref, type ShownTag } from "../lib/dog-tag";
 import "../styles/tag.css";
 
 /** A dog's emergency page as whoever scans the patch sees it. The handler's preview draws the same thing. photo: a picture to show, once it has loaded. */
 export function TagCard({ t, photo, preview = false }: { t: ShownTag; photo?: string | null; preview?: boolean }) {
   const H = preview ? "h3" : "h2", Title = preview ? "p" : "h1";
-  const name = t.dogName ?? "This dog";
+  const name = t.dogName ?? "This dog", o = t.own;
+  const about = ownBlocks.filter((b) => b.key !== "born" && b.fields.some((f) => o[f.key]));
   return (
     <div className="tag-card">
       <Title className="tag-title">{t.dogName ? `${t.dogName} is a service dog` : "This is a service dog"}</Title>
-      {t.owner && <p className="tag-owner">{t.dogName ?? "This dog"} works with {t.owner}.</p>}
+      {t.person && <p className="tag-owner">{name} works with <strong>{t.person}</strong>.</p>}
       <p className="tag-911"><a className="btn-red" href="tel:911">Call 911</a> <span>if a person is hurt, sick or in danger. Do that first.</span></p>
+      {(about.length > 0 || o.born) && (
+        <section>
+          <H>About {t.person ?? "the handler"}</H>
+          {o.born && <p>Born {o.born}</p>}
+          <dl className="tag-about">
+            {about.map((b) => (
+              <div key={b.key}>
+                <dt>{b.title}</dt>
+                {b.fields.filter((f) => o[f.key]).map((f) => (
+                  <dd key={f.key} className="tag-words">{f.kind === "phone" ? <a className="btn-line" href={telHref(o[f.key])}>Call {o[f.key]}</a> : <>{f.say && <strong>{f.say}: </strong>}{o[f.key]}</>}</dd>
+                ))}
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
       {photo && <img className="tag-photo" src={photo} alt={t.dogName ?? "The dog"} />}
       {t.kin && (
         <section>
@@ -27,7 +45,7 @@ export function TagCard({ t, photo, preview = false }: { t: ShownTag; photo?: st
           {t.vet.phone && <p><a className="btn-line" href={telHref(t.vet.phone)}>Call {t.vet.phone}</a></p>}
         </section>
       )}
-      <p className="hint">The dog&rsquo;s owner wrote this. Warriors Choice Foundation hasn&rsquo;t checked it.</p>
+      <p className="hint">The dog&rsquo;s handler wrote this. Warriors Choice Foundation hasn&rsquo;t checked it.</p>
     </div>
   );
 }

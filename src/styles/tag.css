@@ -11,6 +11,11 @@
 .tag-card section :is(h2, h3) { font-size: 20px; margin: 0 0 6px; }
 .tag-card section p { margin: 0 0 8px; font-size: 18px; overflow-wrap: anywhere; }
 .tag-words { white-space: pre-line; }
+.tag-about { margin: 0; font-size: 18px; }
+.tag-about div { padding: 8px 0; }
+.tag-about dt { font-weight: 800; }
+.tag-about dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.tag-group { margin: 26px 0 4px; }
 .tag-card > .hint { border-top: 1px solid var(--line); margin: 18px 0 0; padding-top: 12px; }
 
 .tag-part { border-bottom: 1px solid var(--line); padding: 4px 0; }

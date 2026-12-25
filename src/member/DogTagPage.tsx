@@ -3,6 +3,7 @@ import { memberDogPhoto } from "../components/DogPhoto";
 import { Section } from "../components/Section";
 import { TagCard } from "../components/TagCard";
 import { ApiError } from "../lib/api";
+import { ownBlocks, type OwnAnswers } from "../lib/about-you";
 import {
   INSURER_MAX, NO_TEXT, POLICY_MAX, TAG_LIMITS, TAG_PARTS, TAG_TERMS, isUseful, shownTag, tagUrl, type DogInsurance, type MemberTags, type TagDog, type TagPart, type TagText,
 } from "../lib/dog-tag";
@@ -45,25 +46,31 @@ function Dogs({ onEnd }: { onEnd: (why: string) => void }) {
           <select id={pick} value={at} onChange={(e) => setAt(Number(e.target.value))}>{tags.dogs.map((d, i) => <option key={i} value={i}>{d.name}</option>)}</select>
         </div>
       )}
-      <OneDog key={at} dog={dog} firstName={tags.firstName} onTags={setTags} />
+      <OneDog key={at} dog={dog} fullName={tags.fullName} onTags={setTags} />
     </>
   );
 }
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-US", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-function OneDog({ dog, firstName, onTags }: { dog: TagDog; firstName: string | null; onTags: (t: MemberTags) => void }) {
+function OneDog({ dog, fullName, onTags }: { dog: TagDog; fullName: string | null; onTags: (t: MemberTags) => void }) {
   const p = dog.page, up = p?.up === true;
   const [shows, setShows] = useState<TagPart[]>(p?.shows ?? []);
   const [text, setText] = useState<TagText>(() => (p ? pickText(p) : NO_TEXT));
+  const [own, setOwn] = useState<OwnAnswers>(p?.own ?? {});
   const [agree, setAgree] = useState(false);
   const [losing, setLosing] = useState(false);
   const form = useAction(memberError), status = useAction(memberError);
   const busy = form.busy || status.busy;
-  const seen = shownTag(shows, text, dog, firstName);
+  const all = { ...text, own };
+  const seen = shownTag(shows, all, dog, fullName);
+  // New words since they last agreed: a page that is up keeps showing what it did, and needs their yes before it shows more.
+  const ask = !up || p?.agreed !== TAG_TERMS.version;
   const put = (k: keyof TagText) => (v: string) => setText((t) => ({ ...t, [k]: v || null }));
   const tick = (k: TagPart) => (on: boolean) => setShows((s) => TAG_PARTS.map((x) => x.key).filter((x) => (x === k ? on : s.includes(x))));
-  const save = () => memberApi.saveDogTag(dog.ref, shows, text);
+  const save = () => memberApi.saveDogTag(dog.ref, shows, all);
+  const start = () => memberApi.startDogTag(dog.ref, TAG_TERMS.version);
+  const answer = (k: string) => (v: string) => setOwn(({ [k]: _, ...rest }) => (v ? { ...rest, [k]: v } : rest));
   const change = (what: "stop" | "lost", done: string) => void status.run(async () => {
     const tags = await memberApi.changeDogTag(what, dog.ref).catch(async (e: unknown) => {
       if (e instanceof ApiError && e.status === 401) throw e;
@@ -81,12 +88,13 @@ function OneDog({ dog, firstName, onTags }: { dog: TagDog; firstName: string | n
   const send = (e: FormEvent) => {
     e.preventDefault();
     void form.run(async () => {
+      if (up && ask) await start();
       const saved = await save();
-      onTags(up ? saved : await memberApi.startDogTag(dog.ref, TAG_TERMS.version));
+      onTags(up ? saved : await start());
     }, up ? "Saved. The page shows this now." : "Your page is up. The patch below opens it.");
   };
   const fields: Partial<Record<TagPart, ReactNode>> = {
-    care: <Words label={`What should someone do with ${dog.name}?`} hint="For example: who can hold the leash, where the dog should go if you go to a hospital, how the dog acts with strangers. Leave out anything about your own health." max={TAG_LIMITS.care} rows={5} value={text.care} onChange={put("care")} />,
+    care: <Words label={`What should someone do with ${dog.name}?`} hint="For example: who can hold the leash, where the dog should go if you go to a hospital, how the dog acts with strangers. Your own health has its own place below." max={TAG_LIMITS.care} rows={5} value={text.care} onChange={put("care")} />,
     health: <Words label={`${dog.name}’s allergies and medicine`} hint="The dog’s only, never yours." max={TAG_LIMITS.health} rows={3} value={text.health} onChange={put("health")} />,
     kin: (
       <>
@@ -102,6 +110,18 @@ function OneDog({ dog, firstName, onTags }: { dog: TagDog; firstName: string | n
       </>
     ),
   };
+  for (const b of ownBlocks) fields[b.key] = b.fields.map((f) =>
+    f.options ? <Pick key={f.key} label={f.ask} options={f.options} value={own[f.key] ?? null} onChange={answer(f.key)} />
+    : f.kind === "words" ? <Words key={f.key} label={f.ask} hint={f.hint} max={f.max} rows={3} value={own[f.key] ?? null} onChange={answer(f.key)} />
+    : <Line key={f.key} label={f.ask} hint={f.hint} type={f.kind === "phone" ? "tel" : "text"} numeric={f.kind === "year"} max={f.max} value={own[f.key] ?? null} onChange={answer(f.key)} />);
+  const conditions = new Set<TagPart>(ownBlocks.filter((b) => b.condition).map((b) => b.key));
+  const aboutYou = new Set<TagPart>(["person", ...ownBlocks.filter((b) => !b.condition && b.key !== "more").map((b) => b.key)]);
+  const groups: [string, (k: TagPart) => boolean][] = [
+    ["Your dog, and who to call", (k) => !aboutYou.has(k) && !conditions.has(k) && k !== "more"],
+    ["About you", (k) => aboutYou.has(k)],
+    ["Your health conditions and disabilities", (k) => conditions.has(k)],
+    ["Anything else", (k) => k === "more"],
+  ];
   return (
     <>
       <section className="panel" aria-labelledby="tag-now-h">
@@ -129,29 +149,34 @@ function OneDog({ dog, firstName, onTags }: { dog: TagDog; firstName: string | n
 
       <form className="panel" onSubmit={send} aria-labelledby="tag-form-h">
         <div className="panel-head"><h2 id="tag-form-h">Pick what a stranger sees</h2></div>
-        <p className="hint">Tick only what you&rsquo;re fine with anyone reading. Your last name, address, health and insurance are never on the page.</p>
-        {TAG_PARTS.map((x) => (
-          <div key={x.key} className="tag-part">
-            <Check checked={shows.includes(x.key)} onChange={tick(x.key)}>{x.label}</Check>
-            {x.hint && <p className="hint">{x.hint}</p>}
-            {shows.includes(x.key) && fields[x.key]}
+        <p className="hint">Tick only what you&rsquo;re fine with anyone reading, your own health included. Leave the rest blank. Your address and insurance are never on the page.</p>
+        {groups.map(([title, has]) => (
+          <div key={title} role="group" aria-label={title}>
+            <h3 className="tag-group">{title}</h3>
+            {TAG_PARTS.filter((x) => has(x.key)).map((x) => (
+              <div key={x.key} className="tag-part">
+                <Check checked={shows.includes(x.key)} onChange={tick(x.key)}>{x.label}</Check>
+                {x.hint && <p className="hint">{x.hint}</p>}
+                {shows.includes(x.key) && fields[x.key]}
+              </div>
+            ))}
           </div>
         ))}
         <div className="tag-preview" role="group" aria-labelledby="tag-see-h">
           <h2 id="tag-see-h">What a stranger sees</h2>
-          {isUseful(seen) ? <TagCard t={seen} photo={seen.photo ? memberDogPhoto(dog.ref) : null} preview /> : <p>Tick and fill in &ldquo;What to do with your dog&rdquo; or &ldquo;Who to call&rdquo; first. Without one of them the page can&rsquo;t help anyone.</p>}
+          {isUseful(seen) ? <TagCard t={seen} photo={seen.photo ? memberDogPhoto(dog.ref) : null} preview /> : <p>Tick and fill in what to do with your dog, who to call, or something about your health first. Without one of them the page can&rsquo;t help anyone.</p>}
           {shows.includes("photo") && !dog.photo && <p className="hint">{dog.name} has no photo yet. <a href="/member/dog" onClick={onLink}>Add one on My dog</a>.</p>}
         </div>
-        {!up && (
+        {ask && (
           <>
-            <h2>Before you put it up</h2>
+            <h2>{up ? "Read this before you save" : "Before you put it up"}</h2>
             <ul className="tag-terms">{TAG_TERMS.points.map((s) => <li key={s}>{s}</li>)}</ul>
             <Check checked={agree} onChange={setAgree}>I understand, and I want this page up.</Check>
           </>
         )}
         <Message msg={form.msg} near />
         <div className="tag-actions">
-          <button type="submit" className="btn-red" disabled={busy || !isUseful(seen) || (!up && !agree)}>{form.busy ? "Saving…" : up ? "Save and update the page" : "Put my page up"}</button>
+          <button type="submit" className="btn-red" disabled={busy || !isUseful(seen) || (ask && !agree)}>{form.busy ? "Saving…" : up ? "Save and update the page" : "Put my page up"}</button>
           {!up && <button type="button" className="btn-line" disabled={busy} onClick={() => void form.run(async () => onTags(await save()), "Saved. Your page is still down.")}>Save for later</button>}
         </div>
       </form>
@@ -214,22 +239,34 @@ function Insurance({ dog, onTags }: { dog: TagDog; onTags: (t: MemberTags) => vo
   );
 }
 
-function Line({ label, hint, max, type = "text", value, onChange }: { label: string; hint?: string; max: number; type?: "text" | "tel"; value: string | null; onChange: (v: string) => void }) {
+function Line({ label, hint, max, type = "text", numeric = false, value, onChange }: { label: string; hint?: string; max: number; type?: "text" | "tel"; numeric?: boolean; value: string | null; onChange: (v: string) => void }) {
   const id = useId();
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
       {hint && <p className="hint" id={`${id}-h`}>{hint}</p>}
-      <input id={id} type={type} maxLength={max} autoComplete="off" aria-describedby={hint ? `${id}-h` : undefined} value={value ?? ""} onChange={(e) => onChange(e.target.value)} />
+      <input id={id} type={type} inputMode={numeric ? "numeric" : undefined} maxLength={max} autoComplete="off" aria-describedby={hint ? `${id}-h` : undefined} value={value ?? ""} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
 }
-function Words({ label, hint, max, rows, value, onChange }: { label: string; hint: string; max: number; rows: number; value: string | null; onChange: (v: string) => void }) {
+function Pick({ label, options, value, onChange }: { label: string; options: readonly string[]; value: string | null; onChange: (v: string) => void }) {
   const id = useId();
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      <p className="hint" id={`${id}-h`}>{hint} Up to {max.toLocaleString("en-US")} characters.</p>
+      <select id={id} value={value ?? ""} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Pick one</option>
+        {options.map((o) => <option key={o}>{o}</option>)}
+      </select>
+    </div>
+  );
+}
+function Words({ label, hint, max, rows, value, onChange }: { label: string; hint?: string; max: number; rows: number; value: string | null; onChange: (v: string) => void }) {
+  const id = useId();
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <p className="hint" id={`${id}-h`}>{hint && `${hint} `}Up to {max.toLocaleString("en-US")} characters.</p>
       <textarea id={id} rows={rows} maxLength={max} aria-describedby={`${id}-h`} value={value ?? ""} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
