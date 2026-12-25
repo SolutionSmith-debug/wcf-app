@@ -18,7 +18,7 @@ import { under } from "./counter";
 import {
   CODE_LIMIT, DAY_MAX, MAIL_ALL_LIMIT, MAIL_LIMIT, MEMBER_ABSOLUTE_S, MEMBER_IDLE_S, NETWORK_LIMIT, PASSWORD_ALL_LIMIT, PASSWORD_LIMIT,
   alreadyJoined, checkCode, checkInvite, cleanEmail, clearSlowDown, countDay, createMemberSession, dropCookie, emailMac, endEverywhere, endMemberSession,
-  keepCode, keepInvite, knownDevice, loadMember, memberKey, openAccount, pendingCode, rememberDevice, renewInvite, seenNow, slowDown,
+  keepCode, keepInvite, knownDevice, loadMember, memberKey, openAccount, pendingCode, rememberDevice, renewInvite, slowDown,
   labelOf, startCode, uncount, useCode, type MC,
 } from "./member-store";
 import {
@@ -361,18 +361,16 @@ member.get("/sample/supporter", sampleSignIn("sample-supporter", "003SAMPLE00000
 // ── signed in ────────────────────────────────────────────────────────────────
 
 /**
- * The page counts its own 30 quiet minutes from this answer, and offers "Stay signed in" until they end. So this call notes
- * the time to the second. With the once-a-minute note every other call gets, the sign-in could end here up to a minute
- * before the page's count did, and "Stay signed in" pressed in that last minute signed the member out instead.
+ * How many quiet seconds this sign-in has left. The page counts down from this answer and offers "Stay signed in" until it
+ * ends. The time a sign-in was last used is noted once a minute at most, so its 30 minutes can have begun up to a minute
+ * before this call. Told the whole 30 minutes every time, the page went on offering "Stay signed in" for up to a minute
+ * after the sign-in had ended, and pressing it signed the member out instead. Saying what is really left costs no write.
  */
-const toTheSecond = createMiddleware<{ Bindings: Env; Variables: MemberVars }>(async (c, next) => {
-  await seenNow(c.env, c.get("member").idHash);
-  await next();
-});
+const quietLeft = (seenAt: number): number => Math.max(1, MEMBER_IDLE_S - Math.max(0, now() - seenAt));
 
-member.get("/session", requireMember, noInput, toTheSecond, (c) =>
+member.get("/session", requireMember, noInput, (c) =>
   c.json({
-    idleSeconds: MEMBER_IDLE_S, expiresAt: c.get("member").createdAt + MEMBER_ABSOLUTE_S, sampleData: useMock(c.env, c.req.url),
+    idleSeconds: quietLeft(c.get("member").seenAt), expiresAt: c.get("member").createdAt + MEMBER_ABSOLUTE_S, sampleData: useMock(c.env, c.req.url),
     noticesChanged: c.get("member").noticeVersion !== NOTICE_VERSION, applyOpen: applyOpen(c.env, c.req.url),
     communityOpen: communityOpen(c.env, c.req.url), fitnessOpen: fitnessOpen(c.env, c.req.url), workbookOpen: workbookOpen(c.env, c.req.url), dogLessonsOpen: handlersMayLook(c.env, c.req.url), shopOpen: shopOpen(c.env, c.req.url), tagOpen: tagOpen(c.env, c.req.url),
     sharedAccount: isShared(c.env, c.get("member").contactId),

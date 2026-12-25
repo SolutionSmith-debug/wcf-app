@@ -105,10 +105,13 @@ export async function loadMember(c: MC): Promise<MemberSession | "none" | "idle"
     await endMemberSession(c.env, hash);
     return over;
   }
+  // The time is noted once a minute at most, so seenAt can be up to a minute before this call: GET /session tells the page.
+  let seenAt = row.last_seen_at;
   if (t - row.last_seen_at >= TOUCH_EVERY_S) {
     await c.env.DB.prepare("UPDATE member_sessions SET last_seen_at = ? WHERE id_hash = ?").bind(t, hash).run();
+    seenAt = t;
   }
-  return { idHash: hash, memberId: row.member_id, contactId: row.contact_id, createdAt: row.created_at, noticeVersion: row.notice_version, countKey: row.email_mac, today: row.today ?? 0 };
+  return { idHash: hash, memberId: row.member_id, contactId: row.contact_id, createdAt: row.created_at, seenAt, noticeVersion: row.notice_version, countKey: row.email_mac, today: row.today ?? 0 };
 }
 
 /** One account's day. Far beyond what a person does by hand; after it the account slows to a few requests a minute, never locked out. */
@@ -121,11 +124,6 @@ export async function countDay(env: Env, countKey: string, dice = Math.random())
   const t = now();
   await env.DB.prepare("INSERT INTO throttle (key, tries, next_at, updated_at) VALUES (?1, ?2, ?3, ?3) ON CONFLICT (key) DO UPDATE SET tries = tries + ?2, updated_at = ?3")
     .bind(dayPrefix(t) + countKey, DAY_SAMPLE, t).run();
-}
-
-/** Notes that a sign-in was used this very second, where the once-a-minute note above isn't close enough. */
-export async function seenNow(env: Env, idHash: string): Promise<void> {
-  await env.DB.prepare("UPDATE member_sessions SET last_seen_at = ? WHERE id_hash = ?").bind(now(), idHash).run();
 }
 
 export async function endMemberSession(env: Env, idHash: string): Promise<void> {
