@@ -215,7 +215,7 @@ async function tell(env: Env, newlyBad: WatchFeed[], recovered: WatchFeed[], spa
   const lead = newlyBad.length ? "The app's hourly check found something that has stopped or gone wrong." : "The app's hourly check found these working again.";
   const to = (env.STAFF_ALERT_TO ?? "").trim().toLowerCase();
   let mailed = "no address";
-  if (to) mailed = await deliver(env, "watch", to, { subject, lead, after: [...lines, ...(origin ? [`Details: ${origin}/systems`] : [])] });
+  if (to) mailed = await deliver(env, "watch", to, { subject, from: "admin", lead, after: [...lines, ...(origin ? [`Details: ${origin}/systems`] : [])] });
   let posted = false;
   if (space && webhookFor(env, space)) {
     posted = await postChat(env, space, [`*${subject.replace(/^WCF app: /, "")}*`, ...lines, ...(origin ? [`<${origin}/systems|Open Systems & Governance>`] : [])].join("\n"));

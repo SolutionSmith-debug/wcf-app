@@ -24,6 +24,7 @@ import { SEARCHABLE, isLocalhost, useMock } from "./data";
 import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, source, validId, type C } from "./guard";
 import { chatDaily, pollUrgent } from "./chat";
 import { pollInterest } from "./interest";
+import { googleMailCallback, mailSetup } from "./google-mail";
 import { readOutbox } from "./mail";
 import { application, settlePayments } from "./application";
 import { checkin } from "./checkin";
@@ -620,6 +621,9 @@ app.route("/api/finance/books", books);
 // Finances: Stripe payments put into QuickBooks (books-page.ts). Practice company only.
 app.route("/api/finance/stripe", stripeBooks);
 app.get("/auth/quickbooks", quickbooksCallback);
+// Sending email through Google as the info address (google-mail.ts). Salesforce admins only.
+app.route("/api/mail-setup", mailSetup);
+app.get("/auth/google-mail", googleMailCallback);
 // Ads and website results: Meta ads, Google Ads, the Google Ad Grant and Google Analytics, read only (marketing.ts).
 app.route("/api/marketing", marketing);
 // Giving histories, "is this a gift?", and the thank-you list and rules (giving.ts).

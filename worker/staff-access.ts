@@ -154,7 +154,7 @@ async function settle(c: C, userId: string, made: Made[], person: string | null)
     if (to && told.length) {
       const origin = env.APP_ORIGIN ?? "";
       await deliver(env, "access", to, {
-        subject: "WCF app: a staff access change",
+        subject: "WCF app: a staff access change", from: "admin",
         lead: told.map((t) => `${s.displayName} ${t}`).join(" "),
         after: [`Why, and everyone's roles: ${origin}/staff-access`, "If you didn't expect this, check with them, and look at the list of changes on that page."],
       });

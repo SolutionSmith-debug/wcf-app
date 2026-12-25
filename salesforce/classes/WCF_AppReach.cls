@@ -3,7 +3,7 @@
  * Dec 23 2026: "we should be able to message the user directly and automatically log an outreach").
  *
  *   GET  /services/apexrest/wcfappreach/v1/ways?id=<WCF_Outreach__c Id>
- *        Who it is about and which ways are open: { id, personId, firstName, phone, email, stop, emailStop, doNotCall, sensitive }
+ *        Who it is about and which ways are open: { id, personId, firstName, phone, email, stop, emailStop, doNotCall, sensitive, track }
  *   POST /services/apexrest/wcfappreach/v1/start   { "id", "way": "email"|"app", "text", "key" }
  *        Keeps the message (WCF_Staff_Message__c, "Sending") before the app sends it. Answers { message, state, email, firstName }.
  *        The same key again answers with the same message, so a second press never sends twice.
@@ -39,7 +39,8 @@ global with sharing class WCF_AppReach {
             if (o == null) return;
             Person p = person(o);
             WCF_AppApi.send(200, new Map<String, Object>{ 'id' => o.Id, 'personId' => o.Contact__c, 'firstName' => p.firstName,
-                'phone' => p.phone, 'email' => p.email, 'stop' => p.stop, 'emailStop' => p.emailStop, 'doNotCall' => p.doNotCall, 'sensitive' => sensitive(o) });
+                'phone' => p.phone, 'email' => p.email, 'stop' => p.stop, 'emailStop' => p.emailStop, 'doNotCall' => p.doNotCall, 'sensitive' => sensitive(o),
+                'track' => WCF_AppTracks.ofReason(o.Reason__c) });
         } catch (System.QueryException e) { no(403, 'forbidden');
         } catch (System.NoAccessException e) { no(403, 'forbidden');
         } catch (Exception e) { broke('GET', e); }

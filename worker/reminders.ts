@@ -47,7 +47,7 @@ export async function dueRemindersDaily(env: Env, at = Date.now()): Promise<{ se
       if (!due.length) continue;
       // One email a day at most, about the soonest.
       const first = due.reduce((a, b) => (b.dueOn < a.dueOn ? b : a));
-      const r = await sendMail(env, env.APP_ORIGIN, "reminder", email, "", { dueOn: first.dueOn, past: first.days < 0 });
+      const r = await sendMail(env, env.APP_ORIGIN, "reminder", email, "", { dueOn: first.dueOn, past: first.days < 0 }, "k9");
       // The log says an email went; never what it was about.
       await audit(env, { actorName: "Daily reminders", action: "handler.reminder", recordId: p.contactId, outcome: r === "failed" ? "error" : "ok", detail: r });
       if (r !== "failed") sent++;

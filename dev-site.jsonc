@@ -12,7 +12,7 @@
     "INTEREST_INVITES": "1",
     "BOARD_DIRECTOR_SIGNIN": "0",
     "BOOKS_WRITE": "practice",
-    "MAIL_MODE": "outbox",
+    "MAIL_MODE": "admin",
     "MAIL_ALLOW": "",
     "WP_EVENTS_LIVE": "0"
   }

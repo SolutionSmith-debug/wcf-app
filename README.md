@@ -108,8 +108,20 @@ any passkeys made on the workers.dev address stop working there; members sign in
 add a new one.
 
 Email: `MAIL_MODE="outbox"` keeps account emails, encrypted, on Systems & Governance for Salesforce
-admins. Real sending needs `MAIL_MODE="send"`, a `send_email` binding named `EMAIL`, `MAIL_FROM`, and
+admins. `"admin"` really sends, to `STAFF_ALERT_TO` only, and holds the rest: the dev site uses this. `"send"` really sends to
 `MAIL_ALLOW` (a list of test addresses, or `*` for everyone).
+
+It goes out through Google as WCF's info address (`worker/google-mail.ts`):
+1. In WCF's Google Cloud project (Gmail API on, consent screen Internal), make a Web application client with the redirect address
+   `<the app's address>/auth/google-mail`.
+2. Put its two keys in the Worker as secrets: `GOOGLE_MAIL_CLIENT_ID` and `GOOGLE_MAIL_CLIENT_SECRET`.
+3. The program addresses go in the secret `MAIL_SENDERS`, as JSON: `{"resiliency":"…","k9":"…","community":"…"}`. One left out
+   uses the info address. In the info mailbox's Gmail settings, add each one (and the admin one) under "Send mail as".
+4. A Salesforce admin presses Connect Google on Systems & Governance, signs in to Google as the info address, and presses Send
+   test emails. An address missing from "Send mail as" shows the info address as its sender instead.
+
+Google allows about 2,000 emails a day from one mailbox. Without Google's keys the app falls back to a Cloudflare `send_email`
+binding named `EMAIL` with `MAIL_FROM`.
 
 Program steps and form invitations need the Salesforce service user: see `salesforce/README.md`.
 

@@ -40,7 +40,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   AES-GCM encrypted), one-time OAuth state, member accounts (hashed password, hashed email
   address, Salesforce Contact Id, passkey public keys), member sessions, known devices, short-lived codes,
   invitations (and, for a sign-up staff have to check, the name typed, encrypted until it's settled), slow-down counts, held emails (encrypted), photo and video storage counts, staff
-  last-visit times ("since you were last here"), the QuickBooks connection's encrypted keys and an audit log. No copies of people's records. Drafts of member forms go to Salesforce, not D1.
+  last-visit times ("since you were last here"), the QuickBooks and Google mail connections' encrypted keys and an audit log. No copies of people's records. Drafts of member forms go to Salesforce, not D1.
 - R2 (`MEDIA`) holds dog handlers' training photos and videos, the videos on sponsorships and on community posts from WCF, and proof
   for the leaderboard until someone decides on it (or while its member shows the video), only (too big for Salesforce). Each has a
   `WCF_Handler_Upload__c` or `WCF_Sponsor_Media__c` record in Salesforce that decides who sees it; receipts and dog records are
@@ -125,6 +125,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - An account is bound to one Contact at invitation time. Anything ambiguous waits for staff.
 - Members see plain steps: never notes, scores, flags, staff names, or a decline.
 - Emails never name a program and carry a code, not a link that signs in.
+- Who an email is from (Seth, Dec 24 2026, "Yes, as listed"; `src/lib/mail-setup.ts`, `worker/google-mail.ts`): Resiliency, service dog and community relations
+  follow-ups go out from their own addresses, so the address can show the program. The sender's name is always Warriors Choice Foundation and the words still never name
+  one. Accounts, codes, notices and high-risk or check-in follow-ups stay on the info address. The app can only send, never read a mailbox.
 - Every member screen shows the Veterans Crisis Line (`MemberFrame` does this).
 - Changing a notice in `src/legal/content.tsx` means changing `NOTICE_VERSION` in `src/legal/version.ts`
   (a new date, or the same date with `.2`, `.3` for another change that day); members are then asked to accept it.

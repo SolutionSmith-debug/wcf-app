@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { privateWords, REACH_STARTER } from "../src/lib/reach";
 import { statusWords } from "../src/lib/followups";
 import { resetSampleMessages } from "../worker/member-from-wcf";
+import { seal } from "../worker/crypto";
+import { forgetMailKey } from "../worker/google-mail";
 import { resetMock } from "../worker/mock";
 import type { Env } from "../worker/types";
 import { call, cookieFrom, makeEnv } from "./helpers";
@@ -281,5 +283,47 @@ describe("sample data", () => {
     expect(i.phone).toBeTruthy();
     const r = await call(e, `${at}/api/outreach/${i.id}/message`, { method: "POST", cookie, write: true, body: JSON.stringify({ way: "app", text: "Is Tuesday good?", key: PRESS }) });
     expect(await r.json()).toMatchObject({ state: "sent", logged: true, item: { status: i.status } });
+  });
+});
+
+describe("whose address it goes out from (Seth, Dec 24 2026)", () => {
+  const google = makeEnv({
+    DEV_MOCK: "0", SF_ORG_ID: ORG, MAIL_MODE: "send", MAIL_ALLOW: "*", GOOGLE_MAIL_CLIENT_ID: "client", GOOGLE_MAIL_CLIENT_SECRET: "secret",
+    MAIL_SENDERS: JSON.stringify({ resiliency: "class-test@warriorschoice.org", k9: "dogs-test@warriorschoice.org", community: "events-test@warriorschoice.org" }),
+  });
+  let raw: string[], silent: boolean;
+  beforeEach(async () => {
+    raw = []; silent = false;
+    forgetMailKey();
+    await env.DB.prepare("INSERT INTO app_state (key, value, updated_at) VALUES ('google-mail', ?, 1)").bind(JSON.stringify({ refresh: await seal(google.TOKEN_ENC_KEY, "lasting"), lapsed: 0 })).run();
+    const before = vi.mocked(globalThis.fetch).getMockImplementation()!;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url === "https://oauth2.googleapis.com/token") return json({ access_token: "key", expires_in: 3600 });
+      if (!url.startsWith("https://gmail.googleapis.com/")) return before(input, init);
+      raw.push(atob((JSON.parse(String(init?.body)) as { raw: string }).raw.replace(/-/g, "+").replace(/_/g, "/")));
+      if (silent) throw new Error("cut off");
+      return json({ id: "m" });
+    });
+  });
+  const from = () => /From: Warriors Choice Foundation <(.*?)>/.exec(raw.at(-1)!)![1];
+
+  it("follows the follow-up's track, and a flagged or unsorted one uses the info address", async () => {
+    let n = 0;
+    for (const [track, address] of [["resiliency", "class-test"], ["k9", "dogs-test"], ["community", "events-test"], ["safety", "info"], ["other", "info"], [undefined, "info"]]) {
+      ways = { ...ways, track };
+      started = { ...started, message: `a7AWK00000${n}REACHAA` };
+      expect((await send(google, { way: "email", text: WORDS, key: `press-000000000000001${n++}` })).status).toBe(200);
+      expect(from()).toBe(`${address}@warriorschoice.org`);
+    }
+  });
+  it("is never sent twice when Google doesn't say whether it took it", async () => {
+    silent = true;
+    expect(await send(google, { way: "email", text: WORDS, key: PRESS })).toMatchObject({ status: 409, body: { error: "unsure" } });
+    silent = false;
+    started = { ...started, fresh: false };
+    expect(await send(google, { way: "email", text: WORDS, key: PRESS })).toMatchObject({ status: 409, body: { error: "unsure" } });
+    expect(raw).toHaveLength(1);
+    expect(posts.some((p) => p.path === "done")).toBe(false);
   });
 });

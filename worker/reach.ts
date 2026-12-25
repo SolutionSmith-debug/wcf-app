@@ -20,11 +20,12 @@
 
 import { Hono } from "hono";
 import { CONTACT_EMAIL } from "../src/legal/links";
+import { isTrackKey, type TrackKey } from "../src/lib/tracks";
 import { CALL_NOTE_MAX, REACH_MAX, isCallResult, isReachWay, privateWords, type ReachSent, type ReachStop, type ReachWay, type ReachWays } from "../src/lib/reach";
 import { accountStatus } from "./accounts";
 import { cleanItem, useMock } from "./data";
 import { handleSfError, jsonObject, requireAppWrite, requireSession, validId, type C } from "./guard";
-import { deliver, sendMail } from "./mail";
+import { MailUnsure, deliverOnce, sendMail } from "./mail";
 import { sampleArrives } from "./member-from-wcf";
 import { cleanEmail } from "./member-store";
 import { mockEmails, mockReach, mockTried } from "./mock";
@@ -45,7 +46,7 @@ const obj = (x: unknown): Record<string, unknown> => (x && typeof x === "object"
 const text = (x: unknown, max: number): string | null => (typeof x === "string" && x.trim() ? x.trim().slice(0, max) : null);
 const typed = (x: string) => x.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, " ").trim();
 
-interface Facts { personId: string | null; firstName: string | null; phone: string | null; email: string | null; stop: boolean; optedOut: boolean; doNotCall: boolean; sensitive: boolean }
+interface Facts { personId: string | null; firstName: string | null; phone: string | null; email: string | null; stop: boolean; optedOut: boolean; doNotCall: boolean; sensitive: boolean; track: TrackKey | null }
 
 async function facts(c: C, id: string): Promise<Facts> {
   const r = obj(mock(c) ? mockReach(id) : await apex<unknown>(c.env, c.get("session"), "GET", "/ways", { id }, undefined, BASE));
@@ -53,6 +54,8 @@ async function facts(c: C, id: string): Promise<Facts> {
   return {
     personId: typeof r.personId === "string" && validId(c, r.personId) ? r.personId : null, firstName: text(r.firstName, 80), phone: text(r.phone, 40), email: text(r.email, 254),
     stop: r.stop !== null && r.stop !== undefined, optedOut: r.emailStop !== null && r.emailStop !== undefined, doNotCall: r.doNotCall === true, sensitive: r.sensitive !== false,
+    // Whose address it goes out from. High-risk and check-in follow-ups are no track's, so those use the info address.
+    track: isTrackKey(r.track) ? r.track : null,
   };
 }
 
@@ -115,7 +118,7 @@ reach.post("/:id/message", requireAppWrite, async (c) => {
       const before = await claim(c.env, m.id);
       // Another press is sending it right now, or was cut off while it did: whether it went out can't be known.
       if (before === "sending") return c.json({ error: "unsure" }, 409);
-      went = before ?? (to ? await deliver(c.env, "outreach", to, email(f.firstName, words)) : "failed");
+      went = before ?? (to ? await deliverOnce(c.env, "outreach", to, { ...email(f.firstName, words), from: f.track ?? "info" }) : "failed");
       if (before === null) await settle(c.env, m.id, went);
     }
     const result = went === "outbox" ? "held" : went;
@@ -132,7 +135,7 @@ reach.post("/:id/message", requireAppWrite, async (c) => {
         return c.json({ error: "not_finished" }, 502);
       }
       const before = await claim(c.env, m.id);
-      const n: Went = before === "sending" ? "sent" : before ?? (to ? await sendMail(c.env, origin, "message", to) : "failed");
+      const n: Went = before === "sending" ? "sent" : before ?? (to ? await sendMail(c.env, origin, "message", to, "", undefined, f.track ?? "info") : "failed");
       if (before === null) await settle(c.env, m.id, n);
       notice = n === "outbox" ? "held" : n === "sent" ? "sent" : "none";
       if (mock(c) && f.personId) sampleArrives(f.personId, words);
@@ -140,6 +143,11 @@ reach.post("/:id/message", requireAppWrite, async (c) => {
     await note(c, "outreach.message", id, "ok", [way, result === "held" && "held", item === null && "not logged"].filter(Boolean).join(", "));
     return c.json({ way, state: result, notice, logged: item !== null, item } satisfies ReachSent);
   } catch (e) {
+    if (e instanceof MailUnsure) {
+      // It may have gone. Its turn stays taken, so pressing again never sends a second one.
+      await note(c, "outreach.message", id, "error", `${way}, not known if sent`);
+      return c.json({ error: "unsure" }, 409);
+    }
     await note(c, "outreach.message", id, denied(e), `${way}, ${why(e)}`);
     return trouble(c, e);
   }
