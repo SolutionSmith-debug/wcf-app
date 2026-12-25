@@ -288,6 +288,18 @@ private class WCF_DonationTest {
         System.assertEquals('Disputed with the card company: product not received.', gift('FA-502').Failure_Reason__c);
     }
 
+    /** Stripe sends a missed notice again for days, so the notice of a first, smaller refund can arrive after the one that says all of it went back. */
+    @isTest static void anOlderRefundNoticeThatArrivesLateLowersNothing() {
+        config(true);
+        happens(event('payment_intent.succeeded', intent('pi_a', '10', '501')));
+        Map<String, Object> first = event('charge.refunded', new Map<String, Object>{ 'id' => 'ch_pi_a', 'payment_intent' => 'pi_a', 'amount' => 2608, 'amount_refunded' => 1000 });
+        first.put('created', nowSec() - 3600);
+        happens(event('charge.refunded', new Map<String, Object>{ 'id' => 'ch_pi_a', 'payment_intent' => 'pi_a', 'amount' => 2608, 'amount_refunded' => 2608 }));
+        happens(first);
+        System.assertEquals('Refunded', gift('FA-501').Status__c, 'the first refund\'s notice came last: all of it had already gone back');
+        System.assertEquals(26.08, gift('FA-501').Refunded_Amount__c);
+    }
+
     @isTest static void aRefundBeforeTheReceiptStopsIt() {
         WCF_Donation_Config__c cfg = config(false);
         happens(event('payment_intent.succeeded', intent('pi_a', '10', '501')));
