@@ -29,7 +29,8 @@ jobs:
   dev-site:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # Salesforce may keep a save waiting behind another one, and its tests run one at a time.
+    timeout-minutes: 150
     # Its secrets are given to main only.
     environment: dev-site
     outputs:
@@ -99,8 +100,24 @@ jobs:
         run: |
           mapfile -t args < letterfix-args.txt
           [ "$SEND" = 1 ] || args+=(--dry-run)
-          ok=0; sf project deploy start --target-org letterfix --wait 40 --concise "${args[@]}" > "$RUNNER_TEMP/sf.txt" 2>&1 || ok=$?
+          ok=0; sf project deploy start --target-org letterfix --wait 90 --concise "${args[@]}" > "$RUNNER_TEMP/sf.txt" 2>&1 || ok=$?
           sed -E 's/[A-Za-z0-9_.+-]+@[A-Za-z0-9.-]+/(address)/g; s/\b[0-9A-Za-z]{5}0{4}[0-9A-Za-z]{6}([0-9A-Za-z]{3})?\b/(id)/g' "$RUNNER_TEMP/sf.txt" | tail -n 300
+          # Salesforce carries on when we stop waiting, so ask how it stands, and call it off rather than let it finish unseen.
+          state() { sf project deploy report --use-most-recent --json 2>/dev/null | node -e 'let t = ""; process.stdin.on("data", (d) => t += d).on("end", () => { try { console.log(String(JSON.parse(t).result.status).replace(/\W/g, "")); } catch { console.log("unknown"); } })'; }
+          if [ "$ok" != 0 ]; then
+            now=$(state)
+            if [[ "$now" =~ ^(Pending|InProgress|Canceling|FinalizingDeploy)$ ]]; then
+              echo "Salesforce was still working on the save after the longest wait. Calling it off."
+              sf project deploy cancel --use-most-recent --wait 15 > /dev/null 2>&1 || true
+              now=$(state)
+            fi
+            case "$now" in
+              Succeeded) echo "Salesforce finished the save."; ok=0 ;;
+              Canceled) echo "Called off: nothing was saved. Run the release again." ;;
+              Failed) echo "Salesforce refused it: nothing was saved." ;;
+              *) echo "It isn't known how the save ended. Look at Deployment Status in LetterFix before the next release." ;;
+            esac
+          fi
           exit "$ok"
 
       - name: Database changes, then the site
