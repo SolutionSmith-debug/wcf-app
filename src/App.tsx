@@ -85,7 +85,9 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" | "tag" }>
       navigate("/");
       return null;
     }
-    const reason = route.name === "login" ? route.error : state.kind === "out" ? state.reason : null;
+    // The address says why only when Salesforce sent someone back here. Signing out after 30 quiet minutes also goes to
+    // /login, with its reason kept in the page: without it the sign-in page said nothing about what happened.
+    const reason = (route.name === "login" ? route.error : null) ?? (state.kind === "out" ? state.reason : null);
     const back = route.name === "login" ? "/" : location.pathname + location.search;
     return <LoginPage reason={reason} returnTo={back} />;
   }
