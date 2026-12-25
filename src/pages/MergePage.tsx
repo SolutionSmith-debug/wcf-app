@@ -309,7 +309,7 @@ function PickRow({ r, pick, onPick }: { r: MergeRow; pick: Side; onPick?: (k: Pi
     if (!onPick || !v) return <td data-label={label}>{v ? <span className={pick === side ? "merge-kept" : "merge-left"}>{v}{pick === side && !r.same && r.keep && r.gone ? <span className="sr-only"> (picked)</span> : null}</span> : <Nothing />}</td>;
     return (
       <td data-label={label} className="pick-cell">
-        <label className={`choice${pick === side ? " on" : ""}`}>
+        <label className={`answer${pick === side ? " on" : ""}`}>
           <input type="radio" name={id} checked={pick === side} onChange={() => onPick(r.key, side)} aria-label={`${PICK_LABEL[r.key]}: ${v}`} />
           <span>{v}</span>
         </label>

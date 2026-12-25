@@ -166,7 +166,7 @@ function Checkins({ list }: { list: MemberClass["checkins"] }) {
         {list.map((x, i) => (
           <li key={i}>
             <span className="step-label">{x.label}</span>
-            <span className="row-meta">{checkinText(x)}{x.state === "open" && <>. <a href="/member/checkin" onClick={onLink}>Fill it in</a></>}</span>
+            <span className="row-meta">{checkinText(x)}{x.state === "open" && <> <a className="link-btn" href="/member/checkin" onClick={onLink}>Fill it in<span className="sr-only">: {x.label}</span></a></>}</span>
           </li>
         ))}
       </ul>

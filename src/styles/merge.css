@@ -2,7 +2,7 @@
 .merge-table { table-layout: fixed; }
 .merge-table th:first-child { width: 24%; }
 .merge-table tbody th, .merge-table td { overflow-wrap: anywhere; }
-.merge-table .choice { min-height: 44px; }
+.merge-table .answer { min-height: 44px; }
 .merge-table .pick-cell { padding-top: 6px; padding-bottom: 6px; }
 .merge-role { display: block; margin-bottom: 2px; }
 .merge-table thead a { font-size: 16px; text-transform: none; letter-spacing: 0; color: var(--ink); }

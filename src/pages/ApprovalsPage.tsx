@@ -155,7 +155,7 @@ function DecideForm({ r, onChanged }: { r: ApprovalRequest; onChanged: (text: st
     }
   };
   const opt = (v: typeof decision, label: string, off = false) => (
-    <label className={`choice${decision === v ? " on" : ""}`}>
+    <label className={`answer${decision === v ? " on" : ""}`}>
       <input type="radio" name={id} value={v} checked={decision === v} disabled={off} onChange={() => setDecision(v)} />
       <span>{label}</span>
     </label>

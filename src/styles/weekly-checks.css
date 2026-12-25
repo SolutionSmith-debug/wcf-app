@@ -1,9 +1,7 @@
-/* Weekly checks (staff). Red only as the bar on the picked week and in filled buttons; the words say the same thing. */
+/* Weekly checks (staff). The weeks are chips; red only in the main button. */
 .wc-weeks { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; margin: 12px 0; }
-.wc-weeks button { display: flex; flex-direction: column; gap: 2px; min-height: 56px; padding: 8px 10px; text-align: left; border: 1px solid var(--line); border-top: 5px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--ink); cursor: pointer; }
-.wc-weeks button span { font-size: 14px; color: var(--muted); }
-.wc-weeks button[aria-pressed="true"] { border-color: var(--ink); border-top-color: #DB0000; }
-.wc-weeks button:hover { background: var(--chip); }
+.wc-weeks .chip { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 56px; padding: 8px 12px; text-align: left; }
+.wc-weeks .chip span { font-size: 14px; }
 
 .wc-list { list-style: none; margin: 0 0 12px; padding: 0; }
 .wc-list > li { padding: 16px 0; border-bottom: 1px solid var(--line); }

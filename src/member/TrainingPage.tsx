@@ -419,7 +419,7 @@ export function Question({ q, index, count, value, missing, onChange }: { q: Qui
       {missing && <p className="q-need" id={`${id}-m`}>This question needs an answer.</p>}
       <div className="choices">
         {q.choices.map((c) => (
-          <label key={c.key} className={`choice${value === c.key ? " on" : ""}`}>
+          <label key={c.key} className={`answer${value === c.key ? " on" : ""}`}>
             <input type="radio" name={id} value={c.key} checked={value === c.key} onChange={() => onChange(c.key)} />
             <span><span className="choice-key">{c.key}.</span> {c.text}</span>
           </label>
