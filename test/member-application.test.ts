@@ -1,7 +1,7 @@
 // The service dog application: the shared answer rules, saving, uploads, the fee and sending.
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanAnswers, fileType, finalAnswers, problems, shows } from "../src/lib/form";
+import { cleanAnswers, fileType, finalAnswers, problemWith, problems, shows } from "../src/lib/form";
 import { createInvite } from "../worker/member-store";
 import { forgetForm } from "../worker/application-data";
 import { settlePayments } from "../worker/application";
@@ -70,6 +70,13 @@ describe("the answer rules", () => {
     expect(left).toEqual(["dogs.0.name", "dob", "weight", "dd214"]);
     expect(problems(FORM, { ...GOOD, dob: "2026-02-30" }, new Set(["dd214"]), today).map((p) => p.key)).toEqual(["dob"]);
     expect(problems(FORM, GOOD, new Set(["dd214"]), today)).toEqual([]);
+  });
+  it("refuses an email address Salesforce would refuse, before any fee is paid", () => {
+    // Salesforce checks an email field when the application is created, which is after the card was charged.
+    const q = { type: "email" as const, key: "relativeEmail", label: "Email" };
+    for (const ok of ["name@example.com", "First.Last+dog@mail.example.org", "o'brien_1@example-two.co"]) expect(problemWith(q, ok, today), ok).toBeNull();
+    for (const bad of ["name@example.com,", "name@example.com.", "<name@example.com>", "name@example..com", "name@exam_ple.com", "jos\u00e9@example.com", ".name@example.com", "na..me@example.com", "name@-example.com", "name@example.c0m;"])
+      expect(problemWith(q, bad, today) ?? "accepted", bad).toMatch(/full email address/);
   });
   it("knows a file by its contents", () => {
     const zip = (s: string) => new Uint8Array([0x50, 0x4b, 3, 4, ...new TextEncoder().encode(s)]);
