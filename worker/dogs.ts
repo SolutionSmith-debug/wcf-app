@@ -4,7 +4,7 @@
 //   POST /:id/heat                {on, signs, note}   a heat staff saw or were told about
 //   POST /:id/parents             {sire, dam}         the parents of the dog's whole litter (null = not known)
 //   POST /heat/:heatId/seen       it leaves Everything waiting
-//   POST /heat/:heatId/remove     only one that staff added
+//   POST /heat/:heatId/remove     any of them, also one a handler marked by mistake
 //
 // Runs as the signed-in staff user through the Apex class WCF_AppDogs, so their permission sets decide what they see and
 // whether they may change anything. A dog is named by its Salesforce Id in the address, like a person's page. The activity

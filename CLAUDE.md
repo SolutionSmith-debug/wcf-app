@@ -182,7 +182,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   menu line: My dog links to it. Files still go in through My dog's record form. Staff: `/service-dog/dogs` (`worker/dogs.ts`, Apex `WCF_AppDogs`), with a heat calendar and a
   page for each dog with its family. The expected date is worked out only in `src/lib/dog-health.ts`, shown 2 and 3 weeks either side, always called an estimate. No
   accepted or "normal" lab value anywhere until WCF brings them, and the app never says what a result means. A dog's parents are its litter's, so changing
-  them changes the whole litter. Someone who has a dog later sees the days of its heats only. Never an agent tool. The log gets the step and record, never a sign, note or result.
+  them changes the whole litter. Someone who has a dog later sees the days of its heats only. Staff can take off any heat, also one a handler marked by mistake. Never an agent tool. The log gets the step and record, never a sign, note or result.
 - Red here is only a main button, where you are, or late. Totals, week bars and done ticks are grey or black.
 
 ## Emergency patch (Seth and A.J., Dec 24 2026)

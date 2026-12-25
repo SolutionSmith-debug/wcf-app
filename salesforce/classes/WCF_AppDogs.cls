@@ -5,7 +5,7 @@
  *   GET  /services/apexrest/wcfappdogs/v1/dog?id=        one dog: facts, handlers, heats, papers with lab results, family
  *   POST /services/apexrest/wcfappdogs/v1/heat           {dog, on, signs, note}   a heat staff saw or were told about
  *   POST /services/apexrest/wcfappdogs/v1/heat/seen      {heat}                   "I've seen it": it leaves Everything waiting
- *   POST /services/apexrest/wcfappdogs/v1/heat/remove    {heat}                   only one that staff added
+ *   POST /services/apexrest/wcfappdogs/v1/heat/remove    {heat}                   any of them, also one a handler marked by mistake
  *   POST /services/apexrest/wcfappdogs/v1/parents        {dog, sire, dam}         the parents of the dog's whole litter
  *
  * Runs as the signed-in staff user: "with sharing" and every query in user mode, so their permission sets (WCF Handler
@@ -56,7 +56,6 @@ global with sharing class WCF_AppDogs {
             } else if (r == 'heat/remove') {
                 WCF_Dog_Heat__c h = theHeat(b.get('heat'));
                 dogId = h.Dog__c;
-                if (h.Handler__c != null) throw fail(400, 'handlers_mark');
                 WCF_DogHealth.removeHeat(h.Id);
             } else if (r == 'parents') {
                 dogId = theDog(b.get('dog'));

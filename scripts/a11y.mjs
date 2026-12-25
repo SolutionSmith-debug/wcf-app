@@ -659,6 +659,7 @@ const memberSteps = (t) => [
   }],
   ["/service-dog/dogs (adding a heat, and changing the parents)", async () => {
     await t.go("/service-dog/dogs/a0XSAMPLE0009001");
+    await t.page.click("button:has-text('Take it off')");
     await t.page.click("button:has-text('Add a heat')");
     await t.page.click("button:has-text('Change the parents')");
     await t.page.waitForSelector("form[aria-label^='Parents'] select");

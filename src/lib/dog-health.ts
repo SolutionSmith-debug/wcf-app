@@ -116,7 +116,6 @@ export interface DogProfile extends DogFacts {
 export const DOG_NO: Record<string, string> = {
   male_dog: "This dog is male, so there is no heat to mark.",
   already_marked: "A heat is already marked within six weeks of that day.",
-  handlers_mark: "The handler marked this one, so only they can take it back.",
   already_seen: "WCF has already seen this one, so it stays. Email WCF if it's a mistake.",
   same_dog: "Pick two different dogs.",
   wrong_sex: "The father has to be a male dog and the mother a female.",
