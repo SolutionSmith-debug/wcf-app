@@ -26,6 +26,8 @@ import type { EventInput, EventList, SiteImage, WebsiteEventsData } from "./webs
 export type BoardAnswer = { cycle: BoardCycle } | { overview: BoardOverview } | { register: Register } | { roster: Roster } | { ok: true };
 
 export class ApiError extends Error {
+  /** A save whose answer never came: it may be there all the same, so nobody should be told just to try again. */
+  unsure = false;
   /** body: whatever else the answer said, such as how long to wait. */
   constructor(public status: number, public code: string, public body: Record<string, unknown> = {}) {
     super(code);
@@ -56,12 +58,16 @@ export async function send<T>(path: string, init: RequestInit = {}): Promise<T> 
   return body as T;
 }
 
+/** Sent as a POST only to keep what was typed out of the address: these save nothing. */
+const LOOKUPS = new Set(["/api/people", "/api/tools/find", "/api/volunteers/people"]);
+
 /** The staff side. (The member side has its own sign-in: src/member/api.ts.) */
 async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {
     return await send<T>(path, init);
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) window.dispatchEvent(new CustomEvent(SIGNED_OUT_EVENT, { detail: e.code }));
+    if (e instanceof ApiError && e.code === "salesforce_unavailable" && init.method === "POST" && !LOOKUPS.has(path)) e.unsure = true;
     throw e;
   }
 }
@@ -248,7 +254,9 @@ export function errorText(e: unknown): string {
       case "own_record": return "This is your own participant record. Staff accounts can't open their own record, flags or scores. If something on it needs changing, ask another staff member.";
       case "forbidden": return "Your Salesforce access doesn't include this. Ask an admin to add the WCF App permission set.";
       case "not_found": return "That record wasn't found, or you don't have access to it in Salesforce.";
-      case "salesforce_unavailable": return "Salesforce didn't answer. Try again in a minute.";
+      case "salesforce_unavailable": return e.unsure
+        ? "Salesforce didn't answer, so this may or may not have saved. Look for it before you try again."
+        : "Salesforce didn't answer. Try again in a minute.";
       case "rejected": return "Salesforce didn't accept that change. Refresh and try again.";
       case "bad_query": return "Type a letter or a number to search.";
       case "bad_date": return "Pick a date from today to one year ahead.";
