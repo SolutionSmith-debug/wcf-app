@@ -14,7 +14,7 @@ import { now } from "../worker/session";
 import { TOOLS } from "../worker/agent-tools";
 import type { HoursLog } from "../src/lib/events-types";
 import { VOLUNTEER_TERMS } from "../src/lib/member-events";
-import { LINK_DAYS, STAFF_BACK_DAYS, WORK_KINDS, WORK_PLACES, checkEntry, cleanSignature, hoursIn, periodDays, type ApprovedHours, type HoursToApprove, type VolunteerHoursPerson } from "../src/lib/volunteer-hours";
+import { LINK_DAYS, STAFF_BACK_DAYS, WORK_KINDS, WORK_PLACES, checkEntry, cleanSignature, hoursIn, linkToken, periodDays, type ApprovedHours, type HoursToApprove, type VolunteerHoursPerson } from "../src/lib/volunteer-hours";
 import kindField from "../salesforce/objects/GW_Volunteers__Volunteer_Hours__c/fields/Work_Kind__c.field-meta.xml?raw";
 import placeField from "../salesforce/objects/GW_Volunteers__Volunteer_Hours__c/fields/Work_Place__c.field-meta.xml?raw";
 
@@ -72,6 +72,14 @@ describe("a volunteer's own link", () => {
     for (const bad of [await sealed({ p: "hours", c: CONTACT_A, i: WAIT_A }), await sealed({ p: "hours-link", c: "001WK0000000AAAAAA", x: now() + 9 }), await sealed({ p: "hours-link", c: CONTACT_A }),
       (await makePass(e.TOKEN_ENC_KEY, CONTACT_A)).replace("WCFP1", "WCFH1"), token.slice(0, -3) + "AAA", CONTACT_A, "", null, "WCFH1." + "A".repeat(500)])
       expect(await readHoursToken(e, bad), String(bad).slice(0, 30)).toBeNull();
+  });
+
+  it("reads a link an email program mangled as one that doesn't work, never as a page that won't open", () => {
+    expect(linkToken("#WCFH1.abc_DEF-123")).toBe("WCFH1.abc_DEF-123");
+    expect(linkToken("#WCFH1.abc%2D123")).toBe("WCFH1.abc-123");
+    // A stray % or half a character can't be read as an address at all: no token, so the page says the link doesn't work.
+    for (const bad of ["#WCFH1.abc%", "#WCFH1.abc%E2%80", "#%zz"]) expect(linkToken(bad)).toBe("");
+    expect(linkToken("")).toBe("");
   });
 
   it("opens that person's hours and certificate, and signs nobody in", async () => {

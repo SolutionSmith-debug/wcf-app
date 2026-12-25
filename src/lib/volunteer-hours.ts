@@ -23,6 +23,17 @@ export const HOURS_BACK_DAYS = 365;
 export const STAFF_BACK_DAYS = 455;
 /** How long a volunteer's own link works. */
 export const LINK_DAYS = 90;
+/**
+ * The token in a link's address, after the #. An email program can leave a stray % in it, which a browser can't read as an
+ * address at all: that is a link that doesn't work, so the answer is no token, never a page that won't open.
+ */
+export function linkToken(hash: string): string {
+  try {
+    return decodeURIComponent(hash.slice(1));
+  } catch {
+    return "";
+  }
+}
 
 export interface WorkEntry { day: string; hours: number; kind: WorkKind; place: WorkPlace; details: string }
 
