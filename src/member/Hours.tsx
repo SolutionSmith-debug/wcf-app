@@ -4,7 +4,7 @@ import { CertificatePicker } from "../components/volunteers/CertificatePicker";
 import { WorkFields, emptyWork, readWork, type WorkDraft } from "../components/volunteers/WorkFields";
 import { ApiError } from "../lib/api";
 import { CONTACT_EMAIL } from "../legal/links";
-import { ENTRY_TEXT, WAITING_MAX, sayHours, totalHours, type EntryProblem, type MyHours } from "../lib/volunteer-hours";
+import { ENTRY_TEXT, WAITING_MAX, hoursWereSent, sayHours, totalHours, type EntryProblem, type MyHours } from "../lib/volunteer-hours";
 import { memberError } from "./api";
 import { PoliciesCheck } from "./Events";
 import type { HoursSource } from "./hours-api";
@@ -56,7 +56,13 @@ function LogWork({ h, from, onSaved }: { h: MyHours; from: HoursSource; onSaved:
     if (!h.agreed && !agree) return act.setMsg({ ok: false, text: "Please read WCF's volunteer policies and check the box first." });
     undo.setMsg(null);
     void act.run(async () => {
-      onSaved(await from.send(e, !h.agreed));
+      onSaved(await from.send(e, !h.agreed).catch(async (x: unknown) => {
+        // No answer, or a broken one: Salesforce may have kept the hours all the same. So they are read again, and hours
+        // that are waiting now were sent.
+        const now = !(x instanceof ApiError) || x.status >= 500 ? await from.read().catch(() => null) : null;
+        if (now && hoursWereSent(h, now, e)) return now;
+        throw x;
+      }));
       setV(emptyWork(h.today));
     }, `Thank you. ${sayHours(e.hours)} sent to WCF for approval.`);
   };

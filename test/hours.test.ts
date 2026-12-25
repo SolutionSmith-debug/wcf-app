@@ -14,7 +14,7 @@ import { now } from "../worker/session";
 import { TOOLS } from "../worker/agent-tools";
 import type { HoursLog } from "../src/lib/events-types";
 import { VOLUNTEER_TERMS } from "../src/lib/member-events";
-import { LINK_DAYS, STAFF_BACK_DAYS, WORK_KINDS, WORK_PLACES, checkEntry, cleanSignature, hoursIn, linkToken, periodDays, type ApprovedHours, type HoursToApprove, type VolunteerHoursPerson } from "../src/lib/volunteer-hours";
+import { LINK_DAYS, STAFF_BACK_DAYS, WORK_KINDS, WORK_PLACES, checkEntry, cleanSignature, hoursIn, hoursWereSent, linkToken, periodDays, type ApprovedHours, type HoursToApprove, type MyHours, type VolunteerHoursPerson, type WorkEntry } from "../src/lib/volunteer-hours";
 import kindField from "../salesforce/objects/GW_Volunteers__Volunteer_Hours__c/fields/Work_Kind__c.field-meta.xml?raw";
 import placeField from "../salesforce/objects/GW_Volunteers__Volunteer_Hours__c/fields/Work_Place__c.field-meta.xml?raw";
 
@@ -102,6 +102,26 @@ describe("a volunteer's own link", () => {
     // The token is in no address the Worker called.
     expect(seen.some((s) => s.url.includes("WCFH1"))).toBe(false);
     expect((await logged()).map((l) => l.detail)).toEqual(["sent, link, agreed to the volunteer policies"]);
+  });
+
+  it("knows the hours were sent when the answer was lost, so nobody is told to send them again", async () => {
+    world();
+    const e = E(), b = new Browser(e), token = await link(e);
+    const open = async () => (await b.post("/api/hours-link/open", { token })).body as unknown as MyHours;
+    const sent = checkEntry(ENTRY) as WorkEntry, before = await open();
+    // Nothing was saved: the list is as it was, so the page says it didn't go.
+    expect(hoursWereSent(before, before, sent)).toBe(false);
+    // Salesforce kept them and the answer never came: read again, they are waiting.
+    await b.post("/api/hours-link/log", { token, ...ENTRY, agree: VOLUNTEER_TERMS.version });
+    const after = await open();
+    expect(after.waiting.map((w) => w.details)).toEqual(["ANN'S WORK", "Wrote posts"]);
+    expect(hoursWereSent(before, after, sent)).toBe(true);
+    // Never for other work, other hours or another day, and never for hours that were waiting before the press.
+    expect(hoursWereSent(before, after, { ...sent, details: "Wrote letters" })).toBe(false);
+    expect(hoursWereSent(before, after, { ...sent, hours: 3 })).toBe(false);
+    expect(hoursWereSent(before, after, { ...sent, kind: "Office and admin work" })).toBe(false);
+    expect(hoursWereSent(before, after, { ...sent, day: "2026-01-01" })).toBe(false);
+    expect(hoursWereSent(after, after, sent)).toBe(false);
   });
 
   it("names nobody else, and does nothing without a good token", async () => {
