@@ -5,7 +5,7 @@ import { PageTabs } from "../components/PageTabs";
 import { monthDay } from "../lib/format";
 import { navigate, onLink, onLinkUp, type ModuleView } from "../lib/router";
 import { slidesOpen } from "../lib/slides-seen";
-import { canDoNow, nextModule, signLeft } from "../lib/training-next";
+import { canDoNow, nextModule, savedTry, signLeft } from "../lib/training-next";
 import type { QuizAnswers, QuizQuestion, ReviewItem, TrainingCard, TrainingModule, TrainingTry } from "../lib/training-types";
 import { memberApi, memberError } from "./api";
 import { LessonView } from "./Lesson";
@@ -365,8 +365,8 @@ function Quiz({ n, m, last, tries, questions, onDone }: { n: number; m: Training
         onDone((await memberApi.submitQuiz(n, answers)).try);
       } catch (e) {
         // The answers may have been saved and only the reply lost. If a new try is there, that is their result.
-        const now = await memberApi.trainingModule(n).catch(() => null), saved = now?.tries.at(0);
-        if (!now || !saved || now.tries.length <= tries) throw e;
+        const now = await memberApi.trainingModule(n).catch(() => null), saved = now ? savedTry(last, tries, now.tries) : null;
+        if (!saved) throw e;
         onDone(saved);
       }
     });
