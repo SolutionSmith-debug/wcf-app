@@ -218,8 +218,8 @@ function TablesTab({ b, event }: { b: Big; event: string | null }) {
   if (!at) return <p className="empty">Add the events on the Plan tab first. Each one has its own tables. <a className="go" href={`/large-events/${b.id}`} onClick={onLink}>Open the plan</a></p>;
   return (
     <>
-      <nav className="vtabs le-pick" aria-label="Which event's tables">
-        {all.map((x) => <a key={x.event.id} href={`/large-events/${b.id}/tables?event=${x.event.id}`} onClick={onLink} aria-current={x === at ? "page" : undefined}>{x.event.name}</a>)}
+      <nav className="chips wrap le-pick" aria-label="Which event's tables">
+        {all.map((x) => <a key={x.event.id} className="chip" href={`/large-events/${b.id}/tables?event=${x.event.id}`} onClick={onLink} aria-current={x === at ? "page" : undefined}>{x.event.name}</a>)}
       </nav>
       <EventTables key={at.event.id} part={at} />
     </>

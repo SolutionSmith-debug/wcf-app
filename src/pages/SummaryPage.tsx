@@ -350,7 +350,7 @@ function Glance({ items }: { items: { to: string; label: string; n: { available:
       <h2 id="glance" className="sr-only">At a glance</h2>
       <div className="tiles">
         {items.map((t) => (
-          <a key={t.to} href={`#${t.to}`} className={`tile compact${t.urgent && t.n.count > 0 ? " urgent" : ""}`}>
+          <a key={t.to} href={`#${t.to}`} className={`tile cut compact${t.urgent && t.n.count > 0 ? " urgent" : ""}`}>
             <span className="tile-count">{t.n.available ? t.n.count : "–"}</span>
             <span className="tile-label">{t.label}</span>
           </a>

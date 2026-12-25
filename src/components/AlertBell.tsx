@@ -28,7 +28,7 @@ export function AlertBell({ route }: { route: Route }) {
 
   const n = count ?? 0;
   return (
-    <a href="/alerts" onClick={onLink} className="bell" aria-current={route.name === "alerts" ? "page" : undefined}>
+    <a href="/alerts" onClick={onLink} className="bell cut" aria-current={route.name === "alerts" ? "page" : undefined}>
       <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" focusable="false">
         <path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3a1.5 1.5 0 0 0-3 0v1.16A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z" />
       </svg>

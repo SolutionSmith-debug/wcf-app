@@ -106,7 +106,7 @@ function Inbox({ d, onOpen, onRefresh }: { d: MemberMessages; onOpen: (to: To) =
 
 function TalkRow({ t, onOpen }: { t: MessageTalk; onOpen: () => void }) {
   return (
-    <button type="button" className={t.unread ? "msg-row is-new" : "msg-row"} onClick={onOpen}>
+    <button type="button" className={t.unread ? "msg-row cut is-new" : "msg-row cut"} onClick={onOpen}>
       <Avatar name={t.person.name} src={t.person.photo && peerPhotoUrl(t.person.photo)} />
       <span className="msg-row-text">
         <strong>{t.person.name}</strong>{t.unread && <span className="tag tag-miss">New</span>}
@@ -140,7 +140,7 @@ function PickPerson({ people, onOpen }: { people: MessagePerson[]; onOpen: (pers
         <ul className="msg-people">
           {shown.map((p) => (
             <li key={p.ref}>
-              <button type="button" className="msg-row" onClick={() => onOpen(p.ref)}>
+              <button type="button" className="msg-row cut" onClick={() => onOpen(p.ref)}>
                 <Avatar name={p.name} src={p.photo && peerPhotoUrl(p.photo)} /><span><span className="sr-only">Write to </span><strong>{p.name}</strong></span>
               </button>
             </li>

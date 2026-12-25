@@ -40,9 +40,7 @@
 .slides-edit { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 0 20px; align-items: start; }
 .slides-list { position: sticky; top: 72px; margin: 16px 0; display: flex; flex-direction: column; gap: 10px; }
 .slides-list ol { list-style: none; margin: 0; padding: 4px; max-height: calc(100vh - 170px); overflow: auto; display: flex; flex-direction: column; gap: 8px; }
-.slides-list ol button { position: relative; display: flex; gap: 8px; align-items: flex-start; width: 100%; padding: 6px; background: none; border: 2px solid transparent; border-radius: var(--r2); color: var(--ink); font: inherit; cursor: pointer; }
-.slides-list ol button:hover { background: var(--chip); }
-.slides-list ol button[aria-current] { border-color: var(--ink); }
+.slides-list ol button { position: relative; display: flex; gap: 8px; align-items: flex-start; width: 100%; padding: 9px 10px 9px 8px; color: var(--ink); font: inherit; cursor: pointer; }
 .slides-list .tag { position: absolute; right: 10px; bottom: 10px; background: var(--paper); }
 .slides-n { flex: none; width: 20px; font-size: 13px; font-weight: 700; text-align: right; }
 .slides-mini { flex: 1; min-width: 0; display: block; }

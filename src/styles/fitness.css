@@ -60,7 +60,9 @@
 .lift-how :is(ol, ul) { margin: 0; padding-left: 24px; }
 .lift-how li { margin: 6px 0; }
 .lift-video { max-width: 640px; }
-.lift-video iframe, .lift-video button { display: flex; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: var(--r3); background: #0D0D0D; color: #fff; }
+.lift-video iframe, .lift-video button { display: flex; width: 100%; aspect-ratio: 16 / 9; color: #fff; }
+.lift-video iframe { border: 0; border-radius: var(--r3); background: #0D0D0D; }
+.lift-video button, .lift-video button:hover { --cut: 14px; --face: #0D0D0D; }
 .lift-video button { flex-direction: column; align-items: center; justify-content: center; gap: 14px; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; }
 .lift-play { display: grid; place-items: center; width: 76px; height: 54px; --cut: 12px; clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); background: #DB0000; }
 .lift-play::before { content: ""; border-left: 20px solid #fff; border-block: 12px solid transparent; }

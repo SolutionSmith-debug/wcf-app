@@ -270,7 +270,7 @@ function OneState({ states, counties, place }: { states: GeographyData; counties
       <Section id="geo-table" title={`Counties in ${stateName}`} count={v.counties.length}>
         {v.counties.length === 0 ? <p className="empty">No {n.many} placed in a county here in the last {months} months.</p> : (
           <Areas rows={v.counties} level="county" show={show} whole={total} picked={place.county} name={(r) => (
-            <a className="plink" href={open({ ...place, county: r.code })} aria-current={r.code === place.county || undefined} onClick={(e) => {
+            <a className="link-btn" href={open({ ...place, county: r.code })} aria-current={r.code === place.county || undefined} onClick={(e) => {
               if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
               e.preventDefault();
               pick(r.code);

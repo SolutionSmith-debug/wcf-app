@@ -169,7 +169,7 @@ function SlideList({ rows, at, pick, add }: { rows: Row[]; at: number; pick: (i:
       <ol aria-label="Slides">
         {rows.map((r, i) => (
           <li key={r.key}>
-            <button type="button" aria-current={i === at ? "true" : undefined} onClick={() => pick(i)} className={r.hidden ? "is-hidden" : undefined}>
+            <button type="button" aria-current={i === at ? "true" : undefined} onClick={() => pick(i)} className={r.hidden ? "cut is-hidden" : "cut"}>
               <span className="slides-n">{i + 1}</span>
               <span className="slides-mini" aria-hidden="true" inert><SlideView slide={r} /></span>
               <span className="sr-only">{r.title || "No title"}</span>

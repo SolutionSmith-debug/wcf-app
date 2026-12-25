@@ -50,8 +50,7 @@
 .tree-join { height: 16px; margin: 0 25%; border: 2px solid var(--edge); border-top: 0; }
 .tree-me { max-width: 280px; margin: 0 auto; }
 .kin { display: block; border: 1px solid var(--line); border-radius: var(--r2); background: var(--paper); padding: 8px 12px; color: var(--ink); text-decoration: none; }
-a.kin { border-color: var(--edge); }
-a.kin:hover strong { text-decoration: underline; text-decoration-color: var(--red); text-decoration-thickness: 2px; }
+.kin.cut { --face: var(--paper); border: 0; background: none; padding: 9px 13px; }
 .kin strong, .kin span { display: block; overflow-wrap: anywhere; }
 .kin span { font-size: 14px; color: var(--soft); }
 .kin.unknown { border-style: dashed; color: var(--muted); }

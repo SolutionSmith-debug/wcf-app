@@ -139,7 +139,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
   }, [current, menu.hidden]);
   return (
     <div className="shell">
-      <a className="skip" href="#main">Skip to content</a>
+      <a className="skip cut" href="#main">Skip to content</a>
       <header className="top">
         <a href="/" onClick={onLink} className="brand" aria-label="WCF Home">
           <img src="/brand-white.png" alt="Warriors Choice Foundation" width="292" height="38" />
