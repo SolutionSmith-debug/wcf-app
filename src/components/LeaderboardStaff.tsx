@@ -88,7 +88,7 @@ function Waiting({ r, busy, run }: { r: StaffResult; busy: boolean; run: Run }) 
             {REASONS.map((k) => <option key={k} value={k}>{BACK_REASONS[k]}</option>)}
           </select>
           <div className="row-actions">
-            <button type="button" className="btn-line" disabled={busy || !reason} onClick={() => reason && run(r, "back", `Sent back to ${r.name}.`, reason)}>Send it back</button>
+            <button type="button" className="btn-line" disabled={busy || !reason} onClick={() => reason && run(r, "back", `Sent back to ${r.name.replace(/\.$/, "")}.`, reason)}>Send it back</button>
             <button type="button" className="link-btn" onClick={() => setBack(false)}>Cancel</button>
           </div>
         </div>
