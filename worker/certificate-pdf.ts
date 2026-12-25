@@ -33,7 +33,14 @@ const CP1252: Record<string, number> = {
   "œ": 0x9c, "ž": 0x9e, "Ÿ": 0x9f,
 };
 
-/** One character as a WinAnsi byte. Letters the standard fonts can't show fall back to their plain letter (Ł is the exception: "L"). */
+// Letters and marks in names that have no accent to take off: a barred D or L, a dotless i, the Hawaiian okina, and the
+// hyphens that aren't the keyboard's. Without these a name printed with a question mark in it.
+const PLAIN: Record<string, string> = {
+  "\u0110": "D", "\u0111": "d", "\u0141": "L", "\u0142": "l", "\u0131": "i", "\u0126": "H", "\u0127": "h",
+  "\u02BB": "\u2018", "\u02BC": "\u2019", "\u2010": "-", "\u2011": "-",
+};
+
+/** One character as a WinAnsi byte. Letters the standard fonts can't show fall back to their plain letter. */
 function ansi(ch: string): number {
   const c = ch.codePointAt(0) ?? 63;
   if ((c >= 32 && c <= 126) || (c >= 160 && c <= 255)) return c;
@@ -41,7 +48,7 @@ function ansi(ch: string): number {
   if (/\s/.test(ch)) return 32;
   const base = ch.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   if (base && base !== ch) return ansi(base[0]);
-  if (ch === "Ł" || ch === "ł") return ch === "Ł" ? 76 : 108;
+  if (PLAIN[ch] !== undefined) return ansi(PLAIN[ch]);
   return 63; // "?"
 }
 export const toAnsi = (s: string): number[] => [...s].map(ansi);

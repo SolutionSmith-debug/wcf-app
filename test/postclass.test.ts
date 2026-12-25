@@ -3,7 +3,7 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { json, outside } from "./member-helpers";
-import { certificatePdf, jpegSize, longDate, pdfText, textWidth } from "../worker/certificate-pdf";
+import { certificatePdf, jpegSize, longDate, pdfText, textWidth, toAnsi } from "../worker/certificate-pdf";
 import { LOCKUP_JPEG, WATERMARK_JPEG } from "../worker/certificate-images";
 import { cleanAddress, cleanAfterCourse, cleanBinders, shapeCertificate, shapeProgress } from "../worker/postclass";
 
@@ -42,6 +42,19 @@ describe("the certificate PDF", () => {
     expect(textWidth("Maximiliano Bartholomew Núñez-Øvergaard Lukasz", "F2", 34)).toBeGreaterThan(9 * 72);
     expect(longDate("2026-12-06")).toBe("December 6, 2026");
     expect(longDate(null)).toBe("");
+  });
+
+  it("never prints a question mark inside a name for a letter or hyphen the certificate's font has no shape for", () => {
+    // The bytes the PDF shows, read back as the font's own code page (0x91 is its opening single quote).
+    const printed = (name: string) => String.fromCharCode(...toAnsi(name));
+    expect(printed("\u0110\u1EB7ng V\u0103n \u0111\u1EE9c")).toBe("Dang Van duc");
+    expect(printed("Y\u0131ld\u0131z")).toBe("Yildiz");
+    expect(printed("Ka\u02BBiulani")).toBe("Ka\u0091iulani");
+    expect(printed("Smith\u2011Jones")).toBe("Smith-Jones");
+    expect(printed("Smith\u2010Jones")).toBe("Smith-Jones");
+    // What already worked stays as it was.
+    expect(printed("Jos\u00E9 N\u00FA\u00F1ez")).toBe("Jos\u00E9 N\u00FA\u00F1ez");
+    expect(printed("\u0141ukasz Wa\u0142\u0119sa")).toBe("Lukasz Walesa");
   });
 
   it("uses RGB JPEG logos the PDF can show as they are", () => {
