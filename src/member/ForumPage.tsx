@@ -92,6 +92,10 @@ function Community({ d, reload, onEnd, fitness }: { d: MemberForum; fitness: boo
   const [view, setView] = useState<View>(first.kind === "class" ? { tab: "class" } : { tab: "graduates", topic: null });
   const [spaces, setSpaces] = useState(() => cameWith(d));
   const [down, setDown] = useState(false);
+  // Half-written posts, by space, while they look at another tab. Gone when they leave the page.
+  const words = useRef(new Map<string, string>());
+  // Their answer about a post stays on the page after the last one is answered.
+  const [hadAsks] = useState(d.asks.length > 0);
   useEffect(() => {
     let live = true;
     memberApi.photoStatus().then((p) => { if (live) setMyPhoto(p.photo); }).catch(() => undefined);
@@ -141,7 +145,7 @@ function Community({ d, reload, onEnd, fitness }: { d: MemberForum; fitness: boo
   return (
     <>
       <p className="lede">A place to talk with {named.length > 1 ? "your class and other alumni" : WHO[first.kind]}</p>
-      {d.asks.length > 0 && <AboutYou asks={d.asks} onChanged={reload} onEnd={onEnd} />}
+      {(d.asks.length > 0 || hadAsks) && <AboutYou asks={d.asks} onChanged={reload} onEnd={onEnd} />}
       <HowItWorks graduate={d.spaces.some((s) => s.kind === "graduates")} photos={d.photos} board={board !== undefined} wcf={fromWcf !== undefined || standard !== undefined} />
       {spotlights.length > 0 && <Spotlights posts={spotlights} onOpen={() => go("wcf")} />}
       {d.messages && (
@@ -164,7 +168,7 @@ function Community({ d, reload, onEnd, fitness }: { d: MemberForum; fitness: boo
       {view.tab === "people" && <OpenContacts onEnd={onEnd} />}
       {view.tab !== "people" && (view.tab !== "groups" || group) && (
         // One Space for every topic, so half-written words stay in the box when the topic is changed.
-        <Space key={view.tab === "graduates" ? "graduates" : key} space={space} to={all ?? space} d={d} fitness={fitness} since={since} myPhoto={myPhoto} topic={topic} group={group} onEnd={onEnd} reload={reload}
+        <Space key={view.tab === "graduates" ? "graduates" : key} space={space} to={all ?? space} d={d} fitness={fitness} since={since} words={words.current} myPhoto={myPhoto} topic={topic} group={group} onEnd={onEnd} reload={reload}
           pickTopic={(name) => setView({ tab: "graduates", topic: name })} left={() => { setView({ tab: "groups", group: null }); reload(); }} change={change} />
       )}
       {open && !space && (down
@@ -264,12 +268,12 @@ interface SpaceProps {
   /** Missing while a topic or a group is being read: its name, and the choice of topic, still show. */
   space: ForumSpace | undefined;
   /** Where a new post goes: known in the graduates' space even while a topic is being read. */
-  to: ForumSpace | undefined; d: MemberForum; fitness: boolean; since: string | null; myPhoto: boolean; topic?: ForumTopic; group?: ForumGroup; onEnd: (why: string) => void;
+  to: ForumSpace | undefined; d: MemberForum; fitness: boolean; since: string | null; words: Map<string, string>; myPhoto: boolean; topic?: ForumTopic; group?: ForumGroup; onEnd: (why: string) => void;
   reload: () => void; pickTopic: (name: string | null) => void; left: () => void;
   /** same = nothing was written or taken back: only more of this view was read. */
   change: (next: (s: ForumSpace) => ForumSpace, same?: boolean) => void;
 }
-function Space({ space, to, d, fitness, since, myPhoto, topic, group, onEnd, reload, pickTopic, left, change }: SpaceProps) {
+function Space({ space, to, d, fitness, since, words, myPhoto, topic, group, onEnd, reload, pickTopic, left, change }: SpaceProps) {
   const { busy, msg, act } = useActs(forumError, onEnd);
   const [support, setSupport] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -345,7 +349,7 @@ function Space({ space, to, d, fitness, since, myPhoto, topic, group, onEnd, rel
           {topic?.about && <p className="hint">{topic.about}</p>}
         </div>
       )}
-      {to && d.posting && !readOnly && <Compose space={to} topics={graduates ? d.topics : []} topic={topic} photos={d.photos && !board} fitness={fitness && !board} busy={busy} hold={!space} onSend={post} />}
+      {to && d.posting && !readOnly && <Compose space={to} topics={graduates ? d.topics : []} topic={topic} photos={d.photos && !board} fitness={fitness && !board} busy={busy} hold={!space} onSend={post} kept={{ words, at: group ? `group:${group.name}` : to.kind }} />}
       {space && (
         <>
           {!d.posting && !readOnly && <p className="notice-plain">New posts aren&rsquo;t being taken right now. You can still read what&rsquo;s here.</p>}
@@ -370,7 +374,7 @@ const PHOTO_NO: Record<Exclude<Awaited<ReturnType<typeof wholeJpeg>>, object>, s
 };
 
 /** A new post: the words, and for alumni a topic if they want one. Where WCF takes photos, one of those too. hold = what's here is still being read. */
-function Compose({ space, topics, topic, photos, fitness, busy, hold, onSend }: { space: ForumSpace; topics: ForumTopic[]; topic?: ForumTopic; photos: boolean; fitness: boolean; busy: boolean; hold: boolean; onSend: (text: string, more: { topic?: string; photo?: string; alt?: string }) => Promise<boolean> }) {
+function Compose({ space, topics, topic, photos, fitness, busy, hold, onSend, kept }: { space: ForumSpace; topics: ForumTopic[]; topic?: ForumTopic; photos: boolean; fitness: boolean; busy: boolean; hold: boolean; onSend: (text: string, more: { topic?: string; photo?: string; alt?: string }) => Promise<boolean>; kept: { words: Map<string, string>; at: string } }) {
   const id = useId();
   const [under, setUnder] = useState("");
   const [photo, setPhoto] = useState<Extra | null>(null);
@@ -408,12 +412,12 @@ function Compose({ space, topics, topic, photos, fitness, busy, hold, onSend }: 
   const choose = topics.length > 0 && !topic;
   if (space.kind === "board") {
     return (
-      <Write label="Write something" max={POST_MAX} busy={busy} hold={hold} button="Post without your name" onSend={send}
+      <Write label="Write something" max={POST_MAX} busy={busy} hold={hold} button="Post without your name" onSend={send} kept={kept}
         note="Others see your words, not your name or photo. Leave out details that would tell people it’s you." />
     );
   }
   return (
-    <Write label={to} max={POST_MAX} busy={busy} hold={hold || reading} button="Post" onSend={send}>
+    <Write label={to} max={POST_MAX} busy={busy} hold={hold || reading} button="Post" onSend={send} kept={kept}>
       {(choose || photos) && (
         <details className="forum-more">
           <summary>{choose && photos ? "Add a topic or a photo" : photos ? "Add a photo" : "Add a topic"}</summary>

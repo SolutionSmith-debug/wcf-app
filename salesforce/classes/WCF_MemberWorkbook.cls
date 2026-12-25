@@ -127,7 +127,10 @@ global without sharing class WCF_MemberWorkbook {
         WCF_Workbook_Entry__c was = b.get('entry') == null ? null : own(cid, b.get('entry'));
         if (was != null) return change(was, side, n, kind, topic, text, b);
 
-        WCF_Workbook_Entry__c e = new WCF_Workbook_Entry__c(Member__c = cid, Side__c = side, Number__c = n, Kind__c = kind, Topic__c = topic, Body__c = text, Shared__c = true);
+        // Sent again because the answer was lost: the entry saved the first time is the answer.
+        String saveKey = WCF_SaveOnce.key(b.get('saveKey'), cid);
+        if (saveKey != null) for (WCF_Workbook_Entry__c had : [SELECT Id FROM WCF_Workbook_Entry__c WHERE Save_Key__c = :saveKey AND Member__c = :cid]) return saved(had.Id, text);
+        WCF_Workbook_Entry__c e = new WCF_Workbook_Entry__c(Member__c = cid, Side__c = side, Number__c = n, Kind__c = kind, Topic__c = topic, Body__c = text, Shared__c = true, Save_Key__c = saveKey);
         if (answer) {
             WCF_Workbook_Prompt__c p = prompt(b.get('prompt'), side, n);
             e.Prompt__c = p.Id;

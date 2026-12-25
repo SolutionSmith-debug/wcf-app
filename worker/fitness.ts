@@ -34,6 +34,7 @@ import { log, noInput, requireMember, wait } from "./member";
 import { MemberServiceOff, mustBeFor, serviceFetch, todayEt } from "./member-data";
 import { slowDown, type Limit, type MC } from "./member-store";
 import { SalesforceError } from "./salesforce";
+import { sampleOnce, saveKey } from "./save-key";
 import type { Env, MemberVars } from "./types";
 import { CONTACT_EMAIL } from "../src/legal/links";
 import { isDay, prose } from "../src/lib/donor-pages";
@@ -169,7 +170,8 @@ fitness.post("/log", requireAppWrite, async (c) => {
   const w = await slow(c);
   if (w) return wait(c, w);
   try {
-    const r = await ask(c.env, mock(c), "/log", m.contactId, { date: b.date, activity: b.activity, minutes, effort, note, workout });
+    const key = saveKey(c), save = () => ask(c.env, mock(c), "/log", m.contactId, { date: b.date, activity: b.activity, minutes, effort, note, workout, saveKey: key });
+    const r = await (mock(c) ? sampleOnce(`workout:${m.contactId}`, key, save) : save());
     const done = await entry(c.env, m.contactId, r.entry);
     if (!done) throw unreadable("the workout");
     await log(c, "member.fitness", m.contactId, "ok", "workout logged"); // never what, how long or the note

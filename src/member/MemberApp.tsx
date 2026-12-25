@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../lib/api";
+import { CantCheck } from "../components/PageGuard";
 import { navigate, type MemberPage, type ModuleView } from "../lib/router";
 import type { FitnessTab } from "../lib/fitness";
 import type { LiftPlace } from "../lib/lifting";
 import type { MinePlace } from "../lib/member-workouts";
 import type { HandlerInfo } from "../lib/handler";
+import { forgetSaves } from "../lib/save-once";
 import type { MemberSessionInfo } from "../lib/types";
 import type { MemberMe } from "../lib/member-events";
 import { memberApi, memberError } from "./api";
@@ -44,7 +46,7 @@ import { TrainingPage } from "./TrainingPage";
 import { VolunteerPage } from "./Volunteer";
 import { ChecksPage } from "./knowledge/ChecksPage";
 
-type State = { kind: "loading" } | { kind: "out"; ended: string | null } | { kind: "in"; session: MemberSessionInfo };
+type State = { kind: "loading" } | { kind: "down" } | { kind: "out"; ended: string | null } | { kind: "in"; session: MemberSessionInfo };
 
 /** The member side: its own sign-in, its own pages. */
 export default function MemberApp({ page: at, n, event, tab, lift, mine, view, command, athlete }: { page: MemberPage; n?: number; event?: string; tab?: FitnessTab; lift?: LiftPlace; mine?: MinePlace; view?: ModuleView; command?: string; athlete?: string }) {
@@ -56,9 +58,14 @@ export default function MemberApp({ page: at, n, event, tab, lift, mine, view, c
     const session = await memberApi.session();
     setState({ kind: "in", session });
   }, []);
-  useEffect(() => {
-    refresh().catch((e) => setState({ kind: "out", ended: e instanceof ApiError && (e.code === "idle" || e.code === "expired") ? e.code : null }));
+  const check = useCallback(() => {
+    setState({ kind: "loading" });
+    refresh().catch((e) => {
+      const out = e instanceof ApiError && (e.status === 401 || e.code === "not_set_up");
+      setState(out ? { kind: "out", ended: e.code === "idle" || e.code === "expired" ? e.code : null } : { kind: "down" });
+    });
   }, [refresh]);
+  useEffect(check, [check]);
 
   const onIn = useCallback(async () => {
     await refresh();
@@ -78,6 +85,7 @@ export default function MemberApp({ page: at, n, event, tab, lift, mine, view, c
   if (page === "reset") return <Reset onIn={onIn} />;
   if (state.kind === "loading") return <div className="boot" aria-busy="true" />;
   if (state.kind === "out") return <SignIn ended={state.ended} onIn={onIn} />;
+  if (state.kind === "down") return page === "signin" ? <SignIn ended={null} onIn={onIn} /> : <CantCheck onRetry={check} />;
   if (page === "signin") return <GoHome />;
   if (page === "apply") return <Apply session={state.session} onEnd={end} refresh={refresh} />;
   return <SignedIn page={page} n={n} event={event} tab={tab} lift={lift} mine={mine} view={view} command={command} athlete={athlete} session={state.session} onEnd={end} refresh={refresh} />;
@@ -107,8 +115,8 @@ function SignedIn({ page, n, event, tab, lift, mine, view, command, athlete, ses
   const handler = changed ?? dog.data ?? (dog.problem === "off" ? NO_DOG : null);
   const dogDown = !handler && dog.problem === "down" && (page === "dog" || page === "dogHealth" || page === "practice" || page === "oneOnOne" || page === "dogLessons");
 
-  // The next person to sign in here starts with an empty cart.
-  useEffect(() => forgetCart, []);
+  // The next person to sign in here starts with an empty cart, and nothing left from a save.
+  useEffect(() => () => { forgetCart(); forgetSaves(); }, []);
 
   // In a program or not: which home and menu they get. Asked once per visit. Without an answer nothing about a program shows.
   const who = useMe(onEnd);

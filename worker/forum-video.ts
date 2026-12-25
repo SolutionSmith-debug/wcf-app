@@ -9,7 +9,7 @@
 //
 // Who may: the Apex class WCF_AppForum decides, as the signed-in person: moderators only. A video sits in the app's storage (R2)
 // beside the others and counts against the same free allowance (storage-budget.ts); its post in Salesforce is what makes it exist, so
-// the post is saved in the same step that finishes the file, and a file whose post isn't saved is deleted. A video that still says where it was
+// the post is saved in the same step that finishes the file, and a file whose post isn't saved is deleted (storage-unsure.ts when nobody can tell). A video that still says where it was
 // taken is refused (video-check.ts). The activity log gets the post and what was done, never the words. Never an agent tool.
 
 import { Hono } from "hono";
@@ -23,6 +23,7 @@ import { serveStored } from "./media";
 import { SalesforceError } from "./salesforce";
 import { now } from "./session";
 import { checkStorageAlert, released, reserve, stored, takeOps, unreserve } from "./storage-budget";
+import { askLater, maybeSaved } from "./storage-unsure";
 import type { Env, Vars } from "./types";
 import { isClean } from "./video-check";
 import { SPONSOR_VIDEO_BYTES } from "../src/lib/donor-pages";
@@ -120,7 +121,7 @@ forumVideo.post("/finish", requireAppWrite, async (c) => {
     await released(c.env, t.k);
   };
   // One write to put the pieces together; the reads are the ones isClean can make.
-  if (!(await takeOps(c.env, 1, TOP_MAX + 2))) {
+  if (!(await takeOps(c.env, 1, TOP_MAX + 3))) {
     await drop();
     return full(c);
   }
@@ -130,7 +131,9 @@ forumVideo.post("/finish", requireAppWrite, async (c) => {
     await stored(c.env, t.k, o.size);
     type = o.size === t.s ? await isClean(bucket, t.k, o.size) : null;
   } catch (e) {
-    await drop();
+    // Finished before, by a try whose answer was lost: that file may have its record.
+    if (await bucket.head(t.k).catch(() => null)) await askLater(c.env, t.k);
+    else await drop();
     return storageTrouble(c, "finish", e);
   }
   if (!type) {
@@ -143,7 +146,9 @@ forumVideo.post("/finish", requireAppWrite, async (c) => {
     await checkStorageAlert(c.env);
     return c.json({ ok: true, post });
   } catch (e) {
-    await drop();
+    // Salesforce may have saved it and only the answer was lost: then the file has to stay.
+    if (maybeSaved(e)) await askLater(c.env, t.k);
+    else await drop();
     await log(c, "forum.say", outcomeOf(e), null, `${sayWhat(v, true)} (${whyOf(e)})`);
     return trouble(c, e);
   }

@@ -358,6 +358,8 @@ export function parse(loc: Location): Route {
   if (p === "/member/pass") return { name: "member", page: "pass" };
   const mp = MEMBER_MENU.find((x) => x.href === p);
   if (mp) return { name: "member", page: mp.page };
+  // A member link that is old or mistyped opens their first page, never the staff sign-in.
+  if (p.startsWith("/member/")) return { name: "member", page: "home" };
   const m = /^\/person\/([A-Za-z0-9]{15,18})$/.exec(p);
   if (m) return { name: "person", id: m[1] };
   return { name: "notfound" };

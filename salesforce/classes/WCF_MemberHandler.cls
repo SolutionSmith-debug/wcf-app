@@ -19,6 +19,7 @@
  *   GET  /services/apexrest/wcfmemberhandler/v1/practice/lesson?contact=&skill=  one command's lesson, once WCF shows it
  *   POST /services/apexrest/wcfmemberhandler/v1/practice/level  {contact, dog, skill, percent}   how often the dog does it
  *   POST /services/apexrest/wcfmemberhandler/v1/practice/remove  {contact, session}   only for 14 days after logging it
+ *   GET  /services/apexrest/wcfmemberhandler/v1/stored?key=                     does any record name this file in the app's storage (no Contact)
  *   GET  /services/apexrest/wcfmemberhandler/v1/due?day=<YYYY-MM-DD>            for the app's daily reminder run (no Contact):
  *                                                                              handlers with a dog record due again 30 or 7
  *                                                                              days after that day, or the day before it. The
@@ -63,6 +64,7 @@ global without sharing class WCF_MemberHandler {
         try {
             String r = route(req);
             if (r == 'due') { send(200, due(req.params.get('day'))); return; }
+            if (r == 'stored') { send(200, stored(req.params.get('key'))); return; }
             Contact c = who(req.params.get('contact'));
             if (r == 'me') { send(200, me(c)); return; }
             if (r == 'uploads') { send(200, uploads(c)); return; }
@@ -117,6 +119,15 @@ global without sharing class WCF_MemberHandler {
             System.debug(LoggingLevel.ERROR, 'WCF_MemberHandler ' + e.getTypeName() + ': ' + e.getMessage());
             send(500, err('server_error'));
         }
+    }
+
+    /** Whether any record names this file in the app's storage. The daily run asks before it deletes one nobody could confirm. */
+    static Map<String, Object> stored(String key) {
+        if (key == null || !Pattern.matches('[a-z-]{3,20}/[0-9a-f-]{36}', key)) throw fail(400, 'bad_request');
+        Integer n = [SELECT COUNT() FROM WCF_Handler_Upload__c WHERE Storage_Key__c = :key]
+            + [SELECT COUNT() FROM WCF_Sponsor_Media__c WHERE Storage_Key__c = :key]
+            + [SELECT COUNT() FROM WCF_Community_Post__c WHERE Video__c = :key];
+        return new Map<String, Object>{ 'key' => key, 'named' => n > 0 };
     }
 
     // =========================== who and which dogs ===========================
@@ -243,6 +254,7 @@ global without sharing class WCF_MemberHandler {
         for (Placement__c x : ps) if (x.Dog__c == dogId) { pl = x; break; }
         if (pl == null) throw fail(400, 'not_your_dog');
 
+        String saveKey = WCF_SaveOnce.key(p.get('saveKey'), c.Id);
         Boolean media = kind == 'Training photo' || kind == 'Training video';
         String type = p.get('type');
         Integer size = data == null ? 0 : data.size();
@@ -250,7 +262,7 @@ global without sharing class WCF_MemberHandler {
             Handler__c = c.Id, Dog__c = dogId, Placement__c = pl.Id, Kind__c = kind,
             Taken_On__c = day(p.get('date'), true), Handler_Note__c = text(p.get('note'), 500),
             File_Name__c = text(p.get('name'), 120), File_Type__c = type,
-            Stored_In__c = media ? 'App storage' : 'Salesforce Files'
+            Stored_In__c = media ? 'App storage' : 'Salesforce Files', Save_Key__c = saveKey
         );
         if (media) {
             String key = p.get('key');
@@ -267,6 +279,12 @@ global without sharing class WCF_MemberHandler {
             u.Autofilled__c = kind == 'Receipt' && p.get('autofilled') == '1';
             u.Changed_After_Autofill__c = u.Autofilled__c && p.get('changed') == '1';
         }
+        // Sent again because the answer was lost: the record made the first time is the answer.
+        WCF_SaveOnce.hold(saveKey, c.Id);
+        List<WCF_Handler_Upload__c> had = new List<WCF_Handler_Upload__c>();
+        if (saveKey != null) had = [SELECT Id FROM WCF_Handler_Upload__c WHERE Save_Key__c = :saveKey AND Handler__c = :c.Id LIMIT 1];
+        if (had.isEmpty() && media) had = [SELECT Id FROM WCF_Handler_Upload__c WHERE Storage_Key__c = :u.Storage_Key__c AND Handler__c = :c.Id LIMIT 1];
+        if (!had.isEmpty()) return new Map<String, Object>{ 'contactId' => c.Id, 'dogs' => dogList(ps), 'upload' => row(one(c.Id, had[0].Id)) };
         insert u;
         if (!media) attach(u, c.Id, dogId, data);
         return new Map<String, Object>{ 'contactId' => c.Id, 'dogs' => dogList(ps), 'upload' => row(one(c.Id, u.Id)) };
@@ -446,6 +464,9 @@ global without sharing class WCF_MemberHandler {
     static Map<String, Object> addPractice(Contact c, Map<String, Object> b) {
         List<Placement__c> ps = placements(c.Id);
         if (ps.isEmpty()) throw fail(400, 'not_handler');
+        String saveKey = WCF_SaveOnce.key(b.get('saveKey'), c.Id);
+        WCF_SaveOnce.hold(saveKey, c.Id);
+        if (saveKey != null) for (WCF_Practice_Session__c had : [SELECT Id FROM WCF_Practice_Session__c WHERE Save_Key__c = :saveKey AND Handler__c = :c.Id]) return sessionOut(c.Id, ps, had.Id);
         Id dogId = idOf(str(b.get('dog')), Dog__c.SObjectType);
         Placement__c pl;
         for (Placement__c x : ps) if (dogId != null && x.Dog__c == dogId) { pl = x; break; }
@@ -465,11 +486,14 @@ global without sharing class WCF_MemberHandler {
         if (picked.isEmpty() || picked.size() > SKILLS_MAX) throw fail(400, 'bad_request');
         WCF_Practice_Session__c s = new WCF_Practice_Session__c(
             Handler__c = c.Id, Dog__c = dogId, Placement__c = pl.Id, Practice_Date__c = d, Minutes__c = minutes,
-            Skills__c = String.join(picked, ';'), Handler_Note__c = text(str(b.get('note')), 500)
+            Skills__c = String.join(picked, ';'), Handler_Note__c = text(str(b.get('note')), 500), Save_Key__c = saveKey
         );
         insert s;
-        s = [SELECT Id, Dog__c, Practice_Date__c, Minutes__c, Skills__c, Handler_Note__c, CreatedDate FROM WCF_Practice_Session__c WHERE Id = :s.Id];
-        return new Map<String, Object>{ 'contactId' => c.Id, 'dogs' => dogList(ps), 'session' => practiceRow(s) };
+        return sessionOut(c.Id, ps, s.Id);
+    }
+    static Map<String, Object> sessionOut(Id cid, List<Placement__c> ps, Id sid) {
+        WCF_Practice_Session__c s = [SELECT Id, Dog__c, Practice_Date__c, Minutes__c, Skills__c, Handler_Note__c, CreatedDate FROM WCF_Practice_Session__c WHERE Id = :sid AND Handler__c = :cid];
+        return new Map<String, Object>{ 'contactId' => cid, 'dogs' => dogList(ps), 'session' => practiceRow(s) };
     }
 
     /** Gone for good. Only their own, and only for 14 days after they logged it. */

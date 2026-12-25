@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, makeEnv } from "./helpers";
 import { APP, Browser, CONTACT_A } from "./member-helpers";
 import { CONTACT_C, DOG_A, SF, JPEG, MP4, PDF, cookie, fake, member, putPart, receiptFields, resetFake, salesforce, sendForm, today } from "./handler-fake";
+import { askLater, settleUnsure } from "../worker/storage-unsure";
 import { receiptTotals } from "../worker/handler-data";
 import { expensePdf } from "../worker/expense-pdf";
 import { expensePeriod } from "../src/lib/handler";
@@ -240,6 +241,64 @@ describe("training photos and videos", () => {
     expect(new TextDecoder().decode(await r.arrayBuffer())).toBe("ftypisom");
     expect(r.headers.get("Content-Security-Policy")).toBe("default-src 'none'; sandbox");
     expect((await a.go(`/api/member/handler/uploads/${ref}/file`, { headers: { Range: `bytes=${video.length}-` } })).status).toBe(416);
+  });
+
+  describe("when the answer from Salesforce is lost", () => {
+    const finish = async (a: Browser) => {
+      const video = MP4(500), start = await a.post("/api/member/handler/media/start", { kind: "video", dog: await dogRef(a), date: today(), name: "x.mp4", type: "video/mp4", size: video.length });
+      const token = start.body.token as string, { etag } = await (await putPart(e, a, token, 1, video)).json<{ etag: string }>();
+      return () => a.post("/api/member/handler/media/finish", { token, parts: [{ n: 1, etag }] });
+    };
+    const unsure = async () => (await e.DB.prepare("SELECT key FROM app_state WHERE key LIKE 'media_unsure:%'").all()).results.length;
+
+    it("asks once more, and the video is there once", async () => {
+      salesforce();
+      const go = await finish(await member(e, CONTACT_A, "ann@example.org"));
+      fake.lost = 1;
+      expect((await go()).status).toBe(200);
+      expect(fake.uploads).toHaveLength(1);
+      expect(await e.MEDIA!.head(fake.uploads[0].storageKey!)).not.toBeNull();
+    });
+
+    it("never deletes the video of a record that was made, and finishing again gives that record", async () => {
+      salesforce();
+      const go = await finish(await member(e, CONTACT_A, "ann@example.org"));
+      fake.lost = 2;
+      expect((await go()).status).toBe(502);
+      expect(await e.MEDIA!.head(fake.uploads[0].storageKey!)).not.toBeNull();
+      expect((await go()).status).toBe(200);
+      expect(fake.uploads).toHaveLength(1);
+    });
+
+    it("the daily run deletes only a file that no record names, a day later", async () => {
+      salesforce();
+      const go = await finish(await member(e, CONTACT_A, "ann@example.org"));
+      fake.lost = 2;
+      await go();
+      const key = fake.uploads[0].storageKey!, old = () => e.DB.prepare("UPDATE app_state SET updated_at = 1 WHERE key LIKE 'media_unsure:%'").run();
+      await settleUnsure(e);
+      expect(await unsure()).toBe(1);   // not a day old yet
+      await old();
+      await settleUnsure(e);
+      expect([await unsure(), (await e.MEDIA!.head(key)) !== null]).toEqual([0, true]);
+      await askLater(e, key);
+      await old();
+      fake.uploads.length = 0;
+      await settleUnsure(e);
+      expect([await unsure(), await e.MEDIA!.head(key)]).toEqual([0, null]);
+    });
+  });
+
+  it("a practice or a receipt sent again with its key is there once, and without one it is a new record", async () => {
+    salesforce();
+    const a = await member(e, CONTACT_A, "ann@example.org"), dog = await dogRef(a), key = "press-0000000000000001";
+    const log = (k?: string) => a.go("/api/member/handler/practice", { method: "POST", write: true, body: { dog, date: today(), minutes: 10, skills: ["Sit"], note: "" }, headers: k ? { "X-WCF-Save": k } : {} });
+    fake.lost = 1;
+    expect([(await log(key)).status, (await log(key)).status, fake.sessions.length]).toEqual([502, 200, 1]);
+    expect([(await log()).status, (await log("odd key!")).status, fake.sessions.length]).toEqual([200, 200, 3]);
+    const receipt = async () => (await sendForm(e, a, receiptFields(dog), JPEG, "r.jpg", key)).status;
+    fake.lost = 1;
+    expect([await receipt(), await receipt(), fake.uploads.length]).toEqual([502, 200, 1]);
   });
 
   it("a file that isn't really a video is thrown away", async () => {

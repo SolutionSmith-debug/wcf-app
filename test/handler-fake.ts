@@ -51,6 +51,10 @@ export const fake = {
   moreExpenses: false,
   seq: 0,
   asked: [] as string[],
+  /** How many saves lose their answer: the record is made, and the app is told nothing useful. */
+  lost: 0,
+  /** The record each save key made, like Save_Key__c. */
+  keys: {} as Record<string, unknown>,
 };
 
 export function resetFake(): void {
@@ -71,6 +75,8 @@ export function resetFake(): void {
   fake.moreExpenses = false;
   fake.seq = 0;
   fake.asked = [];
+  fake.lost = 0;
+  fake.keys = {};
 }
 
 const row = (u: FakeUpload) => ({
@@ -112,10 +118,18 @@ export async function handlerFake(u: URL, init?: RequestInit): Promise<Response 
   const contact = (p.get("contact") ?? (body.contact as string | undefined) ?? "") as string;
   fake.asked.push(`${route}:${contact}`);
   if (route === "due") return dueList(p.get("day") ?? "");
+  if (route === "stored") return json({ key: p.get("key"), named: fake.uploads.some((x) => x.storageKey === p.get("key")) });
   const dogs = fake.dogs[contact];
   if (!dogs) return json({ error: "not_found" }, 404);
   const answer = (o: Record<string, unknown>) => json({ ...o, contactId: fake.lie ?? contact });
   const mine = (id: unknown) => fake.uploads.find((x) => x.id === id && x.contact === contact);
+  /** One record for each key, and now and then an answer that never arrives. */
+  const once = <T>(key: unknown, make: () => T, say: (x: T) => Response): Response => {
+    const k = key ? `${route}:${contact}:${String(key)}` : null;
+    const x = (k && k in fake.keys ? fake.keys[k] : make()) as T;
+    if (k) fake.keys[k] = x;
+    return fake.lost > 0 && fake.lost-- ? json({ error: "server_error" }, 500) : say(x);
+  };
 
   if (route === "dog-photo") {
     const dog = p.get("dog") ?? "";
@@ -153,8 +167,7 @@ export async function handlerFake(u: URL, init?: RequestInit): Promise<Response 
       id: `a0YWK00000PR${String(++fake.seq).padStart(4, "0")}AA`, contact, dogId: body.dog as string, date: body.date as string,
       minutes: body.minutes as number, skills: body.skills as string[], note: (body.note as string | null) ?? null, createdDate: new Date().toISOString(),
     };
-    fake.sessions.push(s);
-    return answer({ dogs, session: { ...s, contact: undefined } });
+    return once(body.saveKey, () => (fake.sessions.push(s), s), (x) => answer({ dogs, session: { ...x, contact: undefined } }));
   }
   if (route === "practice/remove") {
     const s = fake.sessions.find((x) => x.id === body.session && x.contact === contact);
@@ -195,8 +208,7 @@ export async function handlerFake(u: URL, init?: RequestInit): Promise<Response 
       createdDate: new Date().toISOString(), seen: false, file: file?.length ? file : null, autofilled: p.get("autofilled") === "1", changed: p.get("changed") === "1",
       dueOn: p.get("due") || null, dueFor: p.get("dueFor") || null,
     };
-    fake.uploads.push(up);
-    return answer({ dogs, upload: row(up) });
+    return once(p.get("saveKey"), () => (fake.uploads.push(up), up), (x) => answer({ dogs, upload: row(x) }));
   }
   if (route === "amend") {
     const x = mine(body.upload);
@@ -253,7 +265,7 @@ export async function member(en: Env, contactId: string, email: string): Promise
 export const cookie = (b: Browser) => [...b.jar].map(([k, v]) => `${k}=${v}`).join("; ");
 
 /** A form post the way the page sends a receipt or record. */
-export async function sendForm(en: Env, b: Browser, fields: Record<string, string>, file: Uint8Array | null, name = "receipt.jpg"): Promise<Response> {
+export async function sendForm(en: Env, b: Browser, fields: Record<string, string>, file: Uint8Array | null, name = "receipt.jpg", key?: string): Promise<Response> {
   const form = new FormData();
   for (const [k, v] of Object.entries(fields)) form.set(k, v);
   if (file) form.set("file", new File([file], name));
@@ -261,7 +273,7 @@ export async function sendForm(en: Env, b: Browser, fields: Record<string, strin
   const buf = await r.arrayBuffer();
   return call(en, `${APP}/api/member/handler/file`, {
     method: "POST", write: true, cookie: cookie(b), body: buf,
-    headers: { "content-type": r.headers.get("content-type")!, "Content-Length": String(buf.byteLength), "CF-Connecting-IP": "203.0.113.7" },
+    headers: { "content-type": r.headers.get("content-type")!, "Content-Length": String(buf.byteLength), "CF-Connecting-IP": "203.0.113.7", ...(key ? { "X-WCF-Save": key } : {}) },
   });
 }
 

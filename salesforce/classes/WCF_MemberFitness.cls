@@ -106,9 +106,17 @@ global without sharing class WCF_MemberFitness {
         WCF_Workout_Log__c w = new WCF_Workout_Log__c(Member__c = cid, Done_On__c = d, Activity__c = activity, Minutes__c = WCF_Fitness.whole(b.get('minutes'), 1, MINUTES_MAX),
             Effort__c = effort, Member_Note__c = WCF_Fitness.text(b.get('note'), NOTE_MAX));
         if (b.get('workout') != null) w.Item__c = shown(b.get('workout'), new Set<String>{ WCF_Fitness.WORKOUT, WCF_Fitness.PROGRAM }).Id;
+        // Sent again because the answer was lost: the one saved the first time is the answer, even when it filled the day.
+        w.Save_Key__c = WCF_SaveOnce.key(b.get('saveKey'), cid);
+        WCF_SaveOnce.hold(w.Save_Key__c, cid);
+        String saveKey = w.Save_Key__c;
+        if (saveKey != null) for (WCF_Workout_Log__c had : [SELECT Id FROM WCF_Workout_Log__c WHERE Save_Key__c = :saveKey AND Member__c = :cid]) return logged(had.Id);
         if ([SELECT COUNT() FROM WCF_Workout_Log__c WHERE Member__c = :cid AND Done_On__c = :d] >= DAY_MAX) throw WCF_Fitness.stop(409, 'day_full');
         insert w;
-        return new Map<String, Object>{ 'entry' => row([SELECT Id, Done_On__c, Activity__c, Minutes__c, Effort__c, Member_Note__c, Item__r.Title__c FROM WCF_Workout_Log__c WHERE Id = :w.Id]) };
+        return logged(w.Id);
+    }
+    static Map<String, Object> logged(Id wid) {
+        return new Map<String, Object>{ 'entry' => row([SELECT Id, Done_On__c, Activity__c, Minutes__c, Effort__c, Member_Note__c, Item__r.Title__c FROM WCF_Workout_Log__c WHERE Id = :wid]) };
     }
 
     static Map<String, Object> remove(Id cid, Map<String, Object> b) {

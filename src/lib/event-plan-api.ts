@@ -43,7 +43,7 @@ export const NEED_ROLE = "Event planning needs the \"Event check-in and voluntee
 export function planErrorText(e: unknown): string {
   switch (e instanceof ApiError ? e.code : "") {
     case "seat_taken": return "Someone already has that seat. Pick another number, or leave it blank.";
-    case "table_full": return "That table is full. Add seats to it, or pick another table.";
+    case "table_full": return "That table has more guests than seats, or is full. Give it more seats, or move someone to another table.";
     case "bad_seat": return "That seat number is higher than the table has. Pick a table first, then a seat on it.";
     case "bad_seats": return "Seats can be 1 to 100, or blank.";
     case "bad_phone": return "Add a phone number with digits, like (555) 010-0123.";

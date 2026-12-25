@@ -75,7 +75,7 @@ function CallBody({ state, onAsked }: { state: MemberCall; onAsked: (c: MemberCa
     return (
       <>
         <Message msg={msg} />
-        <p>You asked for a call{state.askedOn ? ` on ${longDay(state.askedOn)}` : ""}. {PROMISE}</p>
+        <p>You asked for a call{state.askedOn ? ` on ${longDay(state.askedOn)}` : ""}.{state.phoneEnding ? ` ${PROMISE}` : ""}</p>
         <p>{phone}{fixNumber}</p>
         <NotCrisis />
       </>

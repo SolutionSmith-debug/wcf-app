@@ -3,10 +3,10 @@ import { refusalText } from "../lib/refusals";
 import { etInput, fromEtInput } from "../lib/format";
 import { announce } from "../lib/announce";
 
-/** One field of a small form. time fields are typed in Eastern time and sent as UTC. */
+/** One field of a small form. time fields are typed in Eastern time and sent as UTC. unticks: check boxes that were a yes to these words, so new words clear them. */
 export type Field =
-  | { name: string; label: string; kind: "text" | "url" | "email"; max: number; hint?: string; required?: boolean }
-  | { name: string; label: string; kind: "area"; max: number; rows?: number; hint?: string; required?: boolean }
+  | { name: string; label: string; kind: "text" | "url" | "email"; max: number; hint?: string; required?: boolean; unticks?: string[] }
+  | { name: string; label: string; kind: "area"; max: number; rows?: number; hint?: string; required?: boolean; unticks?: string[] }
   | { name: string; label: string; kind: "date" | "time"; hint?: string; required?: boolean }
   | { name: string; label: string; kind: "number"; min: number; max: number; step?: number; hint?: string; required?: boolean }
   | { name: string; label: string; kind: "select"; options: readonly (string | { value: string; label: string })[]; hint?: string; required?: boolean }
@@ -60,7 +60,10 @@ export function OpForm<T>(props: {
   const [vals, setVals] = useState<Record<string, Value>>(() => Object.fromEntries(props.fields.map((f) => [f.name, startValue(f, init[f.name])])));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const set = (k: string, v: Value) => setVals((x) => ({ ...x, [k]: v }));
+  const set = (k: string, v: Value) => {
+    const f = props.fields.find((x) => x.name === k), unticks = f && "unticks" in f ? f.unticks : undefined;
+    setVals((x) => ({ ...x, ...Object.fromEntries((unticks ?? []).map((t) => [t, false])), [k]: v }));
+  };
 
   const go = async (e: FormEvent) => {
     e.preventDefault();

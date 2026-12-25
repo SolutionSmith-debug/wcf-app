@@ -68,6 +68,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   only to check the knowledge that they learned"): slides in order, each with its written part, then the files, then the quiz. The text is WCF's
   licensed material: only in Salesforce (`Lesson__c`), never in this repo (the sample lesson is invented). A passage the October 2026
   review found unsafe or wrong is held back and says so until A.J. approves it, and a medical one until a vet does too.
+- An answer can be lost after Salesforce saved (Seth, Dec 24 2026, the surge test). So a form that adds a record saves through `saveOnce`
+  (`src/lib/save-once.ts`): a random key in the `X-WCF-Save` header (`worker/save-key.ts`), and Apex gives back the record that key made
+  (`WCF_SaveOnce`). A finished video is deleted only on a plain refusal; otherwise the daily run asks Salesforce first (`worker/storage-unsure.ts`).
+  Only a 401 shows the sign-in page: any other trouble says so with Try again (`CantCheck`). A list that is cut short says how many are missing.
 - `DEV_MOCK=1` serves fictional sample data, honoured only on localhost.
 - Volunteer skills map (`/volunteers?tab=map`, `worker/volunteer-map.ts`, Apex `WCF_AppEvents`): volunteers by wide area only (14 parts
   of Florida, else the state; `src/lib/volunteer-areas.ts`). ZIP codes and phone area codes stop in the Worker. Always say when a place

@@ -26,6 +26,8 @@ export function NearbyPage({ onEnd }: { onEnd: (why: string) => void }) {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!/^\s*\d{5}(-?\d{4})?\s*$/.test(zip)) {
+      setFound(null);
+      setVaDown(false);
       setMsg({ ok: false, text: nearbyError(new ApiError(400, "bad_zip")) });
       return;
     }

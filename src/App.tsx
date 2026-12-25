@@ -1,10 +1,11 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from "react";
-import { api, SIGNED_OUT_EVENT } from "./lib/api";
+import { ApiError, api, SIGNED_OUT_EVENT } from "./lib/api";
 import { navigate, useRoute, type Route } from "./lib/router";
 import { useIdleLogout } from "./lib/useIdleLogout";
+import { forgetSaves } from "./lib/save-once";
 import type { SessionInfo } from "./lib/types";
 import { MyTrackContext } from "./lib/my-track";
-import { PageGuard } from "./components/PageGuard";
+import { CantCheck, PageGuard } from "./components/PageGuard";
 import { LoginPage } from "./pages/LoginPage";
 
 // Loaded only when asked for: a member's phone never downloads the staff pages, or staff the member pages.
@@ -16,7 +17,7 @@ const LegalPage = lazy(() => import("./pages/LegalPage"));
 
 const boot = <div className="boot" aria-busy="true" />;
 
-type State = { kind: "loading" } | { kind: "out"; reason: string | null } | { kind: "in"; session: SessionInfo };
+type State = { kind: "loading" } | { kind: "down" } | { kind: "out"; reason: string | null } | { kind: "in"; session: SessionInfo };
 
 export function App() {
   const route = useRoute();
@@ -39,17 +40,22 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" | "tag" }>
     if (!notice) loadStaffPages().catch(() => undefined);
   }, [notice]);
 
-  useEffect(() => {
+  const check = useCallback(() => {
+    setState({ kind: "loading" });
     api.session()
       .then((session) => setState({ kind: "in", session }))
-      .catch(() => setState({ kind: "out", reason: null }));
+      .catch((e) => setState(e instanceof ApiError && e.status === 401 ? { kind: "out", reason: null } : { kind: "down" }));
   }, []);
+  useEffect(check, [check]);
 
   useEffect(() => {
     const on = (e: Event) => setState({ kind: "out", reason: (e as CustomEvent<string>).detail ?? null });
     window.addEventListener(SIGNED_OUT_EVENT, on);
     return () => window.removeEventListener(SIGNED_OUT_EVENT, on);
   }, []);
+
+  // Nothing left from a save stays for the next person to sign in.
+  useEffect(() => { if (state.kind === "out") forgetSaves(); }, [state.kind]);
 
   const signOut = useCallback(async (reason: string | null = null) => {
     try {
@@ -81,6 +87,8 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" | "tag" }>
     const back = route.name === "login" ? "/" : location.pathname + location.search;
     return <LoginPage reason={reason} returnTo={back} />;
   }
+
+  if (state.kind === "down") return <CantCheck onRetry={check} />;
 
   return (
     <MyTrackContext.Provider value={state.session.mine}>
