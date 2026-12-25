@@ -7,6 +7,7 @@
  *        One class (the one that meets next, if none is named): its seven nights, where Zoom stands, each week's slides in short.
  *   POST /services/apexrest/wcfapp/v1/run-class/zoom    {"cohort"}   makes the class's Zoom meeting if it has none, and registers
  *        everyone enrolled who has no Zoom link yet (WCF_ZoomCohortProvisioner, in the background). ZOOM EMAILS EACH OF THEM.
+ *        409 "busy" while a run asked for here hasn't finished: two at once would make two meetings.
  *   POST /services/apexrest/wcfapp/v1/run-class/start   {"cohort"}   {"url"}: Zoom's link that opens the meeting as its host.
  *        Only around a class night. Whoever has the link runs the meeting: it is never saved or logged.
  *   GET  /services/apexrest/wcfapp/v1/run-class/slides?week=1..7[&version=<Id>]   one week's slides and its earlier saves
@@ -144,7 +145,24 @@ global with sharing class WCF_AppRunClass {
         Boolean has = String.isNotBlank(c.Zoom_Meeting_ID__c);
         if (!has && !needs(c).isEmpty()) throw no(409, 'not_ready');
         if (has && [SELECT COUNT() FROM Program_Enrollment__c WHERE Cohort__c = :cid AND Status__c IN :SEATED AND Zoom_Registrant_ID__c = null WITH USER_MODE] == 0) throw no(409, 'already');
-        System.enqueueJob(new WCF_ZoomCohortProvisioner(cid));
+        // One run at a time. A run saves its meeting only after Zoom has sent everyone their link, so a second one started
+        // meanwhile (a second press when the page stopped waiting, or two people at once) would make a second meeting and
+        // have Zoom email everyone again, with a link to the other meeting.
+        if (new Jobs().zoomUnderWay()) throw no(409, 'busy');
+        // And for two presses in the same instant: Salesforce refuses a second job with this name while the first still waits.
+        AsyncOptions once = new AsyncOptions();
+        once.DuplicateSignature = new QueueableDuplicateSignature.Builder().addString('WCF_AppRunClass.zoom').build();
+        try { System.enqueueJob(new WCF_ZoomCohortProvisioner(cid), once); } catch (DuplicateMessageException e) { throw no(409, 'busy'); }
+    }
+
+    /** Background jobs are read without sharing, so one person's run counts for the next person too. */
+    without sharing class Jobs {
+        /** A run asked for in the last 15 minutes that hasn't finished. An older one is stuck, and doesn't hold a class night up. */
+        Boolean zoomUnderWay() {
+            Datetime since = System.now().addMinutes(-15);
+            return [SELECT COUNT() FROM AsyncApexJob WHERE JobType = 'Queueable' AND ApexClass.Name = 'WCF_ZoomCohortProvisioner'
+                AND Status IN ('Holding', 'Queued', 'Preparing', 'Processing') AND CreatedDate >= :since] > 0;
+        }
     }
 
     static String hostLink(Id cid) {
