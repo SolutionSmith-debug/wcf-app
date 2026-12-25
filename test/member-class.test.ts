@@ -118,6 +118,18 @@ describe("other members", () => {
     expect(memberName({ first: "A".repeat(60), initial: "B" })).toBe(`${"A".repeat(40)} B.`);
   });
 
+  it("keep someone whose first name has the apostrophe a phone types", () => {
+    // A phone turns the apostrophe in De'Andre into a curly one as it is typed, and that is how the name reaches Salesforce.
+    expect(memberName({ first: "De\u2019Andre", initial: "W" })).toBe("De'Andre W.");
+    expect(memberName({ first: "D\u00B4Angelo", initial: null })).toBe("D'Angelo");
+    // They are on their classmates' list and the alumni list like everyone else.
+    expect(shapeClassmates({ classmates: [{ first: "De\u2019Andre", initial: "W", team: "Alpha" }, { first: "Sam", initial: "R", team: null }] }).classmates.map((c) => c.name))
+      .toEqual(["De'Andre W.", "Sam R."]);
+    expect(shapeGraduates({ graduate: true, graduates: [{ first: "Ja\u2019Marr", initial: "C", classOf: "2026-11" }] }).graduates.map((g) => g.name)).toEqual(["Ja'Marr C."]);
+    // Still nothing that could be a link, markup or a number.
+    for (const bad of ["\u2019<b>", "x\u2019 555", "\u201Cquoted\u201D"]) expect(memberName({ first: bad, initial: "R" }), bad).toBeNull();
+  });
+
   it("classmates keep a known team only, and drop everything else Salesforce sends", () => {
     expect(shapeClassmates({ classmates: [
       { first: "Bo", initial: "E", team: "Alpha", id: "003x", email: "bo@example.org", photo: "069WK0000000PHOTOA" },
