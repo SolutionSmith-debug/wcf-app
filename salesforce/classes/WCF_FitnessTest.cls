@@ -234,7 +234,7 @@ private class WCF_FitnessTest {
         System.runAs(admin()) {
             Map<String, Object> draft = staff('save', programInput(), 200);
             member('plan', one, planned(draft.get('id'), '135'), 404);
-            Map<String, Object> p = staff('show', which(draft), 200), w = staff('show', which(staff('save', workoutInput(), 200)), 200), c = staff('show', which(staff('save', challengeInput(), 200)), 200);
+            Map<String, Object> p = staff('show', which(draft), 200), w = staff('show', which(staff('save', workoutInput(), 200)), 200);
             System.assertEquals('135', member('plan', one, planned(p.get('id'), '135'), 200).get('days'));
             member('plan', one, planned(p.get('id'), '26'), 200);
             member('plan', one, planned(w.get('id'), '7'), 200);
@@ -242,8 +242,15 @@ private class WCF_FitnessTest {
             System.assertEquals('26', daysOf(programs(one), p.get('id')));
             System.assertEquals('7', daysOf(mine(one), w.get('id')));
             System.assertEquals(null, daysOf(programs(two), p.get('id')), 'nobody else has it');
+        }
+    }
+    @IsTest static void onlyAWorkoutOrProgramOnRealDaysAndTakingItOffKeepsTheSets() {
+        Id one = who('One'), two = who('Two');
+        System.runAs(admin()) {
+            Map<String, Object> p = staff('show', which(staff('save', programInput(), 200)), 200), c = staff('show', which(staff('save', challengeInput(), 200)), 200);
             member('plan', one, planned(c.get('id'), '1'), 404);
             for (Object bad : new List<Object>{ '31', '11', '8', 'Mon', 135 }) member('plan', one, planned(p.get('id'), bad), 400);
+            member('plan', one, planned(p.get('id'), '26'), 200);
             member('lift', one, lift(p.get('id'), '10x30'), 200);
             member('plan', two, planned(p.get('id'), null), 200);
             System.assertEquals('26', daysOf(programs(one), p.get('id')), 'someone else taking theirs off changes nothing here');
