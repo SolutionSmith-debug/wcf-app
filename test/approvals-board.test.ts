@@ -11,6 +11,7 @@ import { resetBoardMock } from "../worker/board-mock";
 import { etTime, packetPdf } from "../worker/board-pdf";
 import { wrapText } from "../worker/pdf-pages";
 import { STANDARD_REGISTER } from "../worker/board-register";
+import { recipientBody } from "../src/lib/board";
 import type { ApprovalQueue, ApprovalRequest } from "../worker/approvals-types";
 import type { BoardCycle, BoardOverview, Register, Roster } from "../worker/board-types";
 
@@ -213,6 +214,21 @@ describe("sample data (localhost only)", () => {
     expect(new TextDecoder("latin1").decode(bytes)).toContain([..."RESOLVED, that the calendar is adopted."].map((c) => c.charCodeAt(0).toString(16).padStart(2, "0")).join(""));
     // Issued: the brief is locked.
     expect(await (await post("/api/board/item", { id: cy.items[0].id, topic: "Changed" })).json()).toEqual({ error: "issued_locked" });
+  });
+
+  it("board: recording one person's access problem keeps how the notice went out", async () => {
+    const o = await (await call(m, `${LOCAL}/api/board`, { cookie })).json<BoardOverview>();
+    const open = o.cycles.find((c) => c.status === "Issued")!;
+    const cy = await (await call(m, `${LOCAL}/api/board/cycle/${open.id}`, { cookie })).json<BoardCycle>();
+    expect(cy.noticeChannel).toBe("Email from the Secretary (sample)");
+    const who = cy.recipients[0].id;
+    const row = (c: BoardCycle) => [c.recipients.find((x) => x.id === who)!.accessIssue, c.noticeChannel];
+    // What the Secretary's form sends with "How the notice went out" left empty: the form sends every empty field as null.
+    const first = await (await post("/api/board/recipient", recipientBody({ id: who, channel: null, accessIssue: "Couldn't open the PDF" }))).json<{ cycle: BoardCycle }>();
+    expect(row(first.cycle)).toEqual(["Couldn't open the PDF", "Email from the Secretary (sample)"]);
+    // New words there still replace the old ones, and an empty access problem still clears that one.
+    const second = await (await post("/api/board/recipient", recipientBody({ id: who, channel: "Email and a mailed copy", accessIssue: null }))).json<{ cycle: BoardCycle }>();
+    expect(row(second.cycle)).toEqual([null, "Email and a mailed copy"]);
   });
 
   it("board: roster, register, and the standard forms loaded as drafts", async () => {

@@ -3,6 +3,7 @@ import { api, packetUrl, type BoardAnswer } from "../lib/api";
 import { refusalText } from "../lib/refusals";
 import { etTime, shortDate } from "../lib/format";
 import { LoadError } from "../components/LoadError";
+import { recipientBody } from "../lib/board";
 import { useData } from "../lib/useData";
 import {
   ACTION_PATHS, AUTHORITIES, BOARD_DISPOSITIONS, CHECKS, COMMITTEE_DISPOSITIONS, DISCLOSURE_DISPOSITIONS, FORMAL, LANES, NOTE_STATUSES, NOTE_TYPES, SECTIONS,
@@ -215,9 +216,9 @@ function Recipients({ cy, take }: { cy: BoardCycle; take: (a: BoardAnswer) => vo
           <summary>Record how the notice went out, or an access problem</summary>
           <OpForm fields={[
             { name: "id", label: "Who", kind: "select", options: cy.recipients.map((x) => ({ value: x.id, label: x.name })), required: true },
-            { name: "channel", label: "How the notice went out (for the whole review)", kind: "text", max: 120 },
+            { name: "channel", label: "How the notice went out (for the whole review)", kind: "text", max: 120, hint: "Leave empty to keep what is recorded." },
             { name: "accessIssue", label: "Access problem", kind: "text", max: 255, hint: "For example: couldn't open the PDF. Leave empty to clear it." },
-          ]} submit="Save" run={(b) => api.boardOp("recipient", b)} onDone={take} />
+          ]} submit="Save" run={(b) => api.boardOp("recipient", recipientBody(b))} onDone={take} />
         </details>
       )}
     </Section>
