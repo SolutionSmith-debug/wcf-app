@@ -79,7 +79,7 @@ function Buy({ o, look, onBought }: { o: StoreOrder; look: Extract<LabelLook, { 
         <div className="store-box">{num("pounds", "Pounds")}{num("ounces", "Ounces")}{num("length", "Length (in)")}{num("width", "Width (in)")}{num("height", "Height (in)")}</div>
         {!got && <div className="row-actions"><button type="submit" className="btn-red" disabled={busy !== ""}>{busy === "prices" ? "Getting prices…" : "See prices"}</button></div>}
       </form>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && !got && <p className="error" role="alert">{err}</p>}
       {got && (
         <>
           <fieldset className="field store-prices" ref={priceRef} tabIndex={-1}>
@@ -92,6 +92,7 @@ function Buy({ o, look, onBought }: { o: StoreOrder; look: Extract<LabelLook, { 
             </div>
           </fieldset>
           <p>Buying uses WCF&rsquo;s postage{got.balance !== null && <> ({dollars(got.balance)} left)</>}. ShipStation then marks the order shipped and the customer gets a tracking email.</p>
+          {err && <p className="error" role="alert">{err}</p>}
           <div className="row-actions"><button type="button" className="btn-red" disabled={busy !== ""} onClick={() => void buy()}>{busy === "buy" ? "Buying…" : chosen ? `Buy label, ${dollars(chosen.cents)}` : "Buy label"}</button></div>
         </>
       )}
