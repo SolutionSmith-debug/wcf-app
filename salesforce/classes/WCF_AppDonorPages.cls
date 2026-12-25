@@ -302,6 +302,9 @@ global with sharing class WCF_AppDonorPages {
                 throw stop(409, 'has_gifts');
             // A dog or event is checked when it is chosen; one already on the listing may since have moved on, and its news can still be written.
             if (next.Dog__c != null && (old == null || old.Dog__c != next.Dog__c) && !new Map<Id, Dog__c>(WCF_DonorPages.freeDogs()).containsKey(next.Dog__c)) throw stop(409, 'dog_matched');
+            // An open listing can't be moved onto a dog that already has an open one: the same rule as when a listing is opened.
+            if (old != null && old.Status__c == WCF_DonorPages.OPEN && next.Dog__c != null && old.Dog__c != next.Dog__c
+                && ![SELECT Id FROM WCF_Sponsor_Listing__c WHERE Dog__c = :next.Dog__c AND Status__c = :WCF_DonorPages.OPEN AND Id != :old.Id LIMIT 1].isEmpty()) throw stop(409, 'dog_listed');
             if (next.Campaign__c != null && (old == null || old.Campaign__c != next.Campaign__c) && WCF_MemberEvents.upcoming(next.Campaign__c).isEmpty()) throw stop(409, 'event_off');
             // An open listing keeps saying what a gift pays for.
             if (old != null && old.Status__c == WCF_DonorPages.OPEN && (next.Purpose__c == null || next.Fallback__c == null)) throw stop(400, 'not_ready');

@@ -186,6 +186,22 @@ private class WCF_DonorPagesTest {
         System.assert(!JSON.serialize(after).contains('Handler') && !JSON.serialize(after).contains(handler.Id) && !JSON.serialize(after).contains('matched'));
     }
 
+    /** An open listing can't be moved onto a dog that already has an open one, the same as when a listing is opened. */
+    @IsTest static void anOpenListingCantMoveOntoAListedDog() {
+        Dog__c d = dog('Sample Scout', 'In Training'), birch = dog('Sample Birch', 'In Training');
+        System.runAs(editor()) {
+            openDog(d);
+            Map<String, Object> l = openDog(birch);
+            Map<String, Object> b = listing('Dog', birch.Name);
+            b.putAll(id(l));
+            b.put('dog', d.Id);
+            System.assertEquals('dog_listed', post('sponsors/save', b).get('error'));
+            // Keeping its own dog still saves.
+            b.put('dog', birch.Id);
+            System.assertEquals(200, post('sponsors/save', b).get('_status'));
+        }
+    }
+
     @IsTest static void giftsAreCountedOnceAndFairly() {
         Contact c = person('Monthly'), other = person('Other');
         Dog__c d = dog('Sample Ranger', 'In Kennel');
