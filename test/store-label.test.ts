@@ -17,7 +17,7 @@ describe("shipping labels", () => {
   let allowed = true, cookie = "", seen: Seen[] = [];
   let order: Record<string, unknown>, shipments: Record<string, unknown>[], labels: Record<string, unknown>[], rates: Record<string, unknown>[];
   /** What answers a purchase or a void; null = as usual. */
-  let onBuy: (() => Response | Promise<Response>) | null = null, onVoid: (() => Response) | null = null;
+  let onBuy: (() => Response | Promise<Response>) | null = null, onVoid: (() => Response) | null = null, onPut: (() => Response) | null = null;
 
   const label = (over: Record<string, unknown> = {}) => ({
     label_id: "se-900", shipment_id: "se-1", status: "completed", voided: false, tracking_number: "9400111", carrier_code: "stamps_com", service_code: "usps_ground_advantage",
@@ -25,7 +25,7 @@ describe("shipping labels", () => {
   });
   beforeEach(async () => {
     for (const t of ["sessions", "oauth_states", "audit_log", "app_state"]) await env.DB.exec(`DELETE FROM ${t}`);
-    allowed = true; onBuy = onVoid = null; labels = [];
+    allowed = true; onBuy = onVoid = onPut = null; labels = [];
     order = { id: 3801, number: "3801", status: "processing", placedAt: "2026-12-22T13:00:00Z", printedAt: null, name: "Pat Sample", city: "Tampa", state: "FL", shipping: "Standard", items: [{ name: "Cap", qty: 1, print: false }], tracking: [] };
     shipments = [{
       shipment_id: "se-1", shipment_number: "3801", shipment_status: "pending", created_at: "2026-12-22T14:00:00Z", modified_at: "x", requested_shipment_service: "Standard", warehouse_id: "se-w", tags: [], total_weight: {},
@@ -33,13 +33,13 @@ describe("shipping labels", () => {
       packages: [{ package_code: "package", weight: { value: 1, unit: "pound" }, dimensions: { unit: "inch", length: 8, width: 6, height: 4 } }],
     }];
     rates = [
-      { rate_id: "se-r2", carrier_friendly_name: "UPS", service_type: "UPS Ground Saver", package_type: null, trackable: true, validation_status: "valid", shipping_amount: usd(6), other_amount: usd(0.55), delivery_days: 5 },
-      { rate_id: "se-r1", carrier_friendly_name: "USPS", service_type: "USPS Ground Advantage", package_type: "package", trackable: true, validation_status: "valid", shipping_amount: usd(5.12), insurance_amount: usd(0), delivery_days: 4 },
-      { rate_id: "se-flat", carrier_friendly_name: "USPS", service_type: "Priority", package_type: "small_flat_rate_box", trackable: true, validation_status: "valid", shipping_amount: usd(1) },
-      { rate_id: "se-bad", carrier_friendly_name: "USPS", service_type: "Bad", trackable: true, validation_status: "invalid", shipping_amount: usd(1) },
+      { rate_id: "se-r2", carrier_id: "se-c2", service_code: "ups_ground_saver", carrier_friendly_name: "UPS", service_type: "UPS Ground Saver", package_type: null, trackable: true, validation_status: "valid", shipping_amount: usd(6), other_amount: usd(0.55), delivery_days: 5 },
+      { rate_id: "se-r1", carrier_id: "se-c1", service_code: "usps_ground_advantage", carrier_friendly_name: "USPS", service_type: "USPS Ground Advantage", package_type: "package", trackable: true, validation_status: "valid", shipping_amount: usd(5.12), insurance_amount: usd(0), delivery_days: 4 },
+      { rate_id: "se-flat", carrier_id: "se-c1", service_code: "x_y", carrier_friendly_name: "USPS", service_type: "Priority", package_type: "small_flat_rate_box", trackable: true, validation_status: "valid", shipping_amount: usd(1) },
+      { rate_id: "se-bad", carrier_id: "se-c1", service_code: "x_y", carrier_friendly_name: "USPS", service_type: "Bad", trackable: true, validation_status: "invalid", shipping_amount: usd(1) },
       ...[["USPS Media Mail", "usps_media_mail"], ["USPS First Class Mail", "usps_first_class_mail"], ["USPS Parcel Select Ground", "usps_parcel_select"], ["FedEx 2Day® One Rate", "fedex_2day"]].map(([service_type, service_code], i) => (
-        { rate_id: `se-no${i}`, carrier_friendly_name: "X", service_type, service_code, trackable: true, validation_status: "valid", shipping_amount: usd(1) })),
-      { rate_id: "se-cad", carrier_friendly_name: "X", service_type: "Canada", trackable: true, validation_status: "valid", shipping_amount: { currency: "cad", amount: 1 } },
+        { rate_id: `se-no${i}`, carrier_id: "se-c1", carrier_friendly_name: "X", service_type, service_code, trackable: true, validation_status: "valid", shipping_amount: usd(1) })),
+      { rate_id: "se-cad", carrier_id: "se-c1", service_code: "x_y", carrier_friendly_name: "X", service_type: "Canada", trackable: true, validation_status: "valid", shipping_amount: { currency: "cad", amount: 1 } },
     ];
     seen = outside((u, init) => {
       if (u.href === "https://test.salesforce.com/services/oauth2/token") return json({ access_token: "a", refresh_token: "r", instance_url: SF, id: `https://test.salesforce.com/id/${ORG}/${STAFF}` });
@@ -57,8 +57,8 @@ describe("shipping labels", () => {
       if (path === "labels" && method === "GET") return json({ labels });
       if (path === "carriers") return json({ carriers: [{ carrier_id: "se-c1", balance: 57.6 }, { carrier_id: "se-c2", balance: 0 }] });
       if (path === "rates") return json({ rate_response: { rates } });
-      if (path.startsWith("shipments/") && method === "PUT") return json({});
-      if (path.startsWith("labels/rates/")) { if (onBuy) return onBuy(); labels = [label()]; return json(label()); }
+      if (path.startsWith("shipments/") && method === "PUT") return onPut ? onPut() : json({});
+      if (path.startsWith("labels/shipment/")) { if (onBuy) return onBuy(); labels = [label()]; return json(label()); }
       if (path.endsWith("/void")) { if (onVoid) return onVoid(); labels = []; return json({ approved: true, message: "ok" }); }
       if (path.startsWith("downloads/")) return new Response("%PDF-1.4 label");
       return undefined;
@@ -73,7 +73,7 @@ describe("shipping labels", () => {
     call(e, `${APP}/api/store/orders/${id}/label${step}`, { method: "POST", write, cookie, body: JSON.stringify(body) });
   const code = async (r: Response) => (await r.json<{ error: string }>()).error;
   const priced = async () => (await (await post("/prices", BOX)).json<LabelPrices>());
-  const buys = () => seen.filter((s) => s.url.includes("/labels/rates/"));
+  const buys = () => seen.filter((s) => s.url.includes("/labels/shipment/"));
   const logs = async () => (await env.DB.prepare("SELECT action, outcome, detail FROM audit_log WHERE action LIKE 'store.%' ORDER BY id").all()).results;
 
   it("is for WCF Store Orders only, from the app itself, and off without a key", async () => {
@@ -145,6 +145,27 @@ describe("shipping labels", () => {
     expect(seen.some((x) => x.url.endsWith("/v2/rates"))).toBe(false);
   });
 
+  it("moves a day to ship that has gone by to today, and leaves a later one", async () => {
+    const [s] = shipments, puts = () => seen.filter((x) => x.method === "PUT").map((x) => (JSON.parse(x.body!) as { ship_date: string }).ship_date);
+    shipments = [{ ...s, ship_date: "2026-01-02T00:00:00Z" }];
+    await post("/prices", { ...BOX, ounces: 16 });
+    expect(puts()).toEqual([`${new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" })}T00:00:00Z`]);
+    shipments = [{ ...s, ship_date: "2099-01-02T00:00:00Z" }]; seen.length = 0;
+    await post("/prices", BOX);
+    expect(puts()).toEqual(["2099-01-02T00:00:00Z"]);
+  });
+
+  it("buys nothing when the service can't be put on the shipment", async () => {
+    const { prices } = await priced();
+    for (const [answer, want] of [[() => json({ errors: [{ message: "No such service" }] }, 400), { error: "label_refused", said: "No such service" }], [() => json({}, 500), { error: "shipstation_unavailable" }]] as const) {
+      onPut = answer;
+      expect(await (await post("/buy", { ref: prices[0].ref })).json()).toEqual(want);
+    }
+    expect(buys()).toHaveLength(0);
+    onPut = null;
+    expect((await post("/buy", { ref: prices[0].ref })).status).toBe(200);
+  });
+
   it("counts insurance in the price and in what the label cost", async () => {
     rates = [{ ...rates[1], insurance_amount: usd(1.09) }];
     expect((await priced()).prices[0]).toMatchObject({ cents: 621, insurance: 109 });
@@ -156,7 +177,9 @@ describe("shipping labels", () => {
     const { prices } = await priced();
     const r = await post("/buy", { ref: prices[0].ref });
     expect(await r.json()).toMatchObject({ state: "bought", label: { number: "9400111", cents: 512 } });
-    expect(buys().map((s) => s.url)).toEqual([`${SHIP}/v2/labels/rates/se-r1`]);
+    expect(buys().map((s) => s.url)).toEqual([`${SHIP}/v2/labels/shipment/se-1`]);
+    const put = JSON.parse(seen.filter((x) => x.method === "PUT").at(-1)!.body!) as Record<string, unknown>;
+    expect(put).toMatchObject({ carrier_id: "se-c1", service_code: "usps_ground_advantage", ship_to: shipments[0].ship_to, items: shipments[0].items });
     expect(await logs()).toEqual([{ action: "store.label_bought", outcome: "ok", detail: "order 3801" }]);
     expect((await post("/buy", { ref: prices[0].ref })).status).toBe(409);
     expect(buys()).toHaveLength(1);
