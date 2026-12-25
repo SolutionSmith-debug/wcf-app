@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { CONTACT_EMAIL } from "../legal/links";
-import { COMMON_TESTS, TESTS_MAX, TEST_TEXT_MAX, type DogTest, type MemberDogHealth, type MemberPaper } from "../lib/dog-health";
+import { COMMON_TESTS, TESTS_MAX, TEST_TEXT_MAX, type DogTest, type MemberDogHealth, type MemberHeat, type MemberPaper } from "../lib/dog-health";
 import type { HandlerInfo } from "../lib/handler";
 import { shortDate, todayEt } from "../lib/format";
 import { onLink } from "../lib/router";
@@ -82,20 +82,41 @@ function Heat({ dog, busy, change }: { dog: Dog; busy: boolean; change: Change }
         <FirstRows rows={dog.heats} what="heats" first={6}>
           {(shown) => (
             <ul className="sent">
-              {shown.map((h) => (
-                <li key={h.on}>
-                  <p className="sent-head"><strong>First signs {shortDate(h.on)}</strong></p>
-                  {(h.signs.length > 0 || !h.mine) && <p className="sent-meta">{h.mine ? h.signs.join(", ") : "Marked by WCF or another handler"}</p>}
-                  {h.note && <p className="sent-note">{h.note}</p>}
-                  {h.canRemove && <button type="button" className="link-btn" disabled={busy} onClick={() => change(() => memberApi.removeHeat(h.ref), "Taken back.")}>Take it back<span className="sr-only">: first signs {shortDate(h.on)}</span></button>}
-                </li>
-              ))}
+              {shown.map((h) => <HeatRow key={h.ref} h={h} dog={dog.name} busy={busy} change={change} />)}
             </ul>
           )}
         </FirstRows>
       )}
       <p className="hint after">Worried about how your dog is doing? Call your vet.</p>
     </section>
+  );
+}
+
+/** One heat. Whoever marked it can put it right or take it off at any time. */
+function HeatRow({ h, dog, busy, change }: { h: MemberHeat; dog: string; busy: boolean; change: Change }) {
+  const [step, setStep] = useState<"change" | "remove" | null>(null);
+  const close = () => setStep(null), which = <span className="sr-only">: first signs {shortDate(h.on)}</span>;
+  if (step === "change")
+    return <li><HeatForm dog={dog} was={h} busy={busy} onCancel={close} onSave={(v) => change(() => memberApi.changeHeat({ heat: h.ref, ...v }), "Changed. WCF staff can see it too.", close)} /></li>;
+  return (
+    <li>
+      <p className="sent-head"><strong>First signs {shortDate(h.on)}</strong></p>
+      {(h.signs.length > 0 || !h.mine) && <p className="sent-meta">{h.mine ? h.signs.join(", ") : "Marked by WCF or another handler"}</p>}
+      {h.note && <p className="sent-note">{h.note}</p>}
+      {h.mine && step === null && (
+        <div className="row-actions">
+          <button type="button" className="link-btn" disabled={busy} onClick={() => setStep("change")}>Change it{which}</button>
+          <button type="button" className="link-btn" disabled={busy} onClick={() => setStep("remove")}>Take it off{which}</button>
+        </div>
+      )}
+      {step === "remove" && (
+        <div className="row-actions">
+          <p className="hint">It comes off WCF&rsquo;s page too, and can&rsquo;t be put back.</p>
+          <button type="button" className="btn-stop" disabled={busy} onClick={() => change(() => memberApi.removeHeat(h.ref), "Taken off.", close)}>Yes, take it off</button>
+          <button type="button" className="btn-line" disabled={busy} onClick={close}>Keep it</button>
+        </div>
+      )}
+    </li>
   );
 }
 

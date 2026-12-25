@@ -27,6 +27,29 @@ public without sharing class WCF_DogHealth {
 
     /** Marks a heat. handlerId is null when staff add it, and then it counts as seen. */
     public static Id addHeat(Id dogId, Id handlerId, String dayRaw, Object signsRaw, String note) {
+        WCF_Dog_Heat__c h = checked(dogId, null, dayRaw, signsRaw, note);
+        h.Dog__c = dogId;
+        h.Handler__c = handlerId;
+        if (handlerId == null) mark(h);
+        insert h;
+        return h.Id;
+    }
+
+    /**
+     * Puts one right: the day, the signs and the note, by the same rules. Staff look at it again, and Seen_On__c stays as the last
+     * time they did, so their list can say it was changed. Saving it as it was changes nothing. The caller has checked whose it is.
+     */
+    public static void changeHeat(Id heatId, String dayRaw, Object signsRaw, String note) {
+        WCF_Dog_Heat__c was = [SELECT Id, Dog__c, First_Signs_On__c, Signs__c, Note__c FROM WCF_Dog_Heat__c WHERE Id = :heatId];
+        WCF_Dog_Heat__c h = checked(was.Dog__c, heatId, dayRaw, signsRaw, note);
+        if (h.First_Signs_On__c == was.First_Signs_On__c && new Set<String>(parts(h.Signs__c)) == new Set<String>(parts(was.Signs__c)) && h.Note__c == was.Note__c) return;
+        h.Id = heatId;
+        h.Seen_By_Staff__c = false;
+        update h;
+    }
+
+    /** What was sent, checked, on a record not saved yet. heatId: the heat being changed, which can't clash with itself. */
+    static WCF_Dog_Heat__c checked(Id dogId, Id heatId, String dayRaw, Object signsRaw, String note) {
         Dog__c dog = [SELECT Id, Sex__c FROM Dog__c WHERE Id = :dogId FOR UPDATE];   // one mark at a time for one dog
         if (dog.Sex__c == 'Male') throw no('male_dog');
         Date d = day(dayRaw), today = todayEt();
@@ -43,11 +66,8 @@ public without sharing class WCF_DogHealth {
         String said = String.isBlank(note) ? null : note.trim();
         if (said != null && said.length() > NOTE_MAX) throw no('bad_request');
         Date after = d.addDays(-SAME_HEAT_DAYS), before = d.addDays(SAME_HEAT_DAYS);
-        if (![SELECT Id FROM WCF_Dog_Heat__c WHERE Dog__c = :dogId AND First_Signs_On__c > :after AND First_Signs_On__c < :before LIMIT 1].isEmpty()) throw no('already_marked');
-        WCF_Dog_Heat__c h = new WCF_Dog_Heat__c(Dog__c = dogId, Handler__c = handlerId, First_Signs_On__c = d, Signs__c = picked.isEmpty() ? null : String.join(picked, ';'), Note__c = said);
-        if (handlerId == null) mark(h);
-        insert h;
-        return h.Id;
+        if (![SELECT Id FROM WCF_Dog_Heat__c WHERE Dog__c = :dogId AND Id != :heatId AND First_Signs_On__c > :after AND First_Signs_On__c < :before LIMIT 1].isEmpty()) throw no('already_marked');
+        return new WCF_Dog_Heat__c(First_Signs_On__c = d, Signs__c = picked.isEmpty() ? null : String.join(picked, ';'), Note__c = said);
     }
 
     public static void seen(Id heatId) {

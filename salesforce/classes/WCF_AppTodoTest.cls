@@ -116,6 +116,7 @@ private class WCF_AppTodoTest {
         System.assertEquals('ZZTEST Todo Dog', only(d, 'sessions').get('dog'));
         System.assertEquals('ZZTEST Todo Dog', only(d, 'heats').get('dog'), 'one staff have marked seen is not waiting');
         System.assertEquals(String.valueOf(WCF_AppApi.todayEt().addDays(-2)), only(d, 'heats').get('since'));
+        System.assertEquals(false, only(d, 'heats').get('changed'));
         System.assertEquals(1, only(d, 'weeklyChecks').get('n'), 'any admin may approve a week, with or without the Weekly checks role');
         System.assertEquals(1, only(d, 'posts').get('n'), 'a post that is showing and not reported is not waiting');
         System.assertEquals(1, only(d, 'formErrors').get('n'));

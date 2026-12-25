@@ -102,7 +102,7 @@ function HeatRow({ h, mayChange, busy, onStep }: { h: StaffHeat; mayChange: bool
   const [sure, setSure] = useState(false);
   return (
     <li>
-      <p className="sent-head"><strong>First signs {shortDate(h.on)}</strong>{!h.seen && <> <span className="tag">New</span></>}</p>
+      <p className="sent-head"><strong>First signs {shortDate(h.on)}</strong>{!h.seen && <> <span className="tag">To look at</span></>}</p>
       <p className="sent-meta">{h.byStaff ? "Added by staff" : `Marked by ${h.byHandler ?? "a handler"}`}{h.signs.length > 0 && ` · ${h.signs.join(", ")}`}</p>
       {h.note && <p className="sent-note">{h.note}</p>}
       {mayChange && (

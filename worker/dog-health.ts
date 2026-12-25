@@ -2,7 +2,8 @@
 // member service user:
 //   GET  /              each of their dogs: heats, and the shots, licenses, lab results and travel forms they sent
 //   POST /heat          {dog, on, signs, note}   the first signs of a heat
-//   POST /heat/remove   {heat}                   their own, until WCF has seen it
+//   POST /heat/change   {heat, on, signs, note}  one they marked, put right; staff look at it again
+//   POST /heat/remove   {heat}                   one they marked, taken off for good
 //   POST /tests         {paper, tests}           what a lab result they sent was tested for (the whole list each time)
 //
 // The rules of handler.ts hold: the Contact comes only from the session, a dog, heat or paper is named by a sealed ref made
@@ -73,7 +74,7 @@ async function shapeHealth(env: Env, contactId: string, o: Record<string, unknow
         const mine = h.mine === true;
         return {
           ref: await makeRef(env, { p: "ht", c: contactId, i: h.id as string }), on: h.on as string, mine,
-          signs: mine ? signsIn(h.signs) : [], note: mine ? oneLine(h.note, HEAT_NOTE_MAX) : null, canRemove: mine && h.seen !== true,
+          signs: mine ? signsIn(h.signs) : [], note: mine ? oneLine(h.note, HEAT_NOTE_MAX) : null,
         };
       }))).sort((a, b) => b.on.localeCompare(a.on)),
       papers: await Promise.all(papers.flatMap((p) => {
@@ -126,7 +127,7 @@ dogHealth.get("/", async (c) => {
 });
 
 /** Send one change, count it against the slow-down, and log that it happened. */
-async function change(c: MC, what: "heat" | "heat_remove" | "tests", path: string, body: Record<string, unknown>) {
+async function change(c: MC, what: "heat" | "heat_change" | "heat_remove" | "tests", path: string, body: Record<string, unknown>) {
   const m = c.get("member");
   const wait_s = await slowDown(c.env, "dog-health", m.memberId, LIMIT);
   if (wait_s) return wait(c, wait_s);
@@ -148,6 +149,15 @@ dogHealth.post("/heat", requireAppWrite, async (c) => {
   const h = heatFrom(b, etToday());
   if (!h) return c.json({ error: "bad_details" }, 400);
   return change(c, "heat", "/heat", { dog: dog.id, ...h });
+});
+
+dogHealth.post("/heat/change", requireAppWrite, async (c) => {
+  const b = await jsonObject(c);
+  if (!only(b, ["heat", "on", "signs", "note"])) return c.json({ error: "bad_request" }, 400);
+  const heat = await openHeatRef(c.env, c.get("member").contactId, b.heat);
+  if (!heat) return c.json({ error: "bad_request" }, 400);
+  const h = heatFrom(b, etToday());
+  return h ? change(c, "heat_change", "/heat/change", { heat: heat.id, ...h }) : c.json({ error: "bad_details" }, 400);
 });
 
 dogHealth.post("/heat/remove", requireAppWrite, async (c) => {
@@ -174,7 +184,7 @@ dogHealth.post("/tests", requireAppWrite, async (c) => {
 
 // ── sample data, localhost only ──────────────────────────────────────────────
 
-interface SampleHeat { id: string; dogId: string; on: string; mine: boolean; signs: string[]; note: string | null; seen: boolean }
+interface SampleHeat { id: string; dogId: string; on: string; mine: boolean; signs: string[]; note: string | null }
 const sampleHeats = new Map<string, SampleHeat[]>();
 const sampleTests = new Map<string, DogTest[]>();
 let seq = 9200;
@@ -184,21 +194,22 @@ function sample(contactId: string, path: string, b: Record<string, unknown>): Re
   let heats = sampleHeats.get(contactId);
   if (!heats) {
     heats = [
-      { id: "a0XSAMPLE0009110", dogId: SAMPLE_DOG.id, on: plusDays(today, -188), mine: true, signs: ["Bleeding", "Swelling"], note: null, seen: true },
-      { id: "a0XSAMPLE0009111", dogId: SAMPLE_DOG.id, on: plusDays(today, -386), mine: false, signs: [], note: null, seen: true },
+      { id: "a0XSAMPLE0009110", dogId: SAMPLE_DOG.id, on: plusDays(today, -188), mine: true, signs: ["Bleeding", "Swelling"], note: null },
+      { id: "a0XSAMPLE0009111", dogId: SAMPLE_DOG.id, on: plusDays(today, -386), mine: false, signs: [], note: null },
     ];
     sampleHeats.set(contactId, heats);
   }
   if (path === "/heat") {
     const on = String(b.on);
     if (heats.some((h) => Math.abs(daysApart(h.on, on)) < SAME_HEAT_DAYS)) throw new Refused("already_marked");
-    heats.push({ id: `a0XSAMPLE${String(seq++).padStart(7, "0")}`, dogId: String(b.dog), on, mine: true, signs: signsIn(b.signs), note: b.note as string | null, seen: false });
+    heats.push({ id: `a0XSAMPLE${String(seq++).padStart(7, "0")}`, dogId: String(b.dog), on, mine: true, signs: signsIn(b.signs), note: b.note as string | null });
   }
-  if (path === "/heat/remove") {
+  if (path === "/heat/change" || path === "/heat/remove") {
     const h = heats.find((x) => x.id === b.heat && x.mine);
     if (!h) throw new SalesforceError("not_found", "not found");
-    if (h.seen) throw new Refused("already_seen");
-    heats.splice(heats.indexOf(h), 1);
+    if (path === "/heat/remove") heats.splice(heats.indexOf(h), 1);
+    else if (heats.some((x) => x !== h && Math.abs(daysApart(x.on, String(b.on))) < SAME_HEAT_DAYS)) throw new Refused("already_marked");
+    else Object.assign(h, { on: String(b.on), signs: signsIn(b.signs), note: b.note as string | null });
   }
   const papers = mockPapers(contactId);
   if (path === "/tests") {
