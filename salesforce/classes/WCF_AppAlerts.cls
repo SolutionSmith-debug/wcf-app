@@ -88,17 +88,24 @@ global with sharing class WCF_AppAlerts {
         DateTime since = midnightEt(sinceDay);
         List<Item> items = new List<Item>();
         List<Object> kinds = new List<Object>();
+        // A kind is read PER_KIND at a time, newest first. For each one this person marked done, one more is read: without
+        // that, once the newest of a busy kind (more than PER_KIND in these days) were done, the older ones never showed.
+        Set<String> done = doneKeys();
+        Map<String, Integer> doneOf = new Map<String, Integer>();
+        for (String d : done) {
+            String kindKey = d.substringBefore(':');
+            doneOf.put(kindKey, (doneOf.containsKey(kindKey) ? doneOf.get(kindKey) : 0) + 1);
+        }
         for (WCF_AlertSettings.Kind k : WCF_AlertSettings.KINDS) {
             if (!WCF_AlertSettings.alertFor(k.key, me) || !gateOk(k.gate)) continue;
             List<Item> found;
-            try { found = read(k.key, since, sinceDay, today); }
+            try { found = read(k.key, since, sinceDay, today, PER_KIND + (doneOf.containsKey(k.key) ? doneOf.get(k.key) : 0)); }
             catch (Exception e) { continue; }   // the person can't read this list: no alerts of this kind for them
             kinds.add(new Map<String, Object>{ 'key' => k.key, 'label' => k.label, 'area' => k.area });
             for (Item i : found) { i.kind = k; items.add(i); }
         }
 
         Set<Id> own = WCF_AppSafety.ownContacts();
-        Set<String> done = doneKeys();
         List<Item> keep = new List<Item>();
         Integer doneCount = 0;
         for (Item i : items) {
@@ -151,10 +158,9 @@ global with sharing class WCF_AppAlerts {
 
     static String person(Id contactId) { return contactId == null ? null : '/person/' + contactId; }
 
-    /** One kind's list, read as the signed-in user. Throws when they can't read it. */
-    @TestVisible static List<Item> read(String kind, DateTime since, Date sinceDay, Date today) {
+    /** One kind's list, the newest n, read as the signed-in user. Throws when they can't read it. */
+    @TestVisible static List<Item> read(String kind, DateTime since, Date sinceDay, Date today, Integer n) {
         List<Item> out = new List<Item>();
-        Integer n = PER_KIND;
         if (kind == 'interest') {
             for (Contact c : [SELECT Id, Name, Interest_Date__c FROM Contact WHERE Interest_Date__c >= :sinceDay AND Interest_Date__c <= :today
                     AND Interest_Status__c != null AND Interest_Status__c NOT IN ('Declined', 'Disqualified', 'Removed')
