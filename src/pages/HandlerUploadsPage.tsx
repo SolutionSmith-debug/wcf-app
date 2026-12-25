@@ -3,6 +3,7 @@ import { api, errorText } from "../lib/api";
 import { ago, shortDate } from "../lib/format";
 import { money, type StaffDue, type StaffUpload, type StorageUse } from "../lib/handler";
 import { navigate } from "../lib/router";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { useKeepPlace } from "../lib/useKeepPlace";
 import { FirstRows } from "../components/FirstRows";
@@ -13,7 +14,7 @@ const KIND: Record<StaffUpload["kind"], string> = { photo: "Training photo", vid
 
 /** Service Dog: what handlers sent from the app. Photos and videos play here; receipts and records open in Salesforce. */
 export function HandlerUploadsPage({ show }: { show: "new" | "all" }) {
-  const { data: d, err, reload } = useData(() => api.handlerUploads(show), `handler-${show}`, { keep: true });
+  const { data: d, err, reload, retry } = useData(() => api.handlerUploads(show), `handler-${show}`, { keep: true });
   const { list, used } = useKeepPlace<HTMLUListElement>(d);
   const head = (
     <div className="page-head">
@@ -28,7 +29,7 @@ export function HandlerUploadsPage({ show }: { show: "new" | "all" }) {
         <button type="button" className="chip" aria-pressed={show === "new"} onClick={() => navigate("/service-dog/uploads")}>Not seen yet</button>
         <button type="button" className="chip" aria-pressed={show === "all"} onClick={() => navigate("/service-dog/uploads?show=all")}>All recent</button>
       </Filter>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && (
         <>
@@ -62,11 +63,11 @@ export function HandlerUploadsPage({ show }: { show: "new" | "all" }) {
 
 /** Dog records (shots, licenses) coming due in the next weeks or past due, from the next due dates handlers give. */
 function ComingDue() {
-  const { data: d, err } = useData(() => api.handlerDue(), "handler-due");
+  const { data: d, err, retry } = useData(() => api.handlerDue(), "handler-due");
   return (
     <Section id="due" title="Dog records coming due" count={d?.items.length}
       hint={d ? `Due in the next ${d.remindDays} days or past due, soonest first. Handlers see the same reminder and get an email ${d.remindDays} days before, 7 days before and the day after. A newer record of the same kind ends it.` : undefined}>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && (d.items.length === 0 ? <p className="empty">Nothing coming due.</p> : (
         <ul className="due-list">

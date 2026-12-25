@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, type BoardAnswer } from "../lib/api";
 import { refusalText } from "../lib/refusals";
 import { shortDate, timeOfDay } from "../lib/format";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { OFFICES, SEAT_TYPES, type AccessCheck, type Roster, type Seat } from "../lib/board-types";
 import { Section } from "../components/Section";
@@ -23,7 +24,7 @@ const SEAT_FIELDS: Field[] = [
 
 /** The verified roster: who receives packets, and whose board-only sign-in has been checked. Secretary and Chair. */
 export function BoardRosterPage() {
-  const { data, err } = useData(() => api.boardRoster(), "roster", { keep: true, text: refusalText });
+  const { data, err, retry } = useData(() => api.boardRoster(), "roster", { keep: true, text: refusalText });
   const { data: me } = useData(() => api.boardMe(), "board-me", { keep: true, text: refusalText });
   const [fresh, setFresh] = useState<Roster | null>(null);
   const [adding, setAdding] = useState(false);
@@ -35,7 +36,7 @@ export function BoardRosterPage() {
       <p className="fresh">Only verified, active seats receive a packet. No share links.{d?.asOf && <> Updated {timeOfDay(d.asOf)}.</>}</p>
     </div>
   );
-  if (err) return <>{head}<p className="error" role="alert">{err}</p></>;
+  if (err) return <>{head}<LoadError err={err} retry={retry} /></>;
   if (!d || !me) return <>{head}<p className="empty">Loading…</p></>;
   const sec = me.secretary;
   return (

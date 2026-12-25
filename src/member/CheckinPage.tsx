@@ -58,7 +58,7 @@ function HandedIn({ label }: { label: string }) {
         Some of these questions are about hard things. If they stirred something up, you don&rsquo;t have to wait: <a href="tel:988">call 988</a> and
         press 1, or <a href="sms:838255">text 838255</a>, any time. To talk with someone at WCF, choose &ldquo;Ask WCF to call me&rdquo; on <a href="/member" onClick={onLink}>My steps</a>.
       </p>
-      <p><a href="/member" onClick={onLink}>Back to My steps</a></p>
+      <p><a className="go" href="/member" onClick={onLink}>Back to My steps</a></p>
     </>
   );
 }

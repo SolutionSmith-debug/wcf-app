@@ -3,6 +3,7 @@ import { api } from "../lib/api";
 import { refusalText } from "../lib/refusals";
 import { ago, dueDate, money, shortDate, timeOfDay } from "../lib/format";
 import { navigate, onLink } from "../lib/router";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { ASK_LIMITS, REQUIRED, type ApprovalAsk, type ApprovalQueue, type ApprovalRequest, type ApprovalRule, type ApprovalType, type Blocked } from "../lib/approvals-types";
 import { Section } from "../components/Section";
@@ -40,7 +41,7 @@ const LONG: AskField[] = ["before", "after"];
 
 /** Staff approvals: ask someone who may decide to approve one exact action before anyone takes it. */
 export function ApprovalsPage({ show }: { show: "waiting" | "mine" | "all" }) {
-  const { data: d, err, reload } = useData(() => api.approvals(), "approvals", { keep: true });
+  const { data: d, err, reload, retry } = useData(() => api.approvals(), "approvals", { keep: true });
   const [asking, setAsking] = useState(false);
   // What the last change did: kept at page level because the row it came from may move to another list.
   const [flash, setFlash] = useState<string | null>(null);
@@ -51,7 +52,7 @@ export function ApprovalsPage({ show }: { show: "waiting" | "mine" | "all" }) {
       <p className="fresh">Ask for one exact action to be approved before anyone takes it. The table below says who decides. Nobody approves their own request.{d?.asOf && <> Updated {timeOfDay(d.asOf)}.</>}</p>
     </div>
   );
-  if (err) return <>{head}<p className="error" role="alert">{err}</p></>;
+  if (err) return <>{head}<LoadError err={err} retry={retry} /></>;
   if (!d) return <>{head}<p className="empty">Loading…</p></>;
   const waiting = d.requests.filter((r) => r.canDecide);
   const mine = d.requests.filter((r) => r.mine);

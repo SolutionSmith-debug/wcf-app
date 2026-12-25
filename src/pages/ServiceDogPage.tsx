@@ -3,6 +3,7 @@ import { api, ApiError, errorText } from "../lib/api";
 import { shortDate, timeOfDay } from "../lib/format";
 import { referenceText } from "../lib/dog-review";
 import { navigate, onLink } from "../lib/router";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import type { DogApp, K9Data } from "../lib/types";
 import type { StageRules } from "../lib/tools-types";
@@ -14,7 +15,7 @@ const REASON_MAX = 500;
 
 /** Service Dog: applications by stage and how long each has waited. Review stages can be moved from here, with a reason. */
 export function ServiceDogPage({ stage }: { stage: string | null }) {
-  const { data: loaded, err, reload } = useData(() => api.k9(), "k9");
+  const { data: loaded, err, reload, retry } = useData(() => api.k9(), "k9");
   // A stage move answers with the whole page, so it replaces what was loaded.
   const [fresh, setFresh] = useState<K9Data | null>(null);
   const [rules, setRules] = useState<StageRules | null>(null);
@@ -32,7 +33,7 @@ export function ServiceDogPage({ stage }: { stage: string | null }) {
       <p className="fresh">Applications by stage, longest waiting first.{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>
     </div>
   );
-  if (err) return <>{head}<p className="error" role="alert">{err}</p></>;
+  if (err) return <>{head}<LoadError err={err} retry={retry} /></>;
   if (!d) return <>{head}<p className="empty">Loading…</p></>;
   if (!d.available) return <>{head}<p className="empty">Your Salesforce access doesn&rsquo;t include service dog applications.</p></>;
 

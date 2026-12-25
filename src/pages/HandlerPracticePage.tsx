@@ -2,6 +2,7 @@ import { api } from "../lib/api";
 import { shortDate } from "../lib/format";
 import { PROFICIENT, QUIET_DAYS, minutesText, type StaffPracticeRow } from "../lib/practice";
 import { PRACTICE_SPANS, navigate, type PracticeSpan } from "../lib/router";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { PersonLink, Section } from "../components/Section";
 import { DogPhoto, staffDogPhoto } from "../components/DogPhoto";
@@ -12,7 +13,7 @@ import { Filter } from "../components/Filter";
  * One row per handler and dog (placement Pending or Active), quiet ones first.
  */
 export function HandlerPracticePage({ weeks }: { weeks: PracticeSpan }) {
-  const { data: d, err } = useData(() => api.handlerPractice(weeks), `practice-${weeks}`);
+  const { data: d, err, retry } = useData(() => api.handlerPractice(weeks), `practice-${weeks}`);
   const quiet = d?.rows.filter((r) => r.quiet).length ?? 0;
   return (
     <>
@@ -27,7 +28,7 @@ export function HandlerPracticePage({ weeks }: { weeks: PracticeSpan }) {
           </button>
         ))}
       </Filter>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && (
         <Section id="handlers" title="Handlers" count={d.rows.length}

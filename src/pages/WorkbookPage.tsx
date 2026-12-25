@@ -6,6 +6,7 @@ import { PageTabs } from "../components/PageTabs";
 import { PersonLink, Section } from "../components/Section";
 import { monthDay } from "../lib/format";
 import { navigate } from "../lib/router";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import {
   SIDE_LABEL, SIDES, WORKBOOK_MAX, lessonName, lessonsOf, promptProblems, saidByLesson,
@@ -29,7 +30,7 @@ const href = (tab: WorkbookTab, side: Side | null) => {
  * admins, community moderators and whoever works on that side (Seth, Dec 24 2026); each look is logged, and the member's own page says that staff can read them.
  */
 export function WorkbookPage({ tab, side }: { tab: WorkbookTab; side: Side | null }) {
-  const { data: mine, err } = useData(getTabs, "workbook-tabs", { text: workbookError });
+  const { data: mine, err, retry } = useData(getTabs, "workbook-tabs", { text: workbookError });
   const tabs = TABS.filter(({ key }) => mine && (key === "notes" ? mine.notes.length : mine.sides.length || (key === "prompts" && mine.admin)));
   const now = tabs.find((t) => t.key === tab)?.key ?? tabs[0]?.key;
   return (
@@ -38,7 +39,7 @@ export function WorkbookPage({ tab, side }: { tab: WorkbookTab; side: Side | nul
         <h1>Workbook questions</h1>
         <p className="fresh">What members ask, say and write down in their lessons.</p>
       </div>
-      {!mine && <Waiting err={err} />}
+      {!mine && <Waiting err={err} retry={retry} />}
       {tabs.length > 0 && <PageTabs label="Workbook questions" tabs={tabs.map((t) => ({ href: href(t.key, side), label: t.label, on: t.key === now }))} />}
       {now === "questions" ? <Questions side={side} /> : now === "said" || now === "notes" ? <Said key={now} tab={now} side={side} /> : now === "faq" ? <Common side={side} /> : now === "prompts" ? <Prompts side={side} /> : null}
     </>
@@ -54,7 +55,7 @@ function Sides({ sides, side, tab }: { sides: Side[]; side: Side | null; tab: Wo
     </Filter>
   );
 }
-const Waiting = ({ err }: { err: string | null }) => (err ? <p className="error" role="alert">{err}</p> : <p className="empty">Loading…</p>);
+const Waiting = ({ err, retry }: { err: string | null; retry: (() => void) | null }) => (err ? <LoadError err={err} retry={retry} /> : <p className="empty">Loading…</p>);
 
 /** What the last change did. It takes the focus, since the button that was pressed often goes away. */
 function Done({ text }: { text: string | null }) {
@@ -90,13 +91,13 @@ function Head({ e, lesson = true }: { e: StaffEntry; lesson?: boolean }) {
 // ── questions ────────────────────────────────────────────────────────────────
 
 function Questions({ side }: { side: Side | null }) {
-  const { data: d, err, reload } = useData(getQuestions, "workbook-questions", { keep: true, text: workbookError });
+  const { data: d, err, reload, retry } = useData(getQuestions, "workbook-questions", { keep: true, text: workbookError });
   const [changed, setChanged] = useState<Record<string, StaffQuestion>>({});
   const [faqs, setFaqs] = useState<Faq[] | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [moved, setMoved] = useState<string | null>(null);
   useEffect(() => { setChanged({}); setFaqs(null); }, [d]);
-  if (!d) return <Waiting err={err} />;
+  if (!d) return <Waiting err={err} retry={retry} />;
   const all = d.questions.map((q) => changed[q.id] ?? q).filter((q) => !side || q.side === side);
   const open = all.filter((q) => !q.answered), closed = all.filter((q) => q.answered);
   const props = {
@@ -108,7 +109,7 @@ function Questions({ side }: { side: Side | null }) {
   return (
     <>
       <Sides sides={d.sides} side={side} tab="questions" />
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       <Done text={done} />
       {moved && <p className="error" role="alert">{moved}</p>}
       <Section id="wb-open" title="To answer" count={open.length} hint="The longest wait is first. The member sees your answer in their lesson, never your name.">
@@ -233,8 +234,8 @@ const readNotes = async (): Promise<Wrote> => { const d = await getNotes(); retu
 
 /** By lesson: thoughts and the answers WCF asked to hear about, or notes and every other answer. */
 function Said({ tab, side }: { tab: "said" | "notes"; side: Side | null }) {
-  const { data: d, err } = useData(tab === "said" ? readSaid : readNotes, `workbook-${tab}`, { text: workbookError });
-  if (!d) return <Waiting err={err} />;
+  const { data: d, err, retry } = useData(tab === "said" ? readSaid : readNotes, `workbook-${tab}`, { text: workbookError });
+  if (!d) return <Waiting err={err} retry={retry} />;
   const groups = saidByLesson(d.rows.filter((s) => !side || s.side === side));
   return (
     <>
@@ -261,11 +262,11 @@ function Said({ tab, side }: { tab: "said" | "notes"; side: Side | null }) {
 // ── questions we get ─────────────────────────────────────────────────────────
 
 function Common({ side }: { side: Side | null }) {
-  const { data: d, err } = useData(getQuestions, "workbook-common", { text: workbookError });
+  const { data: d, err, retry } = useData(getQuestions, "workbook-common", { text: workbookError });
   const [now, setNow] = useState<Faq[] | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  if (!d) return <Waiting err={err} />;
+  if (!d) return <Waiting err={err} retry={retry} />;
   const list = (now ?? d.faqs).filter((f) => !side || !f.side || f.side === side);
   const onDone = (faqs: Faq[], text: string) => { setNow(faqs); setDone(text); setAdding(false); };
   return (
@@ -351,11 +352,11 @@ const whereOf = (p: Pick<StaffPrompt, "side" | "n">): string =>
   p.side === null ? "Every week and module" : p.n === null ? (p.side === "class" ? "Every week" : "Every module") : lessonName(p.side, p.n);
 
 function Prompts({ side }: { side: Side | null }) {
-  const { data: d, err, reload } = useData(getPrompts, "workbook-prompts", { keep: true, text: workbookError });
+  const { data: d, err, reload, retry } = useData(getPrompts, "workbook-prompts", { keep: true, text: workbookError });
   const [done, setDone] = useState<string | null>(null);
   const [moved, setMoved] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  if (!d) return <Waiting err={err} />;
+  if (!d) return <Waiting err={err} retry={retry} />;
   const list = d.prompts.filter((p) => !side || !p.side || p.side === side);
   const groups = [...new Set(list.map(whereOf))].map((where) => ({ where, rows: list.filter((p) => whereOf(p) === where) }))
     .sort((a, b) => rank(a.rows[0]!) - rank(b.rows[0]!));
@@ -364,7 +365,7 @@ function Prompts({ side }: { side: Side | null }) {
   return (
     <>
       <Sides sides={["class", "dogs"]} side={side} tab="prompts" />
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       <Done text={done} />
       {moved && <p className="error" role="alert">{moved}</p>}
       <p className="hint">Questions and exercises members see in their workbook. A new one stays hidden until {d.admin ? "you show it" : "an admin shows it"}.</p>

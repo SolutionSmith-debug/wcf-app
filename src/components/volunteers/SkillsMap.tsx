@@ -4,6 +4,7 @@ import { eventErrorText, eventsApi } from "../../lib/events-api";
 import type { VolunteerArea, VolunteerMap } from "../../lib/events-types";
 import { timeOfDay } from "../../lib/format";
 import { onLink, restate, volunteersHref, type VolunteersView } from "../../lib/router";
+import { LoadError } from "../LoadError";
 import { useData } from "../../lib/useData";
 import { ABROAD, FLORIDA_AREAS, FL_UNKNOWN, NOWHERE, areaCounties, areaName, areaShort, inArea, stateOf } from "../../lib/volunteer-areas";
 import { Section } from "../Section";
@@ -23,8 +24,8 @@ const list = (names: string[]) => (names.length < 2 ? names.join("") : `${names.
  * names are on the People tab, one tap away.
  */
 export function SkillsMap(view: VolunteersView) {
-  const { data, err } = useData<VolunteerMap>(() => eventsApi.map(), "volunteer-map", { keep: true, text: eventErrorText });
-  if (err) return <p className="error" role="alert">{err}</p>;
+  const { data, err, retry } = useData<VolunteerMap>(() => eventsApi.map(), "volunteer-map", { keep: true, text: eventErrorText });
+  if (err) return <LoadError err={err} retry={retry} />;
   if (!data) return <p className="empty">Loading the map…</p>;
   if (data.total === 0) return <p className="empty">No active volunteers yet.</p>;
   return <Display d={data} view={view} />;

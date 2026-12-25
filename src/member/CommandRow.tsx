@@ -18,10 +18,11 @@ export function LevelSlider({ dog, skill, onSaved }: { dog: PracticeDog; skill: 
   const waiting = useRef<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const busy = useRef(false);
+  const now = useRef(saved);
   const sliderId = useId();
 
   // Set on the command's own page while the log stays behind it.
-  useEffect(() => { if (waiting.current === null && !busy.current) setValue(saved); }, [saved]);
+  useEffect(() => { now.current = saved; if (waiting.current === null && !busy.current) setValue(saved); }, [saved]);
 
   // One save at a time, always ending on where the slider was left.
   const save = async () => {
@@ -33,11 +34,14 @@ export function LevelSlider({ dog, skill, onSaved }: { dog: PracticeDog; skill: 
         const percent: number = waiting.current;
         waiting.current = null;
         const { level } = await memberApi.setLevel({ dog: dog.ref, skill, percent });
+        now.current = level.percent;
         onSaved(level);
         if (waiting.current === null) setState({ ok: true, text: "Saved" });
       }
     } catch (e) {
       waiting.current = null;
+      // Never leave a number on screen that WCF doesn't have.
+      setValue(now.current);
       setState({ ok: false, text: `Not saved. ${memberError(e)}` });
     } finally {
       busy.current = false;

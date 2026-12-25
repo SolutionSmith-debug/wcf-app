@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { CLASS_NOTE_MAX, type ClassNotePerson, type ClassNotes } from "../lib/class-plan";
 import { classApi, classErrorText } from "../lib/class-plan-api";
 import { fullDay } from "../lib/format";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { Said } from "../components/Said";
 import { PersonLink, Section } from "../components/Section";
@@ -12,7 +13,7 @@ import { PersonLink, Section } from "../components/Section";
  * Everyone in one class, with notes from this class and earlier ones. The person never sees them in the app.
  */
 export function ClassNotesPage({ cohort }: { cohort: string }) {
-  const { data, err } = useData(() => classApi.notes(cohort), cohort, { text: classErrorText });
+  const { data, err, retry } = useData(() => classApi.notes(cohort), cohort, { text: classErrorText });
   const [d, setD] = useState<ClassNotes | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
@@ -55,7 +56,7 @@ export function ClassNotesPage({ cohort }: { cohort: string }) {
         <h1>Class notes</h1>
         <p className="fresh">{d ? `${d.cohort.name}. ` : ""}How each person did, for the staff who run classes.</p>
       </div>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && (
         <>

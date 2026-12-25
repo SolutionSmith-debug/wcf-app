@@ -40,6 +40,7 @@ import { GivingPage } from "./GivingPage";
 import { ImpactPage } from "./ImpactPage";
 import { SignUp } from "./SignUp";
 import { ShopPage, forgetCart } from "./ShopPage";
+import { forgetDrafts } from "./Workbook";
 import { SponsorPage } from "./SponsorPage";
 import { SupporterHome } from "./SupporterHome";
 import { TrainingPage } from "./TrainingPage";
@@ -115,8 +116,8 @@ function SignedIn({ page, n, event, tab, lift, mine, view, command, athlete, ses
   const handler = changed ?? dog.data ?? (dog.problem === "off" ? NO_DOG : null);
   const dogDown = !handler && dog.problem === "down" && (page === "dog" || page === "dogHealth" || page === "practice" || page === "oneOnOne" || page === "dogLessons");
 
-  // The next person to sign in here starts with an empty cart, and nothing left from a save.
-  useEffect(() => () => { forgetCart(); forgetSaves(); }, []);
+  // The next person to sign in here starts with an empty cart, nothing left from a save and nobody's unsaved notes.
+  useEffect(() => () => { forgetCart(); forgetSaves(); forgetDrafts(); }, []);
 
   // In a program or not: which home and menu they get. Asked once per visit. Without an answer nothing about a program shows.
   const who = useMe(onEnd);

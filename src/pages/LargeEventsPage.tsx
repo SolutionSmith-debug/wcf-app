@@ -11,6 +11,7 @@ import { EVENT_KIND_WORDS } from "../lib/event-signups";
 import { signupsApi } from "../lib/event-signups-api";
 import { fullDay, fullDays, longDay, money } from "../lib/format";
 import { navigate, onLink, type LargeView } from "../lib/router";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import "../styles/events.css";
 import "../styles/event-plan.css";
@@ -27,7 +28,7 @@ const events = (n: number) => `${n} ${n === 1 ? "event" : "events"}`;
 
 /** Large events: weekends such as the gala, with several events planned together. */
 export function LargeEventsPage() {
-  const { data: d, err } = useData(() => largeApi.list(), "large", { keep: true, text: planErrorText });
+  const { data: d, err, retry } = useData(() => largeApi.list(), "large", { keep: true, text: planErrorText });
   const next = d?.items.filter((x) => x.end >= d.today).sort((a, b) => a.start.localeCompare(b.start)) ?? [], past = d?.items.filter((x) => x.end < d.today) ?? [];
   const rows = (l: (LargeHead & { events: number })[]) => (
     <FirstRows rows={l} what="large events">{(some) => (
@@ -42,7 +43,7 @@ export function LargeEventsPage() {
         <h1>Large events</h1>
         <p className="fresh">For a gala weekend, or anything made of several events: one plan, the tables, and the costs for all of it.</p>
       </div>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && (
         <>
@@ -72,12 +73,12 @@ interface Big {
 }
 
 export function LargeEventPage({ id, view, event }: { id: string; view: LargeView; event: string | null }) {
-  const { data, err, reload } = useData(() => largeApi.one(id), id, { keep: true, text: planErrorText });
+  const { data, err, reload, retry } = useData(() => largeApi.one(id), id, { keep: true, text: planErrorText });
   const [d, setD] = useState<LargeEvent | null>(null), { busy, run, status, clear } = useRun(), first = useRef(true);
   useEffect(() => { setD(data); }, [data]);
   // Tables change on their own tab, so the counts on the others are read again.
   useEffect(() => { clear(); if (!first.current) reload(); first.current = false; }, [view]);
-  if (!d) return <><h1>Large event</h1>{err ? <p className="error" role="alert">{err}</p> : <p className="empty">Loading…</p>}</>;
+  if (!d) return <><h1>Large event</h1>{err ? <LoadError err={err} retry={retry} /> : <p className="empty">Loading…</p>}</>;
 
   const fresh = async () => { const now = await largeApi.one(id); setD(now); return now; };
   const of = (e: string | null): Holder => {
@@ -188,11 +189,11 @@ function Part({ b, x }: { b: Big; x: LargePart }) {
 
 /** An event that is already on the list, the ones nearest its days first. New ones are made under App events. */
 function AddEvent({ b, close }: { b: Big; close: () => void }) {
-  const { data, err } = useData(async () => {
+  const { data, err, retry } = useData(async () => {
     const [all, large] = await Promise.all([signupsApi.events(), largeApi.list()]), taken = new Set(large.inOne.map((x) => x.eventId));
     return all.events.filter((e) => !taken.has(e.id));
   }, b.id, { text: planErrorText });
-  if (err) return <p className="error" role="alert">{err}</p>;
+  if (err) return <LoadError err={err} retry={retry} />;
   if (!data) return <p className="empty">Loading…</p>;
   const far = (day: string) => Math.abs(Date.parse(day) - Date.parse(b.d.large.start)), l = [...data].sort((x, y) => far(x.start) - far(y.start));
   return (
@@ -225,12 +226,12 @@ function TablesTab({ b, event }: { b: Big; event: string | null }) {
   );
 }
 function EventTables({ part }: { part: LargePart }) {
-  const { t, err, status } = usePlan(part.event.id);
+  const { t, err, retry, status } = usePlan(part.event.id);
   return (
     <>
       <p className="hint">{[part.event.name, longDay(part.event.start), part.time, part.place].filter(Boolean).join(" · ")}</p>
       {status}
-      {t ? <TablesView t={t} /> : err ? <p className="error" role="alert">{err}</p> : <p className="empty">Loading…</p>}
+      {t ? <TablesView t={t} /> : err ? <LoadError err={err} retry={retry} /> : <p className="empty">Loading…</p>}
     </>
   );
 }

@@ -3,6 +3,7 @@ import { ApiError } from "../lib/api";
 import type { ReportReason } from "../lib/forum";
 import { MESSAGE_MAX, MESSAGE_TERMS, REPORT_CONTEXT, type MemberMessages, type MessageItem, type MessagePerson, type MessageTalk, type MessageThread } from "../lib/messages";
 import { useFirst } from "../components/FirstRows";
+import { readCameFrom } from "../lib/router";
 import { memberApi, peerPhotoUrl } from "./api";
 import { BLOCK_WORDS, ReportForm, SupportNote, Sure, Write, messageError, takeWriteTo, useActs, when } from "./forum-parts";
 import { Avatar, Message, useMemberRead } from "./parts";
@@ -18,6 +19,9 @@ import "../styles/forum.css";
  * blocked the reader. New messages show when the page is opened or "Check for new messages" is pressed.
  */
 
+/** This step of the browser is an open conversation. */
+const inTalk = () => (history.state as { talk?: boolean } | null)?.talk === true;
+
 /** Who a conversation is opened with: from the list, from the people they can write to, or from a post. */
 type To = { talk: string } | { person: string };
 
@@ -28,7 +32,21 @@ export function MessagesPage({ onEnd, fitness }: { onEnd: (why: string) => void;
     return person ? { person } : null;
   });
   const d = r.data, problem = !d && r.problem;
-  const back = () => { setTo(null); r.retry(); };
+  // An open conversation is a step of its own in the browser, so its Back button closes the conversation and not the page.
+  const open = (x: To) => {
+    const came = readCameFrom();
+    history.pushState({ ...(came && { from: came.from, steps: came.steps + 1 }), talk: true }, "");
+    setTo(x);
+  };
+  const close = () => { setTo(null); r.retry(); };
+  const back = () => { if (inTalk()) history.back(); else close(); };
+  const closing = useRef(close);
+  closing.current = close;
+  useEffect(() => {
+    const on = () => { if (!inTalk()) closing.current(); };
+    window.addEventListener("popstate", on);
+    return () => window.removeEventListener("popstate", on);
+  }, []);
   return (
     <>
       <h1>Private messages</h1>
@@ -41,7 +59,7 @@ export function MessagesPage({ onEnd, fitness }: { onEnd: (why: string) => void;
       {d?.member && !d.on && <p className="notice-plain">Private messages aren&rsquo;t switched on right now.</p>}
       {d?.on && !d.takes && <TurnOn again={d.again} onDone={r.retry} onEnd={onEnd} />}
       {d?.takes && to && <Conversation key={"talk" in to ? to.talk : to.person} to={to} fitness={fitness} onBack={back} onEnd={onEnd} />}
-      {d?.takes && !to && <Inbox d={d} onOpen={setTo} onRefresh={r.retry} />}
+      {d?.takes && !to && <Inbox d={d} onOpen={open} onRefresh={r.retry} />}
       {d?.member && !to && <Choices d={d} onChanged={r.retry} onEnd={onEnd} />}
     </>
   );
@@ -192,14 +210,16 @@ function Conversation({ to, fitness, onBack, onEnd }: { to: To; fitness: boolean
   const { busy, msg, act } = useActs(messageError, onEnd);
   const head = useRef<HTMLHeadingElement>(null);
   const newest = useRef<HTMLLIElement>(null);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;
+    setBad(null);
     memberApi.openTalk(to).then((x) => { if (live) setT(x); }).catch((e: unknown) => {
       if (!live) return;
-      if (e instanceof ApiError && e.status === 401) onEnd(e.code); else setBad(messageError(e));
+      if (e instanceof ApiError && e.status === 401) onEnd(e.code); else setBad(e instanceof ApiError && e.status < 500 ? messageError(e) : "We can't show this conversation right now.");
     });
     return () => { live = false; };
-  }, [onEnd]); // eslint-disable-line react-hooks/exhaustive-deps -- `to` never changes here: another one is another conversation
+  }, [onEnd, tries]); // eslint-disable-line react-hooks/exhaustive-deps -- `to` never changes here: another one is another conversation
   const here = t !== null;
   // Opens where the two left off: at the newest message, beside the box to write in. With none yet, at the person's name.
   useEffect(() => {
@@ -255,7 +275,7 @@ function Conversation({ to, fitness, onBack, onEnd }: { to: To; fitness: boolean
     <section aria-labelledby="with-h">
       <p><button type="button" className="link-btn" onClick={onBack}>See all conversations</button></p>
       {!t && !bad && <p className="empty">Loading…</p>}
-      {bad && <p className="error" role="alert">{bad}</p>}
+      {bad && <p className="error" role="alert">{bad} <button type="button" className="link-btn" onClick={() => setTries((n) => n + 1)}>Try again</button></p>}
       {t && (
         <>
           <div className="msg-with">

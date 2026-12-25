@@ -10,6 +10,7 @@ import { useMyTrack } from "../lib/my-track";
 import { onLink, restate } from "../lib/router";
 import type { SpendingMonths } from "../lib/time";
 import { financeTab, type FinanceView } from "../lib/tracks";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { Section } from "../components/Section";
 import { YearSoFar } from "../components/YearSoFar";
@@ -73,10 +74,10 @@ export function FinancesPage(props: { view: FinanceView; period: Period; source:
 }
 
 function MoneyReceived({ period, source }: { period: Period; source: string | null }) {
-  const { data: d, err } = useData<Received>(receivedApi, "received", { keep: true, text: devErrorText });
+  const { data: d, err, retry } = useData<Received>(receivedApi, "received", { keep: true, text: devErrorText });
   return (
     <>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && !err && (d.rows.length ? <Display d={d} period={period} source={source} /> : <p className="empty">No money received is recorded since {monthLabel(d.from.slice(0, 7), true)}.</p>)}
     </>

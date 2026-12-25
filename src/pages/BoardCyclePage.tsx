@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, packetUrl, type BoardAnswer } from "../lib/api";
 import { refusalText } from "../lib/refusals";
 import { etTime, shortDate } from "../lib/format";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import {
   ACTION_PATHS, AUTHORITIES, BOARD_DISPOSITIONS, CHECKS, COMMITTEE_DISPOSITIONS, DISCLOSURE_DISPOSITIONS, FORMAL, LANES, NOTE_STATUSES, NOTE_TYPES, SECTIONS,
@@ -29,7 +30,7 @@ const ITEM_FIELDS: Field[] = [
 
 /** One review: its release checks, recipients, items, notes and, once closed, each item's recorded outcome. */
 export function BoardCyclePage({ id }: { id: string }) {
-  const { data, err, reload } = useData(() => api.boardCycle(id), `cycle-${id}`, { keep: true, text: refusalText });
+  const { data, err, reload, retry } = useData(() => api.boardCycle(id), `cycle-${id}`, { keep: true, text: refusalText });
   const [fresh, setFresh] = useState<BoardCycle | null>(null);
   const cy = fresh && fresh.id === id ? fresh : data;
   const take = (a: BoardAnswer) => {
@@ -49,7 +50,7 @@ export function BoardCyclePage({ id }: { id: string }) {
     api.boardOp("opened", { cycleId: cy.id }).catch(() => { /* a receipt that fails is not worth an error */ });
   }, [cy]);
 
-  if (err) return <><div className="page-head"><h1>Board review</h1></div><p className="error" role="alert">{err}</p></>;
+  if (err) return <><div className="page-head"><h1>Board review</h1></div><LoadError err={err} retry={retry} /></>;
   if (!cy) return <><div className="page-head"><h1>Board review</h1></div><p className="empty">Loading…</p></>;
   const r = cy.roles;
   const sec = r.secretary;
@@ -163,8 +164,8 @@ function CheckToggle({ cy, k, take }: { cy: BoardCycle; k: (typeof CHECKS)[numbe
 }
 
 function IssueForm({ cy, ready, take }: { cy: BoardCycle; ready: boolean; take: (a: BoardAnswer) => void }) {
-  const { data: roster, err } = useData(() => api.boardRoster(), "roster", { keep: true, text: refusalText });
-  if (err) return <p className="error" role="alert">{err}</p>;
+  const { data: roster, err, retry } = useData(() => api.boardRoster(), "roster", { keep: true, text: refusalText });
+  if (err) return <LoadError err={err} retry={retry} />;
   if (!roster) return <p className="empty">Loading the roster…</p>;
   const seats = roster.seats.filter((s) => s.active && s.verifiedOn);
   const label = (s: (typeof seats)[number]) => `${s.name}${s.office !== "None" ? `, ${s.office}` : ""}${s.voting ? "" : " (non-voting)"}`;

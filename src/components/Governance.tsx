@@ -5,6 +5,7 @@ import {
   FLAGS, NOTE_MAX, REASONS, SF_LIMITS, levelOf, quarterLabel,
   type AccessData, type AccessGrant, type HealthData, type Level,
 } from "../lib/governance";
+import { LoadError } from "./LoadError";
 import { useData } from "../lib/useData";
 import { Section } from "./Section";
 
@@ -58,13 +59,13 @@ function meters(d: HealthData): Meter[] {
 
 /** Salesforce's limits and the app's own storage, each against its line. */
 export function HealthPanel() {
-  const { data: d, err } = useData(health, "gov-health");
+  const { data: d, err, retry } = useData(health, "gov-health");
   const rows = d ? meters(d) : [];
   const warn = rows.filter((m) => m.level !== "ok");
   return (
     <Section id="health" title="Limits and storage"
       hint="Salesforce's own limits for WCF, and what this app keeps at Cloudflare. Filling up from 75%, near the limit from 90%.">
-      {err ? <p className="error" role="alert">{err}</p> : !d ? <p className="empty">Loading…</p> : (
+      {err ? <LoadError err={err} retry={retry} /> : !d ? <p className="empty">Loading…</p> : (
         <>
           {warn.length > 0 && (
             <div className="notice-plain" role="status">
@@ -134,7 +135,7 @@ function Grant({ g }: { g: AccessGrant }) {
 
 /** Who holds which permission set, flags, and this quarter's sign-off. Nothing here changes anyone's access. */
 export function AccessReviewPanel() {
-  const { data, err } = useData(access, "gov-access");
+  const { data, err, retry } = useData(access, "gov-access");
   const [saved, setSaved] = useState<AccessData | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -159,7 +160,7 @@ export function AccessReviewPanel() {
   return (
     <Section id="access" title="Quarterly access review"
       hint="Who holds which permission set in Salesforce. Once a quarter, an admin looks down each list, takes off access people no longer need (in Salesforce Setup, or on the Staff access page for the app's own roles), then marks the review done here. Nothing on this page changes anyone's access.">
-      {err ? <p className="error" role="alert">{err}</p> : !d ? <p className="empty">Loading…</p> : (
+      {err ? <LoadError err={err} retry={retry} /> : !d ? <p className="empty">Loading…</p> : (
         <>
           {d.done ? (
             <p className="notice-ok">Reviewed for {quarterLabel(d.quarter)} by {d.done.by ?? "an admin"}{d.done.on && <> on {shortDate(d.done.on)}</>}.</p>

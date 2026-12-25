@@ -39,7 +39,7 @@ export function MyWorkoutsPage({ place, tabs, community, onDid, onEnd }: { place
   }
   const w = place.workout ? data.workouts.find((x) => slugOf(x.title) === place.workout) : undefined;
   if (place.workout && !w) return <Gone />;
-  if (place.build) return <Builder key={w?.ref ?? "new"} w={w} world={l.data} change={change} />;
+  if (place.build) return <Builder key={w?.ref ?? "new"} w={w} others={data.workouts.filter((x) => x !== w)} world={l.data} change={change} />;
   if (!w) return <>{tabs}<List list={data.workouts} /></>;
   const row = place.slot ? w.rows[place.slot - 1] : undefined;
   if (place.slot && !row) return <Gone />;
@@ -180,7 +180,7 @@ function OneExercise({ w, row, slot, lifts, had, world, change }: { w: MyWorkout
 
 interface Draft { key: number; exercise: string; sets: string; reps: string; rest: string; note: string }
 
-function Builder({ w, world, change }: { w: MyWorkout | undefined; world: MemberLifting; change: Change }) {
+function Builder({ w, others, world, change }: { w: MyWorkout | undefined; others: MyWorkout[]; world: MemberLifting; change: Change }) {
   const id = useId(), nextKey = useRef(0), last = useRef<HTMLInputElement>(null), added = useRef(false);
   const draft = (r?: BuiltRow): Draft => ({ key: nextKey.current++, exercise: r?.exercise ?? "", sets: String(r?.sets ?? 3), reps: r?.reps ?? "10", rest: r?.rest ?? "", note: r?.note ?? "" });
   const [title, setTitle] = useState(w?.title ?? ""), [rows, setRows] = useState<Draft[]>(() => (w ? w.rows.map(draft) : [draft()]));
@@ -202,6 +202,8 @@ function Builder({ w, world, change }: { w: MyWorkout | undefined; world: Member
     const used = rows.filter((r) => r.exercise.trim());
     if (!title.trim()) return no("Give your workout a name.");
     if (!slugOf(title)) return no("Use letters or numbers in the name.");
+    // The name is also the page's address, where é and e are the same letter.
+    if (others.some((x) => slugOf(x.title) === slugOf(title))) return no("You already have a workout with this name, or one very close to it. Give this one another name.");
     if (!used.length) return no("Add at least one exercise.");
     for (const [k, r] of used.entries()) {
       const n = Number(r.sets);

@@ -19,6 +19,7 @@ import { etTime, shortDate, todayEt, yesClass } from "../lib/format";
 import { PLAN_HELP, PLAN_MAX, readPlan, sameName, slugOf, videoOf, watchUrl, withoutPage, type PlanWeek } from "../lib/lifting";
 import { useMyTrack } from "../lib/my-track";
 import { minutesText } from "../lib/practice";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 
 type Tab = { key: FitnessKind | "shared" | "leaderboard"; href: string; label: string };
@@ -56,7 +57,7 @@ const NEW = "new";
 type Msg = { ok: boolean; text: string } | null;
 
 function Items({ kind }: { kind: FitnessKind }) {
-  const { data: d, err, reload } = useData(getItems, "fitness-items", { keep: true, text: fitnessError });
+  const { data: d, err, reload, retry } = useData(getItems, "fitness-items", { keep: true, text: fitnessError });
   const [edit, setEdit] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);
@@ -78,7 +79,7 @@ function Items({ kind }: { kind: FitnessKind }) {
       reload();   // show how things stand now, whatever happened
     }
   };
-  if (!d) return err ? <p className="error" role="alert">{err}</p> : <p className="empty">Loading…</p>;
+  if (!d) return err ? <LoadError err={err} retry={retry} /> : <p className="empty">Loading…</p>;
   const mine = d.items.filter((i) => i.kind === kind && [i.title, ...i.also].some((n) => sameName(n).includes(q))), pages = d.items.filter((i) => i.kind === "Exercise"), live = mine.filter((i) => i.shown), drafts = mine.filter((i) => !i.shown);
   const editing = d.items.find((i) => i.id === edit) ?? null, form = edit === NEW || editing !== null;
   const open = (id: string) => { setMsg(null); setEdit(id); };
@@ -94,7 +95,7 @@ function Items({ kind }: { kind: FitnessKind }) {
   );
   return (
     <>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!form && <Said msg={msg} />}
       {form
         ? <ItemForm key={edit} kind={kind} i={editing} activities={d.activities} others={d.items.filter((i) => i.kind === kind && i.id !== edit)} pages={pages} onSave={save} onCancel={() => setEdit(null)} />
@@ -311,8 +312,8 @@ function PlanView({ plan, pages, open = false }: { plan: string; pages: StaffFit
 const CHANGE = { quiet: `Nothing logged for ${QUIET_DAYS} days or more`, less: "Much less last week than usual" } as const;
 
 function Shared() {
-  const { data: d, err } = useData(getShared, "fitness-shared", { text: sharedError });
-  if (!d) return err ? <p className="error" role="alert">{err}</p> : <p className="empty">Loading…</p>;
+  const { data: d, err, retry } = useData(getShared, "fitness-shared", { text: sharedError });
+  if (!d) return err ? <LoadError err={err} retry={retry} /> : <p className="empty">Loading…</p>;
   const changed = d.people.filter((p) => p.change), rest = d.people.filter((p) => !p.change);
   const rows = (list: SharedLog[]) => <ul className="sent">{list.map((p) => <li key={p.id}><Person p={p} /></li>)}</ul>;
   return (

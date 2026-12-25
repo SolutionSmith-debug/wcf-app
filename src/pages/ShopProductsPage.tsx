@@ -8,6 +8,7 @@ import {
   PLACE, PLACES, SHOP_MAX, canBuy, fromCents, nowPrice, offersOf, price, priceRange, toCents, type OfferChanges, type Place, type ShopChanges, type ShopOffer, type ShopProduct, type ShopProductsData,
 } from "../lib/shop";
 import { addProduct, getProducts, savePicture, saveProduct, shopError } from "../lib/shop-api";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { wholeJpeg } from "../member/photo-crop";
 
@@ -24,7 +25,7 @@ const SHOWS: [string, string, (p: ShopProduct) => boolean][] = [
  * website's own: a save here changes the live shop. Shipping, tax, payments and coupons stay in WooCommerce.
  */
 export function ShopProductsPage() {
-  const { data, err, reload } = useData<ShopProductsData>(getProducts, "shop-products", { keep: true, text: shopError });
+  const { data, err, reload, retry } = useData<ShopProductsData>(getProducts, "shop-products", { keep: true, text: shopError });
   const d = err ? null : data;
   return (
     <>
@@ -36,7 +37,7 @@ export function ShopProductsPage() {
         </p>
       </div>
       <ShopTabs tab="products" />
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && !d.configured && <p className="notice-plain">Products aren&rsquo;t connected yet. A website administrator makes the key in WooCommerce, under WCF App Shop.</p>}
       {d && d.configured && !d.available && <p className="error" role="alert">The website didn&rsquo;t answer. Try Refresh in a minute. If it keeps happening, check WCF App Shop in WooCommerce.</p>}

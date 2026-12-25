@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ApiError, SIGNED_OUT_EVENT, errorText, send } from "../lib/api";
 import { etTime, shortDate } from "../lib/format";
 import { BACK_REASONS, eventOf, markText, type BackReason, type StaffLeaders, type StaffResult } from "../lib/leaderboard";
+import { LoadError } from "./LoadError";
 import { useData } from "../lib/useData";
 import { FirstRows } from "./FirstRows";
 import { PersonLink, Section } from "./Section";
@@ -29,7 +30,7 @@ const what = (r: StaffResult) => { const e = eventOf(r.event)!; return `${e.labe
 
 /** Leaderboard results members sent (Seth, Dec 24 2026: proof is looked at and approved before anything is posted). Any admin, never their own. */
 export function LeaderboardStaff() {
-  const { data: d, err, reload } = useData(read, "leaderboard", { keep: true, text: said });
+  const { data: d, err, reload, retry } = useData(read, "leaderboard", { keep: true, text: said });
   const [busy, setBusy] = useState(false), [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null), box = useRef<HTMLParagraphElement>(null);
   useEffect(() => { if (msg) box.current?.focus(); }, [msg]);
   const run: Run = async (r, act, done, reason) => {
@@ -45,10 +46,10 @@ export function LeaderboardStaff() {
       reload();
     }
   };
-  if (!d) return err ? <p className="error" role="alert">{err}</p> : <p className="empty">Loading…</p>;
+  if (!d) return err ? <LoadError err={err} retry={retry} /> : <p className="empty">Loading…</p>;
   return (
     <>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {msg && <p ref={box} tabIndex={-1} className={msg.ok ? "notice-ok" : "error"} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
       <Section id="lead-wait" title="Waiting for you to check" count={d.waiting.length} hint="Nobody else sees a result until you approve it. Then every member does, volunteers and donors included. The proof is deleted once you decide, unless the member chose to show their video.">
         {d.own > 0 && <p className="notice-plain">You have a result of your own waiting. Another admin has to check it.</p>}

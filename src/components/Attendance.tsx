@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError, api, errorText } from "../lib/api";
 import type { AttendanceCell, AttendanceData, AttendancePerson, AttendanceSession, Makeup, RecordingState } from "../lib/attendance-types";
 import { dueDate } from "../lib/format";
+import { LoadError } from "./LoadError";
 import { useData } from "../lib/useData";
 import { PersonLink, Section } from "./Section";
 
@@ -10,9 +11,9 @@ import { PersonLink, Section } from "./Section";
  * who joined only part, who missed it, and where each make-up stands. Never worksheet answers or make-up links.
  */
 export function Attendance({ cohortId }: { cohortId: string }) {
-  const { data: d, err, reload } = useData<AttendanceData>(() => api.attendance(cohortId), `attendance:${cohortId}`, { keep: true });
+  const { data: d, err, reload, retry } = useData<AttendanceData>(() => api.attendance(cohortId), `attendance:${cohortId}`, { keep: true });
   const title = "Attendance and make-ups";
-  if (err) return <Section id="attendance" title={title}><p className="error" role="alert">{err}</p></Section>;
+  if (err) return <Section id="attendance" title={title}><LoadError err={err} retry={retry} /></Section>;
   if (!d) return <Section id="attendance" title={title}><p className="empty">Loading…</p></Section>;
 
   const hint = `Present means in the class on Zoom for at least ${d.thresholdMinutes} minutes. A make-up is the recording of the night plus `

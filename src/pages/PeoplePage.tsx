@@ -6,6 +6,7 @@ import { STAGES, recentList, stageList, type StageKey } from "../lib/intake";
 import { useMyTrack } from "../lib/my-track";
 import { onLink, restate } from "../lib/router";
 import { standingWords } from "../lib/standing";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { useKeepPlace } from "../lib/useKeepPlace";
 import type { IntakeData } from "../lib/types";
@@ -45,7 +46,7 @@ export function PeoplePage({ stage }: { stage: StageKey | null }) {
       </PersonFind>
 
       <AccountsToApprove signupsOnly={!intakeToo} />
-      {intake.err && <p className="error" role="alert">{intake.err}</p>}
+      {intake.err && <LoadError err={intake.err} retry={intake.retry} />}
       {intakeToo && !d && !intake.err && <p className="empty">Loading…</p>}
       {d && <OnTheWay d={d} stage={stage} />}
       {d && <Recent d={d} />}

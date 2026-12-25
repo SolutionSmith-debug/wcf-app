@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { ApiError, api, errorText } from "../lib/api";
 import { dueDate } from "../lib/format";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { Section } from "../components/Section";
 import {
@@ -46,7 +47,7 @@ const LIST_NAMES: Record<EventList, string> = { upcoming: "on the website", past
 /** Community & Events: the events on warriorschoice.org. Post, change, take down, move to past events and back. */
 export function WebsiteEventsPage() {
   // Kept on screen while the lists load again: someone else's change must not empty a half-written form.
-  const { data: loaded, err, reload } = useData(() => api.websiteEvents(), "website-events", { keep: true });
+  const { data: loaded, err, reload, retry } = useData(() => api.websiteEvents(), "website-events", { keep: true });
   const [d, setD] = useState<WebsiteEventsData | null>(null);
   const [edit, setEdit] = useState<{ list: EventList; event: SiteEvent | null } | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -69,7 +70,7 @@ export function WebsiteEventsPage() {
       <p className="fresh">The events on warriorschoice.org: the upcoming list on the home and Events pages, and Past Events.</p>
     </div>
   );
-  if (err && !d) return <>{head}<p className="error" role="alert">{err}</p></>;
+  if (err && !d) return <>{head}<LoadError err={err} retry={retry} /></>;
   if (!d) return <>{head}<p className="empty">Loading…</p></>;
 
   const manage = d.canManage && d.mode !== "off";

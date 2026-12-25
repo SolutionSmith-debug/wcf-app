@@ -1,11 +1,12 @@
 import { api } from "../lib/api";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { DogLessonList } from "../components/DogLessonList";
 import { Section } from "../components/Section";
 
 /** The 3D dog for trainers: every guided lesson, and the dog itself to explore. The 3D app is a page of its own (/dog3d/). */
 export function DogLessonsPage() {
-  const { data: d, err } = useData(() => api.dogLessons(), "dog-lessons");
+  const { data: d, err, retry } = useData(() => api.dogLessons(), "dog-lessons");
   return (
     <>
       <div className="page-head">
@@ -16,7 +17,7 @@ export function DogLessonsPage() {
         <strong>Drafts, waiting for a vet to review.</strong> Don&rsquo;t teach from these lessons or rely on them for a real dog yet. In an emergency, call a vet.
         On this test site, dog handlers can see these drafts too. Real handlers can&rsquo;t until a vet approves them.
       </p>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && !d.ready && <p className="notice-plain">The 3D dog isn&rsquo;t on this copy of the app yet.</p>}
       {d?.ready && (

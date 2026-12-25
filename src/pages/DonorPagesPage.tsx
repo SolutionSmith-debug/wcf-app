@@ -14,6 +14,7 @@ import {
 } from "../lib/donor-pages-api";
 import { etTime, money, shortDate, yesClass } from "../lib/format";
 import { onLink } from "../lib/router";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { PhotoPicker, type Picked } from "../member/PhotoPicker";
 import { toJpeg } from "../member/photo-crop";
@@ -107,10 +108,10 @@ function Ask({ text, yes, busy, onYes, onNo, children }: { text: string; yes: st
 // ── where the money goes ─────────────────────────────────────────────────────
 
 function Funds() {
-  const { data: d, err, reload } = useData(getFunds, "donor-funds", { keep: true, text: donorPagesError });
+  const { data: d, err, reload, retry } = useData(getFunds, "donor-funds", { keep: true, text: donorPagesError });
   const [edit, setEdit] = useState<string | null>(null);
   const change = useChange(reload);
-  if (!d) return err ? <p className="error" role="alert">{err}</p> : <p className="empty">Loading…</p>;
+  if (!d) return err ? <LoadError err={err} retry={retry} /> : <p className="empty">Loading…</p>;
   // The record as it stands now, so a second try after someone else's change goes through.
   const editing = d.reports.find((r) => r.id === edit) ?? null, form = edit === NEW || editing !== null;
   const live = d.reports.filter((r) => r.status === "Published"), drafts = d.reports.filter((r) => r.status === "Draft");
@@ -122,7 +123,7 @@ function Funds() {
   const rows = (list: StaffReport[]) => <ul className="dp-list">{list.map((r) => <li key={r.id}><Report r={r} change={change} onEdit={() => { change.clear(); setEdit(r.id); }} /></li>)}</ul>;
   return (
     <>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       <Said msg={form ? null : change.msg} />
       {form
         ? <ReportForm key={edit} r={editing} onSave={save} onCancel={() => setEdit(null)} />
@@ -321,10 +322,10 @@ const KIND: Record<Kind, string> = { Dog: "A dog", Program: "A program", Event: 
 const TAG: Record<Kind, string> = { Dog: "Dog", Program: "Program", Event: "Event", Item: "Item" };
 
 function Sponsors() {
-  const { data: d, err, reload } = useData(getSponsors, "donor-sponsors", { keep: true, text: donorPagesError });
+  const { data: d, err, reload, retry } = useData(getSponsors, "donor-sponsors", { keep: true, text: donorPagesError });
   const [edit, setEdit] = useState<string | null>(null);
   const change = useChange(reload);
-  if (!d) return err ? <p className="error" role="alert">{err}</p> : <p className="empty">Loading…</p>;
+  if (!d) return err ? <LoadError err={err} retry={retry} /> : <p className="empty">Loading…</p>;
   const editing = d.listings.find((l) => l.id === edit) ?? null, form = edit === NEW || editing !== null;
   const by = (s: StaffListing["status"]) => d.listings.filter((l) => l.status === s);
   const save = async (l: StaffListing | null, v: ListingInput) => {
@@ -336,7 +337,7 @@ function Sponsors() {
   const off = !d.forms.dog && !d.forms.other ? "a sponsorship" : !d.forms.dog ? "a sponsorship for a dog" : !d.forms.other ? "a sponsorship for a program, an event or an item" : null;
   return (
     <>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       <Said msg={form ? null : change.msg} />
       {off && <p className="notice-plain">WCF&rsquo;s donation form can&rsquo;t take {off} yet. Until it can, donors get a button that emails WCF instead.</p>}
       {form

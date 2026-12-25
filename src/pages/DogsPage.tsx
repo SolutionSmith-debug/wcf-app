@@ -3,6 +3,7 @@ import { api } from "../lib/api";
 import { heatNow, nextHeat, type DogRow } from "../lib/dog-health";
 import { todayEt } from "../lib/format";
 import { onLink } from "../lib/router";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { FirstRows } from "../components/FirstRows";
 import { HeatKey, HeatMonths, HeatStrip, heatWords } from "../components/HeatForm";
@@ -11,7 +12,7 @@ import { PersonLink, Section } from "../components/Section";
 
 /** Every dog in Salesforce, and when each female was or may be in heat. A dog's name opens its own page. */
 export function DogsPage({ tab }: { tab: "list" | "heat" }) {
-  const { data: d, err } = useData(api.dogs, "dogs");
+  const { data: d, err, retry } = useData(api.dogs, "dogs");
   return (
     <>
       <div className="page-head">
@@ -22,7 +23,7 @@ export function DogsPage({ tab }: { tab: "list" | "heat" }) {
         { href: "/service-dog/dogs", label: "All dogs", on: tab === "list" },
         { href: "/service-dog/dogs?tab=heat", label: "Heat calendar", on: tab === "heat" },
       ]} />
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && (tab === "heat" ? <Heats dogs={d.dogs} /> : <All dogs={d.dogs} />)}
     </>

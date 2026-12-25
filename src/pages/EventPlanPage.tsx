@@ -1,3 +1,4 @@
+import { LoadError } from "../components/LoadError";
 import { useEffect, useId, useState } from "react";
 import { EventTabs, Face } from "../components/events/EventTabs";
 import { AddCost, AddIncome, CostRow, Counts, INCOME_HINT, IncomeRow, MoneyNotes, MoneySides, PICTURES_HINT, PickFile, Picture } from "../components/events/PlanParts";
@@ -14,9 +15,9 @@ import { onLink, type EventView } from "../lib/router";
  * the plan belong to a large event (LargeEventsPage).
  */
 export function EventPlanPage({ id, view }: { id: string; view: EventView }) {
-  const { t, err, status, clear } = usePlan(id, view === "door");
+  const { t, err, retry, status, clear } = usePlan(id, view === "door");
   useEffect(clear, [view]);
-  if (!t) return <><h1>Event</h1>{err ? <p className="error" role="alert">{err}</p> : <p className="empty">Loading…</p>}</>;
+  if (!t) return <><h1>Event</h1>{err ? <LoadError err={err} retry={retry} /> : <p className="empty">Loading…</p>}</>;
   const { event } = t.p;
   return (
     <>

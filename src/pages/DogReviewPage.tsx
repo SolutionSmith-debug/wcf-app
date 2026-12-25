@@ -7,13 +7,14 @@ import {
 } from "../lib/dog-review";
 import { addDays, shortDate, timeOfDay, todayEt } from "../lib/format";
 import type { StageRules } from "../lib/tools-types";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { PersonLink, Section } from "../components/Section";
 import { MoveForm } from "./ServiceDogPage";
 
 /** One service dog application: what they answered, their files, and where contacting each reference stands. */
 export function DogReviewPage({ id }: { id: string }) {
-  const { data: loaded, err, reload } = useData<DogReview>(() => api.dogReview(id), id, { keep: true });
+  const { data: loaded, err, reload, retry } = useData<DogReview>(() => api.dogReview(id), id, { keep: true });
   // Recording a contact answers with the whole application, so it replaces what was loaded.
   const [fresh, setFresh] = useState<DogReview | null>(null);
   useEffect(() => { setFresh(null); }, [loaded]);
@@ -25,7 +26,7 @@ export function DogReviewPage({ id }: { id: string }) {
   useEffect(() => { api.stageRules().then(setRules).catch(() => setRules(null)); }, []);
   useEffect(() => { if (said) saidRef.current?.focus(); }, [said]);
 
-  if (err) return <><h1>Application review</h1><p className="error" role="alert">{err}</p></>;
+  if (err) return <><h1>Application review</h1><LoadError err={err} retry={retry} /></>;
   if (!d) return <><h1>Application review</h1><p className="empty">Loading…</p></>;
 
   const counts = d.referencesAvailable && d.logAvailable ? countReferences(d.references) : null;

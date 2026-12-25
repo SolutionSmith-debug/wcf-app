@@ -2,6 +2,7 @@ import "../styles/store.css";
 import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "../lib/api";
 import { shortDate, timeOfDay } from "../lib/format";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { STORE_STEPS, type StoreData, type StoreMove, type StoreOrder, type StoreStep } from "../lib/store";
 import { LabelPanel, ShippedForm } from "../components/StoreLabel";
@@ -26,7 +27,7 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /** Store orders: the website shop's orders from paid, to printed, to shipped. WCF Store Orders permission set only. */
 export function StorePage() {
-  const { data, err, reload } = useData<StoreData>(() => api.storeOrders(), "store", { keep: true });
+  const { data, err, reload, retry } = useData<StoreData>(() => api.storeOrders(), "store", { keep: true });
   const d = err ? null : data;
   const [msg, setMsg] = useState<{ ok: boolean; text: string; undo?: StoreOrder } | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
@@ -75,7 +76,7 @@ export function StorePage() {
         </p>
       </div>
       <ShopTabs tab="orders" />
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
       {msg && (
         <div ref={msgRef} tabIndex={-1} role="status" className={msg.ok ? "notice-ok store-msg" : "error store-msg"}>
