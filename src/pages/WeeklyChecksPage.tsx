@@ -310,7 +310,7 @@ function QuestionForm({ title, start, onSave, onCancel }: { title: string; start
   const said = (f: DraftField) => (problems[f] ? <p id={`${id}-${f}-e`} className="field-error">{problems[f]}</p> : null);
   const bad = (f: DraftField) => (problems[f] ? { "aria-invalid": true, "aria-describedby": `${id}-${f}-e` } as const : {});
   const rightBox = (k: CheckChoiceKey, label: string) => (
-    <label className="wc-pick"><input type="radio" name={`${id}-right`} checked={right === k} onChange={() => setRight(k)} /> <span>{label}</span></label>
+    <label className="answer wc-pick"><input type="radio" name={`${id}-right`} checked={right === k} onChange={() => setRight(k)} /> <span>{label}</span></label>
   );
   return (
     <form className="wc-form stack" onSubmit={submit} noValidate>
@@ -320,7 +320,7 @@ function QuestionForm({ title, start, onSave, onCancel }: { title: string; start
         <legend>Kind of question</legend>
         <div className="wc-row">
           {TYPES.map(([k, label]) => (
-            <label key={k} className="wc-pick"><input type="radio" name={`${id}-type`} checked={type === k} onChange={() => { setType(k); if (k === "tf" && right !== "A" && right !== "B") setRight(""); }} /> <span>{label}</span></label>
+            <label key={k} className="answer wc-pick"><input type="radio" name={`${id}-type`} checked={type === k} onChange={() => { setType(k); if (k === "tf" && right !== "A" && right !== "B") setRight(""); }} /> <span>{label}</span></label>
           ))}
         </div>
       </fieldset>
@@ -343,7 +343,7 @@ function QuestionForm({ title, start, onSave, onCancel }: { title: string; start
             <div key={k} className="wc-choice">
               <label htmlFor={`${id}-${k}`}>{k}{i > 1 && <span className="hint-inline"> (optional)</span>}</label>
               <input id={`${id}-${k}`} type="text" maxLength={CHOICE_MAX} value={choices[i]} onChange={(e) => setChoices((x) => x.map((v, n) => (n === i ? e.target.value : v)))} />
-              <label className="wc-pick"><input type="radio" name={`${id}-right`} checked={right === k} onChange={() => setRight(k)} /> <span>Right<span className="sr-only"> answer is {k}</span></span></label>
+              <label className="answer wc-pick"><input type="radio" name={`${id}-right`} checked={right === k} onChange={() => setRight(k)} /> <span>Right<span className="sr-only"> answer is {k}</span></span></label>
             </div>
           ))}
           {said("choices")}

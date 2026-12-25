@@ -93,7 +93,7 @@ function Form({ cohort, p, choices, onSaved, onCancel }: { cohort: string; p: Cl
     <form className="nc-form" onSubmit={save} aria-label={`A note about ${p.name}`}>
       <fieldset className="field">
         <legend>How did they take part?</legend>
-        {choices.map((c, i) => <label key={c} className="check"><input ref={i === 0 ? first : undefined} type="radio" name={`${id}-c`} checked={part === c} onChange={() => setPart(c)} /><span>{c}</span></label>)}
+        {choices.map((c, i) => <label key={c} className="answer"><input ref={i === 0 ? first : undefined} type="radio" name={`${id}-c`} checked={part === c} onChange={() => setPart(c)} /><span>{c}</span></label>)}
         {part && <button type="button" className="link-btn" onClick={() => setPart(null)}>Clear</button>}
       </fieldset>
       <div className="field">

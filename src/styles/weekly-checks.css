@@ -20,7 +20,7 @@
 .wc-form h3:focus, .wc-form .error:focus { outline: none; }
 .wc-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .wc-row { display: flex; flex-wrap: wrap; gap: 6px 24px; }
-.wc-form .field .wc-pick { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 400; cursor: pointer; }
+.wc-form .field .wc-pick { width: fit-content; align-items: center; padding-block: 8px; font-weight: 400; }
 .wc-choice { display: grid; grid-template-columns: 6.2em minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 4px 0; }
 .wc-choice input[type="text"] { min-height: 44px; }
 

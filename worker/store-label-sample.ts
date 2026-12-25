@@ -4,9 +4,9 @@ import type { Box, LabelLook, StoreOrder } from "../src/lib/store";
 import { mockMove, trackingUrl } from "./store";
 import type { Rate } from "./shipstation";
 
-const RATES: Omit<Rate, "cents">[] = [
-  { id: "sample-1", carrier: "USPS", service: "USPS Ground Advantage", days: 4 }, { id: "sample-2", carrier: "UPS", service: "UPS Ground Saver", days: 5 },
-  { id: "sample-3", carrier: "USPS", service: "USPS Priority Mail", days: 2 }, { id: "sample-4", carrier: "UPS", service: "UPS 2nd Day Air", days: 2 },
+const RATES: Omit<Rate, "cents" | "insurance">[] = [
+  { carrierId: "sample", code: "usps_ground_advantage", carrier: "USPS", service: "USPS Ground Advantage", days: 4 }, { carrierId: "sample", code: "ups_ground_saver", carrier: "UPS", service: "UPS Ground Saver", days: 5 },
+  { carrierId: "sample", code: "usps_priority_mail", carrier: "USPS", service: "USPS Priority Mail", days: 2 }, { carrierId: "sample", code: "ups_2nd_day_air", carrier: "UPS", service: "UPS 2nd Day Air", days: 2 },
 ];
 const START = [512, 655, 874, 1930];
 
@@ -17,9 +17,9 @@ const bought = (o: StoreOrder): LabelLook => {
 export const mockLook = (o: StoreOrder): LabelLook =>
   (o.tracking.length ? bought(o) : { state: "ready", box: { ounces: 7, length: 8, width: 6, height: 4 }, asked: o.shipping });
 export const mockPrices = (b: Box): { rates: Rate[]; balance: number } =>
-  ({ rates: RATES.map((r, i) => ({ ...r, cents: START[i] + Math.round(b.ounces) * 9 })), balance: 5760 });
-export function mockBuy(o: StoreOrder, rate: string): LabelLook {
-  const carrier = RATES.find((r) => r.id === rate)?.carrier ?? "USPS", number = `SAMPLE${o.id}`;
+  ({ rates: RATES.map((r, i) => ({ ...r, cents: START[i] + Math.round(b.ounces) * 9, insurance: 0 })), balance: 5760 });
+export function mockBuy(o: StoreOrder, code: string): LabelLook {
+  const carrier = RATES.find((r) => r.code === code)?.carrier ?? "USPS", number = `SAMPLE${o.id}`;
   mockMove(o.id, { to: "shipped", carrier, number });
   return bought({ ...o, tracking: [{ carrier, number, url: null }], shippedAt: new Date().toISOString() });
 }

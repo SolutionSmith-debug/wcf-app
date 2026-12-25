@@ -142,9 +142,15 @@ jobs:
           site=https://wcf-app.warriorschoice.workers.dev
           want() { for i in 1 2 3 4 5 6; do got=$(curl -s -o /dev/null -w '%{http_code}' "$site$1"); [ "$got" = "$2" ] && { echo "$1 $got"; return; }; sleep 5; done; echo "$1 answered $got, not $2"; exit 1; }
           want /login 200; want /member/signin 200; want /api/work 401; want /api/member/me 401
-          # The page has to be the one just built.
+          # The page has to be the one just built. Cloudflare can serve the older one for a few seconds after a deploy.
           js=$(grep -oE '/assets/index-[A-Za-z0-9_-]+\.js' dist/client/index.html | head -n 1)
-          curl -s "$site/login" | grep -qF "$js" || { echo "The site still serves an older build."; exit 1; }
+          [ -n "$js" ] || { echo "The build has no page script to look for."; exit 1; }
+          for i in $(seq 12); do
+            page=$(curl -s "$site/login")
+            case "$page" in *"$js"*) echo "The new build is live."; exit 0;; esac
+            sleep 5
+          done
+          echo "The site still serves an older build."; exit 1
 
   # Remembers what the dev site and LetterFix now hold. Apart, so the job with the keys can't write to the repository.
   mark:

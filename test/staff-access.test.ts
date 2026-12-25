@@ -569,6 +569,13 @@ describe("kept in step with Salesforce", () => {
     expect(open.filter((n) => (ROLE_NAMES as readonly string[]).includes(n) || n.startsWith("WCF_Track_"))).toEqual(["WCF_Score_Viewer"]);
   });
 
+  it("keeps every permission set's description within Salesforce's 255 characters, or the whole release is refused", () => {
+    const files = import.meta.glob("../salesforce/permissionsets/*.permissionset-meta.xml", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+    const long = Object.entries(files).filter(([, xml]) => (/<description>([\s\S]*?)<\/description>/.exec(xml)?.[1] ?? "").replace(/&\w+;/g, "'").length > 255).map(([path]) => path);
+    expect(Object.keys(files).length).toBeGreaterThan(20);
+    expect(long).toEqual([]);
+  });
+
   it("knows every permission set in the repo: on the page, or left off for a reason", () => {
     const leftOff = [
       "WCF_Member_Service", "WCF_Alert_Service", // the integration user's own
