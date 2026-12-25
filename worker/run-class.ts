@@ -115,7 +115,7 @@ export function hostLink(x: unknown): string | null {
 
 // ── routes ───────────────────────────────────────────────────────────────────
 
-const REFUSED = ["changed", "not_tonight", "no_meeting", "zoom_missing", "zoom_down", "not_ready", "already", "class_over"];
+const REFUSED = ["changed", "not_tonight", "no_meeting", "zoom_missing", "zoom_down", "not_ready", "already", "busy", "class_over"];
 
 /** One step that changes something or opens the meeting: logged either way, never with what was written or the link. Battle buddies use it too. */
 export async function step(c: C, action: string, what: { record?: string; detail?: string }, go: () => Promise<Response>, refused = REFUSED): Promise<Response> {

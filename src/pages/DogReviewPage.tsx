@@ -22,9 +22,12 @@ export function DogReviewPage({ id }: { id: string }) {
   const [rules, setRules] = useState<StageRules | null>(null);
   const [moving, setMoving] = useState(false);
   const [said, setSaid] = useState("");
+  // Counts the contacts saved. A second "Saved for" the same reference is the same words as the first, and it still has
+  // to be moved to and read out: the form it came from is gone, so otherwise the keyboard is left on nothing.
+  const [saves, setSaves] = useState(0);
   const saidRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => { api.stageRules().then(setRules).catch(() => setRules(null)); }, []);
-  useEffect(() => { if (said) saidRef.current?.focus(); }, [said]);
+  useEffect(() => { if (said) saidRef.current?.focus(); }, [said, saves]);
 
   if (err) return <><h1>Application review</h1><LoadError err={err} retry={retry} /></>;
   if (!d) return <><h1>Application review</h1><p className="empty">Loading…</p></>;
@@ -60,7 +63,7 @@ export function DogReviewPage({ id }: { id: string }) {
         {!d.logAvailable && <p className="notice-plain">Your Salesforce access doesn&rsquo;t include the contact log, so it isn&rsquo;t shown here. It comes with the WCF Service Dog Reviewer permission set.</p>}
         {d.references.length === 0 ? <p className="empty">No references on this application.</p> : (
           <ul className="dr-refs">
-            {d.references.map((r) => <Reference key={r.id} r={r} d={d} onSaved={(next, msg) => { setFresh(next); setSaid(msg); }} />)}
+            {d.references.map((r) => <Reference key={r.id} r={r} d={d} onSaved={(next, msg) => { setFresh(next); setSaid(msg); setSaves((n) => n + 1); }} />)}
           </ul>
         )}
       </Section>

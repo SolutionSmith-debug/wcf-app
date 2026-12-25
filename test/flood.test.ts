@@ -2,7 +2,7 @@
 // wrangler.jsonc, with a stand-in for Salesforce. Never point anything like this at the live site.
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { call, makeEnv } from "./helpers";
+import { FLOOD_COUNTS, call, makeEnv } from "./helpers";
 import { APP, Browser, CONTACT_A, GOOD_PHOTO, GOOD_PW, SF_SERVICE, json, outside } from "./member-helpers";
 import { FLOOD_SEEN, under } from "../worker/counter";
 import { getState, setState } from "../worker/app-state";
@@ -13,7 +13,8 @@ import { ALERTS_BASE, SF_USED, forgetHeldToken, serviceCall } from "../worker/me
 import { SF_HELD, lookAtRoom, shareUsed } from "../worker/sf-room";
 import type { Counter, Env } from "../worker/types";
 
-const base = { DEV_MOCK: "0", APP_ORIGIN: APP, ...SF_SERVICE, MAIL_MODE: "outbox" };
+// Only this file runs with the counts on: everywhere else makeEnv leaves them out (helpers.ts).
+const base = { DEV_MOCK: "0", APP_ORIGIN: APP, ...SF_SERVICE, MAIL_MODE: "outbox", ...FLOOD_COUNTS };
 const ANN = "ann@example.org";
 const full: Counter = { limit: async () => ({ success: false }) };
 /** A database that counts what it is asked. */
@@ -98,6 +99,13 @@ describe("a flood from strangers", () => {
     await call(makeEnv({ ...base, NET_LIMIT: see, DOOR_LIMIT: see, DOOR_ALL_LIMIT: see }), `${APP}/api/session`, from("198.51.100.7"));
     expect(keys).toHaveLength(3);
     expect(keys.join()).not.toContain("198.51");
+  });
+
+  it("is counted only in a test that asks for the counts, so a long file of tests is never one flood", () => {
+    const quiet = makeEnv({ DEV_MOCK: "0" }), names = ["NET_LIMIT", "DOOR_LIMIT", "DOOR_ALL_LIMIT", "PERSON_LIMIT"] as const;
+    expect(names.filter((n) => quiet[n] !== undefined)).toEqual([]);
+    // The counts this file asks for are the real ones: a name that wrangler.jsonc dropped would test nothing.
+    expect(names.filter((n) => typeof makeEnv(base)[n]?.limit !== "function")).toEqual([]);
   });
 
   it("lets people in when a count is missing or broken", async () => {

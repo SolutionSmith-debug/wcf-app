@@ -222,6 +222,22 @@ private class WCF_AppReportsTest {
         System.assertEquals(false, ev.get('past'));
     }
 
+    /** An event marked Private, such as an invite-only one, is never on a summary: not the event, not who signed up for it. */
+    @IsTest static void privateEventsNeverShow() {
+        Contact v = [SELECT Id FROM Contact WHERE LastName = 'ReportsVolunteer' LIMIT 1];
+        Date day = WCF_AppApi.todayEt().addDays(10);
+        Campaign pantry = new Campaign(Name = 'Zz Pantry Day', RecordTypeId = WCF_EventSignups.rtId(), IsActive = true, StartDate = day, EndDate = day);
+        Campaign quiet = new Campaign(Name = 'Zz Quiet Evening', RecordTypeId = WCF_EventSignups.rtId(), IsActive = true, StartDate = day, EndDate = day, App_Listing__c = 'Private');
+        insert new List<Campaign>{ pantry, quiet };
+        if ([SELECT COUNT() FROM CampaignMemberStatus WHERE CampaignId = :quiet.Id AND Label = 'Confirmed'] == 0)
+            insert new CampaignMemberStatus(CampaignId = quiet.Id, Label = 'Confirmed', SortOrder = 50);
+        insert new CampaignMember(CampaignId = quiet.Id, ContactId = v.Id, Status = 'Confirmed');
+        Map<String, Object> r = summary('community', '1');
+        System.assertEquals(null, row(r, 'signups', 'Zz ReportsVolunteer'), 'a sign-up for a Private event');
+        System.assertEquals(null, row(r, 'events', 'Zz Quiet Evening'), 'a Private event');
+        System.assertNotEquals(null, row(r, 'events', 'Zz Pantry Day'), 'other events still show');
+    }
+
     @IsTest static void rejectsOtherInput() {
         for (Map<String, String> p : new List<Map<String, String>>{
             new Map<String, String>(), new Map<String, String>{ 'program' => 'finance', 'days' => '1' },

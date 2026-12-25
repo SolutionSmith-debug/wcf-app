@@ -119,7 +119,7 @@ describe("as the signed-in moderator", () => {
   });
 
   it("a video that says where it was taken, or whose post is refused, is thrown away", async () => {
-    expect(await send(testMp4({ hidden: true }))).toEqual({ status: 400, body: { error: "bad_video" } });
+    for (const says of [testMp4({ hidden: true }), testMp4({ drone: true })]) expect(await send(says)).toEqual({ status: 400, body: { error: "bad_video" } });
     expect(await files()).toEqual([]);
     ff.refuse = "not_member";
     expect((await send(testMp4())).status).toBe(409);

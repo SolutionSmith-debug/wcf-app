@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { CONTACT_EMAIL } from "../legal/links";
-import { SKILL_GROUPS, VOLUNTEER_TERMS, skillLabel, type MemberVolunteering } from "../lib/member-events";
+import { SKILL_GROUPS, VOLUNTEER_TERMS, nextEvents, skillLabel, type MemberVolunteering } from "../lib/member-events";
 import { onLink } from "../lib/router";
 import { memberApi, memberError } from "./api";
 import { EventsState, MyEvents, PoliciesCheck, useEvents } from "./Events";
@@ -29,11 +29,11 @@ export function VolunteerPage({ onEnd }: { onEnd: (why: string) => void }) {
 function Shifts({ onEnd }: { onEnd: (why: string) => void }) {
   const ev = useEvents(onEnd);
   // One they cancel here stays in view, so it can be put back.
-  const [kept, setKept] = useState<Set<string>>(new Set());
+  const [seen, setSeen] = useState<Set<string>>(new Set());
   useEffect(() => {
-    if (ev.events) setKept((k) => new Set([...k, ...ev.events!.filter((e) => e.going && e.kind === "volunteer").map((e) => e.ref)]));
+    if (ev.events) setSeen((s) => nextEvents(ev.events!, s).seen);
   }, [ev.events]);
-  const mine = (ev.events ?? []).filter((e) => kept.has(e.ref) || (e.going && e.kind === "volunteer"));
+  const mine = nextEvents(ev.events ?? [], seen).mine;
   const open = (ev.events ?? []).filter((e) => e.kind === "volunteer" && !e.going).length;
   return (
     <section className="panel" aria-labelledby="shifts-h">

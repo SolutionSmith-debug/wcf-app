@@ -4,7 +4,7 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import apex from "../salesforce/classes/WCF_MemberDogTag.cls?raw";
 import { call, makeEnv, pdfWords } from "./helpers";
-import { APP, CONTACT_A, SF_SERVICE, type Browser } from "./member-helpers";
+import { APP, CONTACT_A, SF_SERVICE, json, type Browser } from "./member-helpers";
 import { member, resetFake, salesforce } from "./handler-fake";
 import { resetTags, tagFake, tf } from "./dog-tag-fake";
 import { dogCardPdf } from "../worker/dog-card-pdf";
@@ -100,6 +100,18 @@ describe("the handler's page", () => {
     for (const agree of [undefined, "", "2020-01-01", true]) expect((await a.post(`${HOME}/start`, { dog, agree })).status).toBe(400);
     expect(tf.rows[0].up).toBe(false);
     expect((await start()).status).toBe(200);
+  });
+
+  it("says a change was saved when Salesforce saved it, whatever else can't be read just then", async () => {
+    await save(["care"]);
+    // Salesforce answers each change with the dogs and their pages. Anything else asked of it right after fails.
+    salesforce((u, init) => (u.pathname.endsWith("/wcfmemberhandler/v1/me") ? json({ error: "server_error" }, 500) : tagFake(u, init)));
+    const went = await start();
+    expect(tf.rows[0].up).toBe(true);
+    expect([went.status, (went.body as unknown as MemberTags).dogs?.[0]?.page?.up]).toEqual([200, true]);
+    const down = await a.post(`${HOME}/stop`, { dog });
+    expect([down.status, (down.body as unknown as MemberTags).dogs?.[0]?.page?.up]).toEqual([200, false]);
+    expect((await tags()).dogs[0]).toMatchObject({ name: "Ranger", page: { up: false } });
   });
 
   it("refuses what it can't keep, before Salesforce hears of it", async () => {

@@ -41,6 +41,15 @@ export const DOC_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/h
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/heic"] as const;
 export const VIDEO_TYPES = ["video/mp4", "video/quicktime"] as const;
 
+/**
+ * How staff are shown a training photo or video they asked for: played, drawn in the page, or handed over as a file.
+ * A HEIC photo (kept as it came when the handler's browser couldn't redraw it) is a file: most browsers can't draw one,
+ * and the Worker sends it to be downloaded (fileHeaders in worker/media.ts). The page still tries to draw a file, for
+ * the browsers that can, and always gives the button to download it.
+ */
+export type MediaLook = "video" | "picture" | "file";
+export const mediaLook = (type: string): MediaLook => (type.startsWith("video/") ? "video" : type === "image/heic" ? "file" : "picture");
+
 /** One of the handler's dogs. ref is an opaque handle for this member only, never a Salesforce id. */
 export interface HandlerDog { ref: string; name: string; /** Whether the dog has a photo (GET /api/member/handler/dog/<ref>/photo). */ photo: boolean }
 
@@ -85,6 +94,43 @@ export interface HandlerUpload {
   canRemove: boolean;
 }
 
+/**
+ * Which dog a form on My dog is for, kept by its place in the list and its name. The ref alone can't be it: refs are sealed again
+ * every time the dogs are read (after each upload), so a picker holding an old ref showed the first dog while the form still sent
+ * for the dog picked before, and a handler with two dogs could file a receipt or record under the wrong one.
+ */
+export interface DogPick { at: number; name: string; ref: string }
+export function pickDog(dogs: HandlerDog[], ref: string): DogPick | null {
+  const at = dogs.findIndex((d) => d.ref === ref);
+  return at < 0 ? null : { at, name: dogs[at].name, ref };
+}
+/**
+ * The ref a form sends, and the value of its "Which dog" picker: the dog picked, as the list has it now. That is the dog in the
+ * same place if its name still fits, else the one with that name. Nothing picked yet is the first dog. A dog that is no longer in
+ * the list keeps its old ref, so Salesforce is asked about that dog and says no: it is never swapped for another.
+ */
+export function pickedRef(dogs: HandlerDog[], pick: DogPick | null): string {
+  if (!pick) return dogs[0]?.ref ?? "";
+  const dog = dogs[pick.at]?.name === pick.name ? dogs[pick.at] : dogs.find((d) => d.name === pick.name);
+  return dog?.ref ?? pick.ref;
+}
+
+/**
+ * What names each row of "What you've sent" on My dog: the same every time the list is read. The ref can't be it. It is sealed
+ * again on each read, and a row whose name changes starts over, so an open "Fix details" form closed and lost what was typed
+ * whenever the list was read again (a video that finished sending, another row saved). The name is everything the row shows,
+ * so two rows can only share one, and be told apart by their place, when nothing sets them apart on the page either.
+ */
+export function uploadKeys(items: Omit<HandlerUpload, "ref" | "canRemove">[]): string[] {
+  const had = new Map<string, number>();
+  return items.map((u) => {
+    const k = JSON.stringify([u.sentAt, u.kind, u.size, u.fileName, u.fileType, u.dog, u.date, u.category, u.amount, u.vendor, u.note, u.dueOn, u.dueFor]);
+    const n = had.get(k) ?? 0;
+    had.set(k, n + 1);
+    return n ? `${k}${n}` : k;
+  });
+}
+
 export interface ReceiptTotals {
   /** The calendar year the totals are for (Eastern time). */
   year: number;
@@ -117,7 +163,8 @@ export function expensePeriod(key: string): ExpensePeriod | null {
 }
 export const expenseFile = (key: string): string => `WCF-Service-Dog-Expenses-${key.toUpperCase()}.pdf`;
 
-export interface HandlerUploads { uploads: HandlerUpload[]; totals: ReceiptTotals }
+/** missing: how many more they sent than are in uploads, which is the newest only. 0 when the list is whole. */
+export interface HandlerUploads { uploads: HandlerUpload[]; missing: number; totals: ReceiptTotals }
 
 /** Staff view of one upload (GET /api/handler-uploads). */
 export interface StaffUpload {
@@ -148,6 +195,8 @@ export interface StaffUpload {
 export type UploadsShow = "new" | "all" | "media";
 export interface StaffUploads {
   items: StaffUpload[];
+  /** How many more Salesforce has than are in items, which is the newest only. 0 when the list is whole. */
+  missing: number;
   /** This year's receipts per dog. */
   totals: { dogName: string; handlerName: string; total: number; count: number }[];
   year: number;

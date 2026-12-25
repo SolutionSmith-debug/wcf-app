@@ -41,6 +41,7 @@ import { LEADER_BASE, dropProof, isProofKey, newProofKey, roomToShow } from "./p
 import { SalesforceError } from "./salesforce";
 import { now } from "./session";
 import { checkStorageAlert, released, reserve, stored, takeOps, unreserve } from "./storage-budget";
+import { maybeSaved } from "./storage-unsure";
 import type { Env, MemberVars } from "./types";
 import { isClean } from "./video-check";
 import { isDay } from "../src/lib/donor-pages";
@@ -110,7 +111,12 @@ async function ask(c: MC, sample: () => Record<string, unknown>, path: string, h
   }
   const res = await serviceFetch(c.env, path, how.body ? { base: LEADER_BASE, body: { contact, ...how.body } } : { base: LEADER_BASE, query: { contact, ...how.query } });
   if (!res.ok) refuse(res.status, obj(await res.json().catch(() => null)).error);
-  return mustBeFor(await res.json(), contact);
+  const answer: unknown = await res.json();
+  try {
+    return mustBeFor(answer, contact);
+  } catch {
+    throw new SalesforceError("upstream", "answer was for a different record", "wrong_record");   // a code of its own: no proof is kept on the word of it
+  }
 }
 
 // ── routes ───────────────────────────────────────────────────────────────────
@@ -123,6 +129,12 @@ leaderboard.use("*", requireMember, noInput, async (c, next) => {
 
 const LIMIT: Limit = { free: 20, capS: 3600 };
 const slow = (c: MC) => slowDown(c.env, "member-leaderboard", c.get("member").memberId, LIMIT);
+/**
+ * A 100 MB video is 13 pieces, and a piece that fails is sent again twice. Every piece is a counted write, and the count is one for
+ * the whole app and the month: without this, one account sending a piece over and over would stop every upload until the month ends.
+ */
+const PIECES: Limit = { free: 300, capS: 600, quietS: 6 * 3600 };
+const slowPieces = (c: MC) => slowDown(c.env, "member-leader-pieces", c.get("member").memberId, PIECES);
 const only = (b: Record<string, unknown> | null, keys: string[]): b is Record<string, unknown> =>
   b !== null && Object.keys(b).length === keys.length && keys.every((k) => Object.hasOwn(b, k));
 
@@ -157,7 +169,7 @@ const room = async (c: MC, s: Sent) => {
   const r = await ask(c, () => sampleRoom(c.get("member").contactId, s), "/room", { query: { event: s.event, list: s.list, mark: String(s.mark), date: s.date } });
   if (r.room !== true) throw unreadable("the answer");
 };
-/** Puts the result in Salesforce to wait for WCF. If that fails, its proof goes too. */
+/** Puts the result in Salesforce to wait for WCF. If Salesforce says no, its proof goes too. */
 async function save(c: MC, s: Sent, key: string, type: string) {
   try {
     const r = await ask(c, () => sampleSend(c.get("member").contactId, s, key, type), "/send", { body: { ...s, key, type } });
@@ -166,7 +178,9 @@ async function save(c: MC, s: Sent, key: string, type: string) {
     await checkStorageAlert(c.env);
     return c.json({ ok: true });
   } catch (e) {
-    await dropProof(c.env, key);
+    // Salesforce may have saved the result and only its answer was lost: then the proof has to stay, or WCF has a result
+    // nobody can check. The daily run deletes a file no result names (sweepProofs).
+    if (!maybeSaved(e)) await dropProof(c.env, key);
     return trouble(c, "send", e);
   }
 }
@@ -268,6 +282,8 @@ leaderboard.put("/video/part/:n", requireAppWrite, async (c) => {
   const t = await readToken(c, c.req.header("X-Upload")), bucket = c.env.MEDIA, n = Number(c.req.param("n")), len = Number(c.req.header("Content-Length"));
   if (!t || !bucket) return c.json({ error: "bad_upload" }, 400);
   if (!/^\d{1,3}$/.test(c.req.param("n")) || n < 1 || n > Math.ceil(t.s / PART_BYTES) || !Number.isFinite(len) || len <= 0 || len > PART_BYTES) return c.json({ error: "bad_request" }, 400);
+  const w = await slowPieces(c);
+  if (w) return wait(c, w);
   if (!c.req.raw.body) return c.json({ error: "bad_request" }, 400);
   if (!(await takeOps(c.env, 1, 0))) return full(c);
   try {
@@ -282,6 +298,9 @@ leaderboard.post("/video/finish", requireAppWrite, async (c) => {
   if (!b || !t || !bucket) return c.json({ error: "bad_upload" }, 400);
   const parts = list(b.parts, 200).flatMap((p, i): R2UploadedPart[] => (p.n === i + 1 && typeof p.etag === "string" && p.etag && p.etag.length <= 200 ? [{ partNumber: i + 1, etag: p.etag }] : []));
   if (parts.length !== Math.ceil(t.s / PART_BYTES)) return c.json({ error: "bad_request" }, 400);
+  // Putting the pieces together is a counted write too, and can be asked for again and again with one token.
+  const w = await slowPieces(c);
+  if (w) return wait(c, w);
   const drop = async () => {
     await bucket.resumeMultipartUpload(t.k, t.m).abort().catch(() => undefined);
     await dropProof(c.env, t.k);
@@ -317,8 +336,8 @@ leaderboard.post("/video/abort", requireAppWrite, async (c) => {
 
 // ── the video on someone's results page ──────────────────────────────────────
 
-/** A player asks for one video in many pieces. */
-const PLAYS: Limit = { free: 600, capS: 3600 };
+/** A player asks for one video in many pieces. Someone who watches a few every day never has a quiet day, so this count clears after six quiet hours. */
+const PLAYS: Limit = { free: 600, capS: 3600, quietS: 6 * 3600 };
 leaderboard.get("/video/:ref", async (c) => {
   const m = c.get("member"), id = await idIn(c.env, m.contactId, "lvideo", c.req.param("ref"));
   if (!id) return c.json({ error: "not_found" }, 404);

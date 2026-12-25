@@ -4,8 +4,17 @@ import type { Env } from "../worker/types";
 
 export type TestEnv = Env;
 
+const real = env as unknown as Env;
+/** The flood counts as wrangler.jsonc sets them (worker/flood.ts), for a test that is about them: makeEnv({ ...FLOOD_COUNTS }). */
+export const FLOOD_COUNTS = { NET_LIMIT: real.NET_LIMIT, DOOR_LIMIT: real.DOOR_LIMIT, DOOR_ALL_LIMIT: real.DOOR_ALL_LIMIT, PERSON_LIMIT: real.PERSON_LIMIT };
+
+/**
+ * A test's settings, without the flood counts unless the test passes them. Those counts last a minute by the clock and are
+ * not in the test's database, and every test's browser comes from one made-up network. Left on, a whole file adds up to one
+ * flood: a long file on a fast computer passed 3,000 calls in a minute and was turned away near its end (Dec 25 2026).
+ */
 export function makeEnv(over: Partial<Env> = {}): Env {
-  return { ...(env as unknown as Env), ...over };
+  return { ...real, NET_LIMIT: undefined, DOOR_LIMIT: undefined, DOOR_ALL_LIMIT: undefined, PERSON_LIMIT: undefined, ...over };
 }
 
 export async function call(

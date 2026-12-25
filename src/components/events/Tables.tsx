@@ -70,7 +70,7 @@ function Guest({ t, g }: { t: Tools; g: PlanGuest | PlanPerson }) {
     <li className="ep-guest">
       <Face eventId={t.id} personId={g.personId} name={g.name} has={g.personId !== null && t.photos.has(g.personId)} />
       <div>
-        <p><strong>{g.name}</strong>{card?.seat != null && <span className="ep-seat"> · seat {card.seat}</span>}{g.personId === null && <span className="ep-seat"> · name only</span>}</p>
+        <p><strong>{g.name}</strong>{card?.seat != null && <span className="ep-seat"> · seat {card.seat}</span>}{g.personId === null && <span className="ep-seat"> · name only</span>}{g.state === "canceled" && <span className="ep-seat"> · canceled, still at this table</span>}</p>
         {card?.headline && <p>{card.headline}</p>}
         {card && cardState(card) && <p className="ep-seat">{cardState(card)}</p>}
         <div className="ep-acts">

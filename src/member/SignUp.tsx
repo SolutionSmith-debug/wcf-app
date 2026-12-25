@@ -113,7 +113,8 @@ export function SignUp({ onIn }: { onIn: () => Promise<void> }) {
       <div ref={bot.box} className="bot-box" />
       <p className="after">
         <button type="button" className="link-btn" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.signupStart(email, await bot.token()); set("code")(""); }, "We sent another email. Older codes no longer work.")}>Send the code again</button>
-        <button type="button" className="link-btn" onClick={() => { a.setMsg(null); set("code")(""); setStep("email"); }}>Use a different email address</button>
+        {/* Going back takes the photo box off the page, which closes the picture it held. So the photo is let go too and is chosen again: coming back with a closed picture broke the page. */}
+        <button type="button" className="link-btn" onClick={() => { a.setMsg(null); set("code")(""); setPicked(null); setStep("email"); }}>Use a different email address</button>
       </p>
       <p className="hint">No code in the email? Then there&rsquo;s already an account for that address. <a className="link-btn" href="/member/signin" onClick={onLink}>Sign in</a> No email at all? Look in your spam or junk folder.</p>
     </MemberFrame>

@@ -100,6 +100,17 @@ private class WCF_AppRunClassTest {
             Map<String, Object> a = call('POST', 'zoom', null, new Map<String, Object>{ 'cohort' => tonight });
             System.assertEquals(200, a.get('_status'), JSON.serialize(a));
             System.assertEquals(jobs + 1, Limits.getQueueableJobs());
+            // Pressed again before that run has finished: a second run would make a second meeting and a second round of Zoom's emails.
+            Map<String, Object> again = call('POST', 'zoom', null, new Map<String, Object>{ 'cohort' => tonight });
+            System.assertEquals(new List<Object>{ 409, 'busy' }, new List<Object>{ again.get('_status'), again.get('error') });
+            System.assertEquals(jobs + 1, Limits.getQueueableJobs());
+        }
+        // Someone else, for another class, in the same minute: the same answer, because a run is everyone's.
+        update new Cohort__c(Id = later, Zoom_Meeting_ID__c = null);
+        System.runAs(WCF_AppTestRoles.staff('run2', PERMS)) {
+            Integer jobs = Limits.getQueueableJobs();
+            System.assertEquals('busy', call('POST', 'zoom', null, new Map<String, Object>{ 'cohort' => later }).get('error'));
+            System.assertEquals(jobs, Limits.getQueueableJobs());
         }
     }
 

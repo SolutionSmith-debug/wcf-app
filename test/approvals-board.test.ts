@@ -11,6 +11,8 @@ import { resetBoardMock } from "../worker/board-mock";
 import { etTime, packetPdf } from "../worker/board-pdf";
 import { wrapText } from "../worker/pdf-pages";
 import { STANDARD_REGISTER } from "../worker/board-register";
+import { waitingForMe } from "../src/lib/approvals";
+import { OUTCOME_KEYS, outcomeStart, recipientBody, signing } from "../src/lib/board";
 import type { ApprovalQueue, ApprovalRequest } from "../worker/approvals-types";
 import type { BoardCycle, BoardOverview, Register, Roster } from "../worker/board-types";
 
@@ -40,6 +42,16 @@ describe("approval requests: what the app accepts", () => {
     expect(readAsk(null)).toBe("bad_request");
   });
 
+  it("takes every amount in dollars and cents, and nothing finer than a cent", () => {
+    // A computer holds 19.99 x 100 as 1998.9999999999998, so checking the cents by multiplying refused about one real amount in eleven.
+    const cost = { type: "k9cost", title: "Vet", reason: "Care" };
+    for (const amount of [19.99, 64.1, 0.07, 1100.1, 2500.55]) expect(readAsk({ ...cost, amount })).toMatchObject({ amount });
+    const refused: number[] = [];
+    for (let c = 1; c <= 100_000; c++) if (readAsk({ ...cost, amount: c / 100 }) === "bad_request") refused.push(c / 100);
+    expect([refused.length, refused.slice(0, 5)]).toEqual([0, []]);
+    for (const amount of [0.001, 19.999, 64.105]) expect(readAsk({ ...cost, amount })).toBe("bad_request");
+  });
+
   it("reshapes Salesforce's answer field by field", () => {
     const q = shapeQueue({
       asOf: "2026-12-21T15:00:00.000+0000", me: STAFF,
@@ -52,6 +64,17 @@ describe("approval requests: what the app accepts", () => {
     expect(q.requests).toHaveLength(1);
     expect(q.requests[0].approvals).toEqual([{ part: "approver", by: "Pat", on: "2026-12-21T15:00:00.000Z" }]);
     expect(JSON.stringify(q)).not.toMatch(/leak|extra|005WK/);
+  });
+});
+
+describe("the Approvals page", () => {
+  it("lists what waits for a decision oldest first, as it says it does", () => {
+    const at = (day: number) => `2026-12-${day}T15:00:00.000Z`;
+    // Salesforce sends the newest request first (WCF_AppApprovals: ORDER BY Requested_On__c DESC), and so does the sample data.
+    const q = shapeQueue({ asOf: at(21), me: STAFF, types: [], requests: [20, 18, 12].map((day, k) => (
+      { id: `a2AWK0000000AAAAA${k}`, type: "message", status: "Waiting", title: `Asked on the ${day}th`, requestedOn: at(day), part: day === 18 ? null : "approver", canDecide: day !== 18 })) });
+    expect(q.requests.map((r) => r.title)).toEqual(["Asked on the 20th", "Asked on the 18th", "Asked on the 12th"]);
+    expect(waitingForMe(q.requests).map((r) => r.title)).toEqual(["Asked on the 12th", "Asked on the 20th"]);
   });
 });
 
@@ -75,6 +98,12 @@ describe("board operations: what the app accepts", () => {
     expect(readOp("doc-issue", { docId: ITEM, seatIds: [ITEM, ITEM] })).toBe("bad_id");
     expect(readOp("seat", { name: "A", email: "not an email" })).toBe("bad_email");
     expect(readOp("nothing", {})).toBe("bad_request");
+  });
+
+  it("takes a pledge in dollars and cents, and nothing finer than a cent", () => {
+    // The same arithmetic as an approval's amount: 2500.55 x 100 is held as 250055.00000000003, so multiplying refused it as out of range.
+    for (const pledge of [2500.55, 131072.02, 150000, 0]) expect(readOp("execution", { id: ITEM, pledge })).toEqual({ id: ITEM, pledge });
+    expect(readOp("execution", { id: ITEM, pledge: 2500.555 })).toBe("bad_number");
   });
 
   it("keeps directors out until director sign-in is opened", () => {
@@ -199,6 +228,66 @@ describe("sample data (localhost only)", () => {
     expect(await (await post("/api/board/item", { id: cy.items[0].id, topic: "Changed" })).json()).toEqual({ error: "issued_locked" });
   });
 
+  it("board: recording one person's access problem keeps how the notice went out", async () => {
+    const o = await (await call(m, `${LOCAL}/api/board`, { cookie })).json<BoardOverview>();
+    const open = o.cycles.find((c) => c.status === "Issued")!;
+    const cy = await (await call(m, `${LOCAL}/api/board/cycle/${open.id}`, { cookie })).json<BoardCycle>();
+    expect(cy.noticeChannel).toBe("Email from the Secretary (sample)");
+    const who = cy.recipients[0].id;
+    const row = (c: BoardCycle) => [c.recipients.find((x) => x.id === who)!.accessIssue, c.noticeChannel];
+    // What the Secretary's form sends with "How the notice went out" left empty: the form sends every empty field as null.
+    const first = await (await post("/api/board/recipient", recipientBody({ id: who, channel: null, accessIssue: "Couldn't open the PDF" }))).json<{ cycle: BoardCycle }>();
+    expect(row(first.cycle)).toEqual(["Couldn't open the PDF", "Email from the Secretary (sample)"]);
+    // New words there still replace the old ones, and an empty access problem still clears that one.
+    const second = await (await post("/api/board/recipient", recipientBody({ id: who, channel: "Email and a mailed copy", accessIssue: null }))).json<{ cycle: BoardCycle }>();
+    expect(row(second.cycle)).toEqual([null, "Email and a mailed copy"]);
+  });
+
+  it("board: changing one thing about a recorded outcome keeps the recusals and who follows through", async () => {
+    // The form has a box for everything the Worker takes, and sends every box: an empty one as null, which erases what was saved.
+    expect([...OUTCOME_KEYS].sort()).toEqual(Object.keys(OPS.closeout.fields).filter((k) => k !== "itemId").sort());
+    const sent = (itemId: string, start: Record<string, unknown>, typed: Record<string, unknown>) =>
+      ({ itemId, ...Object.fromEntries(OUTCOME_KEYS.map((k) => { const v = typed[k] ?? start[k]; return [k, v === "" || v === undefined ? null : v]; })) });
+    const o = await (await call(m, `${LOCAL}/api/board`, { cookie })).json<BoardOverview>();
+    const past = o.cycles.find((c) => c.packetId === "2026-Q4-BR01")!;
+    const item = (c: BoardCycle) => c.items.find((x) => x.code === "BR-02")!;
+    const cy = await (await call(m, `${LOCAL}/api/board/cycle/${past.id}`, { cookie })).json<BoardCycle>();
+    const before = item(cy);
+    expect([before.disposition, before.carryForwardOn !== null]).toEqual(["Deferred", true]);
+    // The Secretary adds who recused and who follows through to the deferred item.
+    const first = await (await post("/api/board/closeout", sent(before.id, outcomeStart(before),
+      { carryForwardOn: before.carryForwardOn, recusals: "Sample Director Two", ownerId: "005SAMPLE000000002", dueOn: "2027-03-01" }))).json<{ cycle: BoardCycle }>();
+    expect([item(first.cycle).recusals, item(first.cycle).ownerId, item(first.cycle).dueOn]).toEqual(["Sample Director Two", "005SAMPLE000000002", "2027-03-01"]);
+    // Another day they open the form again and only move the day it is carried forward to.
+    const second = await (await post("/api/board/closeout", sent(before.id, outcomeStart(item(first.cycle)), { carryForwardOn: "2027-04-20" }))).json<{ cycle: BoardCycle }>();
+    const after = item(second.cycle);
+    expect([after.recusals, after.ownerId, after.dueOn, after.carryForwardOn], "moving one date erased the recusals, the owner and the due date")
+      .toEqual(["Sample Director Two", "005SAMPLE000000002", "2027-03-01", "2027-04-20"]);
+  });
+
+  it("board: a new revision of a signed document can be issued to the seats that signed the last one", async () => {
+    const o = await (await call(m, `${LOCAL}/api/board`, { cookie })).json<BoardOverview>();
+    const adopted = { adoptedByItemId: o.decisions.find((x) => x.disposition === "Approved")!.id, adoptedOn: "2026-11-01", effectiveOn: "2026-11-01" };
+    const seats = (await (await call(m, `${LOCAL}/api/board/roster`, { cookie })).json<Roster>()).seats;
+    const op = async (name: string, body: unknown) => (await (await post(`/api/board/${name}`, body)).json<{ register: Register }>()).register;
+    let reg = await op("doc", { code: "P-1", title: "Records policy (sample)", kind: "Policy", appliesTo: "All seats", revision: "2026", status: "Approved", ...adopted });
+    const doc = reg.docs.find((d) => d.code === "P-1")!;
+    reg = await op("doc-issue", { docId: doc.id, seatIds: [seats[0].id] });
+    reg = await op("execution", { id: reg.executions[0].id, signature: "Signed", signedOn: "2026-11-15" });
+    const first = signing(doc.id, reg.executions, reg.seats);
+    expect([first.signed, first.current, first.notYet.some((s) => s.id === seats[0].id)]).toEqual([1, 1, false]);
+    // Next year's text: a new revision goes back to Draft and is adopted again. The signature above was for the old one.
+    await op("doc", { id: doc.id, revision: "2027" });
+    reg = await op("doc", { id: doc.id, status: "Approved", ...adopted });
+    expect(reg.executions.map((e) => e.stale)).toEqual([true]);
+    const next = signing(doc.id, reg.executions, reg.seats);
+    expect([next.signed, next.current, next.rows.length, next.notYet.some((s) => s.id === seats[0].id)]).toEqual([0, 0, 1, true]);
+    // And issuing the new revision to that seat is what the rules expect: one row a seat for each revision.
+    reg = await op("doc-issue", { docId: doc.id, seatIds: [seats[0].id] });
+    const again = signing(doc.id, reg.executions, reg.seats);
+    expect([again.signed, again.current, again.rows.length, again.notYet.some((s) => s.id === seats[0].id)]).toEqual([0, 1, 2, false]);
+  });
+
   it("board: roster, register, and the standard forms loaded as drafts", async () => {
     const r = await (await call(m, `${LOCAL}/api/board/roster`, { cookie })).json<Roster>();
     expect(r.seats.length).toBe(5);
@@ -289,5 +378,29 @@ describe("as the signed-in user in Salesforce", () => {
     expect(await sha256Bytes(bytes)).toBe(sent.fingerprint);
     const log = await env.DB.prepare("SELECT action, record_id, outcome FROM audit_log WHERE action LIKE 'board.%'").all();
     expect(log.results).toEqual([{ action: "board.issue", record_id: CYCLE, outcome: "ok" }]);
+  });
+});
+
+describe("sample data when the Worker has just started", () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it("dates the sample requests and the sample review from today, though a Worker has no clock while its files load", async () => {
+    // While a Worker's files load, the time reads zero. Load both sample files that way, then ask with the clock running.
+    vi.resetModules();
+    vi.spyOn(Date, "now").mockReturnValue(0);
+    const approvals = await import("../worker/approvals-mock");
+    const board = await import("../worker/board-mock");
+    vi.restoreAllMocks();
+    const near = (iso: string | null, days = 30) => Math.abs(Date.parse(iso ?? "") - Date.now()) < days * 86_400_000;
+
+    const queue = approvals.mockQueue("Sample Staff") as ApprovalQueue;
+    const merge = queue.requests.find((r) => r.ref === "APR-01006")!;
+    expect([merge.status, near(merge.requestedOn)], "an approval from yesterday read Expired, asked for in 1969").toEqual(["Approved", true]);
+    expect(queue.requests.every((r) => near(r.requestedOn))).toBe(true);
+
+    // The review that is out now opened yesterday and closes within the week.
+    const overview = board.mockBoardGet("overview", {}) as BoardOverview;
+    const out = overview.cycles.find((c) => c.status === "Issued")!;
+    expect([near(out.opensAt, 3), Date.parse(out.closesAt ?? "") > Date.now()], "the sample review opened in 1969 and had closed in 1970").toEqual([true, true]);
   });
 });

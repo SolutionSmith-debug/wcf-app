@@ -1,9 +1,11 @@
 // Taking the hidden details out of a phone's video before donors can play it: where it was taken, on which phone, and
-// the tracks of sensor readings some cameras add. A video file is a row of boxes, each with a size and a four-letter
+// every track that isn't picture or sound: the sensor readings some cameras add, and the flight line a drone writes
+// as subtitles. A video file is a row of boxes, each with a size and a four-letter
 // name; the picture and sound are listed in the one called "moov". The boxes that hold details are renamed "free" (which
 // players skip) and blanked, so nothing else in the file moves. The browser does this before sending (cleanVideo)
-// and the Worker checks that it was done (worker/donor-media.ts). The readings themselves sit among the
+// and the Worker checks that it was done (worker/video-check.ts). The readings themselves sit among the
 // picture and sound, so the browser blanks those too (readings). No browser or Worker globals.
+// Not covered: a camera that writes the place inside the picture's own data, as some camcorders and dashcams do.
 
 export interface Box { type: string; start: number; body: number; end: number }
 
@@ -36,6 +38,13 @@ function inside(b: Uint8Array, from: number, to: number): Box[] | null {
 
 /** Boxes at the top of the file that only carry details. */
 export const TELLS = new Set(["udta", "meta", "uuid"]);
+/**
+ * The kinds of track that stay: picture ("vide", and the depth or still pictures a phone keeps beside it), sound, and what
+ * a player or a streaming server reads to show them in step (a frame count, hints). They hold no words. Every other kind
+ * goes, known or not: a phone's sensor readings ("meta"), and the flight line with the take-off point that a drone or an
+ * action camera writes as a subtitle or text track ("sbtl", "text"). So captions kept as a track go too; ones in the picture stay.
+ */
+export const PLAYED = new Set(["vide", "soun", "auxv", "pict", "tmcd", "hint"]);
 
 /** The boxes inside a whole moov box that carry details, or null when it can't be read. */
 export function details(moov: Uint8Array): Box[] | null {
@@ -51,13 +60,13 @@ export function details(moov: Uint8Array): Box[] | null {
     const handler = media && inside(moov, media.body, media.end)?.find((y) => y.type === "hdlr");
     if (!track || !handler || handler.end - handler.body < 12) return null;
     const kind = String.fromCharCode(...moov.subarray(handler.body + 8, handler.body + 12));
-    if (kind === "meta" || kind === "mdta") out.push(x);
+    if (!PLAYED.has(kind)) out.push(x);
     else out.push(...track.filter((y) => TELLS.has(y.type)));
   }
   return out;
 }
 
-/** Where the readings of a moov's sensor tracks are in the file, as [start, end], or null when that can't be worked out. */
+/** Where the readings of a moov's sensor and text tracks are in the file, as [start, end], or null when that can't be worked out. */
 export function readings(moov: Uint8Array): [number, number][] | null {
   const v = new DataView(moov.buffer, moov.byteOffset, moov.byteLength), out: [number, number][] = [];
   const child = (x: Box | undefined, type: string) => (x ? inside(moov, x.body, x.end)?.find((y) => y.type === type) : undefined);

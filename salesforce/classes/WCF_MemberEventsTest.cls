@@ -128,6 +128,17 @@ private class WCF_MemberEventsTest {
         update new CampaignMember(Id = [SELECT Id FROM CampaignMember WHERE CampaignId = :c.Id].Id, Status = 'Completed');
         tap(v.Id, c.Id, false);
         System.assertEquals('Completed', [SELECT Status FROM CampaignMember WHERE CampaignId = :c.Id].Status);
+        // Checked in at the door, the event is still in their list: it says they're signed up and offers nothing to press.
+        Map<String, Object> came = (Map<String, Object>) ((List<Object>) get('events', v.Id).get('events'))[0];
+        System.assertEquals(true, came.get('going'), 'someone WCF checked in is still signed up');
+        System.assertEquals(false, came.get('signUp'), 'no button that could only fail');
+        // A press from a page opened before the check-in is told the sign-up closed, never given an answer that doesn't match.
+        for (Boolean going : new List<Boolean>{ true, false }) {
+            Map<String, Object> no = tap(v.Id, c.Id, going);
+            System.assertEquals(409, no.get('_status'), 'going ' + going);
+            System.assertEquals('closed', no.get('error'), 'going ' + going);
+        }
+        System.assertEquals('Completed', [SELECT Status FROM CampaignMember WHERE CampaignId = :c.Id].Status);
     }
 
     @IsTest static void refusesAnythingElse() {

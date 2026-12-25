@@ -51,6 +51,14 @@ export function SignIn({ ended, onIn }: { ended: string | null; onIn: () => Prom
     setStep("code");
   }));
   const finish = go(() => void a.run(async () => { await memberApi.code(code, shared); await onIn(); }));
+  // A code can be sent again for 15 minutes. After that nothing is waiting to send, so the way on is the password again, which emails a new code.
+  const again = () => void a.run(async () => {
+    await memberApi.resendCode().catch((e: unknown) => {
+      if (e instanceof ApiError && e.code === "signin_again") { setCode(""); setStep("password"); }
+      throw e;
+    });
+    setCode("");
+  }, "We sent a new code. Older codes no longer work.");
 
   if (step === "code") {
     return (
@@ -64,7 +72,7 @@ export function SignIn({ ended, onIn }: { ended: string | null; onIn: () => Prom
           <button type="submit" className="btn-red" disabled={a.busy}>Sign in</button>
         </form>
         <p className="after">
-          <button type="button" className="link-btn" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.resendCode(); setCode(""); }, "We sent a new code. Older codes no longer work.")}>Send the code again</button>
+          <button type="button" className="link-btn" disabled={a.busy} onClick={again}>Send the code again</button>
           <button type="button" className="link-btn" onClick={() => { a.setMsg(null); setCode(""); setStep("password"); }}>Use a different email address</button>
         </p>
         <p className="hint">Type the code only on this website, and never tell it to anyone. WCF won&rsquo;t ask for it. <a className="link-btn" href={REAL_WCF.href} onClick={onLink}>Is it really WCF?</a></p>

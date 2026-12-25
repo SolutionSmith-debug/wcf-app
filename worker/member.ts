@@ -141,6 +141,9 @@ member.post("/signin", requireAppWrite, async (c) => {
   }
   await clearSlowDown(c.env, kind, key);
   await uncount(c.env, "network", net);
+  // A right password isn't a guess at the address either. Left counted, a device that is never remembered (the shared
+  // account, a library computer) was told to wait after its 100th sign-in, with no wrong password typed.
+  if (!known) await uncount(c.env, "password-all", eMac);
 
   if (known) {
     await createMemberSession(c, who.id, device);
@@ -185,8 +188,10 @@ member.post("/code", requireAppWrite, async (c) => {
 /** Send the code again, to the same address, for the same browser. */
 member.post("/code/resend", requireAppWrite, async (c) => {
   const p = await pendingCode(c);
+  // Once the 15 minutes are over nothing is waiting in this browser, so there is no address to send to. That has its own
+  // word: the page reads "code_expired" as "choose Send the code again", which is the button that asked.
   // Signing up sends its code again from its own page (signup.ts), with its own checks.
-  if (!p || (p.purpose !== "device" && p.purpose !== "reset")) return c.json({ error: "code_expired" }, 400);
+  if (!p || (p.purpose !== "device" && p.purpose !== "reset")) return c.json({ error: "signin_again" }, 400);
   const w = p.purpose === "device" ? await slowDown(c.env, "mail-signin", p.email_mac, MAIL_LIMIT) : await mailWait(c, p.email_mac);
   if (w) return wait(c, w);
   const email = await open(c.env.TOKEN_ENC_KEY, p.email_enc);
@@ -355,9 +360,17 @@ member.get("/sample/supporter", sampleSignIn("sample-supporter", "003SAMPLE00000
 
 // ── signed in ────────────────────────────────────────────────────────────────
 
+/**
+ * How many quiet seconds this sign-in has left. The page counts down from this answer and offers "Stay signed in" until it
+ * ends. The time a sign-in was last used is noted once a minute at most, so its 30 minutes can have begun up to a minute
+ * before this call. Told the whole 30 minutes every time, the page went on offering "Stay signed in" for up to a minute
+ * after the sign-in had ended, and pressing it signed the member out instead. Saying what is really left costs no write.
+ */
+const quietLeft = (seenAt: number): number => Math.max(1, MEMBER_IDLE_S - Math.max(0, now() - seenAt));
+
 member.get("/session", requireMember, noInput, (c) =>
   c.json({
-    idleSeconds: MEMBER_IDLE_S, expiresAt: c.get("member").createdAt + MEMBER_ABSOLUTE_S, sampleData: useMock(c.env, c.req.url),
+    idleSeconds: quietLeft(c.get("member").seenAt), expiresAt: c.get("member").createdAt + MEMBER_ABSOLUTE_S, sampleData: useMock(c.env, c.req.url),
     noticesChanged: c.get("member").noticeVersion !== NOTICE_VERSION, applyOpen: applyOpen(c.env, c.req.url),
     communityOpen: communityOpen(c.env, c.req.url), fitnessOpen: fitnessOpen(c.env, c.req.url), workbookOpen: workbookOpen(c.env, c.req.url), dogLessonsOpen: handlersMayLook(c.env, c.req.url), shopOpen: shopOpen(c.env, c.req.url), tagOpen: tagOpen(c.env, c.req.url),
     sharedAccount: isShared(c.env, c.get("member").contactId),

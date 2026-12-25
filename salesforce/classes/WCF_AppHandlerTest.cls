@@ -45,10 +45,18 @@ private class WCF_AppHandlerTest {
             Map<String, Object> r = call('GET', 'uploads', new Map<String, String>{ 'show' => 'new' }, null);
             System.assertEquals(200, r.get('_status'), r);
             System.assertEquals(2, ((List<Object>) r.get('items')).size());
+            System.assertEquals(0, r.get('missing'));
             List<Object> totals = (List<Object>) r.get('totals');
             System.assertEquals(1, totals.size());
             System.assertEquals(20.50, (Decimal) ((Map<String, Object>) totals[0]).get('total'));
             System.assertEquals(400, call('GET', 'uploads', new Map<String, String>{ 'show' => 'some' }, null).get('_status'));
+            // A list that holds fewer than there are says how many it leaves out.
+            WCF_AppHandler.LIST_MAX = 1;
+            r = call('GET', 'uploads', new Map<String, String>{ 'show' => 'new' }, null);
+            System.assertEquals(1, ((List<Object>) r.get('items')).size());
+            System.assertEquals(1, r.get('missing'));
+            r = call('GET', 'uploads', new Map<String, String>{ 'show' => 'all' }, null);
+            System.assertEquals(1, r.get('missing'));
         }
     }
 

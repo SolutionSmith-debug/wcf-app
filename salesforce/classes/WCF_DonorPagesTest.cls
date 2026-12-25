@@ -186,6 +186,22 @@ private class WCF_DonorPagesTest {
         System.assert(!JSON.serialize(after).contains('Handler') && !JSON.serialize(after).contains(handler.Id) && !JSON.serialize(after).contains('matched'));
     }
 
+    /** An open listing can't be moved onto a dog that already has an open one, the same as when a listing is opened. */
+    @IsTest static void anOpenListingCantMoveOntoAListedDog() {
+        Dog__c d = dog('Sample Scout', 'In Training'), birch = dog('Sample Birch', 'In Training');
+        System.runAs(editor()) {
+            openDog(d);
+            Map<String, Object> l = openDog(birch);
+            Map<String, Object> b = listing('Dog', birch.Name);
+            b.putAll(id(l));
+            b.put('dog', d.Id);
+            System.assertEquals('dog_listed', post('sponsors/save', b).get('error'));
+            // Keeping its own dog still saves.
+            b.put('dog', birch.Id);
+            System.assertEquals(200, post('sponsors/save', b).get('_status'));
+        }
+    }
+
     @IsTest static void giftsAreCountedOnceAndFairly() {
         Contact c = person('Monthly'), other = person('Other');
         Dog__c d = dog('Sample Ranger', 'In Kennel');
@@ -276,6 +292,25 @@ private class WCF_DonorPagesTest {
         }
         update new Campaign(Id = soon.Id, IsActive = false);
         System.assertEquals(0, rows(donor('sponsors', c.Id), 'listings').size(), 'gone as soon as the event is no longer shown');
+    }
+
+    /** Emptying the goal or the checks-and-cash box takes the amount off the listing, instead of leaving the old one in place. */
+    @IsTest static void anEmptiedAmountIsTakenOff() {
+        System.runAs(editor()) {
+            Map<String, Object> b = listing('Item', 'Kennel fans');
+            b.put('other', 250);
+            Map<String, Object> l = obj(post('sponsors/save', b).get('listing'));
+            System.assertEquals(1000, l.get('goal'));
+            System.assertEquals(250, l.get('raised'), 'checks and cash count toward the goal');
+            b.putAll(id(l));
+            b.put('goal', null);
+            b.put('other', null);
+            Map<String, Object> saved = obj(post('sponsors/save', b).get('listing'));
+            System.assertEquals(null, saved.get('goal'), 'no goal any more');
+            System.assertEquals(null, saved.get('other'));
+            System.assertEquals(0, saved.get('raised'), 'and nothing typed in is still counted');
+            System.assertEquals(false, saved.get('locked'));
+        }
     }
 
     @IsTest static void photos() {

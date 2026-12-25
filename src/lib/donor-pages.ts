@@ -39,7 +39,10 @@ export const totalOf = (r: Pick<FundReport, "parts">): number => cents(r.parts.r
 export function percentOf(amount: number, total: number): string {
   if (total <= 0) return "0%";
   const p = (amount / total) * 100;
-  return amount > 0 && p < 0.5 ? "under 1%" : `${Math.round(p)}%`;
+  if (amount > 0 && p < 0.5) return "under 1%";
+  // A part that isn't all of the spending never reads "100%", however close it is: that would say the other parts got nothing.
+  if (amount < total && p >= 99.5) return "over 99%";
+  return `${Math.round(p)}%`;
 }
 /** What a part's lines leave out, so what is listed never looks like all of it. */
 export const restOf = (p: Pick<FundPart, "amount" | "lines">): number => cents(p.amount - p.lines.reduce((n, l) => n + l.amount, 0));
@@ -112,6 +115,9 @@ export function progress(l: Pick<ListingWords, "goal" | "raised">): { percent: n
   if (!l.goal) return null;
   return { percent: Math.min(100, Math.floor((cents(l.raised) / l.goal) * 100 + 1e-9)), left: Math.max(0, cents(l.goal - l.raised)) };
 }
+/** The last day to give, for a card's "Open until" line: only while a gift can still be made. A closed or fully sponsored card never says it is open. */
+export const openUntil = (l: Pick<ListingWords, "ends" | "goal" | "raised">, closed: boolean): string | null =>
+  closed || (l.goal !== null && l.raised >= l.goal) ? null : l.ends;
 /** What can be given to today, the closest to its goal first, then those without one. */
 export const nearest = <T extends Pick<Sponsorship, "goal" | "raised" | "state" | "title">>(ls: T[]): T[] =>
   ls.filter((l) => l.state === "open").sort((a, b) => Number(!!b.goal) - Number(!!a.goal) || (b.goal ? b.raised / b.goal : 0) - (a.goal ? a.raised / a.goal : 0) || a.title.localeCompare(b.title));
@@ -201,6 +207,25 @@ export interface ListingInput {
 /** Where a listing stands, in a word or two for a list. */
 export const standing = (l: Pick<StaffListing, "status" | "stopped">): string =>
   l.status === "Draft" ? "Draft" : l.status === "Closed" ? "Closed" : !l.stopped ? "Open to donors" : l.stopped === "funded" ? "Fully sponsored" : "Stopped";
+
+/**
+ * What staff read on a listing's Save button and after a save. A closed listing is no draft: Salesforce still sends it, whole, to
+ * everyone who gave to it (WCF_MemberDonorPages.visible), so they see a change at once.
+ */
+export const saveWords = (status: StaffListing["status"] | undefined): { button: string; done: string } =>
+  status === "Open" ? { button: "Save changes", done: "Saved. Donors see the change now." }
+    : status === "Closed" ? { button: "Save changes", done: "Saved. The people who gave to it see the change now." }
+    : { button: "Save draft", done: "Saved. Donors don't see it until you open it." };
+
+/**
+ * A listing as the donors who still see it get it, for the staff page's "See it as donors do". One that is closed, or open but stopped
+ * by anything except reaching its goal, is the closed card: no goal, no last day, and nothing on where the dog is, as Salesforce
+ * sends it to them (WCF_MemberDonorPages.visible). A draft shows as it will look once it is open.
+ */
+export function asDonorsSee<T extends Pick<StaffListing, "status" | "stopped" | "dog">>(l: T): { l: T; closed: boolean } {
+  const closed = l.status === "Closed" || (l.status === "Open" && l.stopped !== null && l.stopped !== "funded");
+  return { l: closed && l.dog ? { ...l, dog: { ...l.dog, stage: null } } : l, closed };
+}
 
 export interface SponsorTotals {
   /** Everything donors were ever offered, open ones first, the closest to its goal at the top of each group. */

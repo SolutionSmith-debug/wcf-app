@@ -8,8 +8,9 @@ import { CONTACT_C, DOG_A, SF, JPEG, MP4, PDF, cookie, fake, member, putPart, re
 import { askLater, settleUnsure } from "../worker/storage-unsure";
 import { receiptTotals } from "../worker/handler-data";
 import { expensePdf } from "../worker/expense-pdf";
-import { expensePeriod } from "../src/lib/handler";
-import { parseRange, sniff } from "../worker/media";
+import { PHOTO_TYPES, VIDEO_TYPES, expensePeriod, mediaLook, pickDog, pickedRef, uploadKeys, type HandlerInfo, type HandlerUpload } from "../src/lib/handler";
+import { fileHeaders, parseRange, sniff } from "../worker/media";
+import { cleanStaffUploads } from "../worker/handler-staff";
 import { guessReceipt } from "../src/lib/receipt-read";
 
 const e = makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP, SF_MEMBER_URL: SF, SF_MEMBER_CLIENT_ID: "svc-id", SF_MEMBER_CLIENT_SECRET: "svc-secret" });
@@ -67,7 +68,7 @@ describe("receipts and dog records", () => {
     expect(Object.keys(upload).sort()).toEqual(["amount", "canRemove", "category", "date", "dog", "dueFor", "dueOn", "fileName", "fileType", "kind", "note", "ref", "sentAt", "size", "vendor"]);
     expect(upload).toMatchObject({ dueOn: null, dueFor: null });
     expect(upload).toMatchObject({ kind: "receipt", amount: 64.99, category: "Food", vendor: "Sample Pet Supply", fileType: "image/jpeg", canRemove: true });
-    expect(JSON.stringify(upload)).not.toMatch(/leak|Pat Staff|a0X|003WK/);
+    expect(JSON.stringify(upload)).not.toMatch(/leak|Pat Staff|a0X(WK|SA)|003WK/);
     const sent = fake.uploads[0];
     expect(sent).toMatchObject({ contact: CONTACT_A, dogId: DOG_A, kind: "Receipt", amount: 64.99, autofilled: true, changed: false });
     expect([...sent.file!]).toEqual([...JPEG]);
@@ -151,6 +152,31 @@ describe("receipts and dog records", () => {
         { year: 2025, total: 30, count: 1, quarters: [{ total: 30, count: 1 }, { total: 0, count: 0 }, { total: 0, count: 0 }, { total: 0, count: 0 }] },
       ],
     });
+  });
+});
+
+describe("a handler with two dogs", () => {
+  it("the dog the picker shows is the dog a receipt is filed under, also after the dogs are read again", async () => {
+    salesforce();
+    fake.dogs[CONTACT_A] = [{ id: DOG_A, name: "Ranger" }, { id: "a0XWK0000000DOGCCC", name: "Scout" }];
+    const a = await member(e, CONTACT_A, "ann@example.org");
+    const dogs = async () => (await (await a.go("/api/member/handler")).json<HandlerInfo>()).dogs;
+    const first = await dogs(), pick = pickDog(first, first[1].ref);
+    expect(pick).toMatchObject({ name: "Scout" });
+    // My dog reads the dogs again after every upload, and each read seals new refs.
+    const again = await dogs();
+    expect(again.map((d) => d.ref)).not.toEqual(first.map((d) => d.ref));
+    const value = pickedRef(again, pick);
+    // What a "Which dog" picker shows when its value is none of its choices: the first one.
+    const shown = again.find((d) => d.ref === value) ?? again[0];
+    expect((await sendForm(e, a, receiptFields(value), JPEG)).status).toBe(200);
+    const filed = fake.dogs[CONTACT_A].find((d) => d.id === fake.uploads[0].dogId)?.name;
+    expect([shown.name, filed]).toEqual(["Scout", "Scout"]);
+    // Nothing picked is the first dog. A dog that is gone is never swapped for another: Salesforce is asked about it and says no.
+    expect(pickedRef(again, null)).toBe(again[0].ref);
+    expect(pickedRef([again[0]], pick)).toBe(first[1].ref);
+    // The dogs in another order: the name finds the dog.
+    expect(pickedRef([again[1], again[0]], pick)).toBe(again[1].ref);
   });
 });
 
@@ -332,6 +358,15 @@ describe("training photos and videos", () => {
 });
 
 describe("correcting and taking back", () => {
+  it("What you've sent says how many older things Salesforce left out of the list", async () => {
+    salesforce();
+    const a = await member(e, CONTACT_A, "ann@example.org");
+    const read = async () => (await a.go("/api/member/handler/uploads")).json<{ missing: number }>();
+    expect((await read()).missing).toBe(0);
+    salesforce((u) => (u.pathname.endsWith("/wcfmemberhandler/v1/uploads") ? Response.json({ contactId: CONTACT_A, dogs: [], uploads: [], totals: [], missing: 12 }) : undefined));
+    expect((await read()).missing).toBe(12);
+  });
+
   it("a receipt can be corrected; a photo can't", async () => {
     salesforce();
     const a = await member(e, CONTACT_A, "ann@example.org");
@@ -341,6 +376,26 @@ describe("correcting and taking back", () => {
     expect(fixed.status).toBe(200);
     expect(fake.uploads[0]).toMatchObject({ category: "Medicine", amount: 70.25, vendor: "Clinic" });
     expect((await a.post(`/api/member/handler/uploads/${uploads[0].ref}/amend`, { kind: "receipt", category: "Medicine", date: today(), amount: -1 })).status).toBe(400);
+  });
+
+  it("each row of What you've sent keeps its name when the list is read again, so an open Fix details form stays open", async () => {
+    salesforce();
+    const a = await member(e, CONTACT_A, "ann@example.org"), dog = await dogRef(a);
+    // The same receipt sent twice in the same second: nothing on the page sets the two rows apart.
+    await sendForm(e, a, receiptFields(dog), JPEG);
+    await sendForm(e, a, receiptFields(dog), JPEG);
+    const read = async () => (await (await a.go("/api/member/handler/uploads")).json<{ uploads: HandlerUpload[] }>()).uploads;
+    const one = await read(), two = await read();
+    expect(one).toHaveLength(2);
+    // A ref is sealed again on every read, so it can't be what names a row: React starts a row over when its name changes.
+    expect(two.map((u) => u.ref)).not.toEqual(one.map((u) => u.ref));
+    expect(new Set(uploadKeys(one)).size).toBe(2);
+    expect(uploadKeys(two)).toEqual(uploadKeys(one));
+    // Something else sent leaves the other rows' names alone.
+    await sendForm(e, a, receiptFields(dog, { amount: "3.00" }), JPEG, "other.jpg");
+    const three = await read();
+    expect(new Set(uploadKeys(three)).size).toBe(3);
+    for (const k of uploadKeys(one)) expect(uploadKeys(three)).toContain(k);
   });
 
   it("taking back a video deletes it from storage too, but not once staff have seen it", async () => {
@@ -399,5 +454,16 @@ describe("file helpers", () => {
     expect(parseRange("bytes=100-", 100)).toBe("bad");
     expect(parseRange("bytes=1-2,4-5", 100)).toBe("bad");
     expect(parseRange(undefined, 100)).toBeNull();
+  });
+  it("the staff list passes on how many uploads Salesforce left out of it", () => {
+    const answer = (more: Record<string, unknown>) => cleanStaffUploads({ items: [], totals: [], year: 2026, ...more }, SF);
+    expect(answer({ missing: 37 }).missing).toBe(37);
+    expect([answer({}).missing, answer({ missing: "9" }).missing, answer({ missing: -4 }).missing]).toEqual([0, 0, 0]);
+  });
+  // A HEIC photo is kept as it came when the handler's browser couldn't redraw it, and most browsers can't draw one.
+  it("staff are handed a photo as a file exactly when the Worker sends it as one, never a picture that can't be drawn", () => {
+    const drawn = (type: string) => fileHeaders(type, "training-photo").get("Content-Disposition")!.startsWith("inline");
+    expect([...PHOTO_TYPES, ...VIDEO_TYPES].map((t) => [t, mediaLook(t) !== "file"])).toEqual([...PHOTO_TYPES, ...VIDEO_TYPES].map((t) => [t, drawn(t)]));
+    expect([mediaLook("image/jpeg"), mediaLook("video/quicktime")]).toEqual(["picture", "video"]);
   });
 });

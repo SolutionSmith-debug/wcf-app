@@ -92,6 +92,21 @@ const cents = (n: number) => Math.round(n * 100);
 const sum = (l: { amount: number }[]) => l.reduce((a, x) => a + cents(x.amount), 0) / 100;
 export const costTotal = (p: Pick<EventPlan, "costs">): number => sum(p.costs);
 
+/**
+ * The cost a form just added, for its receipt: the one that wasn't on the page before. Someone else may have added a
+ * cost to the same event since this page was read, so among several new ones it is the one that says what was typed,
+ * the latest when two say the same. Null when none does: a receipt never goes on someone else's cost.
+ * typed is what the Add a cost form sent: its item, amount and on (the day) are what tell one cost from another.
+ */
+export function addedCost<T extends PlanCost>(before: readonly { id: string }[], now: readonly T[], typed: Record<string, unknown>): T | null {
+  const had = new Set(before.map((c) => c.id)), fresh = now.filter((c) => !had.has(c.id));
+  if (fresh.length <= 1) return fresh[0] ?? null;
+  const amount = typeof typed.amount === "number" && Number.isFinite(typed.amount) ? cents(typed.amount) : null;
+  const same = fresh.filter((c) => cents(c.amount) === amount && c.on === typed.on);
+  const item = typeof typed.item === "string" ? typed.item.trim() : "", named = same.filter((c) => c.what === item);
+  return (named.length ? named : same).at(-1) ?? null;
+}
+
 export const eventOver = (p: Pick<EventPlan, "event" | "today">): boolean => (p.event.end ?? p.event.start) < p.today;
 export interface Bottom { cost: number; payments: number; typed: number; unsorted: number; came: number; left: number; costEach: number | null; paidEach: number | null; people: number; byCame: boolean }
 /**
@@ -126,6 +141,10 @@ export function largeSplit(d: LargeEvent): { eventId: string | null; name: strin
   });
 }
 
-/** People at one table, in seat order, those without a seat number last. */
+/**
+ * People at one table, in seat order, those without a seat number last. Someone who canceled still shows at a table
+ * they hold: Salesforce keeps their seat (nobody else can be given it) until staff move them off. With no table
+ * they hold nothing and aren't listed.
+ */
 export const atTable = (p: Pick<EventPlan, "guests">, tableId: string | null): PlanGuest[] =>
-  p.guests.filter((g) => g.tableId === tableId && g.state !== "canceled").sort((a, b) => (a.seat ?? 999) - (b.seat ?? 999) || a.name.localeCompare(b.name));
+  p.guests.filter((g) => g.tableId === tableId && (g.state !== "canceled" || tableId !== null)).sort((a, b) => (a.seat ?? 999) - (b.seat ?? 999) || a.name.localeCompare(b.name));

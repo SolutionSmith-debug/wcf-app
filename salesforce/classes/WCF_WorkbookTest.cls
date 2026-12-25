@@ -153,6 +153,31 @@ private class WCF_WorkbookTest {
         System.assertEquals(1, [SELECT COUNT() FROM WCF_Workbook_Entry__c]);
     }
 
+    @IsTest static void anAnswerCanBeChangedWhileItsPromptShowsAndAfterItIsHidden() {
+        Id ann = who('Class');
+        Map<String, Object> first = entry(ann, 'class', 3, 'Answer', 'one', true);
+        first.put('prompt', prompt('A worksheet'));
+        Object answered = saved(first);
+        // The page names the prompt with a changed answer while WCF still shows the prompt.
+        Map<String, Object> again = entry(ann, 'class', 3, 'Answer', 'two', true);
+        again.put('prompt', prompt('A worksheet'));
+        again.put('entry', answered);
+        System.assertEquals('two', ((Map<String, Object>) save(again, 200).get('entry')).get('text'));
+        // Once the prompt is hidden the page has none to name, and the answer can still be changed.
+        update new WCF_Workbook_Prompt__c(Id = prompt('A worksheet'), Shown__c = false);
+        again.put('prompt', null);
+        again.put('text', 'three');
+        Map<String, Object> now = (Map<String, Object>) save(again, 200).get('entry');
+        System.assertEquals('three', now.get('text'));
+        System.assertEquals(String.valueOf(prompt('A worksheet')), String.valueOf(now.get('prompt')), 'it stays with the prompt it was written for');
+        System.assertEquals(1, [SELECT COUNT() FROM WCF_Workbook_Entry__c]);
+        // A new answer still has to name its prompt, and a note never names one.
+        save(entry(ann, 'class', 3, 'Answer', 'x', true), 400);
+        Map<String, Object> note = entry(ann, 'class', 3, 'Note', 'x', true);
+        note.put('prompt', prompt('Read by WCF'));
+        save(note, 400);
+    }
+
     @IsTest static void onePromptOneAnswerUnlessItRepeats() {
         Id ann = who('Class');
         Map<String, Object> once = entry(ann, 'class', 3, 'Answer', 'one', true), often = entry(ann, 'class', 3, 'Answer', 'one', true), draft = entry(ann, 'class', 3, 'Answer', 'one', true);

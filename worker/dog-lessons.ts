@@ -68,6 +68,11 @@ export async function lessonList(env: Env, url: string): Promise<DogLessons> {
   return { ready: lessons !== null, lessons: lessons ?? [] };
 }
 
+/** The staff list also says whether handlers can see the drafts on this copy of the app, so its page says only what is true here. */
+export async function staffLessons(env: Env, url: string): Promise<DogLessons> {
+  return { ...(await lessonList(env, url)), handlersToo: handlersMayLook(env, url) };
+}
+
 /**
  * May handlers see the drafts here? Only where every member is made up: sample data, or a member side that reads a
  * Salesforce sandbox. On WCF's real Salesforce this is false whatever the settings say. Opening the lessons to real
@@ -97,7 +102,7 @@ async function handlerHere(c: MC): Promise<"yes" | "no" | "out" | "down"> {
 
 export const dogLessons = new Hono<{ Bindings: Env; Variables: Vars }>();
 dogLessons.use("*", requireSession);
-dogLessons.get("/", async (c) => c.json(await lessonList(c.env, c.req.url)));
+dogLessons.get("/", async (c) => c.json(await staffLessons(c.env, c.req.url)));
 
 /** Is this the 3D app's address, however it is spelled? The file server reads "%64og3d" as "dog3d", so this does too. */
 export function isDogPath(url: string): boolean {

@@ -534,6 +534,9 @@ global with sharing class WCF_AppDevelopment {
             String st = null, zip = null, country = null;
             if (a != null && String.isNotBlank(a.BillingState)) { st = a.BillingState; zip = a.BillingPostalCode; country = a.BillingCountry; }
             else if (c != null && String.isNotBlank(c.MailingState)) { st = c.MailingState; zip = c.MailingPostalCode; country = c.MailingCountry; }
+            // An address abroad often has no state at all: its country still says the donor lives outside the U.S.
+            else if (a != null && String.isNotBlank(a.BillingCountry)) country = a.BillingCountry;
+            else if (c != null && String.isNotBlank(c.MailingCountry)) country = c.MailingCountry;
             if (!isUs(country)) { abroad.add(k); return; }
             String code = stateCode(st);
             if (code == null) { unknown.add(k); return; }
@@ -711,8 +714,10 @@ global with sharing class WCF_AppDevelopment {
                 : period == '12m' ? today.addDays(-364)
                 : Date.newInstance(2000, 1, 1);
             Date toDate = period == 'last-year' ? Date.newInstance(today.year() - 1, 12, 31) : today;
-            DateTime fromDt = DateTime.newInstanceGmt(fromDate, Time.newInstance(4, 0, 0, 0));
-            DateTime toDt = DateTime.newInstanceGmt(toDate.addDays(1), Time.newInstance(4, 0, 0, 0));
+            // A day starts at midnight Eastern: 4 AM GMT in summer, 5 AM in winter. A fixed 4 AM put the last hour of
+            // December 31 in the new year, and left the last hour of today out.
+            DateTime fromDt = WCF_AppReports.midnightEt(fromDate);
+            DateTime toDt = WCF_AppReports.midnightEt(toDate.addDays(1));
             Set<Id> served = new Set<Id>();
             Map<String, Object> out = new Map<String, Object>{
                 'asOf' => WCF_AppApi.nowIso(), 'period' => period, 'from' => period == 'all' ? null : ymd(fromDate), 'to' => ymd(toDate)

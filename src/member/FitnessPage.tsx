@@ -48,8 +48,11 @@ export function FitnessPage({ tab, athlete, lift, mine, community, onEnd }: { ta
   useEffect(() => { if (r.data) setData(r.data); }, [r.data]);
   const change: Change = useCallback((f) => setData((d) => d && f(d)), []);
   // A WCF workout they chose "I did this" on, or a program they did a day of: the form on the first tab starts from it.
-  const [doing, setDoing] = useState<LiftDone | null>(null);
-  const did = (i: LiftDone) => { setDoing(i); navigate("/member/fitness"); };
+  // picked counts each choice and each "Log something else": that is when the form starts over. Once the workout is logged it
+  // is let go without starting over, so the next thing they log from the same form doesn't go under its name.
+  const [doing, setDoing] = useState<LiftDone | null>(null), [picked, setPicked] = useState(0);
+  const pick = (i: LiftDone | null) => { setDoing(i); setPicked((n) => n + 1); };
+  const did = (i: LiftDone) => { pick(i); navigate("/member/fitness"); };
   // One of WCF's they just added to their own: My workouts says so, until they go somewhere else.
   const [added, setAdded] = useState<Added | null>(null);
   useEffect(() => { if (tab !== "mine") setAdded(null); }, [tab]);
@@ -73,7 +76,7 @@ export function FitnessPage({ tab, athlete, lift, mine, community, onEnd }: { ta
       {r.problem && (r.problem === "off" ? <p className="notice-plain">This page isn&rsquo;t open yet.</p> : (
         <p className="error" role="alert">We can&rsquo;t show this right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>
       ))}
-      {data && tab === "" && <MyLog data={data} change={change} doing={doing} onDone={() => setDoing(null)} onEnd={onEnd} />}
+      {data && tab === "" && <MyLog data={data} change={change} doing={doing} picked={picked} onDone={() => pick(null)} onLogged={() => setDoing(null)} onEnd={onEnd} />}
       {data && tab === "workouts" && <Workouts list={of("Workout")} onDid={did} onAdded={(a, ref) => { planned(ref, a.days); setAdded(a); }} />}
       {data && tab === "challenges" && <Challenges list={of("Challenge")} log={data.log} change={change} />}
       {data && tab === "recipes" && <Recipes list={of("Recipe")} />}
@@ -83,14 +86,14 @@ export function FitnessPage({ tab, athlete, lift, mine, community, onEnd }: { ta
 
 // ── my log ───────────────────────────────────────────────────────────────────
 
-function MyLog({ data, change, doing, onDone, onEnd }: { data: MemberFitness; change: Change; doing: LiftDone | null; onDone: () => void; onEnd: (why: string) => void }) {
+function MyLog({ data, change, doing, picked, onDone, onLogged, onEnd }: { data: MemberFitness; change: Change; doing: LiftDone | null; picked: number; onDone: () => void; onLogged: () => void; onEnd: (why: string) => void }) {
   const today = todayEt();
   const now = data.items.filter((i) => i.kind === "Challenge" && i.joined && challengeState(i, today) === "now");
   return (
     <>
       <p className="lede-sub">Log what you do and see your weeks add up. Your log is yours: only you see it, unless you choose to share it. <a className="link-btn" href="#share">Sharing your log</a></p>
-      <LogForm key={doing ? `${doing.ref}${doing.title}` : ""} activities={data.activities} doing={doing} onDone={onDone}
-        onAdded={(w) => change((d) => ({ ...d, log: [w, ...d.log].sort((x, y) => y.date.localeCompare(x.date)) }))} />
+      <LogForm key={picked} activities={data.activities} doing={doing} onDone={onDone}
+        onAdded={(w) => { onLogged(); change((d) => ({ ...d, log: [w, ...d.log].sort((x, y) => y.date.localeCompare(x.date)) })); }} />
       {now.length > 0 && (
         <section className="panel" aria-labelledby="now-h">
           <div className="panel-head"><h2 id="now-h">Your challenges</h2><a className="go see-all" href="/member/fitness/challenges" onClick={onLink}>See all challenges</a></div>

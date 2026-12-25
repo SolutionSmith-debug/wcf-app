@@ -147,7 +147,9 @@ export function SlideShowPage({ week }: { week: number }) {
   return (
     <main className="slideshow" id="main" onDoubleClick={() => void full()}>
       <h1 className="sr-only">Slides</h1>
-      {show ? <SlideView slide={show.slide} n={show.n} src={() => show.picture ?? ""} label={`Slide ${show.n} of ${show.of}`} />
+      {/* A picture that didn't come with the slide (it failed to load when the presenter's page opened) is asked for from here,
+          as the presenter's own window does. Otherwise the presenter would see it and the people on Zoom would not. */}
+      {show ? <SlideView slide={show.slide} n={show.n} src={(id) => show.picture ?? pictureSrc(id)} label={`Slide ${show.n} of ${show.of}`} />
         : <p className="slideshow-wait">Waiting for the presenter&rsquo;s window. Open it from Run a class, with Present.</p>}
     </main>
   );

@@ -33,7 +33,14 @@ const CP1252: Record<string, number> = {
   "œ": 0x9c, "ž": 0x9e, "Ÿ": 0x9f,
 };
 
-/** One character as a WinAnsi byte. Letters the standard fonts can't show fall back to their plain letter (Ł is the exception: "L"). */
+// Letters and marks in names that have no accent to take off: a barred D or L, a dotless i, the Hawaiian okina, and the
+// hyphens that aren't the keyboard's. Without these a name printed with a question mark in it.
+const PLAIN: Record<string, string> = {
+  "\u0110": "D", "\u0111": "d", "\u0141": "L", "\u0142": "l", "\u0131": "i", "\u0126": "H", "\u0127": "h",
+  "\u02BB": "\u2018", "\u02BC": "\u2019", "\u2010": "-", "\u2011": "-",
+};
+
+/** One character as a WinAnsi byte. Letters the standard fonts can't show fall back to their plain letter. */
 function ansi(ch: string): number {
   const c = ch.codePointAt(0) ?? 63;
   if ((c >= 32 && c <= 126) || (c >= 160 && c <= 255)) return c;
@@ -41,7 +48,7 @@ function ansi(ch: string): number {
   if (/\s/.test(ch)) return 32;
   const base = ch.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   if (base && base !== ch) return ansi(base[0]);
-  if (ch === "Ł" || ch === "ł") return ch === "Ł" ? 76 : 108;
+  if (PLAIN[ch] !== undefined) return ansi(PLAIN[ch]);
   return 63; // "?"
 }
 export const toAnsi = (s: string): number[] => [...s].map(ansi);
@@ -80,8 +87,11 @@ function wrap(runs: { text: string; font: Font }[], size: number, max: number): 
   const lineWidth = (l: { text: string; font: Font }[]) => l.reduce((s, x) => s + textWidth(x.text, x.font, size), 0);
   for (const [i, w] of words.entries()) {
     const piece = w.text + (w.space && i < words.length - 1 ? " " : "");
-    const add = textWidth(w.text, w.font, size);
-    if (line.length && width + add > max) {
+    // A word takes along whatever follows it with no space between (the full stop after the class name), and a line never breaks
+    // before such a piece: a class name that ended right at the end of a line left the next line starting with ". You showed up".
+    let add = textWidth(w.text, w.font, size);
+    for (let k = i; !words[k].space && k + 1 < words.length; k++) add += textWidth(words[k + 1].text, words[k + 1].font, size);
+    if (line.length && words[i - 1].space && width + add > max) {
       // drop the trailing space of the full line
       const last = line[line.length - 1];
       last.text = last.text.replace(/ $/, "");

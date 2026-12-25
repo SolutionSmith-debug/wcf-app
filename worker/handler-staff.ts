@@ -72,6 +72,7 @@ export function cleanStaffUploads(x: unknown, instanceUrl: string): StaffUploads
   const year = typeof o.year === "number" && o.year > 2000 && o.year < 2100 ? o.year : new Date().getUTCFullYear();
   return {
     items: list(o.items).slice(0, 300).flatMap((i) => cleanItem(i, instanceUrl) ?? []),
+    missing: typeof o.missing === "number" && Number.isInteger(o.missing) && o.missing > 0 ? Math.min(o.missing, 100_000) : 0,
     totals: list(o.totals).slice(0, 200).flatMap((t) => {
       const total = typeof t.total === "number" && Number.isFinite(t.total) && t.total >= 0 ? Math.round(t.total * 100) / 100 : null;
       const dogName = str(t.dogName, 80);
@@ -190,6 +191,7 @@ function mockStaffUploads(): StaffUploads {
         seen: true, autofilled: true, changed: true, fileUrl: null,
       },
     ],
+    missing: 0,
     totals: [{ dogName: "Ranger", handlerName: "Sample Member", total: 64.99, count: 1 }],
   };
 }

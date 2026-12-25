@@ -9,6 +9,9 @@
  *
  * Marking only fills the try's Written Points; WCF_QuizAttemptTrigger works out the total and the result, the same
  * as when a trainer marks it in Salesforce itself. Contract mirrored in the app's worker/training-staff.ts.
+ *
+ * A trainer who is a WCF dog handler too never gets their own tries or modules here (WCF_AppSafety.isOwn): someone else
+ * marks their answers and opens a module early for them. Everything waiting leaves them out the same way (WCF_AppTodo.quizzes).
  */
 @RestResource(urlMapping='/wcftrain/v1/*')
 global with sharing class WCF_AppTraining {
@@ -71,7 +74,7 @@ global with sharing class WCF_AppTraining {
         List<Object> toMark = new List<Object>();
         String toMarkStatus = WCF_Training.TO_MARK, course = WCF_Training.COURSE;
         for (WCF_Quiz_Attempt__c t : Database.query(TRY_FIELDS + 'WHERE Status__c = :toMarkStatus AND (Module__r.Course__c = :course OR Module__r.Course__c = null) '
-                + 'ORDER BY Submitted_At__c ASC LIMIT 200', AccessLevel.USER_MODE)) toMark.add(tryRow(t));
+                + 'ORDER BY Submitted_At__c ASC LIMIT 200', AccessLevel.USER_MODE)) if (!WCF_AppSafety.isOwn(t.Contact__c)) toMark.add(tryRow(t));
 
         // Every handler (anyone matched with a dog) and where they stand in each module.
         Map<Id, Placement__c> byPerson = new Map<Id, Placement__c>();
@@ -90,6 +93,7 @@ global with sharing class WCF_AppTraining {
 
         List<Object> handlers = new List<Object>();
         for (Id cid : people) {
+            if (WCF_AppSafety.isOwn(cid)) continue;   // their own modules are someone else's to open
             Placement__c pl = byPerson.get(cid);
             WCF_Training.Person p = new WCF_Training.Person(cid, ms, ps, ts);
             List<Object> mods = new List<Object>();
@@ -126,7 +130,7 @@ global with sharing class WCF_AppTraining {
 
     static Map<String, Object> tryDetail(Id tid) {
         List<WCF_Quiz_Attempt__c> rows = Database.query(TRY_FIELDS + 'WHERE Id = :tid LIMIT 1', AccessLevel.USER_MODE);
-        if (rows.isEmpty()) return null;
+        if (rows.isEmpty() || WCF_AppSafety.isOwn(rows[0].Contact__c)) return null;   // never their own try, with its marking guide
         WCF_Quiz_Attempt__c t = rows[0];
         Map<Integer, WCF_Quiz_Question__c> qs = new Map<Integer, WCF_Quiz_Question__c>();
         Id mid = t.Module__c;
@@ -161,7 +165,7 @@ global with sharing class WCF_AppTraining {
         if (tid == null || !(body.get('points') instanceof List<Object>)) { send(400, err('bad_request')); return; }
         List<Object> pts = (List<Object>) body.get('points');
         List<WCF_Quiz_Attempt__c> rows = Database.query(TRY_FIELDS + 'WHERE Id = :tid LIMIT 1', AccessLevel.USER_MODE);
-        if (rows.isEmpty()) { send(404, err('not_found')); return; }
+        if (rows.isEmpty() || WCF_AppSafety.isOwn(rows[0].Contact__c)) { send(404, err('not_found')); return; }   // nobody gives their own answers points
         WCF_Quiz_Attempt__c t = rows[0];
         Integer slots = (t.Written_1_Question__c == null ? 0 : 1) + (t.Written_2_Question__c == null ? 0 : 1);
         if (slots == 0 || pts.size() != slots) { send(400, err('bad_request')); return; }
@@ -184,7 +188,7 @@ global with sharing class WCF_AppTraining {
         Integer n = body.get('n') instanceof Integer ? (Integer) body.get('n') : null;
         if (cid == null || n == null || n < 1 || n > 19) { send(400, err('bad_request')); return; }
         List<Placement__c> pls = [SELECT Id FROM Placement__c WHERE Recipient__c = :cid AND Placement_Status__c IN :WCF_Training.MATCHED WITH USER_MODE LIMIT 1];
-        if (pls.isEmpty()) { send(404, err('not_found')); return; }
+        if (pls.isEmpty() || WCF_AppSafety.isOwn(cid)) { send(404, err('not_found')); return; }   // nor opens a module early for themselves
         List<WCF_Training_Module__c> ms = [SELECT Id, Number__c FROM WCF_Training_Module__c WHERE Number__c = :n AND Active__c = true
             AND (Course__c = :WCF_Training.COURSE OR Course__c = null) WITH USER_MODE LIMIT 1];
         if (ms.isEmpty()) { send(404, err('not_found')); return; }

@@ -4,6 +4,7 @@ import { onLink } from "../lib/router";
 import { LEGAL, UPDATED, type LegalDoc } from "../legal/content";
 import { LegalFooter } from "../components/LegalFooter";
 import { BackButton } from "../components/BackButton";
+import { JumpTo } from "../components/Section";
 import { CrisisLine } from "../components/CrisisLine";
 import { ReadingHelp, ReadingHelpButton, useTextSize } from "../member/ReadingHelp";
 
@@ -31,7 +32,7 @@ export function PublicPage({ title, member = false, reading, signedIn, children 
   }, [title]);
   return (
     <div className="legal" data-text={reading ? textSize : undefined}>
-      <a className="skip" href="#main">Skip to content</a>
+      <JumpTo className="skip" id="main">Skip to content</JumpTo>
       <header className="top">
         <a href={member ? "/member" : "/"} onClick={onLink} className="brand">
           <img src="/brand-white.png" alt="Warriors Choice Foundation home" width="292" height="38" />

@@ -134,6 +134,56 @@ private class WCF_AppAlertsTest {
     }
 
     @IsTest
+    static void aFullListOfDoneMarksDropsTheOldestInsteadOfRefusing() {
+        User u = WCF_AppTestRoles.runnerAsResponder();
+        System.runAs(u) {
+            // More marks in a month than the field has room for: 200 from three weeks ago, then 800 from today.
+            Date today = WCF_AppApi.todayEt();
+            String oldest, newest;
+            for (Integer batch = 0; batch < 5; batch++) {
+                String day = String.valueOf(batch == 0 ? today.addDays(-20) : today);
+                List<String> keys = new List<String>();
+                for (Integer i = 0; i < 200; i++) keys.add('event_signup:' + String.valueOf(batch * 200 + i).leftPad(18, '0') + ':' + day);
+                if (batch == 0) oldest = keys[0];
+                newest = keys[199];
+                System.assertEquals(200, rest('POST', 'done', new Map<String, Object>{ 'keys' => keys }).get('_status'),
+                    'marking done still saves when the list is full');
+            }
+            String kept = [SELECT Done_Keys__c FROM WCF_Alert_Inbox__c WHERE OwnerId = :u.Id].Done_Keys__c;
+            System.assert(kept.length() <= WCF_Alert_Inbox__c.Done_Keys__c.getDescribe().getLength(), 'what is kept fits the field');
+            System.assert(kept.contains(newest), 'the newest marks are kept');
+            System.assert(!kept.contains(oldest), 'the oldest give way');
+        }
+    }
+
+    @IsTest
+    static void olderAlertsOfABusyKindShowOnceTheNewestAreDone() {
+        // 60 more volunteer applications in the last hour, with the one in the test data: more of one kind than a look holds.
+        Contact vol = [SELECT Id FROM Contact WHERE LastName = 'AlertsVolunteer'];
+        DateTime now = System.now();
+        List<WCF_Outreach__c> busy = new List<WCF_Outreach__c>();
+        for (Integer i = 0; i < 60; i++) busy.add(out(vol.Id, WCF_Inquiry.REASON_VOLUNTEER, now.addMinutes(-i)));
+        insert busy;
+        User u = WCF_AppTestRoles.runnerAsResponder();
+        System.runAs(u) {
+            List<String> newest = keysOf(WCF_AppAlerts.feed(), 'volunteer');
+            System.assertEquals(WCF_AppAlerts.PER_KIND, newest.size(), 'a look holds the newest of a kind');
+            System.assertEquals(200, rest('POST', 'done', new Map<String, Object>{ 'keys' => newest }).get('_status'));
+            List<String> older = keysOf(WCF_AppAlerts.feed(), 'volunteer');
+            System.assertEquals(61 - WCF_AppAlerts.PER_KIND, older.size(), 'the older ones show once the newest are marked done');
+            for (String k : older) System.assert(!newest.contains(k), 'a done alert stays hidden');
+        }
+    }
+    static List<String> keysOf(Map<String, Object> feed, String kind) {
+        List<String> out = new List<String>();
+        for (Object o : (List<Object>) feed.get('items')) {
+            Map<String, Object> m = (Map<String, Object>) o;
+            if (m.get('kind') == kind) out.add((String) m.get('key'));
+        }
+        return out;
+    }
+
+    @IsTest
     static void ownParticipantRecordNeverAlerts() {
         User u = WCF_AppTestRoles.staff('self', new List<String>{ APP });
         Contact me = [SELECT Id FROM Contact WHERE LastName = 'AlertsNew'];

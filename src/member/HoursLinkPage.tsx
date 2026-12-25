@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError } from "../lib/api";
 import { CONTACT_EMAIL } from "../legal/links";
+import { linkToken } from "../lib/volunteer-hours";
 import { HoursBook } from "./Hours";
 import { linkHours, type HoursSource } from "./hours-api";
 import { MemberFrame } from "./parts";
 
-const tokenNow = () => decodeURIComponent(location.hash.slice(1));
+const tokenNow = () => linkToken(location.hash);
 
 /** A volunteer's own link: their hours and certificate without an account. Nothing else about them is here. */
 export function HoursLinkPage() {

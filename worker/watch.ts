@@ -43,7 +43,8 @@ export const LABELS: Record<string, string> = {
 };
 
 interface SfFeed { key: SfKey; state: FeedState; last: string | null; date: string | null; count: number | null; names: string[] }
-interface Saved { checkedAt: number; feeds: WatchFeed[]; jobsSeen: Record<string, number> }
+/** told: the feeds someone has been told are quiet or wrong. A look saved before this was kept has none: then it is the ones that were. */
+interface Saved { checkedAt: number; feeds: WatchFeed[]; jobsSeen: Record<string, number>; told?: string[] }
 
 const bad = (s: FeedState | undefined) => s === "quiet" || s === "problem";
 const many = (n: number, one: string, more = one + "s") => `${n} ${n === 1 ? one : more}`;
@@ -152,7 +153,7 @@ async function loadSaved(env: Env): Promise<Saved | null> {
   if (!r) return null;
   try {
     const s = JSON.parse(r.value) as Saved;
-    return Array.isArray(s.feeds) ? { checkedAt: s.checkedAt ?? r.at, feeds: s.feeds, jobsSeen: s.jobsSeen ?? {} } : null;
+    return Array.isArray(s.feeds) ? { checkedAt: s.checkedAt ?? r.at, feeds: s.feeds, jobsSeen: s.jobsSeen ?? {}, told: Array.isArray(s.told) ? s.told : undefined } : null;
   } catch {
     return null;
   }
@@ -208,15 +209,27 @@ export async function runWatch(env: Env): Promise<void> {
   }
   feeds.push(...(await ownFeeds(env, t)));
 
-  // Tell someone about each change: newly quiet or wrong, and back to normal.
-  const newlyBad = feeds.filter((f) => bad(f.state) && !bad(prevBy.get(f.key)?.state));
-  const recovered = feeds.filter((f) => (f.state === "ok" || f.state === "idle") && bad(prevBy.get(f.key)?.state));
-  await setState(env, STATE, JSON.stringify({ checkedAt: t, feeds, jobsSeen } satisfies Saved), t);
-  if (newlyBad.length || recovered.length) await tell(env, newlyBad, recovered, watchSpace);
+  // Tell someone about each change: newly quiet or wrong, and back to normal. A change counts from what staff last heard, not from
+  // the last look: when the email couldn't be sent, the look was still saved, and the next hour found nothing new to say, ever.
+  const told = new Set(prev?.told ?? (prev?.feeds ?? []).filter((f) => bad(f.state)).map((f) => f.key));
+  const newlyBad = feeds.filter((f) => bad(f.state) && !told.has(f.key));
+  // "Back to normal" only for what someone was told had gone wrong.
+  const recovered = feeds.filter((f) => (f.state === "ok" || f.state === "idle") && told.has(f.key));
+  const save = () => setState(env, STATE, JSON.stringify({ checkedAt: t, feeds, jobsSeen, told: [...told] } satisfies Saved), t);
+  // The look is saved first, for the Systems page. Who was told is saved only once the message has gone out.
+  await save();
+  if (!newlyBad.length && !recovered.length) return;
+  if (!(await tell(env, newlyBad, recovered, watchSpace))) return;
+  for (const f of newlyBad) told.add(f.key);
+  for (const f of recovered) told.delete(f.key);
+  await save();
 }
 
-/** One email to the admin mailbox, and one message in the systems space when it is set up. Labels and details only. */
-async function tell(env: Env, newlyBad: WatchFeed[], recovered: WatchFeed[], space: ChatSpace | null): Promise<void> {
+/**
+ * One email to the admin mailbox, and one message in the systems space when it is set up. Labels and details only.
+ * Answers whether it got anywhere. False only when something was tried and nothing went out, so the next hour tries again.
+ */
+async function tell(env: Env, newlyBad: WatchFeed[], recovered: WatchFeed[], space: ChatSpace | null): Promise<boolean> {
   const origin = env.APP_ORIGIN ?? "";
   const subject = newlyBad.length
     ? `WCF app: ${newlyBad.length === 1 ? `${newlyBad[0].label} needs a look` : `${newlyBad.length} things need a look`}`
@@ -230,13 +243,16 @@ async function tell(env: Env, newlyBad: WatchFeed[], recovered: WatchFeed[], spa
   let mailed = "no address";
   if (to) mailed = await deliver(env, "watch", to, { subject, from: "admin", lead, after: [...lines, ...(origin ? [`Details: ${origin}/systems`] : [])] });
   let posted = false;
-  if (space && webhookFor(env, space)) {
+  const chat = !!space && !!webhookFor(env, space);
+  if (space && chat) {
     posted = await postChat(env, space, [`*${subject.replace(/^WCF app: /, "")}*`, ...lines, ...(origin ? [`<${origin}/systems|Open Systems & Governance>`] : [])].join("\n"));
   }
   await audit(env, {
     actorName: "Watchdog", action: "watch.alert", outcome: mailed === "failed" ? "error" : "ok",
     detail: `${[...newlyBad.map((f) => `${f.label}: ${f.state}`), ...recovered.map((f) => `${f.label}: back`)].join("; ")} (email ${mailed}${space ? `, chat ${posted ? "posted" : "not posted"}` : ""})`,
   });
+  // A held email counts: admins read those on Systems. With no address and no space there is nowhere to try again.
+  return mailed === "sent" || mailed === "outbox" || posted || (!to && !chat);
 }
 
 /** For Systems & Governance (admins): the last look, and whether Chat notices are set up. */

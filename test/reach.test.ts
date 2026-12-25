@@ -267,6 +267,11 @@ describe("the words", () => {
     expect(privateWords("We'd like to set up a time to talk. Is Tuesday good?")).toEqual([]);
     for (const w of ["your PHQ-9", "high risk", "service dog", "Check-in", "PTSD", "our program", "your scores"]) expect(privateWords(w).length, w).toBeGreaterThan(0);
   });
+  it("knows the same words written with a hyphen, two spaces, a line break or a pasted dash", () => {
+    const hidden = ["you may be at-risk", "at  risk", "your\nrisk", "high\u2011risk", "a check\u2013in", "self\u2010harm", "our service\u2011dog team", "Resil\u00ADiency"];
+    expect(hidden.filter((w) => privateWords(w).length === 0)).toEqual([]);
+    expect(privateWords("Is there a risk in driving at night? Tuesday \u2013 or Wednesday \u2013 works.")).toEqual([]);
+  });
   it("a follow-up with a try on it isn't called not contacted", () => {
     expect(statusWords("Pending Outreach", true)).toBe("not contacted yet");
     expect(statusWords("Pending Outreach", true, true)).toBe("not reached yet");

@@ -7,6 +7,8 @@
  *  - noteStatus: a note belongs to the director who wrote it; the Secretary or responder marks it answered.
  *  - accessCheck / verifyAccess: proves a seat's Salesforce user can open board records only (no staff sections,
  *    no participant or donor data, no admin rights) before the board area is opened to them.
+ *  - revokeAccess / unshare: a seat that loses that access, goes to someone else or is no longer active takes its
+ *    user's shares with it (WCF_Board.seatAfter).
  */
 public without sharing class WCF_BoardShare {
     /** Permission sets a board-only user may hold. */
@@ -111,12 +113,40 @@ public without sharing class WCF_BoardShare {
         return check;
     }
 
-    /** Takes a seat's verified access away (for example when the person leaves). */
+    /** Takes a seat's verified access away (for example when the person leaves). The seat's trigger then takes their shares (unshare). */
     public static void revokeAccess(Id seatId) {
         Boolean was = WCF_Board.accessChecked;
         WCF_Board.accessChecked = true;
         try {
             update new WCF_Board_Seat__c(Id = seatId, Access_Verified_On__c = null, Access_Verified_By__c = null);
         } finally { WCF_Board.accessChecked = was; }
+    }
+
+    /**
+     * Takes away what shareCycles gave these users, once a seat of theirs has lost its verified access or gone to someone
+     * else: the app already keeps them out, and without this Salesforce itself would go on showing them every past review.
+     * A review they may still read stays shared: through another seat of theirs that is active and verified, or as its responder.
+     */
+    public static void unshare(Set<Id> users) {
+        users = users.clone();
+        users.remove(null);
+        if (users.isEmpty()) return;
+        Set<String> still = new Set<String>();
+        for (WCF_Board_Recipient__c r : [SELECT Cycle__c, Seat__r.User__c FROM WCF_Board_Recipient__c
+                WHERE Seat__r.User__c IN :users AND Seat__r.Active__c = true AND Seat__r.Access_Verified_On__c != null]) still.add(r.Seat__r.User__c + ':' + r.Cycle__c);
+        for (WCF_Board_Cycle__c c : [SELECT Id, Responder__c FROM WCF_Board_Cycle__c WHERE Responder__c IN :users]) still.add(c.Responder__c + ':' + c.Id);
+        List<SObject> gone = new List<SObject>();
+        for (WCF_Board_Cycle__Share s : [SELECT Id, ParentId, UserOrGroupId FROM WCF_Board_Cycle__Share WHERE UserOrGroupId IN :users AND RowCause = 'Manual']) {
+            if (!still.contains(s.UserOrGroupId + ':' + s.ParentId)) gone.add(s);
+        }
+        List<WCF_Board_Item__Share> onItems = [SELECT Id, ParentId, UserOrGroupId FROM WCF_Board_Item__Share WHERE UserOrGroupId IN :users AND RowCause = 'Manual'];
+        Set<Id> itemIds = new Set<Id>();
+        for (WCF_Board_Item__Share s : onItems) itemIds.add(s.ParentId);
+        Map<Id, WCF_Board_Item__c> items = new Map<Id, WCF_Board_Item__c>([SELECT Id, Cycle__c FROM WCF_Board_Item__c WHERE Id IN :itemIds]);
+        for (WCF_Board_Item__Share s : onItems) {
+            WCF_Board_Item__c i = items.get(s.ParentId);
+            if (i == null || !still.contains(s.UserOrGroupId + ':' + i.Cycle__c)) gone.add(s);
+        }
+        if (!gone.isEmpty()) Database.delete(gone, false);
     }
 }

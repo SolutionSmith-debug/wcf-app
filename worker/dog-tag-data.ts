@@ -4,8 +4,9 @@
 // Contact, dogs are sealed refs. openTag and tagPhoto are for anyone holding a patch: they send only its code, the answer has
 // to be about that code, and it is shaped field by field so nothing the handler didn't tick can pass.
 
+import { isSfId } from "./guard";
 import { MemberServiceOff, serviceCall } from "./member-data";
-import { Refused, handlerInfo, openDogRef, own, sampleRecord } from "./handler-data";
+import { Refused, handlerInfo, makeRef, openDogRef, own, sampleRecord } from "./handler-data";
 import { dogPhoto, mockHasPhoto } from "./dog-photo";
 import { FILE_TIMEOUT_MS, pictureFrom } from "./photo-data";
 import { SalesforceError } from "./salesforce";
@@ -49,12 +50,29 @@ const ownOf = (x: unknown): OwnAnswers => {
 };
 const insuranceOf = (r: Obj): DogInsurance => ({ insurer: str(r.insurer, INSURER_MAX), policy: str(r.policy, POLICY_MAX), phone: phone(r.insurerPhone), ends: day(r.policyEnds) });
 
-/** Salesforce's list, with the dogs the handler's own pages show (their refs are what the browser sends back). */
+/**
+ * The handler's dogs, as their own pages show them (their refs are what the browser sends back). Salesforce sends them with
+ * every answer here. They used to be asked for a second time, and when that failed after a change was saved, the handler was
+ * told a page didn't go up, or didn't come down, when it did. Only sample data still gets them from the handler's own list.
+ */
+async function theirDogs(env: Env, contactId: string, raw: Obj, mock: boolean): Promise<{ id: string | undefined; ref: string; name: string; photo: boolean }[]> {
+  const out: { id: string | undefined; ref: string; name: string; photo: boolean }[] = [];
+  if (mock) {
+    for (const d of (await handlerInfo(env, contactId, true)).dogs) out.push({ ...d, id: (await openDogRef(env, contactId, d.ref))?.id });
+    return out;
+  }
+  for (const d of list(raw.dogs, 10)) {
+    const name = str(d.name, 80);
+    if (typeof d.id === "string" && isSfId(d.id) && name) out.push({ id: d.id, ref: await makeRef(env, { p: "dog", c: contactId, i: d.id }), name, photo: d.photo === true });
+  }
+  return out;
+}
+
+/** Salesforce's list, with the dogs the handler's own pages show. */
 async function shape(env: Env, contactId: string, raw: Obj, mock: boolean): Promise<MemberTags> {
-  const info = await handlerInfo(env, contactId, mock);
   const dogs: MemberTags["dogs"] = [];
-  for (const d of info.dogs) {
-    const id = (await openDogRef(env, contactId, d.ref))?.id;
+  for (const d of await theirDogs(env, contactId, raw, mock)) {
+    const id = d.id;
     const r = list(raw.pages, 20).find((p) => p.dogId === id);
     const page: TagPage | null = r ? {
       ...textOf(r), own: ownOf(r.own), up: r.up === true, code: typeof r.code === "string" && TAG_CODE.test(r.code) ? r.code : null, madeOn: time(r.madeOn),

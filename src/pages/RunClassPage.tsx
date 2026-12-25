@@ -1,7 +1,7 @@
 import { Filter } from "../components/Filter";
 import "../styles/run-class.css";
 import { useEffect, useState } from "react";
-import { api } from "../lib/api";
+import { ApiError, api } from "../lib/api";
 import type { AttendanceSession } from "../lib/attendance-types";
 import { longDay, shortDate } from "../lib/format";
 import { navigate, onLink } from "../lib/router";
@@ -106,7 +106,9 @@ function Zoom({ d, id, reload }: { d: RunClass; id: string; reload: () => void }
   const go = async () => {
     setBusy(true);
     setErr(null);
-    try { await runApi.zoom(id); setAsked(false); setWaiting(1); reload(); } catch (e) { setErr(runErrorText(e)); } finally { setBusy(false); }
+    // "busy" is an earlier press that hasn't finished, theirs or a colleague's: the same wait, not something that went wrong.
+    try { await runApi.zoom(id).catch((e: unknown) => { if (!(e instanceof ApiError && e.code === "busy")) throw e; }); setAsked(false); setWaiting(1); reload(); }
+    catch (e) { setErr(runErrorText(e)); } finally { setBusy(false); }
   };
   const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
   return (

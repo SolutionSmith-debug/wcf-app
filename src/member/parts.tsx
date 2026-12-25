@@ -10,6 +10,7 @@ import { ReadingHelp, ReadingHelpButton, useTextSize, type TextSize } from "./Re
 import { Icon } from "../components/Icon";
 import { OwnMenu } from "../components/OwnMenu";
 import { BackButton } from "../components/BackButton";
+import { JumpTo } from "../components/Section";
 import { memberParent, memberRecord } from "../lib/back";
 import { memberMark, titleMark } from "../lib/marks";
 import { useMenuHidden } from "../lib/useMenuHidden";
@@ -97,7 +98,7 @@ export function MemberFrame({ title, onSignOut, sample, shared = false, menu, ha
   const at = routeAt(location.pathname + location.search);
   return (
     <div className="member" data-text={textSize} data-wide={wide ? "" : undefined} data-folded={folded ? "" : undefined} data-arranging={wide && arranging ? "" : undefined}>
-      <a className="skip" href="#main">Skip to content</a>
+      <JumpTo className="skip" id="main">Skip to content</JumpTo>
       <header className="top">
         <a href="/member" onClick={onLink} className="brand">
           <img src="/brand-white.png" alt="Warriors Choice Foundation home" width="292" height="38" />

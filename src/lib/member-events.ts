@@ -174,6 +174,16 @@ export function eventKeys(events: readonly { ref: string; start: string | null }
   }
   return out;
 }
+/**
+ * "Your next events" on the Volunteer page: the volunteer events they're signed up for, and the ones they were signed up
+ * for earlier on this visit (seen), so one they cancel there stays in view and can be put back. seen holds each event's
+ * key, which stays the same from one answer to the next. Its ref doesn't: every answer seals a new one.
+ */
+export function nextEvents<E extends { ref: string; start: string | null; kind: string; going: boolean }>(events: readonly E[], seen: ReadonlySet<string>): { mine: E[]; seen: Set<string> } {
+  const keys = eventKeys(events), all = new Set(seen);
+  for (const e of events) if (e.going && e.kind === "volunteer") all.add(keys.get(e.ref)!);
+  return { mine: events.filter((e) => all.has(keys.get(e.ref)!)), seen: all };
+}
 /** What an event's key looks like, for the address bar. */
 export const EVENT_KEY = /^(?:\d{4}-\d{2}-\d{2}|undated)(?:-\d{1,2})?$/;
 

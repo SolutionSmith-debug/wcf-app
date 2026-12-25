@@ -22,7 +22,7 @@ export function eventError(e: unknown): string {
     changed: "The website's events changed since this page loaded. The lists below are up to date: check them and try again.",
     date_passed: "That date has passed. The website's upcoming list only shows events from today on. Change the date, or move it to past events.",
     take_down_first: "Take the event off the website first, then delete it.",
-    too_many: "That list is full (100 events). Delete or archive some first.",
+    too_many: "That list is full (100 events, or 300 past events). Delete or archive some first.",
     bad_title: `Give the event a title (up to ${EVENT_LIMITS.title} characters).`,
     bad_date: "Pick the event's date.",
     bad_time: `Say when it runs, like "1PM - 4PM" (up to ${EVENT_LIMITS.time} characters).`,
@@ -53,9 +53,11 @@ export function WebsiteEventsPage() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   useEffect(() => setD(loaded), [loaded]);
 
-  const done = (next: WebsiteEventsData, text: string) => {
+  // row = the event a row's button was for. A form open on another event, or on a new one, stays open with what was
+  // typed in it: only the form's own save, or a button on that same event, closes it.
+  const done = (next: WebsiteEventsData, text: string, row?: string) => {
     setD(next);
-    setEdit(null);
+    setEdit((open) => (row !== undefined && open && open.event?.id !== row ? open : null));
     const later = next.flushed === false ? " Visitors may see the old list for a few minutes." : "";
     setMsg({ ok: true, text: (next.mode === "test" ? `Test list: ${text}` : text) + later });
   };
@@ -94,7 +96,9 @@ export function WebsiteEventsPage() {
         <button type="button" className="btn-red" onClick={() => { setMsg(null); setEdit({ list: "upcoming", event: null }); }}>Add an event</button>
       )}
       {manage && edit && (
-        <EventForm data={d} list={edit.list} event={edit.event} onCancel={() => setEdit(null)}
+        // A form of its own for each event: pressing Edit on another row while one is open must show that event,
+        // never keep the first event's words and save them over the second.
+        <EventForm key={edit.event?.id ?? "new"} data={d} list={edit.list} event={edit.event} onCancel={() => setEdit(null)}
           onSaved={(next, posted) => done(next, edit.event ? "Saved." : posted ? "Posted to the website." : "Saved. It isn't on the website yet.")}
           onError={failed} />
       )}
@@ -121,7 +125,7 @@ export function WebsiteEventsPage() {
 
 function Rows(props: {
   d: WebsiteEventsData; list: EventList; manage: boolean; onEdit: (e: SiteEvent) => void;
-  onDone: (d: WebsiteEventsData, text: string) => void; onError: (e: unknown) => void;
+  onDone: (d: WebsiteEventsData, text: string, row?: string) => void; onError: (e: unknown) => void;
 }) {
   const { d, list } = props;
   const rows = d.lists[list];
@@ -133,7 +137,7 @@ function Rows(props: {
 
 function Row(props: {
   d: WebsiteEventsData; list: EventList; e: SiteEvent; manage: boolean; onEdit: (e: SiteEvent) => void;
-  onDone: (d: WebsiteEventsData, text: string) => void; onError: (e: unknown) => void;
+  onDone: (d: WebsiteEventsData, text: string, row?: string) => void; onError: (e: unknown) => void;
 }) {
   const { d, list, e } = props;
   const [busy, setBusy] = useState(false);
@@ -143,7 +147,7 @@ function Row(props: {
   const run = async (work: () => Promise<WebsiteEventsData>, text: string) => {
     setBusy(true);
     try {
-      props.onDone(await work(), text);
+      props.onDone(await work(), text, e.id);
     } catch (x) {
       props.onError(x);
     } finally {

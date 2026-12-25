@@ -3,6 +3,7 @@ import { api, packetUrl, type BoardAnswer } from "../lib/api";
 import { refusalText } from "../lib/refusals";
 import { etTime, shortDate } from "../lib/format";
 import { LoadError } from "../components/LoadError";
+import { outcomeStart, recipientBody } from "../lib/board";
 import { useData } from "../lib/useData";
 import {
   ACTION_PATHS, AUTHORITIES, BOARD_DISPOSITIONS, CHECKS, COMMITTEE_DISPOSITIONS, DISCLOSURE_DISPOSITIONS, FORMAL, LANES, NOTE_STATUSES, NOTE_TYPES, SECTIONS,
@@ -215,9 +216,9 @@ function Recipients({ cy, take }: { cy: BoardCycle; take: (a: BoardAnswer) => vo
           <summary>Record how the notice went out, or an access problem</summary>
           <OpForm fields={[
             { name: "id", label: "Who", kind: "select", options: cy.recipients.map((x) => ({ value: x.id, label: x.name })), required: true },
-            { name: "channel", label: "How the notice went out (for the whole review)", kind: "text", max: 120 },
+            { name: "channel", label: "How the notice went out (for the whole review)", kind: "text", max: 120, hint: "Leave empty to keep what is recorded." },
             { name: "accessIssue", label: "Access problem", kind: "text", max: 255, hint: "For example: couldn't open the PDF. Leave empty to clear it." },
-          ]} submit="Save" run={(b) => api.boardOp("recipient", b)} onDone={take} />
+          ]} submit="Save" run={(b) => api.boardOp("recipient", recipientBody(b))} onDone={take} />
         </details>
       )}
     </Section>
@@ -420,7 +421,7 @@ function Outcome({ cy, i, formal, decidable, take }: { cy: BoardCycle; i: BoardI
         <details>
           <summary>Record the outcome</summary>
           <p className="hint">Approved or Not approved needs the verified path, who verified it, the basis, a link to the formal record and the current wording. Once saved, a formal outcome is final.</p>
-          <OpForm key={`o-${i.revision}`} initial={{ revision: i.revision, disposition: i.disposition ?? "" }} fixed={{ itemId: i.id }} fields={[
+          <OpForm key={`o-${i.revision}`} initial={outcomeStart(i)} fixed={{ itemId: i.id }} fields={[
             { name: "disposition", label: "Outcome", kind: "select", options, required: true },
             { name: "actionPath", label: "How it was taken", kind: "select", options: ACTION_PATHS },
             { name: "verifiedBy", label: "Verified by", kind: "text", max: 120 },

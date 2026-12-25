@@ -19,8 +19,11 @@ export function TimePage({ week }: { week: string | null }) {
   const { data: d, err, reload, retry } = useData(() => api.myTime(from, to), `time-${from}`, { keep: true });
   const [editing, setEditing] = useState<TimeEntry | null>(null);
   const formRef = useRef<HTMLElement>(null);
+  /** What "Save change" just saved. The form that said so is replaced by an empty one, so that one opens with it. */
+  const [changed, setChanged] = useState<string | null>(null);
 
   const edit = (e: TimeEntry) => {
+    setChanged(null);
     setEditing(e);
     formRef.current?.scrollIntoView({ block: "start" });
     formRef.current?.querySelector<HTMLElement>("input, select")?.focus();
@@ -43,7 +46,8 @@ export function TimePage({ week }: { week: string | null }) {
           <Timer data={d} onChange={reload} />
           <section className="panel" aria-labelledby="add-time" ref={formRef}>
             <div className="panel-head"><h2 id="add-time">{editing ? "Change this entry" : "Add time"}</h2></div>
-            <EntryForm key={editing?.id ?? "new"} data={d} editing={editing} onDone={() => { setEditing(null); reload(); }} onCancel={() => setEditing(null)} />
+            <EntryForm key={editing?.id ?? "new"} data={d} editing={editing} said={editing ? null : changed}
+              onDone={(text) => { setChanged(editing ? text : null); setEditing(null); reload(); }} onCancel={() => setEditing(null)} />
           </section>
           <Week data={d} from={from} thisWeek={thisWeek} go={go} onEdit={edit} onChange={reload} />
           {d.spendingAdmin && (
@@ -168,7 +172,9 @@ function Timer({ data, onChange }: { data: MyTime; onChange: () => void }) {
 }
 
 /** Add time by hand, or change an entry from the list. */
-function EntryForm({ data, editing, onDone, onCancel }: { data: MyTime; editing: TimeEntry | null; onDone: () => void; onCancel: () => void }) {
+function EntryForm({ data, editing, said, onDone, onCancel }: {
+  data: MyTime; editing: TimeEntry | null; said: string | null; onDone: (text: string) => void; onCancel: () => void;
+}) {
   const id = useId();
   const earliest = data.spendingAdmin ? addDays(data.today, -3 * 365) : addDays(data.today, -data.lockDays);
   const [day, setDay] = useState(editing?.workedOn ?? data.today);
@@ -178,7 +184,8 @@ function EntryForm({ data, editing, onDone, onCancel }: { data: MyTime; editing:
   const [program, setProgram] = useState<Program | "">(editing?.program ?? "");
   const [note, setNote] = useState(editing?.note ?? "");
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // After "Save change" this form takes the place of the one that was saved, and says what that one saved.
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(said ? { ok: true, text: said } : null);
   const msgRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => { if (msg) msgRef.current?.focus(); }, [msg]);
 
@@ -195,9 +202,10 @@ function EntryForm({ data, editing, onDone, onCancel }: { data: MyTime; editing:
     setMsg(null);
     try {
       await api.saveTime({ ...(editing ? { id: editing.id } : {}), workedOn: day, minutes, activity, program, note });
-      setMsg({ ok: true, text: `${editing ? "Changed" : "Added"}: ${duration(minutes)} on ${dueDate(day)}.` });
+      const text = `${editing ? "Changed" : "Added"}: ${duration(minutes)} on ${dueDate(day)}.`;
+      setMsg({ ok: true, text });
       if (!editing) { setH(""); setM(""); setNote(""); }
-      onDone();
+      onDone(text);
     } catch (err) {
       setMsg({ ok: false, text: timeErrorText(err) });
     } finally {

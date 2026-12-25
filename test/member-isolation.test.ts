@@ -2405,7 +2405,7 @@ describe("a dog handler's uploads are theirs alone", () => {
     const pr = await (await call(e, `${APP}/api/handler-uploads/practice?weeks=4`, { cookie })).json<{ rows: Record<string, unknown>[] }>();
     expect(pr.rows).toHaveLength(1);
     expect(pr.rows[0]).toMatchObject({ handlerName: "Ann Example", dogName: "Ranger", quiet: false, lastOn: today(), topSkills: ["Sit"] });
-    expect(JSON.stringify([due, pr])).not.toMatch(/leak|a0X|a0Y/);
+    expect(JSON.stringify([due, pr])).not.toMatch(/leak|a0[XY](WK|SA)/);
     // A dog's photo opens with the ref from their own list, never with an Id or a member's cookie.
     const photo = `${APP}/api/handler-uploads/dog/${String(pr.rows[0].dogRef)}/photo`;
     expect((await call(e, photo, { cookie })).status).toBe(200);
@@ -4199,6 +4199,7 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
   // Worked out again for each test: this file can start before midnight Eastern and finish after it.
   let today = "";
   beforeEach(() => { today = todayEt(); });
+  const daysBack = (n: number) => new Date(Date.parse(`${today}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
   let calls: { route: string; contact: string; body: Record<string, unknown> }[] = [];
   let shares: Record<string, { shares: boolean; since: string | null; version: string | null }> = {};
   let answerFor: string | null = null;
@@ -4212,7 +4213,8 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
       items: [item(WORKOUT, "Workout", { minutes: 20, level: "Easy", activity: "Strength" }), item(CHALLENGE, "Challenge", { goalType: "Days", goal: 5, starts: today, ends: today }), item(WORKOUT, "Challenge", {})] });
     if (route === "programs") return json({ contactId, items: [item(PROGRAM, "Program", { plan: "Week 1\nDay 1: Lower\nBack squat | 3 | 5", level: "Easy", minutes: 40 }), item(WORKOUT, "Exercise", { video: "abcdefghijk", also: ["Squat"] }), item(CHALLENGE, "Program", { plan: "not a plan" })],
       lifts: [{ id: own, program: PROGRAM, week: 1, day: 1, slot: 1, exercise: "Back squat", date: today, sets: contact === CONTACT_A ? "5x111" : "5x222", past: false, memberName: "Ann Example" }, { id: own, program: CHALLENGE, week: 1, day: 1, slot: 1, exercise: "Row", date: today, sets: "8x", past: true }, { program: PROGRAM, week: 1, day: 1, slot: 1, exercise: "Row", date: today, sets: "lots" }] });
-    if (route === "lift") return json({ contactId, saved: b.sets !== null });
+    // WCF_MemberFitness.lift checks the day on everything it is sent, sets or none.
+    if (route === "lift") return String(b.date) > today || String(b.date) < daysBack(30) ? json({ error: "bad_details" }, 400) : json({ contactId, saved: b.sets !== null });
     if (route === "lift/restart") return json({ contactId, restarted: true });
     if (route === "log") return json({ contactId, entry: { ...row(own, String(b.note)), minutes: b.minutes } });
     if (route === "log/remove") return b.entry === own ? json({ contactId, removed: true }) : json({ error: "not_found" }, 404);
@@ -4343,6 +4345,53 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
     expect((await a.go(`${F}/programs`)).status).toBe(502);
     expect((await a.post(`${F}/lift`, set)).status).toBe(502);
     expect((await a.post(`${F}/lift/restart`, { program: ref })).status).toBe(502);
+  });
+
+  it("takes sets back however long ago they were logged, and still takes new ones only for the last 30 days", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org", ef), ref = (await (await a.go(`${F}/programs`)).json<{ programs: { ref: string }[] }>()).programs[0].ref;
+    // Week 1 of a 16-week program, looked at again in week 7: the form sends the day the sets were logged on.
+    const old = { program: ref, week: 1, day: 1, slot: 1, exercise: "Back squat", date: daysBack(40), sets: [{ reps: 5, pounds: 135 }] };
+    calls = [];
+    expect((await a.post(`${F}/lift`, old)).status).toBe(400);
+    expect(calls).toEqual([]);
+    expect(await a.post(`${F}/lift`, { ...old, sets: [] })).toEqual({ status: 200, body: { ok: true } });
+    expect(calls.map((x) => x.body)).toEqual([{ contact: CONTACT_A, program: PROGRAM, week: 1, day: 1, slot: 1, exercise: "Back squat", date: today, sets: null }]);
+    // A day that isn't one is still refused.
+    for (const date of ["2026-02-30", "soon", null]) expect((await a.post(`${F}/lift`, { ...old, date, sets: [] })).status, String(date)).toBe(400);
+  });
+
+  it("keeps taking sets and workouts from someone who logs every day, and still slows a run of tries", async () => {
+    world();
+    // Weeks of logging are sent here within seconds, about 700 requests. Tests run without the flood counts (helpers.ts): with
+    // the one that turns away an account asking 600 times in a minute, how many lines were saved depended on how fast this ran.
+    const a = await join(CONTACT_A, "ann@example.org", ef), ref = (await (await a.go(`${F}/programs`)).json<{ programs: { ref: string }[] }>()).programs[0].ref;
+    const set = { program: ref, week: 1, day: 1, slot: 1, exercise: "Back squat", date: today, sets: [{ reps: 5, pounds: 135 }] };
+    // The counts' own clock: every one is moved back, as if that many hours had passed.
+    const later = (hours: number) => env.DB.prepare("UPDATE throttle SET next_at = next_at - ?1, updated_at = updated_at - ?1").bind(hours * 3600).run();
+    const saved = async (path: string, body: Record<string, unknown>, times: number) => {
+      let n = 0;
+      for (let i = 0; i < times; i++) if ((await a.post(`${F}/${path}`, body)).status === 200) n++;
+      return n;
+    };
+    // Thirteen days of lifting, 25 lines a day, each day starting 23 hours after the last line of the day before.
+    const days: number[] = [];
+    for (let d = 0; d < 13; d++) {
+      days.push(await saved("lift", set, 25));
+      await later(23);
+    }
+    expect(days).toEqual(Array(13).fill(25));
+    // A workout every morning and evening for a month, then two logged one after the other.
+    for (let i = 0; i < 62; i++) {
+      expect((await a.post(`${F}/log`, good)).status, `workout ${i + 1}`).toBe(200);
+      await later(12);
+    }
+    expect(await saved("log", good, 2)).toBe(2);
+    // A run of tries with no break is slowed as before: 300 lines, and the next one waits.
+    await later(23);
+    expect(await saved("lift", set, 300)).toBe(300);
+    const next = await a.post(`${F}/lift`, set);
+    expect([next.status, (next.body as { error: string }).error]).toEqual([429, "slow_down"]);
   });
 
   it("checks a workout before it is sent, and writes down only that something was logged", async () => {
@@ -4508,6 +4557,32 @@ describe("the leaderboard: every member sees the same one, each changes only the
     expect((await logged()).map((x) => x.detail)).toEqual(["result sent", "result video hidden"]);
   });
 
+  it("keeps playing videos for someone who watches a few every day", async () => {
+    const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
+    expect((await film(a, testMp4({ pad: 200 }), { show: true })).status).toBe(200);
+    lf.rows[0].state = "Posted";
+    const ref = (await board(b)).boards[0].rows[0].video!, play = async () => (await b.go(`${L}/video/${ref}`)).status;
+    expect(await play()).toBe(200);
+    // A player asks for one video in many pieces. Here 599 of them in the past weeks with never a day between, the last one 23 hours ago.
+    await env.DB.prepare("UPDATE throttle SET tries = 599, next_at = next_at - 82800, updated_at = updated_at - 82800").run();
+    expect([await play(), await play(), await play()]).toEqual([200, 200, 200]);
+  });
+
+  it("slows someone who keeps sending pieces of one video, so one account can't use up the month's storage", async () => {
+    const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef), video = testMp4({ pad: 200 });
+    const start = await a.post(`${L}/video/start`, { ...good, event: "squat", mark: 205, type: "video/mp4", size: video.length }), token = String(start.body.token);
+    const writes = async () => (await env.DB.prepare("SELECT COALESCE(SUM(class_a), 0) AS n FROM media_ops").first<{ n: number }>())!.n;
+    // A 100 MB video is 13 pieces, each sent up to three times. This is the same piece 300 times: every one is a counted write.
+    let sent = 0;
+    for (let i = 0; i < 300; i++) if ((await piece(a, token, video)).status === 200) sent++;
+    expect(sent).toBe(300);
+    const before = await writes(), more = await piece(a, token, video);
+    expect([more.status, (await more.json<{ error: string }>()).error, await writes()]).toEqual([429, "slow_down", before]);
+    // Putting the pieces together is counted with them. Someone else's video isn't.
+    expect((await a.post(`${L}/video/finish`, { token, parts: [{ n: 1, etag: "x" }] })).status).toBe(429);
+    expect((await film(b, video)).status).toBe(200);
+  });
+
   it("gives each person one page code for each viewer, and never the same one to two viewers", async () => {
     lf.rows = [row(CONTACT_A, "squat", 205), row(CONTACT_A, "bench", 135), row(CONTACT_B, "squat", 225)];
     const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
@@ -4530,6 +4605,8 @@ describe("the leaderboard: every member sees the same one, each changes only the
     const a = await join(CONTACT_A, "ann@example.org", ef);
     expect(await a.post(`${L}/photo`, { ...good, event: "squat", mark: 205, jpeg })).toEqual({ status: 400, body: { error: "needs_video" } });
     expect(await film(a, testMp4({ hidden: true }))).toEqual({ status: 400, body: { error: "bad_video" } });
+    // A drone's or an action camera's flight line, kept as a subtitle track, says the place too.
+    expect(await film(a, testMp4({ drone: true }))).toEqual({ status: 400, body: { error: "bad_video" } });
     expect(await film(a, new TextEncoder().encode("this is not a video at all"))).toEqual({ status: 400, body: { error: "bad_video" } });
     expect([await files(), lf.rows]).toEqual([[], []]);
     expect(await film(a, testMp4({ pad: 5000 }))).toEqual({ status: 200, body: { ok: true } });
@@ -4564,6 +4641,22 @@ describe("the leaderboard: every member sees the same one, each changes only the
     expect([await files(), await logged()]).toEqual([[], []]);
     lf.no = null;
     expect((await a.post(`${L}/photo`, { ...good, date: back(90), jpeg })).status).toBe(200);
+  });
+
+  it("keeps the proof of a result Salesforce saved when only its answer was lost, so WCF can still open it", async () => {
+    const a = await join(CONTACT_A, "ann@example.org", ef);
+    // Salesforce saves the result and the app never hears back: the member is told it didn't work, and the picture has to stay.
+    lf.lost = true;
+    expect((await a.post(`${L}/photo`, { ...good, jpeg })).status).toBe(502);
+    expect(lf.rows).toMatchObject([{ member: CONTACT_A, state: "Waiting" }]);
+    expect(await files()).toEqual([lf.rows[0].key]);
+    // The same for a video: it is whole in the storage before Salesforce is told.
+    lf.rows = [];
+    for (const k of await files()) await ef.MEDIA!.delete(k);
+    lf.lost = true;
+    expect((await film(a, testMp4({ pad: 200 }))).status).toBe(502);
+    expect(await files()).toEqual([lf.rows[0].key]);
+    expect(await logged()).toEqual([]);
   });
 });
 

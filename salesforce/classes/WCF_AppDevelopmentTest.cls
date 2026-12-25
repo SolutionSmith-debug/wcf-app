@@ -197,6 +197,21 @@ private class WCF_AppDevelopmentTest {
         }
     }
 
+    /** An address abroad often has no state: its country alone says "outside the U.S.", not "no usable address". */
+    @IsTest static void mapsADonorAbroadWhoseAddressHasNoState() {
+        Contact far = new Contact(FirstName = 'Uma', LastName = 'Abroad', MailingCity = 'Leeds', MailingCountry = 'United Kingdom');
+        insert far;
+        far = [SELECT Id, AccountId FROM Contact WHERE Id = :far.Id];
+        Id donation = Schema.SObjectType.Opportunity.getRecordTypeInfosByDeveloperName().get('Donation').getRecordTypeId();
+        insert gift('Uma Abroad Donation', donation, far, 40, TODAY.addDays(-6));
+        System.runAs(dev()) {
+            Map<String, Object> b = call('geography', new Map<String, String>{ 'months' => '12' });
+            System.assertEquals(1, b.get('abroad'), 'the country is enough to know they live outside the U.S.');
+            System.assertEquals(0, b.get('unknown'), 'so the address is not called unusable');
+            System.assert(!JSON.serialize(b).contains('Uma'), 'no names on the map');
+        }
+    }
+
     @IsTest static void showsTheGrantPipeline() {
         System.runAs(dev()) {
             Map<String, Object> b = call('grants', null);
@@ -255,6 +270,27 @@ private class WCF_AppDevelopmentTest {
             System.assertEquals(1, m(b.get('resiliency')).get('enrolled'), 'Interested is not a seat');
             System.assertEquals(1, m(b.get('community')).get('signups'), 'not canceled, not only invited');
             System.assertEquals(1, m(b.get('community')).get('people'));
+        }
+    }
+
+    /** The year ends at midnight Eastern: a sign-up made at 11:30 PM on December 31 belongs to the year that was ending. */
+    @IsTest static void funderReportYearEndsAtMidnightEastern() {
+        Contact ann = [SELECT Id FROM Contact WHERE LastName = 'Donor'];
+        Id rt = Schema.SObjectType.Campaign.getRecordTypeInfosByDeveloperName().get('Volunteers_Campaign').getRecordTypeId();
+        Campaign shift = new Campaign(Name = 'Dev New Year Shift', RecordTypeId = rt, IsActive = true, StartDate = TODAY, EndDate = TODAY);
+        insert shift;
+        Set<String> have = new Set<String>();
+        for (CampaignMemberStatus s : [SELECT Label FROM CampaignMemberStatus WHERE CampaignId = :shift.Id]) have.add(s.Label);
+        if (!have.contains('Confirmed')) insert new CampaignMemberStatus(CampaignId = shift.Id, Label = 'Confirmed', SortOrder = 50);
+        CampaignMember late = new CampaignMember(CampaignId = shift.Id, ContactId = ann.Id, Status = 'Confirmed');
+        insert late;
+        // 4:30 AM GMT on January 1 is 11:30 PM Eastern on December 31.
+        Test.setCreatedDate(late.Id, DateTime.newInstanceGmt(TODAY.year(), 1, 1, 4, 30, 0));
+        System.runAs(dev()) {
+            Map<String, Object> lastYear = call('outcomes', new Map<String, String>{ 'period' => 'last-year' });
+            System.assertEquals(1, m(lastYear.get('community')).get('signups'), 'the last hour of December 31 is still last year');
+            Map<String, Object> thisYear = call('outcomes', new Map<String, String>{ 'period' => 'ytd' });
+            System.assertEquals(0, m(thisYear.get('community')).get('signups'), 'and it is not counted again this year');
         }
     }
 

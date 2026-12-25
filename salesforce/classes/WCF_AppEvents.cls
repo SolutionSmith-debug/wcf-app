@@ -21,6 +21,7 @@
  *   POST /services/apexrest/wcfevents/v1/log      {"contactId","eventId","day":"2027-03-24","hours":3}   hours added afterwards
  *
  * Check-in works from the day before an event to the day after it; later hours are added on the Volunteers page.
+ * An event marked Private (invite-only) is never here: not listed, not opened, no check-in, and its hours are in no list.
  * Nobody checks themselves in or adds their own hours (WCF_AppSafety.isOwn). Only names, sign-up status, times and
  * hours leave this class: no email, phone, notes or program. For the skills map a volunteer's rough place also goes to
  * the app's server (never to a browser): a 5-digit ZIP code and state, or else a phone's 3-digit area code.
@@ -40,6 +41,11 @@ global with sharing class WCF_AppEvents {
     public static final Set<String> INVITED = new Set<String>{ 'Sent', 'Prospect' };
     /** Never counted as a sign-up, on any page. */
     public static final Set<String> NOT_GOING = new Set<String>{ 'Sent', 'Prospect', CANCELED };
+    /**
+     * An invite-only event (App_Listing__c). It is never in the app, for staff either: not on check-in, not among the events
+     * hours can be added to, and its hours are not in the hours log. WCF_AppEventSignups keeps the same rule for the People list.
+     */
+    static final String PRIVATE_EVENT = 'Private';
     public static final String DEFAULT_JOB = 'Event volunteers';
     public static final Set<String> METHODS = new Set<String>{ 'Scan', 'Tap', 'Walk-in' };
     public static final String ENTERED = 'Entered';
@@ -130,13 +136,13 @@ global with sharing class WCF_AppEvents {
         return rts.isEmpty() ? null : rts[0].Id;
     }
 
-    /** A Volunteers Campaign this user can read, or null. */
+    /** A Volunteers Campaign this user can read, or null. Never one marked Private: every step here starts by finding its event. */
     static Campaign findEvent(Object raw) {
         Id cid = toId(raw, Campaign.SObjectType);
         Id rt = rtId();
         if (cid == null || rt == null) return null;
         List<Campaign> cs = [SELECT Id, Name, StartDate, EndDate, IsActive, Description FROM Campaign
-            WHERE Id = :cid AND RecordTypeId = :rt WITH USER_MODE LIMIT 1];
+            WHERE Id = :cid AND RecordTypeId = :rt AND (App_Listing__c = null OR App_Listing__c != :PRIVATE_EVENT) WITH USER_MODE LIMIT 1];
         return cs.isEmpty() ? null : cs[0];
     }
 
@@ -156,6 +162,7 @@ global with sharing class WCF_AppEvents {
             Date fromDay = d0.addDays(-PAST_DAYS), toDay = d0.addDays(AHEAD_DAYS);
             List<Campaign> cs = [SELECT Id, Name, StartDate, EndDate, IsActive FROM Campaign WHERE RecordTypeId = :rt
                 AND ((StartDate >= :fromDay AND StartDate <= :toDay) OR (StartDate = null AND IsActive = true))
+                AND (App_Listing__c = null OR App_Listing__c != :PRIVATE_EVENT)
                 WITH USER_MODE ORDER BY StartDate NULLS LAST, Name LIMIT 60];
             Set<Id> ids = new Map<Id, Campaign>(cs).keySet();
             Map<Id, Integer> signed = new Map<Id, Integer>();
@@ -362,6 +369,32 @@ global with sharing class WCF_AppEvents {
         }
     }
 
+    /**
+     * Whose mobile this number is. Salesforce keeps a number the way it was typed, "(561) 555-0199" or "561-555-0199", and the
+     * page sends its digits: so the search index looks for it as well, and the digits are compared here. A home or work
+     * number never counts. Without this, someone WCF already has got a second record when they gave only their mobile.
+     */
+    static List<Contact> withMobile(String phone) {
+        Map<Id, Contact> out = new Map<Id, Contact>([SELECT Id, LastName FROM Contact WHERE MobilePhone = :phone WITH USER_MODE LIMIT 5]);
+        List<List<SObject>> hits;
+        try {
+            hits = [FIND :phone IN PHONE FIELDS RETURNING Contact(Id ORDER BY LastName, FirstName LIMIT 50) WITH USER_MODE];
+        } catch (System.SearchException e) { return out.values(); }
+        Set<Id> ids = new Set<Id>();
+        for (SObject h : hits[0]) ids.add(h.Id);
+        if (!ids.isEmpty()) for (Contact x : [SELECT Id, LastName, MobilePhone FROM Contact WHERE Id IN :ids WITH USER_MODE LIMIT 50])
+            if (sameNumber(x.MobilePhone, phone)) out.put(x.Id, x);
+        return out.values();
+    }
+
+    /** A number as Salesforce keeps it against the digits the page sent: the country's 1 before a 10-digit number is left off. */
+    @TestVisible static Boolean sameNumber(String kept, String digits) {
+        if (kept == null) return false;
+        String d = kept.replaceAll('[^0-9]', '');
+        if (d.length() == 11 && d.startsWith('1')) d = d.substring(1);
+        return d == digits;
+    }
+
     /** Someone who didn't sign up. An existing Contact is used only when the email (or mobile) AND last name match exactly one. */
     static Answer walkIn(Campaign c, Date d0, Map<String, Object> body) {
         if (!openNow(c, d0)) return fail(400, 'not_open');
@@ -377,7 +410,7 @@ global with sharing class WCF_AppEvents {
 
         List<Contact> same = email != null
             ? [SELECT Id, LastName FROM Contact WHERE Email = :email WITH USER_MODE LIMIT 5]
-            : [SELECT Id, LastName FROM Contact WHERE MobilePhone = :phone WITH USER_MODE LIMIT 5];
+            : withMobile(phone);
         List<Contact> named = new List<Contact>();
         for (Contact x : same) if (x.LastName != null && x.LastName.equalsIgnoreCase(last)) named.add(x);
         Id p;
@@ -419,10 +452,13 @@ global with sharing class WCF_AppEvents {
     @TestVisible static Map<String, Object> hoursLog() {
         Date d0 = todayEt(), since = d0.addDays(-LOG_DAYS), yearAgo = d0.addDays(-365), monthAgo = d0.addDays(-30);
         List<Object> rows = new List<Object>();
+        // Hours at an invite-only event are in no list in the app. The totals below still count them: they name no event.
         for (GW_Volunteers__Volunteer_Hours__c h : (List<GW_Volunteers__Volunteer_Hours__c>) Database.queryWithBinds(HOUR_FIELDS
                 + 'WHERE (GW_Volunteers__Status__c = :DONE OR Checked_In_At__c != null) AND GW_Volunteers__Start_Date__c >= :since '
+                + 'AND (GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__r.App_Listing__c = null '
+                + 'OR GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__r.App_Listing__c != :secret) '
                 + 'ORDER BY GW_Volunteers__Start_Date__c DESC, CreatedDate DESC LIMIT 500',
-                new Map<String, Object>{ 'DONE' => DONE, 'since' => since }, AccessLevel.USER_MODE)) {
+                new Map<String, Object>{ 'DONE' => DONE, 'since' => since, 'secret' => PRIVATE_EVENT }, AccessLevel.USER_MODE)) {
             rows.add(new Map<String, Object>{
                 'id' => h.Id, 'personId' => h.GW_Volunteers__Contact__c,
                 'name' => h.GW_Volunteers__Contact__r == null ? null : h.GW_Volunteers__Contact__r.Name,
@@ -462,6 +498,7 @@ global with sharing class WCF_AppEvents {
         if (rt != null) {
             for (Campaign c : [SELECT Id, Name, StartDate FROM Campaign WHERE RecordTypeId = :rt
                     AND ((StartDate >= :yearAgo AND StartDate <= :d0) OR (StartDate = null AND IsActive = true))
+                    AND (App_Listing__c = null OR App_Listing__c != :PRIVATE_EVENT)
                     WITH USER_MODE ORDER BY StartDate DESC NULLS FIRST, Name LIMIT 100])
                 evs.add(new Map<String, Object>{ 'id' => c.Id, 'name' => c.Name, 'start' => ymd(c.StartDate) });
         }

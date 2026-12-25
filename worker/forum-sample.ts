@@ -422,6 +422,7 @@ export function sampleMember(path: string, contactId: string, b: Row): Row {
       return fresh(s, contactId, { kind: thread.kind, cohort: thread.cohort, group: thread.kind === "group" ? thread.group : null, name: null }, thread, textIn(b.text, REPLY_MAX), { to: on.parent ? on.id : null });
     }
     case "/report": {
+      // A reply keeps showing under a post that no longer does, so only the reply itself has to be showing.
       const p = shownTo(s, contactId, b.post);
       if (p.author === contactId) throw new SampleStop(409, "own_post");
       if (p.author === null) throw new SampleStop(409, "wcf_post");

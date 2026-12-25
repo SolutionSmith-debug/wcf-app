@@ -34,6 +34,7 @@ export function runErrorText(e: unknown): string {
     case "zoom_down": return "Zoom didn't answer. Try again in a minute, or start the meeting from Zoom itself.";
     case "not_ready": return "The class needs all seven dates, on the same weekday, with a start time and a length before Zoom can be set up.";
     case "already": return "Zoom is already set up for this class, and everyone has a link.";
+    case "busy": return "Zoom is being set up right now. That usually takes a minute or two, so look again then.";
     case "class_over": return "This class is finished, so Zoom can't be set up for it.";
     default: return errorText(e);
   }

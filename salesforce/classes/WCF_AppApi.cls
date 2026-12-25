@@ -138,8 +138,18 @@ global with sharing class WCF_AppApi {
             if (refused(o)) return;
             String key = WCF_SaveOnce.key(body.get('key'), UserInfo.getUserId());
             WCF_Outreach__c kept = new WCF_Outreach__c(Id = oid);
+            // Locked from here and read again: what the follow-up is now decides, not what it was when this call began.
+            WCF_Outreach__c now = [SELECT Last_Try_Key__c, Status__c, Reason__c, Log__c, Retry_State__c FROM WCF_Outreach__c WHERE Id = :oid FOR UPDATE];
             // The same press again, because its answer was lost, is already on the record.
-            if (key == null || !WCF_SaveOnce.seen(key, [SELECT Last_Try_Key__c FROM WCF_Outreach__c WHERE Id = :oid FOR UPDATE], kept)) {
+            if (key == null || !WCF_SaveOnce.seen(key, now, kept)) {
+                // A page that was open while a colleague closed this one still offers the form. "Couldn't reach them" from
+                // it would open the follow-up again and start the emails to someone who was reached. A note that they were
+                // reached is still taken: it is worth keeping, and it starts nothing.
+                if (status == WCF_Outreach.UNREACHABLE && !isOpen(now)) { send(409, err('closed')); return; }
+                o.Status__c = now.Status__c;
+                o.Log__c = now.Log__c;   // with a colleague's line from a moment ago, so this one is added after it, not over it
+                // One line of history each: a note typed on two lines would put its second line above its first.
+                note = note.replaceAll('\\s+', ' ').trim();
                 WCF_Outreach__c updated = WCF_Outreach.setStatus(o, status, UserInfo.getName(), note);
                 if (updated == null) { send(400, err('bad_request')); return; }
                 if (key != null) update kept;
@@ -167,6 +177,11 @@ global with sharing class WCF_AppApi {
     public static WCF_Outreach__c loadAsUser(Id oid) {
         List<WCF_Outreach__c> rows = Database.query(OFIELDS + 'WHERE Id = :oid LIMIT 1', AccessLevel.USER_MODE);
         return rows.isEmpty() ? null : rows[0];
+    }
+
+    /** Still someone's work: waiting, a high-risk result that was reached but not finished, or in the couldn't-reach group. */
+    public static Boolean isOpen(WCF_Outreach__c o) {
+        return o.Status__c == WCF_Outreach.PENDING || (o.Reason__c == WCF_Outreach.REASON_RISK && o.Status__c == WCF_Outreach.CONTACTED) || WCF_OutreachRetry.inGroup(o);
     }
 
     public static String withLine(String log, String line) {
@@ -478,7 +493,7 @@ global with sharing class WCF_AppApi {
             List<String> log = String.isBlank(o.Log__c) ? new List<String>() : o.Log__c.split('\n');
             List<String> newest = new List<String>();
             for (Integer k = log.size() - 1; k >= 0; k--) if (String.isNotBlank(log[k])) newest.add(log[k]);
-            Boolean open = o.Status__c == WCF_Outreach.PENDING || (o.Reason__c == WCF_Outreach.REASON_RISK && o.Status__c == WCF_Outreach.CONTACTED) || WCF_OutreachRetry.inGroup(o);
+            Boolean open = isOpen(o);
             outs.add(new Map<String, Object>{
                 'id' => o.Id, 'ref' => o.Name, 'reason' => o.Reason__c, 'status' => o.Status__c,
                 'openedOn' => iso(o.Opened_On__c), 'lastUpdateOn' => iso(o.Last_Update_On__c), 'lastUpdateBy' => o.Last_Update_By__c,

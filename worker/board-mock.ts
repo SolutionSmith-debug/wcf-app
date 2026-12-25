@@ -18,6 +18,7 @@ let recipients: Raw[] = [];
 let docs: Raw[] = [];
 let execs: Raw[] = [];
 let seq = 5000;
+let made = false;
 
 const nextId = () => `a0XSAMPLE${String(1000000 + ++seq).slice(-7)}`;
 const at = (days: number, hour = 14) => { const d = new Date(Date.now() + days * DAY); d.setUTCHours(hour, 0, 0, 0); return d.toISOString(); };
@@ -50,6 +51,7 @@ function cycle(packetId: string, kind: string, status: string, days: number, ext
 }
 
 export function resetBoardMock(): void {
+  made = true;
   seq = 5000;
   const seat = (name: string, extra: Raw = {}): Raw => ({
     id: nextId(), name, seatType: "Director", voting: true, office: "None", committees: null, termStart: ymd(-400), termEnd: ymd(700), active: true,
@@ -119,7 +121,8 @@ export function resetBoardMock(): void {
   docs = [];
   execs = [];
 }
-resetBoardMock();
+/** The sample review is dated from today, so it is made on the first request: a Worker has no clock while its files load, and made then it opened in 1969. */
+const ready = () => { if (!made) resetBoardMock(); };
 
 // ── reading ─────────────────────────────────────────────────────────────────
 
@@ -175,6 +178,7 @@ function register(): Raw {
 }
 
 export function mockBoardGet(route: string, q: Record<string, string>): unknown {
+  ready();
   if (route === "me") return roles();
   if (route === "overview") return overview();
   if (route === "cycle") {
@@ -196,11 +200,13 @@ export function mockBoardGet(route: string, q: Record<string, string>): unknown 
 
 /** The stored packet, or null when this sample cycle has none yet (the route then builds one). */
 export function mockPacket(cid: string): Raw | null {
+  ready();
   const c = cycleOf(cid);
   if (!c || c.status === "Draft") throw new SalesforceError("not_found", "not found");
   return c.pdf ? { packetId: c.packetId, version: c.version, fingerprint: c.fingerprint, pdf: c.pdf } : null;
 }
 export function mockStorePacket(cid: string, pdf: string, fingerprint: string): void {
+  ready();
   const c = cycleOf(cid);
   if (c) { c.pdf = pdf; c.fingerprint = fingerprint; }
 }
@@ -215,6 +221,7 @@ function itemAnswer(i: Item): Raw {
 }
 
 export function mockBoardPost(op: string, b: Raw): unknown {
+  ready();
   const c = cycleOf(b.id);
   switch (op) {
     case "cycle": {

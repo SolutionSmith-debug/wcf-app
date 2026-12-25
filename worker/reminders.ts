@@ -17,7 +17,7 @@ import { audit, now } from "./session";
 import type { Env } from "./types";
 import { EMAIL_DAYS } from "../src/lib/handler";
 
-/** The day the run last finished, so a repeated trigger doesn't email anyone twice. */
+/** The day the run last read who is due, so a repeated trigger doesn't email anyone twice. */
 const LAST_RUN = "due_reminders_day";
 
 export async function dueRemindersDaily(env: Env, at = Date.now()): Promise<{ sent: number } | null> {
@@ -31,8 +31,10 @@ export async function dueRemindersDaily(env: Env, at = Date.now()): Promise<{ se
     people = await dueToday(env, today);
   } catch (e) {
     console.error("due_reminders_failed", e instanceof Error ? e.message.slice(0, 120) : "unknown");
-    return null; // not marked done, so the next run tries again
+    return null; // not marked done, so the hourly run tries again later the same day
   }
+  // Marked before anyone is emailed: a run that is cut short part-way must never email the same people again an hour later.
+  await env.DB.prepare("INSERT OR REPLACE INTO app_state (key, value, updated_at) VALUES (?, ?, ?)").bind(LAST_RUN, today, now()).run();
   let sent = 0;
   for (const p of people) {
     try {
@@ -55,6 +57,5 @@ export async function dueRemindersDaily(env: Env, at = Date.now()): Promise<{ se
       console.error("due_reminder_failed", e instanceof Error ? e.message.slice(0, 120) : "unknown");
     }
   }
-  await env.DB.prepare("INSERT OR REPLACE INTO app_state (key, value, updated_at) VALUES (?, ?, ?)").bind(LAST_RUN, today, now()).run();
   return { sent };
 }

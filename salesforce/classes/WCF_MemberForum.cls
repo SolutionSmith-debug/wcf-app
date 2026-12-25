@@ -476,8 +476,9 @@ global without sharing class WCF_MemberForum {
         Object raw = b.get('reason');
         String reason = raw instanceof String ? WCF_Forum.REPORT_REASONS.get((String) raw) : null;
         if (reason == null) throw WCF_Forum.stop(400, 'bad_request');
+        // A reply keeps showing under a post that no longer does (taken back, taken down, or its writer left), and the
+        // page offers Report on it. So only the reply itself has to be showing: its own space and writer are checked here.
         WCF_Community_Post__c p = shownTo(cid, WCF_Forum.postId(b.get('post')));
-        // A reply can be reported whatever became of the post above it.
         if (p.Author__c == cid) throw WCF_Forum.stop(409, 'own_post');
         if (WCF_Forum.byWcf(p)) throw WCF_Forum.stop(409, 'wcf_post');
         if ([SELECT COUNT() FROM WCF_Community_Report__c WHERE Post__c = :p.Id AND Reporter__c = :cid] == 0) {

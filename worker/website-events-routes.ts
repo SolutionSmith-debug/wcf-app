@@ -9,7 +9,7 @@
 
 import { Hono } from "hono";
 import {
-  EVENT_LISTS, campaignNameFor, type EventInput, type EventList, type SignupCampaign, type SiteEvent, type SiteImage, type WebsiteEventsData,
+  EVENT_LIMITS, EVENT_LISTS, campaignNameFor, type EventInput, type EventList, type SignupCampaign, type SiteEvent, type SiteImage, type WebsiteEventsData,
 } from "../src/lib/website-events";
 import { useMock } from "./data";
 import { jsonObject, requireAppWrite, requireSession, sfAnswer, type C } from "./guard";
@@ -237,6 +237,13 @@ async function syncCampaign(sf: Signups, campaignId: string | null, active: bool
   if (now.active !== active) await sf.setActive(campaignId, active);
 }
 
+/**
+ * Whether an event's sign-up campaign should be open: the event is on the upcoming list, or another event still on it
+ * links to the same campaign (the same event listed twice, say). That one's sign-ups must not shut with this one.
+ */
+const openFor = (l: Loaded, site: string, campaignId: string | null, eventId: string | undefined, upcoming: boolean): boolean =>
+  upcoming || (campaignId !== null && l.events.upcoming.some((e) => e.id !== eventId && forStaff(e, site).campaignId === campaignId));
+
 // ── routes ───────────────────────────────────────────────────────────────────
 
 websiteEvents.get("/", async (c) => {
@@ -272,6 +279,8 @@ websiteEvents.post("/save", requireAppWrite, async (c) => {
 
     const old = b.id === undefined ? null : where(l, b.id);
     if (b.id !== undefined && (!old || old.list !== list)) return c.json({ error: "changed" }, 409);
+    // A full list is refused here, before a sign-up campaign is made or opened for an event that can't be added.
+    if (!old && l.events[list].length >= (list === "past" ? EVENT_LIMITS.pastEvents : EVENT_LIMITS.events)) return c.json({ error: "too_many" }, 400);
 
     // The button: a sign-up campaign in Salesforce (made or checked first), or a web address.
     let link = v.link;
@@ -280,8 +289,16 @@ websiteEvents.post("/save", requireAppWrite, async (c) => {
       const camp = v.campaign!;
       if (camp.kind === "existing") {
         if (!CAMPAIGN_ID.test(camp.id)) return c.json({ error: "bad_campaign" }, 400);
-        campaignId = (await sf.get(camp.id)).id;
-        await syncCampaign(sf, campaignId, list === "upcoming");
+        try {
+          campaignId = (await sf.get(camp.id)).id;
+        } catch (e) {
+          if (!(e instanceof SalesforceError && e.code === "not_found")) throw e;
+          // A campaign this org doesn't have (or this person can't see): the event keeps the link it already has,
+          // as it does when it moves, so it can still be changed. A newly picked campaign has to be there.
+          if (!old || forStaff(old.event, s.site).campaignId !== camp.id) return c.json({ error: "bad_campaign" }, 400);
+          campaignId = camp.id;
+        }
+        await syncCampaign(sf, campaignId, openFor(l, s.site, campaignId, old?.event.id, list === "upcoming"));
       } else {
         const description = `${v.date}, ${v.time}, ${v.place}`.slice(0, 1000);
         campaignId = (await sf.create(camp.name || campaignNameFor(v.title, v.date), v.date, description, list === "upcoming")).id;
@@ -293,7 +310,6 @@ websiteEvents.post("/save", requireAppWrite, async (c) => {
     const id = old?.event.id ?? newId();
     const event: Stored = { id, fields: storedFields(v, link, old?.event.fields) };
     const events = old ? l.events[list].map((e) => (e.id === id ? event : e)) : [...l.events[list], event];
-    if (!old && events.length > (list === "past" ? 300 : 100)) return c.json({ error: "too_many" }, 400);
     try {
       await save(s, l, list, events);
     } catch (e) {
@@ -327,19 +343,28 @@ websiteEvents.post("/move", requireAppWrite, async (c) => {
     const from = found.list;
     const date = found.event.fields.date ?? "";
     if (to === "upcoming" && (!isDay(date) || date < todayEt())) return c.json({ error: "date_passed" }, 400);
-    if (to !== "past" && l.events[to].length >= 100) return c.json({ error: "too_many" }, 400);
+    // A list one event longer than the app reads (storedEvents) would stop every later read of the website's lists.
+    if (l.events[to].length >= (to === "past" ? EVENT_LIMITS.pastEvents : EVENT_LIMITS.events)) return c.json({ error: "too_many" }, 400);
 
     const campaignId = forStaff(found.event, s.site).campaignId;
-    await syncCampaign(sf, campaignId, to === "upcoming");
+    await syncCampaign(sf, campaignId, openFor(l, s.site, campaignId, found.event.id, to === "upcoming"));
 
     // Add to the new list first, then take it off the old one: if the second step fails, the first is undone,
     // so an event is never lost between lists.
-    const added = await save(s, l, to, [...l.events[to], found.event]);
+    let added: string;
+    try {
+      added = await save(s, l, to, [...l.events[to], found.event]);
+    } catch (e) {
+      // Nothing moved, so the sign-up campaign goes back too: an event still on the website keeps its sign-ups open.
+      await syncCampaign(sf, campaignId, openFor(l, s.site, campaignId, found.event.id, from === "upcoming")).catch(() => undefined);
+      await log(c, "site-events.move", "error", `${from} to ${to}`, found.event.id);
+      throw e;
+    }
     try {
       await save(s, l, from, l.events[from].filter((e) => e.id !== found.event.id));
     } catch (e) {
       await s.write(to, added, l.raws[to]).catch(() => undefined);
-      await syncCampaign(sf, campaignId, from === "upcoming").catch(() => undefined);
+      await syncCampaign(sf, campaignId, openFor(l, s.site, campaignId, found.event.id, from === "upcoming")).catch(() => undefined);
       await log(c, "site-events.move", "error", `${from} to ${to}`, found.event.id);
       throw e;
     }

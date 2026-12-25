@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { handlersMayLook, isDogPath, shapeLessons } from "../worker/dog-lessons";
+import { handlersMayLook, isDogPath, shapeLessons, staffLessons } from "../worker/dog-lessons";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { CONTACT_C, DOG_A, fake, member as signUp, resetFake, salesforce } from "./handler-fake";
 import { APP, Browser, CONTACT_A, CONTACT_B, SF_SERVICE } from "./member-helpers";
@@ -47,7 +47,14 @@ describe("3D dog lessons", () => {
     expect(await (await call(env, `${LOCAL}/dog3d/models/dog.glb`, { cookie })).text()).toBe("glTF");
     expect((await call(env, `${LOCAL}/dog3d/models/none.glb`, { cookie })).status).toBe(404);
     expect((await call(env, `${LOCAL}/dog3d/`, { cookie, method: "POST", write: true })).status).toBe(404);
-    expect(await (await call(env, `${LOCAL}/api/dog-lessons`, { cookie })).json()).toEqual({ ready: true, lessons: [LESSON] });
+    expect(await (await call(env, `${LOCAL}/api/dog-lessons`, { cookie })).json()).toEqual({ ready: true, lessons: [LESSON], handlersToo: true });
+  });
+
+  it("tells staff whether handlers can see the drafts on this copy of the app, so the page doesn't say they can where they can't", async () => {
+    const copy = (SF_MEMBER_URL: string) => makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP, ...SF_SERVICE, ASSETS: assets(FILES), SF_MEMBER_URL });
+    // WCF's real Salesforce: handlers get nothing, and the staff page must not say "handlers can see these drafts too".
+    expect(await staffLessons(copy("https://example.my.salesforce.com"), APP)).toEqual({ ready: true, lessons: [LESSON], handlersToo: false });
+    expect(await staffLessons(copy("https://example--dev.sandbox.my.salesforce.com"), APP)).toEqual({ ready: true, lessons: [LESSON], handlersToo: true });
   });
 
   it("says so when the 3D files weren't put online", async () => {

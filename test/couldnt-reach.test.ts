@@ -90,6 +90,23 @@ describe("stopping and starting the emails", () => {
     await post(ck, "a0XSAMPLE000004", { status: "Contacted" });
     expect(await group()).not.toContain("OUT-00104");
   });
+  it("couldn't reach them, from a page that was open while a colleague reached them, saves nothing and starts no emails", async () => {
+    const ck = await signIn();
+    expect((await post(ck, "a0XSAMPLE000004", { status: "Contacted", note: "Spoke Tuesday" })).status).toBe(200);
+    expect(await post(ck, "a0XSAMPLE000004", { status: "Unable to Reach", note: "No answer" })).toEqual({ status: 409, body: { error: "closed" } });
+    const now = (await (await call(mockEnv, `${LOCAL}/api/person/003SAMPLE0000004`, { cookie: ck })).json<{ outreach: { id: string; status: string; open: boolean; trying: unknown; log: string[] }[] }>()).outreach.find((o) => o.id === "a0XSAMPLE000004")!;
+    expect(now).toMatchObject({ status: "Contacted", open: false, trying: null });
+    expect(now.log.join(" ")).not.toContain("No answer");
+    // A second note that they were reached is kept: it starts nothing.
+    expect((await post(ck, "a0XSAMPLE000004", { status: "Contacted", note: "Spoke again" })).status).toBe(200);
+    // Someone already in the group is still open work, so the next try is taken.
+    expect((await post(ck, ID, { status: "Unable to Reach" })).status).toBe(200);
+    const log = (await env.DB.prepare("SELECT record_id, outcome, detail FROM audit_log WHERE action = 'outreach.update' ORDER BY id").all()).results;
+    expect(log).toEqual([
+      { record_id: "a0XSAMPLE000004", outcome: "ok", detail: "Contacted" }, { record_id: "a0XSAMPLE000004", outcome: "denied", detail: "closed" },
+      { record_id: "a0XSAMPLE000004", outcome: "ok", detail: "Contacted" }, { record_id: ID, outcome: "ok", detail: "Unable to Reach" },
+    ]);
+  });
 });
 
 it("the email's words name nothing private", () => {

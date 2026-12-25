@@ -105,9 +105,13 @@ describe("running a class", () => {
     expect(toSf(seen).map((s) => JSON.parse(s.body!) as unknown)).toEqual([{ cohort: K }]);
     answers.zoom = () => json({ error: "not_ready" }, 409);
     expect(await (await post(cookie, "/zoom", { cohort: K })).json()).toEqual({ error: "not_ready" });
+    // A run that hasn't finished: a second one would make a second meeting, so staff are told to wait, not that something broke.
+    answers.zoom = () => json({ error: "busy" }, 409);
+    const busy = await post(cookie, "/zoom", { cohort: K });
+    expect([busy.status, await busy.json()]).toEqual([409, { error: "busy" }]);
     answers.zoom = () => json({ error: "forbidden" }, 403);
     expect((await post(cookie, "/zoom", { cohort: K })).status).toBe(403);
-    expect((await log()).map((r) => [r.outcome, r.detail])).toEqual([["ok", null], ["denied", "not_ready"], ["denied", "forbidden"]]);
+    expect((await log()).map((r) => [r.outcome, r.detail])).toEqual([["ok", null], ["denied", "not_ready"], ["denied", "busy"], ["denied", "forbidden"]]);
   });
 });
 

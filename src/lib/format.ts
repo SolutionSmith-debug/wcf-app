@@ -1,10 +1,13 @@
 const DAY = 86_400_000;
+/** The calendar day a moment falls on for the reader, as a count of days (so a change of clocks never makes a day shorter). */
+const dayOf = (ms: number): number => { const d = new Date(ms); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY; };
 
+/** "today", "yesterday", "4 days ago", then the date. Calendar days, not 24 hours: 3 PM yesterday is "yesterday" at 9 AM, never "today". */
 export function ago(iso: string | null): string {
   if (!iso) return "";
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return "";
-  const d = Math.floor((Date.now() - t) / DAY);
+  const d = dayOf(Date.now()) - dayOf(t);
   if (d <= 0) return "today";
   if (d === 1) return "yesterday";
   if (d < 30) return `${d} days ago`;

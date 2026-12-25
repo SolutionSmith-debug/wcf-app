@@ -144,7 +144,9 @@ export function TeamsPage({ cohort }: { cohort: string }) {
 
   // ── dragging (mouse, touch or pen). The Team menu on each card does the same without dragging. ──
   function startDrag(e: ReactPointerEvent<HTMLSpanElement>, p: TeamPerson) {
-    if (!editing || !p.movable || (e.pointerType === "mouse" && e.button !== 0)) return;
+    // Not while a save is on its way: its answer replaces the board, so a move made meanwhile would be put back without a word.
+    // The Team menu waits in the same way.
+    if (!editing || busy || !p.movable || (e.pointerType === "mouse" && e.button !== 0)) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     setDrag({ id: p.id, name: p.name, x: e.clientX, y: e.clientY, over: colOf(now(p)) });

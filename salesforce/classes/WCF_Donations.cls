@@ -249,9 +249,16 @@ public without sharing class WCF_Donations implements Callable {
         }
         WCF_Donation__c d = lock(i);
         if (f.kind == REFUND) {
-            d.Refunded_On__c = f.at();
-            d.Refunded_Amount__c = f.refunded;
-            d.Status__c = f.refunded >= (d.Amount__c == null ? f.amount : d.Amount__c) ? 'Refunded' : 'Partly refunded';
+            // Each notice says everything given back so far, and Stripe sends a missed one again for days. One older than
+            // the refund already here (or as old, with less) arrived late: it never lowers what was given back.
+            DateTime happened = f.at();
+            Boolean late = d.Refunded_On__c != null && d.Refunded_Amount__c != null
+                && (happened < d.Refunded_On__c || (happened == d.Refunded_On__c && f.refunded < d.Refunded_Amount__c));
+            if (!late) {
+                d.Refunded_On__c = happened;
+                d.Refunded_Amount__c = f.refunded;
+                d.Status__c = f.refunded >= (d.Amount__c == null ? f.amount : d.Amount__c) ? 'Refunded' : 'Partly refunded';
+            }
         } else {
             d.Status__c = 'Disputed';
             d.Failure_Reason__c = cut('Disputed with the card company' + (f.reason == null ? '.' : ': ' + f.reason.replace('_', ' ') + '.'), 255);
@@ -277,7 +284,7 @@ public without sharing class WCF_Donations implements Callable {
     // ---------------------------------------------------------------- the tracker record
 
     static final String FIELDS = 'Id, Name, Donor_First_Name__c, Donor_Last_Name__c, Donor_Email__c, Donor_Phone__c, Amount__c, Covered_Processing_Fee__c, Frequency__c, '
-        + 'Source__c, Status__c, Committed_On__c, Processed_On__c, Failed_On__c, Refunded_Amount__c, Receipt_Status__c, Receipt_Sent_On__c, Receipt_Note__c, FA_Response_ID__c, Gift_Key__c, '
+        + 'Source__c, Status__c, Committed_On__c, Processed_On__c, Failed_On__c, Refunded_On__c, Refunded_Amount__c, Receipt_Status__c, Receipt_Sent_On__c, Receipt_Note__c, FA_Response_ID__c, Gift_Key__c, '
         + 'Stripe_Payment_Intent_ID__c, Stripe_Charge_ID__c, Stripe_Customer_ID__c, Stripe_Subscription_ID__c, Stripe_Invoice_ID__c, Opportunity__c, Recurring_Donation__c, Contact__c';
 
     static WCF_Donation__c lock(Id i) {

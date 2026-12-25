@@ -42,13 +42,18 @@ export function shapeOrder(x: unknown): WooOrder | null {
 /** Orders placed on or after `after` (YYYY-MM-DD, the shop's own time zone), newest first, up to MAX_PAGES pages. */
 export async function fetchOrders(env: Env, after: string): Promise<{ orders: WooOrder[]; truncated: boolean }> {
   const orders: WooOrder[] = [];
+  // The shop keeps selling while its pages are read. A new order moves every older one down a row, so the last order of
+  // one page comes again at the top of the next: each order number is counted once.
+  const seen = new Set<string>();
   let pages = 1;
   for (let page = 1; page <= Math.min(pages, MAX_PAGES); page++) {
     const got = await shopCall(env, "sales", { after, page });
     if (!Array.isArray(got.orders)) throw new ShopError("unavailable", "shop answered oddly");
     for (const x of got.orders) {
       const o = shapeOrder(x);
-      if (o) orders.push(o);
+      if (!o || seen.has(o.number)) continue;
+      seen.add(o.number);
+      orders.push(o);
     }
     pages = typeof got.pages === "number" && Number.isInteger(got.pages) && got.pages > 0 ? got.pages : 1;
   }

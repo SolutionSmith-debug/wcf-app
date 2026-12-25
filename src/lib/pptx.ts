@@ -165,7 +165,8 @@ export async function readPptx(bytes: Uint8Array): Promise<ReadDeck> {
       } else if (x.name === "tbl") {
         for (const row of all(x, "tr")) lines.push(row.kids.filter((c) => c.name === "tc").map((c) => linesOf(c).map((l) => l.trim()).join(" ")).filter(Boolean).join(" | "));
       } else if (x.name === "pic") {
-        const to = rel.get(first(x, "blip")?.at["r:embed"] ?? "")?.to, ext = first(x, "ext");
+        // The size is the ext inside xfrm. PowerPoint writes other "ext" tags before it that are no size, so the first one found isn't it.
+        const to = rel.get(first(x, "blip")?.at["r:embed"] ?? "")?.to, ext = first(x, "xfrm")?.kids.find((k) => k.name === "ext");
         if (first(x, "videoFile") || first(x, "audioFile")) miss("a video or sound");
         if (to) pics.push({ to, area: Number(ext?.at.cx ?? 0) * Number(ext?.at.cy ?? 0) });
       } else if (x.name === "graphicData" && !/\/table$/.test(x.at.uri ?? "")) miss("a chart or diagram");

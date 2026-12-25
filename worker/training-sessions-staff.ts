@@ -98,26 +98,52 @@ async function save(c: C, id: string, step: "schedule" | "notes" | "cancel", bod
   const s = c.get("session");
   const log = (what: string, outcome: "ok" | "denied" | "error", detail?: string) => audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: `training_session.${what}`, recordId: id, outcome, detail });
   const what = step === "notes" ? (body.share ? "share" : "draft") : step;
-  let before: StaffSessionDetail, raw: Record<string, unknown>, now: StaffSessionDetail;
+  let before: StaffSessionDetail | undefined, raw: Record<string, unknown> | null = null, now: StaffSessionDetail;
   try {
     before = await read(c, id);
     raw = obj(mock(c) ? sampleSave(id, step, body, (code) => new No(code)) : await apex<unknown>(c.env, s, "POST", `${PATH}/${step}`, undefined, { id, ...body }));
     now = shapeSession(raw, id);
   } catch (e) {
-    const why = reason(e);
-    await log(what, e instanceof SalesforceError && e.code === "forbidden" ? "denied" : "error", why ?? (e instanceof SalesforceError ? e.code : "error"));
-    return why ? c.json({ error: why === "closed" ? "session_closed" : why === "empty" ? "no_notes" : why }, 409) : handleSfError(c, e);
+    // No answer isn't a no. Salesforce may have saved the change and only its answer was lost on the way: if the session
+    // now reads the way this change leaves it, it went through, and the trainer isn't told that nothing was saved.
+    const after = before && noAnswer(e) ? await read(c, id).catch(() => null) : null;
+    if (!before || !after || !wentThrough(step, body, before, after)) {
+      const why = reason(e);
+      await log(what, e instanceof SalesforceError && e.code === "forbidden" ? "denied" : "error", why ?? (e instanceof SalesforceError ? e.code : "error"));
+      return why ? c.json({ error: why === "closed" ? "session_closed" : why === "empty" ? "no_notes" : why }, 409) : handleSfError(c, e);
+    }
+    raw = null;
+    now = after;
   }
   await log(what, "ok");
   // Saved by now, so trouble with the email is told as that and never as a failed save.
   const news = newsFor(before, now, mock(c) || !c.env.APP_ORIGIN ? new URL(c.req.url).origin : c.env.APP_ORIGIN);
   let told: SessionTold = null;
-  if (news) {
+  if (news && !raw) {
+    // The handler's address comes with Salesforce's answer. That answer was lost, so nothing can be sent: the trainer is told to let them know.
+    told = "failed";
+  } else if (news && raw) {
     const to = cleanEmail(raw.email);
     const went = to ? await deliver(c.env, "session", to, { ...news, from: "k9" }).catch(() => "failed" as const) : null;
     told = went === null ? "none" : went === "outbox" ? "held" : went;
   }
   return c.json({ session: now, told } satisfies StaffSessionSaved);
+}
+
+/** Salesforce didn't say no: no answer came at all (it took too long, or the line dropped), or one that says nothing about the change. */
+const noAnswer = (e: unknown): boolean => !(e instanceof No) && (!(e instanceof SalesforceError) || (e.code === "upstream" && !e.apexCode));
+
+/**
+ * Whether the session now reads the way this change leaves it, and didn't before. Then the change was saved, whatever became
+ * of the answer. Every part the step sets has to be exactly what was asked, so another trainer's change is never taken for this one.
+ */
+function wentThrough(step: "schedule" | "notes" | "cancel", body: Record<string, unknown>, before: StaffSessionDetail, now: StaffSessionDetail): boolean {
+  if (step === "cancel") return before.status !== "Cancelled" && now.status === "Cancelled";
+  const set: [keyof StaffSessionDetail, unknown][] = step === "schedule"
+    ? [["startsAt", body.startsAt], ["minutes", body.minutes], ["trainerId", body.trainer], ["link", body.link]]
+    : (["rough", ...PART_KEYS] as const).map((k) => [k, body[k] ?? null]);
+  const status = step === "schedule" ? "Scheduled" : body.share ? "Done" : before.status;
+  return now.status === status && set.every(([k, asked]) => now[k] === asked) && (before.status !== status || set.some(([k]) => before[k] !== now[k]));
 }
 
 /** "Tuesday, January 5 at 6:30 PM Eastern time". */

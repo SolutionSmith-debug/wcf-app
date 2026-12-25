@@ -109,7 +109,12 @@ export function cleanAnswers(form: FormDef, raw: unknown): Answers {
   return out;
 }
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+// The same rule Salesforce applies to an email field. Salesforce only checks when the application is created, which
+// is after the fee was paid, so an address it would refuse (a stray comma or dot at the end, brackets, an accent)
+// has to be caught here. Before the @: letters, digits and ! # $ % & ' * + - / = ? ^ _ ` { | } ~, with single dots
+// inside. After it: names of letters, digits and hyphens with single dots between, ending in letters.
+const EMAIL_WORD = "[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+";
+const EMAIL = new RegExp(`^${EMAIL_WORD}(?:\\.${EMAIL_WORD})*@(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\\.)+[A-Za-z]{2,}$`);
 export function realDate(s: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
   const t = Date.parse(`${s}T12:00:00Z`);

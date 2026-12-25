@@ -222,6 +222,8 @@ private class WCF_AppToolsTest {
         System.assertEquals(null, eventTitled(t, 'ZZTEST Cleanup'), 'not something they said yes to');
         // An event marked Private is not on the timeline at all, for staff who can read the mark and staff who can't.
         System.assert(!JSON.serialize(t).contains('Quiet') && !JSON.serialize(t).contains('4 hours'), JSON.serialize(t));
+        // Other staff lists ask WCF_PersonActivity the same question (Summaries): only the Private one comes back, and a missing id is no trouble.
+        System.assertEquals(new Set<Id>{ invited.Id }, WCF_PersonActivity.privateAmong(new Set<Id>{ soon.Id, invited.Id, asked.Id, null }));
         System.assert(JSON.serialize(t.get('current')).contains('2.5 hours in all'), JSON.serialize(t.get('current')));
         // Gifts are for WCF_Development only, and nobody else is told there is something to see.
         Map<String, Object> p = call(plain, 'GET', 'timeline', new Map<String, String>{ 'id' => cid }, null);

@@ -74,7 +74,13 @@ export function AppEventsPage() {
   if (!d) return <>{head}<p className="empty">Loading…</p></>;
   if (!d.canManage) return <>{head}<p className="notice-plain">Choosing the events in the app needs the WCF Website Events permission set in Salesforce.</p></>;
 
-  const saved = (text: string) => { setEdit(null); setMsg({ ok: true, text }); reload(); };
+  // row = the event a row's button was for. A form open on another event, or on a new one, stays open with what was
+  // typed in it: only the form's own save, or a button on that same event, closes it.
+  const saved = (text: string, row?: string) => {
+    setEdit((open) => (row !== undefined && open && open.event?.id !== row ? open : null));
+    setMsg({ ok: true, text });
+    reload();
+  };
   const failed = (e: unknown) => {
     setMsg({ ok: false, text: problemText(e) });
     if (e instanceof ApiError && e.code === "not_found") reload();
@@ -82,7 +88,7 @@ export function AppEventsPage() {
   const shown = d.events.filter((e) => e.listing !== "Hidden"), hidden = d.events.filter((e) => e.listing === "Hidden");
   const rows = (list: AppEvent[]) => (
     <ul className="ev-list">
-      {list.map((e) => <Row key={e.id} e={e} gaps={e.listing === "Hidden" ? "" : missing(e, d.pictures)} onEdit={() => { setMsg(null); setEdit({ event: e }); }} onSaved={saved} onError={failed} />)}
+      {list.map((e) => <Row key={e.id} e={e} gaps={e.listing === "Hidden" ? "" : missing(e, d.pictures)} onEdit={() => { setMsg(null); setEdit({ event: e }); }} onSaved={(text) => saved(text, e.id)} onError={failed} />)}
     </ul>
   );
   return (

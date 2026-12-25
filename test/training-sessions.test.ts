@@ -117,6 +117,8 @@ describe("the handler's side", () => {
 
 describe("the trainers' side", () => {
   let one: Record<string, unknown>, after: Record<string, unknown>, refuse: [number, string] | null;
+  /** The answer to a change never comes back: after Salesforce saved it, or without it being saved. */
+  let lost: "saved" | "not saved" | null;
   const base = () => ({ id: S_A, personId: CONTACT_A, person: "Ann Example", dog: "Ranger", status: "Asked", topics: ["Heel"], ask: "Pulls", days: ["Mon"], times: [], newTime: false, askedOn: "2026-12-20T15:00:00Z", trainerId: null, trainer: null, startsAt: null, minutes: null,
     link: null, sharedOn: null, seenOn: null, workedOn: null, howItWent: null, practiceNext: null, watchFor: null, rough: null, rev: REV, earlier: [], phone: "LEAK" });
   const world = (): Seen[] => outside((u, init) => {
@@ -124,6 +126,10 @@ describe("the trainers' side", () => {
     if (u.href.startsWith("https://test.salesforce.com/id/")) return json({ user_id: STAFF, organization_id: ORG, display_name: "Pat Staff", active: true });
     if (!u.pathname.startsWith(`${BASE}/training-sessions/`)) return undefined;
     if (refuse && (init?.method === "POST" || refuse[0] === 403)) return json({ error: refuse[1] }, refuse[0]);
+    if (lost && init?.method === "POST") {
+      if (lost === "saved") one = { ...one, ...after };
+      return new Response("", { status: 504 });
+    }
     if (u.pathname.endsWith("/list")) return json({ sessions: [one, { id: "x" }], trainers: [{ id: STAFF, name: "Pat Staff", me: true, email: "LEAK" }, { id: "x", name: "y" }] });
     return json(init?.method === "POST" ? { ...one, ...after, email: "ann@example.org" } : one);
   });
@@ -134,7 +140,7 @@ describe("the trainers' side", () => {
   const post = (cookie: string | undefined, path: string, body: unknown, write = true) => call(e, `${APP}/api/training-sessions/${path}`, { cookie, method: "POST", write, body: JSON.stringify(body) });
   const plan = (over: Record<string, unknown> = {}) => ({ rev: REV, startsAt: hours(48), minutes: 30, trainer: STAFF, link: LINK, ...over });
   const notes = (over: Record<string, unknown> = {}) => ({ rev: REV, rough: "mine", workedOn: "Doors", howItWent: "", practiceNext: "Sit\nWait", watchFor: null, share: true, ...over });
-  beforeEach(() => { one = base(); after = {}; refuse = null; });
+  beforeEach(() => { one = base(); after = {}; refuse = null; lost = null; });
 
   it("needs a staff sign-in, the role, and the app's own page", async () => {
     world();
@@ -203,6 +209,30 @@ describe("the trainers' side", () => {
     const said = await log("training_session%");
     expect(said.map((x) => x.action)).toEqual(["training_session.draft", "training_session.share", "training_session.share"]);
     expect(JSON.stringify(said)).not.toMatch(/Doors|mine|Ranger/);
+  });
+
+  it("knows a change was saved when Salesforce's answer is lost, and says the handler's email didn't go out", async () => {
+    world();
+    const cookie = await signIn(), at = hours(48), NEXT = "f".repeat(32);
+    after = { status: "Scheduled", startsAt: at, minutes: 30, link: LINK, trainer: "Pat Staff", trainerId: STAFF, rev: NEXT };
+    lost = "saved";
+    const res = await post(cookie, `${S_A}/schedule`, plan({ startsAt: at })), d = await res.json<Partial<StaffSessionSaved>>();
+    expect([res.status, d.session?.status, d.session?.startsAt, d.session?.rev, d.told]).toEqual([200, "Scheduled", at, NEXT, "failed"]);
+    // The handler's address came with the answer that was lost, so nothing could be sent: the trainer is told to let them know.
+    expect(await readOutbox(e)).toEqual([]);
+    // Notes shared the same way.
+    one = { ...one, startsAt: hours(-2), rev: REV };
+    after = { status: "Done", sharedOn: hours(0), link: null, rough: "mine", workedOn: "Doors", practiceNext: "Sit\nWait", rev: NEXT };
+    expect([(await (await post(cookie, `${S_A}/notes`, notes())).json<Partial<StaffSessionSaved>>()).told, one.status]).toEqual(["failed", "Done"]);
+    // Not saved, and no answer: still an error, and nothing is claimed.
+    one = base(); after = {}; lost = "not saved";
+    const no = await post(cookie, `${S_A}/schedule`, plan({ startsAt: at }));
+    expect([no.status, await no.json()]).toEqual([502, { error: "salesforce_unavailable" }]);
+    // A session that reads differently from what was asked isn't taken for this change.
+    one = { ...base(), status: "Scheduled", startsAt: hours(24), minutes: 30, link: LINK, trainer: "Pat Staff", trainerId: STAFF };
+    expect((await post(cookie, `${S_A}/schedule`, plan({ startsAt: at }))).status).toBe(502);
+    expect((await post(cookie, `${S_A}/cancel`, { rev: REV })).status).toBe(502);
+    expect((await log("training_session%")).map((x) => `${String(x.action).split(".")[1]} ${x.outcome}`)).toEqual(["schedule ok", "share ok", "schedule error", "schedule error", "cancel error"]);
   });
 });
 

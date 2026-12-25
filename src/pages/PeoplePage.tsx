@@ -1,6 +1,6 @@
 import "../styles/person.css";
 import { useMemo, useState } from "react";
-import { api, errorText } from "../lib/api";
+import { ApiError, api, errorText } from "../lib/api";
 import { shortDate, timeOfDay } from "../lib/format";
 import { STAGES, recentList, stageList, type StageKey } from "../lib/intake";
 import { useMyTrack } from "../lib/my-track";
@@ -125,12 +125,17 @@ function Recent({ d }: { d: IntakeData }) {
 /** Nothing to approve here: the account already exists, or the address is somebody else's. */
 const SETTLED = ["has_account", "email_in_use"];
 
+/** Where member accounts aren't switched on there is nobody to approve: that is not a list that couldn't be read. */
+const unreadText = (e: unknown): string => (e instanceof ApiError && e.code === "not_set_up" ? "" : errorText(e));
+
 /** Interest forms and sign-ups that couldn't be tied to one Contact safely, or only the sign-ups. Hidden when there are none. */
 function AccountsToApprove({ signupsOnly }: { signupsOnly: boolean }) {
-  const { data, reload } = useData(() => api.accountReview(), "accounts", { keep: true });
+  const { data, err: unread, reload } = useData(() => api.accountReview(), "accounts", { keep: true, text: unreadText });
   const { list, used } = useKeepPlace<HTMLUListElement>(data);
   const [err, setErr] = useState<string | null>(null);
   const count = !data ? 0 : signupsOnly ? data.signups : data.count;
+  // A list that couldn't be read says so: no panel at all would read as nobody waiting for an account.
+  if (!data && unread) return <p className="error" role="alert">Couldn&rsquo;t check for accounts to approve. {unread} <button type="button" className="link-btn" onClick={reload}>Try again</button></p>;
   if (!data || count === 0) return null;
   const rows = data.rows.filter((r) => !signupsOnly || r.from === "signup");
   const close = (id: string, i: number) => {

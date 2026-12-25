@@ -135,6 +135,24 @@ private class WCF_AppTrainingTest {
         System.assertEquals(1, [SELECT COUNT() FROM WCF_Module_Progress__c WHERE Contact__c = :lee AND Opened_By_Trainer__c = true]);
     }
 
+    /** A trainer who is a WCF dog handler too: their own answers are someone else's to mark, the same as on Everything waiting. */
+    @IsTest static void aTrainerNeverMarksOrOpensTheirOwn() {
+        Id lee = who('StaffTrainOne'), tid = tryId();
+        User t = WCF_AppTestRoles.staff('trainown', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Training_Staff' });
+        update new Contact(Id = lee, WCF_Staff_User__c = t.Id);
+        WCF_AppSafety.reset();
+        System.runAs(t) {
+            Map<String, Object> o = call('GET', 'overview', null, null, 200);
+            System.assertEquals(0, ((List<Object>) o.get('toMark')).size(), 'their own answers are not theirs to mark');
+            System.assertEquals(0, ((List<Object>) o.get('handlers')).size(), 'nor are their own modules theirs to open');
+            System.assertEquals('not_found', call('GET', 'try', new Map<String, String>{ 'id' => tid }, null, 404).get('error'), 'not the marking guide for their own answers');
+            System.assertEquals('not_found', call('POST', 'mark', null, new Map<String, Object>{ 'id' => tid, 'points' => new List<Object>{ 2, 2 } }, 404).get('error'));
+            System.assertEquals('not_found', call('POST', 'open', null, new Map<String, Object>{ 'contactId' => lee, 'n' => 5 }, 404).get('error'));
+        }
+        System.assertEquals(WCF_Training.TO_MARK, [SELECT Status__c FROM WCF_Quiz_Attempt__c WHERE Id = :tid].Status__c, 'still waiting for another trainer');
+        System.assertEquals(0, [SELECT COUNT() FROM WCF_Module_Progress__c WHERE Contact__c = :lee AND Opened_By_Trainer__c = true]);
+    }
+
     @IsTest static void staffWithoutTheTrainingPermissionSeeNothing() {
         Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
         String u = 'zz.train.std.' + System.currentTimeMillis() + '@example.com';

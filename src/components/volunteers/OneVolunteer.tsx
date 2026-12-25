@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { ApiError } from "../../lib/api";
 import { eventErrorText, eventsApi } from "../../lib/events-api";
-import type { HoursLog } from "../../lib/events-types";
+import { hoursWentIn, type HoursLog } from "../../lib/events-types";
 import { addDays, fullDay, shortDate, todayEt } from "../../lib/format";
 import { SIGN_TEXT, hoursApi, hoursErrorText, toldText, type HoursChanged } from "../../lib/hours-api";
 import { ENTRY_TEXT, STAFF_BACK_DAYS, cleanSignature, sayHours, type EntryProblem, type VolunteerHoursPerson } from "../../lib/volunteer-hours";
@@ -69,12 +70,19 @@ function EventHours({ who, log, onSaved }: { who: Picked | null; log: HoursLog; 
     if (!eventId) return setErr("Pick the event the hours were for.");
     if (!day || day > today || day < addDays(today, -365)) return setErr("Pick a day in the last 12 months, not in the future.");
     setBusy(true);
-    try {
-      onSaved(await eventsApi.addHours(who.id, eventId, day, hours));
+    const added = (l: HoursLog) => {
+      onSaved(l);
       setSaid(`${hoursText(hours)} added for ${who.name} on ${shortDate(day)}.`);
       setTimes((n) => n + 1);
+    };
+    try {
+      added(await eventsApi.addHours(who.id, eventId, day, hours));
     } catch (e) {
-      setErr(eventErrorText(e));
+      // No answer, or a broken one: Salesforce may have kept the hours all the same, and a second press would add them
+      // twice. So the log is read again, and hours that are in it now are saved.
+      const now = !(e instanceof ApiError) || e.status >= 500 ? await eventsApi.hoursLog().catch(() => null) : null;
+      if (now && hoursWentIn(log, now, { personId: who.id, eventId, day, hours })) added(now);
+      else setErr(eventErrorText(e));
     } finally {
       setBusy(false);
     }

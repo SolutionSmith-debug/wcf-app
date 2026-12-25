@@ -15,7 +15,7 @@ export function DogLessonsPage() {
       </div>
       <p className="notice-plain">
         <strong>Drafts, waiting for a vet to review.</strong> Don&rsquo;t teach from these lessons or rely on them for a real dog yet. In an emergency, call a vet.
-        On this test site, dog handlers can see these drafts too. Real handlers can&rsquo;t until a vet approves them.
+        {d && (d.handlersToo ? " On this test site, dog handlers can see these drafts too. Real handlers can’t until a vet approves them." : " Dog handlers can’t see these lessons until a vet approves them.")}
       </p>
       {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}

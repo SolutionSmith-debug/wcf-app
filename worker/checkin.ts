@@ -18,7 +18,7 @@ import { MemberServiceOff } from "./member-data";
 import { programOnly } from "./member-me";
 import { slowDown, type Limit, type MC } from "./member-store";
 import type { Env, MemberVars } from "./types";
-import { BASELINE, MAX_STEP, cleanAnswers, cleanIntake, isWave, type CheckinSave } from "../src/lib/checkin";
+import { BASELINE, MAX_STEP, cleanAnswers, cleanIntake, isWave, phoneOk, type CheckinSave } from "../src/lib/checkin";
 
 export const checkin = new Hono<{ Bindings: Env; Variables: MemberVars }>();
 checkin.use("*", requireMember, noInput, programOnly);
@@ -73,8 +73,11 @@ checkin.get("/", noInput, async (c) => {
 
 for (const kind of ["draft", "submit"] as const) {
   checkin.post(`/${kind}`, notShared, requireAppWrite, noInput, async (c) => {
-    const v = await body(c);
-    if (!v) return c.json({ error: "bad_request" }, 400);
+    const sent = await body(c);
+    if (!sent) return c.json({ error: "bad_request" }, 400);
+    // A draft keeps a phone number only once it is one. Salesforce checks the number on a draft too and refuses all of it, so
+    // while the box held half a number nothing was saved, and "Save and finish later" said to try again in a minute.
+    const v = kind === "draft" && sent.intake?.phone && !phoneOk(sent.intake.phone) ? { ...sent, intake: { ...sent.intake, phone: null } } : sent;
     const m = c.get("member");
     // Sample data (localhost only) keeps nothing, so there's nothing to slow down, and checks can run it again and again.
     const w = mock(c) ? 0 : await slowDown(c.env, `checkin-${kind}`, m.memberId, kind === "submit" ? SUBMIT_LIMIT : DRAFT_LIMIT);

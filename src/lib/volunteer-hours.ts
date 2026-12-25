@@ -23,6 +23,17 @@ export const HOURS_BACK_DAYS = 365;
 export const STAFF_BACK_DAYS = 455;
 /** How long a volunteer's own link works. */
 export const LINK_DAYS = 90;
+/**
+ * The token in a link's address, after the #. An email program can leave a stray % in it, which a browser can't read as an
+ * address at all: that is a link that doesn't work, so the answer is no token, never a page that won't open.
+ */
+export function linkToken(hash: string): string {
+  try {
+    return decodeURIComponent(hash.slice(1));
+  } catch {
+    return "";
+  }
+}
 
 export interface WorkEntry { day: string; hours: number; kind: WorkKind; place: WorkPlace; details: string }
 
@@ -80,6 +91,17 @@ export interface WaitingHours extends WorkEntry { ref: string }
  */
 export interface MyHours {
   firstName: string | null; today: string; agreed: boolean; waiting: WaitingHours[]; approved: ApprovedHours[]; declined: WorkEntry[]; more: boolean;
+}
+
+/**
+ * Whether hours a volunteer just sent are waiting now, when they weren't before the press. The answer to a save can be lost
+ * after Salesforce kept the hours: the page then said they couldn't be saved, and a second try said "You already sent these
+ * same hours". So the page reads the hours again before it says that. The same work is what Salesforce calls the same
+ * (WCF_VolunteerHours.isDuplicate): the day, the hours, the kind and the words.
+ */
+export function hoursWereSent(before: MyHours, after: MyHours, sent: WorkEntry): boolean {
+  const same = (w: WorkEntry) => w.day === sent.day && w.hours === sent.hours && w.kind === sent.kind && w.details === sent.details;
+  return after.waiting.some(same) && !before.waiting.some(same);
 }
 
 // ── staff ────────────────────────────────────────────────────────────────────
