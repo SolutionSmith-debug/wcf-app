@@ -141,6 +141,10 @@ export function largeSplit(d: LargeEvent): { eventId: string | null; name: strin
   });
 }
 
-/** People at one table, in seat order, those without a seat number last. */
+/**
+ * People at one table, in seat order, those without a seat number last. Someone who canceled still shows at a table
+ * they hold: Salesforce keeps their seat (nobody else can be given it) until staff move them off. With no table
+ * they hold nothing and aren't listed.
+ */
 export const atTable = (p: Pick<EventPlan, "guests">, tableId: string | null): PlanGuest[] =>
-  p.guests.filter((g) => g.tableId === tableId && g.state !== "canceled").sort((a, b) => (a.seat ?? 999) - (b.seat ?? 999) || a.name.localeCompare(b.name));
+  p.guests.filter((g) => g.tableId === tableId && (g.state !== "canceled" || tableId !== null)).sort((a, b) => (a.seat ?? 999) - (b.seat ?? 999) || a.name.localeCompare(b.name));

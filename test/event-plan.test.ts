@@ -8,7 +8,7 @@ import { testJpeg } from "./photo-fake";
 import { TOOLS } from "../worker/agent-tools";
 import { shapePlan } from "../worker/event-plan";
 import { shapeLarge } from "../worker/large-event";
-import { addedCost, bottomLine, largeBottom, largeSplit, type EventPlan, type LargeEvent, type PlanCost } from "../src/lib/event-plan";
+import { addedCost, atTable, bottomLine, largeBottom, largeSplit, type EventPlan, type LargeEvent, type PlanCost } from "../src/lib/event-plan";
 import { HEARD_ABOUT } from "../src/lib/member-events";
 import heard from "../salesforce/objects/CampaignMember/fields/Heard_About_WCF__c.field-meta.xml?raw";
 import volunteerStaff from "../salesforce/permissionsets/WCF_Volunteer_Staff.permissionset-meta.xml?raw";
@@ -182,6 +182,15 @@ describe("Event planning for staff", () => {
     // Nothing new says what was typed: the receipt goes nowhere rather than on someone else's cost.
     expect(addedCost(had, [had[0], theirs, twin], { item: "Tent", amount: 99, on: "2027-01-07" })).toBeNull();
     expect(addedCost(had, had, typed)).toBeNull();
+  });
+
+  it("still shows a guest who canceled at the table they hold, so staff can see why the seat is taken and free it", () => {
+    const seated = plan().guests[0] as Record<string, unknown>;
+    const p = shapePlan(plan({ guests: [{ ...seated, state: "canceled" }, { ...seated, id: "a6GWK0000000002AAA", personId: "003WK00000000CYAAA", name: "Cy Example", tableId: null, seat: null, state: "canceled" }] }), EV);
+    // Salesforce still counts their place at the table (seat_taken, table_full), so the page has to show it.
+    expect(atTable(p, T1).map((g) => [g.name, g.seat, g.state])).toEqual([["Ann Example", 2, "canceled"]]);
+    // With no table they hold nothing: they stay off "No table yet".
+    expect(atTable(p, null)).toEqual([]);
   });
 
   it("is no agent's tool, and Salesforce's lists and roles match the app's", () => {
