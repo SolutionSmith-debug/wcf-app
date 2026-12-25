@@ -340,6 +340,18 @@ describe("grouping by track", () => {
     expect(firstRows({ work: [], items }, 5).items).toEqual(items.slice(0, 5));
   });
 
+  it("a long list never folds away someone who asked for a call, or a late follow-up", () => {
+    // Salesforce's order: high-risk results, then late ones, then the longest wait. A call asked for today is the newest, so it comes last.
+    const work = [
+      wi(0, { reason: "High-Risk Result", priority: 1 }), wi(1, { reason: "High-Risk Result", priority: 1 }),
+      ...[2, 3, 4, 5, 6].map((n) => wi(n, { overdue: true })), ...[7, 8, 9].map((n) => wi(n, {})), wi(10, { reason: "Call Request" }),
+    ];
+    const few = firstRows({ work, items: [] }, 5).work;
+    expect(few.map((w) => w.ref)).toEqual(["OUT-0", "OUT-1", "OUT-2", "OUT-3", "OUT-4", "OUT-5", "OUT-6", "OUT-10"]);
+    // Everyone Home lists under who needs a call today is in view on Everything waiting too.
+    expect(needsToday(base({ work })).filter((w) => !few.includes(w))).toEqual([]);
+  });
+
   it("names what was checked and is clear, never what couldn't be checked or isn't theirs", () => {
     const d = base({ areas: ["followups", "binders", "formErrors", "quizzes"], failed: ["quizzes"] });
     expect(clearAreas(d, null, "yours")).toEqual(["formErrors"]);
