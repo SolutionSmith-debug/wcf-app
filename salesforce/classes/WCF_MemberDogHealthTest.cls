@@ -86,6 +86,14 @@ private class WCF_MemberDogHealthTest {
         System.assertEquals(200, post('heat/change', fix).get('_status'));
         System.assertEquals(true, [SELECT Seen_By_Staff__c FROM WCF_Dog_Heat__c WHERE Id = :hid].Seen_By_Staff__c);
 
+        // Only the capitals of the note changed: that is saved too, and staff look again.
+        fix.put('note', 'ONE');
+        System.assertEquals(200, post('heat/change', fix).get('_status'));
+        WCF_Dog_Heat__c caps = [SELECT Note__c, Seen_By_Staff__c FROM WCF_Dog_Heat__c WHERE Id = :hid];
+        System.assert('ONE'.equals(caps.Note__c), 'the note as it was typed: ' + caps.Note__c);
+        System.assertEquals(false, caps.Seen_By_Staff__c, 'staff look at it again');
+        WCF_DogHealth.seen(hid);
+
         fix.put('on', day(10));
         fix.put('signs', new List<String>{ 'Swelling' });
         fix.put('note', '');
