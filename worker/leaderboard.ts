@@ -41,6 +41,7 @@ import { LEADER_BASE, dropProof, isProofKey, newProofKey, roomToShow } from "./p
 import { SalesforceError } from "./salesforce";
 import { now } from "./session";
 import { checkStorageAlert, released, reserve, stored, takeOps, unreserve } from "./storage-budget";
+import { maybeSaved } from "./storage-unsure";
 import type { Env, MemberVars } from "./types";
 import { isClean } from "./video-check";
 import { isDay } from "../src/lib/donor-pages";
@@ -110,7 +111,12 @@ async function ask(c: MC, sample: () => Record<string, unknown>, path: string, h
   }
   const res = await serviceFetch(c.env, path, how.body ? { base: LEADER_BASE, body: { contact, ...how.body } } : { base: LEADER_BASE, query: { contact, ...how.query } });
   if (!res.ok) refuse(res.status, obj(await res.json().catch(() => null)).error);
-  return mustBeFor(await res.json(), contact);
+  const answer: unknown = await res.json();
+  try {
+    return mustBeFor(answer, contact);
+  } catch {
+    throw new SalesforceError("upstream", "answer was for a different record", "wrong_record");   // a code of its own: no proof is kept on the word of it
+  }
 }
 
 // ── routes ───────────────────────────────────────────────────────────────────
@@ -157,7 +163,7 @@ const room = async (c: MC, s: Sent) => {
   const r = await ask(c, () => sampleRoom(c.get("member").contactId, s), "/room", { query: { event: s.event, list: s.list, mark: String(s.mark), date: s.date } });
   if (r.room !== true) throw unreadable("the answer");
 };
-/** Puts the result in Salesforce to wait for WCF. If that fails, its proof goes too. */
+/** Puts the result in Salesforce to wait for WCF. If Salesforce says no, its proof goes too. */
 async function save(c: MC, s: Sent, key: string, type: string) {
   try {
     const r = await ask(c, () => sampleSend(c.get("member").contactId, s, key, type), "/send", { body: { ...s, key, type } });
@@ -166,7 +172,9 @@ async function save(c: MC, s: Sent, key: string, type: string) {
     await checkStorageAlert(c.env);
     return c.json({ ok: true });
   } catch (e) {
-    await dropProof(c.env, key);
+    // Salesforce may have saved the result and only its answer was lost: then the proof has to stay, or WCF has a result
+    // nobody can check. The daily run deletes a file no result names (sweepProofs).
+    if (!maybeSaved(e)) await dropProof(c.env, key);
     return trouble(c, "send", e);
   }
 }

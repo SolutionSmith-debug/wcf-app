@@ -13,8 +13,10 @@ export const lf = {
   answerFor: null as string | null,
   /** Refuse the next send with this. */
   no: null as [number, string] | null,
+  /** Save the next send, then lose the answer: Salesforce has the result and the app never hears so. */
+  lost: false,
 };
-export const resetLeaders = () => Object.assign(lf, { rows: [], out: new Set<string>(), sent: [], answerFor: null, no: null });
+export const resetLeaders = () => Object.assign(lf, { rows: [], out: new Set<string>(), sent: [], answerFor: null, no: null, lost: false });
 let n = 0;
 export const leaderId = () => `a5RWK00000${String(++n).padStart(4, "0")}AAAA`;
 const NAMES = [["Ann", "E"], ["Bo", "E"], ["Cy", "F"]];
@@ -54,5 +56,9 @@ export function leaderFake(u: URL, init?: RequestInit): Response {
   if (lf.no) return json({ error: lf.no[1] }, lf.no[0]);
   if (route === "room") return json({ contactId, room: true });
   lf.rows.push({ id: leaderId(), member: contact, event: String(body.event), list: String(body.list), mark: Number(body.mark), date: String(body.date), state: "Waiting", reason: null, key: String(body.key), type: String(body.type), show: body.show === true });
+  if (lf.lost) {
+    lf.lost = false;
+    throw new DOMException("The operation timed out.", "TimeoutError");
+  }
   return json({ contactId, sent: true });
 }

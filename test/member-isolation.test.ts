@@ -4504,6 +4504,22 @@ describe("the leaderboard: every member sees the same one, each changes only the
     lf.no = null;
     expect((await a.post(`${L}/photo`, { ...good, date: back(90), jpeg })).status).toBe(200);
   });
+
+  it("keeps the proof of a result Salesforce saved when only its answer was lost, so WCF can still open it", async () => {
+    const a = await join(CONTACT_A, "ann@example.org", ef);
+    // Salesforce saves the result and the app never hears back: the member is told it didn't work, and the picture has to stay.
+    lf.lost = true;
+    expect((await a.post(`${L}/photo`, { ...good, jpeg })).status).toBe(502);
+    expect(lf.rows).toMatchObject([{ member: CONTACT_A, state: "Waiting" }]);
+    expect(await files()).toEqual([lf.rows[0].key]);
+    // The same for a video: it is whole in the storage before Salesforce is told.
+    lf.rows = [];
+    for (const k of await files()) await ef.MEDIA!.delete(k);
+    lf.lost = true;
+    expect((await film(a, testMp4({ pad: 200 }))).status).toBe(502);
+    expect(await files()).toEqual([lf.rows[0].key]);
+    expect(await logged()).toEqual([]);
+  });
 });
 
 describe("Volunteer hours outside an event: the member's own, waiting until WCF approves them", () => {
