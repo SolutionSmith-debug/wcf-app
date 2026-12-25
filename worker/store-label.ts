@@ -20,7 +20,7 @@ import { useMock } from "./data";
 import { jsonObject, requireAppWrite, requireSession, type C } from "./guard";
 import { now } from "./session";
 import { ShopError, shopConfigured } from "./shop";
-import { ShipError, buy, findShipment, labelPdf, labels, labelsConfigured, prices, voidLabel, weigh, withoutBuyer, type Label, type Shipment } from "./shipstation";
+import { ShipError, buy, findShipment, labelPdf, labels, labelsConfigured, pack, prices, voidLabel, withoutBuyer, type Label, type Shipment } from "./shipstation";
 import { mockBuy, mockLook, mockPdf, mockPrices, mockVoid } from "./store-label-sample";
 import { ORDER_ID, findOrder, logOrder, mayUse, reopenOrder, storeFail, trackingUrl } from "./store";
 import type { Env, Vars } from "./types";
@@ -117,7 +117,13 @@ storeLabel.post("/orders/:id/label/prices", async (c) => {
     else {
       const s = await theShipment(c, o);
       if (s.status !== "pending" || (await labels(c.env, s.id)).length) throw new LabelNo("has_label");
-      await weigh(c.env, s, box);
+      try {
+        await pack(c.env, s, box);
+      } catch (e) {
+        if (!(e instanceof ShipError) || e.code !== "refused") throw e;
+        console.error("store_label", e.message);
+        throw new LabelNo("label_refused", 409, withoutBuyer(e.said, s));
+      }
       shipment = s.id;
       got = await prices(c.env, s.id);
     }

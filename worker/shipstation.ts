@@ -1,7 +1,7 @@
 // WCF's own ShipStation account, for the shipping labels on Store orders (store-label.ts). Its API V2 (V1 is on its way out):
 //
 //   find      the shipment ShipStation made from a shop order, by its number
-//   weigh     save the packed weight and size on it
+//   pack      save the packed weight and size on it, and what it is insured for
 //   prices    what each service costs for it, and the postage left
 //   buy       a label at one of those prices. This spends WCF's postage
 //   labels    the labels a shipment has; pdf: one of them, to print again; void: cancel one and ask for the postage back
@@ -114,23 +114,46 @@ export function withoutBuyer(said: string, s: Shipment): string {
 const READ_ONLY = ["shipment_id", "created_at", "modified_at", "shipment_status", "tags", "total_weight", "batch_ids", "sales_order_ids"];
 const same = (a: Box | null, b: Box) => a !== null && a.ounces === b.ounces && a.length === b.length && a.width === b.width && a.height === b.height;
 
-/** Saves the packed weight and size, only when they differ. Everything else goes back as it came. */
-export async function weigh(env: Env, s: Shipment, box: Box): Promise<void> {
-  if (same(s.box, box)) return;
-  const { weight: _w, dimensions: _d, ...pack } = list(s.raw.packages)[0] ?? {};
+/** Dollars written as money or as a plain number, in cents; null when it isn't there. */
+const paid = (x: unknown): number | null => (x === undefined || x === null ? null : typeof x === "number" ? cents({ amount: x, currency: "usd" }) : cents(x));
+
+/**
+ * What to insure a shipment for, in cents: what the customer paid, the same as ShipStation's own page. WCF's account insures
+ * shop orders, but ShipStation leaves the value out of the API, then refuses the label. null = it isn't insured, or has a value.
+ */
+function toInsure(s: Shipment): number | null {
+  const by = text(s.raw.insurance_provider, 40), items = list(s.raw.items);
+  if (!by || by === "none" || (paid(obj(list(s.raw.packages)[0]).insured_value) ?? 0) > 0) return null;
+  const total = paid(s.raw.amount_paid);
+  if (total) return total;
+  const each = items.map((i) => { const p = paid(i.unit_price); return p === null || typeof i.quantity !== "number" ? null : p * i.quantity; });
+  if (each.length && each.every((n) => n !== null)) return Math.round(each.reduce<number>((n, p) => n + (p ?? 0), 0)) + (paid(s.raw.shipping_paid) ?? 0) + (paid(s.raw.tax_paid) ?? 0);
+  if (total === 0) return 0;
+  throw new ShipError("refused", "no value to insure", "The order is insured, but has no value to insure it for.");
+}
+
+/** Saves the packed weight and size, and the insured value, only when they change. Everything else goes back as it came. */
+export async function pack(env: Env, s: Shipment, box: Box): Promise<void> {
+  const insure = toInsure(s);
+  if (same(s.box, box) && insure === null) return;
+  const { weight: _w, dimensions: _d, ...rest } = list(s.raw.packages)[0] ?? {};
   const body: Obj = { ...s.raw };
   for (const k of READ_ONLY) delete body[k];
   body.packages = [{
-    ...pack, weight: { value: box.ounces, unit: "ounce" },
+    ...rest, weight: { value: box.ounces, unit: "ounce" },
     ...(box.length ? { dimensions: { unit: "inch", length: box.length, width: box.width, height: box.height } } : {}),
+    ...(insure ? { insured_value: { currency: "usd", amount: insure / 100 } } : {}),
   }];
+  // Nothing was paid, so there is nothing to insure.
+  if (insure === 0) body.insurance_provider = "none";
   await ask(env, "PUT", `shipments/${s.id}`, body);
 }
 
 /** Media and Library Mail are for books and the like, One Rate needs FedEx's own box, and the Postal Service folded the last two into Ground Advantage. */
 const NOT_FOR_US = /media mail|library mail|one ?rate|first class mail(?! international)|parcel select/;
 
-export interface Rate { id: string; carrier: string; service: string; cents: number; days: number | null }
+/** cents: all of it. insurance: the part that is insurance. */
+export interface Rate { id: string; carrier: string; service: string; cents: number; insurance: number; days: number | null }
 
 /** What each service costs, cheapest first, and the postage left (WCF's carriers share one balance, and each reports it). */
 export async function prices(env: Env, shipmentId: string): Promise<{ rates: Rate[]; balance: number | null }> {
@@ -146,7 +169,7 @@ export async function prices(env: Env, shipmentId: string): Promise<{ rates: Rat
     const own = r.package_type === null || r.package_type === undefined || r.package_type === "package";
     const names = `${text(r.service_type, 80)} | ${text(r.service_code, 80)} | ${text(r.package_type, 80)}`.toLowerCase().replace(/[-_®™]/g, (m) => (m === "®" || m === "™" ? "" : " "));
     if (!id || !own || NOT_FOR_US.test(names) || !(total > 0) || r.validation_status === "invalid" || r.trackable !== true) return [];
-    return [{ id, carrier: text(r.carrier_friendly_name, 40) || "Carrier", service: text(r.service_type, 80) || text(r.service_code, 80), cents: total, days: typeof r.delivery_days === "number" && r.delivery_days > 0 ? r.delivery_days : null }];
+    return [{ id, carrier: text(r.carrier_friendly_name, 40) || "Carrier", service: text(r.service_type, 80) || text(r.service_code, 80), cents: total, insurance: cents(r.insurance_amount) ?? 0, days: typeof r.delivery_days === "number" && r.delivery_days > 0 ? r.delivery_days : null }];
   });
   rates.sort((a, b) => a.cents - b.cents);
   return { rates: rates.slice(0, 12), balance: left.length ? Math.round(Math.max(...left) * 100) : null };
@@ -166,12 +189,12 @@ const serviceName = (code: string) => code.split("_").filter(Boolean).map((w) =>
 function cleanLabel(x: unknown): Label | null {
   const l = obj(x), id = seId(l.label_id), shipmentId = seId(l.shipment_id), number = text(l.tracking_number, 60);
   if (!id || !shipmentId || l.voided === true || l.is_return_label === true || (l.status !== "completed" && l.status !== "processing")) return null;
-  const cost = cents(l.shipment_cost);
+  const cost = cents(l.shipment_cost), insurance = cents(l.insurance_cost);
   return {
     id, shipmentId, pdf: typeof obj(l.label_download).pdf === "string" ? String(obj(l.label_download).pdf) : null,
     shown: {
       carrier: carrierName(text(l.carrier_code, 40)), service: serviceName(text(l.service_code, 80)),
-      number: /^[A-Za-z0-9-]{4,60}$/.test(number) ? number : null, url: null, cents: l.shipment_cost ? cost : null, boughtAt: when(l.created_at),
+      number: /^[A-Za-z0-9-]{4,60}$/.test(number) ? number : null, url: null, cents: l.shipment_cost && cost !== null && insurance !== null ? cost + insurance : null, boughtAt: when(l.created_at),
     },
   };
 }

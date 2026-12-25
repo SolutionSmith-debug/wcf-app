@@ -83,6 +83,8 @@ export interface LabelPrice {
   /** Sealed for this order: only a price that was shown can be bought. */
   ref: string;
   carrier: string; service: string; cents: number; days: number | null;
+  /** The part of cents that insures the package. */
+  insurance: number;
 }
 export interface LabelPrices { prices: LabelPrice[]; /** Postage left in ShipStation, in cents. */ balance: number | null }
 export const dollars = (cents: number): string => `$${(cents / 100).toFixed(2)}`;
