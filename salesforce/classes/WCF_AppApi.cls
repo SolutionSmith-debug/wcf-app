@@ -148,6 +148,8 @@ global with sharing class WCF_AppApi {
                 if (status == WCF_Outreach.UNREACHABLE && !isOpen(now)) { send(409, err('closed')); return; }
                 o.Status__c = now.Status__c;
                 o.Log__c = now.Log__c;   // with a colleague's line from a moment ago, so this one is added after it, not over it
+                // One line of history each: a note typed on two lines would put its second line above its first.
+                note = note.replaceAll('\\s+', ' ').trim();
                 WCF_Outreach__c updated = WCF_Outreach.setStatus(o, status, UserInfo.getName(), note);
                 if (updated == null) { send(400, err('bad_request')); return; }
                 if (key != null) update kept;

@@ -125,6 +125,18 @@ private class WCF_AppApiTest {
         System.assertEquals(409, call('POST', 'outreach', null, body(new Map<String, Object>{ 'id' => risk.Id, 'status' => 'Unable to Reach' })).get('_status'), 'finished');
     }
 
+    @IsTest static void aNoteTypedOnTwoLinesIsOneLineOfHistory() {
+        WCF_Outreach__c o = [SELECT Id, Contact__c FROM WCF_Outreach__c WHERE Reason__c = 'High-Risk Result' LIMIT 1];
+        System.assertEquals(200, call('POST', 'outreach', null, body(new Map<String, Object>{ 'id' => o.Id, 'status' => 'Contacted', 'note' => 'ZZ first line\nZZ second line' })).get('_status'));
+        List<Object> log;
+        for (Object x : (List<Object>) call('GET', 'person', new Map<String, String>{ 'id' => o.Contact__c }, null).get('outreach')) {
+            Map<String, Object> m = (Map<String, Object>) x;
+            if (m.get('id') == o.Id) log = (List<Object>) m.get('log');
+        }
+        System.assert(((String) log[0]).endsWith('Contacted: ZZ first line ZZ second line'), 'newest first, the whole note: ' + log[0]);
+        System.assertEquals(2, log.size(), 'this line and the one it had');
+    }
+
     @IsTest static void rejectsBadWrites() {
         WCF_Outreach__c o = [SELECT Id FROM WCF_Outreach__c LIMIT 1];
         System.assertEquals(400, call('POST', 'outreach', null, JSON.serialize(new Map<String, Object>{ 'id' => o.Id, 'status' => 'Pending Outreach' })).get('_status'));
