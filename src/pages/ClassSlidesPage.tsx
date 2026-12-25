@@ -91,6 +91,9 @@ export function ClassSlidesPage({ week }: { week: number }) {
   };
 
   const row = d?.rows[at];
+  // How many slides there are right now, for a step that finishes later (a PowerPoint's pictures take a while to go up).
+  const count = useRef(0);
+  count.current = d?.rows.length ?? 0;
   return (
     <>
       <div className="page-head no-print">
@@ -120,9 +123,11 @@ export function ClassSlidesPage({ week }: { week: number }) {
           {problem && <p className="error" role="alert">{problem}</p>}
           <Said text={said} />
           <Bring week={week} have={d.rows.length} onSlides={(s, keep, name) => {
-            const rows = [...(keep ? d.rows : []), ...s.map(rowOf)];
-            change((x) => ({ rows, title: x.title && keep ? x.title : x.title || name.slice(0, DECK_TITLE_MAX) }));
-            setAt(keep ? d.rows.length : 0);
+            // This runs once the pictures are up, which can be a minute after the file was picked. So the new slides go after the
+            // slides as they are now: anything typed, added or deleted meanwhile stays.
+            const added = s.map(rowOf);
+            change((x) => ({ rows: [...(keep ? x.rows : []), ...added], title: x.title && keep ? x.title : x.title || name.slice(0, DECK_TITLE_MAX) }));
+            setAt(keep ? count.current : 0);
           }} />
           {(d.rows.length > 0 || unsaved) && <TitleField value={d.title} week={week} onChange={(title) => change(() => ({ title }))} />}
           <div className="slides-edit">
