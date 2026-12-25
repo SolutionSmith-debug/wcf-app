@@ -3,7 +3,7 @@
 //
 // What may stay plain: menus and tabs, and inside a sentence a link to a notice, an email address, a phone number or a source
 // outside the app. A link to one of the app's own pages acts as a button, so it is one, even in a sentence: say the sentence,
-// then the button. Anything else needs className="go" (opens something) or "link-btn" (small, in a tight row; also people's
+// then the button. A whole box or row that presses is "cut". Anything else needs className="go" (opens something) or "link-btn" (small, in a tight row; also people's
 // names, phone numbers and email addresses in a list).
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -12,19 +12,18 @@ import ts from "typescript";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const LINKS = new Set(["a", "OutLink", "JumpTo", "Named"]);
-const BRANDED = /^(go|link-btn|btn-[a-z]+|chip|rate-btn|answer|dog-btn|rh-toggle|om-reset)$/;
-/** Parts with a shape of their own, looked at one by one: each opens or picks something without being a line of underlined text. */
-const OWN_SHAPE = /^(tile|brand|skip|event-more|kin|find-btn|menu-fold|menu-btn|om-\w+|msg-row|post-row|vm-row|tk|ts|read-btn)$/;
-/** Whole files that are only sentences, a menu, a list of search results, the footer or the crisis line. */
-const SKIP = new Set(["src/legal/content.tsx", "src/components/QuickFind.tsx", "src/components/LegalFooter.tsx", "src/components/CrisisLine.tsx"]);
+const BRANDED = /^(go|link-btn|btn-[a-z]+|chip|rate-btn|answer|dog-btn|rh-toggle|om-reset|cut)$/;
+/** Parts with a shape of their own: the logo, a card whose Details button or title covers all of it (an event, a post), a menu heading, and the Reading help buttons (styled as a group). */
+const OWN_SHAPE = /^(brand|event-more|post-row|om-h|ts|read-btn)$/;
+/** Whole files that are only sentences: the notices and the crisis line. */
+const SKIP = new Set(["src/legal/content.tsx", "src/components/CrisisLine.tsx"]);
 /** Where a link inside a sentence may go without being a button: a notice, an email or a phone, or outside the app. */
 const MAY_BE_WORDS = /^["{`]*(tel|mailto|sms)[:(]|^"\/(member\/)?(terms|privacy|cookies|accessibility)"/;
 const outside = (n) => tagOf(n) === "OutLink" || attr(n, "target")?.getText() === '"_blank"' || MAY_BE_WORDS.test(attr(n, "href")?.getText() ?? "");
 /** Links made from text staff or members wrote, the list of blanks on a form, and WCF's email address as a part of its own: always inside someone's sentence. */
 const IN_TEXT = new Set(["src/member/fields.tsx", "src/member/Lesson.tsx", "src/member/Apply.tsx", "src/member/GivingPage.tsx", "src/member/Hours.tsx", "src/pages/RealWcfPage.tsx"]);
-/** Buttons that are the row, the picture or the chart mark they pick, or a tab, styled by their own list. A new file here needs a look on the page. */
-const PICKS = new Set(["src/components/LiftViews.tsx", "src/components/SponsorGallery.tsx",
-  "src/member/ForumPage.tsx", "src/pages/BooksPage.tsx", "src/pages/ClassSlidesPage.tsx", "src/pages/FinancesPage.tsx"]);
+/** Buttons that are a picture (a video, with the cut red play mark) or a tab, styled by their own list. A new file here needs a look on the page. */
+const PICKS = new Set(["src/components/SponsorGallery.tsx", "src/member/ForumPage.tsx"]);
 const INLINE = new Set(["strong", "b", "em", "i", "span", "small"]);
 
 const tagOf = (n) => (ts.isJsxElement(n) ? n.openingElement : n).tagName.getText();
@@ -72,7 +71,7 @@ export function plainLinks(file, text) {
       const tag = tagOf(n), has = classes(n), link = LINKS.has(tag);
       if ((link || tag === "button") && !has.some((c) => c === "yesClass" || (c === "className" && link) || BRANDED.test(c) || OWN_SHAPE.test(c))) {
         const plain = link
-          ? !attr(n, "aria-current") && !IN_TEXT.has(file) && !inMenu(n) && !/<img\b/.test(n.getText()) && !(outside(n) && inSentence(around(n)))
+          ? !attr(n, "aria-current")?.getText().includes(`"page"`) && !IN_TEXT.has(file) && !inMenu(n) && !/<img\b/.test(n.getText()) && !(outside(n) && inSentence(around(n)))
           : !PICKS.has(file);
         if (plain) found.push({ line: src.getLineAndCharacterOfPosition(n.getStart()).line + 1, what: n.getText().replace(/\s+/g, " ").slice(0, 150) });
       }

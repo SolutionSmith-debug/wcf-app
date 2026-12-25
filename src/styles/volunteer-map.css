@@ -56,11 +56,8 @@
 .am-swatch-0 { background: var(--g0); }
 .am-swatch-picked { background: #DB0000; border-color: #DB0000; }
 /* the same numbers as a list of buttons */
-.vm-list ul { list-style: none; margin: 0; padding: 0; }
-.vm-list li + li { border-top: 1px solid var(--line); }
-.vm-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: baseline; width: 100%; min-height: 48px; padding: 8px 10px 10px 14px; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
-.vm-row:hover, .vm-row[aria-pressed="true"] { background: var(--chip); }
-.vm-row[aria-pressed="true"]::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--bar); background: #DB0000; }
+.vm-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.vm-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: baseline; width: 100%; min-height: 48px; padding: 8px 14px 10px; color: var(--ink); text-align: left; cursor: pointer; }
 .vm-row[aria-pressed="true"] .vm-row-name { font-weight: 700; }
 .vm-row b { font-variant-numeric: tabular-nums; }
 .vm-row .meter-bar { grid-column: 1 / -1; height: 6px; }

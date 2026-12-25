@@ -92,9 +92,9 @@ function Display({ d, period, picked: asked }: { d: Books; period: Period; picke
   const back = d.spent.some((r) => months.includes(r.month) && r.amount < 0);
   const row = (a: Account) => (
     <li key={a.name}>
-      <button type="button" aria-pressed={a === picked} onClick={() => go({ account: a === picked ? null : a.name })}>
+      <button type="button" className="cut" aria-pressed={a === picked} onClick={() => go({ account: a === picked ? null : a.name })}>
         <PartMark tone={toneOf(all, a)} picked={a === picked} />
-        <span className="fin-name link-btn">{a.name}</span>
+        <span className="fin-name">{a.name}</span>
         <b>{money(a.amount)}</b>
         <span className="fin-share">{share(a.amount)}</span>
       </button>

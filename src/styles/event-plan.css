@@ -55,5 +55,5 @@
 
 /* A large event: its events day by day */
 .le-day { margin: 0 0 14px; }
-.le-pick a[aria-current="page"], .le-pick a[aria-current="page"]:hover { background: var(--paper); color: var(--ink); border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); font-weight: 700; }
+.le-pick { margin: 0 0 16px; }
 .le-part { margin: 0 0 10px; }

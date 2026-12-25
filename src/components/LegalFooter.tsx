@@ -7,11 +7,11 @@ export function LegalFooter({ dark = false, member = false }: { dark?: boolean; 
     <footer className={dark ? "legal-foot dark" : "legal-foot"}>
       <nav aria-label="Policies">
         {(member ? MEMBER_DOCS : STAFF_DOCS).map((d) => (
-          <a key={d.href} href={d.href} onClick={onLink}>{d.label}</a>
+          <a key={d.href} className="link-btn" href={d.href} onClick={onLink}>{d.label}</a>
         ))}
       </nav>
       <p>
-        {ORG}, a 501(c)(3) nonprofit based in Jupiter, Florida. <a href={SITE}>warriorschoice.org</a>
+        {ORG}, a 501(c)(3) nonprofit based in Jupiter, Florida. <a className="link-btn" href={SITE}>warriorschoice.org</a>
       </p>
     </footer>
   );

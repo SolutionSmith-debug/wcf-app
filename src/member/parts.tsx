@@ -98,7 +98,7 @@ export function MemberFrame({ title, onSignOut, sample, shared = false, menu, ha
   const at = routeAt(location.pathname + location.search);
   return (
     <div className="member" data-text={textSize} data-wide={wide ? "" : undefined} data-folded={folded ? "" : undefined} data-arranging={wide && arranging ? "" : undefined}>
-      <JumpTo className="skip" id="main">Skip to content</JumpTo>
+      <JumpTo className="skip cut" id="main">Skip to content</JumpTo>
       <header className="top">
         <a href="/member" onClick={onLink} className="brand">
           <img src="/brand-white.png" alt="Warriors Choice Foundation home" width="292" height="38" />
@@ -114,7 +114,7 @@ export function MemberFrame({ title, onSignOut, sample, shared = false, menu, ha
       {menu && (
         <nav ref={nav} className={open ? "member-nav open" : "member-nav"} aria-label="Your pages">
           {!wide && (
-            <button type="button" className="menu-btn" aria-expanded={open} aria-controls={open ? listId : undefined} onClick={() => (open ? close() : setOpen(true))}>
+            <button type="button" className="menu-btn cut" aria-expanded={open} aria-controls={open ? listId : undefined} onClick={() => (open ? close() : setOpen(true))}>
               <Icon name="menu" />Menu
               <span className="menu-now"><span className="sr-only">, you are on </span>{here}</span>
               <Icon name="down" size={18} />

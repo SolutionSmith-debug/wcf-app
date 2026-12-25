@@ -124,7 +124,7 @@ function HeatRow({ h, mayChange, busy, onStep }: { h: StaffHeat; mayChange: bool
 /** One relative. Its name opens that dog's page. */
 function Kin({ d, what }: { d: DogFacts | null; what: string }) {
   if (!d) return <span className="kin unknown"><strong>Not recorded</strong><span>{what}</span></span>;
-  return <a className="kin" href={`/service-dog/dogs/${d.id}`} onClick={onLink}><strong>{d.name}</strong><span>{[what, d.status].filter(Boolean).join(" · ")}</span></a>;
+  return <a className="kin cut" href={`/service-dog/dogs/${d.id}`} onClick={onLink}><strong>{d.name}</strong><span>{[what, d.status].filter(Boolean).join(" · ")}</span></a>;
 }
 const Side = ({ p, what }: { p: DogParent | null; what: "Father" | "Mother" }) => (
   <div className="tree-side">

@@ -60,11 +60,11 @@ export function HomePage({ name, org }: { name: string; org: string }) {
           <h2 id="counts-h" className="sr-only">Follow-ups at a glance</h2>
           <div className="tiles lead">
             {data ? tiles.map((t) => (
-              <a key={t.key} href={`/work?filter=${t.filter}`} onClick={onLink} className={`tile${t.urgent && t.count > 0 ? " urgent" : ""}`} title={t.hint}>
+              <a key={t.key} href={`/work?filter=${t.filter}`} onClick={onLink} className={`tile cut${t.urgent && t.count > 0 ? " urgent" : ""}`} title={t.hint}>
                 <span className="tile-count">{t.count}</span>
                 <span className="tile-label">{t.label}</span>
               </a>
-            )) : TILES.map((t) => <div key={t.key} className="tile skeleton" aria-hidden="true"><span className="tile-count">–</span><span className="tile-label">&nbsp;</span></div>)}
+            )) : TILES.map((t) => <div key={t.key} className="tile cut skeleton" aria-hidden="true"><span className="tile-count">–</span><span className="tile-label">&nbsp;</span></div>)}
           </div>
         </section>
       )}
