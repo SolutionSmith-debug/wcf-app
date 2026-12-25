@@ -281,7 +281,7 @@ global with sharing class WCF_AppForum {
 
     /** Posts and reports, read and written in system mode. Every caller above has checked the signed-in user's role first. */
     @TestVisible without sharing class Records {
-        final String FIELDS = 'Id, Name, Parent__c, Parent__r.Body__c, Author__c, Author__r.Name, Staff_Author__c, Staff_Author__r.Name, Space__c, Cohort__c, Cohort__r.Name, Group__c, Group__r.Name, Photo__c, Photo_Alt__c, Workout__c, '
+        final String FIELDS = 'Id, Name, Parent__c, Parent__r.Title__c, Parent__r.Body__c, Reply_To__c, Reply_To__r.Body__c, Author__c, Author__r.Name, Staff_Author__c, Staff_Author__r.Name, Space__c, Cohort__c, Cohort__r.Name, Group__c, Group__r.Name, Photo__c, Photo_Alt__c, Workout__c, '
             + 'Body__c, Status__c, Held_For__c, Watch_Match__c, CreatedDate, Last_Activity__c, Decision__c, Decided_By__r.Name, Decided_On__c, Hidden_Reason__c, ' + WCF_ForumFeatures.FIELDS;
 
         void save(WCF_Forum.Config c) { WCF_Forum.save(c); }
@@ -546,7 +546,7 @@ global with sharing class WCF_AppForum {
             }
             DateTime now = System.now();
             WCF_Community_Post__c p = new WCF_Community_Post__c(Staff_Author__c = UserInfo.getUserId(), Space__c = pick, Cohort__c = cohort, Group__c = grp,
-                Parent__c = threadId, Body__c = text, Status__c = WCF_Forum.SHOWN, Shown_On__c = now, Last_Activity__c = threadId == null ? now : null);
+                Parent__c = threadId, Reply_To__c = threadId == null || parent == threadId ? null : parent, Body__c = text, Status__c = WCF_Forum.SHOWN, Shown_On__c = now, Last_Activity__c = threadId == null ? now : null);
             if (threadId == null) WCF_ForumFeatures.fill(p, s.kind, more);
             insert p;
             if (p.Photo__c != null) WCF_ForumFeatures.attach((Id) p.Photo__c, p.Id);
@@ -562,7 +562,8 @@ global with sharing class WCF_AppForum {
         /** One post as a moderator sees it. A member's post on the board: without the name (writer gives it). On their own post as a participant: the words, and nothing about its handling. */
         Map<String, Object> view(WCF_Community_Post__c p, List<Object> reps) {
             Boolean own = WCF_AppSafety.isOwn(p.Author__c), nameless = p.Space__c == WCF_Forum.BOARD && p.Staff_Author__c == null;
-            String thread = p.Parent__r == null || p.Parent__r.Body__c == null ? null : p.Parent__r.Body__c.left(EXCERPT);
+            // What it answers: another reply, or the post that started the thread with its subject first.
+            String above = p.Reply_To__c != null ? p.Reply_To__r.Body__c : p.Parent__c == null ? null : p.Parent__r.Title__c == null ? p.Parent__r.Body__c : p.Parent__r.Title__c + '\n' + p.Parent__r.Body__c;
             Map<String, Object> decided = own || p.Decision__c == null ? null : new Map<String, Object>{
                 'action' => p.Decision__c == 'Shown' ? 'show' : 'hide', 'by' => p.Decided_By__r == null ? null : p.Decided_By__r.Name,
                 'on' => WCF_Forum.stamp(p.Decided_On__c), 'reason' => key(WCF_Forum.HIDE_REASONS, p.Hidden_Reason__c)
@@ -571,7 +572,7 @@ global with sharing class WCF_AppForum {
                 'id' => p.Id, 'ref' => p.Name, 'kind' => WCF_Forum.kindOf(p.Space__c), 'cohort' => p.Cohort__c,
                 'group' => p.Space__c == WCF_Forum.GROUP_SPACE ? p.Group__c : null, 'topic' => p.Space__c == WCF_Forum.GRADUATES && p.Group__r != null ? p.Group__r.Name : null,
                 'space' => p.Space__c == WCF_Forum.GROUP_SPACE ? (p.Group__r == null ? null : p.Group__r.Name) : p.Cohort__r == null ? null : p.Cohort__r.Name,
-                'picture' => p.Photo__c != null, 'alt' => p.Photo_Alt__c, 'workout' => p.Workout__c, 'replyTo' => p.Parent__c, 'replyToText' => thread,
+                'picture' => p.Photo__c != null, 'alt' => p.Photo_Alt__c, 'workout' => p.Workout__c, 'replyTo' => p.Reply_To__c == null ? p.Parent__c : p.Reply_To__c, 'replyToText' => above == null ? null : above.left(EXCERPT),
                 'nameless' => nameless, 'author' => p.Author__c == null || nameless ? null : new Map<String, Object>{ 'personId' => p.Author__c, 'name' => p.Author__r.Name },
                 'postedBy' => p.Author__c != null || p.Staff_Author__r == null ? null : p.Staff_Author__r.Name,
                 'text' => p.Body__c, 'at' => WCF_Forum.stamp(p.CreatedDate), 'status' => p.Status__c == null ? null : p.Status__c.toLowerCase(),

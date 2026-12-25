@@ -61,7 +61,7 @@ function Send({ w, to: { forum, messages }, onEnd }: { w: MyWorkout; to: Places;
       return `Sent to ${(person?.name ?? "them").replace(/\.$/, "")}.`;
     }
     const space = kind === "group" ? (await memberApi.forumOpen({ group: ref! })).ref : ref!;
-    const p = await memberApi.forumPost(space, text, { workout: w.ref });
+    const p = await memberApi.forumPost(space, w.title, text, { workout: w.ref });
     setSupport(p.support);
     setWhere("");
     return p.post.state === "waiting" ? "Thanks. Only you can see this post for now: WCF reads some posts before they show to others." : "Posted.";

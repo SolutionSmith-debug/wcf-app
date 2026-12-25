@@ -3,7 +3,7 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ApiError } from "../lib/api";
-import { POST_MAX, REPLY_MAX, REPORT_REASONS, type ReportReason } from "../lib/forum";
+import { POST_MAX, REPLY_MAX, REPORT_REASONS, SPACE_NAMES, TITLE_MAX, type ForumSpace, type ReportReason } from "../lib/forum";
 import { MESSAGE_MAX } from "../lib/messages";
 import { CONTACT_EMAIL } from "../legal/links";
 import { navigate, onLink } from "../lib/router";
@@ -12,13 +12,20 @@ import { useAction } from "./parts";
 
 const many = (n: number) => n.toLocaleString("en-US");
 
+type Named = Pick<ForumSpace, "kind" | "name">;
+export const spaceTitle = (s: Named): string => (s.kind === "class" ? s.name ?? "Your class" : s.kind === "group" ? s.name ?? "Group" : s.kind === "board" ? "Posts without names" : SPACE_NAMES[s.kind]);
+export const WHO: Record<ForumSpace["kind"], string> = {
+  class: "the people in your class", group: "alumni in this group", graduates: "everyone who has finished the course",
+  board: "everyone in a class and all alumni", wcf: "everyone in a class and all alumni", standard: "everyone in a class and all alumni",
+};
+
 /** What to tell a member about a community request. The rest reads as every other member page does. */
 export function forumError(e: unknown): string {
   if (e instanceof ApiError) {
     switch (e.code) {
       case "closed": return "The community isn't open right now, so that wasn't saved.";
       case "paused": return "New posts aren't being taken right now. Your words weren't posted, and they're still in the box.";
-      case "bad_text": return `Write something first, and keep a post under ${many(POST_MAX)} characters and a reply under ${many(REPLY_MAX)}.`;
+      case "bad_text": return `Give a post a subject and write something in it. Keep a post under ${many(POST_MAX)} characters and a reply under ${many(REPLY_MAX)}.`;
       case "own_post": return "That's your own post. You can take it back instead.";
       case "wcf_post": return `That post is from WCF. To raise something about it, email ${CONTACT_EMAIL}.`;
       case "not_found": return "That isn't showing any more. Reload the page.";
@@ -106,36 +113,49 @@ export function SupportNote() {
 
 /**
  * A box to write in, with how much room is left. It empties only once what was written has been sent.
- * note: a line that stays under the box. children: what else goes with it, like a photo. hold: it can't go just yet.
+ * subject: a line for the subject comes first, and nothing goes without one. note: a line that stays under the box. children: what else goes with it, like a photo. hold: it can't go just yet.
  */
-export function Write({ label, max, busy, hold = false, button, onSend, onCancel, note, kept, children }: {
-  label: string; max: number; busy: boolean; hold?: boolean; button: string; onSend: (text: string) => Promise<boolean>; onCancel?: () => void; note?: string; children?: ReactNode;
+export function Write({ label, max, busy, hold = false, subject = false, open = false, button, onSend, onCancel, note, kept, children }: {
+  label: string; max: number; busy: boolean; hold?: boolean; subject?: boolean; button: string; onSend: (text: string, title: string) => Promise<boolean>; onCancel?: () => void; note?: string; children?: ReactNode;
+  /** It has just been opened by a button: start in its first box. */
+  open?: boolean;
   /** Holds what is typed while the reader looks at another tab of the same page. */
   kept?: { words: Map<string, string>; at: string };
 }) {
   const id = useId();
   const [text, setText] = useState(() => kept?.words.get(kept.at) ?? "");
+  const [title, setTitle] = useState(() => kept?.words.get(`${kept.at}:subject`) ?? "");
   const type = (v: string) => { setText(v); kept?.words.set(kept.at, v); };
-  const left = max - text.trim().length;
+  const name = (v: string) => { setTitle(v); kept?.words.set(`${kept.at}:subject`, v); };
+  const first = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+  useEffect(() => { if (open) first.current?.focus(); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once
+  const left = max - text.trim().length, ready = !hold && text.trim() !== "" && left >= 0 && (!subject || title.trim() !== "");
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (hold || !text.trim() || left < 0) return;
-    void onSend(text).then((ok) => {
+    if (!ready) return;
+    void onSend(text, title.trim()).then((ok) => {
       if (!ok) return;
       type("");
+      name("");
       onCancel?.();
     });
   };
   return (
     <form className="forum-write" onSubmit={submit}>
+      {subject && (
+        <div className="field">
+          <label htmlFor={`${id}-s`}>Subject</label>
+          <input ref={first} id={`${id}-s`} type="text" maxLength={TITLE_MAX} autoComplete="off" value={title} onChange={(e) => name(e.target.value)} />
+        </div>
+      )}
       <div className="field">
         <label htmlFor={id}>{label}</label>
-        <textarea id={id} rows={3} value={text} maxLength={max * 2} aria-describedby={`${id}-n`} onChange={(e) => type(e.target.value)} />
+        <textarea ref={subject ? undefined : first} id={id} rows={subject ? 5 : 3} value={text} maxLength={max * 2} aria-describedby={`${id}-n`} onChange={(e) => type(e.target.value)} />
         <p className="hint" id={`${id}-n`}>{left >= 0 ? `${many(left)} characters left.` : `${many(-left)} characters too long.`}{note ? ` ${note}` : ""}</p>
       </div>
       {children}
       <div className="search-row">
-        <button type="submit" className="btn-line" disabled={busy || hold || !text.trim() || left < 0}>{busy ? "Sending…" : button}</button>
+        <button type="submit" className="btn-line" disabled={busy || !ready}>{busy ? "Sending…" : button}</button>
         {onCancel && <button type="button" className="link-btn" onClick={onCancel}>Cancel</button>}
       </div>
     </form>

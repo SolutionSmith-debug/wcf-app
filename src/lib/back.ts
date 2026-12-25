@@ -65,6 +65,7 @@ export function memberRecord(r: Route): string | null {
   if (r.page === "class" && r.n !== undefined) return `the Week ${r.n} workbook`;
   if (r.command !== undefined) return "the command";
   if (r.event !== undefined) return "the event";
+  if (r.post !== undefined) return "the post";
   if (r.tab === "leaderboard") return r.athlete === undefined ? "Leaderboard" : "their results";
   if (r.mine) return r.mine.build ? "the workout builder" : r.mine.slot ? "the exercise" : r.mine.workout ? "the workout" : "My workouts";
   if (r.lift?.at) return r.lift.at.slot ? "the exercise" : r.lift.at.day ? "the whole day" : "the program";
@@ -88,6 +89,7 @@ export function memberParent(r: Route, home: string): Parent | null {
     case "fitness": return r.athlete !== undefined ? { href: "/member/fitness/leaderboard", label: "Leaderboard" } : liftParent(r.lift) ?? mineParent(r.mine) ?? { href: "/member", label: home };
     case "certificate": return { href: "/member/class", label: "My class" };
     case "photo": return { href: "/member/account", label: "Account" };
+    case "community": return r.post === undefined ? { href: "/member", label: home } : { href: "/member/community", label: "Community" };
     case "messages": return { href: "/member/community", label: "Community" };
     case "pass": return { href: "/member/volunteer", label: "Volunteer" };
     default: return { href: "/member", label: home };

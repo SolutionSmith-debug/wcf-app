@@ -10,8 +10,9 @@
 //   POST /about        {post: ref, yes}               a post from WCF about them: yes shows it, no or taking a yes back stops it for good
 //   POST /open         {group: ref}, {topic: ref} or {space: ref}   a group they joined, one topic in the graduates' space, or one of their spaces again
 //   POST /older        {more: ref}                    older threads in one of their spaces
-//   POST /post         {space: ref, text, topic?, photo?, alt?, workout?}   start a thread; photo = a JPEG as base64, workout = one they built (workouts.ts)
-//   POST /reply        {post: ref, text}              reply under a thread
+//   POST /thread       {post: ref}                    open one post: all of it, with every reply under it
+//   POST /post         {space: ref, title, text, topic?, photo?, alt?, workout?}   start a thread; photo = a JPEG as base64, workout = one they built (workouts.ts)
+//   POST /reply        {post: ref, text}              answer a post, or any reply under one
 //   POST /report       {post: ref, reason}            "Report this post"
 //   POST /remove       {post: ref}                    take back their own post or reply
 //   POST /group        {group: ref, in}               join or leave a group
@@ -32,6 +33,9 @@
 //
 // "FROM WCF" AND "THE STANDARD" are written by WCF only. Their videos sit in the app's storage (forum-video.ts), and Salesforce is
 // asked again each time one is played. A post about a member comes to them first, under asks, and to nobody else before their yes.
+//
+// A LIST CARRIES POSTS WITHOUT THEIR REPLIES, only how many there are and whether one is new. The replies come when a post is opened, each
+// with the ref of the one it answers.
 //
 // THE BOARD (Seth, Dec 24 2026) is a space whose posts show without their writer's name. Nothing that could say who wrote
 // one may leave here, whatever Salesforce sent: no name, photo, handle, topic, picture or workout, and the day, not the
@@ -54,17 +58,15 @@ import { SalesforceError } from "./salesforce";
 import { takeOps } from "./storage-budget";
 import type { Env, MemberVars } from "./types";
 import {
-  ABOUT_MAX, ALT_MAX, DOG_MAX, FEATURES, GIFT_MAX, GROUPS_MAX, GROUP_NAME_MAX, PAGE, POST_MAX, REPLY_MAX, TITLE_MAX, cleanLine, cleanPostText, isMonth, isOnlyOne,
-  isReportReason, isSpaceKind, isWcfOnly,
-  type ForumGroup, type ForumNew, type ForumPost, type ForumPosted, type ForumReply, type ForumSpace, type ForumTopic, type MemberForum, type PostCard, type PostState, type ReportReason,
+  ABOUT_MAX, ALT_MAX, DOG_MAX, FEATURES, GIFT_MAX, GROUPS_MAX, GROUP_NAME_MAX, PAGE, POST_MAX, REPLY_MAX, THREAD_MAX, TITLE_MAX, cleanLine, cleanPostText, isMonth, isOnlyOne,
+  isReportReason, isSpaceKind, isWcfOnly, withoutGone,
+  type ForumGroup, type ForumNew, type ForumPost, type ForumPosted, type ForumReply, type ForumSpace, type ForumThread, type ForumTopic, type MemberForum, type PostCard, type PostState, type ReportReason,
 } from "../src/lib/forum";
 import { readShared, type BuiltWorkout } from "../src/lib/member-workouts";
 
 export const FORUM_BASE = "/services/apexrest/wcfmemberforum/v1";
 
 export { communityOpen };
-
-const MAX_REPLIES_SHOWN = 300;
 
 // ── shaping Salesforce's answers ─────────────────────────────────────────────
 
@@ -77,15 +79,15 @@ const count = (x: unknown): number => (typeof x === "number" && Number.isInteger
 const STATES: readonly PostState[] = ["shown", "waiting", "hidden", "gone"];
 
 /** A post with its Salesforce ids kept only until they're swapped for refs. */
-type RawReply = Omit<ForumReply, "ref" | "photo" | "person"> & { id: string; photoId: string | null; personId: string | null };
-type RawPost = RawReply & { card: (Omit<PostCard, "video"> & { hasVideo: boolean }) | null; replies: RawReply[]; topic: string | null; hasPicture: boolean; alt: string | null; workout: BuiltWorkout | null };
+type RawReply = Omit<ForumReply, "ref" | "to" | "photo" | "person"> & { id: string; toId: string | null; photoId: string | null; personId: string | null };
+type RawPost = RawReply & { card: (Omit<PostCard, "video"> & { hasVideo: boolean }) | null; title: string | null; count: number; newest: string | null; newReply?: boolean; topic: string | null; hasPicture: boolean; alt: string | null; workout: BuiltWorkout | null };
 
 const EASTERN_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
 /** Noon of the day (Eastern) something was written on the board: the exact time could be matched to a person. */
 const dayOnly = (at: string): string => `${EASTERN_DAY.format(new Date(at))}T12:00:00.000Z`;
 
 /**
- * One post or reply, field by field. board = it is on the board, whether or not Salesforce said so. A post that is gone keeps nothing but its time. A waiting or hidden post that
+ * One post or reply, field by field. board = it is on the board, whether or not Salesforce said so. A post that is gone keeps nothing but its time and its place. A waiting or hidden post that
  * isn't the member's own, or one with no name or words, is dropped: Salesforce doesn't send those, and if it ever did
  * they would stop here. asking = a post from WCF about this member, waiting for their yes.
  */
@@ -93,25 +95,25 @@ function shapeReply(raw: Record<string, unknown>, max: number, board = raw.namel
   const state = STATES.find((s) => s === raw.state);
   const time = iso(raw.at);
   if (!isId(raw.id) || !state || !time) return null;
-  const at = board ? dayOnly(time) : time;
-  if (state === "gone") return { id: raw.id, name: null, photoId: null, personId: null, wcf: false, mine: false, state, text: null, at, shownOn: null };
+  const at = board ? dayOnly(time) : time, toId = isId(raw.to) ? raw.to : null;
+  if (state === "gone") return { id: raw.id, toId, name: null, photoId: null, personId: null, wcf: false, mine: false, state, text: null, at, shownOn: null };
   const mine = raw.mine === true, wcf = raw.wcf === true && !mine;
   const text = cleanPostText(raw.text, max);
   const name = wcf || board ? null : memberName(raw);
   // Their own post shows as "You", so it needs no name.
   if (!text || (!wcf && !mine && !board && !name) || (state !== "shown" && !mine && !(asking && wcf && state === "waiting"))) return null;
-  if (board) return { id: raw.id, name, photoId: null, personId: null, wcf, mine, state, text, at, shownOn: null, ...(wcf ? {} : { nameless: true }), ...(raw.fresh === true && !mine ? { fresh: true } : {}) };
+  if (board) return { id: raw.id, toId, name, photoId: null, personId: null, wcf, mine, state, text, at, shownOn: null, ...(wcf ? {} : { nameless: true }), ...(raw.fresh === true && !mine ? { fresh: true } : {}) };
   const other = !wcf && !mine;
   return {
-    id: raw.id, name, photoId: other && isPhotoId(raw.photo) ? raw.photo : null, personId: other && isId(raw.person) ? raw.person : null, wcf, mine, state, text, at,
+    id: raw.id, toId, name, photoId: other && isPhotoId(raw.photo) ? raw.photo : null, personId: other && isId(raw.person) ? raw.person : null, wcf, mine, state, text, at,
     shownOn: iso(raw.shownOn),
   };
 }
 
-/** What a post from WCF carries. A member's own post never has one, whatever Salesforce sent. */
+/** What a post from WCF carries besides its subject. A member's own post never has one, whatever Salesforce sent. */
 function shapeCard(raw: Record<string, unknown>): RawPost["card"] {
   const c = {
-    title: line(raw.title, TITLE_MAX), feature: FEATURES.find((f) => f === raw.feature) ?? null, month: isMonth(raw.month) ? raw.month : null, about: raw.about ? memberName(obj(raw.about)) : null,
+    feature: FEATURES.find((f) => f === raw.feature) ?? null, month: isMonth(raw.month) ? raw.month : null, about: raw.about ? memberName(obj(raw.about)) : null,
     aboutMe: raw.aboutMe === true, dog: line(raw.dog, DOG_MAX), gift: line(raw.gift, GIFT_MAX), hasVideo: raw.video === true,
   };
   return Object.values(c).some(Boolean) ? c : null;
@@ -120,32 +122,47 @@ function shapeCard(raw: Record<string, unknown>): RawPost["card"] {
 function shapePost(raw: Record<string, unknown>, board = raw.nameless === true, asking = false): RawPost | null {
   const top = shapeReply(raw, POST_MAX, board, asking);
   if (!top) return null;
-  const replies = list(raw.replies).map((r) => shapeReply(r, REPLY_MAX, board)).filter((r): r is RawReply => r !== null && r.state !== "gone").slice(0, MAX_REPLIES_SHOWN);
   const gone = top.state === "gone", bare = gone || board, hasPicture = !bare && raw.picture === true;
-  return gone && replies.length === 0 ? null
-    : { ...top, replies, topic: bare ? null : line(raw.topic, GROUP_NAME_MAX), hasPicture, alt: hasPicture ? line(raw.alt, ALT_MAX) : null, workout: bare ? null : readShared(raw.workout), card: bare || !top.wcf ? null : shapeCard(raw) };
+  // How many replies, and whether one is new. On the board never when: only that it is.
+  return {
+    ...top, title: gone ? null : line(raw.title, TITLE_MAX), count: count(raw.count), newest: board ? null : iso(raw.newest), ...(board && raw.newReply === true ? { newReply: true } : {}), topic: bare ? null : line(raw.topic, GROUP_NAME_MAX), hasPicture, alt: hasPicture ? line(raw.alt, ALT_MAX) : null, workout: bare ? null : readShared(raw.workout), card: bare || !top.wcf ? null : shapeCard(raw),
+  };
 }
 
-async function withReplyRefs(env: Env, contactId: string, r: RawReply): Promise<ForumReply> {
-  const { id, photoId, personId, ...rest } = r;
+/** to = the ref of the reply it answers: the same one that reply came with, so the page can put them together. */
+async function withReplyRefs(env: Env, contactId: string, r: RawReply, ref?: string, to: string | null = null): Promise<ForumReply> {
+  const { id, toId: _to, photoId, personId, ...rest } = r;
   return {
-    ...rest, ref: await refTo(env, contactId, "fpost", id), photo: photoId ? await photoRef(env, contactId, photoId) : null,
+    ...rest, ref: ref ?? await refTo(env, contactId, "fpost", id), to, photo: photoId ? await photoRef(env, contactId, photoId) : null,
     person: personId ? await refTo(env, contactId, "fperson", personId) : null,
   };
 }
-async function withPostRefs(env: Env, contactId: string, p: RawPost): Promise<ForumPost> {
-  const { replies, topic, hasPicture, alt, workout, card, ...top } = p;
+async function withPostRefs(env: Env, contactId: string, p: RawPost, ref?: string): Promise<ForumPost> {
+  const { title, count: replies, newest, newReply, topic, hasPicture, alt, workout, card, ...top } = p;
   const { hasVideo, ...words } = card ?? { hasVideo: false };
   return {
-    ...(await withReplyRefs(env, contactId, top)), topic, picture: hasPicture ? await refTo(env, contactId, "fpic", p.id) : null, alt, workout,
+    ...(await withReplyRefs(env, contactId, top, ref)), title, count: replies, newest, ...(newReply ? { newReply } : {}), topic, picture: hasPicture ? await refTo(env, contactId, "fpic", p.id) : null, alt, workout,
     card: card && { ...(words as Omit<PostCard, "video">), video: hasVideo ? await refTo(env, contactId, "fvid", p.id) : null },
-    replies: await Promise.all(replies.map((r) => withReplyRefs(env, contactId, r))),
+  };
+}
+
+/** One post, opened. asked = the ref the page named it by, which it keeps. */
+async function shapeThread(env: Env, contactId: string, id: string, asked: string, raw: Record<string, unknown>): Promise<ForumThread> {
+  const space = spaceIn(raw), board = space?.kind === "board", rows = obj(raw.post), post = shapePost(rows, board || rows.nameless === true);
+  if (!space || !post || post.id !== id) throw new SalesforceError("upstream", "thread was for a different post");
+  const all = list(rows.replies).slice(0, THREAD_MAX).map((r) => shapeReply(r, REPLY_MAX, board)).filter((r): r is RawReply => r !== null);
+  const kept = withoutGone(all, (r) => r.id, (r) => r.toId, (r) => r.state === "gone");
+  if (post.state === "gone" && kept.length === 0) throw new SalesforceError("not_found", "nothing shows");
+  const refs = new Map(await Promise.all(kept.map(async (r) => [r.id, await refTo(env, contactId, "fpost", r.id)] as const)));
+  return {
+    kind: space.kind, name: isOnlyOne(space.kind) ? null : line(raw.name, 120), post: { ...(await withPostRefs(env, contactId, post, asked)), count: kept.filter((r) => r.state !== "gone").length },
+    replies: await Promise.all(kept.map((r) => withReplyRefs(env, contactId, r, refs.get(r.id), (r.toId && refs.get(r.toId)) || null))), missing: count(raw.missing),
   };
 }
 
 /** One page of a space: its threads, and a ref for the page after it. */
 async function shapePage(env: Env, contactId: string, space: SpaceAt, topic: string | null, raw: Record<string, unknown>): Promise<{ posts: ForumPost[]; more: string | null }> {
-  const posts = list(raw.posts).slice(0, PAGE).map((p) => shapePost(p, space.kind === "board")).filter((p): p is RawPost => p !== null);
+  const posts = list(raw.posts).slice(0, PAGE).map((p) => shapePost(p, space.kind === "board")).filter((p): p is RawPost => p !== null && (p.state !== "gone" || p.count > 0));
   const next = beforeFrom(raw.more);
   return { posts: await Promise.all(posts.map((p) => withPostRefs(env, contactId, p))), more: next && (await moreRef(env, contactId, space, topic, next)) };
 }
@@ -260,15 +277,15 @@ async function page(env: Env, contactId: string, space: SpaceAt, topic: string |
   return raw;
 }
 
-/** A new post or reply as its writer now sees it. Salesforce must hand back the member's own post, or nothing is shown. */
-async function posted(env: Env, contactId: string, raw: Record<string, unknown>, thread: boolean): Promise<ForumPosted> {
-  const p = thread ? shapePost(obj(raw.post)) : shapeReply(obj(raw.post), REPLY_MAX);
+/** A new post or reply as its writer now sees it. Salesforce must hand back the member's own post, or nothing is shown. on = the ref a reply was sent to. */
+async function posted(env: Env, contactId: string, raw: Record<string, unknown>, on: string | null): Promise<ForumPosted> {
+  const p = on === null ? shapePost(obj(raw.post)) : shapeReply(obj(raw.post), REPLY_MAX);
   if (!p || !p.mine || p.state === "gone") throw new SalesforceError("upstream", "post answer did not match");
-  const post = thread ? await withPostRefs(env, contactId, p as RawPost) : await withReplyRefs(env, contactId, p);
+  const post = on === null ? await withPostRefs(env, contactId, p as RawPost) : await withReplyRefs(env, contactId, p, undefined, p.toId ? on : null);
   return { post, support: raw.support === true };
 }
 
-interface NewPost { space: SpaceAt; text: string; topic: string | null; jpeg: Uint8Array | null; alt: string | null; workout: string | null }
+interface NewPost { space: SpaceAt; title: string; text: string; topic: string | null; jpeg: Uint8Array | null; alt: string | null; workout: string | null }
 /** The photo goes to Salesforce first, on no record, and the post that follows takes it. One that is never taken is swept away there. */
 async function newPost(env: Env, contactId: string, v: NewPost, mock: boolean): Promise<ForumPosted> {
   let photo: string | null = null;
@@ -278,8 +295,8 @@ async function newPost(env: Env, contactId: string, v: NewPost, mock: boolean): 
     if (!isPhotoId(r.photo)) throw new SalesforceError("upstream", "photo not saved");
     photo = r.photo;
   }
-  const body = { ...spaceBody(v.space), text: v.text, ...(v.topic ? { topic: v.topic } : {}), ...(photo ? { photo, ...(v.alt ? { alt: v.alt } : {}) } : {}), ...(v.workout ? { workout: v.workout } : {}) };
-  return posted(env, contactId, await ask(env, mock, "/post", contactId, body), true);
+  const body = { ...spaceBody(v.space), title: v.title, text: v.text, ...(v.topic ? { topic: v.topic } : {}), ...(photo ? { photo, ...(v.alt ? { alt: v.alt } : {}) } : {}), ...(v.workout ? { workout: v.workout } : {}) };
+  return posted(env, contactId, await ask(env, mock, "/post", contactId, body), null);
 }
 
 // ── routes ───────────────────────────────────────────────────────────────────
@@ -411,14 +428,28 @@ forum.post("/older", requireAppWrite, async (c) => {
   }
 });
 
-/** {space: ref from their own page, text}, and with it maybe a topic's ref (graduates), a photo and what's in it, and one of their own workouts. */
+/** {post: ref from their own page}: all of it, and the replies. */
+forum.post("/thread", requireAppWrite, async (c) => {
+  const b = await jsonObject(c);
+  const m = c.get("member");
+  if (!only(b, ["post"])) return c.json({ error: "bad_request" }, 400);
+  const id = await idIn(c.env, m.contactId, "fpost", b.post);
+  if (!id) return c.json({ error: "not_found" }, 404);
+  try {
+    return c.json(await shapeThread(c.env, m.contactId, id, b.post as string, await ask(c.env, mock(c), "/thread", m.contactId, { post: id })));
+  } catch (e) {
+    return trouble(c, "thread", e);
+  }
+});
+
+/** {space: ref from their own page, title, text}, and with it maybe a topic's ref (graduates), a photo and what's in it, and one of their own workouts. */
 forum.post("/post", requireAppWrite, async (c) => {
   const b = await jsonObject(c);
   const m = c.get("member");
-  if (!only(b, ["space", "text"], ["topic", "photo", "alt", "workout"]) || (b.alt !== undefined && b.photo === undefined)) return c.json({ error: "bad_request" }, 400);
-  const text = cleanPostText(b.text, POST_MAX);
+  if (!only(b, ["space", "title", "text"], ["topic", "photo", "alt", "workout"]) || (b.alt !== undefined && b.photo === undefined)) return c.json({ error: "bad_request" }, 400);
+  const title = cleanLine(b.title, TITLE_MAX), text = cleanPostText(b.text, POST_MAX);
   const alt = b.alt === undefined ? null : cleanLine(b.alt, ALT_MAX);
-  if (!text || (b.alt !== undefined && !alt)) return c.json({ error: "bad_text" }, 400);
+  if (!title || !text || (b.alt !== undefined && !alt)) return c.json({ error: "bad_text" }, 400);
   const space = await openSpaceRef(c.env, m.contactId, b.space);
   const topic = b.topic === undefined ? null : await idIn(c.env, m.contactId, "ftopic", b.topic);
   const workout = b.workout === undefined ? null : await idIn(c.env, m.contactId, "fitmine", b.workout);
@@ -431,7 +462,7 @@ forum.post("/post", requireAppWrite, async (c) => {
   const w = await slowDown(c.env, "member-forum-post", m.memberId, POST_LIMIT);
   if (w) return wait(c, w);
   try {
-    const r = await newPost(c.env, m.contactId, { space, text, topic, jpeg, alt, workout }, mock(c));
+    const r = await newPost(c.env, m.contactId, { space, title, text, topic, jpeg, alt, workout }, mock(c));
     await log(c, "member.forum", m.contactId, "ok", workout ? "post with a workout" : jpeg ? "post with a photo" : "post"); // never which workout
     return c.json(r);
   } catch (e) {
@@ -439,7 +470,7 @@ forum.post("/post", requireAppWrite, async (c) => {
   }
 });
 
-/** {post: ref from their own page, text}. */
+/** {post: ref from their own page, text}: the post itself, or any reply under it. */
 forum.post("/reply", requireAppWrite, async (c) => {
   const b = await jsonObject(c);
   const m = c.get("member");
@@ -451,7 +482,7 @@ forum.post("/reply", requireAppWrite, async (c) => {
   const w = await slowDown(c.env, "member-forum-post", m.memberId, POST_LIMIT);
   if (w) return wait(c, w);
   try {
-    const r = await posted(c.env, m.contactId, await ask(c.env, mock(c), "/reply", m.contactId, { post: id, text }), false);
+    const r = await posted(c.env, m.contactId, await ask(c.env, mock(c), "/reply", m.contactId, { post: id, text }), b.post as string);
     await log(c, "member.forum", m.contactId, "ok", "reply");
     return c.json(r);
   } catch (e) {

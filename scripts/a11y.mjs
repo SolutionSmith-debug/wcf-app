@@ -717,8 +717,9 @@ const memberSteps = (t) => [
     if (await reply.count()) await reply.click();
   }],
   ["/member-community (posted as WCF)", async () => {
-    await t.page.locator(".forum-space .forum-write textarea").first().fill("Sample: a note from WCF to the space.");
-    await t.page.locator(".forum-space .forum-write button[type=submit]").first().click();
+    await t.page.locator(".forum-space .wcf-post input[type=text]").first().fill("Sample subject");
+    await t.page.locator(".forum-space .wcf-post textarea").first().fill("Sample: a note from WCF to the space.");
+    await t.page.locator(".forum-space .wcf-post button[type=submit]").first().click();
     await t.page.waitForSelector(".page-head ~ .notice-ok, .forum-space [role=alert]");
   }],
   ["/member-community (a reported private message, adding a topic, changing a group)", async () => {
@@ -1146,34 +1147,47 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".hours-list");
     await t.page.waitForSelector("fieldset.skills, .skill-list");
   }],
-  ["/member/community (how it works, report form and reply box open)", async () => {
+  ["/member/community (the list, how it works)", async () => {
     await t.go("/member/community");
-    await t.page.waitForSelector(".forum-threads");
+    await t.page.waitForSelector(".forum-row");
     await t.page.click(".forum-how summary");
-    const report = t.page.locator(".forum-entry button", { hasText: "Report" }).first();
-    if (await report.count()) { await report.click(); await t.page.waitForSelector(".forum-entry fieldset"); }
-    const reply = t.page.locator('.forum-thread button:text-is("Reply")').first();
-    if (await reply.count()) await reply.click();
+  }],
+  ["/member/community/post (one post, a report form and a box to answer a reply)", async () => {
+    await t.page.locator(".forum-row a", { hasText: "Welcome to your class space" }).click();
+    await t.page.waitForSelector(".forum-replies .forum-replies .forum-entry");
+    await t.page.locator(".forum-replies button", { hasText: "Report" }).first().click();
+    await t.page.waitForSelector(".forum-entry fieldset");
+    await t.page.locator(".forum-replies .forum-replies button", { hasText: /^Reply/ }).first().click();
+    await t.page.waitForSelector(".forum-replies textarea");
+  }],
+  ["/member/community/post (answers folded, about to block someone)", async () => {
+    await t.page.locator(".forum-replies button", { hasText: /^More/ }).last().click();
+    await t.page.locator(".forum-replies button", { hasText: "Block" }).last().click();
+    await t.page.waitForSelector(".forum-entry [role=group]");
+    await t.page.locator(".forum-replies .forum-replies button", { hasText: /^Hide/ }).first().click();
   }],
   ["/member/community (posted, waiting, support note)", async () => {
     await t.go("/member/community");
-    await t.page.waitForSelector(".forum-threads");
+    await t.page.waitForSelector(".forum-row");
+    await t.page.locator("button", { hasText: "Write a post" }).click();
+    await t.page.fill(".forum-write input[type=text]", "A sample subject");
     await t.page.fill(".forum-write textarea", "Sample: a post with the sample watch phrase in it.");
     await t.page.click(".forum-write button[type=submit]");
     // Posted, or (late in a run, when the sample member has used up its posts) the slow-down message.
     await t.page.waitForSelector("section .notice-ok, section .error");
   }],
-  ["/member/community (taking a post back, alumni space)", async () => {
-    const back = t.page.locator(".forum-entry button", { hasText: "Take back" }).first();
-    if (await back.count()) { await back.click(); await t.page.waitForSelector(".forum-entry [role=group]"); }
-    const grads = t.page.locator(".vtabs button", { hasText: "Alumni" });
-    if (await grads.count()) await grads.click();
+  ["/member/community (taking a post back)", async () => {
+    await t.go("/member/community");
+    await t.page.locator(".forum-row a", { hasText: "A workout for small rooms" }).click();
+    await t.page.locator(".forum-open button", { hasText: "Take back" }).first().click();
+    await t.page.waitForSelector(".forum-entry [role=group]");
   }],
-  ["/member/community (one topic, writing a post with a photo, about to block someone)", async () => {
+  ["/member/community (one topic, writing a post with a photo)", async () => {
     await t.go("/member/community");
     await t.page.locator(".vtabs button", { hasText: "Alumni" }).click();
     await t.page.selectOption(".forum-topic select", "Sleep");
-    await t.page.waitForSelector(".forum-entry");
+    await t.page.waitForSelector(".forum-row");
+    await t.page.locator("button", { hasText: "Write a post" }).click();
     await t.page.click(".forum-more summary");
     const b64 = await t.page.evaluate(() => {
       const c = document.createElement("canvas");
@@ -1184,8 +1198,6 @@ const memberSteps = (t) => [
     });
     await t.page.setInputFiles(".forum-write input[type=file]", { name: "walk.jpg", mimeType: "image/jpeg", buffer: Buffer.from(b64, "base64") });
     await t.page.waitForSelector(".forum-write .forum-photo");
-    await t.page.locator(".forum-entry button", { hasText: "Block" }).first().click();
-    await t.page.waitForSelector(".forum-entry [role=group]");
   }],
   ["/member/community (the groups)", async () => {
     await t.go("/member/community");
@@ -1194,7 +1206,7 @@ const memberSteps = (t) => [
   }],
   ["/member/community (one group, with a photo, about to leave)", async () => {
     await t.page.locator(".forum-groups button", { hasText: "Open" }).first().click();
-    await t.page.waitForSelector(".forum-threads .forum-photo");
+    await t.page.waitForSelector(".forum-row img");
     await t.page.click("text=Leave this group");
     await t.page.waitForSelector("section [role=group]");
   }],
@@ -1202,13 +1214,16 @@ const memberSteps = (t) => [
     await t.go("/member/community");
     await t.page.waitForSelector(".about-you");
     await t.page.locator(".vtabs button", { hasText: "From WCF" }).click();
-    await t.page.waitForSelector(".forum-thread.is-feature");
+    await t.page.waitForSelector(".forum-row.is-feature");
   }],
   ["/member/community (The standard)", async () => {
     await t.page.locator(".vtabs button", { hasText: "The standard" }).click();
-    await t.page.waitForSelector(".feature-title");
+    await t.page.waitForSelector(".forum-row");
+    await t.page.locator(".forum-row a").first().click();
+    await t.page.waitForSelector(".forum-open .forum-entry");
   }],
   ["/member/community (coaches and alumni open to contact)", async () => {
+    await t.go("/member/community");
     await t.page.locator(".vtabs button", { hasText: "Coaches" }).click();
     await t.page.waitForSelector(".open-people li");
   }],
@@ -1216,8 +1231,9 @@ const memberSteps = (t) => [
     await t.go("/member/community");
     await t.page.locator(".vtabs button", { hasText: "No names" }).click();
     await t.page.waitForSelector("text=Posts without names");
-    await t.page.locator(".forum-threads button", { hasText: /^Reply$/ }).first().click();
-    await t.page.waitForSelector(".forum-threads textarea");
+    await t.page.locator(".forum-row", { hasText: /\d repl/ }).first().locator("a").click();
+    await t.page.locator(".forum-replies button", { hasText: /^Reply/ }).first().click();
+    await t.page.waitForSelector(".forum-replies textarea");
   }],
   ["/member/messages (conversations, people to write to, how it works)", async () => {
     await t.go("/member/messages");

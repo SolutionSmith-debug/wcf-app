@@ -20,9 +20,9 @@ describe("what a post from WCF may carry", () => {
   it("a spotlight has a month and a dog or a person, something earned has a person and what WCF sent, and The standard has a title", () => {
     const spot = { ...NONE, title: "Dog of the month", feature: "spotlight" as const, month: "2026-12", dog: "Koda" };
     const earned = { ...NONE, title: "Every day", feature: "reward" as const, about: CONTACT_A, gift: "A cooler" };
-    expect([extrasProblem("wcf", NONE, false), extrasProblem("wcf", spot, false), extrasProblem("wcf", { ...spot, dog: null, about: CONTACT_A }, false), extrasProblem("wcf", earned, false), extrasProblem("standard", { ...NONE, title: "Heel" }, false)]).toEqual(Array(5).fill(null));
+    expect([extrasProblem("wcf", { ...NONE, title: "News" }, false), extrasProblem("wcf", spot, false), extrasProblem("wcf", { ...spot, dog: null, about: CONTACT_A }, false), extrasProblem("wcf", earned, false), extrasProblem("standard", { ...NONE, title: "Heel" }, false)]).toEqual(Array(5).fill(null));
     for (const [kind, x, file] of [
-      ["wcf", { ...spot, month: null }, false], ["wcf", { ...spot, dog: null }, false], ["wcf", { ...spot, title: null }, false], ["wcf", { ...earned, about: null }, false], ["wcf", { ...earned, gift: null }, false],
+      ["wcf", NONE, false], ["standard", NONE, false], ["wcf", { ...spot, month: null }, false], ["wcf", { ...spot, dog: null }, false], ["wcf", { ...spot, title: null }, false], ["wcf", { ...earned, about: null }, false], ["wcf", { ...earned, gift: null }, false],
       ["standard", NONE, false], ["standard", { ...spot }, false], ["class", { ...spot }, false], ["wcf", NONE, true],
     ] as const) expect(extrasProblem(kind, x, file), JSON.stringify([kind, x, file])).toEqual(expect.any(String));
   });
@@ -67,7 +67,7 @@ describe("as the signed-in moderator", () => {
 
   it("posts a spotlight with a photo, and the log has neither the words nor the name", async () => {
     const r = await post("/say", { ...spot, photo, alt: "Koda by the door" });
-    expect(r).toMatchObject({ status: 200, body: { ok: true, post: { kind: "wcf", status: "shown", picture: true, card: { title: "Dog of the month", feature: "spotlight", month: "2026-12", dog: "Koda", about: null, answer: null, video: false } } } });
+    expect(r).toMatchObject({ status: 200, body: { ok: true, post: { kind: "wcf", status: "shown", picture: true, title: "Dog of the month", card: { feature: "spotlight", month: "2026-12", dog: "Koda", about: null, answer: null, video: false } } } });
     expect(sent("POST say")).toEqual([{ kind: "wcf", text: "PRIVATE WORDS", title: "Dog of the month", feature: "spotlight", month: "2026-12", dog: "Koda", alt: "Koda by the door", photo: fileId(1) }]);
     expect(JSON.stringify(await logs())).not.toMatch(/PRIVATE|Koda|month|003WK/i);
   });

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Parent__c</fullName>
-    <description>The post this replies to. Empty for a post that starts a thread. Replies are one level deep.</description>
+    <description>The post that started the thread, on every reply under it however deep. Empty on that post itself. Answers says which reply one answers.</description>
     <label>Reply To</label>
     <deleteConstraint>SetNull</deleteConstraint>
     <referenceTo>WCF_Community_Post__c</referenceTo>

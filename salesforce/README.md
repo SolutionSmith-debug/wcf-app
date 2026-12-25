@@ -724,6 +724,14 @@ both are settings here, not code, and nothing below is a promise to anyone.
     `WCF_Community_Block__c` — who blocked whom. Nobody is told they were blocked.
   - A post gains its topic or group, and one photo (a Salesforce File on the post) with its description. A report
     points at a post or a message. Every one of these is Private sharing, with no field access for anyone.
+- Subjects and replies to replies (Seth, Dec 24 2026: "a little bit more like Reddit"). `Title__c` is a post's subject: every new one
+  has it, and an older one without shows how its words begin. `Reply_To__c` is the reply a reply answers, empty when it answers the post;
+  `Parent__c` stays the post that started the thread, at any depth, so moderating, notices and the order of a space didn't change. `feed`
+  and `page` send posts with how many replies there are and when the newest was shown (on the board only whether one is new), never the
+  replies' words. `thread` sends one post with every reply under it, 500 at most, and says how many are missing. A reply that no longer
+  shows comes as "gone", with only its Id, its time and what it answered, so answers under it keep their place. Watch phrases are looked for in
+  the subject too. No votes and no scores. Deploy order: the `Reply_To__c` field, then `WCF_Forum`, `WCF_ForumFeatures`, `WCF_MemberForum`,
+  `WCF_AppForum` and `WCF_ForumTest` together, before the site: the site asks for `thread`, and the older site works with neither count nor subject.
 - Posting without a name (Seth, Dec 24 2026): one more space, `Board` in `WCF_Community_Post__c.Space__c`, for everyone in a class and every
   graduate. Off until a super admin ticks `WCF_Community_Setting__c.Board__c`. The writer is saved like on any post, but members get no name, photo,
   handle or time of day, and blocking someone or a writer leaving changes nothing they see. Moderators get these posts without the name and ask for

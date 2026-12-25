@@ -16,7 +16,7 @@ import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/
 import { VOLUNTEER_TERMS, type MemberEvent, type MemberEvents, type MemberMe, type MemberPlace, type MemberVolunteering, type StillToAsk } from "../lib/member-events";
 import type { MyCard, MyTable } from "../lib/event-plan";
 import type { MemberImpact, MemberSponsor, ShownMedia, Sponsorship } from "../lib/donor-pages";
-import type { ForumNew, ForumPost, ForumPosted, ForumSpace, MemberForum, ReportReason } from "../lib/forum";
+import type { ForumNew, ForumPost, ForumPosted, ForumSpace, ForumThread, MemberForum, ReportReason } from "../lib/forum";
 import type { Help, MemberContacts } from "../lib/contacts";
 import { MESSAGE_TERMS, type MemberMessages, type MessageSent, type MessageThread } from "../lib/messages";
 import type { MemberLeaders, ResultInput } from "../lib/leaderboard";
@@ -129,7 +129,9 @@ export const memberApi = {
   /** One topic in the graduates' space, a group they joined, or a space the page came with, read again. */
   forumOpen: (what: { topic: string } | { group: string } | { space: string }) => post<ForumSpace>("/forum/open", what),
   /** photo: the JPEG as base64, and alt what its writer says is in it. */
-  forumPost: (space: string, text: string, more: { topic?: string; photo?: string; alt?: string; workout?: string } = {}) => post<ForumPosted>("/forum/post", { space, text, ...more }),
+  /** One post with every reply under it, by the ref it came with. */
+  forumThread: (ref: string) => post<ForumThread>("/forum/thread", { post: ref }),
+  forumPost: (space: string, title: string, text: string, more: { topic?: string; photo?: string; alt?: string; workout?: string } = {}) => post<ForumPosted>("/forum/post", { space, title, text, ...more }),
   forumReply: (ref: string, text: string) => post<ForumPosted>("/forum/reply", { post: ref, text }),
   forumReport: (ref: string, reason: ReportReason) => post<{ ok: true }>("/forum/report", { post: ref, reason }),
   forumRemove: (ref: string) => post<{ ok: true }>("/forum/remove", { post: ref }),

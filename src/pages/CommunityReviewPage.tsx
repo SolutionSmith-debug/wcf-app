@@ -4,9 +4,10 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type R
 import { etTime, timeOfDay } from "../lib/format";
 import { onLink } from "../lib/router";
 import {
-  ABOUT_MAX, GROUP_NAME_MAX, HIDE_REASONS, PHRASES_MAX, POST_MAX, REPLY_MAX, REPORTS_TO_HIDE_MAX, SPACE_NAMES, cleanPhrase, isOnlyOne, isWcfOnly, reportLabel, type Coach, type SETTING_FLAGS,
+  ABOUT_MAX, GROUP_NAME_MAX, HIDE_REASONS, PHRASES_MAX, REPLY_MAX, REPORTS_TO_HIDE_MAX, SPACE_NAMES, cleanPhrase, isOnlyOne, isWcfOnly, reportLabel, type Coach, type SETTING_FLAGS,
   type ForumOverview, type ForumSettings, type HideReason, type SpaceKey, type StaffCursor, type StaffGroup, type StaffMessage, type StaffMessageLine, type StaffPost, type StaffSpace, type StaffSpaceData,
   type StaffThread,
+  branches, type Branch,
 } from "../lib/forum";
 import { asDay, type BuiltWorkout } from "../lib/member-workouts";
 import { REPORT_CONTEXT } from "../lib/messages";
@@ -177,9 +178,9 @@ function PostView({ p, act, context = true, children }: { p: StaffPost; act: Act
         {p.replyTo && <span className="muted"> replied</span>}
       </p>
       {context && p.replyTo && <p className="forum-context"><span className="sr-only">In reply to: </span>{p.replyTo.text ?? "A post that is no longer showing."}</p>}
-      {p.card && <PostTitle p={{ ...p.card, who: p.card.about?.name ?? null }} />}
+      {(p.title || p.card) && <PostTitle p={{ title: p.title, feature: p.card?.feature ?? null, month: p.card?.month ?? null, dog: p.card?.dog ?? null, gift: null, who: p.card?.about?.name ?? null }} />}
       <p className="forum-text">{p.text}</p>
-      {(p.author || p.nameless) && <LinkCaution text={p.text} staff />}
+      {(p.author || p.nameless) && <LinkCaution text={p.title ? `${p.title}\n${p.text}` : p.text} staff />}
       <PostGift gift={p.card?.gift ?? null} />
       {p.card?.answer && <p className="notice-plain">{ANSWER[p.card.answer](p.card.about?.name ?? "The person it’s about")}</p>}
       {p.workout && <WorkoutOn w={p.workout} />}
@@ -553,8 +554,6 @@ function Spaces({ spaces, topics, act }: { spaces: StaffSpace[]; topics: StaffGr
   );
 }
 
-const NO_EXTRAS = { title: null, feature: null, month: null, about: null, dog: null, gift: null, alt: null };
-
 function SpaceView({ space, topics, act }: { space: SpaceKey; topics: StaffGroup[]; act: Act }) {
   const [d, setD] = useState<StaffSpaceData | null>(null);
   const [threads, setThreads] = useState<StaffThread[]>([]);
@@ -593,23 +592,18 @@ function SpaceView({ space, topics, act }: { space: SpaceKey; topics: StaffGroup
       {d && (
         <>
           <h3 ref={headRef} tabIndex={-1}>{name}</h3>
-          {space.kind === "board" ? <Say label={`Post to ${name} as WCF`} max={POST_MAX} button="Post as WCF" send={(text) => here(async () => { await postAsWcf(space, { text, topic: null, extras: NO_EXTRAS, file: null }, () => undefined, new AbortController().signal); return `Posted to ${name} as Warriors Choice Foundation.`; })} />
-            : <WcfPostForm space={space} name={name} topics={topics} send={(p, onProgress, signal) => here(async () => {
+          <WcfPostForm space={space} name={name} topics={topics} send={(p, onProgress, signal) => here(async () => {
               await postAsWcf(space, p, onProgress, signal);
               return p.extras.about ? "Sent to the person it’s about. It shows to members once they say yes." : `Posted to ${name} as Warriors Choice Foundation.`;
-            })} />}
+            })} />
           {threads.length === 0 && <p className="empty">Nothing has been posted here yet.</p>}
           <ol className="forum-threads">
             {threads.map((t) => (
               <li key={t.id}>
                 <article className="forum-thread" aria-label={`Thread ${t.ref}`}>
                   <PostView p={t} act={here} context={false} />
-                  {t.replies.length > 0 && (
-                    <ol className="forum-replies" aria-label="Replies">
-                      {t.replies.map((r) => <li key={r.id}><PostView p={r} act={here} context={false} /></li>)}
-                    </ol>
-                  )}
-                  {t.status === "shown" && !isWcfOnly(space.kind) && !t.card?.answer && <ReplyBox thread={t} send={(text) => here(async () => { await replyAsWcf(t.id, text); return `Replied to ${t.ref} as Warriors Choice Foundation.`; })} />}
+                  {answerable(t) && <ReplyBox to={t} act={here} />}
+                  <Answers rows={branches(t.replies, (r) => r.id, (r) => r.replyTo?.id ?? null)} level={1} act={here} open={answerable(t)} />
                 </article>
               </li>
             ))}
@@ -621,10 +615,29 @@ function SpaceView({ space, topics, act }: { space: SpaceKey; topics: StaffGroup
   );
 }
 
-function ReplyBox({ thread, send }: { thread: StaffThread; send: (text: string) => Promise<string | null> }) {
+/** WCF can answer a post, or a reply under one, while it shows. */
+const answerable = (p: StaffPost): boolean => p.status === "shown" && !isWcfOnly(p.kind) && !p.card?.answer;
+
+/** Replies as members see them, each under what it answers. */
+function Answers({ rows, level, act, open }: { rows: Branch<StaffPost>[]; level: number; act: Act; open: boolean }) {
+  if (rows.length === 0) return null;
+  return (
+    <ol className={level > 3 ? "forum-replies is-flat" : level === 3 ? "forum-replies is-deep" : "forum-replies"} aria-label={level === 1 ? "Replies" : "Answers to this reply"}>
+      {rows.map((b) => (
+        <li key={b.reply.id}>
+          <PostView p={b.reply} act={act} context={false} />
+          {open && answerable(b.reply) && <ReplyBox to={b.reply} act={act} />}
+          <Answers rows={b.answers} level={level + 1} act={act} open={open} />
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function ReplyBox({ to, act }: { to: StaffPost; act: Act }) {
   const [on, setOn] = useState(false);
-  if (!on) return <p className="forum-actions"><button type="button" className="link-btn" onClick={() => setOn(true)}>Reply as WCF<span className="sr-only"> to {thread.ref}</span></button></p>;
-  return <Say label={`Reply to ${thread.ref} as WCF`} max={REPLY_MAX} button="Reply as WCF" send={send} onClose={() => setOn(false)} />;
+  if (!on) return <p className="forum-actions"><button type="button" className="link-btn" onClick={() => setOn(true)}>Reply as WCF<span className="sr-only"> to {to.ref}</span></button></p>;
+  return <Say label={`Reply to ${to.ref} as WCF`} max={REPLY_MAX} button="Reply as WCF" send={(text) => act(async () => { await replyAsWcf(to.id, text); return `Replied to ${to.ref} as Warriors Choice Foundation.`; })} onClose={() => setOn(false)} />;
 }
 
 /** A box for WCF's own words. Members see them as "Warriors Choice Foundation", never a staff name. */

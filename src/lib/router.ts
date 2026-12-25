@@ -19,6 +19,8 @@ import { TODO_TRACKS, type TodoTrack } from "./todo";
 /** The member (participant) side has its own sign-in and shares no page with staff. */
 export type EventView = "door" | "costs";
 export type LargeView = "plan" | "tables" | "costs";
+/** A sealed handle for one community post (worker/forum-refs.ts): the Worker decides what it opens. */
+const POST_REF = /^[\w-]{20,600}$/;
 export type MemberPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "practice" | "fitness" | "leaderboard" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
 
 /**
@@ -172,7 +174,7 @@ export type Route =
   | { name: "legal"; doc: LegalDoc }
   | { name: "realWcf" }
   /** n: a training module on /member/training/<n>, or a week on /member/checks/<n> or /member/class/workbook/<n>. event: one event on /member/events/<its day>. tab: one page of Fitness. lift: a program, a day, or an exercise under it. mine: one of their own workouts. */
-  | { name: "member"; page: MemberPage; n?: number; event?: string; tab?: FitnessTab; lift?: LiftPlace; mine?: MinePlace; view?: ModuleView; command?: string; athlete?: string }
+  | { name: "member"; page: MemberPage; n?: number; event?: string; tab?: FitnessTab; lift?: LiftPlace; mine?: MinePlace; view?: ModuleView; command?: string; athlete?: string; post?: string }
   | { name: "notfound" };
 
 export function parse(loc: Location): Route {
@@ -341,6 +343,8 @@ export function parse(loc: Location): Route {
   const cm = /^\/member\/practice\/([a-z0-9-]{1,60})$/.exec(p);
   if (cm) return { name: "member", page: "practice", command: cm[1] };
   // One person's results on the leaderboard.
+  const fp = /^\/member\/community\/post\/([^/]+)$/.exec(p);
+  if (fp && POST_REF.test(fp[1])) return { name: "member", page: "community", post: fp[1] };
   const lw = /^\/member\/fitness\/leaderboard\/([^/]+)$/.exec(p);
   if (lw && WHO.test(lw[1])) return { name: "member", page: "fitness", tab: "leaderboard", athlete: lw[1] };
   const ft = p.startsWith("/member/fitness/") ? FITNESS_TABS.find((t) => t.key !== "" && p === `/member/fitness/${t.key}`) : undefined;
@@ -382,7 +386,7 @@ const mineKey = (m: MinePlace): string => (m.build ? `build/${m.workout ?? ""}` 
 /** Tabs and filters of one page share a key, so Back leaves the page instead of stepping through them. */
 function pageKey(r: Route): string {
   switch (r.name) {
-    case "member": return `member/${r.page}/${r.n ?? ""}/${r.event ?? ""}/${r.command ?? ""}/${r.athlete ?? ""}/${r.lift ? liftKey(r.lift) : r.mine ? mineKey(r.mine) : ""}`;
+    case "member": return `member/${r.page}/${r.n ?? ""}/${r.event ?? ""}/${r.command ?? ""}/${r.athlete ?? ""}/${r.post ?? ""}/${r.lift ? liftKey(r.lift) : r.mine ? mineKey(r.mine) : ""}`;
     case "work": return r.filter ? "work/follow-ups" : "work";
     case "development": case "giving": case "thankYous": return "development";
     case "eventSignupsEvent": case "eventPlan": case "checkinEvent": return `event/${r.id}`;

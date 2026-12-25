@@ -11,6 +11,29 @@
 .forum-replies { margin: 10px 0 0; padding-left: 14px; border-left: 2px solid var(--line); }
 .forum-replies > li { padding: 10px 0 2px; border-top: 1px solid var(--line); }
 .forum-replies > li:first-child { border-top: 0; padding-top: 2px; }
+/* Answers step in to the right a few times, then stay in line with the one they answer, so a long talk is never squeezed. */
+.forum-replies.is-flat, .forum-replies.is-top { padding-left: 0; border-left: 0; }
+.forum-replies.is-flat > li:first-child { border-top: 1px solid var(--line); padding-top: 12px; }
+@media (max-width: 560px) { .forum-replies { padding-left: 10px; } .forum-replies.is-deep { padding-left: 0; border-left: 0; } }
+.forum-to { margin: 6px 0 0; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+/* The list: one row a post, the whole of it opens the post. */
+.forum-row { position: relative; display: flex; gap: 14px; align-items: flex-start; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r3); padding: 12px 16px; margin: 10px 0; }
+.forum-row:hover { border-color: var(--edge); }
+.forum-row.is-feature { border-left: var(--bar) solid #DB0000; }
+.forum-row-words { flex: 1; min-width: 0; }
+.forum-row h3 { margin: 0 0 2px; font-size: 19px; line-height: 1.25; overflow-wrap: anywhere; }
+.forum-row h3 a { text-decoration: none; }
+.forum-row h3 a::after { content: ""; position: absolute; inset: 0; border-radius: var(--r3); }
+.forum-row:hover h3 a { text-decoration: underline; }
+.forum-row h3 a:focus-visible { outline: none; }
+.forum-row h3 a:focus-visible::after { outline: 3px solid var(--ink); outline-offset: 2px; }
+.forum-row :is(.row-meta, .feature-label) { margin: 0; }
+.forum-start { margin: 6px 0 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.forum-row-foot { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin: 8px 0 0; font-size: 14px; font-weight: 700; }
+.forum-row-foot:empty { display: none; }
+.forum-row > img { flex: none; width: 76px; height: 76px; object-fit: cover; border-radius: var(--r2); }
+.forum-open > h1:focus { outline: none; }
+.forum-open h2 { margin-top: 22px; }
 .forum-by { display: flex; align-items: center; gap: 10px; overflow-wrap: anywhere; }
 .forum-by .avatar-none { font-size: 12px; }
 .forum-when { display: block; }
