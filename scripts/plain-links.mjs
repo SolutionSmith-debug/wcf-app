@@ -14,7 +14,7 @@ const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const LINKS = new Set(["a", "OutLink", "JumpTo", "Named"]);
 const BRANDED = /^(go|link-btn|btn-[a-z]+|chip|rate-btn|answer|dog-btn|rh-toggle|om-reset)$/;
 /** Parts with a shape of their own, looked at one by one: each opens or picks something without being a line of underlined text. */
-const OWN_SHAPE = /^(tile|brand|skip|event-more|kin|find-btn|menu-fold|menu-btn|om-\w+|msg-row|vm-row|tk|ts|read-btn)$/;
+const OWN_SHAPE = /^(tile|brand|skip|event-more|kin|find-btn|menu-fold|menu-btn|om-\w+|msg-row|post-row|vm-row|tk|ts|read-btn)$/;
 /** Whole files that are only sentences, a menu, a list of search results, the footer or the crisis line. */
 const SKIP = new Set(["src/legal/content.tsx", "src/components/QuickFind.tsx", "src/components/LegalFooter.tsx", "src/components/CrisisLine.tsx"]);
 /** Where a link inside a sentence may go without being a button: a notice, an email or a phone, or outside the app. */

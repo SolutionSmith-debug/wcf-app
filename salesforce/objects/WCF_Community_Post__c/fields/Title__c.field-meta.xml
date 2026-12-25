@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Title__c</fullName>
-    <description>A short heading on a post from WCF.</description>
+    <description>The subject of a post, from a member or from WCF. Empty on a reply, and on posts from before subjects (Dec 2026).</description>
     <label>Title</label>
     <length>80</length>
     <required>false</required>

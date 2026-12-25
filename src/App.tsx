@@ -26,7 +26,7 @@ export function App() {
   return (
     <PageGuard at={location.pathname}>
       <Suspense fallback={boot}>
-        {route.name === "tag" ? <TagPage /> : route.name === "member" ? <MemberApp page={route.page} n={route.n} event={route.event} tab={route.tab} lift={route.lift} mine={route.mine} view={route.view} command={route.command} athlete={route.athlete} /> : <StaffApp route={route} />}
+        {route.name === "tag" ? <TagPage /> : route.name === "member" ? <MemberApp page={route.page} n={route.n} event={route.event} tab={route.tab} lift={route.lift} mine={route.mine} view={route.view} command={route.command} athlete={route.athlete} post={route.post} /> : <StaffApp route={route} />}
       </Suspense>
     </PageGuard>
   );

@@ -84,10 +84,10 @@ const personIn = (x: unknown) => {
 };
 
 const ANSWERS = ["asked", "yes", "no"] as const;
-/** What a post from WCF carries besides its words. */
+/** What a post from WCF carries besides its subject and words. */
 function cardOf(o: Record<string, unknown>): StaffCard | null {
   const c: StaffCard = {
-    title: line(o.title, TITLE_MAX), feature: FEATURES.find((f) => f === o.feature) ?? null, month: isMonth(o.month) ? o.month : null, about: personIn(o.about),
+    feature: FEATURES.find((f) => f === o.feature) ?? null, month: isMonth(o.month) ? o.month : null, about: personIn(o.about),
     answer: ANSWERS.find((a) => a === o.answer) ?? null, dog: line(o.dog, DOG_MAX), gift: line(o.gift, GIFT_MAX), video: o.video === true,
   };
   return Object.values(c).some(Boolean) ? c : null;
@@ -106,7 +106,7 @@ export function cleanStaffPost(x: unknown): StaffPost | null {
   const d = obj(o.decided);
   const action = d.action === "show" || d.action === "hide" ? d.action : null;
   return {
-    id: o.id, ref: line(o.ref, 20) ?? "", ...space, space: line(o.space, 120), topic: line(o.topic, GROUP_NAME_MAX), picture: hasPicture, alt: hasPicture ? line(o.alt, ALT_MAX) : null, workout: readShared(o.workout), card: author || !postedBy ? null : cardOf(o),
+    id: o.id, ref: line(o.ref, 20) ?? "", ...space, space: line(o.space, 120), topic: line(o.topic, GROUP_NAME_MAX), picture: hasPicture, alt: hasPicture ? line(o.alt, ALT_MAX) : null, workout: readShared(o.workout), title: line(o.title, TITLE_MAX), card: author || !postedBy ? null : cardOf(o),
     replyTo: isId(o.replyTo) ? { id: o.replyTo, text: cleanPostText(o.replyToText, POST_MAX)?.slice(0, 300) ?? null } : null,
     author, nameless: board && !postedBy, postedBy: author ? null : postedBy, text, at, status: o.status,
     // Nothing about how their own post was handled reaches a moderator who is also a participant.

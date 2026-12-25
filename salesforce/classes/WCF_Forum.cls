@@ -23,6 +23,10 @@
  * Moderators read and decide on it like any other post, without the name; WCF_AppForum gives them the name when they ask
  * for it, one post at a time, and the app logs that. The member terms and privacy notice say WCF staff can see it.
  *
+ * A POST AND ITS REPLIES (Seth, Dec 24 2026: "a subject and then can open the post and see the full text and replies underneath, and
+ * you can further reply"). Every reply names the post that started its thread (Parent__c), however deep it sits, so moderating,
+ * notices and the order of a space work by thread. Reply_To__c is the reply it answers, or empty when it answers the post.
+ *
  * TWO SPACES ONLY WCF WRITES IN (Seth and A.J., Dec 24 2026), "From WCF" and "The standard", are for everyone in a class and
  * everyone who has finished, and show once WCF has posted there. Spotlights, rewards, their photos and videos, and the
  * person's own yes are in WCF_ForumFeatures. COACHES AND ALUMNI OPEN TO BEING CONTACTED are in WCF_ForumContacts.
@@ -61,6 +65,8 @@ public without sharing class WCF_Forum {
     /** Threads a page, newest activity first. The app keeps the same number (src/lib/forum.ts). */
     public static final Integer PAGE = 20;
     public static final Integer MAX_REPLIES = 2000;
+    /** The replies a member gets when they open one post, oldest first. The app says how many more there are. */
+    public static final Integer THREAD_MAX = 500;
     public static final Integer REPORTS_MAX = 5, PHRASES_MAX = 200, PHRASE_MAX = 80, GROUPS_MAX = 60;
     /** The title of a photo's File, so staff who meet one in Salesforce know what it is. */
     /** The File's title once it is on a post, and until then: a File still called the second an hour later is cleared away. */
@@ -385,15 +391,16 @@ public without sharing class WCF_Forum {
      * A new post or reply from a member, with the status the settings give it: waiting when every post is read first,
      * when it matches a watch phrase and those are held, or when it has a photo and those are; otherwise shown.
      * topic = the graduates' space only. photoId = its File, already checked; alt = what the writer says is in it.
-     * workout = a copy of one of the writer's own (shared below): its name and notes are their words, so watch phrases count there too.
+     * workout = a copy of one of the writer's own (shared below): its name and notes are their words, so watch phrases count there and in the subject too.
+     * title = its subject (a post only). answers = the reply it answers, or null when it answers the post itself (a reply only).
      */
-    public static WCF_Community_Post__c fresh(Id author, Space s, Id parentId, String text, Config cfg, Id topic, Id photoId, String alt, String workout) {
-        Boolean watch = watched(text, cfg.phrases) || (alt != null && watched(alt, cfg.phrases)) || (workout != null && watched(workout, cfg.phrases));
+    public static WCF_Community_Post__c fresh(Id author, Space s, Id parentId, Id answers, String title, String text, Config cfg, Id topic, Id photoId, String alt, String workout) {
+        Boolean watch = watched(text, cfg.phrases) || (title != null && watched(title, cfg.phrases)) || (alt != null && watched(alt, cfg.phrases)) || (workout != null && watched(workout, cfg.phrases));
         Boolean hold = watch && cfg.holdWatched;
         Boolean wait = cfg.reviewFirst || hold || (photoId != null && cfg.reviewPhotos);
         DateTime now = System.now();
         return new WCF_Community_Post__c(Author__c = author, Space__c = s.picklist(), Cohort__c = s.cohortId(), Group__c = s.kind == 'graduates' ? topic : s.groupId(),
-            Parent__c = parentId, Body__c = text, Photo__c = photoId, Photo_Alt__c = photoId == null ? null : alt, Workout__c = workout, Status__c = wait ? WAITING : SHOWN,
+            Parent__c = parentId, Reply_To__c = answers, Title__c = title, Body__c = text, Photo__c = photoId, Photo_Alt__c = photoId == null ? null : alt, Workout__c = workout, Status__c = wait ? WAITING : SHOWN,
             Held_For__c = !wait ? null : hold ? HELD_WATCH : photoId != null ? HELD_PHOTO : HELD_REVIEW,
             Watch_Match__c = watch, Shown_On__c = wait ? null : now, Last_Activity__c = parentId == null ? now : null);
     }

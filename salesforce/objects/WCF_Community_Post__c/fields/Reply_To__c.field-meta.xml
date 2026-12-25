@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Reply_To__c</fullName>
+    <description>The reply this one answers, in the same thread. Empty when it answers the post that started the thread (Thread).</description>
+    <label>Answers</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>WCF_Community_Post__c</referenceTo>
+    <relationshipLabel>Answers To This</relationshipLabel>
+    <relationshipName>Answers</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

@@ -7,7 +7,7 @@
 // Salesforce it all starts off.
 
 import {
-  ALT_MAX, PAGE, POST_MAX, REPLY_MAX, cleanLine, cleanPhrase, cleanPostText, isWcfOnly, monthNow, type Feature,
+  ALT_MAX, PAGE, POST_MAX, REPLY_MAX, THREAD_MAX, TITLE_MAX, cleanLine, cleanPhrase, cleanPostText, isWcfOnly, monthNow, type Feature,
   type ForumSettings, type HeldFor, type HideReason, type ReportReason, type SpaceKind, type StaffPostStatus,
 } from "../src/lib/forum";
 import { HELP, type Help } from "../src/lib/contacts";
@@ -57,13 +57,15 @@ const TRAVEL = "Hotel Room Twenty\nPush-up | 3 | 10 | 1 min | \nBodyweight squat
 interface Report { by: string; reason: ReportReason; at: string; open: boolean }
 interface Group { id: string; kind: "topic" | "group"; name: string; about: string | null; active: boolean; members: Set<string> }
 interface Post {
-  id: string; n: number; kind: SpaceKind; cohort: string | null; group: string | null; parent: string | null; author: string | null; staff: string | null;
+  id: string; n: number; kind: SpaceKind; cohort: string | null; group: string | null; parent: string | null;
+  /** The reply it answers; null = the post itself. */
+  to: string | null; author: string | null; staff: string | null;
   text: string; at: string; activity: number; status: StaffPostStatus; heldFor: HeldFor | null; watch: boolean; shownOn: number | null;
   decided: { action: "show" | "hide"; by: string; on: string; reason: HideReason | null } | null; reports: Report[]; photo: string | null; alt: string | null; workout: string | null;
   title: string | null; feature: Feature | null; month: string | null; about: string | null; answer: "asked" | "yes" | "no" | null; dog: string | null; gift: string | null; video: Clip | null;
 }
 interface Clip { key: string; type: string; bytes: number }
-const BARE = { title: null, feature: null, month: null, about: null, answer: null, dog: null, gift: null, video: null } as const;
+const BARE = { to: null, title: null, feature: null, month: null, about: null, answer: null, dog: null, gift: null, video: null } as const;
 /** open = it began because one of them is open to contact. */
 interface Talk { id: string; a: string; b: string; read: Record<string, number>; open?: boolean }
 interface Message { id: string; n: number; talk: string; from: string; text: string; workout: string | null; at: number; status: "shown" | "hidden" | "removed"; reports: Report[] }
@@ -116,33 +118,42 @@ function db(): Store {
   const walkers = group("group", "Morning walkers", "Out the door before the day starts, wherever you are.", [ME, AVERY, BLAKE]);
   group("group", "Books and podcasts", "What we're reading and listening to.", [AVERY, JAMIE]);
 
-  const welcome = add("class", null, null, "Welcome to your class space. Say hello, and tell us one thing you hope to get from the next seven weeks.", 72);
-  add("class", welcome, "003SAMPLE0000011", "Hello all. Hoping to get better at slowing down before I react.", 70);
+  const welcome = add("class", null, null, "Say hello, and tell us one thing you hope to get from the next seven weeks.", 72, { title: "Welcome to your class space" });
+  const slow = add("class", welcome, "003SAMPLE0000011", "Hello all. Hoping to get better at slowing down before I react.", 70);
   add("class", welcome, ME, "Hi everyone. Looking forward to week two.", 60);
-  add("class", welcome, "003SAMPLE0000012", "Good to have you here, Sam.", 3);
-  const walk = add("class", null, "003SAMPLE0000012", "Anyone else doing the breathing practice on a walk instead of sitting? It works better for me.", 30);
-  add("class", walk, "003SAMPLE0000013", "Same here. I do it with the dog first thing.", 28);
-  add("class", null, ME, "Sample post that is waiting to be read before it shows.", 2, { status: "waiting", heldFor: "review", shownOn: null, workout: TRAVEL });
+  const same = add("class", welcome, "003SAMPLE0000013", "Same here, Alex. What sets you off most?", 40, { to: slow.id });
+  const traffic = add("class", welcome, "003SAMPLE0000011", "Traffic. Every time.", 39, { to: same.id });
+  add("class", welcome, "003SAMPLE0000012", "I leave ten minutes early now. It took the edge off.", 3, { to: traffic.id });
+  const walk = add("class", null, "003SAMPLE0000012", "Anyone else doing the breathing practice on a walk instead of sitting? It works better for me. I count four steps in and six steps out, and by the second block I've stopped checking my phone.", 30, { title: "Breathing practice on a walk" });
+  const dog = add("class", walk, "003SAMPLE0000013", "Same here. I do it with the dog first thing.", 28);
+  add("class", walk, "003SAMPLE0000012", "The dog keeps me honest too.", 27, { to: dog.id });
+  add("class", null, ME, "Sample post that is waiting to be read before it shows.", 2, { title: "A workout for small rooms", status: "waiting", heldFor: "review", shownOn: null, workout: TRAVEL });
   add("class", walk, "003SAMPLE0000011", "Sample reply a classmate reported.", 5, {
     status: "waiting", heldFor: "reported", reports: [{ by: "003SAMPLE0000013", reason: "unkind", at: new Date(ago(4)).toISOString(), open: true }],
   });
-  add("class", null, "003SAMPLE0000013", "Sample post that matched the sample watch phrase.", 1, { status: "waiting", heldFor: "watch", watch: true, shownOn: null });
-  const grads = add("graduates", null, null, "This space is for everyone who has finished the course. Share what is working for you.", 200);
+  add("class", null, "003SAMPLE0000013", "Sample post that matched the sample watch phrase.", 1, { title: "Sample subject", status: "waiting", heldFor: "watch", watch: true, shownOn: null });
+  const grads = add("graduates", null, null, "This space is for everyone who has finished the course. Share what is working for you.", 200, { title: "Welcome, alumni" });
   add("graduates", grads, AVERY, "Six months on and the weekly check-in with my team is still going.", 190);
-  const pantry = add("graduates", null, BLAKE, "Thinking of helping at the next event. Has anyone done the pantry day?", 20);
-  add("graduates", pantry, JAMIE, "I did the last one. Wear shoes you can stand in.", 3);
+  const pantry = add("graduates", null, BLAKE, "Thinking of helping at the next event. Has anyone done the pantry day?", 20, { title: "Has anyone done the pantry day?" });
+  const shoes = add("graduates", pantry, JAMIE, "I did the last one. Wear shoes you can stand in.", 5);
+  const early = add("graduates", pantry, BLAKE, "Good to know. How early do people get there?", 4, { to: shoes.id });
+  const seven = add("graduates", pantry, JAMIE, "Seven, for the setup. There's coffee.", 4, { to: early.id });
+  const there = add("graduates", pantry, BLAKE, "Then I'm in.", 3, { to: seven.id });
+  const ride = add("graduates", pantry, AVERY, "Room for one more in my truck if anyone needs a ride.", 3, { to: there.id });
+  add("graduates", pantry, REESE, "I could use one. Thank you.", 2, { to: ride.id });
+  // From before posts had subjects.
   add("graduates", null, JAMIE, "No phone in the bedroom for two weeks now. It has made a bigger difference than I thought it would.", 26, { group: sleep });
-  add("graduates", null, AVERY, "On the road again this week. This is what I do in the hotel room.", 12, { workout: TRAVEL });
-  add("graduates", null, REESE, "Sample post with a photo that is waiting to be seen.", 1, { status: "waiting", heldFor: "photo", shownOn: null, group: family, photo: "069SAMPLE000901", alt: "A made-up outline of a person" });
-  const loop = add("group", null, AVERY, "Three miles before work today. Who else was out?", 8, { group: walkers, photo: "069SAMPLE000902", alt: "A made-up outline of a person" });
+  add("graduates", null, AVERY, "On the road again this week. This is what I do in the hotel room.", 12, { title: "Hotel room twenty", workout: TRAVEL });
+  add("graduates", null, REESE, "Sample post with a photo that is waiting to be seen.", 1, { title: "Sample subject for a photo", status: "waiting", heldFor: "photo", shownOn: null, group: family, photo: "069SAMPLE000901", alt: "A made-up outline of a person" });
+  const loop = add("group", null, AVERY, "Three miles before work today. Who else was out?", 8, { title: "Who was out this morning?", group: walkers, photo: "069SAMPLE000902", alt: "A made-up outline of a person" });
   add("group", loop, BLAKE, "Two for me. Counting it.", 4);
 
-  const road = add("board", null, "003SAMPLE0000013", "I told my family I was fine for two years. I wasn't. Saying it here first felt easier than saying it out loud.", 30);
-  add("board", road, BLAKE, "Thank you for writing this. I said the same thing for a long time.", 26);
-  add("board", road, "003SAMPLE0000012", "Telling one person was the hard part for me. It got lighter after that.", 5);
+  const road = add("board", null, "003SAMPLE0000013", "I told my family I was fine for two years. I wasn't. Saying it here first felt easier than saying it out loud.", 30, { title: "Two years of saying I was fine" });
+  const long = add("board", road, BLAKE, "Thank you for writing this. I said the same thing for a long time.", 26);
+  add("board", road, "003SAMPLE0000012", "Telling one person was the hard part for me. It got lighter after that.", 5, { to: long.id });
   add("board", road, null, "Thank you for trusting this space with that.", 4);
-  add("board", null, ME, "Some weeks I sit in the parking lot for ten minutes before I walk in. Anyone else?", 52);
-  add("board", null, JAMIE, "Sample post on the board that is waiting to be read.", 2, { status: "waiting", heldFor: "review", shownOn: null });
+  add("board", null, ME, "Some weeks I sit in the parking lot for ten minutes before I walk in. Anyone else?", 52, { title: "Ten minutes in the parking lot" });
+  add("board", null, JAMIE, "Sample post on the board that is waiting to be read.", 2, { title: "Sample subject", status: "waiting", heldFor: "review", shownOn: null });
 
   // What WCF writes: a dog and a person for this month, a reward, one that waits for the sample member's yes, and how a dog should do things.
   const month = monthNow(), art = "A made-up outline of a person";
@@ -243,17 +254,17 @@ function view(s: Store, p: Post, contactId: string): Row {
   if (p.kind === "board") {
     const here = state !== "gone", last = s.choices.get(contactId)?.seen ?? null;
     return {
-      id: p.id, state, mine: mine && here, wcf: wcf && here, nameless: here && !wcf, text: here ? p.text : null, at: p.at,
+      id: p.id, to: p.to, state, mine: mine && here, wcf: wcf && here, nameless: here && !wcf, title: here ? p.title : null, text: here ? p.text : null, at: p.at,
       fresh: state === "shown" && !mine && last !== null && (p.shownOn ?? 0) > last,
     };
   }
   const about = who(p.about);
   const card = state === "gone" ? {} : {
-    title: p.title, feature: p.feature, month: p.month, about: about ? { first: about.first, initial: about.last.slice(0, 1) } : null, aboutMe: p.about === contactId, dog: p.dog, gift: p.gift, video: p.video !== null,
+    feature: p.feature, month: p.month, about: about ? { first: about.first, initial: about.last.slice(0, 1) } : null, aboutMe: p.about === contactId, dog: p.dog, gift: p.gift, video: p.video !== null,
   };
   const a = who(p.author), gone = state === "gone", other = !gone && !mine && !wcf;
   return {
-    id: p.id, state, mine: mine && !gone, wcf: wcf && !gone, first: gone || wcf ? null : a?.first ?? null, initial: gone || wcf ? null : a?.last.slice(0, 1) ?? null,
+    id: p.id, to: p.to, state, mine: mine && !gone, wcf: wcf && !gone, title: gone ? null : p.title, first: gone || wcf ? null : a?.first ?? null, initial: gone || wcf ? null : a?.last.slice(0, 1) ?? null,
     photo: other ? a?.photo ?? null : null, person: other ? p.author : null, topic: gone || p.kind !== "graduates" ? null : groupName(s, p.group),
     picture: !gone && p.photo !== null, alt: gone ? null : p.alt, workout: gone ? null : p.workout, text: gone ? null : p.text, at: p.at, ...card, shownOn: gone || p.shownOn === null ? null : new Date(p.shownOn).toISOString(),
   };
@@ -275,12 +286,22 @@ function threads(s: Store, contactId: string, sp: Space, topic: string | null, b
     && (p.status === "shown" || p.author === contactId || p.shownOn !== null)).sort((a, b) => b.activity - a.activity || b.n - a.n);
   const { page, more } = cut(older(s, tops, before));
   const posts = page.flatMap((t) => {
-    const replies = s.posts.filter((r) => r.parent === t.id && (r.status === "shown" || r.author === contactId)).sort((a, b) => a.n - b.n)
-      .map((r) => view(s, r, contactId)).filter((r) => r.state !== "gone");
-    const v = view(s, t, contactId);
-    return v.state === "gone" && replies.length === 0 ? [] : [{ ...v, replies }];
+    const replies = s.posts.filter((r) => r.parent === t.id && view(s, r, contactId).state !== "gone"), v = view(s, t, contactId), board = t.kind === "board", seen = s.choices.get(contactId)?.seen ?? null;
+    const newest = Math.max(0, ...replies.filter((r) => r.author !== contactId).map((r) => r.shownOn ?? 0));
+    return v.state === "gone" && replies.length === 0 ? [] : [{ ...v, count: replies.length, newest: board || !newest ? null : new Date(newest).toISOString(), ...(board ? { newReply: seen !== null && newest > seen } : {}) }];
   });
   return { ...sp, posts, more };
+}
+
+/** One post with the replies under it, the ones that no longer show marked "gone". */
+function thread(s: Store, contactId: string, id: unknown): Row {
+  const t = s.posts.find((p) => p.id === id && !p.parent);
+  if (!t) throw new SampleStop(404, "not_found");
+  const sp = inSpace(s, contactId, ...spaceOf(t)), v = view(s, t, contactId);
+  const under = s.posts.filter((r) => r.parent === t.id && (r.status === "shown" || r.author === contactId || r.shownOn !== null)).sort((a, b) => a.n - b.n), all = under.slice(0, THREAD_MAX);
+  const replies = all.map((r) => view(s, r, contactId));
+  if (v.state === "gone" && (t.about !== null || replies.every((r) => r.state === "gone"))) throw new SampleStop(404, "not_found");
+  return { ...sp, post: { ...v, replies }, missing: under.length - all.length };
 }
 
 // ── the member's side (WCF_MemberForum) ──────────────────────────────────────
@@ -289,7 +310,7 @@ function threads(s: Store, contactId: string, sp: Space, topic: string | null, b
 const asksOf = (s: Store, contactId: string): Post[] => (s.settings.open ? s.posts.filter((p) => p.about === contactId && p.answer === "asked" && p.status === "waiting") : []);
 const askCard = (p: Post): Row => {
   const me = who(p.about)!;
-  return { title: p.title, feature: p.feature, month: p.month, about: { first: me.first, initial: me.last.slice(0, 1) }, aboutMe: true, dog: p.dog, gift: p.gift, video: p.video !== null };
+  return { feature: p.feature, month: p.month, about: { first: me.first, initial: me.last.slice(0, 1) }, aboutMe: true, dog: p.dog, gift: p.gift, video: p.video !== null };
 };
 
 function feed(s: Store, contactId: string): Row {
@@ -302,7 +323,7 @@ function feed(s: Store, contactId: string): Row {
     spaces: mine.filter((x) => x.kind !== "group").map((x) => threads(s, contactId, x, null, null)),
     topics: inUse("topic").map((t) => ({ id: t.id, name: t.name, about: t.about })),
     groups: inUse("group").map((g) => ({ id: g.id, name: g.name, about: g.about, joined: joined.has(g.id), members: g.members.size, fresh: joined.has(g.id) && fresh(g.id) })),
-    asks: asksOf(s, contactId).map((p) => ({ ...view(s, p, contactId), state: "waiting", wcf: true, text: p.text, picture: p.photo !== null, alt: p.alt, ...askCard(p), replies: [] })),
+    asks: asksOf(s, contactId).map((p) => ({ ...view(s, p, contactId), state: "waiting", wcf: true, title: p.title, text: p.text, picture: p.photo !== null, alt: p.alt, ...askCard(p), count: 0 })),
     since: seen === null ? null : new Date(seen).toISOString(), notices: open && s.settings.emailNotices ? { on: me?.email ?? true } : null,
   };
 }
@@ -333,7 +354,7 @@ function topicIn(s: Store, id: unknown, sp: Space): string | null {
 
 function fresh(s: Store, contactId: string, sp: Space, parent: Post | null, text: string, over: Partial<Post> = {}): Row {
   const set = s.settings;
-  const watch = watched(`${text} ${over.alt ?? ""} ${over.workout ?? ""}`, set.watchPhrases), hold = watch && set.holdWatched, photo = Boolean(over.photo) && set.reviewPhotos;
+  const watch = watched(`${over.title ?? ""} ${text} ${over.alt ?? ""} ${over.workout ?? ""}`, set.watchPhrases), hold = watch && set.holdWatched, photo = Boolean(over.photo) && set.reviewPhotos;
   const wait = set.reviewFirst || hold || photo, t = Date.now();
   const p: Post = {
     id: next(s, "a0P"), n: s.n, kind: sp.kind, cohort: sp.cohort, group: sp.group, parent: parent?.id ?? null, author: contactId, staff: null, text,
@@ -343,7 +364,7 @@ function fresh(s: Store, contactId: string, sp: Space, parent: Post | null, text
   s.posts.push(p);
   if (parent && !wait) parent.activity = t;
   const v = view(s, p, contactId);
-  return { contactId, post: parent ? v : { ...v, replies: [] }, support: watch && set.supportNote, ...(parent ? { thread: parent.id } : {}) };
+  return { contactId, post: parent ? v : { ...v, count: 0 }, support: watch && set.supportNote, ...(parent ? { thread: parent.id } : {}) };
 }
 
 const textIn = (x: unknown, max: number): string => {
@@ -375,6 +396,8 @@ export function sampleMember(path: string, contactId: string, b: Row): Row {
       if (b.topic && sp.kind !== "graduates") throw new SampleStop(400, "bad_request");
       return { contactId, ...threads(s, contactId, sp, (b.topic as string | undefined) ?? null, b.before as Before) };
     }
+    case "/thread":
+      return { contactId, ...thread(s, contactId, b.post) };
     case "/photo": {
       if (!s.settings.photos) throw new SampleStop(409, "no_photos");
       mayPost(s);
@@ -387,20 +410,19 @@ export function sampleMember(path: string, contactId: string, b: Row): Row {
       if (isWcfOnly(sp.kind)) throw new SampleStop(404, "not_found");
       mayPost(s);
       if (sp.kind === "board" && (b.photo || b.workout)) throw new SampleStop(400, "bad_request");
-      const text = textIn(b.text, POST_MAX), topic = topicIn(s, b.topic, sp), photo = (b.photo as string | undefined) ?? null, workout = workoutIn(contactId, b.workout);
+      const title = textIn(b.title, TITLE_MAX), text = textIn(b.text, POST_MAX), topic = topicIn(s, b.topic, sp), photo = (b.photo as string | undefined) ?? null, workout = workoutIn(contactId, b.workout);
       if (photo && !s.loose.delete(photo)) throw new SampleStop(404, "not_found");
-      return fresh(s, contactId, sp, null, text, { group: sp.group ?? topic, photo, alt: photo ? cleanLine(b.alt, ALT_MAX) : null, workout });
+      return fresh(s, contactId, sp, null, text, { title, group: sp.group ?? topic, photo, alt: photo ? cleanLine(b.alt, ALT_MAX) : null, workout });
     }
     case "/reply": {
       const on = shownTo(s, contactId, b.post);
       if (isWcfOnly(on.kind)) throw new SampleStop(404, "not_found");
       const thread = on.parent ? shownTo(s, contactId, on.parent) : on;
       mayPost(s);
-      return fresh(s, contactId, { kind: thread.kind, cohort: thread.cohort, group: thread.kind === "group" ? thread.group : null, name: null }, thread, textIn(b.text, REPLY_MAX));
+      return fresh(s, contactId, { kind: thread.kind, cohort: thread.cohort, group: thread.kind === "group" ? thread.group : null, name: null }, thread, textIn(b.text, REPLY_MAX), { to: on.parent ? on.id : null });
     }
     case "/report": {
       const p = shownTo(s, contactId, b.post);
-      if (p.parent) shownTo(s, contactId, p.parent);
       if (p.author === contactId) throw new SampleStop(409, "own_post");
       if (p.author === null) throw new SampleStop(409, "wcf_post");
       if (!alreadyBy(p.reports, contactId)) {
@@ -578,11 +600,11 @@ export function sampleMessages(path: string, me: string, b: Row): Row {
 // ── the staff side (WCF_AppForum). The sample staff member moderates and is a super admin. ─────────────────────────
 
 function staffView(s: Store, p: Post): Row {
-  const parent = p.parent ? s.posts.find((x) => x.id === p.parent) : null, nameless = p.kind === "board" && p.author !== null, author = nameless ? null : nameOf(p.author);
+  const parent = p.parent ? s.posts.find((x) => x.id === (p.to ?? p.parent)) : null, nameless = p.kind === "board" && p.author !== null, author = nameless ? null : nameOf(p.author);
   return {
     id: p.id, ref: `POST-${String(p.n).padStart(6, "0")}`, kind: p.kind, cohort: p.cohort, group: p.kind === "group" ? p.group : null,
     space: p.cohort ? CLASS_NAME : p.kind === "group" ? groupName(s, p.group) : null, topic: p.kind === "graduates" ? groupName(s, p.group) : null,
-    picture: p.photo !== null, alt: p.alt, workout: p.workout, replyTo: p.parent, replyToText: parent ? parent.text.slice(0, 300) : null,
+    picture: p.photo !== null, alt: p.alt, workout: p.workout, replyTo: p.to ?? p.parent, replyToText: parent ? `${parent.title ? `${parent.title}\n` : ""}${parent.text}`.slice(0, 300) : null,
     author, nameless, postedBy: author ? null : p.staff, text: p.text, at: p.at, status: p.status,
     title: p.title, feature: p.feature, month: p.month, about: nameOf(p.about), answer: p.answer, dog: p.dog, gift: p.gift, video: p.video !== null,
     heldFor: p.heldFor, watch: p.watch, reports: p.reports.filter((r) => r.open).map((r) => ({ reason: r.reason, at: r.at })), decided: p.decided, own: false,
@@ -699,7 +721,7 @@ export function sampleStaff(path: string, b: Row, by: string): Row {
         id: next(s, "a0P"), n: s.n, kind: thread?.kind ?? (b.kind as SpaceKind), cohort: thread ? thread.cohort : (b.cohort as string | undefined) ?? null,
         group: thread ? thread.group : (b.group as string | undefined) ?? topic, parent: thread?.id ?? null, author: null, staff: by, text: b.text as string,
         at: new Date(t).toISOString(), activity: t, status: about ? "waiting" : "shown", heldFor: about ? "yes" : null, watch: false, shownOn: about ? null : t, decided: null, reports: [],
-        photo, alt: word("alt"), workout: null, title: word("title"), feature: word("feature") as Feature | null, month: word("month"), about, answer: about ? "asked" : null, dog: word("dog"), gift: word("gift"),
+        to: on?.parent ? on.id : null, photo, alt: word("alt"), workout: null, title: word("title"), feature: word("feature") as Feature | null, month: word("month"), about, answer: about ? "asked" : null, dog: word("dog"), gift: word("gift"),
         video: b.video ? { key: b.video as string, type: b.videoType as string, bytes: b.videoBytes as number } : null,
       };
       s.posts.push(p);

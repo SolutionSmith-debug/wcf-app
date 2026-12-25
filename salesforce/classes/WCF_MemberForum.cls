@@ -10,10 +10,12 @@
  *   GET  /services/apexrest/wcfmemberforum/v1/video?contact=<Contact Id>&post=<Post Id>    where the app keeps the video on a post they can see
  *   POST /services/apexrest/wcfmemberforum/v1/page    {"contact","kind","cohort"|"group","topic","before":{"at","id"}}
  *        One of the member's spaces, or one topic in the graduates' space: the newest threads, or the ones before a place.
- *   POST /services/apexrest/wcfmemberforum/v1/post    {"contact","kind","cohort"|"group","topic","text","photo","alt","workout"}   workout = one of their own (WCF_MemberWorkouts): the post keeps a copy
+ *        Without the replies: how many this member would see, and when the newest was shown ("count", "newest").
+ *   POST /services/apexrest/wcfmemberforum/v1/thread  {"contact","post"}     one post, whole, with every reply under it; "to" = the reply one answers
+ *   POST /services/apexrest/wcfmemberforum/v1/post    {"contact","kind","cohort"|"group","topic","title","text","photo","alt","workout"}   workout = one of their own (WCF_MemberWorkouts): the post keeps a copy
  *   POST /services/apexrest/wcfmemberforum/v1/photo?contact=<Contact Id>    body = the JPEG for the post being written. The app
  *        sends it just before `post`, in the same request of the member's. Not on any record until then.
- *   POST /services/apexrest/wcfmemberforum/v1/reply   {"contact","post","text"}
+ *   POST /services/apexrest/wcfmemberforum/v1/reply   {"contact","post","text"}     post = a post, or any reply under one
  *   POST /services/apexrest/wcfmemberforum/v1/report  {"contact","post","reason"}
  *   POST /services/apexrest/wcfmemberforum/v1/remove  {"contact","post"}     the member's own post or reply
  *   POST /services/apexrest/wcfmemberforum/v1/group   {"contact","group","in"}     join or leave a group (graduates)
@@ -70,7 +72,7 @@ global without sharing class WCF_MemberForum {
         try {
             String r = route(req.requestURI);
             if (r == 'noticed' && req.params.isEmpty()) { WCF_Forum.send(200, WCF_ForumNews.noticed(WCF_Forum.body(req))); return; }
-            if (!new Set<String>{ 'page', 'post', 'photo', 'reply', 'report', 'remove', 'group', 'about', 'seen', 'notices' }.contains(r) || req.params.size() != (r == 'photo' ? 1 : 0)) {
+            if (!new Set<String>{ 'page', 'thread', 'post', 'photo', 'reply', 'report', 'remove', 'group', 'about', 'seen', 'notices' }.contains(r) || req.params.size() != (r == 'photo' ? 1 : 0)) {
                 WCF_Forum.send(404, WCF_Forum.err('not_found')); return;
             }
             // A photo's body is the picture itself, so its member is named in the address.
@@ -80,7 +82,7 @@ global without sharing class WCF_MemberForum {
             if (WCF_Forum.takenOut(cid) == null) { WCF_Forum.send(404, WCF_Forum.err('not_found')); return; }
             if (!WCF_Forum.config().open) { WCF_Forum.send(409, WCF_Forum.err('closed')); return; }
             sp = Database.setSavepoint();
-            Map<String, Object> out = r == 'page' ? page(cid, b) : r == 'post' ? post(cid, b) : r == 'photo' ? photo(cid, req.requestBody) : r == 'reply' ? reply(cid, b)
+            Map<String, Object> out = r == 'page' ? page(cid, b) : r == 'thread' ? thread(cid, b) : r == 'post' ? post(cid, b) : r == 'photo' ? photo(cid, req.requestBody) : r == 'reply' ? reply(cid, b)
                 : r == 'report' ? report(cid, b) : r == 'group' ? joinOrLeave(cid, b) : r == 'about' ? WCF_ForumFeatures.answer(cid, b) : r == 'seen' ? seen(cid) : r == 'notices' ? notices(cid, b) : remove(cid, b);
             out.put('contactId', cid);
             WCF_Forum.send(200, out);
@@ -148,7 +150,7 @@ global without sharing class WCF_MemberForum {
         v.put('alt', p.Photo_Alt__c);
         v.put('text', p.Body__c);
         WCF_ForumFeatures.add(v, p, cid);
-        v.put('replies', new List<Object>());
+        v.put('count', 0);
         return v;
     }
 
@@ -202,11 +204,13 @@ global without sharing class WCF_MemberForum {
     }
 
     /**
-     * One page of a space's threads, newest activity first, each with its replies, as this member sees them:
+     * One page of a space's threads, newest activity first, each without its replies, as this member sees them:
      *   shown    showing to everyone in the space
      *   waiting  the member's own, not showing to anyone else yet
      *   hidden   the member's own, taken down by WCF
      *   gone     no longer showing (kept, without a name or words, only while replies under it still show)
+     * count = the replies they would see on opening it; newest = when the newest from someone else was shown (on the board, only whether
+     * that is new to them: newReply).
      * topic: only that topic's threads (the graduates' space).
      */
     static Map<String, Object> threads(Id cid, WCF_Forum.Space s, Id topic, DateTime beforeAt, Id beforeId) {
@@ -225,38 +229,92 @@ global without sharing class WCF_MemberForum {
             more = new Map<String, Object>{ 'at' => last.Last_Activity__c == null ? 0 : last.Last_Activity__c.getTime(), 'id' => last.Id };
         }
         Set<Id> topIds = new Map<Id, WCF_Community_Post__c>(tops).keySet();
-        List<WCF_Community_Post__c> under = tops.isEmpty() ? new List<WCF_Community_Post__c>() :
-            (List<WCF_Community_Post__c>) Database.query('SELECT ' + FIELDS + ' FROM WCF_Community_Post__c WHERE Parent__c IN :topIds AND (Status__c = :shown OR Author__c = :cid)'
-                + ' ORDER BY CreatedDate ASC, Id ASC LIMIT ' + WCF_Forum.MAX_REPLIES);
+        // Replies are only counted here, by thread and writer: their words are read when the post is opened (thread).
+        List<AggregateResult> under = tops.isEmpty() ? new List<AggregateResult>() : [SELECT Parent__c p, Author__c a, COUNT(Id) n, MAX(Shown_On__c) t
+            FROM WCF_Community_Post__c WHERE Parent__c IN :topIds AND (Status__c = :shown OR (Author__c = :cid AND Status__c != :WCF_Forum.REMOVED)) GROUP BY Parent__c, Author__c LIMIT 2000];
 
         Set<Id> writers = new Set<Id>();
         for (WCF_Community_Post__c p : tops) if (p.Author__c != null && p.Author__c != cid) writers.add(p.Author__c);
-        for (WCF_Community_Post__c p : under) if (p.Author__c != null && p.Author__c != cid) writers.add(p.Author__c);
+        for (AggregateResult r : under) if (r.get('a') != null && r.get('a') != cid) writers.add((Id) r.get('a'));
         Set<Id> listed = WCF_Forum.showing(cid, s.kind, s.key, writers);
         Boolean board = s.kind == 'board';
         Map<Id, Id> photos = board ? new Map<Id, Id>() : WCF_MemberPhoto.photosFor(listed);
-        WCF_Community_Member__c me = board ? WCF_Forum.choices(cid) : null;
-        DateTime seen = me == null ? null : me.Seen_On__c;
+        DateTime seen = board ? seenOn(cid) : null;
 
-        Map<Id, List<Object>> replies = new Map<Id, List<Object>>();
-        for (WCF_Community_Post__c r : under) {
-            Map<String, Object> v = view(r, cid, listed, photos);
-            if (board) v.put('fresh', isNew(r, v, seen));
-            if (v.get('state') == 'gone') continue;
-            if (!replies.containsKey(r.Parent__c)) replies.put(r.Parent__c, new List<Object>());
-            replies.get(r.Parent__c).add(v);
+        Map<Id, Integer> counts = new Map<Id, Integer>();
+        Map<Id, DateTime> newest = new Map<Id, DateTime>();
+        for (AggregateResult r : under) {
+            Id p = (Id) r.get('p'), a = (Id) r.get('a');
+            // The same rule as view: WCF, themself, anyone on the board, and whoever is still on the list.
+            if (a != null && a != cid && !listed.contains(a)) continue;
+            counts.put(p, (counts.containsKey(p) ? counts.get(p) : 0) + (Integer) r.get('n'));
+            DateTime t = (DateTime) r.get('t');
+            if (a != cid && t != null && (newest.get(p) == null || t > newest.get(p))) newest.put(p, t);
         }
         List<Object> posts = new List<Object>();
         for (WCF_Community_Post__c t : tops) {
             Map<String, Object> v = view(t, cid, listed, photos);
-            if (board) v.put('fresh', isNew(t, v, seen));
-            List<Object> mine = replies.containsKey(t.Id) ? replies.get(t.Id) : new List<Object>();
+            Integer n = counts.containsKey(t.Id) ? counts.get(t.Id) : 0;
+            DateTime last = newest.get(t.Id);
             // A post about a person leaves nothing behind.
-            if (v.get('state') == 'gone' && (mine.isEmpty() || WCF_ForumFeatures.personal(t))) continue;
-            v.put('replies', mine);
+            if (v.get('state') == 'gone' && (n == 0 || WCF_ForumFeatures.personal(t))) continue;
+            v.put('count', n);
+            v.put('newest', board ? null : WCF_Forum.stamp(last));
+            if (board) {
+                v.put('fresh', isNew(t, v, seen));
+                v.put('newReply', seen != null && last != null && last > seen);
+            }
             posts.add(v);
         }
         return new Map<String, Object>{ 'posts' => posts, 'more' => more };
+    }
+
+    static DateTime seenOn(Id cid) {
+        WCF_Community_Member__c me = WCF_Forum.choices(cid);
+        return me == null ? null : me.Seen_On__c;
+    }
+
+    /**
+     * One post in full with the replies under it, oldest first. A reply that no longer shows comes as "gone", with only its Id, its time
+     * and what it answered: the app keeps its place while something under it shows, and drops it otherwise. missing = the replies past
+     * THREAD_MAX. A post that is itself gone opens only while a reply under it shows, and one about a person never does.
+     */
+    static Map<String, Object> thread(Id cid, Map<String, Object> b) {
+        Id postId = WCF_Forum.postId(b.get('post'));
+        if (postId == null) throw WCF_Forum.stop(400, 'bad_request');
+        List<WCF_Community_Post__c> tops = Database.query('SELECT ' + FIELDS + ', Cohort__c FROM WCF_Community_Post__c WHERE Id = :postId AND Parent__c = null');
+        if (tops.isEmpty()) throw WCF_Forum.stop(404, 'not_found');
+        WCF_Community_Post__c t = tops[0];
+        WCF_Forum.Space s = WCF_Forum.spaceFor(cid, WCF_Forum.kindOf(t.Space__c), WCF_Forum.keyOf(t));
+        if (s == null) throw WCF_Forum.stop(404, 'not_found');
+        String shown = WCF_Forum.SHOWN;
+        Integer take = WCF_Forum.THREAD_MAX;
+        List<WCF_Community_Post__c> under = (List<WCF_Community_Post__c>) Database.query('SELECT ' + FIELDS + ' FROM WCF_Community_Post__c WHERE Parent__c = :postId'
+            + ' AND (Status__c = :shown OR Author__c = :cid OR Shown_On__c != null) ORDER BY CreatedDate ASC, Id ASC LIMIT :take');
+        Set<Id> writers = new Set<Id>();
+        if (t.Author__c != null && t.Author__c != cid) writers.add(t.Author__c);
+        for (WCF_Community_Post__c r : under) if (r.Author__c != null && r.Author__c != cid) writers.add(r.Author__c);
+        Set<Id> listed = WCF_Forum.showing(cid, s.kind, s.key, writers);
+        Boolean board = s.kind == 'board', readable = false;
+        Map<Id, Id> photos = board ? new Map<Id, Id>() : WCF_MemberPhoto.photosFor(listed);
+        DateTime seen = board ? seenOn(cid) : null;
+        List<Object> replies = new List<Object>();
+        Integer have = 0;
+        for (WCF_Community_Post__c r : under) {
+            Map<String, Object> v = view(r, cid, listed, photos);
+            if (board) v.put('fresh', isNew(r, v, seen));
+            if (v.get('state') != 'gone') readable = true;
+            if (r.Status__c == shown) have++;
+            replies.add(v);
+        }
+        Map<String, Object> v = view(t, cid, listed, photos);
+        if (v.get('state') == 'gone' && (!readable || WCF_ForumFeatures.personal(t))) throw WCF_Forum.stop(404, 'not_found');
+        if (board) v.put('fresh', isNew(t, v, seen));
+        v.put('replies', replies);
+        Integer missing = under.size() < take ? 0 : [SELECT COUNT() FROM WCF_Community_Post__c WHERE Parent__c = :postId AND Status__c = :shown] - have;
+        Map<String, Object> out = new Map<String, Object>{ 'post' => v, 'missing' => missing };
+        name(out, s);
+        return out;
     }
 
     /** On the board the times stay here, so the "New" mark is worked out here too. */
@@ -264,10 +322,10 @@ global without sharing class WCF_MemberForum {
         return seen != null && v.get('state') == 'shown' && v.get('mine') == false && p.Shown_On__c != null && p.Shown_On__c > seen;
     }
 
-    static final String FIELDS = 'Id, Parent__c, Author__c, Author__r.FirstName, Author__r.LastName, Staff_Author__c, Body__c, Status__c, CreatedDate, Shown_On__c, '
+    static final String FIELDS = 'Id, Parent__c, Reply_To__c, Author__c, Author__r.FirstName, Author__r.LastName, Staff_Author__c, Body__c, Status__c, CreatedDate, Shown_On__c, '
         + 'Space__c, Group__c, Group__r.Name, Photo__c, Photo_Alt__c, Workout__c, Last_Activity__c, ' + WCF_ForumFeatures.FIELDS;
 
-    /** One post or reply as this member sees it. Nothing of a post that reads "gone" is sent but its Id and time. */
+    /** One post or reply as this member sees it. Nothing of a post that reads "gone" is sent but its Id, its time and what it answered. */
     static Map<String, Object> view(WCF_Community_Post__c p, Id cid, Set<Id> listed, Map<Id, Id> photos) {
         Boolean mine = p.Author__c != null && p.Author__c == cid;
         Boolean wcf = WCF_Forum.byWcf(p), board = p.Space__c == WCF_Forum.BOARD;
@@ -280,7 +338,7 @@ global without sharing class WCF_MemberForum {
         if (who == null && !wcf && !board) state = 'gone';
         Map<String, Object> out = new Map<String, Object>{
             'id' => p.Id, 'state' => state, 'mine' => mine && state != 'gone', 'wcf' => wcf && state != 'gone',
-            'nameless' => board && !wcf && state != 'gone',
+            'nameless' => board && !wcf && state != 'gone', 'to' => p.Reply_To__c,
             'first' => who == null ? null : who.get('first'), 'initial' => who == null ? null : who.get('initial'),
             // The member's own photo is the one they already have on screen: no File Id is sent for it.
             'photo' => state == 'gone' || mine || wcf || board ? null : photos.get(p.Author__c),
@@ -332,7 +390,10 @@ global without sharing class WCF_MemberForum {
         if (s.wcfOnly()) throw WCF_Forum.stop(404, 'not_found');
         mayPost(cid);
         String text = WCF_Forum.clean(b.get('text'), WCF_Forum.POST_MAX);
-        if (text == null) throw WCF_Forum.stop(400, 'bad_text');
+        // The app always sends a subject. One that isn't there is let through: the app before this one didn't ask for it.
+        String title = b.get('title') == null ? null : WCF_Forum.clean(b.get('title'), WCF_ForumFeatures.TITLE_MAX);
+        if (text == null || (b.get('title') != null && title == null)) throw WCF_Forum.stop(400, 'bad_text');
+        if (title != null) title = title.normalizeSpace();
         if (b.get('topic') != null && s.kind != 'graduates') throw WCF_Forum.stop(400, 'bad_request');
         // Words only on the board: a photo, a topic or a workout could give its writer away.
         if (s.kind == 'board' && (b.get('photo') != null || b.get('alt') != null || b.get('workout') != null)) throw WCF_Forum.stop(400, 'bad_request');
@@ -348,7 +409,7 @@ global without sharing class WCF_MemberForum {
                 alt = alt.normalizeSpace();
             }
         }
-        WCF_Community_Post__c p = WCF_Forum.fresh(cid, s, null, text, WCF_Forum.config(), topic, photoId, alt, WCF_Forum.shared(cid, b.get('workout')));
+        WCF_Community_Post__c p = WCF_Forum.fresh(cid, s, null, null, title, text, WCF_Forum.config(), topic, photoId, alt, WCF_Forum.shared(cid, b.get('workout')));
         Map<String, Object> out = saved(cid, p);
         if (photoId != null) WCF_ForumFeatures.attach(photoId, p.Id);
         return out;
@@ -364,15 +425,15 @@ global without sharing class WCF_MemberForum {
 
     static Map<String, Object> reply(Id cid, Map<String, Object> b) {
         WCF_Community_Post__c target = shownTo(cid, WCF_Forum.postId(b.get('post')));
-        // One level: a reply to a reply goes under the same thread.
         if (WCF_Forum.kindOf(target.Space__c) == 'wcf' || WCF_Forum.kindOf(target.Space__c) == 'standard') throw WCF_Forum.stop(404, 'not_found');
         Id threadId = target.Parent__c == null ? target.Id : target.Parent__c;
         if (target.Parent__c != null) shownTo(cid, threadId);
+        Id answers = target.Parent__c == null ? null : target.Id;
         mayPost(cid);
         String text = WCF_Forum.clean(b.get('text'), WCF_Forum.REPLY_MAX);
         if (text == null) throw WCF_Forum.stop(400, 'bad_text');
         WCF_Forum.Space s = new WCF_Forum.Space(WCF_Forum.kindOf(target.Space__c), WCF_Forum.keyOf(target), null);
-        WCF_Community_Post__c fresh = WCF_Forum.fresh(cid, s, threadId, text, WCF_Forum.config(), null, null, null, null);
+        WCF_Community_Post__c fresh = WCF_Forum.fresh(cid, s, threadId, answers, null, text, WCF_Forum.config(), null, null, null, null);
         Map<String, Object> out = saved(cid, fresh);
         if (fresh.Status__c == WCF_Forum.SHOWN) WCF_Forum.touch(threadId);
         out.put('thread', threadId);
@@ -384,7 +445,7 @@ global without sharing class WCF_MemberForum {
         Id freshId = fresh.Id;
         WCF_Community_Post__c p = Database.query('SELECT ' + FIELDS + ' FROM WCF_Community_Post__c WHERE Id = :freshId');
         Map<String, Object> v = view(p, cid, new Set<Id>(), new Map<Id, Id>());
-        if (fresh.Parent__c == null) v.put('replies', new List<Object>());
+        if (fresh.Parent__c == null) v.put('count', 0);
         WCF_Forum.Config cfg = WCF_Forum.config();
         // The note shows the crisis lines after a post that matched a watch phrase. It never says why it is there.
         return new Map<String, Object>{ 'post' => v, 'support' => fresh.Watch_Match__c == true && cfg.supportNote };
@@ -416,7 +477,7 @@ global without sharing class WCF_MemberForum {
         String reason = raw instanceof String ? WCF_Forum.REPORT_REASONS.get((String) raw) : null;
         if (reason == null) throw WCF_Forum.stop(400, 'bad_request');
         WCF_Community_Post__c p = shownTo(cid, WCF_Forum.postId(b.get('post')));
-        if (p.Parent__c != null) shownTo(cid, p.Parent__c);
+        // A reply can be reported whatever became of the post above it.
         if (p.Author__c == cid) throw WCF_Forum.stop(409, 'own_post');
         if (WCF_Forum.byWcf(p)) throw WCF_Forum.stop(409, 'wcf_post');
         if ([SELECT COUNT() FROM WCF_Community_Report__c WHERE Post__c = :p.Id AND Reporter__c = :cid] == 0) {
