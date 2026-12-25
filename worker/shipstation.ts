@@ -3,13 +3,15 @@
 //   find      the shipment ShipStation made from a shop order, by its number
 //   pack      save the packed weight and size on it, and what it is insured for
 //   prices    what each service costs for it, and the postage left
-//   buy       a label at one of those prices. This spends WCF's postage
+//   choose    put the picked service on the shipment
+//   buy       its label. This spends WCF's postage
 //   labels    the labels a shipment has; pdf: one of them, to print again; void: cancel one and ask for the postage back
 //
 // SHIPSTATION_KEY is a secret. The key can do anything in the account, so nothing here takes a path or a shipment from the
 // browser. A shipment holds the buyer's street address, email and phone: they stay in the Worker, except on the label itself.
 
 import type { Box, BoughtLabel } from "../src/lib/store";
+import { todayEt } from "./member-data";
 import type { Env } from "./types";
 
 const API = "https://api.shipstation.com/v2/";
@@ -132,13 +134,21 @@ function toInsure(s: Shipment): number | null {
   throw new ShipError("refused", "no value to insure", "The order is insured, but has no value to insure it for.");
 }
 
+/** A shipment as it can be saved back. A day to ship that has gone by becomes today: carriers don't sell a label for the past. */
+function saved(s: Shipment): Obj {
+  const body: Obj = { ...s.raw };
+  for (const k of READ_ONLY) delete body[k];
+  if (late(s)) body.ship_date = `${todayEt()}T00:00:00Z`;
+  return body;
+}
+const late = (s: Shipment) => /^\d{4}-\d\d-\d\d/.test(String(s.raw.ship_date)) && String(s.raw.ship_date).slice(0, 10) < todayEt();
+
 /** Saves the packed weight and size, and the insured value, only when they change. Everything else goes back as it came. */
 export async function pack(env: Env, s: Shipment, box: Box): Promise<void> {
   const insure = toInsure(s);
-  if (same(s.box, box) && insure === null) return;
+  if (same(s.box, box) && insure === null && !late(s)) return;
   const { weight: _w, dimensions: _d, ...rest } = list(s.raw.packages)[0] ?? {};
-  const body: Obj = { ...s.raw };
-  for (const k of READ_ONLY) delete body[k];
+  const body = saved(s);
   body.packages = [{
     ...rest, weight: { value: box.ounces, unit: "ounce" },
     ...(box.length ? { dimensions: { unit: "inch", length: box.length, width: box.width, height: box.height } } : {}),
@@ -152,8 +162,9 @@ export async function pack(env: Env, s: Shipment, box: Box): Promise<void> {
 /** Media and Library Mail are for books and the like, One Rate needs FedEx's own box, and the Postal Service folded the last two into Ground Advantage. */
 const NOT_FOR_US = /media mail|library mail|one ?rate|first class mail(?! international)|parcel select/;
 
-/** cents: all of it. insurance: the part that is insurance. */
-export interface Rate { id: string; carrier: string; service: string; cents: number; insurance: number; days: number | null }
+const SERVICE = /^[a-z0-9_]{2,80}$/;
+/** cents: all of it. insurance: the part that is insurance. carrierId and code are ShipStation's own, for choose(). */
+export interface Rate { carrierId: string; code: string; carrier: string; service: string; cents: number; insurance: number; days: number | null }
 
 /** What each service costs, cheapest first, and the postage left (WCF's carriers share one balance, and each reports it). */
 export async function prices(env: Env, shipmentId: string): Promise<{ rates: Rate[]; balance: number | null }> {
@@ -163,13 +174,13 @@ export async function prices(env: Env, shipmentId: string): Promise<{ rates: Rat
   if (ids.length === 0) throw new ShipError("refused", "no carriers");
   const got = obj((await ask(env, "POST", "rates", { shipment_id: shipmentId, rate_options: { carrier_ids: ids } }, BUY_TIMEOUT_MS)).rate_response);
   const rates = list(got.rates).flatMap((r): Rate[] => {
-    const id = seId(r.rate_id), parts = [r.shipping_amount, r.insurance_amount, r.confirmation_amount, r.other_amount, r.tax_amount].map(cents);
+    const carrierId = seId(r.carrier_id), code = text(r.service_code, 80), parts = [r.shipping_amount, r.insurance_amount, r.confirmation_amount, r.other_amount, r.tax_amount].map(cents);
     const total = parts.reduce<number>((n, p) => n + (p ?? NaN), 0);
     // A flat-rate box is a price for the Postal Service's own box, not for the one that was measured.
     const own = r.package_type === null || r.package_type === undefined || r.package_type === "package";
     const names = `${text(r.service_type, 80)} | ${text(r.service_code, 80)} | ${text(r.package_type, 80)}`.toLowerCase().replace(/[-_®™]/g, (m) => (m === "®" || m === "™" ? "" : " "));
-    if (!id || !own || NOT_FOR_US.test(names) || !(total > 0) || r.validation_status === "invalid" || r.trackable !== true) return [];
-    return [{ id, carrier: text(r.carrier_friendly_name, 40) || "Carrier", service: text(r.service_type, 80) || text(r.service_code, 80), cents: total, insurance: cents(r.insurance_amount) ?? 0, days: typeof r.delivery_days === "number" && r.delivery_days > 0 ? r.delivery_days : null }];
+    if (!carrierId || !SERVICE.test(code) || !own || NOT_FOR_US.test(names) || !(total > 0) || r.validation_status === "invalid" || r.trackable !== true) return [];
+    return [{ carrierId, code, carrier: text(r.carrier_friendly_name, 40) || "Carrier", service: text(r.service_type, 80) || text(r.service_code, 80), cents: total, insurance: cents(r.insurance_amount) ?? 0, days: typeof r.delivery_days === "number" && r.delivery_days > 0 ? r.delivery_days : null }];
   });
   rates.sort((a, b) => a.cents - b.cents);
   return { rates: rates.slice(0, 12), balance: left.length ? Math.round(Math.max(...left) * 100) : null };
@@ -205,9 +216,18 @@ export async function labels(env: Env, shipmentId: string): Promise<Label[]> {
   return list(got.labels).flatMap((l) => cleanLabel(l) ?? []).filter((l) => l.shipmentId === shipmentId);
 }
 
-/** Buys. When the answer isn't clear the caller looks at labels() before saying anything. */
-export async function buy(env: Env, rateId: string, shipmentId: string): Promise<Label> {
-  const got = await ask(env, "POST", `labels/rates/${encodeURIComponent(rateId)}`, { label_layout: "4x6", label_format: "pdf", label_download_type: "url" }, BUY_TIMEOUT_MS);
+/** Puts the picked service on the shipment. Nothing is bought yet. */
+export async function choose(env: Env, s: Shipment, carrierId: string, code: string): Promise<void> {
+  await ask(env, "PUT", `shipments/${s.id}`, { ...saved(s), carrier_id: carrierId, service_code: code });
+}
+
+/**
+ * Buys the shipment's label, for the service choose() put on it. Not from the price itself (labels/rates): there ShipStation
+ * loses what an order is insured for and refuses it (seen Dec 25 2026). When the answer isn't clear the caller looks at
+ * labels() before saying anything.
+ */
+export async function buy(env: Env, shipmentId: string): Promise<Label> {
+  const got = await ask(env, "POST", `labels/shipment/${encodeURIComponent(shipmentId)}`, { label_layout: "4x6", label_format: "pdf", label_download_type: "url" }, BUY_TIMEOUT_MS);
   if (got.status === "error") throw new ShipError("refused", "label error");
   const l = cleanLabel(got);
   if (!l || l.shipmentId !== shipmentId) throw new ShipError("unknown", "a label that doesn't read right");
