@@ -98,6 +98,19 @@ describe("the Back button", () => {
 });
 
 // Here because this is the one test that may load the router (it needs the browser's types). The Worker's half is in test/time.test.ts.
+describe("Skip to content", () => {
+  it("jumps without a new step in the browser's history, so Back still knows where the page was opened from", () => {
+    // A plain link to #main is a step of its own that carries nothing: after it the Back button went to the page this one
+    // belongs to instead of the page it was opened from. All three frames jump with JumpTo, which adds no step.
+    const frames = import.meta.glob(["../src/components/Shell.tsx", "../src/member/parts.tsx", "../src/pages/LegalPage.tsx"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+    expect(Object.keys(frames)).toHaveLength(3);
+    for (const [file, text] of Object.entries(frames)) {
+      expect(text, file).toContain('<JumpTo className="skip" id="main">Skip to content</JumpTo>');
+      expect(text, file).not.toContain('href="#main"');
+    }
+  });
+});
+
 describe("My time's address", () => {
   it("takes only a real day for its week: one that doesn't exist shows this week instead of breaking the page", () => {
     expect(routeAt("/time?week=2026-12-23")).toEqual({ name: "time", week: "2026-12-23" });
