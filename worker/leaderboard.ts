@@ -33,7 +33,7 @@ import { idIn, isId, refTo } from "./forum-refs";
 import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
 import { sampleBoard, sampleHide, sampleRemove, sampleRoom, sampleSend, sampleVideo } from "./leaderboard-sample";
 import { log, noInput, requireMember, wait } from "./member";
-import { serveStored } from "./media";
+import { asItComes, serveStored } from "./media";
 import { MemberServiceOff, memberName, mustBeFor, serviceFetch, todayEt } from "./member-data";
 import { slowDown, type Limit, type MC } from "./member-store";
 import { checkPhoto, withPhotoRefs } from "./photo-data";
@@ -268,11 +268,10 @@ leaderboard.put("/video/part/:n", requireAppWrite, async (c) => {
   const t = await readToken(c, c.req.header("X-Upload")), bucket = c.env.MEDIA, n = Number(c.req.param("n")), len = Number(c.req.header("Content-Length"));
   if (!t || !bucket) return c.json({ error: "bad_upload" }, 400);
   if (!/^\d{1,3}$/.test(c.req.param("n")) || n < 1 || n > Math.ceil(t.s / PART_BYTES) || !Number.isFinite(len) || len <= 0 || len > PART_BYTES) return c.json({ error: "bad_request" }, 400);
-  const buf = await c.req.arrayBuffer();
-  if (buf.byteLength !== len) return c.json({ error: "bad_request" }, 400);
+  if (!c.req.raw.body) return c.json({ error: "bad_request" }, 400);
   if (!(await takeOps(c.env, 1, 0))) return full(c);
   try {
-    return c.json({ etag: (await bucket.resumeMultipartUpload(t.k, t.m).uploadPart(n, buf)).etag });
+    return c.json({ etag: (await bucket.resumeMultipartUpload(t.k, t.m).uploadPart(n, asItComes(c.req.raw.body, len))).etag });
   } catch (e) {
     return storageTrouble(c, "part", e);
   }

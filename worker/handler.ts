@@ -17,7 +17,7 @@ import {
   commandLesson, openPracticeRef, openUploadRef, practiceLog, removePractice, removeUpload, setLevel, uploadFile, type UploadFields,
 } from "./handler-data";
 import { expensePdf } from "./expense-pdf";
-import { cleanFileName, fileHeaders, serveStored, sniff, storedHead } from "./media";
+import { asItComes, cleanFileName, fileHeaders, serveStored, sniff, storedHead } from "./media";
 import { PHOTO_CHANGE_LIMIT, picture } from "./photo-data";
 import { log, noInput, requireMember, wait } from "./member";
 import { slowDown, type Limit, type MC } from "./member-store";
@@ -327,11 +327,10 @@ handler.put("/media/part/:n", noInput, requireAppWrite, async (c) => {
   if (!/^\d{1,3}$/.test(c.req.param("n")) || n < 1 || n > Math.min(MAX_PARTS, Math.ceil(t.s / PART_BYTES))) return c.json({ error: "bad_request" }, 400);
   const len = Number(c.req.header("Content-Length"));
   if (!Number.isFinite(len) || len <= 0 || len > PART_BYTES) return c.json({ error: "bad_request" }, 400);
-  const buf = await c.req.arrayBuffer();
-  if (buf.byteLength !== len) return c.json({ error: "bad_request" }, 400);
+  if (!c.req.raw.body) return c.json({ error: "bad_request" }, 400);
   if (!(await takeOps(c.env, 1, 0))) return full(c, "writes");
   try {
-    const part = await bucket.resumeMultipartUpload(t.k, t.u).uploadPart(n, buf);
+    const part = await bucket.resumeMultipartUpload(t.k, t.u).uploadPart(n, asItComes(c.req.raw.body, len));
     return c.json({ etag: part.etag });
   } catch (e) {
     return trouble(c, "media_part", e);

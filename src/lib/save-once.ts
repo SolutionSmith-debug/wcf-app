@@ -20,3 +20,9 @@ export async function saveOnce<T>(where: string, what: unknown, run: (key: strin
 
 /** Someone signed out: nothing they typed stays in memory. */
 export const forgetSaves = (): void => waiting.clear();
+
+/** Sent as a POST only to keep what was typed out of the address: these save nothing. */
+const LOOKUPS = new Set(["/api/people", "/api/tools/find", "/api/volunteers/people"]);
+/** Whether a staff call that failed may have saved all the same: Salesforce's answer never came. */
+export const maybeSaved = (path: string, method: string | undefined, code: string): boolean =>
+  code === "salesforce_unavailable" && method === "POST" && !LOOKUPS.has(path);

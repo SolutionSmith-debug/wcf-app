@@ -4615,7 +4615,8 @@ describe("battle buddies: a member sees only their own buddy, and what that pers
     ]);
     const rows = (await env.DB.prepare("SELECT * FROM audit_log WHERE action = 'member.buddy' ORDER BY id").all<{ detail: string }>()).results;
     expect(rows.map((x) => x.detail)).toEqual(["talked this week", "talked taken back", "number shown", "number hidden"]);
-    expect(JSON.stringify(rows)).not.toMatch(/555|Cal|SECRET/);
+    // Without the time: now and then its digits hold a 555.
+    expect(JSON.stringify(rows.map((x) => ({ ...x, at: 0 })))).not.toMatch(/555|Cal|SECRET/);
   });
 
   it("refuses an answer that is about someone else, and says when the buddy changed first", async () => {
