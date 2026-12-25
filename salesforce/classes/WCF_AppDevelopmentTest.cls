@@ -258,6 +258,27 @@ private class WCF_AppDevelopmentTest {
         }
     }
 
+    /** The year ends at midnight Eastern: a sign-up made at 11:30 PM on December 31 belongs to the year that was ending. */
+    @IsTest static void funderReportYearEndsAtMidnightEastern() {
+        Contact ann = [SELECT Id FROM Contact WHERE LastName = 'Donor'];
+        Id rt = Schema.SObjectType.Campaign.getRecordTypeInfosByDeveloperName().get('Volunteers_Campaign').getRecordTypeId();
+        Campaign shift = new Campaign(Name = 'Dev New Year Shift', RecordTypeId = rt, IsActive = true, StartDate = TODAY, EndDate = TODAY);
+        insert shift;
+        Set<String> have = new Set<String>();
+        for (CampaignMemberStatus s : [SELECT Label FROM CampaignMemberStatus WHERE CampaignId = :shift.Id]) have.add(s.Label);
+        if (!have.contains('Confirmed')) insert new CampaignMemberStatus(CampaignId = shift.Id, Label = 'Confirmed', SortOrder = 50);
+        CampaignMember late = new CampaignMember(CampaignId = shift.Id, ContactId = ann.Id, Status = 'Confirmed');
+        insert late;
+        // 4:30 AM GMT on January 1 is 11:30 PM Eastern on December 31.
+        Test.setCreatedDate(late.Id, DateTime.newInstanceGmt(TODAY.year(), 1, 1, 4, 30, 0));
+        System.runAs(dev()) {
+            Map<String, Object> lastYear = call('outcomes', new Map<String, String>{ 'period' => 'last-year' });
+            System.assertEquals(1, m(lastYear.get('community')).get('signups'), 'the last hour of December 31 is still last year');
+            Map<String, Object> thisYear = call('outcomes', new Map<String, String>{ 'period' => 'ytd' });
+            System.assertEquals(0, m(thisYear.get('community')).get('signups'), 'and it is not counted again this year');
+        }
+    }
+
     class Mailchimp implements HttpCalloutMock {
         Integer status;
         Mailchimp(Integer status) { this.status = status; }

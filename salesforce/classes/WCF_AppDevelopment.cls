@@ -711,8 +711,10 @@ global with sharing class WCF_AppDevelopment {
                 : period == '12m' ? today.addDays(-364)
                 : Date.newInstance(2000, 1, 1);
             Date toDate = period == 'last-year' ? Date.newInstance(today.year() - 1, 12, 31) : today;
-            DateTime fromDt = DateTime.newInstanceGmt(fromDate, Time.newInstance(4, 0, 0, 0));
-            DateTime toDt = DateTime.newInstanceGmt(toDate.addDays(1), Time.newInstance(4, 0, 0, 0));
+            // A day starts at midnight Eastern: 4 AM GMT in summer, 5 AM in winter. A fixed 4 AM put the last hour of
+            // December 31 in the new year, and left the last hour of today out.
+            DateTime fromDt = WCF_AppReports.midnightEt(fromDate);
+            DateTime toDt = WCF_AppReports.midnightEt(toDate.addDays(1));
             Set<Id> served = new Set<Id>();
             Map<String, Object> out = new Map<String, Object>{
                 'asOf' => WCF_AppApi.nowIso(), 'period' => period, 'from' => period == 'all' ? null : ymd(fromDate), 'to' => ymd(toDate)
