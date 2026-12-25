@@ -15,6 +15,8 @@ export default defineConfig(async () => {
             TEST_MIGRATIONS: migrations,
             SF_CLIENT_ID: "test-client-id",
             SF_CLIENT_SECRET: "test-client-secret",
+            // The made-up org the tests' staff sign in from: with none, nobody can.
+            SF_ORG_ID: "00DWK000000TEST1AA",
             // 32 zero bytes, base64 — test only
             TOKEN_ENC_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
             // 32 bytes of 0x01, base64 — test only

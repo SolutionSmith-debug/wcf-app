@@ -44,6 +44,7 @@ database ids live in `wrangler.local.jsonc` (gitignored: copy `wrangler.jsonc`, 
    (with the same `XDG_CONFIG_HOME` and `--config wrangler.local.jsonc`). Keep a copy of `MEMBER_KEY`
    in WCF's password manager: member passwords can't be checked without it.
    Optional: `SHOP_ORDERS_KEY`, the website shop's key (see "Store orders").
+   Which Salesforce org staff may sign in from: `SF_ORG_ID`, or, when it is blank, the address in `SF_MEMBER_URL`. With neither, nobody can sign in.
 3. `npm run deploy` (refuses to run without `wrangler.local.jsonc`)
 
 ### Automatic releases

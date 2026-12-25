@@ -136,9 +136,25 @@ describe("Log in with Salesforce", () => {
     expect(cookieFrom(cb)).toBe("");
   });
 
+  it("without WCF's org id, the member side's Salesforce address decides, and with neither nobody signs in", async () => {
+    const other = makeEnv({ DEV_MOCK: "0", SF_ORG_ID: undefined, SF_MEMBER_URL: "https://someone-else.my.salesforce.com" });
+    const same = makeEnv({ DEV_MOCK: "0", SF_ORG_ID: undefined, SF_MEMBER_URL: "https://Example--sandbox.sandbox.my.salesforce.com/" });
+    const told = makeEnv({ DEV_MOCK: "0", SF_ORG_ID: undefined, SF_MEMBER_URL: "" });
+    salesforce({ admin: true });
+    const signIn = async (on: typeof e) => {
+      const start = await call(on, `${BASE}/auth/login`);
+      return call(on, `${BASE}/auth/callback?code=abc&state=${new URL(start.headers.get("location")!).searchParams.get("state")!}`);
+    };
+    const refused = await signIn(other);
+    expect(refused.headers.get("location")).toBe("/login?error=org");
+    expect(cookieFrom(refused)).toBe("");
+    expect(cookieFrom(await signIn(same))).not.toBe("");
+    expect((await call(told, `${BASE}/auth/login`)).status).toBe(503);
+  });
+
   it("never redirects off-site after sign-in", async () => {
     salesforce();
-    for (const evil of ["//evil.example", "https://evil.example", "/\\evil.example"]) {
+    for (const evil of ["//evil.example", "https://evil.example", "/\\evil.example", "/\t/evil.example", "/\n/evil.example", "/\t\\evil.example", "/x\\y", "/a b"]) {
       const start = await call(e, `${BASE}/auth/login?return=${encodeURIComponent(evil)}`);
       const state = new URL(start.headers.get("location")!).searchParams.get("state")!;
       const cb = await call(e, `${BASE}/auth/callback?code=abc&state=${state}`);
