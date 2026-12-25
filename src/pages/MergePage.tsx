@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { PersonLink, Section } from "../components/Section";
 import { api } from "../lib/api";
 import { dueDate, fullDay, shortDate } from "../lib/format";
-import { COUNT_LABEL, NO_CONTACT_LABEL, PICK_LABEL, REASON_TEXT, REFUSAL_TEXT, STATE_LABEL, WARNING_TEXT, WHY_LABEL } from "../lib/merge";
+import { changedText, COUNT_LABEL, NO_CONTACT_LABEL, PICK_LABEL, REASON_TEXT, REFUSAL_TEXT, STATE_LABEL, WARNING_TEXT, WHY_LABEL } from "../lib/merge";
 import {
   ASK_REASON_MAX, COUNTS, REASON_MIN, UNDO_REASON_MAX, type Compare, type MergeOne, type MergePair, type MergeRow, type MergeSide, type PickKey, type Side,
 } from "../lib/merge-types";
@@ -97,7 +97,7 @@ function One({ m, onDone }: { m: MergeOne; onDone: (m: MergeOne, said: string) =
         {m.state === "withdrawn" && <p>The request was withdrawn, so nothing was merged.</p>}
         {m.state === "approved" && !m.changed && !c?.refusal && <p>{m.request?.decidedBy ? `Approved by ${m.request.decidedBy}` : "Approved"}{m.request?.decidedOn ? `, ${shortDate(m.request.decidedOn)}` : ""}. Nothing has been merged yet.{m.request?.expiresOn ? ` The approval lasts to ${dueDate(m.request.expiresOn)}.` : ""}</p>}
         <Asked m={m} />
-        {live && m.changed && <p className="notice-plain">Something changed on one of the two records since this was asked, so it can&rsquo;t be merged as approved. Withdraw this request in Approvals, look at the records again and ask again.</p>}
+        {live && m.changed && <p className="notice-plain">{changedText(m.state, m.request?.expiresOn ? dueDate(m.request.expiresOn) : null)}</p>}
         {live && !m.changed && c?.refusal && <p className="notice-plain">{REFUSAL_TEXT[c.refusal]}</p>}
         {m.canMerge && !m.changed && c && !c.refusal && <MergeNow m={m} c={c} onDone={onDone} />}
         {m.state === "approved" && !m.canMerge && <p className="hint">The person who asked, or the person who decides merges, can carry it out.</p>}

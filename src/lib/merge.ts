@@ -49,6 +49,18 @@ export const WARNING_TEXT: Record<Warning, string> = {
   household: "The other record shares a household with someone else. That person stays in it.",
 };
 
+/**
+ * What the merge page says when one of the two records changed after the merge was asked for. Only a request that is still
+ * waiting can be withdrawn, by whoever asked. One that was approved, or sent to the board, can't be, and no new request can
+ * be made about these records while it is open: so the words say when asking again becomes possible, not to withdraw it.
+ */
+export function changedText(state: MergeState, lastsTo: string | null): string {
+  const what = "Something changed on one of the two records since this was asked, so it can't be merged as approved.";
+  if (state === "approved") return `${what} It was already approved, so it can't be withdrawn. Once the approval runs out${lastsTo ? ` (it lasts to ${lastsTo})` : ""}, look at the records again and ask again.`;
+  if (state === "board") return `${what} It is with the board, so it can't be withdrawn. Once the board's action is recorded and any approval has run out, look at the records again and ask again.`;
+  return `${what} Withdraw this request in Approvals, look at the records again and ask again.`;
+}
+
 /** What each refusal by the merge rules means (mergeText in refusals.ts). */
 export const MERGE_ERRORS: Record<string, string> = {
   ...REFUSAL_TEXT,

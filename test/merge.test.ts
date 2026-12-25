@@ -4,7 +4,7 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { json, outside } from "./member-helpers";
-import { MERGE_ERRORS, REFUSAL_TEXT } from "../src/lib/merge";
+import { changedText, MERGE_ERRORS, REFUSAL_TEXT } from "../src/lib/merge";
 import * as clientTypes from "../src/lib/merge-types";
 import { resetApprovalsMock } from "../worker/approvals-mock";
 import { resetMergeMock } from "../worker/merge-mock";
@@ -181,6 +181,24 @@ describe("words and shapes", () => {
     expect(MERGE_ERRORS.changed_since).toMatch(/nothing was merged/);
     for (const k of ["WHY", "MERGE_STATES", "PICKS", "REFUSALS", "REASONS", "WARNINGS", "COUNTS", "NO_CONTACT", "REASON_MIN", "ASK_REASON_MAX", "UNDO_REASON_MAX"] as const)
       expect(clientTypes[k], k).toEqual(workerTypes[k]);
+  });
+
+  it("never sends staff to withdraw a merge that can no longer be withdrawn", async () => {
+    // Only a request still waiting can be withdrawn, by whoever asked. The sample data keeps Salesforce's rule: an approved one is refused.
+    const e = makeEnv({ DEV_MOCK: "1" });
+    resetMergeMock();
+    resetApprovalsMock();
+    const ck = cookieFrom(await call(e, `${LOCAL}/auth/login`));
+    const approved = (await (await call(e, `${LOCAL}/api/approvals`, { cookie: ck })).json<ApprovalQueue>()).requests.find((r) => r.mergeId === "a0XSAMPLE0009001")!;
+    expect([approved.status, approved.mine, approved.canWithdraw]).toEqual(["Approved", true, false]);
+    expect(await (await call(e, `${LOCAL}/api/approvals/${approved.id}/withdraw`, { cookie: ck, method: "POST", write: true, body: "{}" })).json()).toEqual({ error: "bad_change" });
+    resetMergeMock();
+    resetApprovalsMock();
+    // So when the two records changed after the request was approved or sent to the board, the page must not say "withdraw".
+    expect(changedText("waiting", null)).toMatch(/Withdraw this request in Approvals/);
+    for (const state of ["approved", "board"] as const) expect(changedText(state, "Jan 4"), state).not.toMatch(/[Ww]ithdraw this request/);
+    expect(changedText("approved", "Mon, Jan 4")).toMatch(/Once the approval runs out \(it lasts to Mon, Jan 4\), look at the records again and ask again\./);
+    expect(changedText("approved", null)).toMatch(/Once the approval runs out, look/);
   });
 });
 
