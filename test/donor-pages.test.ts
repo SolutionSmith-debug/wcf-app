@@ -49,6 +49,16 @@ describe("the figures", () => {
     expect([readMoney("$330,858"), readMoney("12.5"), readMoney(""), readMoney("1e5"), readMoney("-3"), readMoney("12.345")]).toEqual([330858, 12.5, null, null, null, null]);
   });
 
+  it("never says 100% for a part that isn't all of the spending", () => {
+    // $997 of $1,000 is 99.7%: rounded, donors would read that nothing went to the other two parts.
+    expect([percentOf(997, 1000), percentOf(2, 1000), percentOf(1, 1000)]).toEqual(["over 99%", "under 1%", "under 1%"]);
+    expect([percentOf(995, 1000), percentOf(994, 1000), percentOf(999.99, 1000)]).toEqual(["over 99%", "99%", "over 99%"]);
+    // All of it is still all of it, and the total is added up the same way the page does.
+    expect(percentOf(1000, 1000)).toBe("100%");
+    const all = { parts: [{ amount: 0.29 }, { amount: 0 }, { amount: 0 }] } as Parameters<typeof totalOf>[0];
+    expect(percentOf(0.29, totalOf(all))).toBe("100%");
+  });
+
   it("every problem is said in plain words", () => {
     expect(reportProblems(REPORT)).toEqual([]);
     const programs = (over: object) => ({ ...REPORT, parts: [{ ...REPORT.parts[0], ...over }, ...REPORT.parts.slice(1)] });

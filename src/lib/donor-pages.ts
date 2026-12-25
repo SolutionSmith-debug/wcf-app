@@ -39,7 +39,10 @@ export const totalOf = (r: Pick<FundReport, "parts">): number => cents(r.parts.r
 export function percentOf(amount: number, total: number): string {
   if (total <= 0) return "0%";
   const p = (amount / total) * 100;
-  return amount > 0 && p < 0.5 ? "under 1%" : `${Math.round(p)}%`;
+  if (amount > 0 && p < 0.5) return "under 1%";
+  // A part that isn't all of the spending never reads "100%", however close it is: that would say the other parts got nothing.
+  if (amount < total && p >= 99.5) return "over 99%";
+  return `${Math.round(p)}%`;
 }
 /** What a part's lines leave out, so what is listed never looks like all of it. */
 export const restOf = (p: Pick<FundPart, "amount" | "lines">): number => cents(p.amount - p.lines.reduce((n, l) => n + l.amount, 0));
