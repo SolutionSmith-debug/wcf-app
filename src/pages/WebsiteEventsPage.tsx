@@ -94,7 +94,9 @@ export function WebsiteEventsPage() {
         <button type="button" className="btn-red" onClick={() => { setMsg(null); setEdit({ list: "upcoming", event: null }); }}>Add an event</button>
       )}
       {manage && edit && (
-        <EventForm data={d} list={edit.list} event={edit.event} onCancel={() => setEdit(null)}
+        // A form of its own for each event: pressing Edit on another row while one is open must show that event,
+        // never keep the first event's words and save them over the second.
+        <EventForm key={edit.event?.id ?? "new"} data={d} list={edit.list} event={edit.event} onCancel={() => setEdit(null)}
           onSaved={(next, posted) => done(next, edit.event ? "Saved." : posted ? "Posted to the website." : "Saved. It isn't on the website yet.")}
           onError={failed} />
       )}
