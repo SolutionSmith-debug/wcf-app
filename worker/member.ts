@@ -141,6 +141,9 @@ member.post("/signin", requireAppWrite, async (c) => {
   }
   await clearSlowDown(c.env, kind, key);
   await uncount(c.env, "network", net);
+  // A right password isn't a guess at the address either. Left counted, a device that is never remembered (the shared
+  // account, a library computer) was told to wait after its 100th sign-in, with no wrong password typed.
+  if (!known) await uncount(c.env, "password-all", eMac);
 
   if (known) {
     await createMemberSession(c, who.id, device);

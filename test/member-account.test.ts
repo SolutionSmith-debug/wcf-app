@@ -307,6 +307,22 @@ describe("signing in", () => {
     expect((await stranger.post("/api/member/signin", { email: ANN, password: GOOD_PW })).body).toEqual({ next: "code" });
   }, 20_000); // about 20 real password checks: 4-6 s on a CI runner, over vitest's 5 s default
 
+  it("never counts a right password as a guess, so a device that isn't remembered can sign in as often as it likes", async () => {
+    await joined();
+    await env.DB.exec("DELETE FROM throttle"); // creating the account counted the photo it saved: start from nothing
+    const signIn = async () => {
+      const b = new Browser(e, APP, "203.0.113.77");
+      const r = await b.post("/api/member/signin", { email: ANN, password: GOOD_PW });
+      return r.status === 200 ? (await b.post("/api/member/code", { code: await lastCode(e, ANN), shared: true })).status : r.status;
+    };
+    expect(await signIn()).toBe(200);
+    // As after 100 such sign-ins with no quiet day between them: whatever one sign-in left counted, a hundred times over.
+    await env.DB.prepare("UPDATE throttle SET tries = tries * 100").run();
+    expect(await signIn()).toBe(200);
+    expect(await signIn()).toBe(200); // nobody typed a wrong password, so nobody is told to wait
+    expect(await count("SELECT COALESCE(SUM(tries), 0) n FROM throttle")).toBe(0);
+  });
+
   it("a stranger can't hold the owner up on a new device either", async () => {
     await joined();
     const stranger = new Browser(e, APP, "198.51.100.9"), owner = new Browser(e, APP, "203.0.113.50");
