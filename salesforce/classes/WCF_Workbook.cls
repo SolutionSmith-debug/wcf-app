@@ -3,8 +3,9 @@
  * lessons share (Seth and A.J., Dec 24 2026): notes, questions and thoughts members write in the Resiliency class and in
  * the dog handlers' training. Not a REST class.
  *
- * THE LINE THAT NEVER MOVES. Shared__c is set once, when a member writes something, to what the box told them. Off = only
- * the member reads it: WCF_AppWorkbook never selects those rows. Changing a prompt later never opens an old answer.
+ * WHO READS IT. Shared__c on an entry says the member's page told them WCF staff can read it. Everything written since Dec 24 2026
+ * has it on. Off = written while the page promised that only they could see it: WCF_AppWorkbook never selects those rows, and
+ * nothing turns it on later. Shared__c on a prompt only sorts its answers: on = "What they said", off = "Notes".
  *
  * Runs without sharing: nobody has access to these objects, so the two REST classes decide who gets an answer.
  */

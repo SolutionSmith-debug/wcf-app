@@ -64,7 +64,7 @@ export function PersonPage({ id }: { id: string }) {
           {p.phone && <a href={`tel:${p.phone.replace(/[^\d+]/g, "")}`}>{p.phone}</a>}
           {p.email && <a href={`mailto:${p.email}`}>{p.email}</a>}
           {place && <span>{place}</span>}
-          <a className="sf-open" href={data.salesforceUrl} target="_blank" rel="noopener noreferrer">Open in Salesforce<span className="sr-only"> (new tab)</span></a>
+          <a className="sf-open link-btn" href={data.salesforceUrl} target="_blank" rel="noopener noreferrer">Open in Salesforce<span className="sr-only"> (new tab)</span></a>
         </p>
       </div>
       {err && <p className="error" role="alert">{err}</p>}

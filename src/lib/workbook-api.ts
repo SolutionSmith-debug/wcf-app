@@ -1,5 +1,5 @@
 import { ApiError, SIGNED_OUT_EVENT, errorText, send } from "./api";
-import { WORKBOOK_REFUSALS, isWorkbookRefusal, type Faq, type PromptWords, type Side, type StaffPrompt, type StaffPrompts, type StaffQuestion, type StaffQuestions, type StaffSaid } from "./workbook";
+import { WORKBOOK_REFUSALS, isWorkbookRefusal, type Faq, type PromptWords, type Side, type StaffNotes, type StaffPrompt, type StaffPrompts, type StaffQuestion, type StaffQuestions, type StaffSaid, type StaffTabs } from "./workbook";
 
 async function call<T>(path: string, body?: unknown): Promise<T> {
   try {
@@ -12,8 +12,10 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
 const at = (id: string) => encodeURIComponent(id);
 export type QuestionNow = { question: StaffQuestion; faqs: Faq[] };
 
+export const getTabs = () => call<StaffTabs>("/tabs");
 export const getQuestions = () => call<StaffQuestions>("/questions");
 export const getSaid = () => call<StaffSaid>("/said");
+export const getNotes = () => call<StaffNotes>("/notes");
 export const getPrompts = () => call<StaffPrompts>("/prompts");
 /** answer null = answered in person. */
 export const answerQuestion = (q: StaffQuestion, answer: string | null) => call<QuestionNow>(`/questions/${at(q.id)}/answer`, { answer, change: q.answered });
@@ -30,7 +32,7 @@ export const movedOn = (e: unknown): boolean => e instanceof ApiError && (e.code
 export function workbookError(e: unknown): string {
   if (e instanceof ApiError) {
     if (isWorkbookRefusal(e.code)) return WORKBOOK_REFUSALS[e.code];
-    if (e.code === "forbidden") return "This is for staff who run the class (Class planning) or the dog training (Handler training). A super admin can give either role on Staff access.";
+    if (e.code === "forbidden") return "This is for staff who run the class (Class planning) or the dog training (Handler training). Super admins and community moderators can read notes too. A super admin gives these roles on Staff access.";
     if (e.code === "not_found") return "That isn't there any more, so it may have been removed. The page now shows how it stands.";
     if (e.code === "rejected" || e.code === "bad_request") return "That can't be saved. Check it isn't empty or too long, then try again.";
     if (e.code === "salesforce_unavailable") return "Salesforce didn't answer, so this may or may not have saved. Refresh the page to see how it stands.";

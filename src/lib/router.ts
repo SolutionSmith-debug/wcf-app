@@ -110,7 +110,7 @@ export type Route =
   | { name: "dogLessons" }
   /** The Resiliency weekly checks: the questions of one week, or one class's scores. */
   /** What members ask and say in their lessons. side: the class or the dog training alone. */
-  | { name: "workbook"; tab: "questions" | "said" | "faq" | "prompts"; side: "class" | "dogs" | null }
+  | { name: "workbook"; tab: "questions" | "said" | "notes" | "faq" | "prompts"; side: "class" | "dogs" | null }
   | { name: "weeklyChecks"; tab: "questions" | "scores"; week: number | null; cohort: string | null }
   | { name: "approvals"; show: "mine" | "all" | "waiting" }
   | { name: "board" }
@@ -217,7 +217,7 @@ export function parse(loc: Location): Route {
   if (p === "/dog-lessons") return { name: "dogLessons" };
   if (p === "/workbook") {
     const t = q.get("tab"), s = q.get("side");
-    return { name: "workbook", tab: t === "said" || t === "faq" || t === "prompts" ? t : "questions", side: s === "class" || s === "dogs" ? s : null };
+    return { name: "workbook", tab: t === "said" || t === "notes" || t === "faq" || t === "prompts" ? t : "questions", side: s === "class" || s === "dogs" ? s : null };
   }
   if (p === "/weekly-checks") {
     const w = q.get("week"), k = q.get("cohort");

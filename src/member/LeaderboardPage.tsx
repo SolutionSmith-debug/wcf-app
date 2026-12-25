@@ -281,7 +281,7 @@ function Own({ m, onDone }: { m: MyResult; onDone: (said: string) => void }) {
       {m.shows && <p>{m.state === "posted" ? "Everyone with a WCF account can watch your video." : "Once it’s approved, everyone with a WCF account can watch your video."}</p>}
       <Message msg={a.msg} />
       <div className="row-actions">
-        {m.shows && !sure && <button type="button" className="link-btn" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.hideVideo(m.ref); onDone("Nobody but WCF staff can see that video now. Your result stays."); })}>Stop showing the video<span className="sr-only">: {e.label}</span></button>}
+        {m.shows && !sure && <button type="button" className="link-btn" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.hideVideo(m.ref); onDone(m.state === "posted" ? "That video is deleted, and nobody can watch it now. Your result stays." : "Only WCF staff will see that video now. Your result still waits for them."); })}>Stop showing the video<span className="sr-only">: {e.label}</span></button>}
         {!sure ? <button type="button" className="link-btn" onClick={() => setSure(true)}>Remove<span className="sr-only"> {e.label}, {markText(e, m.mark)}</span></button> : (
           <>
             <button type="button" className="btn-stop" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.removeResult(m.ref); onDone("Removed. It's gone from the leaderboard and from WCF's list."); })}>Yes, remove it</button>

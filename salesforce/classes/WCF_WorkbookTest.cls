@@ -1,4 +1,4 @@
-/** The workbook in the lessons: a private note never reaches staff, each member sees only their own, and staff answer only their own side. */
+/** The workbook in the lessons: staff read what members were told they can, each member sees only their own, and staff answer only their own side. */
 @IsTest
 private class WCF_WorkbookTest {
     @TestSetup
@@ -19,7 +19,7 @@ private class WCF_WorkbookTest {
         insert new List<WCF_Training_Module__c>{ new WCF_Training_Module__c(Number__c = 0, Title__c = 'Safety', Course__c = 'Handler Training', Active__c = true, Pass_Mark__c = 100),
             new WCF_Training_Module__c(Number__c = 1, Title__c = 'Bonding', Course__c = 'Handler Training', Active__c = true, Pass_Mark__c = 80, Unlock_After__c = 0),
             new WCF_Training_Module__c(Number__c = 3, Title__c = 'The third week', Course__c = 'Resiliency', Active__c = true, Pass_Mark__c = 80) };
-        insert new List<WCF_Workbook_Prompt__c>{ new WCF_Workbook_Prompt__c(Side__c = 'Class', Number__c = 3, Text__c = 'Private one', Shown__c = true, Place__c = 1),
+        insert new List<WCF_Workbook_Prompt__c>{ new WCF_Workbook_Prompt__c(Side__c = 'Class', Number__c = 3, Text__c = 'A worksheet', Shown__c = true, Place__c = 1),
             new WCF_Workbook_Prompt__c(Text__c = 'Read by WCF', Shared__c = true, Again__c = true, Shown__c = true, Place__c = 2), new WCF_Workbook_Prompt__c(Text__c = 'A draft', Place__c = 3) };
     }
     static Id who(String last) { return [SELECT Id FROM Contact WHERE LastName = :('ZZTEST ' + last)].Id; }
@@ -57,43 +57,65 @@ private class WCF_WorkbookTest {
     static List<Object> rows(Map<String, Object> d, String k) { return (List<Object>) d.get(k); }
     static Map<String, Object> first(Map<String, Object> d, String k) { return (Map<String, Object>) rows(d, k)[0]; }
 
-    @IsTest static void aPrivateNoteNeverReachesStaff() {
+    @IsTest static void staffReadNotesButNeverOnesWrittenAsPrivate() {
         Id ann = who('Class');
-        saved(entry(ann, 'class', 3, 'Note', 'my private words', false));
+        saved(entry(ann, 'class', 3, 'Note', 'a note', true));
         saved(entry(ann, 'class', 3, 'Question', 'a question for WCF', true));
         saved(entry(ann, 'class', 3, 'Thought', 'a thought for WCF', true));
-        Map<String, Object> mine = entry(ann, 'class', 3, 'Answer', 'my private answer', false);
-        mine.put('prompt', prompt('Private one'));
-        saved(mine);
-        // The box has to say what Salesforce will do.
-        save(entry(ann, 'class', 3, 'Note', 'x', true), 409);
-        save(entry(ann, 'class', 3, 'Question', 'x', false), 409);
-        mine.put('shared', true);
-        save(mine, 409);
-        // WCF starts reading that prompt: what is already written stays the member's own.
-        update new WCF_Workbook_Prompt__c(Id = prompt('Private one'), Shared__c = true);
+        Map<String, Object> sheet = entry(ann, 'class', 3, 'Answer', 'a worksheet answer', true), told = entry(ann, 'class', 3, 'Answer', 'an answer for WCF', true);
+        sheet.put('prompt', prompt('A worksheet'));
+        told.put('prompt', prompt('Read by WCF'));
+        saved(sheet);
+        saved(told);
+        // A page that still promises privacy can't save, and what was written under that promise stays closed.
+        for (String kind : new List<String>{ 'Note', 'Question' }) save(entry(ann, 'class', 3, kind, 'x', false), 409);
+        insert new WCF_Workbook_Entry__c(Member__c = ann, Side__c = 'Class', Number__c = 3, Kind__c = 'Note', Body__c = 'my old private words', Shared__c = false);
         Test.startTest();
         System.runAs(classStaff()) {
-            Map<String, Object> q = look('questions', 200), s = look('said', 200);
+            Map<String, Object> q = look('questions', 200), s = look('said', 200), n = look('notes', 200);
             System.assertEquals(1, rows(q, 'questions').size());
             System.assertEquals('a question for WCF', first(q, 'questions').get('text'));
             System.assertEquals('The third week', first(q, 'questions').get('title'));
-            System.assertEquals(1, rows(s, 'said').size(), JSON.serialize(s));
-            System.assertEquals('What stood out', first(s, 'said').get('topic'));
-            for (Map<String, Object> d : new List<Map<String, Object>>{ q, s, look('prompts', 200) }) System.assert(!JSON.serialize(d).contains('private words') && !JSON.serialize(d).contains('private answer'));
+            System.assertEquals(new Set<Object>{ 'a thought for WCF', 'an answer for WCF' }, texts(s, 'said'));
+            System.assertEquals(new Set<Object>{ 'a note', 'a worksheet answer' }, texts(n, 'notes'));
+            for (Map<String, Object> d : new List<Map<String, Object>>{ q, s, n, look('prompts', 200) }) System.assert(!JSON.serialize(d).contains('old private'));
         }
         Test.stopTest();
+    }
+    /** Seth, Dec 24 2026: super admins, Resiliency managers and facilitators, and moderators; service dog staff for the dog lessons. */
+    @IsTest static void onlyThoseSethNamedReadNotes() {
+        saved(entry(who('Class'), 'class', 3, 'Note', 'class note', true));
+        saved(entry(who('Dogs'), 'dogs', 0, 'Note', 'dog note', true));
+        User mod = WCF_AppTestRoles.account('wbmod', WCF_AppTestRoles.minimumAccess(), new List<String>{ WCF_AppTestRoles.APP, 'WCF_Community_Moderator' });
+        Test.startTest();
+        System.runAs(classStaff()) { System.assertEquals(new Set<Object>{ 'class note' }, texts(look('notes', 200), 'notes')); }
+        System.runAs(trainer()) {
+            System.assertEquals(new Set<Object>{ 'dog note' }, texts(look('notes', 200), 'notes'));
+            System.assertEquals(new List<Object>{ 'dogs' }, look('tabs', 200).get('notes'));
+        }
+        System.runAs(mod) {
+            System.assertEquals(new Set<Object>{ 'class note', 'dog note' }, texts(look('notes', 200), 'notes'));
+            System.assertEquals(new List<Object>(), look('tabs', 200).get('sides'));
+            look('questions', 403);
+        }
+        System.runAs(admin()) { System.assertEquals(new Set<Object>{ 'class note', 'dog note' }, texts(look('notes', 200), 'notes')); }
+        Test.stopTest();
+    }
+    static Set<Object> texts(Map<String, Object> d, String k) {
+        Set<Object> out = new Set<Object>();
+        for (Object o : rows(d, k)) out.add(((Map<String, Object>) o).get('text'));
+        return out;
     }
 
     @IsTest static void aMemberReachesOnlyTheirOwnAndOnlyOpenLessons() {
         Id ann = who('Class'), bo = who('Dogs'), none = who('None'), mate = who('Mate');
-        Object note = saved(entry(ann, 'class', 3, 'Note', 'mine', false));
+        Object note = saved(entry(ann, 'class', 3, 'Note', 'mine', true));
         System.assertEquals(1, rows(lesson(ann, 'class', 3, 200), 'entries').size());
         System.assertEquals(2, rows(lesson(ann, 'class', 3, 200), 'prompts').size(), 'a draft never shows');
         System.assertEquals(1, rows(lesson(ann, 'class', 4, 200), 'prompts').size());
         System.assertEquals(0, rows(lesson(mate, 'class', 3, 200), 'entries').size());
         call('POST', '/wcfmemberworkbook/v1/remove', null, new Map<String, Object>{ 'contact' => mate, 'entry' => note }, 404);
-        Map<String, Object> theirs = entry(mate, 'class', 3, 'Note', 'changed', false);
+        Map<String, Object> theirs = entry(mate, 'class', 3, 'Note', 'changed', true);
         theirs.put('entry', note);
         save(theirs, 404);
         lesson(none, 'class', 3, 404);
@@ -102,15 +124,15 @@ private class WCF_WorkbookTest {
         lesson(bo, 'class', 1, 404);
         System.assertEquals('Safety', lesson(bo, 'dogs', 0, 200).get('title'));
         lesson(bo, 'dogs', 1, 404);   // locked until module 0 is done
-        save(entry(bo, 'dogs', 1, 'Note', 'x', false), 404);
+        save(entry(bo, 'dogs', 1, 'Note', 'x', true), 404);
         lesson(ann, 'class', 8, 400);
         lesson(ann, 'other', 1, 400);
         save(entry(ann, 'class', 3, 'Rant', 'x', true), 400);
-        save(entry(ann, 'class', 3, 'Note', '  ', false), 400);
+        save(entry(ann, 'class', 3, 'Note', '  ', true), 400);
         call('GET', '/wcfmemberworkbook/v1/all', new Map<String, String>{ 'contact' => 'nope' }, null, 400);
         call('GET', '/wcfmemberworkbook/v1/other', new Map<String, String>{ 'contact' => ann }, null, 404);
 
-        Map<String, Object> again = entry(ann, 'class', 3, 'Note', 'new words', false);
+        Map<String, Object> again = entry(ann, 'class', 3, 'Note', 'new words', true);
         again.put('entry', note);
         System.assertEquals('new words', ((Map<String, Object>) save(again, 200).get('entry')).get('text'));
         call('POST', '/wcfmemberworkbook/v1/remove', null, new Map<String, Object>{ 'contact' => ann, 'entry' => note }, 200);
@@ -121,8 +143,8 @@ private class WCF_WorkbookTest {
 
     @IsTest static void onePromptOneAnswerUnlessItRepeats() {
         Id ann = who('Class');
-        Map<String, Object> once = entry(ann, 'class', 3, 'Answer', 'one', false), often = entry(ann, 'class', 3, 'Answer', 'one', true), draft = entry(ann, 'class', 3, 'Answer', 'one', false);
-        once.put('prompt', prompt('Private one'));
+        Map<String, Object> once = entry(ann, 'class', 3, 'Answer', 'one', true), often = entry(ann, 'class', 3, 'Answer', 'one', true), draft = entry(ann, 'class', 3, 'Answer', 'one', true);
+        once.put('prompt', prompt('A worksheet'));
         often.put('prompt', prompt('Read by WCF'));
         draft.put('prompt', prompt('A draft'));
         saved(once);
@@ -133,7 +155,7 @@ private class WCF_WorkbookTest {
         once.put('n', 4);
         save(once, 404);   // it belongs to week 3
         WCF_MemberWorkbook.entriesMax = 3;
-        System.assertEquals('full', save(entry(ann, 'class', 3, 'Note', 'x', false), 409).get('error'));
+        System.assertEquals('full', save(entry(ann, 'class', 3, 'Note', 'x', true), 409).get('error'));
     }
 
     @IsTest static void anAnswerGoesBackWithoutAName() {
@@ -159,7 +181,7 @@ private class WCF_WorkbookTest {
 
     @IsTest static void eachSideAnswersItsOwn() {
         Object classQ = saved(entry(who('Class'), 'class', 3, 'Question', 'class one', true)), dogQ = saved(entry(who('Dogs'), 'dogs', 0, 'Question', 'dog one', true));
-        Object note = saved(entry(who('Dogs'), 'dogs', 0, 'Note', 'private', false));
+        Object note = saved(entry(who('Dogs'), 'dogs', 0, 'Note', 'private', true));
         Test.startTest();
         System.runAs(trainer()) {
             Map<String, Object> d = look('questions', 200);
@@ -176,6 +198,8 @@ private class WCF_WorkbookTest {
         System.runAs(WCF_AppTestRoles.account('wbplain', WCF_AppTestRoles.minimumAccess(), new List<String>{ WCF_AppTestRoles.APP })) {
             look('questions', 403);
             look('said', 403);
+            look('notes', 403);
+            look('tabs', 403);
         }
         Test.stopTest();
     }
@@ -210,8 +234,8 @@ private class WCF_WorkbookTest {
     }
 
     @IsTest static void aPromptSomebodyAnsweredStays() {
-        Id ann = who('Class'), pid = prompt('Private one');
-        Map<String, Object> a = entry(ann, 'class', 3, 'Answer', 'one', false);
+        Id ann = who('Class'), pid = prompt('A worksheet');
+        Map<String, Object> a = entry(ann, 'class', 3, 'Answer', 'one', true);
         a.put('prompt', pid);
         saved(a);
         update new WCF_Workbook_Prompt__c(Id = pid, Shown__c = false);
@@ -220,7 +244,7 @@ private class WCF_WorkbookTest {
                 Map<String, Object> p = (Map<String, Object>) o;
                 if (p.get('id') != pid) continue;
                 System.assertEquals(true, p.get('used'));
-                System.assertEquals(0, p.get('answers'), 'private ones are never counted');
+                System.assertEquals(1, p.get('answers'));
                 staff('prompts/remove', new Map<String, Object>{ 'id' => pid, 'version' => p.get('version') }, 409);
             }
         }

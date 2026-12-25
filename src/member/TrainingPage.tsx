@@ -116,7 +116,7 @@ function ModuleList({ drafts, onEnd }: { drafts: boolean; onEnd: (why: string) =
             </ol>
             {t.packet && (
               <p className="packet">
-                <a href={`/api/member/training/0/file/${t.packet.f}`} download>Download the full packet</a>
+                <a className="go" href={`/api/member/training/0/file/${t.packet.f}`} download>Download the full packet</a>
                 <span className="row-meta">PDF, {size(t.packet.bytes)}. Every module in one file, with the quiz questions but not the answers.</span>
               </p>
             )}

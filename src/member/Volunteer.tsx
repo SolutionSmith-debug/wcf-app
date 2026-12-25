@@ -44,7 +44,7 @@ function Shifts({ onEnd }: { onEnd: (why: string) => void }) {
         <p>You haven&rsquo;t signed up to help at an event yet. {open > 0 ? <a href="/member/events" onClick={onLink}>See what&rsquo;s coming up</a> : "New ones will show on the Events page."}</p>
       )}
       {mine.length > 0 && <MyEvents events={mine} ev={ev} />}
-      <p>At the event, show your pass and staff scan it to check you in. <a href="/member/pass" onClick={onLink}>Open your volunteer pass</a></p>
+      <p>At the event, show your pass and staff scan it to check you in. <a className="go" href="/member/pass" onClick={onLink}>Open your volunteer pass</a></p>
     </section>
   );
 }

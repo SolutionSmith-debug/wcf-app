@@ -80,7 +80,7 @@ export function SignIn({ ended, onIn }: { ended: string | null; onIn: () => Prom
         <PasswordField value={password} onChange={setPassword} />
         <button type="submit" className="btn-red" disabled={a.busy}>Sign in</button>
       </form>
-      <p className="after"><a href="/member/reset" onClick={onLink}>Forgot your password?</a></p>
+      <p className="after"><a className="go" href="/member/reset" onClick={onLink}>Forgot your password?</a></p>
       {passkeysWork() && (
         <div className="passkey-in">
           <button type="button" className="btn-line" disabled={a.busy} onClick={() => void a.run(async () => {
@@ -102,7 +102,7 @@ export function SignIn({ ended, onIn }: { ended: string | null; onIn: () => Prom
         <p><strong>Android:</strong> open this page in Chrome, tap the three-dot menu, then &ldquo;Add to Home screen&rdquo;.</p>
         <p>It&rsquo;s a bookmark. Nothing is installed.</p>
       </details>
-      <p className="hint">WCF staff? <a href="/login" onClick={onLink}>Staff sign-in</a></p>
+      <p className="hint">WCF staff? <a className="link-btn" href="/login" onClick={onLink}>Staff sign-in</a></p>
     </MemberFrame>
   );
 }
@@ -127,7 +127,7 @@ export function Reset({ onIn }: { onIn: () => Promise<void> }) {
           <div ref={bot.box} className="bot-box" />
           <button type="submit" className="btn-red" disabled={a.busy}>Send the code</button>
         </form>
-        <p className="after"><a href="/member/signin" onClick={onLink}>Back to sign-in</a></p>
+        <p className="after"><a className="go" href="/member/signin" onClick={onLink}>Back to sign-in</a></p>
       </MemberFrame>
     );
   }
@@ -192,7 +192,7 @@ export function Join({ onIn }: { onIn: () => Promise<void> }) {
       </form>
       <p className="after">
         <button type="button" className="link-btn" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.resendInvite(v.email, await bot.token()); set("code")(""); }, "If WCF has an invitation for that address, a new code is on its way. Older codes no longer work.")}>Send the code again</button>
-        <a href="/member/signin" onClick={onLink}>I already have an account</a>
+        <a className="go" href="/member/signin" onClick={onLink}>I already have an account</a>
       </p>
       <p className="hint">The code works for 7 days. No email? Look in your spam or junk folder. Trouble adding a photo? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
     </MemberFrame>

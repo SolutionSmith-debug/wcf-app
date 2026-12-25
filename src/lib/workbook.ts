@@ -1,8 +1,8 @@
 // The workbook in the lessons (Seth and A.J., Dec 24 2026): members write notes, questions and what they think while they
 // learn, in the Resiliency class and in the dog handlers' training. Shared by the pages and the Worker. No browser or Worker globals here.
 //
-// Two halves that never mix: a note is the member's alone, and a question or a thought goes to WCF with their name on it.
-// Which one it is was decided when it was written (`shared`), and the box says so before they type.
+// WCF staff can read all of it, notes too (Seth, Dec 24 2026), and READ_BY says so at the top of every workbook. `shared` is
+// that promise, kept with each entry: Salesforce refuses a save from an older page that still said notes were private.
 
 export const SIDES = ["class", "dogs"] as const;
 export type Side = (typeof SIDES)[number];
@@ -21,9 +21,12 @@ export type EntryKind = (typeof ENTRY_KINDS)[number];
 export const THOUGHT_TOPICS = ["What stood out", "What was unclear", "How I'll use this", "What I'd change", "Something else"] as const;
 export type ThoughtTopic = (typeof THOUGHT_TOPICS)[number];
 
+/** Said once, at the top of a workbook. Staff must never be able to read notes without it. It never says when anyone will read. */
+export const READ_BY = "WCF staff can read what you write here, with your name. It isn’t watched, so if you need help now, call 988 and press 1.";
+
 export const WORKBOOK_MAX = { text: 2000, slide: 200, prompt: 400, help: 600, section: 80, question: 300, answer: 2000 } as const;
 
-/** One question or exercise WCF put in a lesson's workbook. shared: WCF reads the answers. again: it can be written more than once, such as a weekly report. */
+/** One question or exercise WCF put in a lesson's workbook. shared: WCF asked to hear about it, so staff find the answers under What they said, not Notes. again: it can be written more than once, such as a weekly report. */
 export interface WorkbookPrompt { ref: string; section: string | null; text: string; help: string | null; shared: boolean; again: boolean }
 export interface WorkbookEntry {
   ref: string;
@@ -53,15 +56,11 @@ export interface MemberWorkbook { places: WorkbookPlace[] }
 export interface EntryInput {
   side: Side; n: number; kind: EntryKind; topic: ThoughtTopic | null; prompt: string | null; entry: string | null;
   slide: { n: number; title: string } | null; text: string;
-  /** What the box said when they wrote it. Salesforce refuses one that no longer matches. */
+  /** Their page said that staff can read it (READ_BY). Salesforce refuses anything new without it. */
   shared: boolean;
 }
 /** support: show the writer the crisis lines. Nobody else is told. */
 export interface EntrySaved { entry: WorkbookEntry; support: boolean }
-
-/** Notes are never read by WCF; questions and thoughts always are. An answer follows its prompt. */
-export const sharedFor = (kind: EntryKind, prompt: Pick<WorkbookPrompt, "shared"> | null): boolean =>
-  kind === "Answer" ? prompt?.shared === true : kind !== "Note";
 
 /** The prompts under their headings, in WCF's order. */
 export function bySection(prompts: WorkbookPrompt[]): { section: string | null; prompts: WorkbookPrompt[] }[] {
@@ -76,7 +75,7 @@ export function bySection(prompts: WorkbookPrompt[]): { section: string | null; 
 
 // ── staff side ───────────────────────────────────────────────────────────────
 
-/** Who wrote it and where. No name when the staff member may not open that person in Salesforce. Never a private one: Salesforce doesn't send those. */
+/** Who wrote it and where. No name when the staff member may not open that person in Salesforce. Never one written when notes were private: Salesforce doesn't send those. */
 export interface StaffEntry {
   id: string; side: Side; n: number; title: string | null; slide: { n: number; title: string } | null;
   personId: string | null; person: string | null; text: string; on: string;
@@ -86,15 +85,18 @@ export interface StaffQuestion extends StaffEntry {
   /** The question on the list below that this one was put with. */
   faq: string | null;
 }
-export interface StaffThought extends StaffEntry { kind: "Thought" | "Answer"; topic: ThoughtTopic | null; asked: string | null }
+export interface StaffThought extends StaffEntry { kind: "Note" | "Thought" | "Answer"; topic: ThoughtTopic | null; asked: string | null }
 /** One question WCF keeps getting, with the answer staff agreed on. Staff only: members never see this list. */
 export interface Faq { id: string; side: Side | null; question: string; answer: string | null; asked: number; lastOn: string | null }
 export interface StaffQuestions { sides: Side[]; questions: StaffQuestion[]; faqs: Faq[]; more: boolean }
 export interface StaffSaid { sides: Side[]; said: StaffThought[]; more: boolean }
+/** What the page offers this person: the sides whose questions they answer, whose notes they may read, and whether they keep the prompts. */
+export interface StaffTabs { sides: Side[]; notes: Side[]; admin: boolean }
+export interface StaffNotes { sides: Side[]; notes: StaffThought[]; more: boolean }
 export interface StaffPrompt {
   id: string; version: string; side: Side | null; n: number | null; section: string | null; text: string; help: string | null; shared: boolean; again: boolean;
   order: number; shown: boolean;
-  /** Answers WCF reads. used: somebody answered it, so it can only be hidden. */
+  /** Answers staff can read. used: somebody answered it, so it can only be hidden. */
   answers: number; used: boolean;
 }
 export interface StaffPrompts { sides: Side[]; admin: boolean; prompts: StaffPrompt[] }

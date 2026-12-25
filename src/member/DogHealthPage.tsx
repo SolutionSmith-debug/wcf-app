@@ -62,7 +62,7 @@ function Loaded({ onEnd }: { onEnd: (why: string) => void }) {
 }
 
 const AddRecord = ({ children }: { children: string }) => <p className="row-actions"><a className="btn-line" href="/member/dog#record-h" onClick={onLink}>{children}</a></p>;
-const FileLink = ({ p }: { p: MemberPaper }) => <OutLink href={`/api/member/handler/uploads/${encodeURIComponent(p.ref)}/file`}>Open the file<span className="sr-only">: {p.dueFor ?? p.category}</span></OutLink>;
+const FileLink = ({ p }: { p: MemberPaper }) => <OutLink className="link-btn" href={`/api/member/handler/uploads/${encodeURIComponent(p.ref)}/file`}>Open the file<span className="sr-only">: {p.dueFor ?? p.category}</span></OutLink>;
 
 // ── heats ────────────────────────────────────────────────────────────────────
 
@@ -229,7 +229,7 @@ function Travel({ dog }: { dog: Dog }) {
         <OutLink className="btn-line" href={DOT_RELIEF}>Form for flights of 8 hours or more</OutLink>
       </p>
       <h3>Leaving the U.S.</h3>
-      <p>Each country has its own rules, and the CDC has rules for bringing a dog back into the U.S. Check both before you book. <OutLink href={CDC_DOGS}>CDC dog import form</OutLink></p>
+      <p>Each country has its own rules, and the CDC has rules for bringing a dog back into the U.S. Check both before you book. <OutLink className="go" href={CDC_DOGS}>CDC dog import form</OutLink></p>
       <h3>Your copies</h3>
       {forms.length === 0 ? <p className="empty">No travel papers yet.</p> : <PaperRows papers={forms} />}
       <AddRecord>Add a travel paper</AddRecord>

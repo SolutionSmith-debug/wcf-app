@@ -42,7 +42,7 @@ export function SignUp({ onIn }: { onIn: () => Promise<void> }) {
       <MemberFrame title="Create an account" narrow>
         <h1>Create an account</h1>
         <p className="notice-plain">New volunteer and donor accounts aren&rsquo;t open yet. If WCF sent you an email with a code, <a href="/join" onClick={onLink}>create your account</a>.</p>
-        <p className="after"><a href="/member/signin" onClick={onLink}>Back to sign-in</a></p>
+        <p className="after"><a className="go" href="/member/signin" onClick={onLink}>Back to sign-in</a></p>
       </MemberFrame>
     );
   }
@@ -53,7 +53,7 @@ export function SignUp({ onIn }: { onIn: () => Promise<void> }) {
         <StepHeading move>Almost there</StepHeading>
         <p className="notice-plain">Thank you. Someone at WCF needs to finish setting up your account. When it&rsquo;s ready, WCF will email you a code to open it.</p>
         <p className="hint">Questions? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
-        <p className="after"><a href="/member/signin" onClick={onLink}>Back to sign-in</a></p>
+        <p className="after"><a className="go" href="/member/signin" onClick={onLink}>Back to sign-in</a></p>
       </MemberFrame>
     );
   }
@@ -71,8 +71,8 @@ export function SignUp({ onIn }: { onIn: () => Promise<void> }) {
           <button type="submit" className="btn-red" disabled={a.busy}>Send the code</button>
         </form>
         <p className="after">
-          <a href="/member/signin" onClick={onLink}>I already have an account</a>
-          <a href="/join" onClick={onLink}>WCF already sent me a code</a>
+          <a className="go" href="/member/signin" onClick={onLink}>I already have an account</a>
+          <a className="go" href="/join" onClick={onLink}>WCF already sent me a code</a>
         </p>
         <p className="hint">Here for the Resiliency Program or a service dog? <OutLink href={RESILIENCY}>Start on WCF&rsquo;s website</OutLink> instead, and WCF will send you an invitation.</p>
       </MemberFrame>

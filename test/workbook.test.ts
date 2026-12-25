@@ -9,9 +9,11 @@ import { TOOLS } from "../worker/agent-tools";
 import { cleanPrompt } from "../worker/workbook-staff";
 import { sampleMemberWorkbook, sampleStaffWorkbook } from "../worker/workbook-sample";
 import {
-  THOUGHT_TOPICS, bySection, isLesson, lessonsOf, promptProblems, saidByLesson, sharedFor,
+  THOUGHT_TOPICS, bySection, isLesson, lessonsOf, promptProblems, saidByLesson, READ_BY,
   type PromptWords, type StaffThought, type WorkbookPrompt,
 } from "../src/lib/workbook";
+import memberPage from "../src/member/Workbook.tsx?raw";
+import notice from "../src/legal/content.tsx?raw";
 
 const APP = "https://app.warriorschoice.org";
 const ORG = "00DWK000000TEST1AA", PAT = "005WK000000TEST1AA", SF = "https://example--sandbox.sandbox.my.salesforce.com", BASE = "/services/apexrest/wcfworkbook/v1";
@@ -22,9 +24,11 @@ const sfFaq = { id: F, side: null, question: "What if I miss a week?", answer: "
 const sfPrompt = { ...WORDS, id: P, version: V, shown: false, answers: 0, used: false, createdById: PAT };
 
 describe("the rules both sides use", () => {
-  it("keeps a note with its writer, sends a question or a thought to WCF, and lets the prompt decide for an answer", () => {
-    expect([sharedFor("Note", null), sharedFor("Question", null), sharedFor("Thought", null)]).toEqual([false, true, true]);
-    expect([sharedFor("Answer", { shared: true }), sharedFor("Answer", { shared: false }), sharedFor("Answer", null)]).toEqual([true, false, false]);
+  it("tells members at the top of the workbook, and in the notice, that staff can read what they write, and nowhere that they can't", () => {
+    expect(READ_BY).toMatch(/^WCF staff can read what you write here/);
+    expect(memberPage.match(/<ReadBy \/>/g)).toHaveLength(3); // the week, under a slide, and the module's whole workbook
+    expect(memberPage).not.toMatch(/only you|private|doesn.t read/i);
+    expect(notice).toContain("WCF staff can read what you write");
   });
 
   it("knows the weeks and the modules", () => {
@@ -50,14 +54,15 @@ describe("the rules both sides use", () => {
 });
 
 describe("the sample keeps the same rules as Salesforce", () => {
-  it("never puts a private note, or a private answer, in front of staff", () => {
+  it("gives staff a note under Notes only, and refuses a page that still promised it was private", () => {
     const me = "003SAMPLE0000001", save = { side: "class", n: 5, topic: null, prompt: null, entry: null, slide: null };
-    sampleMemberWorkbook("/save", me, { ...save, kind: "Note", text: "zz private zz", shared: false });
+    sampleMemberWorkbook("/save", me, { ...save, kind: "Note", text: "zz note zz", shared: true });
     sampleMemberWorkbook("/save", me, { ...save, kind: "Question", text: "zz asked zz", shared: true });
     const staff = JSON.stringify([sampleStaffWorkbook("/questions", null, "Pat"), sampleStaffWorkbook("/said", null, "Pat")]);
     expect(staff).toContain("zz asked zz");
-    expect(staff).not.toContain("zz private zz");
-    expect(() => sampleMemberWorkbook("/save", me, { ...save, kind: "Note", text: "x", shared: true })).toThrow("changed");
+    expect(staff).not.toContain("zz note zz");
+    expect(JSON.stringify(sampleStaffWorkbook("/notes", null, "Pat"))).toContain("zz note zz");
+    expect(() => sampleMemberWorkbook("/save", me, { ...save, kind: "Note", text: "x", shared: false })).toThrow("changed");
   });
 });
 
@@ -74,6 +79,7 @@ describe("the staff page", () => {
     answer = (p) => {
       if (p === "questions") return json({ sides: ["class", "cats"], questions: [sfQuestion, { ...sfQuestion, id: "nope" }], faqs: [sfFaq], more: false });
       if (p === "said") return json({ sides: ["class"], said: [{ ...sfQuestion, kind: "Thought", topic: "What stood out", asked: null }, { ...sfQuestion, kind: "Note", text: "private" }], more: false });
+      if (p === "notes") return json({ sides: ["class"], notes: [{ ...sfQuestion, kind: "Note", topic: null, asked: null, text: "secret note" }, { ...sfQuestion, kind: "Thought", text: "misplaced" }], more: false });
       if (p === "prompts") return json({ sides: ["class"], admin: true, prompts: [sfPrompt] });
       if (p === "answer" || p === "faq/link") return json({ question: { ...sfQuestion, answered: true }, faqs: [sfFaq] });
       if (p.startsWith("faq/")) return json({ id: F, faqs: [sfFaq] });
@@ -91,7 +97,7 @@ describe("the staff page", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("needs a sign-in, a write needs the app's header, and no list takes a question in its address", async () => {
-    for (const p of ["questions", "said", "prompts"]) {
+    for (const p of ["tabs", "questions", "said", "notes", "prompts"]) {
       expect((await call(e, `${APP}/api/workbook/${p}`)).status).toBe(401);
       expect((await get(`/${p}?person=${PERSON}`)).status).toBe(400);
     }
@@ -99,7 +105,7 @@ describe("the staff page", () => {
     expect(asked()).toEqual([]);
   });
 
-  it("passes on questions and thoughts re-shaped, and never a private note, even if Salesforce sent one", async () => {
+  it("passes on questions and thoughts re-shaped, and never a note among them, even if Salesforce sent one", async () => {
     const q = await (await get("/questions")).json<{ sides: string[]; questions: object[]; faqs: object[] }>();
     expect(q.sides).toEqual(["class"]);
     expect(q.questions).toHaveLength(1);
@@ -109,7 +115,21 @@ describe("the staff page", () => {
     expect(s).toContain("What stood out");
     expect(s).not.toMatch(/private|005WK/);
     answer = () => json({ error: "forbidden" }, 403);
-    for (const p of ["/questions", "/said", "/prompts"]) expect((await get(p)).status).toBe(403);
+    for (const p of ["/tabs", "/questions", "/said", "/notes", "/prompts"]) expect((await get(p)).status).toBe(403);
+  });
+
+  it("says which parts of the page someone gets, and nothing else", async () => {
+    answer = () => json({ sides: ["class", "cats"], notes: ["dogs"], admin: "yes", people: 4 });
+    expect(await (await get("/tabs")).json()).toEqual({ sides: ["class"], notes: ["dogs"], admin: false });
+  });
+
+  it("gives notes on their own, and logs each look without the words or the name", async () => {
+    const n = await (await get("/notes")).json<{ notes: { text: string }[] }>();
+    expect(n.notes.map((x) => x.text)).toEqual(["secret note"]);
+    expect(Object.keys(n.notes[0]!).sort()).toEqual(["asked", "id", "kind", "n", "on", "person", "personId", "side", "slide", "text", "title", "topic"]);
+    answer = () => json({ error: "forbidden" }, 403);
+    await get("/notes");
+    expect(await logged()).toEqual([{ action: "workbook.notes", record_id: null, outcome: "ok", detail: "opened" }, { action: "workbook.notes", record_id: null, outcome: "denied", detail: "opened (forbidden)" }]);
   });
 
   it("answers a question, or marks it answered in person, and never logs the words", async () => {

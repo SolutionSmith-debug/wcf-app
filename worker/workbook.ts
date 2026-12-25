@@ -9,9 +9,8 @@
 // OFF unless MEMBER_WORKBOOK is "1", and for people in a program only. Salesforce decides whether the class or the module
 // is open to them.
 //
-// WHO READS IT: a note is the member's alone. A question or a thought goes to WCF with their name, and an answer to a prompt
-// goes by the prompt. The box says which before they type, and `shared` carries what it said: Salesforce refuses one that no
-// longer matches. The activity log gets the step only: never the words, the lesson's name or the topic. When a watch phrase is
+// WHO READS IT: WCF staff can read all of it, notes too (Seth, Dec 24 2026), and the top of the workbook says so. `shared` carries
+// that their page said it: Salesforce refuses a save from an older page that promised private notes. The activity log gets the step only: never the words, the lesson's name or the topic. When a watch phrase is
 // in it, the writer sees the crisis lines, and nobody is told. No AI agent tool reads or writes this, and none may be added.
 //
 // The member side's rules hold: the Contact comes only from the session, records are named by sealed refs made for this

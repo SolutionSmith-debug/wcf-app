@@ -20,7 +20,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   address. `WCF_AppViews.search` matches the start of a name, email part or phone part. Agents keep a 2-character minimum.
 - Buttons (Seth, Dec 24 2026: "make all of our buttons different. Branded."): one set, described at "BUTTONS" in `src/styles/app.css`, with the cut corners and
   the arrow of WCF's mark. Use its classes and never restyle a button on a page. `.btn-stop` is only the last step of taking something away.
-  A link that stands on its own is a `.go` (a thin frame and the arrow); one inside a sentence stays a plain link. Every choice in a row is a cut-corner
+  A link that stands on its own is a `.go` (a thin frame and the arrow), or in a tight row a `.link-btn` (small, no arrow): never a bare underline (Seth, Dec 24 2026:
+  "I don't want any basic links"). Only a link inside a sentence, a name that opens its record, and a phone number or email address stay plain. Every choice in a row is a cut-corner
   `.chip`: no ovals (Seth, Dec 24 2026: "switch those ovals out"). Dog pages have their own button, a Malinois from the front (`.dog-btn`, `DogHead.tsx`).
 - Marks (Seth, Dec 24 2026: "We should brand other pages as well"): each page's area has one line drawing (`src/lib/marks.ts`), in the menu, in a tile before the
   page's title (the frames put it there, so a page never adds its own) and on a main button through `Icon`. A new page needs its line there; a test checks the menus.
@@ -358,8 +359,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 ## Workbook in the lessons (Seth and A.J., Dec 24 2026: notes, questions and reactions right where people learn, gathered for the back office)
 - Members: `/member/class/workbook/<week>` and beside each week's slides and dog module (`src/member/Workbook.tsx`, `worker/workbook.ts`, Apex `WCF_MemberWorkbook`).
   Off unless `MEMBER_WORKBOOK` is "1"; people in a program only. Staff: `/workbook` (`worker/workbook-staff.ts`, Apex `WCF_AppWorkbook`). Shared rules: `WCF_Workbook`, `src/lib/workbook.ts`.
-- A note is the member's alone: staff never see one, or that there is one. A question or a thought goes to WCF with the name. An answer to a prompt follows its prompt.
-  The box says which before anyone types, and it is fixed when written: changing a prompt never opens what was written before.
+- Staff can read all of it, notes too (Seth, Dec 24 2026: "The back office should be able to read private notes"). Members are told once, at the top of the workbook (`READ_BY`), and in
+  the privacy notice: never take either away while staff can read notes. No explaining line under a box, and nothing that says WCF can't read something (Seth, same day).
+  An entry written while notes were private (`Shared__c` off) stays closed for good, and a save from a page that still promised it is refused.
+- Who reads notes (Seth, Dec 24 2026: "super admins, resiliency, program managers / facilitators, and moderators", and "service dogs staff should absolutely have dog lesson notes") is `WCF_AppWorkbook.noteSides` alone: super admins and community moderators, both sides; Class
+  planning, the class only; Handler training, the dog lessons only. The privacy notice names them, so change both. Each look at the Notes tab is logged. A prompt's "Show the answers under What they said" only sorts them.
 - The class side is for the Class planning role, the dog side for the Handler training role, any admin keeps the prompts. Nobody sees or answers their own. A member never learns who answered.
 - "Questions we get" is staff only: no member route may give it. Staff put questions together by hand and thoughts are counted by the topic tapped: no AI (Seth).
 - Prompts are WCF's course material: in Salesforce only, never in this repo (the samples are invented). A prompt never asks someone to report that they need help now, because nobody is watching.

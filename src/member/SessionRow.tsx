@@ -29,7 +29,7 @@ export function SessionRow({ s, check, night, ask, book }: { s: Session; check?:
         <div className="s-actions">
           {rate && <RateSession s={s} />}
           {take && <CheckLink c={check!} />}
-          {book && <p className="s-check"><a href={lessonHref("class", s.week)} onClick={onLink}>Week {s.week} workbook</a></p>}
+          {book && <p className="s-check"><a className="go" href={lessonHref("class", s.week)} onClick={onLink}>Week {s.week} workbook</a></p>}
         </div>
       )}
     </li>
@@ -40,7 +40,7 @@ export function SessionRow({ s, check, night, ask, book }: { s: Session; check?:
 function CheckLink({ c }: { c: CheckWeek }) {
   return (
     <p className="s-check">
-      <a href={`/member/checks/${c.week}`} onClick={onLink}>{c.done ? `Week ${c.week} check done: see answers` : `Take the Week ${c.week} check`}</a>
+      <a className="go" href={`/member/checks/${c.week}`} onClick={onLink}>{c.done ? `Week ${c.week} check done: see answers` : `Take the Week ${c.week} check`}</a>
     </p>
   );
 }

@@ -63,7 +63,7 @@ function Next({ e, page }: { e: MemberEvent; page: string }) {
           <p>{when(e)}{e.place && <><br />{e.place}</>}</p>
         </div>
       </div>
-      {e.kind === "volunteer" && <p>Show your pass when you arrive. <a href="/member/pass" onClick={onLink}>Open your volunteer pass</a></p>}
+      {e.kind === "volunteer" && <p>Show your pass when you arrive. <a className="go" href="/member/pass" onClick={onLink}>Open your volunteer pass</a></p>}
     </section>
   );
 }
