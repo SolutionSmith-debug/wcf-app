@@ -1,3 +1,4 @@
+import { maybeSaved } from "./save-once";
 import type { AppEvent, AppEventInput, AppEventsData } from "./member-events";
 import type {
   AgentRequestView, AgentsData, AfterCourseData, BindersData, AccountStatus, TeamMove, TeamsData, HomeData, IntakeData, K9Data, PersonData, ResiliencyData, ReviewRow, SearchData, SessionInfo, StaffMember, SummaryData, SummaryDays, SummaryProgram, SystemsData, WorkData, WorkFilter, WorkItem, ScoresData
@@ -58,16 +59,13 @@ export async function send<T>(path: string, init: RequestInit = {}): Promise<T> 
   return body as T;
 }
 
-/** Sent as a POST only to keep what was typed out of the address: these save nothing. */
-const LOOKUPS = new Set(["/api/people", "/api/tools/find", "/api/volunteers/people"]);
-
 /** The staff side. (The member side has its own sign-in: src/member/api.ts.) */
 async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {
     return await send<T>(path, init);
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) window.dispatchEvent(new CustomEvent(SIGNED_OUT_EVENT, { detail: e.code }));
-    if (e instanceof ApiError && e.code === "salesforce_unavailable" && init.method === "POST" && !LOOKUPS.has(path)) e.unsure = true;
+    if (e instanceof ApiError) e.unsure = maybeSaved(path, init.method, e.code);
     throw e;
   }
 }

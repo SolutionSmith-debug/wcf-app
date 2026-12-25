@@ -1,8 +1,7 @@
 // One press of Save is one record, also when its answer is lost (src/lib/save-once.ts).
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { call, makeEnv } from "./helpers";
-import { forgetSaves, saveOnce } from "../src/lib/save-once";
-import { api, errorText } from "../src/lib/api";
+import { forgetSaves, maybeSaved, saveOnce } from "../src/lib/save-once";
 
 afterEach(() => { forgetSaves(); vi.useRealTimers(); });
 const lose = async (where: string, what: unknown) => { let k = ""; await saveOnce(where, what, async (key) => { k = key; throw new Error("lost"); }).catch(() => undefined); return k; };
@@ -51,12 +50,10 @@ describe("a workout or a workbook note sent twice with one key (sample data)", (
 });
 
 describe("a staff save whose answer never came", () => {
-  it("says it may be there, and a page or search that didn't load doesn't", async () => {
-    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ error: "salesforce_unavailable" }), { status: 504 }));
-    const said = (p: Promise<unknown>) => p.then(() => "saved", errorText);
-    expect(await said(api.startTimer("Grants", "General", ""))).toMatch(/may or may not have saved/);
-    expect(await said(api.home())).toBe("Salesforce didn't answer. Try again in a minute.");
-    expect(await said(api.people("jo"))).toBe("Salesforce didn't answer. Try again in a minute.");
-    vi.unstubAllGlobals();
+  it("may be there; a page or a search that didn't load never is, nor a plain refusal", () => {
+    expect(maybeSaved("/api/time/start", "POST", "salesforce_unavailable")).toBe(true);
+    expect(maybeSaved("/api/time/start", "POST", "rejected")).toBe(false);
+    expect(maybeSaved("/api/home", undefined, "salesforce_unavailable")).toBe(false);
+    expect(maybeSaved("/api/people", "POST", "salesforce_unavailable")).toBe(false);
   });
 });
