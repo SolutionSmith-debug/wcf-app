@@ -177,7 +177,7 @@ describe("sample dogs, on localhost", () => {
     expect((await get<DogProfile>(`/${by.Atlas.id}`)).family.puppies.map((p) => p.name)).toContain("Scout");
   });
 
-  it("and the sample handler marks a heat, takes it back, and says what a lab result tested", async () => {
+  it("and the sample handler marks a heat, puts it right, takes it off, and says what a lab result tested", async () => {
     const e = makeEnv({ DEV_MOCK: "1" });
     const set = (await call(e, `${LOCAL}/api/member/sample`)).headers as unknown as { getSetCookie(): string[] };
     const cookie = set.getSetCookie().map((x) => x.split(";")[0]).join("; ");
@@ -186,11 +186,18 @@ describe("sample dogs, on localhost", () => {
       return { status: r.status, d: await r.json<MemberDogHealth & { error?: string }>() };
     };
     const first = await (await call(e, `${LOCAL}/api/member/dog-health`, { cookie })).json<MemberDogHealth>();
-    expect(first.dogs.map((d) => [d.name, d.heats.map((h) => h.canRemove)])).toEqual([["Ranger", [false, false]]]);
+    expect(first.dogs.map((d) => [d.name, d.heats.map((h) => h.mine)])).toEqual([["Ranger", [true, false]]]);
     const marked = await send("/heat", { dog: first.dogs[0].ref, on: today(), signs: ["Swelling"], note: "" });
-    expect(marked.d.dogs[0].heats[0]).toMatchObject({ on: today(), signs: ["Swelling"], canRemove: true });
+    expect(marked.d.dogs[0].heats[0]).toMatchObject({ on: today(), signs: ["Swelling"], mine: true });
     expect((await send("/heat", { dog: first.dogs[0].ref, on: today(), signs: [], note: "" })).d).toEqual({ error: "already_marked" });
-    expect((await send("/heat/remove", { heat: marked.d.dogs[0].heats[0].ref })).d.dogs[0].heats).toHaveLength(2);
+    const heat = marked.d.dogs[0].heats[0].ref, fix = { heat, on: plusDays(today(), -4), signs: ["Bleeding"], note: "Earlier" };
+    expect((await send("/heat/change", fix)).d.dogs[0].heats[0]).toMatchObject({ on: fix.on, signs: ["Bleeding"], note: "Earlier" });
+    expect((await send("/heat/change", { ...fix, on: plusDays(today(), -180) })).d).toEqual({ error: "already_marked" });
+    expect((await send("/heat/change", { ...fix, on: plusDays(today(), 1) })).d).toEqual({ error: "bad_details" });
+    expect((await send("/heat/change", { ...fix, seen: true })).status).toBe(400);
+    expect((await send("/heat/remove", { heat })).d.dogs[0].heats).toHaveLength(2);
+    // One WCF saw long ago can still be put right.
+    expect((await send("/heat/change", { ...fix, heat: first.dogs[0].heats[0].ref, on: plusDays(today(), -190) })).d.dogs[0].heats[0].on).toBe(plusDays(today(), -190));
     const lab = first.dogs[0].papers.find((p) => p.category === "Lab result")!;
     const tested = await send("/tests", { paper: lab.ref, tests: [{ test: "Giardia", result: null }] });
     expect(tested.d.dogs[0].papers.find((p) => p.category === "Lab result")!.tests).toEqual([{ test: "Giardia", result: null }]);

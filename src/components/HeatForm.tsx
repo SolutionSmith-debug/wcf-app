@@ -8,15 +8,15 @@ import { addDays, monthDay, shortDate, todayEt } from "../lib/format";
 export const dogError = (other: (e: unknown) => string) => (e: unknown): string =>
   (e instanceof ApiError && isDogNo(e.code) ? DOG_NO[e.code] : e instanceof ApiError && e.code === "bad_details" ? "Check the date and what you typed, then try again." : other(e));
 
-/** The first signs of a heat: the day, what was seen, a note. Handlers and staff use the same form. */
-export function HeatForm({ dog, busy, onSave, onCancel }: { dog: string; busy: boolean; onSave: (v: { on: string; signs: string[]; note: string }) => void; onCancel: () => void }) {
+/** The first signs of a heat: the day, what was seen, a note. Handlers and staff use the same form. was = the heat being changed. */
+export function HeatForm({ dog, was, busy, onSave, onCancel }: { dog: string; was?: { on: string; signs: string[]; note: string | null }; busy: boolean; onSave: (v: { on: string; signs: string[]; note: string }) => void; onCancel: () => void }) {
   const id = useId();
-  const [on, setOn] = useState(todayEt());
-  const [signs, setSigns] = useState<string[]>([]);
-  const [note, setNote] = useState("");
+  const [on, setOn] = useState(was?.on ?? todayEt());
+  const [signs, setSigns] = useState<string[]>(was?.signs ?? []);
+  const [note, setNote] = useState(was?.note ?? "");
   const save = (e: FormEvent) => { e.preventDefault(); onSave({ on, signs, note }); };
   return (
-    <form className="stack" onSubmit={save} aria-label={`Mark a heat for ${dog}`}>
+    <form className="stack" onSubmit={save} aria-label={was ? `Change ${dog}'s heat from ${shortDate(was.on)}` : `Mark a heat for ${dog}`}>
       <div className="field">
         <label htmlFor={`${id}-on`}>Day of the first signs</label>
         <input id={`${id}-on`} type="date" required max={todayEt()} value={on} onChange={(e) => setOn(e.target.value)} />

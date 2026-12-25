@@ -171,6 +171,7 @@ export const memberApi = {
   handler: () => send<HandlerInfo>("/api/member/handler"),
   dogHealth: () => send<MemberDogHealth>("/api/member/dog-health"),
   markHeat: (v: { dog: string; on: string; signs: string[]; note: string }) => post<MemberDogHealth>("/dog-health/heat", { ...v }),
+  changeHeat: (v: { heat: string; on: string; signs: string[]; note: string }) => post<MemberDogHealth>("/dog-health/heat/change", { ...v }),
   removeHeat: (heat: string) => post<MemberDogHealth>("/dog-health/heat/remove", { heat }),
   labTests: (paper: string, tests: DogTest[]) => post<MemberDogHealth>("/dog-health/tests", { paper, tests }),
   dogLessons: () => send<DogLessons>("/api/member/handler/dog-lessons"),

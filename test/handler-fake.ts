@@ -98,6 +98,7 @@ export function dogHealthFake(u: URL, init?: RequestInit): Response | undefined 
   if (!dogs) return json({ error: "not_found" }, 404);
   if (b && fake.healthNo) return json({ error: fake.healthNo }, 400);
   if (route === "heat") fake.heats.push({ id: `a0XWK00000HEAT${++fake.seq}AAA`, contact, dogId: String(b!.dog), on: String(b!.on), signs: b!.signs as string[], note: b!.note as string | null, seen: false });
+  if (route === "heat/change") fake.heats = fake.heats.map((h) => (h.id === b!.heat && h.contact === contact ? { ...h, on: String(b!.on), signs: b!.signs as string[], note: b!.note as string | null } : h));
   if (route === "heat/remove") fake.heats = fake.heats.filter((h) => h.id !== b!.heat || h.contact !== contact);
   if (route === "tests") fake.tests[String(b!.upload)] = b!.tests;
   return json({

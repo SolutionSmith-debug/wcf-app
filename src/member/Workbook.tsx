@@ -291,7 +291,7 @@ export function WeekBookPage({ week, onEnd }: { week: number; onEnd: (why: strin
           <section className="panel" aria-labelledby="write-h">
             <div className="panel-head"><h2 id="write-h">Notes and questions</h2></div>
             <Writer book={book} slide={null} labelledBy="write-h" />
-            <Entries book={book} list={wrote} empty="Write here during class or after." />
+            <Entries book={book} list={wrote} />
           </section>
           {sections.map((s, i) => (
             <section key={s.section ?? ""} className="panel" aria-labelledby={`part-${i}`}>

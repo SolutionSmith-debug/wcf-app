@@ -68,7 +68,7 @@ const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
     href: `/training/one-on-one/${encodeURIComponent(line(r.id, 18))}`,
   }),
   heats: (r, ok) => ({
-    title: line(r.dog, 80) || "A dog", detail: `${line(r.who, 160) || "The handler"} marked the first signs of a heat`,
+    title: line(r.dog, 80) || "A dog", detail: `${line(r.who, 160) || "The handler"} ${r.changed === true ? "changed a heat they marked" : "marked the first signs of a heat"}`,
     ...(ok(r.dogId) ? { href: `/service-dog/dogs/${ok(r.dogId)}#heat` } : {}),
   }),
   posts: (r) => counted(r, "post or message waiting for a moderator", "posts or messages waiting for a moderator"),

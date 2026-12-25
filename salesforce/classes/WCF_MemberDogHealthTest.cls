@@ -49,7 +49,6 @@ private class WCF_MemberDogHealthTest {
         System.assertEquals(day(3), h.get('on'));
         System.assertEquals('Restless', h.get('note'));
         System.assertEquals(2, ((List<Object>) h.get('signs')).size());
-        System.assertEquals(false, h.get('seen'));
         System.assertEquals('already_marked', post('heat', mark).get('error'));
         mark.put('on', day(200));
         System.assertEquals(200, post('heat', mark).get('_status'), 'an earlier heat can be added');
@@ -71,7 +70,48 @@ private class WCF_MemberDogHealthTest {
         System.assertEquals(404, post('heat/remove', away).get('_status'));
         WCF_Dog_Heat__c left = [SELECT Id FROM WCF_Dog_Heat__c LIMIT 1];
         WCF_DogHealth.seen(left.Id);
-        System.assertEquals('already_seen', post('heat/remove', new Map<String, Object>{ 'contact' => a, 'heat' => left.Id }).get('error'));
+        System.assertEquals(200, post('heat/remove', new Map<String, Object>{ 'contact' => a, 'heat' => left.Id }).get('_status'), 'also once staff have seen it');
+        System.assertEquals(0, [SELECT COUNT() FROM WCF_Dog_Heat__c]);
+    }
+
+    @IsTest
+    static void aHandlerPutsAHeatRight() {
+        Id a = person('Heat A'), b = person('Heat B'), girl = dogId('ZZTEST Girl');
+        post('heat', new Map<String, Object>{ 'contact' => a, 'dog' => girl, 'on' => day(200) });
+        Id hid = (Id) first(post('heat', new Map<String, Object>{ 'contact' => a, 'dog' => girl, 'on' => day(3), 'signs' => new List<String>{ 'Bleeding' }, 'note' => 'One' }), 'heats').get('id');
+        WCF_DogHealth.seen(hid);
+
+        // Saved as it was: nothing for staff to look at again.
+        Map<String, Object> fix = new Map<String, Object>{ 'contact' => a, 'heat' => hid, 'on' => day(3), 'signs' => new List<String>{ 'Bleeding' }, 'note' => 'One' };
+        System.assertEquals(200, post('heat/change', fix).get('_status'));
+        System.assertEquals(true, [SELECT Seen_By_Staff__c FROM WCF_Dog_Heat__c WHERE Id = :hid].Seen_By_Staff__c);
+
+        fix.put('on', day(10));
+        fix.put('signs', new List<String>{ 'Swelling' });
+        fix.put('note', '');
+        Map<String, Object> r = post('heat/change', fix);
+        System.assertEquals(200, r.get('_status'), 'a week from its own old day is not another heat: ' + r);
+        System.assertEquals(day(10), first(r, 'heats').get('on'));
+        WCF_Dog_Heat__c h = [SELECT Handler__c, Signs__c, Note__c, Seen_By_Staff__c, Seen_On__c FROM WCF_Dog_Heat__c WHERE Id = :hid];
+        System.assertEquals(a, h.Handler__c);
+        System.assertEquals('Swelling', h.Signs__c);
+        System.assertEquals(null, h.Note__c);
+        System.assertEquals(false, h.Seen_By_Staff__c, 'staff look at it again');
+        System.assertNotEquals(null, h.Seen_On__c, 'when they last did stays');
+
+        fix.put('on', day(190));
+        System.assertEquals('already_marked', post('heat/change', fix).get('error'));
+        fix.put('on', day(-1));
+        System.assertEquals('bad_request', post('heat/change', fix).get('error'));
+        fix.put('on', day(5));
+        fix.put('contact', b);
+        System.assertEquals(404, post('heat/change', fix).get('_status'), 'only whoever marked it');
+
+        // Once the dog is no longer with them, what they marked stays as it is.
+        fix.put('contact', a);
+        update new Placement__c(Id = [SELECT Id FROM Placement__c WHERE Recipient__c = :a].Id, Placement_Status__c = 'Ended');
+        System.assertEquals('not_your_dog', post('heat/change', fix).get('error'));
+        System.assertEquals('not_your_dog', post('heat/remove', new Map<String, Object>{ 'contact' => a, 'heat' => hid }).get('error'));
     }
 
     @IsTest

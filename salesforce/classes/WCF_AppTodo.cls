@@ -268,14 +268,15 @@ global with sharing class WCF_AppTodo {
         return rows;
     }
 
-    /** Dogs whose handler marked a heat that no one on staff has marked seen. The dog and the day, never the note. */
+    /** Dogs whose handler marked or changed a heat that no one on staff has marked seen since. The dog and the day, never the note. */
     static List<Object> heats() {
         if (!WCF_AppDogs.mayChange()) return null;
         List<Object> rows = new List<Object>();
-        for (WCF_Dog_Heat__c h : [SELECT Id, Dog__c, Dog__r.Name, Handler__c, Handler__r.Name, First_Signs_On__c FROM WCF_Dog_Heat__c WHERE Seen_By_Staff__c = false AND Dog__c != null
+        for (WCF_Dog_Heat__c h : [SELECT Id, Dog__c, Dog__r.Name, Handler__c, Handler__r.Name, First_Signs_On__c, Seen_On__c FROM WCF_Dog_Heat__c WHERE Seen_By_Staff__c = false AND Dog__c != null
                 WITH USER_MODE ORDER BY First_Signs_On__c ASC LIMIT :MAX_ROWS]) {
             if (WCF_AppSafety.isOwn(h.Handler__c)) continue;
-            rows.add(new Map<String, Object>{ 'id' => h.Id, 'dogId' => h.Dog__c, 'dog' => h.Dog__r.Name, 'who' => h.Handler__r == null ? null : h.Handler__r.Name, 'since' => ymd(h.First_Signs_On__c) });
+            rows.add(new Map<String, Object>{ 'id' => h.Id, 'dogId' => h.Dog__c, 'dog' => h.Dog__r.Name, 'who' => h.Handler__r == null ? null : h.Handler__r.Name, 'changed' => h.Seen_On__c != null,
+                'since' => ymd(h.First_Signs_On__c) });
         }
         return rows;
     }

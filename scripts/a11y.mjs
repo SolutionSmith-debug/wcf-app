@@ -1349,6 +1349,10 @@ const memberSteps = (t) => [
   }],
   ["/member/dog-health (marking a heat, and what a lab result tested)", async () => {
     await t.page.click("button:has-text('Mark the first signs')");
+    await t.page.click(".sent button:has-text('Take it off')");
+    await t.page.waitForSelector(".btn-stop");
+    await t.page.click("button:has-text('Keep it')");
+    await t.page.click(".sent button:has-text('Change it')");
     await t.page.click("button:has-text('Change what was tested')");
     await t.page.waitForSelector("fieldset.signs");
     await t.page.waitForSelector(".test-row");

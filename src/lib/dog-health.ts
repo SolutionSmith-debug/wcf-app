@@ -77,7 +77,7 @@ export interface DogTest { test: string; result: string | null }
 
 // ── what a handler sees (GET /api/member/dog-health) ─────────────────────────
 
-export interface MemberHeat { ref: string; on: string; mine: boolean; signs: string[]; note: string | null; canRemove: boolean }
+export interface MemberHeat { ref: string; on: string; mine: boolean; signs: string[]; note: string | null }
 export interface MemberPaper { ref: string; category: PaperKind; date: string | null; dueOn: string | null; dueFor: string | null; fileName: string; tests: DogTest[] }
 export interface MemberDogHealth { dogs: { ref: string; name: string; male: boolean; heats: MemberHeat[]; papers: MemberPaper[] }[] }
 
@@ -116,7 +116,6 @@ export interface DogProfile extends DogFacts {
 export const DOG_NO: Record<string, string> = {
   male_dog: "This dog is male, so there is no heat to mark.",
   already_marked: "A heat is already marked within six weeks of that day.",
-  already_seen: "WCF has already seen this one, so it stays. Email WCF if it's a mistake.",
   same_dog: "Pick two different dogs.",
   wrong_sex: "The father has to be a male dog and the mother a female.",
   own_family: "That would make a dog its own ancestor. Check who you picked.",
