@@ -4,7 +4,8 @@
  *   GET  /services/apexrest/wcfmemberdoghealth/v1/health?contact=<Contact Id>   their dogs, each dog's heats, and the shots,
  *                                                                               licenses, lab results and travel forms they sent
  *   POST /services/apexrest/wcfmemberdoghealth/v1/heat         {contact, dog, on, signs, note}   first signs of a heat
- *   POST /services/apexrest/wcfmemberdoghealth/v1/heat/remove  {contact, heat}    their own, until staff have seen it
+ *   POST /services/apexrest/wcfmemberdoghealth/v1/heat/change  {contact, heat, on, signs, note}   one they marked, put right
+ *   POST /services/apexrest/wcfmemberdoghealth/v1/heat/remove  {contact, heat}    one they marked, taken off for good
  *   POST /services/apexrest/wcfmemberdoghealth/v1/tests        {contact, upload, tests: [{test, result}]}   what a lab result
  *                                                                               they sent was tested for (replaces the list)
  *
@@ -42,7 +43,8 @@ global without sharing class WCF_MemberDogHealth {
             Id cid = WCF_MemberHandler.who(str(b.get('contact'))).Id;
             String r = route(req);
             if (r == 'heat') WCF_DogHealth.addHeat(WCF_MemberHandler.theirDog(cid, str(b.get('dog'))), cid, str(b.get('on')), b.get('signs'), str(b.get('note')));
-            else if (r == 'heat/remove') removeHeat(cid, b.get('heat'));
+            else if (r == 'heat/remove') WCF_DogHealth.removeHeat(theirHeat(cid, b.get('heat')));
+            else if (r == 'heat/change') WCF_DogHealth.changeHeat(theirHeat(cid, b.get('heat')), str(b.get('on')), b.get('signs'), str(b.get('note')));
             else if (r == 'tests') saveTests(cid, b);
             else throw WCF_MemberHandler.fail(404, 'not_found');
             send(200, health(cid));
@@ -65,11 +67,11 @@ global without sharing class WCF_MemberDogHealth {
         List<Object> dogs = new List<Object>(), heats = new List<Object>(), papers = new List<Object>();
         for (Dog__c d : [SELECT Id, Name, Sex__c FROM Dog__c WHERE Id IN :dogIds ORDER BY Name])
             dogs.add(new Map<String, Object>{ 'id' => d.Id, 'name' => String.isBlank(d.Name) ? 'Your dog' : d.Name, 'sex' => d.Sex__c });
-        for (WCF_Dog_Heat__c h : [SELECT Id, Dog__c, Handler__c, First_Signs_On__c, Signs__c, Note__c, Seen_By_Staff__c FROM WCF_Dog_Heat__c
+        for (WCF_Dog_Heat__c h : [SELECT Id, Dog__c, Handler__c, First_Signs_On__c, Signs__c, Note__c FROM WCF_Dog_Heat__c
                 WHERE Dog__c IN :dogIds ORDER BY First_Signs_On__c DESC LIMIT 200]) {
             Boolean mine = h.Handler__c == cid;
             heats.add(new Map<String, Object>{ 'id' => h.Id, 'dogId' => h.Dog__c, 'on' => WCF_DogHealth.ymd(h.First_Signs_On__c), 'mine' => mine,
-                'signs' => mine ? WCF_DogHealth.parts(h.Signs__c) : new List<String>(), 'note' => mine ? h.Note__c : null, 'seen' => h.Seen_By_Staff__c });
+                'signs' => mine ? WCF_DogHealth.parts(h.Signs__c) : new List<String>(), 'note' => mine ? h.Note__c : null });
         }
         for (WCF_Handler_Upload__c u : [SELECT Id, Dog__c, Category__c, Taken_On__c, Due_On__c, Due_For__c, File_Name__c, CreatedDate,
                 (SELECT Tested_For__c, Result__c FROM WCF_Dog_Tests__r ORDER BY Line__c, Name) FROM WCF_Handler_Upload__c
@@ -80,13 +82,13 @@ global without sharing class WCF_MemberDogHealth {
         return new Map<String, Object>{ 'contactId' => cid, 'handler' => !dogIds.isEmpty(), 'dogs' => dogs, 'heats' => heats, 'papers' => papers };
     }
 
-    /** Their own mark, for a dog they have now, until staff have seen it. */
-    static void removeHeat(Id cid, Object raw) {
+    /** A heat they marked, for a dog they have now. Whether staff have seen it makes no difference (Seth, Dec 24 2026). */
+    static Id theirHeat(Id cid, Object raw) {
         Id hid = WCF_DogHealth.idOf(raw, WCF_Dog_Heat__c.SObjectType);
-        List<WCF_Dog_Heat__c> hs = [SELECT Id, Seen_By_Staff__c FROM WCF_Dog_Heat__c WHERE Id = :hid AND Handler__c = :cid];
+        List<WCF_Dog_Heat__c> hs = [SELECT Id, Dog__c FROM WCF_Dog_Heat__c WHERE Id = :hid AND Handler__c = :cid FOR UPDATE];
         if (hid == null || hs.isEmpty()) throw WCF_MemberHandler.fail(404, 'not_found');
-        if (hs[0].Seen_By_Staff__c) throw WCF_MemberHandler.fail(400, 'already_seen');
-        WCF_DogHealth.removeHeat(hs[0].Id);
+        WCF_MemberHandler.theirDog(cid, hs[0].Dog__c);
+        return hid;
     }
 
     /** The lines on one lab result they sent. The whole list is replaced, so taking a line off the page takes it off here. */
