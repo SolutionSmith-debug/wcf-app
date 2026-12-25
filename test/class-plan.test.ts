@@ -9,7 +9,8 @@ import { cleanClassNote } from "../worker/class-notes";
 import { cleanFormTime, shapeFormTimes } from "../worker/form-time";
 import { TOOLS } from "../worker/agent-tools";
 import { howLong, missWords, nextInLine, type ClassNotes, type NextClass, type NextPerson } from "../src/lib/class-plan";
-import { datesProblem, monthsOn } from "../src/lib/class-dates";
+import { datesPanel, datesProblem, monthsOn } from "../src/lib/class-dates";
+import { shapeDates } from "../worker/class-dates";
 
 const APP = "https://app.warriorschoice.org", SF = "https://example--sandbox.sandbox.my.salesforce.com";
 const ORG = "00DWK000000TEST1AA", STAFF = "005WK000000TEST1AA", BASE = "/services/apexrest/wcfapp/v1";
@@ -188,5 +189,17 @@ describe("dates a member can pick", () => {
     expect(datesProblem("2027-01-05", "2028-06-23", t)).toBeNull();
     for (const [a, b] of [["", ""], ["2027-01-05", ""], ["2026-12-22", "2027-01-05"], ["2027-02-01", "2027-01-01"], ["2027-01-05", "2028-06-24"]]) expect(datesProblem(a, b, t), `${a} ${b}`).not.toBeNull();
     expect([monthsOn("2026-08-31", 18), monthsOn("2027-01-31", 1)]).toEqual(["2028-02-29", "2027-02-28"]);
+  });
+
+  it("show no empty \"Your place\" box for a place in a class whose first day isn't set yet", () => {
+    const from = (x: Record<string, unknown>) => shapeDates({ contactId: "003000000000001AAA", from: null, to: null, start: null, dayTime: null, classes: [], rule: null, ...x });
+    // WCF_MemberClassDates says "booked" for a seat in a planned class with no first day: no day to show, nothing to answer.
+    const noDay = from({ state: "booked", dayTime: "Tuesdays, 7:00 to 8:30 PM ET" });
+    expect([noDay.state, noDay.start]).toEqual(["booked", null]);
+    expect(datesPanel(noDay)).toBe(false);
+    // Everything that has something to say or pick still shows, and a running class or nothing to pick still doesn't.
+    expect(datesPanel(from({ state: "booked", start: "2027-02-02" }))).toBe(true);
+    expect(["early", "waiting", "offered"].map((state) => datesPanel(from({ state, start: state === "offered" ? "2027-02-02" : null })))).toEqual([true, true, true]);
+    expect(["none", "running"].map((state) => datesPanel(from({ state })))).toEqual([false, false]);
   });
 });
