@@ -377,10 +377,12 @@ global without sharing class WCF_MemberHandler {
     static void sendFile(Contact c, String raw) {
         WCF_Handler_Upload__c u = one(c.Id, raw);
         if (u.Stored_In__c != 'Salesforce Files') throw fail(404, 'not_found');
-        List<ContentDocumentLink> ls = [SELECT ContentDocumentId FROM ContentDocumentLink WHERE LinkedEntityId = :u.Id LIMIT 1];
-        if (ls.isEmpty()) throw fail(404, 'not_found');
-        Id docId = ls[0].ContentDocumentId;
-        List<ContentVersion> vs = [SELECT VersionData FROM ContentVersion WHERE ContentDocumentId = :docId AND IsLatest = true LIMIT 1];
+        // The file the handler sent is the first one on the record. Staff can attach others to it in Salesforce, and
+        // any one of those came back when the files were read in no order.
+        Set<Id> docIds = new Set<Id>();
+        for (ContentDocumentLink l : [SELECT ContentDocumentId FROM ContentDocumentLink WHERE LinkedEntityId = :u.Id]) docIds.add(l.ContentDocumentId);
+        List<ContentVersion> vs = [SELECT VersionData FROM ContentVersion WHERE ContentDocumentId IN :docIds AND IsLatest = true
+            ORDER BY ContentDocument.CreatedDate ASC, ContentDocumentId ASC LIMIT 1];
         if (vs.isEmpty()) throw fail(404, 'not_found');
         RestResponse res = RestContext.response;
         if (res == null) return;
