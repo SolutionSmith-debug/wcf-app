@@ -5,7 +5,7 @@ import { call, cookieFrom, makeEnv } from "./helpers";
 import { json, outside } from "./member-helpers";
 import { heatFrom, testsIn } from "../worker/dog-health";
 import { shapeDog, shapeDogs } from "../worker/dogs";
-import { USUAL_GAP, heatNow, nextHeat, plusDays, type DogList, type DogProfile, type MemberDogHealth } from "../src/lib/dog-health";
+import { USUAL_GAP, dogAge, heatNow, nextHeat, plusDays, type DogList, type DogProfile, type MemberDogHealth } from "../src/lib/dog-health";
 
 const APP = "https://app.warriorschoice.org", LOCAL = "http://localhost:5173";
 const ORG = "00DWK000000TEST1AA", STAFF = "005WK000000TEST1AA", SF = "https://example--sandbox.sandbox.my.salesforce.com";
@@ -35,6 +35,29 @@ describe("when the next heat is expected", () => {
     expect(heatNow(["2026-01-01"], "2026-01-23").state).toBe("later");
     expect(heatNow(["2026-01-01"], "2026-07-12").state).toBe("soon");
     expect(heatNow(["2026-01-01"], "2026-08-24").state).toBe("past");
+  });
+});
+
+describe("a dog's age on its page", () => {
+  it("turns a year older on the birthday itself, never a day late", () => {
+    // Two years with no leap day in them, then five and ten with one and two.
+    expect(dogAge("2024-12-24", "2026-12-23")).toBe("23 months old");
+    expect(dogAge("2024-12-24", "2026-12-24")).toBe("2 years old");
+    expect(dogAge("2021-12-25", "2026-12-24")).toBe("4 years old");
+    expect(dogAge("2021-12-25", "2026-12-25")).toBe("5 years old");
+    expect(dogAge("2016-12-25", "2026-12-25")).toBe("10 years old");
+    // Born on Feb 29, the birthday is Feb 28 in other years, as addYears has it.
+    expect(dogAge("2024-02-29", "2027-02-27")).toBe("2 years old");
+    expect(dogAge("2024-02-29", "2027-02-28")).toBe("3 years old");
+  });
+
+  it("counts months on the calendar while the dog is under two", () => {
+    expect(dogAge("2026-12-24", "2026-12-24")).toBe("0 months old");
+    expect(dogAge("2026-10-31", "2026-11-30")).toBe("1 month old");
+    expect(dogAge("2026-01-15", "2026-12-14")).toBe("10 months old");
+    expect(dogAge("2026-01-15", "2026-12-15")).toBe("11 months old");
+    // A birth date after today (a typing mistake in Salesforce) is no age at all, not a negative one.
+    expect(dogAge("2027-01-15", "2026-12-15")).toBe("0 months old");
   });
 });
 

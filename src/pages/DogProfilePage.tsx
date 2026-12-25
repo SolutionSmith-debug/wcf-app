@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { api, errorText } from "../lib/api";
-import { KIN_WORDS, type DogFacts, type DogFamily, type DogParent, type DogProfile, type StaffHeat, type StaffPaper } from "../lib/dog-health";
+import { KIN_WORDS, dogAge, type DogFacts, type DogFamily, type DogParent, type DogProfile, type StaffHeat, type StaffPaper } from "../lib/dog-health";
 import { shortDate, todayEt } from "../lib/format";
 import { onLink } from "../lib/router";
 import { LoadError } from "../components/LoadError";
@@ -48,7 +48,7 @@ export function DogProfilePage({ id }: { id: string }) {
         <div className="panel-head"><h2 id="facts">About {d.name}</h2></div>
         <dl className="dog-facts">
           <Fact label="Sex">{d.sex}</Fact>
-          <Fact label="Born">{d.bornOn && `${shortDate(d.bornOn)} (${age(d.bornOn)})`}</Fact>
+          <Fact label="Born">{d.bornOn && `${shortDate(d.bornOn)} (${dogAge(d.bornOn, todayEt())})`}</Fact>
           <Fact label="Breed">{d.breed}</Fact>
           <Fact label="Status">{d.status}</Fact>
           <Fact label="Microchip">{d.chip}</Fact>
@@ -63,10 +63,6 @@ export function DogProfilePage({ id }: { id: string }) {
 }
 
 const Fact = ({ label, children }: { label: string; children: ReactNode }) => <div><dt>{label}</dt><dd>{children || "Not recorded"}</dd></div>;
-function age(born: string): string {
-  const m = Math.max(0, Math.floor((Date.parse(todayEt()) - Date.parse(born)) / 86_400_000 / 30.44));
-  return m < 24 ? `${m} month${m === 1 ? "" : "s"} old` : `${Math.floor(m / 12)} years old`;
-}
 
 function Holder({ d }: { d: DogProfile }) {
   const now = d.handlers.filter((h) => h.now), before = d.handlers.filter((h) => !h.now);

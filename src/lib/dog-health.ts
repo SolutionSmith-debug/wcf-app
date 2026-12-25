@@ -12,6 +12,18 @@ const at = (day: string) => Date.parse(`${day}T12:00:00Z`);
 export const plusDays = (day: string, n: number): string => new Date(at(day) + n * DAY_MS).toISOString().slice(0, 10);
 export const daysApart = (from: string, to: string): number => Math.round((at(to) - at(from)) / DAY_MS);
 
+/**
+ * A dog's age as its page says it: whole months up to two years, then whole years, counted on the calendar. Days divided by an
+ * average month came out short on the day itself, so a dog was still "23 months old", or a year younger, on its birthday.
+ * Born on the 31st or on Feb 29, the day is the month's last where the month has no such day, as addYears has it.
+ */
+export function dogAge(born: string, today: string): string {
+  const [by, bm, bd] = born.split("-").map(Number), [ty, tm, td] = today.split("-").map(Number);
+  const last = new Date(Date.UTC(ty, tm, 0)).getUTCDate();
+  const m = Math.max(0, (ty - by) * 12 + (tm - bm) - (td >= Math.min(bd, last) ? 0 : 1));
+  return m < 24 ? `${m} month${m === 1 ? "" : "s"} old` : `${Math.floor(m / 12)} years old`;
+}
+
 /** Keep in step with WCF_Dog_Heat__c.Signs__c. */
 export const HEAT_SIGNS = ["Bleeding", "Swelling", "Male dogs interested", "Acting differently"] as const;
 export const HEAT_NOTE_MAX = 500;
