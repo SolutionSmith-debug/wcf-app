@@ -11,6 +11,7 @@ import { resetBoardMock } from "../worker/board-mock";
 import { etTime, packetPdf } from "../worker/board-pdf";
 import { wrapText } from "../worker/pdf-pages";
 import { STANDARD_REGISTER } from "../worker/board-register";
+import { waitingForMe } from "../src/lib/approvals";
 import { recipientBody, signing } from "../src/lib/board";
 import type { ApprovalQueue, ApprovalRequest } from "../worker/approvals-types";
 import type { BoardCycle, BoardOverview, Register, Roster } from "../worker/board-types";
@@ -63,6 +64,17 @@ describe("approval requests: what the app accepts", () => {
     expect(q.requests).toHaveLength(1);
     expect(q.requests[0].approvals).toEqual([{ part: "approver", by: "Pat", on: "2026-12-21T15:00:00.000Z" }]);
     expect(JSON.stringify(q)).not.toMatch(/leak|extra|005WK/);
+  });
+});
+
+describe("the Approvals page", () => {
+  it("lists what waits for a decision oldest first, as it says it does", () => {
+    const at = (day: number) => `2026-12-${day}T15:00:00.000Z`;
+    // Salesforce sends the newest request first (WCF_AppApprovals: ORDER BY Requested_On__c DESC), and so does the sample data.
+    const q = shapeQueue({ asOf: at(21), me: STAFF, types: [], requests: [20, 18, 12].map((day, k) => (
+      { id: `a2AWK0000000AAAAA${k}`, type: "message", status: "Waiting", title: `Asked on the ${day}th`, requestedOn: at(day), part: day === 18 ? null : "approver", canDecide: day !== 18 })) });
+    expect(q.requests.map((r) => r.title)).toEqual(["Asked on the 20th", "Asked on the 18th", "Asked on the 12th"]);
+    expect(waitingForMe(q.requests).map((r) => r.title)).toEqual(["Asked on the 12th", "Asked on the 20th"]);
   });
 });
 
