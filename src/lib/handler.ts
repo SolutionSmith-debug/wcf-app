@@ -85,6 +85,22 @@ export interface HandlerUpload {
   canRemove: boolean;
 }
 
+/**
+ * What names each row of "What you've sent" on My dog: the same every time the list is read. The ref can't be it. It is sealed
+ * again on each read, and a row whose name changes starts over, so an open "Fix details" form closed and lost what was typed
+ * whenever the list was read again (a video that finished sending, another row saved). The name is everything the row shows,
+ * so two rows can only share one, and be told apart by their place, when nothing sets them apart on the page either.
+ */
+export function uploadKeys(items: Omit<HandlerUpload, "ref" | "canRemove">[]): string[] {
+  const had = new Map<string, number>();
+  return items.map((u) => {
+    const k = JSON.stringify([u.sentAt, u.kind, u.size, u.fileName, u.fileType, u.dog, u.date, u.category, u.amount, u.vendor, u.note, u.dueOn, u.dueFor]);
+    const n = had.get(k) ?? 0;
+    had.set(k, n + 1);
+    return n ? `${k}${n}` : k;
+  });
+}
+
 export interface ReceiptTotals {
   /** The calendar year the totals are for (Eastern time). */
   year: number;

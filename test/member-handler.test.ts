@@ -8,7 +8,7 @@ import { CONTACT_C, DOG_A, SF, JPEG, MP4, PDF, cookie, fake, member, putPart, re
 import { askLater, settleUnsure } from "../worker/storage-unsure";
 import { receiptTotals } from "../worker/handler-data";
 import { expensePdf } from "../worker/expense-pdf";
-import { expensePeriod } from "../src/lib/handler";
+import { expensePeriod, uploadKeys, type HandlerUpload } from "../src/lib/handler";
 import { parseRange, sniff } from "../worker/media";
 import { guessReceipt } from "../src/lib/receipt-read";
 
@@ -341,6 +341,26 @@ describe("correcting and taking back", () => {
     expect(fixed.status).toBe(200);
     expect(fake.uploads[0]).toMatchObject({ category: "Medicine", amount: 70.25, vendor: "Clinic" });
     expect((await a.post(`/api/member/handler/uploads/${uploads[0].ref}/amend`, { kind: "receipt", category: "Medicine", date: today(), amount: -1 })).status).toBe(400);
+  });
+
+  it("each row of What you've sent keeps its name when the list is read again, so an open Fix details form stays open", async () => {
+    salesforce();
+    const a = await member(e, CONTACT_A, "ann@example.org"), dog = await dogRef(a);
+    // The same receipt sent twice in the same second: nothing on the page sets the two rows apart.
+    await sendForm(e, a, receiptFields(dog), JPEG);
+    await sendForm(e, a, receiptFields(dog), JPEG);
+    const read = async () => (await (await a.go("/api/member/handler/uploads")).json<{ uploads: HandlerUpload[] }>()).uploads;
+    const one = await read(), two = await read();
+    expect(one).toHaveLength(2);
+    // A ref is sealed again on every read, so it can't be what names a row: React starts a row over when its name changes.
+    expect(two.map((u) => u.ref)).not.toEqual(one.map((u) => u.ref));
+    expect(new Set(uploadKeys(one)).size).toBe(2);
+    expect(uploadKeys(two)).toEqual(uploadKeys(one));
+    // Something else sent leaves the other rows' names alone.
+    await sendForm(e, a, receiptFields(dog, { amount: "3.00" }), JPEG, "other.jpg");
+    const three = await read();
+    expect(new Set(uploadKeys(three)).size).toBe(3);
+    for (const k of uploadKeys(one)) expect(uploadKeys(three)).toContain(k);
   });
 
   it("taking back a video deletes it from storage too, but not once staff have seen it", async () => {

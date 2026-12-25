@@ -7,7 +7,7 @@ import { ApiError } from "../lib/api";
 import { typedAmount } from "../lib/format";
 import {
   DOCUMENT_CATEGORIES, DUE_FOR_MAX, DUE_MAX_YEARS, MAX_DOC_BYTES, MAX_PHOTO_BYTES, MAX_VIDEO_BYTES, NOTE_MAX, RECEIPT_CATEGORIES, VENDOR_MAX,
-  QUARTERS, addYears, expenseFile, expensePeriod, money, type DueReminder, type HandlerDog, type HandlerInfo, type HandlerUpload, type HandlerUploads, type ReceiptGuess,
+  QUARTERS, addYears, expenseFile, expensePeriod, money, uploadKeys, type DueReminder, type HandlerDog, type HandlerInfo, type HandlerUpload, type HandlerUploads, type ReceiptGuess,
 } from "../lib/handler";
 import { onLink } from "../lib/router";
 import { memberApi, memberError } from "./api";
@@ -576,12 +576,13 @@ function TaxReport({ t, items }: { t: HandlerUploads["totals"]; items: HandlerUp
 }
 
 function Sent({ items, onChanged }: { items: HandlerUpload[]; onChanged: () => void }) {
+  const keys = uploadKeys(items);
   return (
     <section className="panel" aria-labelledby="sent-h">
       <div className="panel-head"><h2 id="sent-h">What you&rsquo;ve sent</h2></div>
       {items.length === 0 ? <p>Nothing yet.</p> : (
         <ul className="sent">
-          {items.map((u) => <SentItem key={u.ref} u={u} onChanged={onChanged} />)}
+          {items.map((u, i) => <SentItem key={keys[i]} u={u} onChanged={onChanged} />)}
         </ul>
       )}
       <p className="hint">You can take something back until WCF has looked at it.</p>
