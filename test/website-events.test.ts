@@ -613,6 +613,22 @@ describe("Website events page", () => {
     expect((await call(e, `${BASE}/api/website-events`, { cookie: ck })).status).toBe(200);
   });
 
+  it("makes no sign-up campaign for a new event when its list is already full", async () => {
+    setUp();
+    const many = Array.from({ length: 100 }, (_, n) => ({ wcfId: `eheld${String(n).padStart(4, "0")}`, date: day(60), title: `Sample held ${n}` }));
+    fake.blocks[103].raw = heldBlock.replace("[]", JSON.stringify(many));
+    const ck = await signIn();
+    const d = await page(ck);
+    expect(d.lists.held).toHaveLength(100);
+    const campaigns = Object.keys(fake.campaigns).sort();
+    const res = await post(ck, "save", { version: d.version, list: "held", event: newEvent() });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "too_many" });
+    // Refused before anything is made: a campaign left behind would be made again on every try.
+    expect(Object.keys(fake.campaigns).sort()).toEqual(campaigns);
+    expect(fake.writes).toEqual([]);
+  });
+
   it("needs the app's header and a session for every change", async () => {
     setUp();
     const ck = await signIn();

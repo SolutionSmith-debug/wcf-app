@@ -272,6 +272,8 @@ websiteEvents.post("/save", requireAppWrite, async (c) => {
 
     const old = b.id === undefined ? null : where(l, b.id);
     if (b.id !== undefined && (!old || old.list !== list)) return c.json({ error: "changed" }, 409);
+    // A full list is refused here, before a sign-up campaign is made or opened for an event that can't be added.
+    if (!old && l.events[list].length >= (list === "past" ? EVENT_LIMITS.pastEvents : EVENT_LIMITS.events)) return c.json({ error: "too_many" }, 400);
 
     // The button: a sign-up campaign in Salesforce (made or checked first), or a web address.
     let link = v.link;
@@ -301,7 +303,6 @@ websiteEvents.post("/save", requireAppWrite, async (c) => {
     const id = old?.event.id ?? newId();
     const event: Stored = { id, fields: storedFields(v, link, old?.event.fields) };
     const events = old ? l.events[list].map((e) => (e.id === id ? event : e)) : [...l.events[list], event];
-    if (!old && events.length > (list === "past" ? 300 : 100)) return c.json({ error: "too_many" }, 400);
     try {
       await save(s, l, list, events);
     } catch (e) {
