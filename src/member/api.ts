@@ -321,11 +321,9 @@ export function memberError(e: unknown): string {
     case "no_makeup": return "That make-up isn't open any more. Reload the page to see where it stands.";
     case "no_email": return "WCF doesn't have an email address for you. Email info@warriorschoice.org and we'll fix that.";
     case "no_class": return "You're not in a class right now, so there's nothing to rate.";
-    case "incomplete": return "Some questions don't have an answer yet. Answer every question, then send again.";
     case "bad_answer": return "Some answers couldn't be read. Check each question has one choice picked, and written answers are under 4,000 characters.";
     case "not_open": return "This quiz can't be taken right now. Reload the page to see when you can take it.";
     case "bad_name": return "Type your full name to sign.";
-    case "changed": return "This acknowledgment was just updated. Reload the page, read the new version, and sign again.";
     case "too_long": return "Your answers are too long to send. Shorten your written answers and try again.";
     case "too_big": return "That file is too big. Receipts and records can be up to 4.5 MB, photos 20 MB and videos 500 MB.";
     case "bad_file": return "That file type can't be sent. Use a photo (JPG, PNG or HEIC), a PDF, or a video (MP4 or MOV).";
@@ -356,6 +354,19 @@ export function memberError(e: unknown): string {
     case "no_binder": return "Your binder doesn't need an address right now. If something looks wrong, email info@warriorschoice.org.";
     default: return "Something went wrong on our side. Try again in a minute.";
   }
+}
+
+/**
+ * What to tell a handler on the dog training page. Its acknowledgment and its quiz answer with two words the service dog
+ * application also uses for something else, so this page reads its own first. Before, a handler who signed an acknowledgment
+ * WCF had just updated was told their application was open in another window.
+ */
+export function trainingError(e: unknown): string {
+  if (e instanceof ApiError) {
+    if (e.code === "changed") return "This acknowledgment was just updated. Reload the page, read the new version, and sign again.";
+    if (e.code === "incomplete") return "Some questions don't have an answer yet. Answer every question, then send again.";
+  }
+  return memberError(e);
 }
 
 /** The problems the server found when an application was sent. */

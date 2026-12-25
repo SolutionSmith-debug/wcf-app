@@ -7,7 +7,7 @@ import { navigate, onLink, onLinkUp, type ModuleView } from "../lib/router";
 import { slidesOpen } from "../lib/slides-seen";
 import { canDoNow, nextModule, savedTry, signLeft } from "../lib/training-next";
 import type { QuizAnswers, QuizQuestion, ReviewItem, TrainingCard, TrainingModule, TrainingTry } from "../lib/training-types";
-import { memberApi, memberError } from "./api";
+import { memberApi, trainingError } from "./api";
 import { LessonView } from "./Lesson";
 import { keepSlidesSeen, slidesSeen } from "./slides-kept";
 import { ModuleBook, SlideNotes, WithBook, type Book } from "./Workbook";
@@ -294,7 +294,7 @@ function Reading({ d, n }: { d: TrainingModule; n: number }) {
 function Acknowledgment({ n, ack, onSigned }: { n: number; ack: { text: string; version: string }; onSigned: () => void }) {
   const id = useId();
   const [name, setName] = useState("");
-  const a = useAction(memberError);
+  const a = useAction(trainingError);
   const sign = (e: FormEvent) => {
     e.preventDefault();
     if (name.trim().length < 2) {
@@ -344,7 +344,7 @@ function Quiz({ n, m, last, tries, questions, onDone }: { n: number; m: Training
   const [missing, setMissing] = useState<number[]>([]);
   const [started, setStarted] = useState(false);
   const form = useRef<HTMLFormElement>(null);
-  const a = useAction(memberError);
+  const a = useAction(trainingError);
   const total = questions.reduce((s, q) => s + q.points, 0);
   // The button they pressed is gone once the questions show, so move to them.
   useEffect(() => { if (started) form.current?.focus(); }, [started]);
