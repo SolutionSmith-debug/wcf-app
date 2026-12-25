@@ -164,12 +164,11 @@ function Reply({ b, above, level, board, can, answer, said }: { b: Branch<ForumR
   // Words they left half-written open the box again when they come back.
   const [writing, setWriting] = useState(() => Boolean(answer?.words.get(`reply:${p.ref}`)));
   const [folded, setFolded] = useState(false);
-  const many = b.under === 1 ? "1 reply" : `${b.under} replies`;
   return (
     <li>
       <Entry post={p} above={above} board={board} can={can} reply said={said(p.ref)}>
         {answer && p.state === "shown" && !writing && <button type="button" className="link-btn" onClick={() => setWriting(true)}>Reply<span className="sr-only"> to {to}</span></button>}
-        {b.answers.length > 0 && <button type="button" className="link-btn" aria-expanded={!folded} onClick={() => setFolded(!folded)}>{folded ? "Show" : "Hide"} {many}<span className="sr-only"> under {p.state === "gone" ? "this" : to}</span></button>}
+        {b.answers.length > 0 && <button type="button" className="link-btn" aria-expanded={!folded} onClick={() => setFolded(!folded)}>{folded ? "Show" : "Hide"} {b.under}<span className="forum-word"> {b.under === 1 ? "reply" : "replies"}</span><span className="sr-only"> under {p.state === "gone" ? "this" : to}</span></button>}
       </Entry>
       {answer && writing && (
         <Write open label={p.mine ? "Add a reply" : `Reply to ${to}`} max={REPLY_MAX} busy={can.busy} button={answer.button} onSend={(text) => answer.send(p.ref, text)} kept={{ words: answer.words, at: `reply:${p.ref}` }}
