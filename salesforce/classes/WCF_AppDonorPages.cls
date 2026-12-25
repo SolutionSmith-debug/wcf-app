@@ -287,6 +287,9 @@ global with sharing class WCF_AppDonorPages {
                 Fallback__c = line(b.get('fallback'), 255), Ends_On__c = toDate(b.get('ends')), News__c = prose(b.get('news'), 600));
             next.Kind__c = b.get('kind') instanceof String && KINDS.contains((String) b.get('kind')) ? (String) b.get('kind') : null;
             if (next.Kind__c == null || next.Title__c == null || (b.get('ends') != null && next.Ends_On__c == null)) throw stop(400, 'bad_listing');
+            // Both amounts are named in every save, as nothing when the box was emptied: a field a save doesn't name keeps the amount it had.
+            next.Goal__c = null;
+            next.Other_Gifts__c = null;
             if (b.get('goal') != null) { next.Goal__c = money(b.get('goal')); if (next.Goal__c == null || next.Goal__c <= 0) throw stop(400, 'bad_listing'); }
             if (b.get('other') != null) { next.Other_Gifts__c = money(b.get('other')); if (next.Other_Gifts__c == null) throw stop(400, 'bad_listing'); }
             next.Dog__c = next.Kind__c == WCF_DonorPages.DOG ? toId(b.get('dog'), Dog__c.SObjectType) : null;

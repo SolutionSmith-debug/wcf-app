@@ -278,6 +278,25 @@ private class WCF_DonorPagesTest {
         System.assertEquals(0, rows(donor('sponsors', c.Id), 'listings').size(), 'gone as soon as the event is no longer shown');
     }
 
+    /** Emptying the goal or the checks-and-cash box takes the amount off the listing, instead of leaving the old one in place. */
+    @IsTest static void anEmptiedAmountIsTakenOff() {
+        System.runAs(editor()) {
+            Map<String, Object> b = listing('Item', 'Kennel fans');
+            b.put('other', 250);
+            Map<String, Object> l = obj(post('sponsors/save', b).get('listing'));
+            System.assertEquals(1000, l.get('goal'));
+            System.assertEquals(250, l.get('raised'), 'checks and cash count toward the goal');
+            b.putAll(id(l));
+            b.put('goal', null);
+            b.put('other', null);
+            Map<String, Object> saved = obj(post('sponsors/save', b).get('listing'));
+            System.assertEquals(null, saved.get('goal'), 'no goal any more');
+            System.assertEquals(null, saved.get('other'));
+            System.assertEquals(0, saved.get('raised'), 'and nothing typed in is still counted');
+            System.assertEquals(false, saved.get('locked'));
+        }
+    }
+
     @IsTest static void photos() {
         Contact c = person('Photos');
         Dog__c d = dog('Sample Pixel', 'Intake');
