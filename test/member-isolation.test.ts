@@ -4310,9 +4310,9 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
 
   it("keeps taking sets and workouts from someone who logs every day, and still slows a run of tries", async () => {
     world();
-    // Weeks of logging are sent here within seconds, about 700 requests. So this one runs without the count that turns away
-    // one account asking 600 times in a minute (flood.ts): with it, how many lines were saved depended on how fast the test ran.
-    const a = await join(CONTACT_A, "ann@example.org", { ...ef, PERSON_LIMIT: undefined }), ref = (await (await a.go(`${F}/programs`)).json<{ programs: { ref: string }[] }>()).programs[0].ref;
+    // Weeks of logging are sent here within seconds, about 700 requests. Tests run without the flood counts (helpers.ts): with
+    // the one that turns away an account asking 600 times in a minute, how many lines were saved depended on how fast this ran.
+    const a = await join(CONTACT_A, "ann@example.org", ef), ref = (await (await a.go(`${F}/programs`)).json<{ programs: { ref: string }[] }>()).programs[0].ref;
     const set = { program: ref, week: 1, day: 1, slot: 1, exercise: "Back squat", date: today, sets: [{ reps: 5, pounds: 135 }] };
     // The counts' own clock: every one is moved back, as if that many hours had passed.
     const later = (hours: number) => env.DB.prepare("UPDATE throttle SET next_at = next_at - ?1, updated_at = updated_at - ?1").bind(hours * 3600).run();
