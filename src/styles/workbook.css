@@ -37,4 +37,5 @@
 .book-add { margin: 16px 0; }
 .book-box .field + .field, .book-box .field + .check { margin-top: 16px; }
 .book-box .row-actions { margin-top: 16px; }
+.book-box .field + .search-row { margin-top: 16px; }
 .fold-body > .book-list > :first-child, .panel-head + .book-list > :first-child { border-top: 0; padding-top: 0; }
