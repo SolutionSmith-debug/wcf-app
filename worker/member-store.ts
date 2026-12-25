@@ -69,7 +69,7 @@ export function deviceLabel(ua: string | undefined): string {
   if (!system && !browser) return "Unknown device";
   return `${browser ?? "A browser"} on ${system ?? "another device"}`;
 }
-const labelOf = (c: MC) => deviceLabel(c.req.header("User-Agent"));
+export const labelOf = (c: MC) => deviceLabel(c.req.header("User-Agent"));
 
 /** deviceHash: the remembered device this sign-in came from (or was just remembered as), so "sign out this device" ends it too. */
 export async function createMemberSession(c: MC, memberId: string, deviceHash: string | null): Promise<void> {

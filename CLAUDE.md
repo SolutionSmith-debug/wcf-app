@@ -150,6 +150,12 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   row is remembered in that browser, like the text size, and the cookies, privacy and accessibility notices say so. The
   notices a member's pages link to (theirs, cookies, accessibility) have the button too (`src/pages/LegalPage.tsx`).
 
+## Fake emails and pages (Seth, Dec 24 2026: "our users are as insulated from phishing attacks as possible. Same with the back office")
+- An address in someone's words is never clickable. Wherever another person's words show, `LinkCaution` (`src/lib/web-address.ts`) goes under them: it warns, holds nothing back and
+  says nothing about the writer. A new page that shows members' or outsiders' words needs it too.
+- An email with a code says the one address to type it at, and a new-device one the rough device that asked. `/is-it-wcf` (`src/pages/RealWcfPage.tsx`, in every footer) must stay true of our
+  emails and of how staff sign in: change it with them. No email asks for a password, a code or a card number, or carries a link that signs in.
+
 ## My steps (Seth, Dec 23 2026)
 - One order: what's coming up (a graduate's page opens with the finish, `Finish.tsx`; a dog handler's doesn't), practice for a dog handler (`QuickPractice.tsx`), one To do list, then where they are. Anything a member has to do is
   a line in `src/lib/steps.ts`, soonest first, never a block of its own. If a read fails the list says so, never "nothing to do".
@@ -492,6 +498,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 ## Staff members' AI agents (Seth, Dec 21 2026: any agent a permitted staff member approves)
 - `/mcp` (`worker/mcp.ts`, `agent-oauth.ts`, `agent-store.ts`, `agent-tools.ts`): who may connect is the `WCF_App_Agent`
   permission set only. An agent acts as its staff member with its own Salesforce keys, for 12 hours at most.
+- The page that allows one starts with writing off, and Allow needs "I started connecting this agent myself" ticked; the Worker refuses without it.
 - Agents never get scores, high-risk or check-in follow-ups, safety roles, Systems, member accounts, community posts or the outbox, even
   when the staff member holds those roles. A new tool filters its answer field by field and gets a test in
   `test/agents.test.ts`. Writes only with the `dashboard.write` scope, and only on open work the staff member can see.

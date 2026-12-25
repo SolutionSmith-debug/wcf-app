@@ -18,7 +18,7 @@ import {
   CODE_LIMIT, MAIL_ALL_LIMIT, MAIL_LIMIT, MEMBER_ABSOLUTE_S, MEMBER_IDLE_S, NETWORK_LIMIT, PASSWORD_ALL_LIMIT, PASSWORD_LIMIT,
   alreadyJoined, checkCode, checkInvite, cleanEmail, clearSlowDown, createMemberSession, dropCookie, emailMac, endEverywhere, endMemberSession,
   keepCode, keepInvite, knownDevice, loadMember, memberKey, openAccount, pendingCode, rememberDevice, renewInvite, slowDown,
-  startCode, uncount, useCode, type MC,
+  labelOf, startCode, uncount, useCode, type MC,
 } from "./member-store";
 import {
   MemberRefused, MemberServiceOff, askForCall, classCalendar, memberCall, memberClass, memberClassmates, memberCourse, memberGraduates, memberHome, rateSession,
@@ -100,7 +100,8 @@ export const sixDigitCode = (x: unknown): string | null => {
   return /^\d{6}$/.test(s) ? s : null;
 };
 /** Emails go out after the answer, so the answer takes as long whether or not there is one to send. */
-export const mailLater = (c: MC, kind: MailKind, to: string, code = "") => c.executionCtx.waitUntil(sendMail(c.env, origin(c), kind, to, code));
+export const mailLater = (c: MC, kind: MailKind, to: string, code = "") =>
+  c.executionCtx.waitUntil(sendMail(c.env, origin(c), kind, to, code, kind === "device" ? { device: labelOf(c) } : undefined));
 export const log = (c: MC, action: string, contactId: string, outcome: "ok" | "denied" | "error", detail?: string) =>
   audit(c.env, { actorName: "Member", action, recordId: contactId, outcome, detail });
 

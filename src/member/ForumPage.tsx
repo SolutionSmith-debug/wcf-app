@@ -3,6 +3,7 @@ import { ApiError } from "../lib/api";
 import {
   ALT_MAX, POST_MAX, REPLY_MAX, SPACE_NAMES, isFresh, isWcfOnly, monthNow, takenBack, type ForumGroup, type ForumPost, type ForumPosted, type ForumReply, type ForumSpace, type ForumTopic, type MemberForum, type PostCard, type ReportReason,
 } from "../lib/forum";
+import { LinkCaution } from "../components/LinkCaution";
 import { CONTACT_EMAIL } from "../legal/links";
 import { MINE_HREF, type BuiltWorkout } from "../lib/member-workouts";
 import { onLink } from "../lib/router";
@@ -571,6 +572,7 @@ function Entry({ post, topic = null, picture = null, alt = null, workout = null,
       {post.state === "waiting" && <p className="forum-state">Only you can see this for now. WCF reads some posts before they show to others.</p>}
       {post.state === "hidden" && <p className="forum-state">WCF took this {what} down, so it doesn&rsquo;t show to anyone else. To ask about it, email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>}
       <Words text={post.text} picture={picture} alt={alt} card={card} />
+      {!post.mine && !post.wcf && <LinkCaution text={post.text} />}
       {workout && <SharedWorkout w={workout} mine={post.mine} canSave={can.fitness} />}
       {ask === null && (
         <p className="forum-actions">

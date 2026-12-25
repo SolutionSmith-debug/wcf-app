@@ -5,6 +5,8 @@ export const ORG = "Warriors Choice Foundation®";
 export const CONTACT_EMAIL = "info@warriorschoice.org";
 export const SITE = "https://warriorschoice.org";
 
-const SHARED = [{ href: "/cookies", label: "Cookies" }, { href: "/accessibility", label: "Accessibility" }];
+import { REAL_WCF } from "../lib/real-wcf";
+
+const SHARED = [REAL_WCF, { href: "/cookies", label: "Cookies" }, { href: "/accessibility", label: "Accessibility" }];
 export const STAFF_DOCS = [{ href: "/privacy", label: "Privacy" }, { href: "/terms", label: "Terms of use" }, ...SHARED];
 export const MEMBER_DOCS = [{ href: "/member/privacy", label: "Privacy" }, { href: "/member/terms", label: "Terms" }, ...SHARED];

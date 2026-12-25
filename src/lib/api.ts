@@ -203,8 +203,9 @@ export const api = {
   disconnectAgent: (id: string) => req<{ ok: true }>(`/api/agents/${encodeURIComponent(id)}/disconnect`, { method: "POST" }),
   agentRequest: (id: string) => req<AgentRequestView>(`/api/agents/requests/${encodeURIComponent(id)}`),
   /** next: Salesforce sign-in for the agent's own keys (or, with sample data, straight back to the agent). */
-  approveAgent: (id: string, write: boolean) =>
-    req<{ next: string }>(`/api/agents/requests/${encodeURIComponent(id)}/approve`, { method: "POST", body: JSON.stringify({ write }) }),
+  /** started: the person ticked that they began this themselves. The server refuses without it. */
+  approveAgent: (id: string, write: boolean, started: boolean) =>
+    req<{ next: string }>(`/api/agents/requests/${encodeURIComponent(id)}/approve`, { method: "POST", body: JSON.stringify({ write, started }) }),
   denyAgent: (id: string) => req<{ next: string }>(`/api/agents/requests/${encodeURIComponent(id)}/deny`, { method: "POST" }),
   myTime: (from: string, to: string) => req<MyTime>(`/api/time?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
   saveTime: (e: { id?: string; workedOn: string; minutes: number; activity: string; program: string; note: string }) =>

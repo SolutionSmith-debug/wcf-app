@@ -14,6 +14,7 @@ const StaffPages = lazy(loadStaffPages);
 const MemberApp = lazy(() => import("./member/MemberApp"));
 const TagPage = lazy(() => import("./tag/TagPage"));
 const LegalPage = lazy(() => import("./pages/LegalPage"));
+const RealWcfPage = lazy(() => import("./pages/RealWcfPage"));
 
 const boot = <div className="boot" aria-busy="true" />;
 
@@ -34,7 +35,7 @@ export function App() {
 function StaffApp({ route }: { route: Exclude<Route, { name: "member" | "tag" }> }) {
   const [state, setState] = useState<State>({ kind: "loading" });
 
-  const notice = route.name === "legal";
+  const notice = route.name === "legal" || route.name === "realWcf";
   useEffect(() => {
     // The staff pages download while Salesforce answers, not after. A failed download is caught when they are shown.
     if (!notice) loadStaffPages().catch(() => undefined);
@@ -75,6 +76,7 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" | "tag" }>
 
   // The notices are public: readable before signing in, and without waiting for the session check.
   if (route.name === "legal") return <LegalPage doc={route.doc} signedIn={state.kind === "in"} />;
+  if (route.name === "realWcf") return <RealWcfPage signedIn={state.kind === "in"} />;
 
   if (state.kind === "loading") return boot;
 

@@ -3,6 +3,7 @@ import { ApiError } from "../lib/api";
 import type { ReportReason } from "../lib/forum";
 import { MESSAGE_MAX, MESSAGE_TERMS, REPORT_CONTEXT, type MemberMessages, type MessageItem, type MessagePerson, type MessageTalk, type MessageThread } from "../lib/messages";
 import { useFirst } from "../components/FirstRows";
+import { LinkCaution } from "../components/LinkCaution";
 import { memberApi, peerPhotoUrl } from "./api";
 import { BLOCK_WORDS, ReportForm, SupportNote, Sure, Write, messageError, takeWriteTo, useActs, when } from "./forum-parts";
 import { Avatar, Message, useMemberRead } from "./parts";
@@ -289,6 +290,7 @@ function Bubble({ m, fitness, from, busy, onReport, onRemove }: { m: MessageItem
     <div className="msg">
       <p className="row-meta">{m.mine ? "You" : from}, {when(m.at)}</p>
       <p className="msg-text">{m.text}</p>
+      {!m.mine && <LinkCaution text={m.text} />}
       {m.workout && <SharedWorkout w={m.workout} mine={m.mine} canSave={fitness} />}
       {m.hidden && <p className="forum-state">WCF took this message down, so only you can see it.</p>}
       {ask === null && (

@@ -64,7 +64,7 @@ export function DogReviewPage({ id }: { id: string }) {
         )}
       </Section>
 
-      <Section id="files" title="Files" count={d.files.length} hint="Files open in Salesforce, in a new tab.">
+      <Section id="files" title="Files" count={d.files.length} hint="Files open in Salesforce, in a new tab. They came from outside WCF: if one asks you to sign in, download something or turn something on, close it.">
         {d.files.length === 0 ? <p className="empty">No files on this application.</p> : (
           <ul className="dr-files">{d.files.map((f) => <li key={f.id}><FileLink f={f} /></li>)}</ul>
         )}

@@ -13,6 +13,7 @@ import type {
 import { ReachOut } from "../components/ReachOut";
 import { OutreachForm, useRecordOutreach } from "../components/RecordOutreach";
 import { FirstRows } from "../components/FirstRows";
+import { LinkCaution } from "../components/LinkCaution";
 import { PersonLink, Section } from "../components/Section";
 import { Filter } from "../components/Filter";
 import { PageTabs } from "../components/PageTabs";
@@ -420,6 +421,7 @@ function OutreachRow({ o, label }: { o: SumOutreach; label: string | null }) {
         {join(o.days !== null && (o.days <= 0 ? "Opened today" : `Waiting ${dayCount(o.days)}`), o.outreachOn && lastOutreach(o), o.owner ? `Owner: ${o.owner}` : "Unassigned")}
       </span>
       {o.details && <p className="row-note details-text">{o.details}</p>}
+      <LinkCaution text={o.details} staff />
       {o.open && !saved && <ReachOut to={{ id: o.outreachId, reason: o.reason, name: o.name, phone: o.phone, email: o.email, trying: o.trying }} onReached={() => { setStart("Contacted"); setOpen(true); }} />}
       {o.open && !saved && (
         <button type="button" className="btn-line rec" aria-expanded={open} onClick={() => { setStart(""); setOpen((x) => !x); }}>
