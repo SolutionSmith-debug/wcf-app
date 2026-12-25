@@ -383,6 +383,10 @@ function salesforce() {
       const x = fake.uploads.find((f) => f.id === u.searchParams.get("id") && f.storageKey);
       return x ? json({ id: x.id, storageKey: x.storageKey, fileType: x.fileType }) : json({ error: "not_found" }, 404);
     }
+    if (u.pathname.endsWith("/wcfapphandler/v1/remove")) {
+      const at = fake.uploads.findIndex((f) => f.id === (JSON.parse(String(init?.body)) as { id: string }).id && f.storageKey);
+      return at < 0 ? json({ error: "not_found" }, 404) : json({ id: fake.uploads[at].id, storageKey: fake.uploads.splice(at, 1)[0].storageKey });
+    }
     // A profile photo (WCF_MemberPhoto).
     if (u.pathname.startsWith(PHOTO_PATH)) return photoFake(u, init);
     // The member community (WCF_MemberForum).
@@ -2423,6 +2427,21 @@ describe("a dog handler's uploads are theirs alone", () => {
     expect((await call(e, `${APP}${play.url}x`, { cookie })).status).toBe(404);
     // A member's upload ref is not a staff ticket.
     expect((await call(e, `${APP}/api/handler-uploads/media/${ref}`, { cookie })).status).toBe(404);
+
+    // Deleting one: staff only, from the app only, the record and the file both, and the log says which and nothing about it.
+    const key = fake.uploads[0].storageKey!, del = `/api/handler-uploads/${id}/remove`;
+    expect((await a.post(del, {})).status).toBe(401);
+    expect((await call(e, `${APP}${del}`, { cookie, method: "POST" })).status).toBe(403);
+    expect((await call(e, `${APP}/api/handler-uploads/nope/remove`, { cookie, method: "POST", write: true })).status).toBe(400);
+    expect(await e.MEDIA!.head(key)).not.toBeNull();
+    expect((await call(e, `${APP}${del}`, { cookie, method: "POST", write: true })).status).toBe(200);
+    expect(await e.MEDIA!.head(key)).toBeNull();
+    expect((await (await call(e, `${APP}/api/handler-uploads?show=media`, { cookie })).json<{ storage: Record<string, unknown> }>()).storage).toMatchObject({ files: 0, storedBytes: 0 });
+    expect((await call(e, `${APP}${play.url}`, { cookie })).status).toBe(404);
+    expect((await call(e, `${APP}${del}`, { cookie, method: "POST", write: true })).status).toBe(404);
+    const log = (await env.DB.prepare("SELECT * FROM audit_log WHERE action = 'handler_upload.remove' AND outcome = 'ok'").all()).results;
+    expect(log).toHaveLength(1);
+    expect(JSON.stringify(log)).not.toMatch(/Ann|Settle|v\.mp4|handler\//);
   });
 });
 

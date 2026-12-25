@@ -5,7 +5,7 @@ import type {
 import type { TrainingOverview, TrainingTryDetail } from "./training-types";
 import type { DogLessons } from "./dog-lessons";
 import type { DogList, DogProfile } from "./dog-health";
-import type { StaffDue, StaffUploads } from "./handler";
+import type { StaffDue, StaffUploads, UploadsShow } from "./handler";
 import { saveOnce } from "./save-once";
 import type { ApprovalAsk, ApprovalQueue, ApprovalRequest } from "./approvals-types";
 import type { MergeAsk, MergeOne, MergePair, MergePerson } from "./merge-types";
@@ -140,10 +140,11 @@ export const api = {
   addHeat: (id: string, v: { on: string; signs: string[]; note: string }) => req<DogProfile>(`/api/dogs/${encodeURIComponent(id)}/heat`, { method: "POST", body: JSON.stringify(v) }),
   heatStep: (heat: string, step: "seen" | "remove") => req<DogProfile>(`/api/dogs/heat/${encodeURIComponent(heat)}/${step}`, { method: "POST" }),
   dogParents: (id: string, v: { sire: string | null; dam: string | null }) => req<DogProfile>(`/api/dogs/${encodeURIComponent(id)}/parents`, { method: "POST", body: JSON.stringify(v) }),
-  handlerUploads: (show: "new" | "all") => req<StaffUploads>(`/api/handler-uploads?show=${show}`),
+  handlerUploads: (show: UploadsShow) => req<StaffUploads>(`/api/handler-uploads?show=${show}`),
   handlerDue: () => req<StaffDue>("/api/handler-uploads/due"),
   handlerPractice: (weeks: number) => req<StaffPractice>(`/api/handler-uploads/practice?weeks=${weeks}`),
   handlerSeen: (id: string) => req<{ ok: true }>(`/api/handler-uploads/${encodeURIComponent(id)}/seen`, { method: "POST" }),
+  handlerRemove: (id: string) => req<{ ok: true }>(`/api/handler-uploads/${encodeURIComponent(id)}/remove`, { method: "POST" }),
   handlerPlay: (id: string) => req<{ url: string; type: string }>(`/api/handler-uploads/${encodeURIComponent(id)}/play`),
   binders: () => req<BindersData>("/api/after-course/binders"),
   teams: (cohortId: string) => req<TeamsData>(`/api/teams/${encodeURIComponent(cohortId)}`),

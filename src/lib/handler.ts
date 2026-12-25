@@ -144,6 +144,8 @@ export interface StaffUpload {
   /** Receipts and records: the File in Salesforce. Photos and videos play in the app. */
   fileUrl: string | null;
 }
+/** Which uploads staff look at: not seen yet, the newest, or photos and videos with the largest first (to make room). */
+export type UploadsShow = "new" | "all" | "media";
 export interface StaffUploads {
   items: StaffUpload[];
   /** This year's receipts per dog. */

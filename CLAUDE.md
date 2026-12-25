@@ -46,7 +46,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   `WCF_Handler_Upload__c` or `WCF_Sponsor_Media__c` record in Salesforce that decides who sees it; receipts and dog records are
   Salesforce Files. Receipts are read in the member's browser (Tesseract, `src/member/receipt-reader.ts`).
   R2 must stay inside Cloudflare's free allowance (Seth, Dec 21 2026): every R2 call counts through
-  `worker/storage-budget.ts`, which refuses uploads before the line and emails `STAFF_ALERT_TO`.
+  `worker/storage-budget.ts`, which refuses uploads before the line and emails `STAFF_ALERT_TO`. Staff who hold Handler uploads can delete a
+  photo or video for good on that page ("Photos and videos" lists the largest first): the record goes, then the file (`dropFile`), never a receipt or dog record.
 - Staff sign in with **"Log in with Salesforce"** (OAuth web-server flow + PKCE). Every data
   call runs as that user via the Apex REST class `WCF_AppApi` (`salesforce/`), so Salesforce
   profiles, permission sets and sharing decide what each person sees.
