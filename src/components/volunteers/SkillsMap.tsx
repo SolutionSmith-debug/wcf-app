@@ -118,7 +118,7 @@ function Display({ d, view }: { d: VolunteerMap; view: VolunteersView }) {
             <ul>
               {some.map((r) => (
                 <li key={r.id}>
-                  <button type="button" className="vm-row" aria-pressed={r.id === picked} onClick={() => pick(r.id)}>
+                  <button type="button" className="vm-row cut" aria-pressed={r.id === picked} onClick={() => pick(r.id)}>
                     <span className="vm-row-name">{areaName(r.id)}</span><b>{r.n}<span className="sr-only"> {r.n === 1 ? "person" : "people"}</span></b>
                     <span className="meter-bar" aria-hidden="true"><i className={r.id === picked ? "peak" : undefined} style={{ width: `${(r.n / max) * 100}%` }} /></span>
                   </button>

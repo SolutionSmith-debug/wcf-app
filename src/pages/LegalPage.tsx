@@ -32,7 +32,7 @@ export function PublicPage({ title, member = false, reading, signedIn, children 
   }, [title]);
   return (
     <div className="legal" data-text={reading ? textSize : undefined}>
-      <JumpTo className="skip" id="main">Skip to content</JumpTo>
+      <JumpTo className="skip cut" id="main">Skip to content</JumpTo>
       <header className="top">
         <a href={member ? "/member" : "/"} onClick={onLink} className="brand">
           <img src="/brand-white.png" alt="Warriors Choice Foundation home" width="292" height="38" />

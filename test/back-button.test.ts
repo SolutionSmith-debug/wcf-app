@@ -105,7 +105,7 @@ describe("Skip to content", () => {
     const frames = import.meta.glob(["../src/components/Shell.tsx", "../src/member/parts.tsx", "../src/pages/LegalPage.tsx"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
     expect(Object.keys(frames)).toHaveLength(3);
     for (const [file, text] of Object.entries(frames)) {
-      expect(text, file).toContain('<JumpTo className="skip" id="main">Skip to content</JumpTo>');
+      expect(text, file).toContain('<JumpTo className="skip cut" id="main">Skip to content</JumpTo>');
       expect(text, file).not.toContain('href="#main"');
     }
   });

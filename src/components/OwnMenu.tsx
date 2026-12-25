@@ -125,7 +125,7 @@ export function OwnMenu({ store, every, groups, current, mark, arranging, onArra
   };
 
   const grip = (list: MenuList, name: string, id: string, ids: string[]) => (
-    <button type="button" className="om-btn om-grip" data-k={`${list}:${id}:grip`} title="Drag to move" aria-label={`Move ${name}. Drag it, or press the up or down arrow key.`}
+    <button type="button" className="om-btn cut om-grip" data-k={`${list}:${id}:grip`} title="Drag to move" aria-label={`Move ${name}. Drag it, or press the up or down arrow key.`}
       onPointerDown={(e) => startDrag(e, list, name, id, ids)}
       onKeyDown={(e) => {
         if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
@@ -135,8 +135,8 @@ export function OwnMenu({ store, every, groups, current, mark, arranging, onArra
   );
   const arrows = (list: MenuList, name: string, id: string, ids: string[]) => (
     <>
-      <button type="button" className="om-btn" data-k={`${list}:${id}:up`} title="Move up" aria-label={`Move ${name} up`} disabled={ids[0] === id} onClick={() => step(list, name, id, ids, -1, "up")}><Icon name="up" size={16} /></button>
-      <button type="button" className="om-btn" data-k={`${list}:${id}:down`} title="Move down" aria-label={`Move ${name} down`} disabled={ids.at(-1) === id} onClick={() => step(list, name, id, ids, 1, "down")}><Icon name="down" size={16} /></button>
+      <button type="button" className="om-btn cut" data-k={`${list}:${id}:up`} title="Move up" aria-label={`Move ${name} up`} disabled={ids[0] === id} onClick={() => step(list, name, id, ids, -1, "up")}><Icon name="up" size={16} /></button>
+      <button type="button" className="om-btn cut" data-k={`${list}:${id}:down`} title="Move down" aria-label={`Move ${name} down`} disabled={ids.at(-1) === id} onClick={() => step(list, name, id, ids, 1, "down")}><Icon name="down" size={16} /></button>
     </>
   );
   const drawn = (m: MarkName | undefined) => m && <Icon name={m} size={18} />;
@@ -154,7 +154,7 @@ export function OwnMenu({ store, every, groups, current, mark, arranging, onArra
               {grip(list, x.label, x.id, order)}
               <span className="om-name">{x.label}</span>
               <span className="om-end">
-                <button type="button" className="om-btn om-pin" data-k={`${list}:${x.id}:pin`} title={pinned ? "Unpin" : "Pin to the top"} aria-label={pinned ? `Unpin ${x.label}` : `Pin ${x.label} to the top`} data-on={pinned ? "" : undefined} onClick={() => pin(list, x)}><Icon name="tack" size={18} /></button>
+                <button type="button" className="om-btn cut om-pin" data-k={`${list}:${x.id}:pin`} title={pinned ? "Unpin" : "Pin to the top"} aria-label={pinned ? `Unpin ${x.label}` : `Pin ${x.label} to the top`} data-on={pinned ? "" : undefined} onClick={() => pin(list, x)}><Icon name="tack" size={18} /></button>
                 {arrows(list, x.label, x.id, order)}
               </span>
             </li>
@@ -171,7 +171,7 @@ export function OwnMenu({ store, every, groups, current, mark, arranging, onArra
       {fold && !arranging && (
         <div className="om-tools">
           <MenuFold hidden={hidden} onToggle={fold.toggle} controls={listId} />
-          {!hidden && <button type="button" className="om-tool" data-k="arrange" onClick={() => arrange(true, "top")}><Icon name="dots" size={18} />Arrange</button>}
+          {!hidden && <button type="button" className="om-tool cut" data-k="arrange" onClick={() => arrange(true, "top")}><Icon name="dots" size={18} />Arrange</button>}
         </div>
       )}
       {arranging && !hidden && (

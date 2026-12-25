@@ -113,7 +113,7 @@ export function QuickFind({ pages }: { pages: { href: string; label: string }[] 
 
   return (
     <>
-      <button type="button" className="find-btn" onClick={show} aria-keyshortcuts={slash ? "Control+K Meta+K /" : "Control+K Meta+K"}>
+      <button type="button" className="find-btn cut" onClick={show} aria-keyshortcuts={slash ? "Control+K Meta+K /" : "Control+K Meta+K"}>
         <Icon name="search" size={18} /><span className="find-word">Search</span><span className="find-keys" aria-hidden="true">{KEY_LABEL}</span>
       </button>
       {/* Outside the dark header, so it takes the page's own colors. */}
@@ -136,14 +136,14 @@ export function QuickFind({ pages }: { pages: { href: string; label: string }[] 
           <div ref={results} className="find-results">
             {pageHits.length > 0 && (
               <Group title="Pages">
-                {pageHits.map((p) => <li key={p.href}><a href={p.href} onClick={go}>{p.label}</a></li>)}
+                {pageHits.map((p) => <li key={p.href}><a className="link-btn" href={p.href} onClick={go}>{p.label}</a></li>)}
               </Group>
             )}
             {data && data.people.length > 0 && (
               <Group title="People">
                 {data.people.map((p) => (
                   <li key={p.id}>
-                    <a href={`/person/${p.id}`} onClick={go}><Hit text={p.name} q={shown} /></a>
+                    <a className="link-btn" href={`/person/${p.id}`} onClick={go}><Hit text={p.name} q={shown} /></a>
                     {(p.by !== "name" || p.place || p.status) && <span className="find-meta">{[whyFound(p), p.place, p.status].filter(Boolean).join(" · ")}</span>}
                   </li>
                 ))}
@@ -154,7 +154,7 @@ export function QuickFind({ pages }: { pages: { href: string; label: string }[] 
               <Group title="Cohorts">
                 {data.cohorts.map((c) => (
                   <li key={c.id}>
-                    <a href={`/resiliency?cohort=${encodeURIComponent(c.id)}`} onClick={go}><Hit text={c.name} q={shown} /></a>
+                    <a className="link-btn" href={`/resiliency?cohort=${encodeURIComponent(c.id)}`} onClick={go}><Hit text={c.name} q={shown} /></a>
                     {c.status && <span className="find-meta">{c.status}</span>}
                   </li>
                 ))}
@@ -165,9 +165,9 @@ export function QuickFind({ pages }: { pages: { href: string; label: string }[] 
                 {data.dogs.map((d) => (
                   <li key={d.id}>
                     {d.handlerId
-                      ? <><a href={`/person/${d.handlerId}`} onClick={go}>{d.name}</a><span className="find-meta">with {d.handlerName}</span></>
+                      ? <><a className="link-btn" href={`/person/${d.handlerId}`} onClick={go}>{d.name}</a><span className="find-meta">with {d.handlerName}</span></>
                       : d.salesforceUrl
-                        ? <><a href={d.salesforceUrl} target="_blank" rel="noopener noreferrer">{d.name}<span className="sr-only"> (opens Salesforce in a new tab)</span></a><span className="find-meta">not placed · Salesforce</span></>
+                        ? <><a className="link-btn" href={d.salesforceUrl} target="_blank" rel="noopener noreferrer">{d.name}<span className="sr-only"> (opens Salesforce in a new tab)</span></a><span className="find-meta">not placed · Salesforce</span></>
                         : <span>{d.name}</span>}
                   </li>
                 ))}

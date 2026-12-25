@@ -141,7 +141,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
   return (
     <div className="shell">
       {/* Not a plain #main link: the browser's own step would make the Back button forget where this page was opened from. */}
-      <JumpTo className="skip" id="main">Skip to content</JumpTo>
+      <JumpTo className="skip cut" id="main">Skip to content</JumpTo>
       <header className="top">
         <a href="/" onClick={onLink} className="brand" aria-label="WCF Home">
           <img src="/brand-white.png" alt="Warriors Choice Foundation" width="292" height="38" />

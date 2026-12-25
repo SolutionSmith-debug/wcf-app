@@ -476,7 +476,8 @@ private class WCF_ForumTest {
         Test.startTest();
         Map<String, Object> stub = at(posts(feed(ann), 'class'), 0);
         System.assertEquals('gone', stub.get('state'));
-        System.assertEquals(1, ((List<Object>) stub.get('replies')).size(), 'the reply still shows under it');
+        System.assertEquals(1, stub.get('count'), 'the reply still counts under it');
+        System.assertEquals(new List<String>{ 'Unkind words' }, under(thread(ann, idOf(a))), 'and still shows when the post is opened');
         System.assertEquals(200, member('report', new Map<String, Object>{ 'contact' => ann, 'post' => idOf(r), 'reason' => 'unkind' }).get('_status'));
         System.assertEquals('Waiting', [SELECT Status__c FROM WCF_Community_Post__c WHERE Id = :idOf(r)].Status__c);
         System.runAs(mod) {

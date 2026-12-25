@@ -1,11 +1,11 @@
 /* A menu that folds, with pinned pages and links that move (OwnMenu). The links themselves are styled in app.css: .side a, .member-nav a. */
 .own-menu ul { list-style: none; margin: 0; padding: 0; }
 .side .own-menu { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.om-tools { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 2px; margin: 0 12px; }
-.om-tools .menu-fold:not(.folded) { width: auto; padding: 6px 8px 6px 4px; white-space: nowrap; }
+.om-tools { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 6px; margin: 0 12px; }
+.om-tools .menu-fold:not(.folded) { flex: 1 1 auto; width: auto; justify-content: center; gap: 5px; padding: 6px; white-space: nowrap; }
 .om-tools:has(.folded) { margin: 0 4px; }
-.om-tool { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 6px 8px; background: none; border: 0; border-radius: var(--r2); color: var(--soft); font-size: 14px; white-space: nowrap; cursor: pointer; }
-.om-tool:hover { background: var(--chip); color: var(--ink); }
+.om-tool { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 5px; min-height: 40px; padding: 6px; color: var(--soft); font-size: 14px; white-space: nowrap; cursor: pointer; }
+.om-tool:hover { color: var(--ink); }
 .om-end-tool { width: 100%; min-height: 48px; margin-top: 10px; }
 
 /* group headings: a bar you can press. Folded, it says how many pages are inside, and carries the red bar when one is the page you are on. */
@@ -48,10 +48,11 @@
 .om-row .om-name { flex: 1 1 90px; padding: 4px; }
 .om-row.here { background: var(--bg); font-weight: 700; }
 .om-row.dragging, .om-group.dragging { background: var(--paper); outline: 2px solid var(--ink); outline-offset: -2px; border-radius: var(--r2); }
-.om-end { display: flex; flex: none; margin-left: auto; }
-.om-btn { flex: none; display: grid; place-items: center; width: 30px; height: 36px; padding: 0; background: none; border: 0; border-radius: var(--r2); color: var(--soft); cursor: pointer; }
-.om-btn:hover { background: var(--chip); color: var(--ink); }
-.om-btn:disabled { background: none; color: var(--off); cursor: default; }
+.om-end { display: flex; gap: 3px; flex: none; margin-left: auto; }
+.om-btn { flex: none; display: grid; place-items: center; width: 30px; height: 34px; padding: 0; color: var(--soft); cursor: pointer; }
+.om-btn.cut { --cut: 6px; --w: 1px; }
+.om-btn:hover { color: var(--ink); }
+.om-btn:disabled { --frame: var(--line); color: var(--off); cursor: default; }
 .om-grip { cursor: grab; touch-action: none; }
 .om-pin[data-on] { color: var(--ink); }
 .om-pin[data-on] .icon { fill: currentColor; }
@@ -75,5 +76,4 @@
 .member[data-wide] .om-h:hover { background: var(--chip); }
 .member[data-wide] .om-row { min-height: 44px; }
 .member[data-wide] .om-row.here { background: var(--paper); }
-.member[data-wide] :is(.om-tool, .om-btn:enabled):hover { background: var(--paper); }
 @media (prefers-reduced-motion: reduce) { .om-turn .icon { transition: none; } }

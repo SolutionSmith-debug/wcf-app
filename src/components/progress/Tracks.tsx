@@ -15,7 +15,7 @@ export function Tracks(props: { cells: Record<AreaKey, Cell | null>; picked: Are
           const g = shown(c) ? gain(a, c) : 0;
           return (
             <li key={a.key}>
-              <button type="button" className="tk" aria-pressed={props.picked === a.key} onClick={() => props.onPick(a.key)}>
+              <button type="button" className="tk cut" aria-pressed={props.picked === a.key} onClick={() => props.onPick(a.key)}>
                 <span className="tk-name"><b>{a.label}</b>{props.most === a.key && <span className="tk-most">Biggest gain</span>}</span>
                 <span className="tk-line" aria-hidden="true">
                   {shown(c) && (
