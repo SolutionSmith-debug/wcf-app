@@ -13,7 +13,7 @@ import ts from "typescript";
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const LINKS = new Set(["a", "OutLink", "JumpTo", "Named"]);
 const BRANDED = /^(go|link-btn|btn-[a-z]+|chip|rate-btn|answer|dog-btn|rh-toggle|om-reset|cut)$/;
-/** Parts with a shape of their own: the logo, a card whose Details button or title covers all of it (an event, a post), a menu heading, and the Reading help buttons (styled as a group). */
+/** Parts with a shape of their own: the logo, a card or post whose framed words cover it, a menu heading, and the Reading help buttons (styled as a group). */
 const OWN_SHAPE = /^(brand|event-more|post-row|om-h|ts|read-btn)$/;
 /** Whole files that are only sentences: the notices and the crisis line. */
 const SKIP = new Set(["src/legal/content.tsx", "src/components/CrisisLine.tsx"]);
