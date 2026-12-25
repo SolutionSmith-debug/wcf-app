@@ -470,7 +470,7 @@ function Row({ p, topicShown, board, readOnly, since }: { p: ForumPost; topicSho
     <article className={p.card?.feature ? "forum-row is-feature" : "forum-row"}>
       <div className="forum-row-words">
         {p.card?.feature && <p className="feature-label">{featureLabel(p.card.feature, p.card.month)}</p>}
-        <h3><a className="post-row" id={`post-${p.ref}`} href={postHref(p.ref)} onClick={onLink}>{subjectOf(p)}</a></h3>
+        <h3><a className="post-row" id={`post-${p.ref}`} href={postHref(p.ref)} onClick={onLink}><span className="go">{subjectOf(p)}</span></a></h3>
         {!gone && <p className="row-meta">{facts.join(" · ")}</p>}
         {p.title && <p className="forum-start">{startOf(p.text, 180)}</p>}
         <p className="forum-row-foot">

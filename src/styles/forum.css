@@ -24,10 +24,9 @@
 .forum-row:hover { border-color: var(--edge); }
 .forum-row.is-feature { border-left: var(--bar) solid #DB0000; }
 .forum-row-words { flex: 1; min-width: 0; }
-.forum-row h3 { margin: 0 0 2px; font-size: 19px; line-height: 1.25; overflow-wrap: anywhere; }
+.forum-row h3 { margin: 0 0 6px; font-size: 19px; line-height: 1.25; overflow-wrap: anywhere; }
 .forum-row h3 a { text-decoration: none; }
 .forum-row h3 a::after { content: ""; position: absolute; inset: 0; border-radius: var(--r3); }
-.forum-row:hover h3 a { text-decoration: underline; }
 .forum-row h3 a:focus-visible { outline: none; }
 .forum-row h3 a:focus-visible::after { outline: 3px solid var(--ink); outline-offset: 2px; }
 .forum-row :is(.row-meta, .feature-label) { margin: 0; }
