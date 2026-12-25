@@ -4,6 +4,7 @@
 import type { Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { open, randomToken, seal, sha256Hex } from "./crypto";
+import { readAgain } from "./d1-read";
 import { OUTBOX_S } from "./mail";
 import { DEVICE_S, INVITE_S, MEMBER_ABSOLUTE_S, MEMBER_IDLE_S } from "./member-store";
 import type { Env, StaffSession, Vars } from "./types";
@@ -102,7 +103,8 @@ export async function loadSession(c: C): Promise<LoadResult> {
   if (!raw || raw.length > 128) return { ok: false, reason: "none" };
   let row: Row | null;
   try {
-    row = await c.env.DB.prepare("SELECT * FROM sessions WHERE id_hash = ?").bind(await sha256Hex(raw)).first<Row>();
+    const hash = await sha256Hex(raw);
+    row = await readAgain(() => c.env.DB.prepare("SELECT * FROM sessions WHERE id_hash = ?").bind(hash).first<Row>());
   } catch {
     return { ok: false, reason: "down" };
   }

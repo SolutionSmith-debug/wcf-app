@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv, pdfWords } from "./helpers";
 import { APP, Browser, CONTACT_A, CONTACT_B, GOOD_PHOTO, GOOD_PW, json, outside } from "./member-helpers";
 import { FakeSalesforce, FakeStripe, GOOD, PDF as APP_PDF } from "./application-helpers";
+import { forgetHeldToken } from "../worker/member-data";
 import { forgetForm } from "../worker/application-data";
 import { createInvite } from "../worker/member-store";
 import { SoftPasskey } from "./passkey-fake";
@@ -866,6 +867,7 @@ describe("a member sees their own record and nothing else", () => {
   });
 
   it("signs the service user in once, keeps its token sealed, and signs in again when it ends", async () => {
+    forgetHeldToken();
     const seen = salesforce();
     const a = await join(CONTACT_A, "ann@example.org");
     await a.go("/api/member/home");
