@@ -1,5 +1,6 @@
 import { api } from "../lib/api";
 import { ago, timeOfDay } from "../lib/format";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { FirstRows } from "../components/FirstRows";
 import { Section } from "../components/Section";
@@ -35,14 +36,14 @@ const STATE: Record<FeedState, string> = {
  * access review, background jobs and the app's own log.
  */
 export function SystemsPage() {
-  const { data: d, err } = useData(() => api.systems(), "systems");
+  const { data: d, err, retry } = useData(() => api.systems(), "systems");
   const head = (
     <div className="page-head">
       <h1>Systems &amp; Governance</h1>
       <p className="fresh">Form errors, limits and storage, access, background jobs and the app&rsquo;s activity log.{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>
     </div>
   );
-  if (err) return <>{head}<p className="error" role="alert">{err}</p></>;
+  if (err) return <>{head}<LoadError err={err} retry={retry} /></>;
   if (!d) return <>{head}<p className="empty">Loading…</p></>;
 
   return (

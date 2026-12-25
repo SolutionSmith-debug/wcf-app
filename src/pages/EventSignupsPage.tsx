@@ -6,6 +6,7 @@ import { signupsApi, signupsErrorText } from "../lib/event-signups-api";
 import { EVENT_KIND_WORDS as KIND, priorityTypes, type EventCounts, type PersonSignups, type SignupPerson, type SignupState } from "../lib/event-signups";
 import { fullDay, fullDays } from "../lib/format";
 import { onLink } from "../lib/router";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import "../styles/events.css";
 
@@ -25,8 +26,8 @@ export function EventSignupsPage() {
 }
 
 function ByEvent() {
-  const { data: d, err } = useData(() => signupsApi.events(), "events", { keep: true, text: signupsErrorText });
-  if (err) return <p className="error" role="alert">{err}</p>;
+  const { data: d, err, retry } = useData(() => signupsApi.events(), "events", { keep: true, text: signupsErrorText });
+  if (err) return <LoadError err={err} retry={retry} />;
   if (!d) return <p className="empty">Loading…</p>;
   if (!d.canSee) return <p className="notice-plain">Event sign-ups need the &ldquo;Event check-in and volunteers&rdquo; role. A super admin can give it to you on Staff access.</p>;
   // Newest first from Salesforce: what's coming reads better soonest first.
@@ -65,10 +66,10 @@ function EventTable({ events, past }: { events: EventCounts[]; past?: boolean })
 }
 
 /** While one event or one person loads, or when it can't be shown. */
-const Waiting = ({ err }: { err: string | null }) => (
+const Waiting = ({ err, retry }: { err: string | null; retry: (() => void) | null }) => (
   <>
     <h1>Event sign-ups</h1>
-    {err ? <p className="error" role="alert">{err}</p> : <p className="empty">Loading…</p>}
+    {err ? <LoadError err={err} retry={retry} /> : <p className="empty">Loading…</p>}
   </>
 );
 
@@ -80,12 +81,12 @@ const GROUPS: { state: SignupState; title: string }[] = [
 ];
 
 export function EventSignupsEventPage({ id }: { id: string }) {
-  const { data: d, err } = useData(() => signupsApi.event(id), id, { text: signupsErrorText });
+  const { data: d, err, retry } = useData(() => signupsApi.event(id), id, { text: signupsErrorText });
   const [people, setPeople] = useState<SignupPerson[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => { if (d) setPeople(d.people); }, [d]);
-  if (!d) return <Waiting err={err} />;
+  if (!d) return <Waiting err={err} retry={retry} />;
   const e = d.event, over = (e.end ?? e.start) < d.today, n = (s: SignupState) => people.filter((p) => p.state === s).length;
   const going = people.filter((p) => p.state !== "canceled" && p.state !== "invited"), agreed = going.filter((p) => p.agreedOn).length;
   const saved = (name: string) => (p: PersonSignups) => {
@@ -151,12 +152,12 @@ function Said({ text }: { text: string | null }) {
 // ── one person ───────────────────────────────────────────────────────────────
 
 export function EventSignupsPersonPage({ id }: { id: string }) {
-  const { data, err } = useData(() => signupsApi.person(id), id, { text: signupsErrorText });
+  const { data, err, retry } = useData(() => signupsApi.person(id), id, { text: signupsErrorText });
   const [p, setP] = useState<PersonSignups | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => { setP(data); }, [data]);
-  if (err || !p) return <Waiting err={err} />;
+  if (err || !p) return <Waiting err={err} retry={retry} />;
   const types = priorityTypes(p), eventName = (x: string | null) => p.events.find((e) => e.id === x)?.name ?? null;
   const remove = async (noteId: string) => {
     setProblem(null);

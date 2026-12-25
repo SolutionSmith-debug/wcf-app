@@ -12,6 +12,7 @@ import {
 } from "../lib/giving";
 import { donorPdf, givingApi, givingErrorText } from "../lib/giving-api";
 import { onLink, restate } from "../lib/router";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { useKeepPlace } from "../lib/useKeepPlace";
 
@@ -41,7 +42,7 @@ const DonorLink = ({ id, name }: { id: string | null; name: string }) =>
 export function GivingListPage({ year }: { year: number | null }) {
   const now = new Date().getFullYear();
   const y = year ?? now;
-  const { data, err, reload } = useData(() => givingApi.donors(y), String(y), { keep: true, text: givingErrorText });
+  const { data, err, reload, retry } = useData(() => givingApi.donors(y), String(y), { keep: true, text: givingErrorText });
   // Another year: what is on screen stays until the new list arrives, so the year box isn't pulled away from under the person.
   const last = useRef<DonorsData | null>(null);
   if (data) last.current = data;
@@ -53,7 +54,7 @@ export function GivingListPage({ year }: { year: number | null }) {
   const shown = d?.donors.filter((x) => x.name.toLowerCase().includes(find.trim().toLowerCase())) ?? [];
   return (
     <>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
       {d?.truncated && <p className="notice-plain" role="status">There are more gifts than Salesforce sends at once, so these lists are short.</p>}
       {d && (d.toCheck.length > 0 || answered) && (
@@ -205,13 +206,13 @@ function GiftRow({ r, who, onSaved }: { r: GiftRecord; who?: boolean; onSaved: (
 // ── one donor ────────────────────────────────────────────────────────────────
 
 export function GivingDonorPage({ id }: { id: string }) {
-  const { data: d, err, reload } = useData(() => givingApi.donor(id), id, { keep: true, text: givingErrorText });
+  const { data: d, err, reload, retry } = useData(() => givingApi.donor(id), id, { keep: true, text: givingErrorText });
   const [msg, setMsg] = useState<Msg>(null);
   const saved = (text: string) => { setMsg({ ok: true, text }); reload(); };
   return (
     <>
       <DevelopmentHead view="giving" title={d ? d.name || "Unknown donor" : "Giving history"} />
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && (
         <>
@@ -297,7 +298,7 @@ function AddThanks({ donor, name, onAdded }: { donor: string; name: string; onAd
 // ── the thank-you list ───────────────────────────────────────────────────────
 
 export function ThankYousPage() {
-  const { data, err, reload } = useData(() => givingApi.thanks(), "thanks", { keep: true, text: givingErrorText });
+  const { data, err, reload, retry } = useData(() => givingApi.thanks(), "thanks", { keep: true, text: givingErrorText });
   const [fresh, setFresh] = useState<ThanksData | null>(null);
   useEffect(() => setFresh(null), [data]);
   const d = fresh ?? data;
@@ -326,7 +327,7 @@ export function ThankYousPage() {
         <button type="button" className="link-btn" onClick={() => { setMsg(null); reload(); }}>Refresh</button>
       </p>
       <Result msg={msg} busy={busy} />
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && (
         <>
@@ -456,7 +457,7 @@ function rulesState(rules: ThanksRule[]): string {
 }
 
 function Rules() {
-  const { data, err } = useData(() => givingApi.rules(), "rules", { text: givingErrorText });
+  const { data, err, retry } = useData(() => givingApi.rules(), "rules", { text: givingErrorText });
   const [fresh, setFresh] = useState<RulesData | null>(null);
   const d = fresh ?? data;
   const [edit, setEdit] = useState<RuleInput | null>(null);
@@ -466,7 +467,7 @@ function Rules() {
     <Section id="thanks-rules" title="Automatic thank-yous" fold={d ? rulesState(d.rules) : err ? "Couldn\u2019t be read just now." : "Loading…"}
       hint="Each rule looks at new gifts once a day. A payment made by card on the website already gets a receipt that says thank you, so it never gets a second email for the same gift.">
       <Result msg={msg} />
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
       {d?.rules.some(late) && <p className="field-error">The daily check hasn&rsquo;t run since yesterday, so new gifts aren&rsquo;t being thanked. Ask a Salesforce admin to look at the scheduled job &ldquo;WCF Donor Thank-Yous&rdquo;.</p>}
       {d && d.rules.length === 0 && <p className="empty">No rules yet, so nothing goes out by itself.</p>}

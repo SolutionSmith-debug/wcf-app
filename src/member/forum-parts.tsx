@@ -35,7 +35,7 @@ export function forumError(e: unknown): string {
 export function messageError(e: unknown): string {
   if (e instanceof ApiError) {
     switch (e.code) {
-      case "closed": return "Private messages aren't switched on right now, so that wasn't sent.";
+      case "closed": return "Private messages aren't switched on right now, so nothing was sent or changed.";
       case "off": return "Turn messages on first. Reload the page.";
       case "changed": return "How messages work has just changed. Reload the page and read it again.";
       case "not_taking": return "This person isn't taking messages right now, so yours wasn't sent.";

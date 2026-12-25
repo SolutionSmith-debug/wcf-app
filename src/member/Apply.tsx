@@ -299,7 +299,13 @@ function Part({ form, section, answers, files, email, left, checked, set, send, 
     setTries((n) => n + 1);
   };
   return (
-    <form className="stack" noValidate onSubmit={(e) => { e.preventDefault(); next(); }}>
+    <form className="stack" noValidate onSubmit={(e) => { e.preventDefault(); next(); }} onKeyDown={(e) => {
+      // Enter in the waiver code box checks the code. Anywhere else it is "Save and continue".
+      const check = e.key === "Enter" && e.target instanceof HTMLInputElement && e.target.closest(".field")?.querySelector<HTMLButtonElement>(".waiver-check");
+      if (!check) return;
+      e.preventDefault();
+      check.click();
+    }}>
       {checked && left.length > 0 && <Summary key={tries} left={left} />}
       {section.items.map((item, i) => {
         if (!shows(form, item, answers)) return null;
@@ -346,7 +352,7 @@ function Waiver({ code }: { code: string }) {
   };
   return (
     <>
-      <button type="button" className="btn-line start" disabled={busy || !code.trim()} onClick={() => void look()}>Check this code</button>
+      <button type="button" className="btn-line start waiver-check" disabled={busy || !code.trim()} onClick={() => void look()}>Check this code</button>
       <p role="status" className={said?.code === code ? (said.ok ? "notice-ok" : "notice-plain") : "sr-only"}>{said?.code === code ? said.text : ""}</p>
     </>
   );

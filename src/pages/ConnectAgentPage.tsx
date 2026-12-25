@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, errorText } from "../lib/api";
 import { onLink } from "../lib/router";
 import { useCameBack } from "../lib/useCameBack";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 
 /** What an agent never gets, whoever it works for (worker/agent-tools.ts). Shown here and on the AI agents page. */
@@ -12,7 +13,7 @@ export const AGENT_NEVER = "assessment scores, high-risk and check-in follow-ups
  * agent opened (the server checks), and only for staff Salesforce allows (WCF App Agent permission set).
  */
 export function ConnectAgentPage({ request }: { request: string }) {
-  const { data: d, err, reload } = useData(() => api.agentRequest(request), `agent-request-${request}`);
+  const { data: d, err, reload, retry } = useData(() => api.agentRequest(request), `agent-request-${request}`);
   const [write, setWrite] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [actErr, setActErr] = useState<string | null>(null);
@@ -25,7 +26,7 @@ export function ConnectAgentPage({ request }: { request: string }) {
     </div>
   );
   const back = <p><a className="go" href="/agents" onClick={onLink}>Go to AI agents</a></p>;
-  if (err) return <>{head}<p className="error" role="alert">{err}</p>{back}</>;
+  if (err) return <>{head}<LoadError err={err} retry={retry} />{back}</>;
   if (!d) return <>{head}<p className="empty">Loading…</p></>;
 
   const canWrite = write ?? d.asksToWrite;

@@ -105,6 +105,7 @@ async function shapeCompare(env: Env, x: unknown): Promise<Compare> {
   return {
     keep: shapeSide(c.keep, a.state), gone: shapeSide(c.gone, b.state), rows: shapeRows(c.rows), why: known(c.why, WHY),
     ...withAccounts(refusal, known(c.keepReasons, REASONS), known(c.goneReasons, REASONS), a.state, b.state),
+    openId: refusal === "already_asked" ? id(c.openId) : null,
     warnings: known(c.warnings, WARNINGS), carries: words(c.carries, 60, 80),
     seen: typeof c.seen === "string" && HEX.test(c.seen) ? c.seen : wrong("a fingerprint"),
   };

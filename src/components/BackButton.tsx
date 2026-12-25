@@ -14,7 +14,9 @@ export function BackButton({ parent, name }: { parent: Parent | null; name: (r: 
   const go = (e: MouseEvent<HTMLAnchorElement>) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    if (came) history.go(-came.steps); else navigate(href, true);
+    // Read again: a page can add a step of its own (an open conversation) after this was drawn.
+    const now = readCameFrom();
+    if (now) history.go(-now.steps); else navigate(href, true);
   };
   return <p className="back"><a className="btn-back" href={href} onClick={go}>Back to {came ? name(routeAt(came.from)) : parent.label}</a></p>;
 }

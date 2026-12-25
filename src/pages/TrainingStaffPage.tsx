@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { api, errorText } from "../lib/api";
 import { ago, timeOfDay } from "../lib/format";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { useKeepPlace } from "../lib/useKeepPlace";
 import type { ModuleState, TrainingHandler, TrainingOverview, TrainingTryDetail, TrainingTryRow } from "../lib/training-types";
@@ -12,7 +13,7 @@ const STATE_LABEL: Record<ModuleState, string> = { done: "Done", waiting: "To ma
 
 /** Handler training for trainers: written answers to mark, and where every handler stands. */
 export function TrainingStaffPage() {
-  const { data: d, err, reload } = useData(() => api.training(), "training", { keep: true });
+  const { data: d, err, reload, retry } = useData(() => api.training(), "training", { keep: true });
   const { list, used } = useKeepPlace<HTMLUListElement>(d);
   const [said, setSaid] = useState("");
   const head = (
@@ -22,7 +23,7 @@ export function TrainingStaffPage() {
       <p><a className="go" href="/workbook?side=dogs" onClick={onLink}>What handlers ask in their lessons</a></p>
     </div>
   );
-  if (err) return <>{head}<HandlerTrainingTabs on="modules" /><p className="error" role="alert">{err}</p></>;
+  if (err) return <>{head}<HandlerTrainingTabs on="modules" /><LoadError err={err} retry={retry} /></>;
   if (!d) return <>{head}<HandlerTrainingTabs on="modules" /><p className="empty">Loading…</p></>;
   return (
     <>
@@ -57,12 +58,12 @@ function ToMark({ row, onMarked }: { row: TrainingTryRow; onMarked: (result: str
 }
 
 function MarkForm({ id, onMarked }: { id: string; onMarked: (result: string) => void }) {
-  const { data: t, err } = useData(() => api.trainingTry(id), `try-${id}`);
+  const { data: t, err, retry } = useData(() => api.trainingTry(id), `try-${id}`);
   const [points, setPoints] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [saved, setSaved] = useState<TrainingTryDetail | null>(null);
-  if (err) return <p className="error" role="alert">{err}</p>;
+  if (err) return <LoadError err={err} retry={retry} />;
   if (!t) return <p className="empty">Loading…</p>;
   const shown = saved ?? t;
   const save = async (e: FormEvent) => {

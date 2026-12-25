@@ -4,6 +4,7 @@ import { MAX_MISSES, REASON_MAX, missWords, nextInLine, type MissedPerson, type 
 import { classApi, classErrorText } from "../lib/class-plan-api";
 import { fullDay, fullDays, shortDate, timeOfDay } from "../lib/format";
 import { navigate } from "../lib/router";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { FirstRows } from "../components/FirstRows";
 import { Said } from "../components/Said";
@@ -16,7 +17,7 @@ import { Filter } from "../components/Filter";
  * Salesforce holds the seat rules, so a change made here is refused when the list has moved on.
  */
 export function NextClassPage({ cohort }: { cohort: string | null }) {
-  const { data, err } = useData(() => classApi.next(cohort), cohort ?? "", { text: classErrorText });
+  const { data, err, retry } = useData(() => classApi.next(cohort), cohort ?? "", { text: classErrorText });
   const [d, setD] = useState<NextClass | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -48,7 +49,7 @@ export function NextClassPage({ cohort }: { cohort: string | null }) {
         <h1>Next class</h1>
         <p className="fresh">Who is expected, who is waiting, and who has missed sessions.{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>
       </div>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && (
         <>

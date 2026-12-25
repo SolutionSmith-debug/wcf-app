@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, errorText } from "../lib/api";
 import { onLink } from "../lib/router";
 import type { SinceData } from "../lib/tools-types";
+import { LoadError } from "./LoadError";
 import { useData } from "../lib/useData";
 import { PersonLink } from "./Section";
 
@@ -15,7 +16,7 @@ function when(iso: string): string {
  * activity before this sign-in, or when they last pressed "Mark as seen"). One line on Home until it is opened: counts and a few names, each a link to the page with the details.
  */
 export function SinceLastVisit() {
-  const { data, err, reload } = useData<SinceData>(() => api.since(), "since");
+  const { data, err, reload, retry } = useData<SinceData>(() => api.since(), "since");
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [seenErr, setSeenErr] = useState<string | null>(null);
@@ -38,7 +39,7 @@ export function SinceLastVisit() {
   return (
     <section className="since" aria-labelledby="lastvisit-h">
       <h2 id="lastvisit-h" className="sr-only">Since you were last here</h2>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {data && (
         <p className="since-line">
           <span>{items.length === 0 ? "Nothing new since you were last here." : <>New since you were last here: <strong>{total} thing{total === 1 ? "" : "s"}</strong></>}</span>

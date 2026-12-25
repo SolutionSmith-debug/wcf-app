@@ -5,6 +5,7 @@ import { reasonWords } from "../lib/followups";
 import { useMyTrack } from "../lib/my-track";
 import { navigate, onLink } from "../lib/router";
 import { TRACK_SUMMARY } from "../lib/tracks";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import type {
   Block, CommunitySummary, LastOutreach, ResiliencySummary, ServiceDogSummary, SumCohort, SumDogApp, SumDogCheckin, SummaryData,
@@ -30,7 +31,7 @@ export function SummaryPage(props: { program: SummaryProgram; days: SummaryDays 
   // Someone on a track has one summary: their own.
   const { track } = useMyTrack();
   const program = track ? TRACK_SUMMARY[track] : props.program;
-  const { data, err, reload } = useData(() => api.summary(program, days), `${program}-${days}`);
+  const { data, err, reload, retry } = useData(() => api.summary(program, days), `${program}-${days}`);
   const at = PROGRAMS.find((p) => p.key === program)!;
   // While a new choice loads, never show the old lists under the new heading.
   const d = data && data.program === program && data.days === days ? data : null;
@@ -48,7 +49,7 @@ export function SummaryPage(props: { program: SummaryProgram; days: SummaryDays 
         <button type="button" className="chip" aria-pressed={days === 1} onClick={() => navigate(url(program, 1))}>Since yesterday</button>
         <button type="button" className="chip" aria-pressed={days === 7} onClick={() => navigate(url(program, 7))}>Last 7 days</button>
       </Filter>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {d && <Body d={d} />}
       {d && at.page && <p className="hint">More detail is on the <a href={at.page} onClick={onLink}>{at.label} page</a>.</p>}
     </>

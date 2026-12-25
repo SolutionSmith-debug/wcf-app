@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { shortDate, timeOfDay } from "../lib/format";
 import { onLink, restate } from "../lib/router";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import {
   AREAS, TIMELINE, POINTS, area as areaOf, gain, gainShare, gainText, lookup, people, point as pointOf, score, shown,
@@ -26,7 +27,7 @@ const span = (a: Area): string => `${score(a, a.min).replace(/\.0$/, "")} to ${s
  * check-in to compare the start with) and the area picked in the first chart drive everything below.
  */
 export function ProgressPage(props: { group: string | null; area: AreaKey | null; point: PointKey }) {
-  const { data, err } = useData<ProgressData>(() => api.progress(), "progress", { keep: true });
+  const { data, err, retry } = useData<ProgressData>(() => api.progress(), "progress", { keep: true });
   const [sample, setSample] = useState(false);
   const d = sample ? data?.sample : data;
   return (
@@ -35,7 +36,7 @@ export function ProgressPage(props: { group: string | null; area: AreaKey | null
         <h1>Participant progress</h1>
         <p className="fresh">How check-in scores change after people start. Averages only, never one person&rsquo;s score.{data && <> Updated {timeOfDay(data.asOf)}.</>}</p>
       </div>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!data && !err && <p className="empty">Loading…</p>}
       {data?.testPeople && (
         <div className="notice-plain prog-test">

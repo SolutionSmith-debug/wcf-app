@@ -200,6 +200,9 @@ describe("sample data", () => {
     const pair = await get<MergePair>(`merge/pair/${TOM}/${THOMAS}`);
     const asked = await (await post("ask", { keep: TOM, gone: THOMAS, picks: { name: "gone" }, reason: "Same phone, same street", seen: pair.compare.seen })).json<MergeOne>();
     expect(asked.state).toBe("waiting");
+    // Anyone who compares the two again is led to the request that is already open.
+    const again = (await get<MergePair>(`merge/pair/${TOM}/${THOMAS}`)).compare;
+    expect([again.refusal, again.openId, pair.compare.openId]).toEqual(["already_asked", asked.id, null]);
     expect(await (await post(`${asked.id}/run`, {})).json()).toEqual({ error: "not_approved" });
     expect((await get<ApprovalQueue>("approvals")).requests.find((r) => r.mergeId === asked.id)).toMatchObject({ status: "Waiting", type: "merge", canDecide: false });
 

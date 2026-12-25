@@ -3,6 +3,7 @@ import "../styles/weekly-checks.css";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { etTime, timeOfDay, todayEt, yesClass } from "../lib/format";
 import { navigate } from "../lib/router";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import type { CheckChoiceKey, CheckReview, CheckTry } from "../lib/knowledge-types";
 import { Section, PersonLink } from "../components/Section";
@@ -51,7 +52,7 @@ function weekState(w: StaffWeek): string {
 }
 
 function Questions({ picked, onRole }: { picked: number | null; onRole: (editor: boolean) => void }) {
-  const { data: d, err, reload } = useData(getQuestions, "weekly-questions", { keep: true, text: checksErrorText });
+  const { data: d, err, reload, retry } = useData(getQuestions, "weekly-questions", { keep: true, text: checksErrorText });
   const [saved, setSaved] = useState<Record<number, StaffWeek>>({});
   // Opened without a week: the first one to approve, and it stays there once approved, so its message can be read.
   const first = useRef<number | null>(null);
@@ -60,14 +61,14 @@ function Questions({ picked, onRole }: { picked: number | null; onRole: (editor:
     setSaved({});
     if (d) onRole(d.editor);
   }, [d, onRole]);
-  if (!d) return err ? <p className="error" role="alert">{err}</p> : <p className="empty">Loading…</p>;
+  if (!d) return err ? <LoadError err={err} retry={retry} /> : <p className="empty">Loading…</p>;
   const weeks = d.weeks.map((w) => saved[w.week] ?? w);
   if (weeks.length === 0) return <p className="notice-plain">The weekly checks aren&rsquo;t loaded in this Salesforce yet.</p>;
   first.current ??= (weeks.find((x) => ["To approve", "Changed"].includes(weekState(x))) ?? weeks[0]).week;
   const w = weeks.find((x) => x.week === (picked ?? first.current)) ?? weeks[0];
   return (
     <>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       <div className="wc-weeks" role="group" aria-label="Choose a week">
         {weeks.map((x) => (
           <button key={x.week} type="button" aria-pressed={x.week === w.week} onClick={() => navigate(`/weekly-checks?week=${x.week}`)}>
@@ -374,8 +375,8 @@ function QuestionForm({ title, start, onSave, onCancel }: { title: string; start
 
 function Scores({ cohort }: { cohort: string | null }) {
   const id = useId();
-  const { data: d, err } = useData(() => getScores(cohort), `weekly-scores:${cohort ?? ""}`, { text: checksErrorText });
-  if (err) return <p className="error" role="alert">{err}</p>;
+  const { data: d, err, retry } = useData(() => getScores(cohort), `weekly-scores:${cohort ?? ""}`, { text: checksErrorText });
+  if (err) return <LoadError err={err} retry={retry} />;
   if (!d) return <p className="empty">Loading…</p>;
   if (d.classes.length === 0) return <p className="notice-plain">There are no classes you can see yet.</p>;
   return (
@@ -486,11 +487,11 @@ function Score({ m, name, pressed, onOpen }: { m: Mark; name: string; pressed: b
 }
 
 function Answers({ p, week, title, onClose }: { p: ScorePerson; week: number; title: string; onClose: () => void }) {
-  const { data: d, err } = useData(() => getTries(p.enrollmentId, week), `tries:${p.enrollmentId}:${week}`, { text: checksErrorText });
+  const { data: d, err, retry } = useData(() => getTries(p.enrollmentId, week), `tries:${p.enrollmentId}:${week}`, { text: checksErrorText });
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => { ref.current?.focus(); ref.current?.scrollIntoView({ block: "start" }); }, []);
   let body: ReactNode = <p className="empty">Loading…</p>;
-  if (err) body = <p className="error" role="alert">{err}</p>;
+  if (err) body = <LoadError err={err} retry={retry} />;
   else if (d) body = d.tries.length === 0 ? <p className="empty">No tries yet.</p> : d.tries.map((t, i) => <Try key={i} t={t} n={d.tries.length - i} only={d.tries.length === 1} open={i === 0} />);
   return (
     <section className="panel" aria-labelledby="wc-answers">

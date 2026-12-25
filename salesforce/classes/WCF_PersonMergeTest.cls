@@ -170,6 +170,7 @@ private class WCF_PersonMergeTest {
         Test.startTest();
         // One request at a time about either person.
         System.assertEquals('already_asked', ask(k, g, null).get('error'));
+        System.runAs(u('Asker')) { System.assertEquals(mid, cmp(pair(k, g)).get('openId')); }   // so the page can link to it
         System.assertEquals('not_yours', post('Other', 'run', new Map<String, Object>{ 'id' => mid }).get('error'));
         // The approval can't be ticked off without the merge.
         System.runAs(u('Asker')) {
@@ -300,6 +301,7 @@ private class WCF_PersonMergeTest {
         Test.startTest();
         System.runAs(u('Asker')) {
             System.assertEquals(null, cmp(pair(k, g)).get('refusal'));
+            System.assertEquals(null, cmp(pair(k, g)).get('openId'));
             // The one further along in the program stays.
             System.assertEquals('keep_other', cmp(pair(g, k)).get('refusal'));
             System.assertEquals('no_match', cmp(pair(k, kin)).get('refusal'));

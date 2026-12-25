@@ -78,7 +78,7 @@ function compare(keep: string, gone: string, picks: M["picks"], except?: string)
   const further = a.rank > b.rank ? "keep" : b.rank > a.rank ? "gone" : null;
   return {
     keep: side(keep), gone: side(gone), rows: compared(keep, gone, picks), why: t?.[2] ?? [],
-    refusal: openOne(keep, gone, except) ? "already_asked" : !t ? "no_match" : further === "gone" ? "keep_other" : null,
+    refusal: openOne(keep, gone, except) ? "already_asked" : !t ? "no_match" : further === "gone" ? "keep_other" : null, openId: openOne(keep, gone, except)?.id ?? null,
     keepReasons: further === "keep" ? ["further_along"] : [], goneReasons: further === "gone" ? ["further_along"] : [],
     warnings: [...(b.noContact?.length ? ["no_contact"] : []), ...(b.volunteer ? ["household"] : [])],
     carries: [...(b.volunteer && !a.volunteer ? ["Volunteer Status"] : []), ...(b.noContact?.length ? ["Do Not Call"] : []), ...(b.facts.email && a.facts.email && b.facts.email !== a.facts.email ? ["Alternate Email"] : [])],

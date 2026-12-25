@@ -9,6 +9,7 @@ import {
 } from "../lib/merge-types";
 import { mergeText } from "../lib/refusals";
 import { navigate, onLink } from "../lib/router";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 
 const n = (k: number, one: string, many = `${one}s`) => `${k.toLocaleString("en-US")} ${k === 1 ? one : many}`;
@@ -16,7 +17,7 @@ const value = (r: MergeRow, side: Side) => (r.key === "birthdate" ? fullDay(r[si
 
 /** Two records that may be one person: which stays, what it keeps, and the request to merge them. Nothing is merged here. */
 export function MergePairPage({ keep, gone }: { keep: string; gone: string }) {
-  const { data: d, err } = useData(() => api.mergePair(keep, gone), `${keep}/${gone}`, { text: mergeText });
+  const { data: d, err, retry } = useData(() => api.mergePair(keep, gone), `${keep}/${gone}`, { text: mergeText });
   const [picks, setPicks] = useState<Partial<Record<PickKey, Side>>>({});
   useEffect(() => setPicks({}), [keep, gone]);
   const c = d?.compare;
@@ -26,7 +27,7 @@ export function MergePairPage({ keep, gone }: { keep: string; gone: string }) {
         <h1>One person, one record</h1>
         <p className="fresh">Two records side by side. If they are the same person, ask for them to be merged. Nothing changes until someone else approves it, and a merge can be undone.</p>
       </div>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && c && (
         <>
@@ -52,7 +53,7 @@ export function MergePairPage({ keep, gone }: { keep: string; gone: string }) {
 
 /** One merge: waiting, approved, done or undone. */
 export function MergePage({ id }: { id: string }) {
-  const { data, err, reload } = useData(() => api.merge(id), id, { keep: true, text: mergeText });
+  const { data, err, reload, retry } = useData(() => api.merge(id), id, { keep: true, text: mergeText });
   // What the last step answered with, until the page is loaded again.
   const [after, setAfter] = useState<{ m: MergeOne; said: string } | null>(null);
   useEffect(() => setAfter(null), [id]);
@@ -73,7 +74,7 @@ export function MergePage({ id }: { id: string }) {
         )}
       </div>
       {after && <p className="notice-ok" role="status" tabIndex={-1} ref={said}>{after.said}</p>}
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!m && !err && <p className="empty">Loading…</p>}
       {m && <One key={m.state} m={m} onDone={done} />}
     </>
@@ -253,6 +254,7 @@ function Blocked({ c, swap }: { c: Compare; swap: () => void }) {
           <li>{c.gone.name}, added {fullDay(c.gone.added)}: {c.goneReasons.map((r) => REASON_TEXT[r]).join(", and ")}.</li>
         </ul>
       )}
+      {c.refusal === "already_asked" && c.openId && <p><a className="go" href={`/merge/${c.openId}`} onClick={onLink}>Open that request</a></p>}
       {c.refusal === "keep_other" && <button type="button" className="btn-line" onClick={swap}>Keep the other one instead</button>}
     </div>
   );

@@ -6,6 +6,7 @@ import {
   ACTIVITIES, FUNCTIONS, MAX_MINUTES, NOTE_MAX, PROGRAMS, PROGRAM_LABEL, addDays, duration, functionOf, lockedDay, weekStart,
   type Activity, type MyTime, type Program, type TimeEntry,
 } from "../lib/time";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { Section } from "../components/Section";
 import { Filter } from "../components/Filter";
@@ -15,7 +16,7 @@ export function TimePage({ week }: { week: string | null }) {
   const thisWeek = weekStart(todayEt());
   const from = week ? weekStart(week) : thisWeek;
   const to = addDays(from, 6);
-  const { data: d, err, reload } = useData(() => api.myTime(from, to), `time-${from}`, { keep: true });
+  const { data: d, err, reload, retry } = useData(() => api.myTime(from, to), `time-${from}`, { keep: true });
   const [editing, setEditing] = useState<TimeEntry | null>(null);
   const formRef = useRef<HTMLElement>(null);
 
@@ -35,7 +36,7 @@ export function TimePage({ week }: { week: string | null }) {
           and what it costs. Only you and WCF&rsquo;s super admins see your entries.
         </p>
       </div>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && (
         <>

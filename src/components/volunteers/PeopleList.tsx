@@ -3,6 +3,7 @@ import { eventErrorText, eventsApi } from "../../lib/events-api";
 import type { VolunteerMatches, VolunteerOptions, VolunteerPerson } from "../../lib/events-types";
 import { fullDay, shortDate, todayEt } from "../../lib/format";
 import { onLink, type VolunteersView } from "../../lib/router";
+import { LoadError } from "../LoadError";
 import { useData } from "../../lib/useData";
 import { useSettled } from "../../lib/useLiveSearch";
 import { NOWHERE, areaName, stateOf } from "../../lib/volunteer-areas";
@@ -27,7 +28,7 @@ export function PeopleList({ group, skill, area }: VolunteersView) {
   const [avail, setAvail] = useState<string[]>([]);
   const [where, setWhere] = useState(area);
   const picks = JSON.stringify([type, groups, skills, avail, where]);
-  const { data, err } = useData<VolunteerMatches>(() => eventsApi.people({ q, type, skills, groups, availability: avail, area: where }), `${picks}|${q}`, { text: eventErrorText });
+  const { data, err, retry } = useData<VolunteerMatches>(() => eventsApi.people({ q, type, skills, groups, availability: avail, area: where }), `${picks}|${q}`, { text: eventErrorText });
   // The last list stays while the next letter's loads, but never under other picks. The choices always stay.
   const [last, setLast] = useState<{ m: VolunteerMatches; q: string; picks: string } | null>(null);
   useEffect(() => { if (data) setLast({ m: data, q, picks }); }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -86,7 +87,7 @@ export function PeopleList({ group, skill, area }: VolunteersView) {
         {(asked || folded > 0 || type || text) && <button type="button" className="link-btn" onClick={clear}>Clear all</button>}
       </div>
 
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       <Section id="matches" title={title} count={m?.total}
         hint={type ? "People staff said to ask first, the ones with a great job noted at the top." : asked ? "Most matching skills first, then most hours. People who didn\u2019t say when they\u2019re free are included."
           : "Everyone who volunteers or signed up for an event in the last two years. Most hours first."}>

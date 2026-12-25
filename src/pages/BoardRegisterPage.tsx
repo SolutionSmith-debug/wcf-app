@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, type BoardAnswer } from "../lib/api";
 import { refusalText } from "../lib/refusals";
 import { money, shortDate, timeOfDay } from "../lib/format";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { APPLIES_TO, DOC_KINDS, DOC_STATUSES, SIGNATURES, type Execution, type GovDoc, type Register } from "../lib/board-types";
 import { Section } from "../components/Section";
@@ -40,7 +41,7 @@ const EXEC_FIELDS: Field[] = [
 
 /** The governance register: each document's adoption, and each seat's receipt, acknowledgment and signature. */
 export function BoardRegisterPage() {
-  const { data, err } = useData(() => api.boardRegister(), "register", { keep: true, text: refusalText });
+  const { data, err, retry } = useData(() => api.boardRegister(), "register", { keep: true, text: refusalText });
   const { data: me } = useData(() => api.boardMe(), "board-me", { keep: true, text: refusalText });
   const [fresh, setFresh] = useState<Register | null>(null);
   const [adding, setAdding] = useState(false);
@@ -52,7 +53,7 @@ export function BoardRegisterPage() {
       <p className="fresh">Version, review status and acknowledgment are tracked apart from any vote. Signing here is a record, not a signature.{d?.asOf && <> Updated {timeOfDay(d.asOf)}.</>}</p>
     </div>
   );
-  if (err) return <>{head}<p className="error" role="alert">{err}</p></>;
+  if (err) return <>{head}<LoadError err={err} retry={retry} /></>;
   if (!d || !me) return <>{head}<p className="empty">Loading…</p></>;
   const sec = me.secretary;
   const groups = DOC_KINDS.map((k) => ({ kind: k, docs: d.docs.filter((x) => x.kind === k) })).filter((g) => g.docs.length);

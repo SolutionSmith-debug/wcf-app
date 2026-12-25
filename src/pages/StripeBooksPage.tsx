@@ -3,6 +3,7 @@ import { plural } from "../lib/development-api";
 import { fullDay, timeOfDay } from "../lib/format";
 import type { LastRun, LeftOver, StripeBooks, Trouble } from "../lib/stripe-books";
 import { stripeBooksApi, stripeBooksErrorText } from "../lib/stripe-books-api";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { useKeepPlace } from "../lib/useKeepPlace";
 import { Connect, Connection, cameBack } from "../components/BooksConnection";
@@ -21,14 +22,14 @@ const TROUBLE: Record<Trouble, string> = {
 /** Finances, Stripe to QuickBooks: how far the books are and what nobody could place. Super admins for spending only. */
 export function StripeBooksView() {
   const [said, setSaid] = useState(() => cameBack("the practice company"));
-  const { data: first, err } = useData<StripeBooks>(stripeBooksApi.read, "stripe-books", { text: stripeBooksErrorText });
+  const { data: first, err, retry } = useData<StripeBooks>(stripeBooksApi.read, "stripe-books", { text: stripeBooksErrorText });
   const [newer, setNewer] = useState<StripeBooks | null>(null);
   const d = newer ?? first;
   const change = (x: StripeBooks) => { setSaid(undefined); setNewer(x); };
   return (
     <>
       {said && <p className={said.ok ? "notice-plain" : "error"} role="status">{said.text}</p>}
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
       {d?.state === "off" && (
         <Section id="sb-off" title="Card payments">

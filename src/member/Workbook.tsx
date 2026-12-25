@@ -11,6 +11,15 @@ import { memberApi, memberError } from "./api";
 import { Sure, SupportNote, useActs, whichDay } from "./forum-parts";
 import { Message, useMemberRead } from "./parts";
 
+/** Words not saved yet, by lesson. In memory only: they last between pages, and go when the member signs out or closes the page. */
+const unsaved = new Map<string, Map<string, string>>();
+const draftsOf = (side: Side, n: number): Map<string, string> => {
+  const key = `${side}-${n}`, had = unsaved.get(key) ?? new Map<string, string>();
+  unsaved.set(key, had);
+  return had;
+};
+export const forgetDrafts = (): void => unsaved.clear();
+
 type Slide = { n: number; title: string };
 /** Once at the top, never under a box (Seth, Dec 24 2026). */
 const ReadBy = () => <p className="book-readby">{READ_BY}</p>;
@@ -45,7 +54,6 @@ export function useBook(side: Side, n: number, onEnd: (why: string) => void): Bo
   const [entries, setEntries] = useState<WorkbookEntry[]>([]);
   const [support, setSupport] = useState(0);
   const [at, setAt] = useState("");
-  const drafts = useRef(new Map<string, string>());
   const { busy, msg, act } = useActs(bookError, onEnd);
   useEffect(() => {
     if (!r.data) return;
@@ -70,7 +78,7 @@ export function useBook(side: Side, n: number, onEnd: (why: string) => void): Bo
       return "Removed.";
     });
   };
-  return { side, n, page: r.data, problem: r.problem, retry: r.retry, entries, busy, msg, support, at, save, remove, drafts: drafts.current };
+  return { side, n, page: r.data, problem: r.problem, retry: r.retry, entries, busy, msg, support, at, save, remove, drafts: draftsOf(side, n) };
 }
 
 function Down({ book }: { book: Book }) {

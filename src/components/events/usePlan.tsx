@@ -43,7 +43,7 @@ export const addedText = (files: File[], cost?: string) => (cost ? "Receipt adde
 
 /** One event's plan, and the ways to change it. t is null until it has loaded. */
 export function usePlan(id: string, quiet = false) {
-  const { data, err } = useData(() => planApi.plan(id), id, { text: planErrorText });
+  const { data, err, retry } = useData(() => planApi.plan(id), id, { text: planErrorText });
   const [p, setP] = useState<EventPlan | null>(null);
   const photos = useEventPhotos(id), { busy, run, status, clear } = useRun(quiet);
   useEffect(() => { setP(data); }, [data]);
@@ -54,5 +54,5 @@ export function usePlan(id: string, quiet = false) {
     drop: (what, row, text) => void run(async () => setP(await planApi.remove(id, what, row)), text),
     attach: (files, cost) => run(() => addFiles(files, cost, async (f) => setP(await planApi.addFile(id, f.blob, f.name, cost))), addedText(files, cost)),
   };
-  return { t, err, status, clear };
+  return { t, err, retry, status, clear };
 }

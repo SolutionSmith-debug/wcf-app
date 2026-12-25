@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, api, errorText } from "../lib/api";
 import { shortDate, timeOfDay } from "../lib/format";
+import { LoadError } from "./LoadError";
 import { useData } from "../lib/useData";
 import { UspsCheck } from "./UspsCheck";
 import type { AfterCourseData, BinderRow, BindersData } from "../lib/types";
@@ -11,7 +12,7 @@ import { PersonLink, Section } from "./Section";
  * (with the address they confirmed), and which went out lately. Marking one mailed can be undone for 30 days.
  */
 export function Binders() {
-  const { data: first, err } = useData(() => api.binders(), "binders");
+  const { data: first, err, retry } = useData(() => api.binders(), "binders");
   const [d, setD] = useState<BindersData | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -37,7 +38,7 @@ export function Binders() {
   return (
     <Section id="binders" title="Certificate binders to mail" count={total} available={!d || d.available}
       hint={d ? `Waiting for an address, ready to mail, and mailed in the last ${d.mailedDays} days.${d.asOf ? ` Updated ${timeOfDay(d.asOf)}.` : ""}` : undefined}>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
       {msg && <p ref={ref} tabIndex={-1} className={msg.ok ? "notice-ok" : "error"} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
       {d && (

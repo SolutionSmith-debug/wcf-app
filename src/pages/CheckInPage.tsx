@@ -4,6 +4,7 @@ import type { EventDetail, EventPerson, EventSummary } from "../lib/events-types
 import { dueDate, timeOfDay, todayEt } from "../lib/format";
 import { onLink } from "../lib/router";
 import { EventTabs, Face, useEventPhotos } from "../components/events/EventTabs";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { PersonFind, whyFound } from "../components/PersonFind";
 import { PersonLink, Section } from "../components/Section";
@@ -31,7 +32,7 @@ function counts(e: EventSummary): string {
 
 /** Volunteer events from two weeks ago to two months ahead. */
 export function CheckInListPage() {
-  const { data, err } = useData(() => eventsApi.list(), "events");
+  const { data, err, retry } = useData(() => eventsApi.list(), "events");
   const today = data?.today ?? todayEt();
   const evs = data?.events ?? [];
   const open = evs.filter((e) => e.open);
@@ -55,7 +56,7 @@ export function CheckInListPage() {
         <h1>Event check-in</h1>
         <p className="fresh">Check volunteers in at the door from your phone, then fill in their hours.{data?.asOf && <> Updated {timeOfDay(data.asOf)}.</>}</p>
       </div>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!data && !err && <p className="empty">Loading events…</p>}
       {data && (
         <>

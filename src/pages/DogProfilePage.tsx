@@ -3,6 +3,7 @@ import { api, errorText } from "../lib/api";
 import { KIN_WORDS, type DogFacts, type DogFamily, type DogParent, type DogProfile, type StaffHeat, type StaffPaper } from "../lib/dog-health";
 import { shortDate, todayEt } from "../lib/format";
 import { onLink } from "../lib/router";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { DogFace, staffDogPhoto } from "../components/DogPhoto";
 import { FirstRows } from "../components/FirstRows";
@@ -32,10 +33,10 @@ function useChange(onDog: (d: DogProfile) => void) {
 
 /** One dog: who has it, its heats, its family with a link to each relative, and the papers its handlers sent. */
 export function DogProfilePage({ id }: { id: string }) {
-  const { data, err } = useData(() => api.dog(id), `dog-${id}`);
+  const { data, err, retry } = useData(() => api.dog(id), `dog-${id}`);
   const [changed, setChanged] = useState<DogProfile | null>(null);
   const d = changed ?? data;
-  if (err) return <><h1>Dog</h1><p className="error" role="alert">{err}</p></>;
+  if (err) return <><h1>Dog</h1><LoadError err={err} retry={retry} /></>;
   if (!d) return <><h1>Dog</h1><p className="empty">Loading…</p></>;
   return (
     <>
@@ -174,7 +175,7 @@ function Family({ d, onDog }: { d: DogProfile; onDog: (d: DogProfile) => void })
 
 function Parents({ d, family, busy, onSave, onCancel }: { d: DogProfile; family: DogFamily; busy: boolean; onSave: (v: { sire: string | null; dam: string | null }) => void; onCancel: () => void }) {
   const id = useId();
-  const { data, err } = useData(api.dogs, "dogs-for-parents");
+  const { data, err, retry } = useData(api.dogs, "dogs-for-parents");
   const [sire, setSire] = useState(family.sire?.id ?? ""), [dam, setDam] = useState(family.dam?.id ?? "");
   const litter = family.siblings.filter((s) => s.kin === "littermate");
   const mine = new Set([d.id, ...litter.map((s) => s.id)]);
@@ -187,7 +188,7 @@ function Parents({ d, family, busy, onSave, onCancel }: { d: DogProfile; family:
       </select>
     </div>
   );
-  if (err) return <p className="error" role="alert">{err}</p>;
+  if (err) return <LoadError err={err} retry={retry} />;
   if (!data) return <p className="empty">Loading the dogs…</p>;
   return (
     <form className="stack" aria-label={`Parents of ${d.name}`} onSubmit={(e: FormEvent) => { e.preventDefault(); onSave({ sire: sire || null, dam: dam || null }); }}>

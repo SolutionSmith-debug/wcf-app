@@ -7,6 +7,7 @@ import {
   type PartKey, type SessionParts, type StaffSessionDetail, type StaffSessionSaved, type StaffSessions,
 } from "../lib/training-sessions";
 import { sessionErrorText, sessionsApi, toldText } from "../lib/training-sessions-api";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import "../styles/training-sessions.css";
 
@@ -42,7 +43,7 @@ export function TrainingSessionPage({ id }: { id: string }) {
       setBusy(false);
     }
   };
-  if (!d) return <><h1>One-on-one session</h1>{read.err ? <p className="error" role="alert">{read.err}</p> : <p className="empty">Loading…</p>}</>;
+  if (!d) return <><h1>One-on-one session</h1>{read.err ? <LoadError err={read.err} retry={read.retry} /> : <p className="empty">Loading…</p>}</>;
   const open = d.status === "Asked" || d.status === "Scheduled";
   return (
     <>

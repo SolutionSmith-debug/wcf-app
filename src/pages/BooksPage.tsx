@@ -5,6 +5,7 @@ import { change, money, monthLabel, plural } from "../lib/development-api";
 import { sum, type Period } from "../lib/finance";
 import { timeOfDay } from "../lib/format";
 import { onLink, restate } from "../lib/router";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { Connect, Connection, cameBack } from "../components/BooksConnection";
 import { Section } from "../components/Section";
@@ -16,13 +17,13 @@ import { Filter } from "../components/Filter";
 
 /** Finances, Spending: what QuickBooks says was spent. Super admins for spending only. Totals by account, never one payment. */
 export function BooksView({ period, picked }: { period: Period; picked: string | null }) {
-  const { data: a, err, reload } = useData<BooksAnswer>(booksApi.read, "books", { keep: true, text: booksErrorText });
+  const { data: a, err, reload, retry } = useData<BooksAnswer>(booksApi.read, "books", { keep: true, text: booksErrorText });
   const [said, setSaid] = useState(() => cameBack("WCF's QuickBooks"));
   const again = () => { setSaid(undefined); reload(); };
   return (
     <>
       {said && <p className={said.ok ? "notice-plain" : "error"} role="status">{said.text}</p>}
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!a && !err && <p className="empty">Loading…</p>}
       {a && !err && (a.state === "ok"
         ? <><Display d={a.books} period={period} picked={picked} /><Connection id="bk-link" title="QuickBooks connection" disconnect={booksApi.disconnect} onEnded={again}><p>Connected to <b>{a.books.company}</b>. Read {timeOfDay(a.books.asOf)}.</p><Rule /></Connection></>
