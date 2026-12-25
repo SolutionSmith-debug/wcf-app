@@ -229,6 +229,36 @@ private class WCF_FitnessTest {
         }
     }
 
+    @IsTest static void aWorkoutOrProgramGoesAmongTheirOwnOnTheirDays() {
+        Id one = who('One'), two = who('Two');
+        System.runAs(admin()) {
+            Map<String, Object> draft = staff('save', programInput(), 200);
+            member('plan', one, planned(draft.get('id'), '135'), 404);
+            Map<String, Object> p = staff('show', which(draft), 200), w = staff('show', which(staff('save', workoutInput(), 200)), 200), c = staff('show', which(staff('save', challengeInput(), 200)), 200);
+            System.assertEquals('135', member('plan', one, planned(p.get('id'), '135'), 200).get('days'));
+            member('plan', one, planned(p.get('id'), '26'), 200);
+            member('plan', one, planned(w.get('id'), '7'), 200);
+            System.assertEquals(2, [SELECT COUNT() FROM WCF_Challenge_Entry__c], 'new days take the place of the old ones');
+            System.assertEquals('26', daysOf(programs(one), p.get('id')));
+            System.assertEquals('7', daysOf(mine(one), w.get('id')));
+            System.assertEquals(null, daysOf(programs(two), p.get('id')), 'nobody else has it');
+            member('plan', one, planned(c.get('id'), '1'), 404);
+            for (Object bad : new List<Object>{ '31', '11', '8', 'Mon', 135 }) member('plan', one, planned(p.get('id'), bad), 400);
+            member('lift', one, lift(p.get('id'), '10x30'), 200);
+            member('plan', two, planned(p.get('id'), null), 200);
+            System.assertEquals('26', daysOf(programs(one), p.get('id')), 'someone else taking theirs off changes nothing here');
+            member('plan', one, planned(p.get('id'), null), 200);
+            System.assertEquals(null, daysOf(programs(one), p.get('id')));
+            System.assertEquals(1, lifts(one).size(), 'what they logged stays');
+        }
+    }
+    static Map<String, Object> planned(Object item, Object days) { return new Map<String, Object>{ 'item' => item, 'days' => days }; }
+    static Object daysOf(Map<String, Object> page, Object item) {
+        for (Object o : (List<Object>) page.get('items')) if (((Map<String, Object>) o).get('id') == item) return ((Map<String, Object>) o).get('days');
+        System.assert(false, 'the item is not on the page');
+        return null;
+    }
+
     @IsTest static void anExercisePageKeepsOnlyWhatBelongsToIt() {
         System.runAs(admin()) {
             Map<String, Object> e = new Map<String, Object>{ 'id' => null, 'version' => null, 'kind' => 'Exercise', 'title' => 'ZZ squat', 'about' => 'Sit and stand.', 'minutes' => 5, 'plan' => 'x',

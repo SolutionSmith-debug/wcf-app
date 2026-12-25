@@ -323,6 +323,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   member's only: never shown to staff, even when the log is shared. A video loads from YouTube only once someone presses play, and the notices say so.
   Programs staff bring stay in Salesforce, never in this repo; the ones in `worker/lifting-starter.ts` were written for it.
 - "email wcf-admin if you want your specific workout uploaded" (Seth, Dec 23 2026): the Programs page says so. The address is the var `WORKOUT_MAIL`, never in this repo.
+- WCF's programs and workouts among a member's own (Seth, Dec 25 2026: "click a button to move it to your workouts, and then it's tracked under that tab"): one press adds
+  it on suggested weekdays, and My workouts opens on "Your week", each one's days and how far along they are (`src/lib/my-plans.ts`, `src/member/MyPlans.tsx`). Salesforce keeps
+  the weekdays only (`WCF_Challenge_Entry__c.Week_Days__c`). A program waits for the member: a day that went by moves to their next day and is never called missed. Staff never see any of it.
 - My workouts (Seth, Dec 23 2026: "a workout builder for each person where they can share it with other users or in posts"): `/member/fitness/mine` and
   `/build` (`worker/workouts.ts`, `src/lib/member-workouts.ts`, `src/member/MyWorkoutsPage.tsx`, Apex `WCF_MemberWorkouts`). Nobody else sees one until
   its owner puts it on a community post or a private message, one at a time. Salesforce copies the plan onto it (`Workout__c`): never reps or weight they

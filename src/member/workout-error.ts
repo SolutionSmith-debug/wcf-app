@@ -12,3 +12,6 @@ export function workoutError(e: unknown): string {
   }
   return memberError(e);
 }
+/** The same for one of WCF's among their own (MyPlans.tsx). */
+export const planError = (e: unknown): string =>
+  e instanceof ApiError && e.code === "not_found" ? "WCF no longer shows this one, so nothing changed. Reload the page." : memberError(e);

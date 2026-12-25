@@ -27,7 +27,7 @@ const facts = (i: FitnessWords): string =>
  * One WCF workout, challenge, recipe or lifting program, in WCF's black and red. Members read it on their Fitness page, and staff see the
  * same card before they show it. children: what this reader can do with it.
  */
-export function FitnessCard({ item: i, level = 2, tag, children }: { item: FitnessWords; level?: 2 | 4; tag?: string; children?: ReactNode }) {
+export function FitnessCard({ item: i, level = 2, tag, children }: { item: FitnessWords; level?: 2 | 3 | 4; tag?: string; children?: ReactNode }) {
   const H = `h${level}` as const, { n, unit } = lead(i), about = facts(i);
   const recipe = i.kind === "Recipe";
   return (

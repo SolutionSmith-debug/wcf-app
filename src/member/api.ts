@@ -201,6 +201,8 @@ export const memberApi = {
   removeWorkout: (entry: string) => post<{ ok: true }>("/fitness/log/remove", { entry }),
   lifting: () => send<MemberLifting>("/api/member/fitness/programs"),
   saveLift: (v: LiftInput) => post<{ ok: true }>("/fitness/lift", { ...v }),
+  /** Adds a WCF workout or program to their own workouts, or changes its days. No days takes it off. */
+  planDays: (item: string, days: number[]) => post<{ days: number[] | null }>("/fitness/plan", { item, days }),
   restartProgram: (program: string) => post<{ ok: true }>("/fitness/lift/restart", { program }),
   leaders: () => send<MemberLeaders>("/api/member/leaderboard"),
   sendPhotoProof: (v: ResultInput, jpeg: string) => post<{ ok: true }>("/leaderboard/photo", { ...v, jpeg }),

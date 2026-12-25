@@ -567,7 +567,8 @@ placed service dog, at each check-in point.
 
 ## Fitness page: workout log, workouts, challenges, recipes, lifting programs (Seth and A.J., Dec 23 2026)
 
-- `objects/WCF_Workout_Log__c`: one workout a member logged. `WCF_Challenge_Entry__c`: a member joined a challenge.
+- `objects/WCF_Workout_Log__c`: one workout a member logged. `WCF_Challenge_Entry__c`: a member joined a challenge, or added a
+  WCF workout or program to their own workouts (`Week_Days__c`, such as "135" for Monday, Wednesday and Friday; Seth, Dec 25 2026).
   `WCF_Fitness_Choice__c`: whether they share their log, from which day, and the version of the words they agreed to.
   `WCF_Fitness_Item__c`: a workout, challenge, recipe, lifting program (its tables are lines of text in `Plan__c`) or exercise page (`Video__c` is a
   YouTube video id). `WCF_Lift_Log__c`: the sets a member logged for one line of a program (`Sets__c` is "8x95,8x95,7x": reps x pounds, no pounds =
