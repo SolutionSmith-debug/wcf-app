@@ -92,6 +92,9 @@ describe("pairing people in a class", () => {
     expect(cleanGroups([[P[0], P[1]], [P[0].slice(0, 15), P[2]]], false)).toBeNull();
     expect(cleanGroups([[P[0], P[1], P[2]]], false)).toEqual([[P[0], P[1], P[2]]]);
     expect(cleanGroups([["a0XSAMPLE0000001", "a0XSAMPLE0000002"]], false)).toBeNull();
+    // Sample ids that differ only in the 16th character are still two people.
+    expect(cleanGroups([["a0XSAMPLE0004701", "a0XSAMPLE0004702"]], true)).toEqual([["a0XSAMPLE0004701", "a0XSAMPLE0004702"]]);
+    expect(cleanGroups([["a0XSAMPLE0004701", "a0XSAMPLE0004701"]], true)).toBeNull();
   });
 
   it("isn't offered to AI agents, and no role opens a shared number", () => {

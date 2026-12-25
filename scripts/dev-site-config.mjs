@@ -27,7 +27,7 @@ if (!/^[0-9a-f]{32}$/.test(out.account_id ?? "")) stop("no Cloudflare account id
 if (out.d1_databases.some((d) => !/^[0-9a-f-]{36}$/.test(d.database_id ?? ""))) stop("no database id");
 if (host(v.APP_ORIGIN) !== "wcf-app.warriorschoice.workers.dev") stop("APP_ORIGIN isn't the dev site");
 if (v.SF_LOGIN_URL !== "https://test.salesforce.com" || !host(v.SF_MEMBER_URL).endsWith("--letterfix.sandbox.my.salesforce.com")) stop("Salesforce isn't LetterFix");
-if (v.DEV_MOCK !== "0" || v.WP_EVENTS_LIVE !== "0" || v.MAIL_ALLOW === "*") stop("a setting that isn't for the dev site is on");
+if (v.DEV_MOCK !== "0" || v.WP_EVENTS_LIVE !== "0" || v.MAIL_MODE === "send" || v.MAIL_ALLOW === "*") stop("a setting that isn't for the dev site is on");
 if (out.routes || out.route) stop("the dev site has no routes");
 
 writeFileSync("wrangler.release.jsonc", JSON.stringify(out, null, 2));

@@ -7,7 +7,7 @@ import { makeEnv } from "./helpers";
 import { APP, Browser, CONTACT_A, mails } from "./member-helpers";
 import { MP4, SF, fake, member, putPart, resetFake, salesforce, today } from "./handler-fake";
 import {
-  STOP_BYTES, STOP_READS, STOP_WRITES, WARN_BYTES, alertMail, checkStorageAlert, monthOf, storageDaily, storageUse,
+  STOP_BYTES, STOP_READS, STOP_WRITES, WARN_BYTES, alertMail, checkStorageAlert, dropFile, monthOf, storageDaily, storageUse,
 } from "../worker/storage-budget";
 
 const ALERTS = "alerts@example.org";
@@ -177,6 +177,20 @@ describe("telling staff", () => {
 });
 
 describe("the daily check", () => {
+  it("tries again to delete a file that wouldn't go when staff deleted its record", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const key = "handler/00000000-0000-4000-8000-0000000000bb";
+    await e.MEDIA!.put(key, new Uint8Array(50));
+    await env.DB.prepare("INSERT INTO media_objects (key, bytes, at) VALUES (?, 50, 1)").bind(key).run();
+    const down = makeEnv({ MEDIA: { delete: () => Promise.reject(new Error("down")) } as unknown as R2Bucket });
+    expect(await dropFile(down, key)).toBe(false);
+    expect(await rows("media_objects")).toEqual([{ key, bytes: 50 }]);
+    await storageDaily(e);
+    expect(await e.MEDIA!.head(key)).toBeNull();
+    expect(await rows("media_objects")).toEqual([]);
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM app_state WHERE key LIKE 'media_drop:%'").first<{ n: number }>())?.n).toBe(0);
+  });
+
   it("counts files added outside the app, forgets ones that are gone, and drops expired holds", async () => {
     const outside = "handler/00000000-0000-4000-8000-0000000000aa";
     await e.MEDIA!.put(outside, new Uint8Array(1234));

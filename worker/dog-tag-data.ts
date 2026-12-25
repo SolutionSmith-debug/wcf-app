@@ -11,6 +11,7 @@ import { FILE_TIMEOUT_MS, pictureFrom } from "./photo-data";
 import { SalesforceError } from "./salesforce";
 import type { DogRecord } from "./dog-record-pdf";
 import type { Env } from "./types";
+import { ownFields, ownFits, type OwnAnswers } from "../src/lib/about-you";
 import { isDay } from "../src/lib/handler";
 import {
   INSURER_MAX, POLICY_MAX, TAG_CODE, TAG_LIMITS, TAG_TERMS, isPhone, isTagPart, isUseful, shownTag, type DogInsurance, type MemberTags, type ShownTag, type TagPage, type TagPart, type TagText,
@@ -40,6 +41,12 @@ const textOf = (r: Obj): TagText => ({
   care: str(r.care, TAG_LIMITS.care), health: str(r.health, TAG_LIMITS.health), kinName: str(r.kinName, TAG_LIMITS.kinName), kinRelation: str(r.kinRelation, TAG_LIMITS.kinRelation),
   kinPhone: phone(r.kinPhone), vetName: str(r.vetName, TAG_LIMITS.vetName), vetPhone: phone(r.vetPhone),
 });
+/** Answers to questions the app knows, each in its own shape. Anything else is dropped. */
+const ownOf = (x: unknown): OwnAnswers => {
+  const out: OwnAnswers = {};
+  for (const [k, f] of ownFields) { const v = f.kind === "phone" ? phone(obj(x)[k]) : str(obj(x)[k], f.max); if (v && ownFits(f, v)) out[k] = v; }
+  return out;
+};
 const insuranceOf = (r: Obj): DogInsurance => ({ insurer: str(r.insurer, INSURER_MAX), policy: str(r.policy, POLICY_MAX), phone: phone(r.insurerPhone), ends: day(r.policyEnds) });
 
 /** Salesforce's list, with the dogs the handler's own pages show (their refs are what the browser sends back). */
@@ -50,19 +57,19 @@ async function shape(env: Env, contactId: string, raw: Obj, mock: boolean): Prom
     const id = (await openDogRef(env, contactId, d.ref))?.id;
     const r = list(raw.pages, 20).find((p) => p.dogId === id);
     const page: TagPage | null = r ? {
-      ...textOf(r), up: r.up === true, code: typeof r.code === "string" && TAG_CODE.test(r.code) ? r.code : null, madeOn: time(r.madeOn),
+      ...textOf(r), own: ownOf(r.own), up: r.up === true, code: typeof r.code === "string" && TAG_CODE.test(r.code) ? r.code : null, madeOn: time(r.madeOn),
       shows: (Array.isArray(r.shows) ? r.shows : []).filter(isTagPart), agreed: str(r.agreed, 20), times: Math.floor(num(r.times) ?? 0), last: time(r.last),
     } : null;
     dogs.push({ ref: d.ref, name: d.name, photo: d.photo, page, insurance: r ? insuranceOf(r) : null });
   }
-  return { firstName: str(raw.firstName, 40), dogs };
+  return { fullName: str(raw.fullName, 121), dogs };
 }
 
 export const myTags = async (env: Env, contactId: string, mock: boolean): Promise<MemberTags> =>
   shape(env, contactId, mock ? mockMe(contactId) : own(await call(env, "/me", { contact: contactId }), contactId), mock);
 
 export type TagChange =
-  | { what: "save"; shows: TagPart[]; text: TagText }
+  | { what: "save"; shows: TagPart[]; text: TagText & { own: OwnAnswers } }
   | { what: "start"; terms: string }
   | { what: "stop" } | { what: "lost" }
   | { what: "insurance"; insurance: DogInsurance };
@@ -109,7 +116,7 @@ export async function openTag(env: Env, code: string, mock: boolean): Promise<Sh
   return {
     dogName: str(r.dogName, 80), photo: r.photo === true, care: str(r.care, TAG_LIMITS.care), health: str(r.health, TAG_LIMITS.health),
     kin: kinPhone ? { name: str(r.kinName, TAG_LIMITS.kinName), relation: str(r.kinRelation, TAG_LIMITS.kinRelation), phone: kinPhone } : null,
-    vet: vetName || vetPhone ? { name: vetName, phone: vetPhone } : null, owner: str(r.owner, 40),
+    vet: vetName || vetPhone ? { name: vetName, phone: vetPhone } : null, person: str(r.person, 121), own: ownOf(r.own),
   };
 }
 
@@ -125,7 +132,7 @@ export { MemberServiceOff };
 
 // ── sample data (localhost with DEV_MOCK=1 only) ─────────────────────────────
 
-const SAMPLE_NAME = "Alex";
+const SAMPLE_NAME = "Alex Example";
 const mockPages = new Map<string, Obj[]>();
 /** A page ready to look at, but down: the first press is the handler's, here too. */
 const mockRows = (contactId: string): Obj[] => {
@@ -134,13 +141,15 @@ const mockRows = (contactId: string): Obj[] => {
     dogId: dog.dogId, code: null, madeOn: null, up: false, shows: ["name", "care", "kin"], agreed: null, times: 0, last: null,
     care: "Ranger is friendly and works for me. Keep his leash on and keep him with me if you can. If I go to a hospital, call Sam, who will come and get him.",
     health: "Allergic to chicken. One heartworm tablet on the 1st of each month.", kinName: "Sam Example", kinRelation: "Brother", kinPhone: "(555) 010-0101",
+    own: { born: "1986", blood: "O positive", allergyWhat: "Penicillin: hives and swelling.", medsThinner: "None", medsList: "Sample medicine, 500 mg, twice a day", seizureLooks: "I stare and stop answering for about a minute.",
+      seizureHelp: "Move things away from me and stay with me. Ranger will lie next to me: let him.", seizureCall: "It lasts longer than 5 minutes, or a second one starts.", hearingHow: "I hear better on my right side. Face me when you talk." },
     vetName: "Sample Animal Hospital", vetPhone: "(555) 010-0102", insurer: "Sample Mutual", policy: "UMB-000123", insurerPhone: "(555) 010-0103", policyEnds: null,
   }]);
   return mockPages.get(contactId)!;
 };
-const mockMe = (contactId: string): Obj => ({ contactId, firstName: SAMPLE_NAME, pages: mockRows(contactId) });
+const mockMe = (contactId: string): Obj => ({ contactId, fullName: SAMPLE_NAME, pages: mockRows(contactId) });
 const mockInsurance = (contactId: string): Obj => { const { insurer, policy, insurerPhone, policyEnds } = mockRows(contactId)[0] ?? {}; return { insurer, policy, insurerPhone, policyEnds }; };
-const mockShown = (p: Obj) => shownTag((p.shows as TagPart[]), textOf(p), { name: String(sampleRecord("").dogName), photo: true }, SAMPLE_NAME);
+const mockShown = (p: Obj) => shownTag((p.shows as TagPart[]), { ...textOf(p), own: ownOf(p.own) }, { name: String(sampleRecord("").dogName), photo: true }, SAMPLE_NAME);
 
 function mockChange(contactId: string, dogId: string, ch: TagChange): Obj {
   const p = mockRows(contactId).find((x) => x.dogId === dogId);
@@ -168,5 +177,5 @@ function mockOpen(code: string, count: boolean): Obj {
   const [, p] = mockFind(code), s = mockShown(p);
   if (count) Object.assign(p, { times: Number(p.times) + 1, last: new Date().toISOString() });
   return { code, dogName: s.dogName, photo: s.photo && mockHasPhoto(String(p.dogId)), care: s.care, health: s.health, kinName: s.kin?.name, kinRelation: s.kin?.relation, kinPhone: s.kin?.phone,
-    vetName: s.vet?.name, vetPhone: s.vet?.phone, owner: s.owner };
+    vetName: s.vet?.name, vetPhone: s.vet?.phone, person: s.person, own: s.own };
 }

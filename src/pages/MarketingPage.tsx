@@ -8,6 +8,7 @@ import {
 } from "../lib/marketing";
 import { marketingErrorText, readMarketing } from "../lib/marketing-api";
 import { restate } from "../lib/router";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { Filter } from "../components/Filter";
 import { FirstRows } from "../components/FirstRows";
@@ -26,14 +27,14 @@ const percent = (n: number | null) => (n === null ? "none yet" : `${(n * 100).to
 
 /** What WCF's ads cost and brought in, and visits to the website. Super admins and community relations. It only reads. */
 export function MarketingPage({ period }: { period: Span }) {
-  const { data: d, err, reload } = useData<MarketingData>(() => readMarketing(period), period, { text: marketingErrorText });
+  const { data: d, err, reload, retry } = useData<MarketingData>(() => readMarketing(period), period, { text: marketingErrorText });
   return (
     <>
       <h1>Ads and website results</h1>
       <Filter label="Period" className="fin-pick">
         {SPANS.map((s) => <button key={s.key} type="button" className="chip" aria-pressed={s.key === period} onClick={() => restate(`/ads${s.key === "30d" ? "" : `?period=${s.key}`}`)}>{s.label}</button>)}
       </Filter>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && !err && <Results d={d} onRetry={reload} />}
     </>
@@ -83,7 +84,7 @@ function Results({ d, onRetry }: { d: MarketingData; onRetry: () => void }) {
 
 function State({ s, state }: { s: SourceKey; state: Block<object>["state"] }): ReactNode {
   const a = ABOUT[s];
-  if (state === "ok") return <>connected. <a href={a.href} target="_blank" rel="noopener">Open {a.site}<span className="sr-only"> (opens in a new tab)</span></a></>;
+  if (state === "ok") return <>connected. <a className="link-btn" href={a.href} target="_blank" rel="noopener">Open {a.site}<span className="sr-only"> (opens in a new tab)</span></a></>;
   if (state === "off") return <>not connected yet. It will show {a.shows}.</>;
   if (state === "refused") return <span className="error">it didn&rsquo;t let the app in. Someone who manages the account has to check the app&rsquo;s access.</span>;
   return <span className="error">it didn&rsquo;t answer just now, so its figures are missing.</span>;

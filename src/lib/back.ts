@@ -15,7 +15,7 @@ export const staffBackLabel = (r: Route, titles: Partial<Record<Route["name"], s
 
 export function staffParent(r: Route): Parent | null {
   switch (r.name) {
-    case "home": case "menu": case "login": case "legal": case "member": case "tag": return null;
+    case "home": case "menu": case "login": case "legal": case "realWcf": case "member": case "tag": return null;
     case "person": case "mergePair": case "merge": return { href: "/people", label: "People" };
     case "teams": case "classNotes": return { href: `/resiliency?cohort=${encodeURIComponent(r.cohort)}`, label: "the class" };
     case "runClass": return { href: `/resiliency${r.cohort ? `?cohort=${encodeURIComponent(r.cohort)}` : ""}`, label: "Resiliency" };
@@ -35,6 +35,7 @@ export function staffParent(r: Route): Parent | null {
     case "boardCycle": case "boardRoster": case "boardRegister": return { href: "/board", label: "Board review" };
     case "alertSettings": return { href: "/alerts", label: "Alerts" };
     case "givingDonor": return { href: "/development/giving", label: "giving histories" };
+    case "geography": return r.state ? { href: "/donor-geography", label: "the whole map" } : HOME;
     case "connectAgent": return { href: "/agents", label: "AI agents" };
     default: return HOME;
   }

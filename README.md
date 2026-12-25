@@ -72,6 +72,25 @@ object (`scripts/letterfix-changes.mjs`). A save Salesforce hasn't finished afte
 Password checking needs more processor time than Cloudflare's free plan allows, so the WCF account
 must be on Workers Paid.
 
+## Floods of traffic
+Cloudflare absorbs large network attacks for every site on it. The app adds its own counts for floods of ordinary-looking requests
+(`worker/flood.ts`), checked before the database or Salesforce is asked anything. They are Cloudflare rate limiting bindings
+(`ratelimits` in `wrangler.jsonc`; a `wrangler.local.jsonc` needs the same block), for each Cloudflare location, each minute:
+
+| Count | Limit | What it is for |
+|---|---|---|
+| `NET_LIMIT` | 3,000 | One network, pages and data counted apart. A class of 60 opening My steps together is about 1,100. |
+| `DOOR_LIMIT` | 600 | One network, not signed in, for each area (sign-in, emergency page, hours links, agents) |
+| `DOOR_ALL_LIMIT` | 9,000 | Everyone not signed in, for each area. Over it that area closes for a minute; people signed in carry on. |
+| `PERSON_LIMIT` | 600 | One signed-in person. After 10,000 requests in a day a member's account slows to a few a minute. |
+
+- **Salesforce's daily calls** (`worker/sf-room.ts`), looked at every 5 minutes: from 90% used, members' pages stop reading for the moment. Staff, safety notices and anything sent or saved keep going.
+- **Told about it**: the hourly check on Systems & Governance has "Unusual traffic" and "Salesforce calls for today", and emails `STAFF_ALERT_TO`.
+- **Cost**: Cloudflare > Billing > Spend Management has an email alert, and a spending limit that switches the app off when it is reached.
+- **At go-live**, on WCF's own web address: turn on Cloudflare's rate limiting rule for `/api/` and `/auth/`, Bot Fight Mode and the managed rules, know where
+  "Under Attack" mode is, and set `workers_dev` to false, or the old address stays a way around all of them. Those rules don't exist for a workers.dev address.
+- Never test this against the live site, Salesforce or Cloudflare: `test/flood.test.ts` floods a private copy.
+
 ## Member accounts
 1. **Invitation.** Staff send one from the person's page, or a new Resiliency interest form does it
    (`INTEREST_INVITES="1"`, checked every minute). It is bound to the exact Contact. Forms that match
@@ -108,8 +127,20 @@ any passkeys made on the workers.dev address stop working there; members sign in
 add a new one.
 
 Email: `MAIL_MODE="outbox"` keeps account emails, encrypted, on Systems & Governance for Salesforce
-admins. Real sending needs `MAIL_MODE="send"`, a `send_email` binding named `EMAIL`, `MAIL_FROM`, and
+admins. `"admin"` really sends, to `STAFF_ALERT_TO` only, and holds the rest: the dev site uses this. `"send"` really sends to
 `MAIL_ALLOW` (a list of test addresses, or `*` for everyone).
+
+It goes out through Google as WCF's info address (`worker/google-mail.ts`):
+1. In WCF's Google Cloud project (Gmail API on, consent screen Internal), make a Web application client with the redirect address
+   `<the app's address>/auth/google-mail`.
+2. Put its two keys in the Worker as secrets: `GOOGLE_MAIL_CLIENT_ID` and `GOOGLE_MAIL_CLIENT_SECRET`.
+3. The program addresses go in the secret `MAIL_SENDERS`, as JSON: `{"resiliency":"…","k9":"…","community":"…"}`. One left out
+   uses the info address. In the info mailbox's Gmail settings, add each one (and the admin one) under "Send mail as".
+4. A Salesforce admin presses Connect Google on Systems & Governance, signs in to Google as the info address, and presses Send
+   test emails. An address missing from "Send mail as" shows the info address as its sender instead.
+
+Google allows about 2,000 emails a day from one mailbox. Without Google's keys the app falls back to a Cloudflare `send_email`
+binding named `EMAIL` with `MAIL_FROM`.
 
 Program steps and form invitations need the Salesforce service user: see `salesforce/README.md`.
 
@@ -143,13 +174,13 @@ is empty: without it the page says the 3D dog isn't there. `worker/dog-lessons.t
 
 ## Store orders
 Staff with the Salesforce permission set `WCF_Store_Orders` follow the website shop's orders on **Store orders**: paid,
-to print, ready to ship, shipped. Orders stay in WooCommerce. "Printed" is the mark the shop's print-ticket email sets,
+to print, ready to ship, on hold, shipped. Orders stay in WooCommerce. "Printed" is the mark the shop's print-ticket email sets,
 and "shipped" is what ShipStation tells WooCommerce, so the emails, the website and the app agree. The Development page's
 shop totals come through the same add-on and key.
 
 The app reads the shop through a small add-on on the website (`website/app-orders.php`, a WPCode PHP snippet), not
-with a WooCommerce key. The add-on has three routes: list orders, set or undo the printed mark, and shop totals with no
-names. It never sends an email address, phone number, street address or payment detail. All three are POST, because the
+with a WooCommerce key. The add-on has four routes: list orders, set or undo the printed mark, move an order along, and shop totals
+with no names. It never sends an email address, phone number, street address or payment detail. All four are POST, because the
 website's host keeps copies of GET answers. Check it with `php website/app-orders.test.php`.
 
 Setup (WCF does the steps with the key):
@@ -157,6 +188,15 @@ Setup (WCF does the steps with the key):
 2. Cloudflare: add it as the secret `SHOP_ORDERS_KEY` (`wrangler secret put SHOP_ORDERS_KEY`, or the Worker's
    Settings > Variables and Secrets). Set `WC_URL`, the shop site's address, in `wrangler.local.jsonc`.
 3. To stop it, press **Switch off** on the same page.
+
+**Moving orders along** (Seth, Dec 24 2026: "manage our full shop workflow from the backend"): packed, on hold, shipped (with or
+without a tracking number) and not shipped. Off until an administrator ticks the box on WCF App Link, and hidden in the app until then.
+Only "shipped" emails the customer. An order waiting for payment, a cancellation and a refund stay in WooCommerce.
+
+**Shipping labels** (`worker/store-label.ts`, `worker/shipstation.ts`): staff type the packed weight, see each service's price, buy, print
+and void, from WCF's own ShipStation account (its API V2). Setup: ShipStation > Settings > Account > API Settings, make a V2 key, and add it
+to Cloudflare as the secret `SHIPSTATION_KEY`. **The key spends real postage wherever it is set, the dev site included.** ShipStation has no
+practice mode for a shop order's label: test with a made-up order and void the label. Without the key the page sends staff to ShipStation.
 
 ## Shop products and the members' shop
 Built Dec 23 2026 (Seth: "a store that only our app users can access", with "the regular website and this website shop

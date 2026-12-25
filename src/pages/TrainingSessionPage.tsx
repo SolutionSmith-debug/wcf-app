@@ -1,12 +1,14 @@
 import { useEffect, useId, useState, type ClipboardEvent, type FormEvent } from "react";
 import { Said } from "../components/Said";
-import { PersonLink, Section } from "../components/Section";
+import { Section } from "../components/Section";
+import { onLink } from "../lib/router";
 import { ago, etInput, etTime, fromEtInput } from "../lib/format";
 import {
   PART_KEYS, PART_MAX, ROUGH_MAX, SESSION_LENGTHS, linkInInvitation, practiceItems, sessionOver, suitsText, zoomLink,
   type PartKey, type SessionParts, type StaffSessionDetail, type StaffSessionSaved, type StaffSessions,
 } from "../lib/training-sessions";
 import { sessionErrorText, sessionsApi, toldText } from "../lib/training-sessions-api";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import "../styles/training-sessions.css";
 
@@ -42,13 +44,14 @@ export function TrainingSessionPage({ id }: { id: string }) {
       setBusy(false);
     }
   };
-  if (!d) return <><h1>One-on-one session</h1>{read.err ? <p className="error" role="alert">{read.err}</p> : <p className="empty">Loading…</p>}</>;
+  if (!d) return <><h1>One-on-one session</h1>{read.err ? <LoadError err={read.err} retry={read.retry} /> : <p className="empty">Loading…</p>}</>;
   const open = d.status === "Asked" || d.status === "Scheduled";
   return (
     <>
       <div className="page-head">
-        <h1>{d.dog ?? "One-on-one session"} with <PersonLink id={d.personId} name={d.person} /></h1>
+        <h1>{d.dog ?? "One-on-one session"} with {d.person}</h1>
         <p className="fresh">{d.status === "Asked" ? `Waiting for a time. Asked ${ago(d.askedOn)}.` : d.status === "Cancelled" ? "Called off." : `${etTime(d.startsAt)}, ${d.minutes} minutes${d.trainer ? `, with ${d.trainer}` : ""}.`}</p>
+        {d.personId && <p><a className="go" href={`/person/${d.personId}`} onClick={onLink}>Open {d.person}&rsquo;s page</a></p>}
       </div>
       <Said text={said} />
       {err && <p className="error" role="alert">{err}</p>}

@@ -12,7 +12,7 @@
     "build": "vite build",
     "preview": "npm run build && vite preview",
     "deploy": "test -f wrangler.local.jsonc || (echo \"Missing wrangler.local.jsonc (WCF account lock). See README.\" && exit 1); test -f public/dog3d/lessons.json || echo \"Warning: public/dog3d is empty, so the 3D dog will be missing. See README.\"; npm run build && XDG_CONFIG_HOME=$HOME/.config/wcf-wrangler wrangler deploy --config wrangler.local.jsonc",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.worker.json --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.worker.json --noEmit && tsc -p tsconfig.test.json --noEmit && node scripts/plain-links.mjs",
     "test": "vitest run",
     "db:migrate:local": "wrangler d1 migrations apply wcf-app-db --local",
     "a11y": "node scripts/a11y.mjs",

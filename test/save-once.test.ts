@@ -1,7 +1,7 @@
 // One press of Save is one record, also when its answer is lost (src/lib/save-once.ts).
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { call, makeEnv } from "./helpers";
-import { forgetSaves, saveOnce } from "../src/lib/save-once";
+import { forgetSaves, maybeSaved, saveOnce } from "../src/lib/save-once";
 
 afterEach(() => { forgetSaves(); vi.useRealTimers(); });
 const lose = async (where: string, what: unknown) => { let k = ""; await saveOnce(where, what, async (key) => { k = key; throw new Error("lost"); }).catch(() => undefined); return k; };
@@ -46,5 +46,14 @@ describe("a workout or a workbook note sent twice with one key (sample data)", (
       expect([await send(to, body, "press-0000000000000001"), await send(to, body, "press-0000000000000001"), await count()], to).toEqual([200, 200, 1]);
       expect([await send(to, body), await count()], to).toEqual([200, 2]);
     }
+  });
+});
+
+describe("a staff save whose answer never came", () => {
+  it("may be there; a page or a search that didn't load never is, nor a plain refusal", () => {
+    expect(maybeSaved("/api/time/start", "POST", "salesforce_unavailable")).toBe(true);
+    expect(maybeSaved("/api/time/start", "POST", "rejected")).toBe(false);
+    expect(maybeSaved("/api/home", undefined, "salesforce_unavailable")).toBe(false);
+    expect(maybeSaved("/api/people", "POST", "salesforce_unavailable")).toBe(false);
   });
 });

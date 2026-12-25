@@ -7,6 +7,7 @@ import { longDay, shortDate } from "../lib/format";
 import { navigate, onLink } from "../lib/router";
 import { canStart, easternTime, meetingNumber, nextNight, type ClassNight, type RunClass, type ZoomNeed } from "../lib/run-class";
 import { runApi, runErrorText } from "../lib/run-class-api";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { BattleBuddies } from "../components/BattleBuddies";
 import { Said } from "../components/Said";
@@ -24,7 +25,7 @@ const slidesHref = (week: number) => `/resiliency/slides?week=${week}`;
  * their uploaded slides for each week, all that"). Tonight on top, then Zoom, battle buddies and the seven weeks.
  */
 export function RunClassPage({ cohort }: { cohort: string | null }) {
-  const { data: d, err, reload } = useData(() => runApi.board(cohort), cohort ?? "", { keep: true, text: runErrorText });
+  const { data: d, err, reload, retry } = useData(() => runApi.board(cohort), cohort ?? "", { keep: true, text: runErrorText });
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 30_000); return () => window.clearInterval(t); }, []);
   const c = d?.cohort ?? null, next = d && nextNight(d, now);
@@ -34,7 +35,7 @@ export function RunClassPage({ cohort }: { cohort: string | null }) {
         <h1>Run a class</h1>
         <p className="fresh">Zoom, battle buddies, the slides for each week, and what&rsquo;s left to do after class.</p>
       </div>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && d.classes.length > 1 && (
         <Filter label="Class">
@@ -86,7 +87,7 @@ function Tonight({ d, id, night, now }: { d: RunClass; id: string; night: ClassN
           : open ? "Opens the meeting with you as the host. If Zoom asks you to sign in instead, use WCF's class host account or call the office."
           : `Opens at ${easternTime(night.opens)}${tonight ? "" : ` on ${longDay(night.date)}`}, two hours before class.`}
       </p>
-      {link && <p role="status">Your browser blocked the new window. <a href={link} target="_blank" rel="noreferrer">Open the meeting here</a>.</p>}
+      {link && <p role="status">Your browser blocked the new window. <a className="go" href={link} target="_blank" rel="noreferrer">Open the meeting here</a></p>}
       {err && <p className="error" role="alert">{err}</p>}
     </section>
   );

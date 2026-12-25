@@ -97,8 +97,8 @@ function Waiting({ d }: { d: DevelopmentOverview }) {
       <ul className="use-waiting">
         {items.map((x) => <li key={x.key}><div><b>{x.what}</b>{x.why && <p className="row-meta">{x.why}</p>}</div>{x.go}</li>)}
       </ul>
-      {thanksToDo === null && d.gifts.available && <p className="hint">Salesforce didn&rsquo;t say how many thank-yous are waiting. <a href="/development/thank-yous" onClick={onLink}>Open thank-yous</a> to see.</p>}
-      {err && <p className="hint">Grant reports couldn&rsquo;t be checked just now. <a href="/development/grants" onClick={onLink}>Open grants</a> to see.</p>}
+      {thanksToDo === null && d.gifts.available && <p className="hint">Salesforce didn&rsquo;t say how many thank-yous are waiting. <a className="link-btn" href="/development/thank-yous" onClick={onLink}>Open thank-yous</a></p>}
+      {err && <p className="hint">Grant reports couldn&rsquo;t be checked just now. <a className="link-btn" href="/development/grants" onClick={onLink}>Open grants</a></p>}
     </Section>
   );
 }

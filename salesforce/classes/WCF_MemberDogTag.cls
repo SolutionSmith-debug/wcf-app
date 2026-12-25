@@ -4,7 +4,7 @@
  *
  *   GET  /services/apexrest/wcfmemberdogtag/v1/me?contact=<Contact Id>       their dogs, each with its page and insurance
  *   GET  /services/apexrest/wcfmemberdogtag/v1/record?contact=&dog=          everything on record about that dog's training
- *   POST /services/apexrest/wcfmemberdogtag/v1/save       {contact, dog, shows, care, health, kinName, kinRelation, kinPhone, vetName, vetPhone}
+ *   POST /services/apexrest/wcfmemberdogtag/v1/save       {contact, dog, shows, care, health, kinName, kinRelation, kinPhone, vetName, vetPhone, own}
  *   POST /services/apexrest/wcfmemberdogtag/v1/start      {contact, dog, terms}   put the page up
  *   POST /services/apexrest/wcfmemberdogtag/v1/stop       {contact, dog}          take it down; the same patch works again later
  *   POST /services/apexrest/wcfmemberdogtag/v1/lost       {contact, dog}          take it down and end that patch's code for good
@@ -13,7 +13,8 @@
  *   POST /services/apexrest/wcfmemberdogtag/v1/photo      {code}   the same, for the dog's photo
  *
  * open and photo answer a stranger, so shown() alone decides what leaves: only the parts ticked in Shows__c, never the
- * handler's last name, address, health, program or insurance. A code that was never made, one that was retired, a page that is
+ * handler's address, program or insurance. Their full name and own health (Own_Health__c) are parts they tick like the others
+ * (Seth, Dec 24 2026), and leave only once they agreed to the words that say so (OWN_TERMS). A code that was never made, one that was retired, a page that is
  * down and a dog that is no longer placed with that handler all read as the same "not_found".
  * The code is 16 characters out of 32 (80 bits, made by Crypto), so it can't be guessed; the app also limits how often one
  * network may ask. Each opening adds one to a count the handler sees. Nothing about who opened it is kept.
@@ -28,7 +29,30 @@
 @RestResource(urlMapping='/wcfmemberdogtag/v1/*')
 global without sharing class WCF_MemberDogTag {
     /** What a handler can show. The same list as TAG_PARTS in the app's src/lib/dog-tag.ts. */
-    @TestVisible static final List<String> PARTS = new List<String>{ 'name', 'photo', 'care', 'health', 'kin', 'vet', 'owner' };
+    @TestVisible static final List<String> PARTS = new List<String>{ 'name', 'photo', 'care', 'health', 'kin', 'vet', 'person', 'born', 'blood', 'allergy', 'meds', 'devices', 'doctor', 'seizure', 'diabetes', 'heart', 'breath', 'tbi', 'ptsd', 'hearing', 'sight', 'speech', 'mobility', 'other', 'more' };
+    /** The questions in each part about the handler, with the most characters each keeps. The same as OWN_BLOCKS in the app's src/lib/about-you.ts. */
+    @TestVisible static final Map<String, Map<String, Integer>> OWN_FIELDS = new Map<String, Map<String, Integer>>{
+        'born' => new Map<String, Integer>{ 'born' => 4 },
+        'blood' => new Map<String, Integer>{ 'blood' => 11 },
+        'allergy' => new Map<String, Integer>{ 'allergyWhat' => 500, 'allergyEpi' => 200 },
+        'meds' => new Map<String, Integer>{ 'medsThinner' => 200, 'medsList' => 1000 },
+        'devices' => new Map<String, Integer>{ 'devices' => 500 },
+        'doctor' => new Map<String, Integer>{ 'doctorName' => 80, 'doctorPhone' => 30 },
+        'seizure' => new Map<String, Integer>{ 'seizureLooks' => 300, 'seizureHelp' => 300, 'seizureMeds' => 200, 'seizureCall' => 200 },
+        'diabetes' => new Map<String, Integer>{ 'diabetesType' => 12, 'diabetesInsulin' => 200, 'diabetesLow' => 300, 'diabetesHelp' => 300 },
+        'heart' => new Map<String, Integer>{ 'heartWhat' => 200, 'heartHelp' => 300 },
+        'breath' => new Map<String, Integer>{ 'breathWhat' => 200, 'breathHelp' => 300 },
+        'tbi' => new Map<String, Integer>{ 'tbiSigns' => 300, 'tbiHelp' => 300 },
+        'ptsd' => new Map<String, Integer>{ 'ptsdSigns' => 300, 'ptsdHelp' => 300, 'ptsdAvoid' => 300 },
+        'hearing' => new Map<String, Integer>{ 'hearingHow' => 300 },
+        'sight' => new Map<String, Integer>{ 'sightHow' => 300 },
+        'speech' => new Map<String, Integer>{ 'speechHow' => 300 },
+        'mobility' => new Map<String, Integer>{ 'mobilityWhat' => 200, 'mobilityMove' => 300 },
+        'other' => new Map<String, Integer>{ 'otherWhat' => 200, 'otherHelp' => 300 },
+        'more' => new Map<String, Integer>{ 'more' => 1000 }
+    };
+    /** The first words that say a name and health details are public. Someone who agreed only to older ones shows neither. */
+    static final String OWN_TERMS = '2026-12-25';
     static final String LETTERS = '23456789abcdefghjkmnopqrstuvwxyz';
     static final Integer CODE_LENGTH = 16, MOST_SESSIONS = 2000;
 
@@ -85,7 +109,7 @@ global without sharing class WCF_MemberDogTag {
     /** Newest first: after two records of one person are merged there can be two for one dog, and the newest counts. */
     static List<WCF_Dog_Emergency__c> rows(Id cid) {
         return [SELECT Id, Dog__c, Code__c, Code_Made_On__c, Page_On__c, Shows__c, Care__c, Dog_Health__c, Kin_Name__c, Kin_Relation__c, Kin_Phone__c,
-                Vet_Name__c, Vet_Phone__c, Agreed_Version__c, Times_Opened__c, Last_Opened__c, Insurer__c, Policy_Number__c, Insurer_Phone__c, Policy_Ends__c
+                Vet_Name__c, Vet_Phone__c, Own_Health__c, Agreed_Version__c, Times_Opened__c, Last_Opened__c, Insurer__c, Policy_Number__c, Insurer_Phone__c, Policy_Ends__c
                 FROM WCF_Dog_Emergency__c WHERE Handler__c = :cid AND Dog__c != null ORDER BY Page_On__c DESC, LastModifiedDate DESC, Id DESC LIMIT 100];
     }
     static WCF_Dog_Emergency__c row(Id cid, Id dogId) {
@@ -104,12 +128,12 @@ global without sharing class WCF_MemberDogTag {
             pages.add(new Map<String, Object>{
                 'dogId' => x.Dog__c, 'code' => x.Code__c, 'madeOn' => gmt(x.Code_Made_On__c), 'up' => x.Page_On__c, 'shows' => ticked(x.Shows__c),
                 'care' => x.Care__c, 'health' => x.Dog_Health__c, 'kinName' => x.Kin_Name__c, 'kinRelation' => x.Kin_Relation__c, 'kinPhone' => x.Kin_Phone__c,
-                'vetName' => x.Vet_Name__c, 'vetPhone' => x.Vet_Phone__c, 'agreed' => x.Agreed_Version__c,
+                'vetName' => x.Vet_Name__c, 'vetPhone' => x.Vet_Phone__c, 'own' => answers(x), 'agreed' => x.Agreed_Version__c,
                 'times' => x.Times_Opened__c == null ? 0 : x.Times_Opened__c.intValue(), 'last' => gmt(x.Last_Opened__c),
                 'insurer' => x.Insurer__c, 'policy' => x.Policy_Number__c, 'insurerPhone' => x.Insurer_Phone__c, 'policyEnds' => ymd(x.Policy_Ends__c)
             });
         }
-        return new Map<String, Object>{ 'contactId' => cid, 'firstName' => [SELECT FirstName FROM Contact WHERE Id = :cid].FirstName, 'dogs' => WCF_MemberHandler.dogList(ps), 'pages' => pages };
+        return new Map<String, Object>{ 'contactId' => cid, 'fullName' => [SELECT Name FROM Contact WHERE Id = :cid].Name, 'dogs' => WCF_MemberHandler.dogList(ps), 'pages' => pages };
     }
 
     static void savePage(Id cid, Id dogId, Map<String, Object> b) {
@@ -128,14 +152,43 @@ global without sharing class WCF_MemberDogTag {
         x.Kin_Phone__c = phone(b, 'kinPhone');
         x.Vet_Name__c = text(b, 'vetName', 80);
         x.Vet_Phone__c = phone(b, 'vetPhone');
+        x.Own_Health__c = ownFrom(b.get('own'));
         if (x.Page_On__c == true && !useful(x)) throw fail(400, 'nothing_shown');
+        if (x.Page_On__c == true && !agreedOwn(x)) for (String p : picked) if (p == 'person' || OWN_FIELDS.containsKey(p)) throw fail(400, 'agree_first');
         upsert x;
     }
 
-    /** A page has to tell the person who scans it something they can act on: what to do with the dog, or who to call. */
+    /** A page has to tell the person who scans it something they can act on: what to do with the dog, who to call, or the handler's health. */
     static Boolean useful(WCF_Dog_Emergency__c x) {
         Set<String> t = new Set<String>(ticked(x.Shows__c));
-        return (t.contains('care') && String.isNotBlank(x.Care__c)) || (t.contains('kin') && String.isNotBlank(x.Kin_Phone__c));
+        Map<String, Object> own = ownShown(x);
+        own.remove('born');
+        return !own.isEmpty() || (t.contains('care') && String.isNotBlank(x.Care__c)) || (t.contains('kin') && String.isNotBlank(x.Kin_Phone__c));
+    }
+
+    static Boolean agreedOwn(WCF_Dog_Emergency__c x) { return x.Agreed_Version__c != null && x.Agreed_Version__c.compareTo(OWN_TERMS) >= 0; }
+    static Map<String, Object> answers(WCF_Dog_Emergency__c x) {
+        return String.isBlank(x.Own_Health__c) ? new Map<String, Object>() : (Map<String, Object>) JSON.deserializeUntyped(x.Own_Health__c);
+    }
+    /** Their answers in the parts they ticked. */
+    static Map<String, Object> ownShown(WCF_Dog_Emergency__c x) {
+        Map<String, Object> all = answers(x), out = new Map<String, Object>();
+        for (String p : ticked(x.Shows__c)) if (OWN_FIELDS.containsKey(p)) for (String k : OWN_FIELDS.get(p).keySet()) if (all.get(k) != null) out.put(k, all.get(k));
+        return out;
+    }
+    /** What they typed about themselves, as it is kept: known questions only. Null when there is nothing. */
+    static String ownFrom(Object raw) {
+        if (raw == null) return null;
+        if (!(raw instanceof Map<String, Object>)) throw fail(400, 'bad_request');
+        Map<String, Object> b = (Map<String, Object>) raw, keep = new Map<String, Object>();
+        Map<String, Integer> known = new Map<String, Integer>();
+        for (Map<String, Integer> m : OWN_FIELDS.values()) known.putAll(m);
+        for (String k : b.keySet()) {
+            if (!known.containsKey(k)) throw fail(400, 'bad_request');
+            String s = k == 'doctorPhone' ? phone(b, k) : text(b, k, known.get(k));
+            if (s != null) keep.put(k, s);
+        }
+        return keep.isEmpty() ? null : JSON.serialize(keep);
     }
 
     static void putUp(Id cid, Id dogId, String terms) {
@@ -201,8 +254,8 @@ global without sharing class WCF_MemberDogTag {
     /** The page this code opens, or "not_found" for every reason there is not to. */
     static WCF_Dog_Emergency__c byCode(String code) {
         if (code == null || !Pattern.matches('[' + LETTERS + ']{16}', code)) throw fail(404, 'not_found');
-        List<WCF_Dog_Emergency__c> xs = [SELECT Id, Handler__c, Handler__r.FirstName, Dog__c, Dog__r.Name, Page_On__c, Shows__c, Care__c, Dog_Health__c, Kin_Name__c,
-            Kin_Relation__c, Kin_Phone__c, Vet_Name__c, Vet_Phone__c, Times_Opened__c FROM WCF_Dog_Emergency__c WHERE Code__c = :code AND Page_On__c = true LIMIT 1];
+        List<WCF_Dog_Emergency__c> xs = [SELECT Id, Handler__c, Handler__r.Name, Dog__c, Dog__r.Name, Page_On__c, Shows__c, Care__c, Dog_Health__c, Kin_Name__c,
+            Kin_Relation__c, Kin_Phone__c, Vet_Name__c, Vet_Phone__c, Own_Health__c, Agreed_Version__c, Times_Opened__c FROM WCF_Dog_Emergency__c WHERE Code__c = :code AND Page_On__c = true LIMIT 1];
         if (xs.isEmpty() || xs[0].Handler__c == null || xs[0].Dog__c == null) throw fail(404, 'not_found');
         for (Placement__c p : WCF_MemberHandler.placements(xs[0].Handler__c)) if (p.Dog__c == xs[0].Dog__c) return xs[0];
         throw fail(404, 'not_found');
@@ -219,7 +272,8 @@ global without sharing class WCF_MemberDogTag {
             'health' => t.contains('health') ? x.Dog_Health__c : null,
             'kinName' => kin ? x.Kin_Name__c : null, 'kinRelation' => kin ? x.Kin_Relation__c : null, 'kinPhone' => kin ? x.Kin_Phone__c : null,
             'vetName' => vet ? x.Vet_Name__c : null, 'vetPhone' => vet ? x.Vet_Phone__c : null,
-            'owner' => t.contains('owner') ? x.Handler__r.FirstName : null
+            'person' => t.contains('person') && agreedOwn(x) ? x.Handler__r.Name : null,
+            'own' => agreedOwn(x) ? ownShown(x) : new Map<String, Object>()
         };
     }
 

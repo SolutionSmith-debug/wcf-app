@@ -85,6 +85,40 @@ private class WCF_AppHandlerTest {
     }
 
     @IsTest
+    static void staffDeleteAPhotoOrVideoButNeverAReceipt() {
+        Id vid = [SELECT Id FROM WCF_Handler_Upload__c WHERE Kind__c = 'Training video'].Id;
+        Id rid = [SELECT Id FROM WCF_Handler_Upload__c WHERE Kind__c = 'Receipt'].Id;
+        System.runAs(staff()) {
+            List<Object> media = (List<Object>) call('GET', 'uploads', new Map<String, String>{ 'show' => 'media' }, null).get('items');
+            System.assertEquals(1, media.size(), 'photos and videos only');
+            System.assertEquals(404, call('POST', 'remove', null, JSON.serialize(new Map<String, Object>{ 'id' => rid })).get('_status'));
+            System.assertEquals(200, call('POST', 'seen', null, JSON.serialize(new Map<String, Object>{ 'id' => vid })).get('_status'));
+            Map<String, Object> r = call('POST', 'remove', null, JSON.serialize(new Map<String, Object>{ 'id' => vid }));
+            System.assertEquals(200, r.get('_status'), r);
+            System.assertEquals('handler/0f8fad5b-d9cb-469f-a165-70867728950e', r.get('storageKey'));
+            System.assertEquals(404, call('POST', 'remove', null, JSON.serialize(new Map<String, Object>{ 'id' => vid })).get('_status'), 'gone');
+        }
+        System.assertEquals(0, [SELECT COUNT() FROM WCF_Handler_Upload__c WHERE Id = :vid]);
+        System.assertEquals(1, [SELECT COUNT() FROM WCF_Handler_Upload__c WHERE Id = :rid]);
+    }
+
+    @IsTest
+    static void someoneWithoutTheRoleDeletesNothing() {
+        Id vid = [SELECT Id FROM WCF_Handler_Upload__c WHERE Kind__c = 'Training video'].Id;
+        User u = staff();
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            delete [SELECT Id FROM PermissionSetAssignment WHERE AssigneeId = :u.Id AND PermissionSet.Name = 'WCF_Handler_Uploads'];
+            u.ProfileId = [SELECT Id FROM Profile WHERE Name = 'Minimum Access - Salesforce'].Id;
+            update u;
+        }
+        System.runAs(u) {
+            Object status = call('POST', 'remove', null, JSON.serialize(new Map<String, Object>{ 'id' => vid })).get('_status');
+            System.assert(status == 403 || status == 404, status);
+        }
+        System.assertEquals(1, [SELECT COUNT() FROM WCF_Handler_Upload__c WHERE Id = :vid]);
+    }
+
+    @IsTest
     static void mediaGivesTheStorageKeyForPhotosAndVideosOnly() {
         System.runAs(staff()) {
             Id vid = [SELECT Id FROM WCF_Handler_Upload__c WHERE Kind__c = 'Training video'].Id;

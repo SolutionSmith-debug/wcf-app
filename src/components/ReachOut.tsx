@@ -34,8 +34,8 @@ export function ReachOut({ to, contact = true, onReached, onTried }: { to: Reach
       <div className="reach-line">
         {contact && !to.phone && !to.email && <span className="row-meta">No phone or email on file</span>}
         {/* Tapping the number starts the call on their phone, so the question about it is ready when they come back. */}
-        {contact && to.phone && <a href={`tel:${to.phone.replace(/[^\d+]/g, "")}`} onClick={() => { setDone(null); setStep("call"); }}><span className="sr-only">Call {to.name}, </span>{to.phone}</a>}
-        {contact && to.email && <a href={`mailto:${to.email}`} onClick={(e) => { e.preventDefault(); setDone(null); setStep("message"); }}><span className="sr-only">Write to {to.name}, </span>{to.email}</a>}
+        {contact && to.phone && <a className="link-btn" href={`tel:${to.phone.replace(/[^\d+]/g, "")}`} onClick={() => { setDone(null); setStep("call"); }}><span className="sr-only">Call {to.name}, </span>{to.phone}</a>}
+        {contact && to.email && <a className="link-btn" href={`mailto:${to.email}`} onClick={(e) => { e.preventDefault(); setDone(null); setStep("message"); }}><span className="sr-only">Write to {to.name}, </span>{to.email}</a>}
         {!rec.saved && (
           <span className="reach-do">
             <button type="button" className="btn-line" aria-expanded={step === "message"} onClick={() => flip("message")}>{step === "message" ? "Close" : "Message"}<span className="sr-only"> {to.name}</span></button>
@@ -96,7 +96,7 @@ function Compose({ to, ways, onSent }: { to: ReachTo; ways: ReachWays; onSent: (
     try {
       onSent(await api.reachMessage(to.id, way, text));
     } catch (x) {
-      setErr(x instanceof ApiError && x.code === "email_failed" ? "The email didn't go out, and nothing was logged. Check the address and try again." : errorText(x));
+      setErr(x instanceof ApiError && x.code === "email_failed" ? "The email didn't go out, and nothing was logged. Try again in a few minutes. If it fails again, check the address or call them." : errorText(x));
       setBusy(false);
     }
   };

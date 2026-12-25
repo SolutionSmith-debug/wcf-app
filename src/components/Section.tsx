@@ -57,6 +57,7 @@ export function JumpTo({ id, className, children }: { id: string; className?: st
   return <a className={className} href={`#${id}`} onClick={go}>{children}</a>;
 }
 
+/** A person's name, in the cut frame (Seth, Dec 24 2026: "brand the name buttons with our cut rectangle"). */
 export function PersonLink({ id, name }: { id: string | null; name: ReactNode }) {
-  return id ? <a href={`/person/${id}`} className="plink" onClick={onLink}>{name}</a> : <span>{name}</span>;
+  return id ? <a href={`/person/${id}`} className="link-btn plink" onClick={onLink}>{name}</a> : <span>{name}</span>;
 }

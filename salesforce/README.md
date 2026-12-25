@@ -39,9 +39,9 @@ Sandbox (LetterFix) first; Production only after sign-off.
     `expenses` gives every receipt dated in a year or quarter for the handler's own tax report; it needs no open
     Placement, and says `more` instead of sending a short list. Deploy it before the Worker that asks for it.
   - `classes/WCF_AppHandler.cls` + `WCF_AppHandlerTest.cls` — `/services/apexrest/wcfapphandler/v1/*` for the
-    staff "Handler uploads" page (`with sharing`, USER_MODE; only the "seen" mark is made past sharing, because uploads
-    are Private and staff own none).
-  - `permissionsets/WCF_Handler_Uploads` — read the uploads and mark them seen. Assign to staff who work with
+    staff "Handler uploads" page (`with sharing`, USER_MODE; only the "seen" mark and deleting a photo
+    or video (`POST remove`, the same role) are made past sharing, because uploads are Private and staff own none).
+  - `permissionsets/WCF_Handler_Uploads` — read the uploads, mark them seen, and delete a photo or video in the app. Assign to staff who work with
     handlers (with `WCF_App_User`).
   - Deploy order: the object and its fields, `WCF_MemberHandler`, `WCF_AppHandler`, the tests, then the
     permission sets. Cloudflare: create the bucket once (`wrangler r2 bucket create wcf-app-handler-media`)
@@ -483,6 +483,13 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - Order: the object, then the classes (`WCF_AppApi` with `WCF_AppReach`), then the two permission sets. Tests: `WCF_AppReachTest`, and the
   lines added to `WCF_PersonMergeTest` and `WCF_AppTracksWorkTest`.
 
+## A participant's primary care doctor (Seth, Dec 24 2026)
+- `WCF_AppDoctor` (`/wcfapp/v1/doctor/*`, in `WCF_App_User`): `of`, `save`, `remove`, `start` and `done` (an email, kept before it goes), `call`. Answers only the Resiliency
+  track and leadership who can read program enrollments (`WCF_AppTracks.opens`), about someone they can open, never themselves.
+- `WCF_Doctor__c` (the details; the newest one counts) and `WCF_Doctor_Contact__c` (each email and call) have no permission set access: only this class reads them.
+  Both follow the person through a merge and an undo, and go when the person's record is deleted.
+- Order: the two objects, the class, then `WCF_App_User`. Tests: `WCF_AppDoctorTest`, and the lines added to `WCF_PersonMergeTest`.
+
 ## People staff couldn't reach (Seth, Dec 24 2026)
 - A follow-up recorded as Unable to Reach joins a group of its own: `WCF_OutreachRetryTrigger` sets `Retry_State__c` and five more fields on
   `WCF_Outreach__c`, and clears them when the status changes. So it is the same from the app, the one-tap page and Salesforce. One
@@ -574,7 +581,8 @@ placed service dog, at each check-in point.
 
 ## Fitness page: workout log, workouts, challenges, recipes, lifting programs (Seth and A.J., Dec 23 2026)
 
-- `objects/WCF_Workout_Log__c`: one workout a member logged. `WCF_Challenge_Entry__c`: a member joined a challenge.
+- `objects/WCF_Workout_Log__c`: one workout a member logged. `WCF_Challenge_Entry__c`: a member joined a challenge, or added a
+  WCF workout or program to their own workouts (`Week_Days__c`, such as "135" for Monday, Wednesday and Friday; Seth, Dec 25 2026).
   `WCF_Fitness_Choice__c`: whether they share their log, from which day, and the version of the words they agreed to.
   `WCF_Fitness_Item__c`: a workout, challenge, recipe, lifting program (its tables are lines of text in `Plan__c`) or exercise page (`Video__c` is a
   YouTube video id). `WCF_Lift_Log__c`: the sets a member logged for one line of a program (`Sets__c` is "8x95,8x95,7x": reps x pounds, no pounds =
@@ -949,10 +957,11 @@ Trainers mark written answers in the app (Handler training page) or on the Quiz 
 ## Emergency patch: a dog's page, insurance and training record (Seth and A.J., Dec 24 2026)
 
 - `objects/WCF_Dog_Emergency__c`: one a handler and dog. What the handler typed, which parts they show (`Shows__c`), the patch's code, whether the page is
-  up (`Page_On__c`), the words they agreed to, how often it was opened, and their insurance. Private, and no permission set opens it: only Salesforce
+  up (`Page_On__c`), what they typed about their own health (`Own_Health__c`, one answer a question), the words they agreed to, how often it was opened, and their insurance. Private, and no permission set opens it: only Salesforce
   admins see it. To take a page down for someone, an admin unticks Page On.
 - `classes/WCF_MemberDogTag.cls` (`/services/apexrest/wcfmemberdogtag/v1/*`), called by the member service user (`WCF_Member_Service`). `open` and `photo` answer
-  whoever has the patch, and only with the parts the handler ticked.
+  whoever has the patch, and only with the parts the handler ticked. A full name and health details also need the words of Dec 25 2026 or later (`OWN_TERMS`).
+  A new question goes in `OWN_FIELDS` and in the app's `src/lib/about-you.ts`; a test compares them.
 - The training record reads `Evaluation__c` (a plain Pass only), `Training_Record__c`, the handler's modules, practice, and dog records.
 - Deploy order: the object and its fields, `WCF_MemberHandler`, `WCF_MemberDogTag`, then `WCF_MemberDogTagTest` and `WCF_PersonMergeTest`. Then give `WCF_Member_Service`
   access to the class `WCF_MemberDogTag` (one record; don't deploy the whole permission set). No records to load.

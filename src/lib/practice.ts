@@ -11,6 +11,11 @@ export const BACK_DAYS = 30;
 /** A handler can take a session back for this many days after logging it. */
 export const REMOVE_DAYS = 14;
 export const SKILLS_MAX = 12;
+/** Why the skills picked can't be logged as one practice, or null. */
+export const pickedProblem = (picked: readonly string[]): string | null =>
+  !picked.length ? "Pick at least one skill you worked on."
+    : picked.length > SKILLS_MAX ? `One practice holds up to ${SKILLS_MAX} skills, and you picked ${picked.length}. Untick ${picked.length - SKILLS_MAX}, or log the rest as a second practice.`
+      : null;
 export const SKILL_MAX_LEN = 60;
 /** Weeks shown to handlers and trainers. */
 export const PRACTICE_WEEKS = 8;

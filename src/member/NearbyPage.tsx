@@ -63,7 +63,7 @@ export function NearbyPage({ onEnd }: { onEnd: (why: string) => void }) {
       </form>
 
       {vaDown && (
-        <p className="notice-plain">You can also search on <OutLink href={VA_FINDER}>VA&rsquo;s own location finder</OutLink>.</p>
+        <p className="notice-plain"><OutLink className="go" href={VA_FINDER}>Search VA&rsquo;s own location finder</OutLink></p>
       )}
 
       {found && (
@@ -75,7 +75,7 @@ export function NearbyPage({ onEnd }: { onEnd: (why: string) => void }) {
             about="VA medical centers and clinics." />
           <p className="small muted">
             From VA&rsquo;s facility directory. Distances are in a straight line from the middle of the ZIP code. Check hours with the
-            place before you go, or see more on <OutLink href={VA_FINDER}>VA&rsquo;s location finder</OutLink>.
+            place before you go, or see more on VA&rsquo;s location finder. <OutLink className="link-btn" href={VA_FINDER}>Open VA&rsquo;s location finder</OutLink>
           </p>
         </>
       )}
@@ -98,7 +98,7 @@ function PlaceList({ title, about, places, radius, what }: { title: string; abou
       <div className="panel-head"><h2 id={`${id}-h`}>{title}</h2></div>
       <p className="small">{about}</p>
       {places.length === 0
-        ? <p className="empty">No {what} within {radius} miles. Try another ZIP code, or <OutLink href={VA_FINDER}>search on VA.gov</OutLink>.</p>
+        ? <p className="empty">No {what} within {radius} miles. Try another ZIP code, or search on VA.gov. <OutLink className="go" href={VA_FINDER}>Search VA.gov</OutLink></p>
         : <ul className="places">{places.map((p, i) => <Place key={`${p.name}-${i}`} p={p} />)}</ul>}
     </section>
   );
@@ -125,9 +125,9 @@ function Place({ p }: { p: NearbyPlace }) {
       )}
       {p.address && <p className="place-addr">{p.address.street}<br />{p.address.city}, {p.address.state} {p.address.zip}</p>}
       <p className="place-links">
-        {p.phone && <a href={`tel:+1${p.phone.replace(/ x\d+$/, "").replace(/\D/g, "")}`}>Call {p.phone}</a>}
-        {where && <OutLink href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(where)}`} what="Google Maps, opens in a new tab">Directions</OutLink>}
-        {p.website && <OutLink href={p.website} what="VA.gov, opens in a new tab">Hours and services</OutLink>}
+        {p.phone && <a className="link-btn" href={`tel:+1${p.phone.replace(/ x\d+$/, "").replace(/\D/g, "")}`}>Call {p.phone}</a>}
+        {where && <OutLink className="link-btn" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(where)}`} what="Google Maps, opens in a new tab">Directions</OutLink>}
+        {p.website && <OutLink className="link-btn" href={p.website} what="VA.gov, opens in a new tab">Hours and services</OutLink>}
       </p>
     </li>
   );

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Shows__c</fullName>
-    <description>What the handler chose to show: name, photo, care, health, kin, vet, owner, with commas between.</description>
+    <description>What the handler chose to show: name, photo, care, health, kin, vet, person, and the parts about the handler (OWN_FIELDS in WCF_MemberDogTag), with commas between.</description>
     <label>Shows</label>
-    <length>100</length>
+    <length>255</length>
     <required>false</required>
     <type>Text</type>
     <unique>false</unique>

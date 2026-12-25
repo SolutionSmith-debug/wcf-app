@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Week_Days__c</fullName>
+    <description>For a WCF workout or lifting program a member added to their own workouts: the days of the week they do it, 1 (Monday) to 7 (Sunday), such as 135. Empty for a challenge.</description>
+    <label>Week Days</label>
+    <length>7</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

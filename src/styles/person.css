@@ -22,7 +22,7 @@
 /* Something folded: the whole line opens it. */
 .fold > summary { min-height: 44px; font-size: 16px; font-weight: 400; }
 .fold > summary h2 { margin: 0; }
-.fold.program > summary { padding: 8px 0; align-items: baseline; }
+.fold.program > summary { align-items: baseline; margin: 8px 0; }
 .fold.program + .fold.program { border-top: 1px solid var(--line); }
 .fold.program > .steps { padding-bottom: 8px; }
 .earlier { border-top: 1px solid var(--line); padding: 10px 0; }

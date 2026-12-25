@@ -5,6 +5,7 @@ import { change, money, monthLabel, plural } from "../lib/development-api";
 import { sum, type Period } from "../lib/finance";
 import { timeOfDay } from "../lib/format";
 import { onLink, restate } from "../lib/router";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { Connect, Connection, cameBack } from "../components/BooksConnection";
 import { Section } from "../components/Section";
@@ -16,13 +17,13 @@ import { Filter } from "../components/Filter";
 
 /** Finances, Spending: what QuickBooks says was spent. Super admins for spending only. Totals by account, never one payment. */
 export function BooksView({ period, picked }: { period: Period; picked: string | null }) {
-  const { data: a, err, reload } = useData<BooksAnswer>(booksApi.read, "books", { keep: true, text: booksErrorText });
+  const { data: a, err, reload, retry } = useData<BooksAnswer>(booksApi.read, "books", { keep: true, text: booksErrorText });
   const [said, setSaid] = useState(() => cameBack("WCF's QuickBooks"));
   const again = () => { setSaid(undefined); reload(); };
   return (
     <>
       {said && <p className={said.ok ? "notice-plain" : "error"} role="status">{said.text}</p>}
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!a && !err && <p className="empty">Loading…</p>}
       {a && !err && (a.state === "ok"
         ? <><Display d={a.books} period={period} picked={picked} /><Connection id="bk-link" title="QuickBooks connection" disconnect={booksApi.disconnect} onEnded={again}><p>Connected to <b>{a.books.company}</b>. Read {timeOfDay(a.books.asOf)}.</p><Rule /></Connection></>
@@ -93,7 +94,7 @@ function Display({ d, period, picked: asked }: { d: Books; period: Period; picke
     <li key={a.name}>
       <button type="button" aria-pressed={a === picked} onClick={() => go({ account: a === picked ? null : a.name })}>
         <PartMark tone={toneOf(all, a)} picked={a === picked} />
-        <span className="fin-name">{a.name}</span>
+        <span className="fin-name link-btn">{a.name}</span>
         <b>{money(a.amount)}</b>
         <span className="fin-share">{share(a.amount)}</span>
       </button>
@@ -164,8 +165,8 @@ function Display({ d, period, picked: asked }: { d: Books; period: Period; picke
           <li>These come from QuickBooks&rsquo; Profit and Loss report{d.basis === "cash" ? ", on a cash basis: money counts on the day it was paid" : d.basis === "accrual" ? ", on an accrual basis: a bill counts on its own date, paid or not" : ""}.</li>
           <li>The newest months are often unfinished. Spending shows here once it has been entered and sorted in QuickBooks, so {[...low, monthLabel(thisMonth, true)].join(" and ")} may look low.</li>
           <li>QuickBooks isn&rsquo;t split by program, so nothing here says what a program costs.</li>
-          <li>&ldquo;Came in&rdquo; is what QuickBooks holds. <a href="/finance" onClick={onLink}>Money received</a> counts from Salesforce and the website shop, so the two can differ.</li>
-          <li><a href="/finance/staff-time" onClick={onLink}>Staff time</a> isn&rsquo;t added here. QuickBooks already counts what staff are paid.</li>
+          <li>&ldquo;Came in&rdquo; is what QuickBooks holds. Money received counts from Salesforce and the website shop, so the two can differ. <a className="link-btn" href="/finance" onClick={onLink}>Open Money received</a></li>
+          <li>Staff time isn&rsquo;t added here. QuickBooks already counts what staff are paid. <a className="link-btn" href="/finance/staff-time" onClick={onLink}>Open Staff time</a></li>
           {back && <li>An account with more money back than spent in a month shows no bar for that month. The table has the figure.</li>}
         </ul>
       </Section>

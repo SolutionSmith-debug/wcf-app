@@ -11,6 +11,7 @@ import { EVENT_KIND_WORDS } from "../lib/event-signups";
 import { signupsApi } from "../lib/event-signups-api";
 import { fullDay, fullDays, longDay, money } from "../lib/format";
 import { navigate, onLink, type LargeView } from "../lib/router";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import "../styles/events.css";
 import "../styles/event-plan.css";
@@ -27,12 +28,12 @@ const events = (n: number) => `${n} ${n === 1 ? "event" : "events"}`;
 
 /** Large events: weekends such as the gala, with several events planned together. */
 export function LargeEventsPage() {
-  const { data: d, err } = useData(() => largeApi.list(), "large", { keep: true, text: planErrorText });
+  const { data: d, err, retry } = useData(() => largeApi.list(), "large", { keep: true, text: planErrorText });
   const next = d?.items.filter((x) => x.end >= d.today).sort((a, b) => a.start.localeCompare(b.start)) ?? [], past = d?.items.filter((x) => x.end < d.today) ?? [];
   const rows = (l: (LargeHead & { events: number })[]) => (
     <FirstRows rows={l} what="large events">{(some) => (
       <ul className="rows">
-        {some.map((x) => <li key={x.id}><a className="plink" href={`/large-events/${x.id}`} onClick={onLink}>{x.name}</a><span className="row-meta">{[fullDays(x.start, x.end), x.place, events(x.events)].filter(Boolean).join(" · ")}</span></li>)}
+        {some.map((x) => <li key={x.id}><a className="go" href={`/large-events/${x.id}`} onClick={onLink}>{x.name}</a><span className="row-meta">{[fullDays(x.start, x.end), x.place, events(x.events)].filter(Boolean).join(" · ")}</span></li>)}
       </ul>
     )}</FirstRows>
   );
@@ -42,7 +43,7 @@ export function LargeEventsPage() {
         <h1>Large events</h1>
         <p className="fresh">For a gala weekend, or anything made of several events: one plan, the tables, and the costs for all of it.</p>
       </div>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && (
         <>
@@ -51,7 +52,7 @@ export function LargeEventsPage() {
             <Adder label="Set up a large event">{() => <OpForm fields={DETAILS} submit="Set it up" text={planErrorText} run={(b) => largeApi.add(b as unknown as LargeDetails)} onDone={(x) => navigate(`/large-events/${x.large.id}`)} />}</Adder>
           </Section>
           {past.length > 0 && <Section id="le-past" title="Past" count={past.length}>{rows(past)}</Section>}
-          <p className="hint">A single event doesn&rsquo;t need this. Its sign-ups, check-in and costs are under <a href="/event-signups" onClick={onLink}>Event sign-ups</a>.</p>
+          <p className="hint">A single event doesn&rsquo;t need this. Its sign-ups, check-in and costs are under Event sign-ups. <a className="link-btn" href="/event-signups" onClick={onLink}>Open Event sign-ups</a></p>
         </>
       )}
     </>
@@ -72,12 +73,12 @@ interface Big {
 }
 
 export function LargeEventPage({ id, view, event }: { id: string; view: LargeView; event: string | null }) {
-  const { data, err, reload } = useData(() => largeApi.one(id), id, { keep: true, text: planErrorText });
+  const { data, err, reload, retry } = useData(() => largeApi.one(id), id, { keep: true, text: planErrorText });
   const [d, setD] = useState<LargeEvent | null>(null), { busy, run, status, clear } = useRun(), first = useRef(true);
   useEffect(() => { setD(data); }, [data]);
   // Tables change on their own tab, so the counts on the others are read again.
   useEffect(() => { clear(); if (!first.current) reload(); first.current = false; }, [view]);
-  if (!d) return <><h1>Large event</h1>{err ? <p className="error" role="alert">{err}</p> : <p className="empty">Loading…</p>}</>;
+  if (!d) return <><h1>Large event</h1>{err ? <LoadError err={err} retry={retry} /> : <p className="empty">Loading…</p>}</>;
 
   const fresh = async () => { const now = await largeApi.one(id); setD(now); return now; };
   const of = (e: string | null): Holder => {
@@ -138,7 +139,7 @@ function PlanTab({ b }: { b: Big }) {
       </Section>
       <Section id="le-emergency" title="In an emergency">
         <ul className="ep-call">
-          <li><p><strong>Fire, police or medical</strong></p><p><a className="ep-tel" href="tel:911">Call 911</a></p></li>
+          <li><p><strong>Fire, police or medical</strong></p><p><a className="link-btn ep-tel" href="tel:911">Call 911</a></p></li>
           {roles("Emergency").map((r) => <Call key={r.id} t={b.of(r.eventId)} r={r} where={r.eventId ? b.where(r.eventId) : undefined} />)}
         </ul>
         <AddRole b={b} kind="Emergency" label="Add an emergency contact" />
@@ -174,12 +175,12 @@ function Part({ b, x }: { b: Big; x: LargePart }) {
   return (
     <li className="ep-row">
       <div>
-        <a className="plink" href={`/event-signups/${event.id}`} onClick={onLink}>{event.name}</a>
+        <a className="go" href={`/event-signups/${event.id}`} onClick={onLink}>{event.name}</a>
         <span className="row-meta">{[x.time, x.place, event.end && event.end !== event.start && `until ${fullDay(event.end)}`, EVENT_KIND_WORDS[event.kind]].filter(Boolean).join(" · ")}</span>
         <span className="row-meta">{[`${x.signedUp} signed up`, (past || x.came > 0) && `${x.came} came`, x.tables > 0 && `${x.tables} ${x.tables === 1 ? "table" : "tables"}, ${x.seated} seated`].filter(Boolean).join(" · ")}</span>
       </div>
       <div className="ep-acts">
-        <a href={`/large-events/${b.id}/tables?event=${event.id}`} onClick={onLink}>Tables<span className="sr-only"> for {event.name}</span></a>
+        <a className="link-btn" href={`/large-events/${b.id}/tables?event=${event.id}`} onClick={onLink}>Tables<span className="sr-only"> for {event.name}</span></a>
         <Sure busy={b.busy} label="Take out" yes="Yes, take it out" what={event.name} onYes={() => b.tap({ what: "event", eventId: event.id, add: false }, `${event.name} is on its own now. Its sign-ups and costs stay with it, and guests can't see its tables.`)} />
       </div>
     </li>
@@ -188,18 +189,18 @@ function Part({ b, x }: { b: Big; x: LargePart }) {
 
 /** An event that is already on the list, the ones nearest its days first. New ones are made under App events. */
 function AddEvent({ b, close }: { b: Big; close: () => void }) {
-  const { data, err } = useData(async () => {
+  const { data, err, retry } = useData(async () => {
     const [all, large] = await Promise.all([signupsApi.events(), largeApi.list()]), taken = new Set(large.inOne.map((x) => x.eventId));
     return all.events.filter((e) => !taken.has(e.id));
   }, b.id, { text: planErrorText });
-  if (err) return <p className="error" role="alert">{err}</p>;
+  if (err) return <LoadError err={err} retry={retry} />;
   if (!data) return <p className="empty">Loading…</p>;
   const far = (day: string) => Math.abs(Date.parse(day) - Date.parse(b.d.large.start)), l = [...data].sort((x, y) => far(x.start) - far(y.start));
   return (
     <>
       {l.length > 0 ? <OpForm submit="Add it" text={planErrorText} onDone={close} fields={[{ name: "eventId", label: "Event", kind: "select", required: true, options: l.map((e) => ({ value: e.id, label: `${e.name}, ${fullDay(e.start)}` })) }]} run={(v) => b.save({ what: "event", eventId: String(v.eventId), add: true })} />
         : <p className="empty">Every event is already part of a large one.</p>}
-      <p className="hint">Not on the list yet? <a href="/app-events" onClick={onLink}>Make it under App events</a> first, and pick &ldquo;Not yet&rdquo; if it shouldn&rsquo;t show in the app.</p>
+      <p className="hint">Not on the list yet? Make it under App events first, and pick &ldquo;Not yet&rdquo; if it shouldn&rsquo;t show in the app. <a className="link-btn" href="/app-events" onClick={onLink}>Open App events</a></p>
     </>
   );
 }
@@ -214,7 +215,7 @@ function AddRole({ b, kind, label }: { b: Big; kind: RoleKind; label: string }) 
 
 function TablesTab({ b, event }: { b: Big; event: string | null }) {
   const { events: all } = b.d, at = all.find((x) => x.event.id === event) ?? all.find((x) => x.tables > 0) ?? all.find((x) => x.event.kind !== "volunteer") ?? all[0];
-  if (!at) return <p className="empty">Add the events on the <a href={`/large-events/${b.id}`} onClick={onLink}>Plan tab</a> first. Each one has its own tables.</p>;
+  if (!at) return <p className="empty">Add the events on the Plan tab first. Each one has its own tables. <a className="go" href={`/large-events/${b.id}`} onClick={onLink}>Open the plan</a></p>;
   return (
     <>
       <nav className="vtabs le-pick" aria-label="Which event's tables">
@@ -225,12 +226,12 @@ function TablesTab({ b, event }: { b: Big; event: string | null }) {
   );
 }
 function EventTables({ part }: { part: LargePart }) {
-  const { t, err, status } = usePlan(part.event.id);
+  const { t, err, retry, status } = usePlan(part.event.id);
   return (
     <>
       <p className="hint">{[part.event.name, longDay(part.event.start), part.time, part.place].filter(Boolean).join(" · ")}</p>
       {status}
-      {t ? <TablesView t={t} /> : err ? <p className="error" role="alert">{err}</p> : <p className="empty">Loading…</p>}
+      {t ? <TablesView t={t} /> : err ? <LoadError err={err} retry={retry} /> : <p className="empty">Loading…</p>}
     </>
   );
 }
@@ -253,7 +254,7 @@ function CostsTab({ b }: { b: Big }) {
               const e = d.events.find((p) => p.event.id === x.eventId);
               return (
                 <tr key={x.eventId ?? "all"}>
-                  <th scope="row" data-label="Event">{x.eventId ? <a href={`/events/${x.eventId}/costs`} onClick={onLink}>{x.name}</a> : x.name}</th>
+                  <th scope="row" data-label="Event">{x.eventId ? <a className="go" href={`/events/${x.eventId}/costs`} onClick={onLink}>{x.name}</a> : x.name}</th>
                   <td data-label="Signed up">{e?.signedUp ?? "–"}</td><td data-label="Came">{e?.came ?? "–"}</td><td data-label="Cost">{money(x.cost)}</td>
                   {x.came !== null && <><td data-label="Came in">{money(x.came)}</td><td data-label="Left over">{money(Math.round((x.came - x.cost) * 100) / 100)}</td></>}
                 </tr>

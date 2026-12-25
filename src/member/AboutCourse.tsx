@@ -49,7 +49,7 @@ function Weeks({ onEnd }: { onEnd: (why: string) => void }) {
           ))}
         </ol>
       )}
-      {c?.workbookUrl && <p>The workbook goes with each week&rsquo;s session. <OutLink href={c.workbookUrl} what="PDF, opens in a new tab">Download the workbook</OutLink></p>}
+      {c?.workbookUrl && <p>The workbook goes with each week&rsquo;s session. <OutLink className="go" href={c.workbookUrl} what="PDF, opens in a new tab">Download the workbook</OutLink></p>}
     </>
   );
 }

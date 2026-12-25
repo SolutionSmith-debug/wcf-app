@@ -23,6 +23,7 @@ CHAT_SYSTEMS_WEBHOOK=
 VA_API_KEY=
 # Optional: the website shop on Store orders and the Development page (WooCommerce > WCF App Link). Sample data needs none.
 SHOP_ORDERS_KEY=
+# Shipping labels need SHIPSTATION_KEY, which spends real postage: never set it locally. Sample data needs none.
 # Optional: products and the members' shop (WooCommerce > WCF App Shop). Sample data needs none.
 SHOP_PRODUCTS_KEY=
 # Optional: WCF's Intuit app. The first pair reads the real books (production keys): leave it empty locally. The second is for

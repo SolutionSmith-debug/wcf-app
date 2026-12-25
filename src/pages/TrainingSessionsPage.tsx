@@ -5,11 +5,12 @@ import { ago, etTime } from "../lib/format";
 import { onLink } from "../lib/router";
 import { sessionOver, suitsText, type StaffSession } from "../lib/training-sessions";
 import { sessionErrorText, sessionsApi } from "../lib/training-sessions-api";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 
 /** One-on-one training for trainers: who is asking, what to write up, and what is coming up. */
 export function TrainingSessionsPage() {
-  const { data: d, err } = useData(sessionsApi.list, "training-sessions", { text: sessionErrorText });
+  const { data: d, err, retry } = useData(sessionsApi.list, "training-sessions", { text: sessionErrorText });
   const all = d?.sessions ?? [], set = all.filter((s) => s.status === "Scheduled");
   const asked = all.filter((s) => s.status === "Asked").sort((a, b) => (a.askedOn ?? "").localeCompare(b.askedOn ?? "")), write = set.filter((s) => sessionOver(s));
   const ahead = set.filter((s) => !sessionOver(s)).sort((a, b) => (a.startsAt ?? "").localeCompare(b.startsAt ?? ""));
@@ -20,7 +21,7 @@ export function TrainingSessionsPage() {
         <p className="fresh">A handler and their dog on Zoom with a trainer, then notes for that dog in the handler&rsquo;s account.</p>
       </div>
       <HandlerTrainingTabs on="sessions" />
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && (
         <>

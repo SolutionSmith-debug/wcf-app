@@ -1,6 +1,16 @@
 // Cloudflare bindings + shared types for the WCF web app Worker.
 
+/** Cloudflare's rate limiting binding. */
+export interface Counter {
+  limit(o: { key: string; delta?: number }): Promise<{ success: boolean }>;
+}
+
 export interface Env {
+  /** Counts that turn away a flood (flood.ts): one network, one network not signed in, everyone not signed in, one person. */
+  NET_LIMIT?: Counter;
+  DOOR_LIMIT?: Counter;
+  DOOR_ALL_LIMIT?: Counter;
+  PERSON_LIMIT?: Counter;
   /** D1: sign-in records, sessions, short-lived codes, storage counts and the audit log only (see migrations/). */
   DB: D1Database;
   /** Built SPA assets. */
@@ -27,6 +37,8 @@ export interface Env {
    */
   WC_URL?: string;
   SHOP_ORDERS_KEY?: string;
+  /** WCF's ShipStation API (V2) key, a secret, for shipping labels on Store orders (shipstation.ts). It can spend postage. Unset = labels are made in ShipStation. */
+  SHIPSTATION_KEY?: string;
   /** The key to the website's other add-on: products, and the members' shop (shop-control.ts). A secret WCF's admin makes there. */
   SHOP_PRODUCTS_KEY?: string;
   /** "1" = the members' shop is in the app. It still stays closed until an administrator opens it on the website. */
@@ -103,11 +115,16 @@ export interface Env {
    */
   SPONSOR_FORM_DOG?: string;
   SPONSOR_FORM_OTHER?: string;
-  /** "send" = real email. Anything else keeps emails in the encrypted outbox. */
+  /** "send" = real email to MAIL_ALLOW. "admin" = real email to STAFF_ALERT_TO and nobody else. Anything else keeps emails in the encrypted outbox. */
   MAIL_MODE?: string;
   /** Comma-separated addresses that may get real email. "*" = anyone (Production only). */
   MAIL_ALLOW?: string;
   MAIL_FROM?: string;
+  /** Sending through Google as the info address (worker/google-mail.ts): the Google app's keys. Secrets, never committed. */
+  GOOGLE_MAIL_CLIENT_ID?: string;
+  GOOGLE_MAIL_CLIENT_SECRET?: string;
+  /** The program addresses, as JSON: resiliency, k9, community, admin. A secret, never committed. One left out uses the info address. */
+  MAIL_SENDERS?: string;
   /** The app's own address, for links in emails (never taken from the request). */
   APP_ORIGIN?: string;
   /** Cloudflare Email Service. Present only once the domain is set up for it. */
@@ -175,6 +192,10 @@ export interface MemberSession {
   createdAt: number;
   /** The version of the notices this member last accepted. */
   noticeVersion: string;
+  /** About how many requests this account has made today (member-store.ts countDay). */
+  today: number;
+  /** What that count is kept under: the account's scrambled email address, as the privacy notice says. */
+  countKey: string;
 }
 
 export interface MemberVars {

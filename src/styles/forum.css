@@ -97,8 +97,8 @@
 .spotlights img { flex: none; width: 76px; height: 76px; object-fit: cover; border-radius: var(--r2); }
 .spotlights .feature-label { margin: 0; }
 .spotlights strong { display: block; overflow-wrap: anywhere; }
-.about-you { list-style: none; margin: 0; padding: 0; }
-.about-you .forum-thread { margin: 10px 0; }
+.posts-about-you { list-style: none; margin: 0; padding: 0; }
+.posts-about-you .forum-thread { margin: 10px 0; }
 /* Open to contact */
 .open-people .open-who { flex: 1 1 200px; min-width: 0; }
 .open-people strong { overflow-wrap: anywhere; }

@@ -14,6 +14,7 @@ import {
   decideMessage, decidePost, dropPostVideo, forumStaffError, getForum, getForumSpace, getWriter, postAsWcf, replyAsWcf, saveForumSettings, saveGroup, setCoach, staffPostPhotoUrl,
   staffPostVideoUrl,
 } from "../lib/forum-api";
+import { LinkCaution } from "../components/LinkCaution";
 import { DayTable } from "../components/LiftViews";
 import { PersonFind, whyFound } from "../components/PersonFind";
 import { PostGift, PostTitle } from "../components/PostFeature";
@@ -114,7 +115,7 @@ function Standing({ d }: { d: ForumOverview }) {
           {none
             ? <><strong>Nobody moderates.</strong> Nobody holds the Community moderator role, so the community can&rsquo;t be opened and members can&rsquo;t post.</>
             : <><strong>Moderators ({d.moderators.length}):</strong> {d.moderators.join(", ")}.</>}{" "}
-          A super admin gives and takes away the role on <a href="/staff-access" onClick={onLink}>Staff access</a>.
+          A super admin gives and takes away the role. <a className="link-btn" href="/staff-access" onClick={onLink}>Open Staff access</a>
         </li>
         {s.open && <li>{s.posting && !none ? "Members can post and reply." : "Members can read but not post."}</li>}
         {s.open && s.board && <li>Members can post without their name on the No names board. Moderators can see who wrote a post there.</li>}
@@ -178,6 +179,7 @@ function PostView({ p, act, context = true, children }: { p: StaffPost; act: Act
       {context && p.replyTo && <p className="forum-context"><span className="sr-only">In reply to: </span>{p.replyTo.text ?? "A post that is no longer showing."}</p>}
       {p.card && <PostTitle p={{ ...p.card, who: p.card.about?.name ?? null }} />}
       <p className="forum-text">{p.text}</p>
+      {(p.author || p.nameless) && <LinkCaution text={p.text} staff />}
       <PostGift gift={p.card?.gift ?? null} />
       {p.card?.answer && <p className="notice-plain">{ANSWER[p.card.answer](p.card.about?.name ?? "The person it’s about")}</p>}
       {p.workout && <WorkoutOn w={p.workout} />}
@@ -363,6 +365,7 @@ function ReportedMessage({ m, act }: { m: StaffMessage; act: Act }) {
       )}
       <p className="forum-by"><strong>{nameOf(m)}</strong><span className="muted"> wrote the reported message</span></p>
       <p className="forum-text">{m.text}</p>
+      <LinkCaution text={m.text} staff />
       {m.workout && <WorkoutOn w={m.workout} />}
       <ul className="forum-facts small">
         {m.reports.map((r, i) => <li key={i}>The other person reported it: &ldquo;{reportLabel(r.reason)}&rdquo;{r.at ? `, ${etTime(r.at)}` : ""}.</li>)}

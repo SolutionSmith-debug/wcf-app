@@ -51,8 +51,6 @@
 .prog-small li { border-top: var(--bar) solid var(--line); padding-top: 10px; }
 .prog-small li[data-picked] { border-top-color: #DB0000; }
 .prog-small h3 { margin: 0; font-size: 16px; }
-.prog-small h3 button { min-height: 32px; padding: 0; border: 0; background: none; color: var(--ink); font-weight: 700; text-align: left; text-decoration: underline; text-decoration-color: var(--edge); text-decoration-thickness: 1px; text-underline-offset: 4px; cursor: pointer; }
-.prog-small h3 button:hover { text-decoration-color: #DB0000; text-decoration-thickness: 2px; }
 .prog-small-n { margin: 0 0 4px; font-size: 14px; }
 .prog-notes { margin: 0; padding-left: 20px; }
 .prog-notes li { margin: 4px 0; }

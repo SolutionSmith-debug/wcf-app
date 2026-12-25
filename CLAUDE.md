@@ -21,8 +21,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Buttons (Seth, Dec 24 2026: "make all of our buttons different. Branded."): one set, described at "BUTTONS" in `src/styles/app.css`, with the cut corners and
   the arrow of WCF's mark. Use its classes and never restyle a button on a page. `.btn-stop` is only the last step of taking something away.
   A link that stands on its own is a `.go` (a thin frame and the arrow), or in a tight row a `.link-btn` (small, no arrow): never a bare underline (Seth, Dec 24 2026:
-  "I don't want any basic links"). Only a link inside a sentence, a name that opens its record, and a phone number or email address stay plain. Every choice in a row is a cut-corner
-  `.chip`: no ovals (Seth, Dec 24 2026: "switch those ovals out"). Dog pages have their own button, a Malinois from the front (`.dog-btn`, `DogHead.tsx`).
+  "I don't want any basic links"). An event, cohort, dog or review that opens from a list is a `.go`; a person's name, a phone number or an email address in a list is a `.link-btn` (Seth, Dec 24 2026: "brand the name buttons with our cut rectangle"), and a small opener ("Show as a table") gets the same frame by itself. A link to one of the app's own pages is never inside a sentence: say the sentence, then the button. Only notices, outside sources, and a phone number or email address inside a sentence stay plain. `npm run typecheck` fails on a plain one (`scripts/plain-links.mjs`). Every choice in a row is a cut-corner
+  `.chip`: no ovals (Seth, Dec 24 2026: "switch those ovals out"). An answer with its circle (check-ins, quizzes, forms) has the same shape: `.answer`, or a label in `.radios`. Dog pages have their own button, a Malinois from the front (`.dog-btn`, `DogHead.tsx`).
 - Marks (Seth, Dec 24 2026: "We should brand other pages as well"): each page's area has one line drawing (`src/lib/marks.ts`), in the menu, in a tile before the
   page's title (the frames put it there, so a page never adds its own) and on a main button through `Icon`. A new page needs its line there; a test checks the menus.
 - The red Back button (Seth, Dec 24 2026) is drawn by the frames (`src/components/BackButton.tsx`), so a page never adds its own. It returns to the page this
@@ -40,13 +40,14 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   AES-GCM encrypted), one-time OAuth state, member accounts (hashed password, hashed email
   address, Salesforce Contact Id, passkey public keys), member sessions, known devices, short-lived codes,
   invitations (and, for a sign-up staff have to check, the name typed, encrypted until it's settled), slow-down counts, held emails (encrypted), photo and video storage counts, staff
-  last-visit times ("since you were last here"), the QuickBooks connection's encrypted keys and an audit log. No copies of people's records. Drafts of member forms go to Salesforce, not D1.
+  last-visit times ("since you were last here"), the QuickBooks and Google mail connections' encrypted keys and an audit log. No copies of people's records. Drafts of member forms go to Salesforce, not D1.
 - R2 (`MEDIA`) holds dog handlers' training photos and videos, the videos on sponsorships and on community posts from WCF, and proof
   for the leaderboard until someone decides on it (or while its member shows the video), only (too big for Salesforce). Each has a
   `WCF_Handler_Upload__c` or `WCF_Sponsor_Media__c` record in Salesforce that decides who sees it; receipts and dog records are
   Salesforce Files. Receipts are read in the member's browser (Tesseract, `src/member/receipt-reader.ts`).
   R2 must stay inside Cloudflare's free allowance (Seth, Dec 21 2026): every R2 call counts through
-  `worker/storage-budget.ts`, which refuses uploads before the line and emails `STAFF_ALERT_TO`.
+  `worker/storage-budget.ts`, which refuses uploads before the line and emails `STAFF_ALERT_TO`. Staff who hold Handler uploads can delete a
+  photo or video for good on that page ("Photos and videos" lists the largest first): the record goes, then the file (`dropFile`), never a receipt or dog record.
 - Staff sign in with **"Log in with Salesforce"** (OAuth web-server flow + PKCE). Every data
   call runs as that user via the Apex REST class `WCF_AppApi` (`salesforce/`), so Salesforce
   profiles, permission sets and sharing decide what each person sees.
@@ -71,13 +72,17 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   (`src/lib/save-once.ts`): a random key in the `X-WCF-Save` header (`worker/save-key.ts`), and Apex gives back the record that key made
   (`WCF_SaveOnce`). A finished video is deleted only on a plain refusal; otherwise the daily run asks Salesforce first (`worker/storage-unsure.ts`).
   Only a 401 shows the sign-in page: any other trouble says so with Try again (`CantCheck`). A list that is cut short says how many are missing.
+- Floods (Seth, Dec 24 2026: "impervious to DDoS attacks as far as we can be"; `worker/flood.ts`, `counter.ts`, `sf-room.ts`; README "Floods of traffic"): counts turn a flood away before D1 or
+  Salesforce is asked. Leave room for a whole class on one network, slow down and never lock out, and a turned-away page shows the crisis lines. Read a JSON body with `jsonObject` or
+  `readSmall`, never `c.req.json()`. Near the end of Salesforce's daily calls members' reads pause first: staff, safety notices and saves never do.
 - `DEV_MOCK=1` serves fictional sample data, honoured only on localhost.
 - Volunteer skills map (`/volunteers?tab=map`, `worker/volunteer-map.ts`, Apex `WCF_AppEvents`): volunteers by wide area only (14 parts
   of Florida, else the state; `src/lib/volunteer-areas.ts`). ZIP codes and phone area codes stop in the Worker. Always say when a place
   comes from a phone number: it is a guess. Never narrower than these areas, no pins.
 - Development pages (`worker/development.ts`, Apex `WCF_AppDevelopment`): WCF Development permission set only. The
   website shop's totals come without a buyer's name, contact details or street address. The donor map gets ZIP codes from Salesforce and turns them into
-  county counts in the Worker: no ZIP code reaches the browser, counties under 5 say "fewer than 5", no pins. The
+  county counts in the Worker: no ZIP code reaches the browser, counties under 5 say "fewer than 5", no pins. A state opens to its
+  counties (Seth, Dec 24 2026; `src/lib/donor-map.ts`): donors in a small county and donors with no usable ZIP code are one number together, never apart. The
   October 2026 Contact import is never used for outreach (Seth, Dec 21 2026). The funder report is counts only.
 - Finances (`worker/finance.ts`, Apex `WCF_AppFinance`; Seth, Dec 23 2026): `/finance` is money received, for the Development or
   Spending role, totals only (never a donor, a record or one payment). Only money that came in counts, sorted by `WCF_Giving`;
@@ -101,9 +106,14 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   thank-you count is the Thank-yous list's. The attorney's tax paragraph changes only when WCF says so. Agents get none of it; the log gets the step and record only.
 - Store orders (`worker/store.ts`, Apex `WCF_AppStore`): WCF Store Orders permission set only. The website shop is read
   only through WCF's own add-on on the site (`website/app-orders.php`, `worker/shop.ts`; secret `SHOP_ORDERS_KEY`, var
-  `WC_URL`), never with a WooCommerce key. Orders stay in WooCommerce and nothing is copied here. The one write is the
-  printed mark, the same one the shop's print-ticket email sets (Seth, Dec 22 2026). The add-on is live on the website:
+  `WC_URL`), never with a WooCommerce key. Orders stay in WooCommerce and nothing is copied here. The printed
+  mark is the same one the shop's print-ticket email sets (Seth, Dec 22 2026). The add-on is live on the website:
   a change to that file reaches shoppers' site only when WCF pastes it into its WPCode snippet, with Seth's OK.
+- Moving orders along and shipping labels (Seth, Dec 24 2026: "manage our full shop workflow from the backend, including generating shipping labels and marking the
+  different statuses"; `worker/store-label.ts`, `shipstation.ts`, `src/components/StoreLabel.tsx`): the add-on's `status` route is off until an administrator ticks it on the
+  website. Only "shipped" emails the customer. Unpaid orders, cancelling and refunds stay in WooCommerce. A label spends real postage from WCF's ShipStation wherever
+  `SHIPSTATION_KEY` is set: a person presses Buy at a price they were shown, one label an order (a claim in D1 for 10 minutes), and when the answer is lost staff are told
+  to look, not to buy again. The buyer's address is only on the PDF, never kept or in an answer. Never an agent tool. The log gets the order number and the step only.
 - Shop products and the members' shop (`/store/products`, `/member/shop`, `worker/shop-control.ts`, `website/app-shop.php`; Seth, Dec 23 2026): one
   WooCommerce, and a product's place decides who can buy it. Changing products is the Shop products role (`WCF_Shop_Manager`), never an agent tool and
   never in a track. The add-on has its own key and two switches of its own, off until WCF turns them on; it can hide a product, never delete one.
@@ -125,6 +135,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - An account is bound to one Contact at invitation time. Anything ambiguous waits for staff.
 - Members see plain steps: never notes, scores, flags, staff names, or a decline.
 - Emails never name a program and carry a code, not a link that signs in.
+- Who an email is from (Seth, Dec 24 2026, "Yes, as listed"; `src/lib/mail-setup.ts`, `worker/google-mail.ts`): Resiliency, service dog and community relations
+  follow-ups go out from their own addresses, so the address can show the program. The sender's name is always Warriors Choice Foundation and the words still never name
+  one. Accounts, codes, notices and high-risk or check-in follow-ups stay on the info address. The app can only send, never read a mailbox.
 - Every member screen shows the Veterans Crisis Line (`MemberFrame` does this).
 - Changing a notice in `src/legal/content.tsx` means changing `NOTICE_VERSION` in `src/legal/version.ts`
   (a new date, or the same date with `.2`, `.3` for another change that day); members are then asked to accept it.
@@ -149,6 +162,12 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   They open from the header's "Reading help" button and are hidden until a member opens them (Seth, Dec 23 2026); an open
   row is remembered in that browser, like the text size, and the cookies, privacy and accessibility notices say so. The
   notices a member's pages link to (theirs, cookies, accessibility) have the button too (`src/pages/LegalPage.tsx`).
+
+## Fake emails and pages (Seth, Dec 24 2026: "our users are as insulated from phishing attacks as possible. Same with the back office")
+- An address in someone's words is never clickable. Wherever another person's words show, `LinkCaution` (`src/lib/web-address.ts`) goes under them: it warns, holds nothing back and
+  says nothing about the writer. A new page that shows members' or outsiders' words needs it too.
+- An email with a code says the one address to type it at, and a new-device one the rough device that asked. `/is-it-wcf` (`src/pages/RealWcfPage.tsx`, in every footer) must stay true of our
+  emails and of how staff sign in: change it with them. No email asks for a password, a code or a card number, or carries a link that signs in.
 
 ## My steps (Seth, Dec 23 2026)
 - One order: what's coming up (a graduate's page opens with the finish, `Finish.tsx`; a dog handler's doesn't), practice for a dog handler (`QuickPractice.tsx`), one To do list, then where they are. Anything a member has to do is
@@ -192,8 +211,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 ## Emergency patch (Seth and A.J., Dec 24 2026)
 - `/member/dog-emergency` (`worker/dog-tag.ts`, `src/member/DogTagPage.tsx`, Apex `WCF_MemberDogTag`), reached from My dog: a page for each dog that opens at `/tag#<code>` when someone
   scans the vest patch (`src/tag/TagPage.tsx`, no sign-in). Off unless `DOG_EMERGENCY` is "1". Rules both share: `src/lib/dog-tag.ts`.
-- Anyone can read that page, so nothing is ticked for the handler, and `WCF_MemberDogTag.shown` alone decides what leaves. Never a last name, address, program,
-  insurance or the handler's own health. The preview uses the same card (`TagCard.tsx`). New words in `TAG_TERMS` need a new version.
+- Anyone can read that page, so nothing is ticked for the handler, and `WCF_MemberDogTag.shown` alone decides what leaves. Never an address, program or insurance.
+  The handler's full name and own health are parts they tick (Seth, Dec 24 2026: "definitely include things such as blood type"), each disability with its own
+  questions (`src/lib/about-you.ts`), and need the words that say so (`OWN_TERMS`). WCF writes no medical advice there. Staff never see it in the app. The preview uses the same card (`TagCard.tsx`). New words in `TAG_TERMS` need a new version.
 - A code never made, one that ended, a page that is down and a dog no longer placed all give the same answer. Taking a page down never waits. "I lost the patch" ends that code for good.
 - The code is after the # and in request bodies only: never in a log, a server address or the audit log. Openings are counted, never who or where.
 - The training record PDF lists plain passes only: never another result, a note, a score, an incident or a staff name, and it says so. The practice numbers are the handler's word.
@@ -327,6 +347,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   member's only: never shown to staff, even when the log is shared. A video loads from YouTube only once someone presses play, and the notices say so.
   Programs staff bring stay in Salesforce, never in this repo; the ones in `worker/lifting-starter.ts` were written for it.
 - "email wcf-admin if you want your specific workout uploaded" (Seth, Dec 23 2026): the Programs page says so. The address is the var `WORKOUT_MAIL`, never in this repo.
+- WCF's programs and workouts among a member's own (Seth, Dec 25 2026: "click a button to move it to your workouts, and then it's tracked under that tab"): one press adds
+  it on suggested weekdays, and My workouts opens on "Your week", each one's days and how far along they are (`src/lib/my-plans.ts`, `src/member/MyPlans.tsx`). Salesforce keeps
+  the weekdays only (`WCF_Challenge_Entry__c.Week_Days__c`). A program waits for the member: a day that went by moves to their next day and is never called missed. Staff never see any of it.
 - My workouts (Seth, Dec 23 2026: "a workout builder for each person where they can share it with other users or in posts"): `/member/fitness/mine` and
   `/build` (`worker/workouts.ts`, `src/lib/member-workouts.ts`, `src/member/MyWorkoutsPage.tsx`, Apex `WCF_MemberWorkouts`). Nobody else sees one until
   its owner puts it on a community post or a private message, one at a time. Salesforce copies the plan onto it (`Workout__c`): never reps or weight they
@@ -472,14 +495,21 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Every open follow-up, wherever it is listed, shows the phone and email with Message and Log a call (`src/components/ReachOut.tsx`, `worker/reach.ts`,
   Apex `WCF_AppReach`). Only someone who may work that follow-up gets them. Five messages a person a day.
 - A message or a missed call is a try: it is logged on the follow-up by itself and never changes its status. Reaching someone is still "Record what happened".
-- Salesforce keeps the message (`WCF_Staff_Message__c`), then it goes out, then it is logged. The same press never sends twice, and when it
-  can't be known whether one went out, staff are told to look, not to send again.
+- Salesforce keeps the message (`WCF_Staff_Message__c`), then it goes out, then it is logged. The same press never sends twice (`claim` in
+  `worker/reach.ts`), so pressing Send again after an error is always safe: it finishes what wasn't done. Only when a send was cut off midway are staff told to look.
+- When the mail service says too many are going out at once, `worker/mail.ts` waits and asks again. An invitation from the interest form whose email failed goes on the accounts to approve.
 - An email never says why: a fixed subject, no program, no staff name, answers to info@. Except on a public inquiry, one naming something in
   `privateWords` (`src/lib/reach.ts`) is refused. Someone marked do not contact, or who opted out of email, is never written to.
 - In the app it is "Messages from WCF" (`/member/from-wcf`, `worker/member-from-wcf.ts`, Apex `WCF_MemberFromWcf`): one way, everyone with an
   account, no menu line; a new one is first under To do. Never who wrote it or what it was about. Its email says only that there is one.
 - No texting: WCF has no texting service, and adding one is Seth's call. Never an agent tool: agents' lists leave out the phone and email.
   The activity log gets the follow-up, the way and the result: never the words, the address or a call's note.
+
+## A participant's primary care doctor (Seth, Dec 24 2026: "stored on their profile and a way for us to send emails" or call "from their profile")
+- On `/person/:id` (`src/components/DoctorPanel.tsx`, `worker/doctor.ts`, Apex `WCF_AppDoctor`): the Resiliency track and leadership only, never one's own. Offered for someone in the Resiliency Program.
+- Participants sign a permission, handled outside the app (Seth). Here it is one tick, and a missing one is a reminder, never a stop. Don't build the signing.
+- An email goes to the address on file only, never names who wrote it, and its subject never says whom it is about. Five a day about one person. Every email and call is listed on the page.
+- Kept apart from the doctor a handler puts on the emergency page: that one is the handler's to show. Never shown to members, never an agent tool. The log gets the person and the step, nothing else.
 
 ## People staff couldn't reach (Seth, Dec 24 2026: "they should move to their own group, but not fall off reporting entirely. It should also trigger automatic emails. Every 2 days")
 - A follow-up recorded as "Couldn't reach them" is still open work, high-risk included: Home, `/work?filter=unreached`, the person page and Summaries all show the
@@ -492,6 +522,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 ## Staff members' AI agents (Seth, Dec 21 2026: any agent a permitted staff member approves)
 - `/mcp` (`worker/mcp.ts`, `agent-oauth.ts`, `agent-store.ts`, `agent-tools.ts`): who may connect is the `WCF_App_Agent`
   permission set only. An agent acts as its staff member with its own Salesforce keys, for 12 hours at most.
+- The page that allows one starts with writing off, and Allow needs "I started connecting this agent myself" ticked; the Worker refuses without it.
 - Agents never get scores, high-risk or check-in follow-ups, safety roles, Systems, member accounts, community posts or the outbox, even
   when the staff member holds those roles. A new tool filters its answer field by field and gets a test in
   `test/agents.test.ts`. Writes only with the `dashboard.write` scope, and only on open work the staff member can see.

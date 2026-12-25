@@ -49,7 +49,7 @@ export function GraduatesPage({ onEnd, community }: { onEnd: (why: string) => vo
         <>
           <p className="lede">Everyone who has finished the Resiliency Program</p>
           <p className="lede-sub">Other alumni see your first name, last initial, photo and when your class started, just as you see theirs. Please keep this list among alumni.</p>
-          {community && <p>Talk with them in <a href="/member/community" onClick={onLink}>Community</a>, or send someone a <a href="/member/messages" onClick={onLink}>private message</a>.</p>}
+          {community && <p className="row-actions"><a className="go" href="/member/community" onClick={onLink}>Talk with them in Community</a> <a className="go" href="/member/messages" onClick={onLink}>Send a private message</a></p>}
           {community && <OpenContacts onEnd={onEnd} />}
           {g.graduates.length === 0 && <p className="empty">No one else yet. Others will show here as their classes finish.</p>}
           {byClass(g.graduates).map(([classOf, people], i) => (
@@ -63,7 +63,8 @@ export function GraduatesPage({ onEnd, community }: { onEnd: (why: string) => vo
           ))}
           <section className="panel" aria-labelledby="back-h">
             <div className="panel-head"><h2 id="back-h">Give back</h2></div>
-            <p>Alumni can help other veterans and lend a hand at WCF events. <a href="/member/events" onClick={onLink}>See WCF events</a> or <a href="/member/volunteer" onClick={onLink}>offer to volunteer</a>.</p>
+            <p>Alumni can help other veterans and lend a hand at WCF events.</p>
+            <p className="row-actions"><a className="go" href="/member/events" onClick={onLink}>See WCF events</a> <a className="go" href="/member/volunteer" onClick={onLink}>Offer to volunteer</a></p>
           </section>
         </>
       )}

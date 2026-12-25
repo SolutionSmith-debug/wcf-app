@@ -140,7 +140,8 @@ describe("the Stripe to QuickBooks page", () => {
     });
     expect(writes()).toHaveLength(2);
     const kept = JSON.stringify([(await env.DB.prepare("SELECT * FROM books_unsorted").all()).results, (await env.DB.prepare("SELECT * FROM app_state").all()).results]);
-    expect(text + kept).not.toMatch(/robin|1700|"?700\b|qb-access/i);
+    // Whole numbers only: a clock time saved with them (1798170015) can hold the same digits as an amount.
+    expect(text + kept).not.toMatch(/robin|\b1?700\b|qb-access/i);
   });
 
   it("takes a payment off the list once, for a person who says it is sorted", async () => {

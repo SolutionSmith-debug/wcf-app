@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { Icon } from "../components/Icon";
 import { DogHead } from "../components/DogHead";
 import type { HandlerInfo } from "../lib/handler";
-import { minutesText, type PracticeLog } from "../lib/practice";
+import { minutesText, pickedProblem, type PracticeLog } from "../lib/practice";
 import { todayEt } from "../lib/format";
 import { onLink } from "../lib/router";
 import { memberApi } from "./api";
@@ -33,7 +33,8 @@ export function QuickPractice({ info, onEnd }: { info: HandlerInfo; onEnd: (why:
 
   const save = () => {
     if (minutes === null) return a.setMsg({ ok: false, text: "Pick how many minutes you practiced." });
-    if (!picked.length) return a.setMsg({ ok: false, text: "Pick at least one skill you worked on." });
+    const wrong = pickedProblem(picked);
+    if (wrong) return a.setMsg({ ok: false, text: wrong });
     void a.run(async () => {
       const { session } = await memberApi.logPractice({ dog, date: today, minutes, skills: skills.filter((k) => picked.includes(k)), note: "" });
       setLog((l) => (l ? { ...l, sessions: [session, ...l.sessions] } : l));

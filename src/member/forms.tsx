@@ -5,6 +5,7 @@ import { ApiError } from "../lib/api";
 import { titleClass } from "../lib/format";
 import { onLink } from "../lib/router";
 import { CONTACT_EMAIL } from "../legal/links";
+import { REAL_WCF } from "../lib/real-wcf";
 import { memberApi, memberError } from "./api";
 import { useBotCheck } from "./botcheck";
 import { getPasskey, passkeysWork } from "./passkey";
@@ -66,6 +67,8 @@ export function SignIn({ ended, onIn }: { ended: string | null; onIn: () => Prom
           <button type="button" className="link-btn" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.resendCode(); setCode(""); }, "We sent a new code. Older codes no longer work.")}>Send the code again</button>
           <button type="button" className="link-btn" onClick={() => { a.setMsg(null); setCode(""); setStep("password"); }}>Use a different email address</button>
         </p>
+        <p className="hint">Type the code only on this website, and never tell it to anyone. WCF won&rsquo;t ask for it. <a className="link-btn" href={REAL_WCF.href} onClick={onLink}>Is it really WCF?</a></p>
+        {passkeysWork() && <p className="hint">Once you&rsquo;re in, you can add a passkey on your Account page. It works only on WCF&rsquo;s real website, so a fake page can&rsquo;t take it.</p>}
         <p className="hint">No email? Look in your spam or junk folder.</p>
       </MemberFrame>
     );
@@ -93,8 +96,8 @@ export function SignIn({ ended, onIn }: { ended: string | null; onIn: () => Prom
       )}
       <div className="panel">
         <h2>New here?</h2>
-        <p>If WCF sent you an email with a code, <a href="/join" onClick={onLink}>create your account</a>.</p>
-        {open && <p>Want to volunteer, give, or hear about WCF events? You don&rsquo;t need a code. <a href="/signup" onClick={onLink}>Create a volunteer or donor account</a>.</p>}
+        <p>Did WCF send you an email with a code? <a className="go" href="/join" onClick={onLink}>Create your account</a></p>
+        {open && <p>Want to volunteer, give, or hear about WCF events? You don&rsquo;t need a code. <a className="go" href="/signup" onClick={onLink}>Create a volunteer or donor account</a></p>}
       </div>
       <details className="tip">
         <summary>Put WCF on your phone&rsquo;s home screen</summary>

@@ -4,6 +4,7 @@ import type { EventDetail, EventPerson, EventSummary } from "../lib/events-types
 import { dueDate, timeOfDay, todayEt } from "../lib/format";
 import { onLink } from "../lib/router";
 import { EventTabs, Face, useEventPhotos } from "../components/events/EventTabs";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { PersonFind, whyFound } from "../components/PersonFind";
 import { PersonLink, Section } from "../components/Section";
@@ -31,7 +32,7 @@ function counts(e: EventSummary): string {
 
 /** Volunteer events from two weeks ago to two months ahead. */
 export function CheckInListPage() {
-  const { data, err } = useData(() => eventsApi.list(), "events");
+  const { data, err, retry } = useData(() => eventsApi.list(), "events");
   const today = data?.today ?? todayEt();
   const evs = data?.events ?? [];
   const open = evs.filter((e) => e.open);
@@ -42,7 +43,7 @@ export function CheckInListPage() {
     <ul className="rows">
       {xs.map((e) => (
         <li key={e.id}>
-          <a href={`/check-in/${e.id}`} onClick={onLink} className="plink">{e.name}</a>
+          <a href={`/check-in/${e.id}`} onClick={onLink} className="go">{e.name}</a>
           <span className="row-meta">{eventDay(e.start, e.end)} · {counts(e)}</span>
         </li>
       ))}
@@ -55,7 +56,7 @@ export function CheckInListPage() {
         <h1>Event check-in</h1>
         <p className="fresh">Check volunteers in at the door from your phone, then fill in their hours.{data?.asOf && <> Updated {timeOfDay(data.asOf)}.</>}</p>
       </div>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!data && !err && <p className="empty">Loading events…</p>}
       {data && (
         <>
@@ -68,7 +69,7 @@ export function CheckInListPage() {
           <Section id="recent" title="Last two weeks" count={past.length} hint="Fill in hours for anyone who was checked in without them.">
             {past.length ? list(past) : <p className="empty">No volunteer events in the last two weeks.</p>}
           </Section>
-          <p className="hint">Events are Salesforce campaigns of the Volunteers type. Add hours for other days on <a href="/volunteers?tab=hours" onClick={onLink}>Volunteers, Hours</a>, and find people to ask on <a href="/volunteers" onClick={onLink}>Volunteers, People</a>.</p>
+          <p className="hint">Events are Salesforce campaigns of the Volunteers type. <a className="link-btn" href="/volunteers?tab=hours" onClick={onLink}>Add hours for other days</a> <a className="link-btn" href="/volunteers" onClick={onLink}>Find people to ask</a></p>
         </>
       )}
     </>

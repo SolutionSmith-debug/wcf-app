@@ -7,6 +7,7 @@ import { DOG_FORM } from "../lib/form-time";
 import { shortDate, timeOfDay } from "../lib/format";
 import { AREAS } from "../lib/progress";
 import { onLink } from "../lib/router";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 
 /**
@@ -14,14 +15,14 @@ import { useData } from "../lib/useData";
  * and on the service dog application, part by part, and who went through one very fast. Seconds only, never an answer.
  */
 export function FormTimePage() {
-  const { data: d, err } = useData(classApi.times, "form-time", { text: classErrorText });
+  const { data: d, err, retry } = useData(classApi.times, "form-time", { text: classErrorText });
   return (
     <>
       <div className="page-head">
         <h1>Time on forms</h1>
         <p className="fresh">How long people take on check-ins and applications, counted only while the page is open and in use.{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>
       </div>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
       {d?.forms.length === 0 && <p className="empty">Nobody has handed in a form since the app started counting.</p>}
       {d?.forms.map((f, i) => <Form key={f.form} f={f} n={i} />)}

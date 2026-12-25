@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { LegalDoc } from "../legal/content";
+import { REAL_WCF } from "./real-wcf";
 import { isPeriod } from "./finance";
 import type { SummaryDays, SummaryProgram } from "./types";
 import { WINDOWS, type WindowKey } from "./path";
@@ -97,7 +98,7 @@ export type Route =
   /** Every dog, or the heat calendar; and one dog with its family. */
   | { name: "dogs"; tab: "list" | "heat" }
   | { name: "dog"; id: string }
-  | { name: "handlerUploads"; show: "new" | "all" }
+  | { name: "handlerUploads"; show: "new" | "all" | "media" }
   | { name: "handlerPractice"; weeks: PracticeSpan }
   | { name: "summary"; program: SummaryProgram; days: SummaryDays }
   | { name: "systems" }
@@ -133,7 +134,7 @@ export type Route =
   | { name: "giving"; year: number | null }
   | { name: "givingDonor"; id: string }
   | { name: "thankYous" }
-  | { name: "geography"; show: GeoShow; level: GeoLevel; months: GeoMonths }
+  | { name: "geography"; show: GeoShow; level: GeoLevel; months: GeoMonths; state: string | null; county: string | null }
   /** Event check-in on a staff phone: the events, one event's list, and the pass scanner (its own page load, for the camera). */
   | { name: "checkin" }
   | { name: "checkinEvent"; id: string }
@@ -169,6 +170,7 @@ export type Route =
   | { name: "tag" }
   | { name: "login"; error: string | null }
   | { name: "legal"; doc: LegalDoc }
+  | { name: "realWcf" }
   /** n: a training module on /member/training/<n>, or a week on /member/checks/<n> or /member/class/workbook/<n>. event: one event on /member/events/<its day>. tab: one page of Fitness. lift: a program, a day, or an exercise under it. mine: one of their own workouts. */
   | { name: "member"; page: MemberPage; n?: number; event?: string; tab?: FitnessTab; lift?: LiftPlace; mine?: MinePlace; view?: ModuleView; command?: string; athlete?: string }
   | { name: "notfound" };
@@ -206,7 +208,7 @@ export function parse(loc: Location): Route {
   if (p === "/service-dog/dogs") return { name: "dogs", tab: q.get("tab") === "heat" ? "heat" : "list" };
   const od = /^\/service-dog\/dogs\/([A-Za-z0-9]{15,18})$/.exec(p);
   if (od) return { name: "dog", id: od[1] };
-  if (p === "/service-dog/uploads") return { name: "handlerUploads", show: q.get("show") === "all" ? "all" : "new" };
+  if (p === "/service-dog/uploads") return { name: "handlerUploads", show: q.get("show") === "all" ? "all" : q.get("show") === "media" ? "media" : "new" };
   if (p === "/service-dog/practice") return { name: "handlerPractice", weeks: PRACTICE_SPANS.find((w) => String(w) === q.get("weeks")) ?? 8 };
   const sum = /^\/summary(?:\/(resiliency|service-dog|community))?$/.exec(p);
   if (sum) return { name: "summary", program: (sum[1] ?? "resiliency") as SummaryProgram, days: q.get("days") === "7" ? 7 : 1 };
@@ -263,9 +265,10 @@ export function parse(loc: Location): Route {
   if (gd) return { name: "givingDonor", id: gd[1] };
   if (p === "/development/thank-yous") return { name: "thankYous" };
   if (p === "/donor-geography") {
+    const state = /^[A-Z]{2}$/.exec(q.get("state") ?? "")?.[0] ?? null, county = /^\d{5}$/.exec(q.get("county") ?? "")?.[0] ?? null;
     return {
       name: "geography", show: q.get("show") === "shop" ? "shop" : "donors", level: q.get("level") === "county" ? "county" : "state",
-      months: q.get("months") === "24" ? 24 : 12,
+      months: q.get("months") === "24" ? 24 : 12, state, county: state && county,
     };
   }
   if (p === "/check-in") return { name: "checkin" };
@@ -301,6 +304,7 @@ export function parse(loc: Location): Route {
   if (p === "/connect-agent") return { name: "connectAgent", request: q.get("request") ?? "" };
   if (p === "/login") return { name: "login", error: q.get("error") };
   if (p === "/privacy" || p === "/terms" || p === "/cookies" || p === "/accessibility") return { name: "legal", doc: p.slice(1) as LegalDoc };
+  if (p === REAL_WCF.href) return { name: "realWcf" };
   if (p === "/member/privacy" || p === "/member/terms") return { name: "legal", doc: p === "/member/privacy" ? "member-privacy" : "member-terms" };
   if (p === "/join") return { name: "member", page: "join" };
   if (p === "/tag") return { name: "tag" };
@@ -382,11 +386,12 @@ function pageKey(r: Route): string {
     case "work": return r.filter ? "work/follow-ups" : "work";
     case "development": case "giving": case "thankYous": return "development";
     case "eventSignupsEvent": case "eventPlan": case "checkinEvent": return `event/${r.id}`;
+    case "geography": return r.state ? "geography/state" : "geography";
     default: return "id" in r ? `${r.name}/${r.id}` : "cohort" in r && r.name === "classNotes" ? `${r.name}/${r.cohort}` : r.name;
   }
 }
 /** Pages nobody should be sent back to: signing in, joining, a notice, and the page that allows an AI agent. */
-const noReturn = (r: Route) => r.name === "tag" || r.name === "login" || r.name === "legal" || r.name === "connectAgent" || r.name === "notfound"
+const noReturn = (r: Route) => r.name === "tag" || r.name === "login" || r.name === "legal" || r.name === "realWcf" || r.name === "connectAgent" || r.name === "notfound"
   || (r.name === "member" && (r.page === "signin" || r.page === "reset" || r.page === "join" || r.page === "signup" || r.page === "hours"));
 
 /** What the browser remembers with this page, if it was opened from another page of the app. */
@@ -397,7 +402,7 @@ export function readCameFrom(state: unknown = history.state): CameFrom | null {
 export function nextCameFrom(here: string, to: string, now: CameFrom | null): CameFrom | null {
   const a = at(here), b = at(to);
   if (pageKey(a) === pageKey(b)) return now && { from: now.from, steps: now.steps + 1 };
-  if (noReturn(a) || (b.name !== "legal" && (a.name === "member") !== (b.name === "member"))) return null;
+  if (noReturn(a) || (b.name !== "legal" && b.name !== "realWcf" && (a.name === "member") !== (b.name === "member"))) return null;
   return { from: here, steps: 1 };
 }
 const cameFrom = (to: string) => nextCameFrom(location.pathname + location.search, to, readCameFrom());

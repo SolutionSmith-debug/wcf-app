@@ -88,7 +88,7 @@ function Row({ e }: { e: TimelineEvent }) {
       <span className="tl-what">
         <span className="tl-kind">{KIND_LABEL[e.kind]}</span>
         <span className="tl-title">
-          {e.cohortId ? <a href={`/resiliency?cohort=${encodeURIComponent(e.cohortId)}`} onClick={onLink}>{e.title}</a> : e.title}
+          {e.cohortId ? <a className="go" href={`/resiliency?cohort=${encodeURIComponent(e.cohortId)}`} onClick={onLink}>{e.title}</a> : e.title}
         </span>
         {(e.detail || e.by) && <span className="tl-detail">{[e.detail, e.by && `by ${e.by}`].filter(Boolean).join(" · ")}</span>}
       </span>

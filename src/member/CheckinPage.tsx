@@ -6,7 +6,7 @@ import {
   TOTAL_QUESTIONS, answered, blanks, emptyAnswers, emptyIntake, intakeMissing, phoneOk,
   type Answers, type CheckinSection, type Intake, type MemberCheckin, type ScaleKey,
 } from "../lib/checkin";
-import { onLink } from "../lib/router";
+import { onLinkUp } from "../lib/router";
 import { memberApi, memberError } from "./api";
 import { Check, Message, useMemberRead } from "./parts";
 import { useFormTime } from "./useFormTime";
@@ -56,9 +56,9 @@ function HandedIn({ label }: { label: string }) {
       <p className="notice-ok" role="status">WCF has your {label.toLowerCase()}.</p>
       <p>
         Some of these questions are about hard things. If they stirred something up, you don&rsquo;t have to wait: <a href="tel:988">call 988</a> and
-        press 1, or <a href="sms:838255">text 838255</a>, any time. To talk with someone at WCF, choose &ldquo;Ask WCF to call me&rdquo; on <a href="/member" onClick={onLink}>My steps</a>.
+        press 1, or <a href="sms:838255">text 838255</a>, any time. To talk with someone at WCF, choose &ldquo;Ask WCF to call me&rdquo; on My steps.
       </p>
-      <p><a href="/member" onClick={onLink}>Back to My steps</a></p>
+      <p><a className="go" href="/member" onClick={onLinkUp}>Go to My steps</a></p>
     </>
   );
 }
@@ -239,7 +239,7 @@ function YesNo({ name, value, yes, no, onPick }: { name: string; value: "yes" | 
   return (
     <div className="ck-choices">
       {([["yes", yes], ["no", no]] as const).map(([v, label]) => (
-        <label key={v} className={value === v ? "on" : ""}>
+        <label key={v} className={`answer${value === v ? " on" : ""}`}>
           <input type="radio" name={name} value={v} checked={value === v} onChange={() => onPick(v)} />
           <span>{label}</span>
         </label>
@@ -315,7 +315,7 @@ function SectionPage({ s, values, pick }: { s: CheckinSection; values: (number |
               <legend><span className="q-n">{i + 1}.</span> {q}</legend>
               <div className={`ck-choices${s.choices.length <= 6 ? ` cols-${s.choices.length}` : ""}`}>
                 {s.choices.map((ch) => (
-                  <label key={ch.value} className={values[i] === ch.value ? "on" : ""}>
+                  <label key={ch.value} className={`answer${values[i] === ch.value ? " on" : ""}`}>
                     <input type="radio" name={`${s.key}-${i + 1}`} value={ch.value} checked={values[i] === ch.value} onChange={() => pick(i, ch.value)} />
                     <span>{ch.label}</span>
                   </label>

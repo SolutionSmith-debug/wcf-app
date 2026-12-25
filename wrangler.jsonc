@@ -22,8 +22,12 @@
   //   SHOP_ORDERS_KEY                  the website shop's key for this app (Store orders and the Development page).
   //                                    WCF's admin makes it on the website: WooCommerce > WCF App Link. Not a
   //                                    WooCommerce key.
+  //   SHIPSTATION_KEY                  WCF's ShipStation API V2 key, for shipping labels on Store orders. It spends real
+  //                                    postage. Without it staff make labels in ShipStation.
   //   SHOP_PRODUCTS_KEY                a second key from the website, for products and the members' shop. WCF's admin makes
   //                                    it on the website: WooCommerce > WCF App Shop. Not a WooCommerce key.
+  //   GOOGLE_MAIL_CLIENT_ID, GOOGLE_MAIL_CLIENT_SECRET   WCF's own Google app, for sending email as the info address
+  //                                    (README "Email"). MAIL_SENDERS: the program addresses, as JSON.
   //   QBO_CLIENT_ID, QBO_CLIENT_SECRET WCF's own Intuit app, for the Spending page (read only; README "Spending from
   //                                    QuickBooks"). Without them the page says it isn't connected.
   //   QBO_TEST_CLIENT_ID, QBO_TEST_CLIENT_SECRET   the same Intuit app's development keys, for the practice company
@@ -48,7 +52,15 @@
     // Every request goes through the Worker so security headers reach the SPA too.
     "run_worker_first": true
   },
-  "observability": { "enabled": true },
+  // Errors and warnings are kept. One log line for every request isn't: in a flood that would cost more than the requests.
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  // Counts that turn away a flood (worker/flood.ts), for each Cloudflare location, each minute. README "Floods of traffic".
+  "ratelimits": [
+    { "name": "NET_LIMIT", "namespace_id": "4101", "simple": { "limit": 3000, "period": 60 } },
+    { "name": "DOOR_LIMIT", "namespace_id": "4102", "simple": { "limit": 600, "period": 60 } },
+    { "name": "DOOR_ALL_LIMIT", "namespace_id": "4103", "simple": { "limit": 9000, "period": 60 } },
+    { "name": "PERSON_LIMIT", "namespace_id": "4104", "simple": { "limit": 600, "period": 60 } }
+  ],
   // Checking a password is slow on purpose (about a quarter of a second of processor time). Setting a
   // limit also makes a deploy to the Free plan fail, where sign-in would break: it needs Workers Paid.
   "limits": { "cpu_ms": 3000 },
@@ -65,7 +77,8 @@
     // "1" = a new interest form sends the account email.
     "INTEREST_INVITES": "0",
     // "outbox" keeps account emails in an encrypted list for Salesforce admins. "send" sends real
-    // email to the addresses on MAIL_ALLOW ("*" = everyone, Production only) and needs the send_email binding.
+    // email to the addresses on MAIL_ALLOW ("*" = everyone, Production only). "admin" sends real email to STAFF_ALERT_TO and
+    // nobody else. Both need Google connected on Systems & Governance (README "Email").
     "MAIL_MODE": "outbox",
     "MAIL_ALLOW": "",
     // Storage alerts (photo and video storage filling up). WCF's admin mailbox, set in wrangler.local.jsonc.

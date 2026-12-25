@@ -8,7 +8,7 @@
 
 import { Hono } from "hono";
 import { b64url, mac, open, sameHex, seal } from "./crypto";
-import { requireAppWrite } from "./guard";
+import { readSmall, requireAppWrite } from "./guard";
 import { sendMail } from "./mail";
 import { log, network, noInput, origin, requireMember, wait } from "./member";
 import {
@@ -44,8 +44,8 @@ const isRef = (x: unknown): x is string => typeof x === "string" && /^[0-9a-f]{3
 /** The JSON body, read as text first so a long body is refused whether or not it says how long it is. */
 async function smallJson(c: MC, limit: number): Promise<Record<string, unknown> | null> {
   if (new URL(c.req.url).search !== "") return null;
-  const text = await c.req.text();
-  if (text.length > limit) return null;
+  const text = await readSmall(c.req.raw, limit);
+  if (text === null) return null;
   try {
     const v = JSON.parse(text) as unknown;
     return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;

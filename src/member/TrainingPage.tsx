@@ -277,9 +277,9 @@ function Reading({ d, n }: { d: TrainingModule; n: number }) {
             {d.files.map((f) => (
               <li key={f.f}>
                 {f.kind === "PDF" ? (
-                  <a href={`/api/member/training/${n}/file/${f.f}`} download>{f.name}<span className="sr-only">, PDF, downloads</span></a>
+                  <a className="go" href={`/api/member/training/${n}/file/${f.f}`} download>{f.name}<span className="sr-only">, PDF, downloads</span></a>
                 ) : (
-                  <a href={`/api/member/training/${n}/file/${f.f}`} target="_blank" rel="noopener">{f.name}<span className="sr-only">, picture, opens in a new tab</span></a>
+                  <a className="go" href={`/api/member/training/${n}/file/${f.f}`} target="_blank" rel="noopener">{f.name}<span className="sr-only">, picture, opens in a new tab</span></a>
                 )}
                 <span className="row-meta">{f.kind}, {size(f.bytes)}</span>
               </li>
@@ -425,7 +425,7 @@ export function Question({ q, index, count, value, missing, onChange }: { q: Qui
       {missing && <p className="q-need" id={`${id}-m`}>This question needs an answer.</p>}
       <div className="choices">
         {q.choices.map((c) => (
-          <label key={c.key} className={`choice${value === c.key ? " on" : ""}`}>
+          <label key={c.key} className={`answer${value === c.key ? " on" : ""}`}>
             <input type="radio" name={id} value={c.key} checked={value === c.key} onChange={() => onChange(c.key)} />
             <span><span className="choice-key">{c.key}.</span> {c.text}</span>
           </label>

@@ -14,11 +14,12 @@ import { open } from "./crypto";
 import { useMock } from "./data";
 import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
 import { sendMail, type MailKind } from "./mail";
+import { under } from "./counter";
 import {
-  CODE_LIMIT, MAIL_ALL_LIMIT, MAIL_LIMIT, MEMBER_ABSOLUTE_S, MEMBER_IDLE_S, NETWORK_LIMIT, PASSWORD_ALL_LIMIT, PASSWORD_LIMIT,
-  alreadyJoined, checkCode, checkInvite, cleanEmail, clearSlowDown, createMemberSession, dropCookie, emailMac, endEverywhere, endMemberSession,
+  CODE_LIMIT, DAY_MAX, MAIL_ALL_LIMIT, MAIL_LIMIT, MEMBER_ABSOLUTE_S, MEMBER_IDLE_S, NETWORK_LIMIT, PASSWORD_ALL_LIMIT, PASSWORD_LIMIT,
+  alreadyJoined, checkCode, checkInvite, cleanEmail, clearSlowDown, countDay, createMemberSession, dropCookie, emailMac, endEverywhere, endMemberSession,
   keepCode, keepInvite, knownDevice, loadMember, memberKey, openAccount, pendingCode, rememberDevice, renewInvite, slowDown,
-  startCode, uncount, useCode, type MC,
+  labelOf, startCode, uncount, useCode, type MC,
 } from "./member-store";
 import {
   MemberRefused, MemberServiceOff, askForCall, classCalendar, memberCall, memberClass, memberClassmates, memberCourse, memberGraduates, memberHome, rateSession,
@@ -62,6 +63,10 @@ export const requireMember = createMiddleware<{ Bindings: Env; Variables: Member
     dropCookie(c, "member");
     return c.json({ error: m === "none" ? "unauthenticated" : m }, 401);
   }
+  // One account asking for far too much (flood.ts; sample data on your own computer is never counted, as there). After a very large day each request weighs more, so it slows and never stops.
+  const heavy = m.today >= DAY_MAX && !isShared(c.env, m.contactId);
+  if (!useMock(c.env, c.req.url) && !(await under(c.env.PERSON_LIMIT, `member ${m.memberId}`, heavy ? 100 : 1))) return wait(c, 60);
+  c.executionCtx.waitUntil(countDay(c.env, m.countKey).catch(() => undefined));
   c.set("member", m);
   await next();
 });
@@ -100,7 +105,8 @@ export const sixDigitCode = (x: unknown): string | null => {
   return /^\d{6}$/.test(s) ? s : null;
 };
 /** Emails go out after the answer, so the answer takes as long whether or not there is one to send. */
-export const mailLater = (c: MC, kind: MailKind, to: string, code = "") => c.executionCtx.waitUntil(sendMail(c.env, origin(c), kind, to, code));
+export const mailLater = (c: MC, kind: MailKind, to: string, code = "") =>
+  c.executionCtx.waitUntil(sendMail(c.env, origin(c), kind, to, code, kind === "device" ? { device: labelOf(c) } : undefined));
 export const log = (c: MC, action: string, contactId: string, outcome: "ok" | "denied" | "error", detail?: string) =>
   audit(c.env, { actorName: "Member", action, recordId: contactId, outcome, detail });
 

@@ -56,6 +56,8 @@ export interface MergeSide {
 export interface MergeRow { key: PickKey; keep: string | null; gone: string | null; same: boolean; pick: Side }
 export interface Compare {
   keep: MergeSide; gone: MergeSide; rows: MergeRow[]; why: Why[]; refusal: Refusal | null; keepReasons: Reason[]; goneReasons: Reason[];
+  /** With already_asked: the merge that is open about one of these records. */
+  openId: string | null;
   warnings: Warning[];
   /** Other fields the kept record gets from the other one, by their Salesforce label. */
   carries: string[];

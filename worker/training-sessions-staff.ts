@@ -114,7 +114,7 @@ async function save(c: C, id: string, step: "schedule" | "notes" | "cancel", bod
   let told: SessionTold = null;
   if (news) {
     const to = cleanEmail(raw.email);
-    const went = to ? await deliver(c.env, "session", to, news).catch(() => "failed" as const) : null;
+    const went = to ? await deliver(c.env, "session", to, { ...news, from: "k9" }).catch(() => "failed" as const) : null;
     told = went === null ? "none" : went === "outbox" ? "held" : went;
   }
   return c.json({ session: now, told } satisfies StaffSessionSaved);

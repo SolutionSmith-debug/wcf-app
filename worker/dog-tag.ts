@@ -4,7 +4,7 @@
 //
 // The handler, signed in (requireMember; the dog is a sealed ref, and Salesforce checks again that it is theirs):
 //   GET  /api/member/dog-emergency                   each dog's page and insurance
-//   POST /api/member/dog-emergency/save              {dog, shows, care, health, kinName, kinRelation, kinPhone, vetName, vetPhone}
+//   POST /api/member/dog-emergency/save              {dog, shows, care, health, kinName, kinRelation, kinPhone, vetName, vetPhone, own}
 //   POST /api/member/dog-emergency/start             {dog, agree}   put the page up, with the words they agreed to
 //   POST /api/member/dog-emergency/stop              {dog}          take it down; the patch works again when it goes back up
 //   POST /api/member/dog-emergency/lost              {dog}          take it down, and that patch never works again
@@ -30,6 +30,7 @@ import { slowDown, type Limit, type MC } from "./member-store";
 import { picture } from "./photo-data";
 import type { Env, MemberVars } from "./types";
 import { addYears, isDay } from "../src/lib/handler";
+import { ownFields, ownFits, type OwnAnswers } from "../src/lib/about-you";
 import { INSURER_MAX, NO_TEXT, POLICY_MAX, TAG_CODE, TAG_LIMITS, TAG_TERMS, isPhone, isTagPart, type TagText } from "../src/lib/dog-tag";
 
 const CHANGE_LIMIT: Limit = { free: 60, capS: 600 };
@@ -41,7 +42,7 @@ const mock = (c: MC) => useMock(c.env, c.req.url);
 
 function trouble(c: MC, what: string, e: unknown) {
   if (e instanceof MemberServiceOff) return c.json({ error: "not_connected" }, 503);
-  if (e instanceof Refused) return c.json({ error: ["not_your_dog", "nothing_shown", "bad_phone", "bad_request"].includes(e.code) ? e.code : "rejected" }, 400);
+  if (e instanceof Refused) return c.json({ error: ["not_your_dog", "nothing_shown", "bad_phone", "bad_request", "agree_first"].includes(e.code) ? e.code : "rejected" }, 400);
   console.error(`dog_tag_${what}_failed`, e instanceof Error ? e.message.slice(0, 120) : "unknown");
   try {
     if (sfAnswer(e).status === 404) return c.json({ error: "not_found" }, 404);
@@ -78,9 +79,22 @@ function typed(x: unknown, max: number, lines = false): string | null | undefine
 type Read = (b: Fields) => TagChange | "bad_request" | "bad_phone";
 const only = (b: Fields, ...keys: string[]) => Object.keys(b).every((k) => keys.includes(k));
 
+/** Their answers about themselves: known questions only, each one that fits. */
+function readOwn(x: unknown): OwnAnswers | "bad_request" | "bad_phone" {
+  if (!x || typeof x !== "object" || Array.isArray(x)) return "bad_request";
+  const own: OwnAnswers = {};
+  for (const [k, v] of Object.entries(x)) {
+    const f = ownFields.get(k), t = f && typed(v, f.max, f.kind === "words");
+    if (!f || t === undefined || (t !== null && !ownFits(f, t))) return "bad_request";
+    if (t !== null && f.kind === "phone" && !isPhone(t)) return "bad_phone";
+    if (t !== null) own[k] = t;
+  }
+  return own;
+}
+
 const readSave: Read = (b) => {
   const names = Object.keys(NO_TEXT) as (keyof TagText)[];
-  if (!only(b, "shows", ...names) || !Array.isArray(b.shows) || !b.shows.every(isTagPart) || new Set(b.shows).size !== b.shows.length) return "bad_request";
+  if (!only(b, "shows", "own", ...names) || !Array.isArray(b.shows) || !b.shows.every(isTagPart) || new Set(b.shows).size !== b.shows.length) return "bad_request";
   const text = { ...NO_TEXT };
   for (const k of names) {
     const t = typed(b[k], TAG_LIMITS[k], k === "care" || k === "health");
@@ -88,7 +102,8 @@ const readSave: Read = (b) => {
     text[k] = t;
   }
   if ([text.kinPhone, text.vetPhone].some((s) => s !== null && !isPhone(s))) return "bad_phone";
-  return { what: "save", shows: b.shows, text };
+  const own = readOwn(b.own);
+  return typeof own === "string" ? own : { what: "save", shows: b.shows, text: { ...text, own } };
 };
 const readInsurance: Read = (b) => {
   const insurer = typed(b.insurer, INSURER_MAX), policy = typed(b.policy, POLICY_MAX), phone = typed(b.phone, 30), ends = typed(b.ends, 10);

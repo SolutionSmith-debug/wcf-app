@@ -126,7 +126,7 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "giving" && <><DevelopmentHead view="giving" /><GivingListPage year={route.year} /></>}
       {route.name === "givingDonor" && <GivingDonorPage key={route.id} id={route.id} />}
       {route.name === "thankYous" && <><DevelopmentHead view="thanks" /><ThankYousPage /></>}
-      {route.name === "geography" && <GeographyPage show={route.show} level={route.level} months={route.months} />}
+      {route.name === "geography" && <GeographyPage show={route.show} level={route.level} months={route.months} state={route.state} county={route.county} />}
       {route.name === "checkin" && <CheckInListPage />}
       {route.name === "checkinEvent" && <CheckInEventPage id={route.id} />}
       {route.name === "checkinScan" && <Suspense fallback={<p className="empty">Opening the scanner…</p>}><ScanPage id={route.id} /></Suspense>}

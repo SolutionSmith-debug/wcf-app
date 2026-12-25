@@ -35,7 +35,7 @@ export function forumError(e: unknown): string {
 export function messageError(e: unknown): string {
   if (e instanceof ApiError) {
     switch (e.code) {
-      case "closed": return "Private messages aren't switched on right now, so that wasn't sent.";
+      case "closed": return "Private messages aren't switched on right now, so nothing was sent or changed.";
       case "off": return "Turn messages on first. Reload the page.";
       case "changed": return "How messages work has just changed. Reload the page and read it again.";
       case "not_taking": return "This person isn't taking messages right now, so yours wasn't sent.";
@@ -99,7 +99,7 @@ export function SupportNote() {
     <section ref={ref} tabIndex={-1} className="notice-plain forum-support" aria-labelledby="support-h">
       <h2 id="support-h">If today is a hard day</h2>
       <p>You don&rsquo;t have to carry it alone. You can talk with someone right now: <a href="tel:988">call 988</a> and press 1, or <a href="sms:838255">text 838255</a>, the Veterans Crisis Line, day or night. In immediate danger in the U.S., <a href="tel:911">call 911</a>.</p>
-      <p>To talk with someone at WCF, choose &ldquo;Ask WCF to call me&rdquo; on <a href="/member" onClick={onLink}>My steps</a>.</p>
+      <p>To talk with someone at WCF, choose &ldquo;Ask WCF to call me&rdquo; on My steps. <a className="link-btn" href="/member" onClick={onLink}>Open My steps</a></p>
     </section>
   );
 }

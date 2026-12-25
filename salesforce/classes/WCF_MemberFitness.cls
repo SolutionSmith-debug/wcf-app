@@ -11,6 +11,8 @@
  *        The lifting programs and exercise pages WCF shows, and the sets this member logged.
  *   POST /services/apexrest/wcfmemberfitness/v1/lift       {"contact","program","week","day","slot","exercise","date","sets"}   sets "8x95,8x95,12x"; "" takes them back
  *   POST /services/apexrest/wcfmemberfitness/v1/lift/restart {"contact","program"}          the tables start empty, their history stays
+ *   POST /services/apexrest/wcfmemberfitness/v1/plan       {"contact","item","days"}       a WCF workout or program among their own workouts, on
+ *        those weekdays ("135" = Monday, Wednesday, Friday); null takes it off, and what they logged stays
  *
  * LIFTS (Seth, Dec 23 2026: "record the data for the workout, such as reps and weight"). Reps and weight are the member's
  * own. Staff never get them, shared log or not: nothing on the staff side reads them.
@@ -58,6 +60,7 @@ global without sharing class WCF_MemberFitness {
             else if (r == 'challenge') out = challenge(cid, b);
             else if (r == 'lift') out = lift(cid, b);
             else if (r == 'lift/restart') out = restart(cid, b);
+            else if (r == 'plan') out = plan(cid, b);
             else if (r == 'share') out = share(cid, b);
             else throw WCF_Fitness.stop(404, 'not_found');
             out.put('contactId', cid);
@@ -80,15 +83,23 @@ global without sharing class WCF_MemberFitness {
         List<Object> workouts = new List<Object>(), items = new List<Object>();
         for (WCF_Workout_Log__c w : [SELECT Id, Done_On__c, Activity__c, Minutes__c, Effort__c, Member_Note__c, Item__r.Title__c, CreatedDate FROM WCF_Workout_Log__c
                 WHERE Member__c = :cid AND Done_On__c >= :since ORDER BY Done_On__c DESC, CreatedDate DESC LIMIT 500]) workouts.add(row(w));
-        Set<Id> joined = new Set<Id>();
-        for (WCF_Challenge_Entry__c e : [SELECT Item__c FROM WCF_Challenge_Entry__c WHERE Member__c = :cid LIMIT 500]) joined.add(e.Item__c);
+        Map<Id, String> joined = entries(cid);
         for (WCF_Fitness_Item__c i : WCF_Fitness.items(true, WCF_Fitness.CARDS)) {
             Map<String, Object> v = WCF_Fitness.view(i);
-            v.put('joined', joined.contains(i.Id));
+            v.put('joined', joined.containsKey(i.Id));
+            v.put('days', joined.get(i.Id));
             items.add(v);
         }
         Map<String, Object> out = new Map<String, Object>{ 'contactId' => cid, 'activities' => WCF_Fitness.activities(), 'log' => workouts, 'items' => items };
         out.putAll(sharing(choices(cid)));
+        return out;
+    }
+
+    /** The challenges they joined, and the workouts and programs among their own, each with its weekdays. */
+    static Map<Id, String> entries(Id cid) {
+        Map<Id, String> out = new Map<Id, String>();
+        for (WCF_Challenge_Entry__c e : [SELECT Item__c, Week_Days__c FROM WCF_Challenge_Entry__c WHERE Member__c = :cid AND Item__c != null ORDER BY CreatedDate DESC, Id DESC LIMIT 500])
+            if (!out.containsKey(e.Item__c)) out.put(e.Item__c, e.Week_Days__c);
         return out;
     }
 
@@ -154,7 +165,12 @@ global without sharing class WCF_MemberFitness {
     // =========================== lifting programs ===========================
     static Map<String, Object> programs(Id cid) {
         List<Object> items = new List<Object>(), lifts = new List<Object>();
-        for (WCF_Fitness_Item__c i : WCF_Fitness.items(true, WCF_Fitness.LIFTING)) items.add(WCF_Fitness.view(i));
+        Map<Id, String> own = entries(cid);
+        for (WCF_Fitness_Item__c i : WCF_Fitness.items(true, WCF_Fitness.LIFTING)) {
+            Map<String, Object> v = WCF_Fitness.view(i);
+            v.put('days', own.get(i.Id));
+            items.add(v);
+        }
         for (WCF_Lift_Log__c l : [SELECT Item__c, Past__c, Week__c, Day__c, Slot__c, Exercise__c, Done_On__c, Sets__c FROM WCF_Lift_Log__c
                 WHERE Member__c = :cid ORDER BY Done_On__c DESC, CreatedDate DESC LIMIT :LIFTS_LIST]) lifts.add(row(l));
         return new Map<String, Object>{ 'contactId' => cid, 'items' => items, 'lifts' => lifts };
@@ -194,6 +210,26 @@ global without sharing class WCF_MemberFitness {
         for (WCF_Lift_Log__c l : had) l.Past__c = true;
         update had;
         return new Map<String, Object>{ 'restarted' => true };
+    }
+
+    // =========================== among their own workouts ===========================
+    static Map<String, Object> plan(Id cid, Map<String, Object> b) {
+        WCF_Fitness_Item__c i = shown(b.get('item'), new Set<String>{ WCF_Fitness.WORKOUT, WCF_Fitness.PROGRAM });
+        String days = WCF_Fitness.text(b.get('days'), 7);
+        if (days != null && !Pattern.matches('1?2?3?4?5?6?7?', days)) throw WCF_Fitness.stop(400, 'bad_details');
+        // The person's own record is held, so two presses at once can't leave two.
+        List<Contact> held = [SELECT Id FROM Contact WHERE Id = :cid FOR UPDATE];
+        List<WCF_Challenge_Entry__c> had = [SELECT Id FROM WCF_Challenge_Entry__c WHERE Member__c = :cid AND Item__c = :i.Id];
+        if (days != null) {
+            WCF_Challenge_Entry__c e = had.isEmpty() ? new WCF_Challenge_Entry__c(Member__c = held[0].Id, Item__c = i.Id) : had.remove(0);
+            e.Week_Days__c = days;
+            upsert e;
+        }
+        if (!had.isEmpty()) {
+            delete had;
+            Database.emptyRecycleBin(had);
+        }
+        return new Map<String, Object>{ 'days' => days };
     }
 
     // =========================== sharing ===========================

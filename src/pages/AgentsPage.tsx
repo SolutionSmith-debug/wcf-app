@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, errorText } from "../lib/api";
 import { ago } from "../lib/format";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { Section } from "../components/Section";
 import { AGENT_NEVER } from "./ConnectAgentPage";
@@ -16,7 +17,7 @@ const at = (iso: string) => new Date(iso).toLocaleString("en-US", { timeZone: "A
 
 /** A staff member's own AI agents: how to connect one, and the ones connected now (with Disconnect). */
 export function AgentsPage({ connect }: { connect: string | null }) {
-  const { data: d, err, reload } = useData(() => api.agents(), "agents", { keep: true });
+  const { data: d, err, reload, retry } = useData(() => api.agents(), "agents", { keep: true });
   const [busy, setBusy] = useState<string | null>(null);
   const [actErr, setActErr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -37,7 +38,7 @@ export function AgentsPage({ connect }: { connect: string | null }) {
     </div>
   );
   const stopped = connect ? <p className="error" role="alert">{STOPPED[connect] ?? "That connection was stopped. Start again from your agent."}</p> : null;
-  if (err) return <>{head}{stopped}<p className="error" role="alert">{err}</p></>;
+  if (err) return <>{head}{stopped}<LoadError err={err} retry={retry} /></>;
   if (!d) return <>{head}{stopped}<p className="empty">Loading…</p></>;
 
   return (

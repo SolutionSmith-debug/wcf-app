@@ -1,12 +1,13 @@
-// The website shop (WooCommerce on WCF's website), through WCF's own small add-on on the site: three POST routes and
+// The website shop (WooCommerce on WCF's website), through WCF's own small add-on on the site: four POST routes and
 // nothing else. The add-on, not this app, decides what leaves the shop: see "Store orders" in README.md.
 //
 //   list      open orders and the last 30 days' shipped ones
 //   printed   set or undo one order's "ornaments printed" mark (the same mark the shop's print-ticket email sets)
+//   status    packed, on hold, shipped or not shipped (off until an administrator lets staff do it there)
 //   sales     dates, totals, products, state and ZIP code, with no names (the Development page)
 //
 // Needs WC_URL (the site's address, a var) and SHOP_ORDERS_KEY (a secret WCF's admin makes on the website). The key opens
-// these three routes only: it is not a WooCommerce key and can't change an order's status, price or refund.
+// these four routes only: it is not a WooCommerce key and can't cancel an order, take a payment, or change a price or refund.
 //
 // Products and the members' shop (shop-control.ts) use a second add-on, website/app-shop.php, with a key of its own
 // (SHOP_PRODUCTS_KEY): products, save, picture, catalog, checkout. Neither key opens the other's routes.
@@ -20,7 +21,7 @@ export const SHOP_ROUTES = "/wp-json/wcf/v1/app-orders/";
 export const PRODUCT_ROUTES = "/wp-json/wcf/v1/app-shop/";
 
 /** The add-ons' own words for no. Anything else they say reads as "unavailable". */
-const ORDER_NO = ["not_found", "not_open", "nothing_to_print"] as const;
+const ORDER_NO = ["not_found", "not_open", "nothing_to_print", "changes_off", "moved"] as const;
 const PRODUCT_NO = [
   "not_found", "changed", "changes_off", "closed", "not_available", "styled", "needs_price", "bad_name", "bad_text", "bad_price", "bad_sale", "bad_qty", "bad_weight", "bad_category",
   "bad_ship_class", "bad_file",
@@ -54,7 +55,7 @@ export function productsConfigured(env: Env): boolean {
 /** The members' shop is in the app here. On the website an administrator still has to open it. */
 export const shopOpen = (env: Env, url: string): boolean => useMock(env, url) || (env.MEMBER_SHOP === "1" && productsConfigured(env));
 
-export const shopCall = (env: Env, route: "list" | "printed" | "sales", body: Record<string, unknown> = {}): Promise<Record<string, unknown>> =>
+export const shopCall = (env: Env, route: "list" | "printed" | "status" | "sales", body: Record<string, unknown> = {}): Promise<Record<string, unknown>> =>
   ask(env, SHOP_ROUTES + route, "X-WCF-App-Key", env.SHOP_ORDERS_KEY, body, ORDER_NO, TIMEOUT_MS);
 export const productsCall = (env: Env, route: "products" | "save" | "picture" | "catalog" | "checkout", body: Record<string, unknown> = {}): Promise<Record<string, unknown>> =>
   ask(env, PRODUCT_ROUTES + route, "X-WCF-Shop-Key", env.SHOP_PRODUCTS_KEY, body, PRODUCT_NO, route === "picture" ? PICTURE_TIMEOUT_MS : TIMEOUT_MS);

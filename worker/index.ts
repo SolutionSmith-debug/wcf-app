@@ -8,6 +8,7 @@
 //  - strict security headers on every response (run_worker_first)
 //  - server-side sessions, 30-minute idle + 12-hour absolute limit
 //  - state-changing requests need the X-WCF-App header + same-origin Origin (CSRF)
+//  - a flood of requests is turned away before the database or Salesforce is asked anything (flood.ts, sf-room.ts)
 //  - all input bounds-checked; Salesforce responses re-shaped field by field
 //  - audit log of sign-ins and changes, never storing notes or scores; every look at a person's scores is logged
 //  - safety roles (Salesforce's WCF_AppSafety decides): high-risk flags for responders only, scores for the one
@@ -24,6 +25,7 @@ import { SEARCHABLE, isLocalhost, useMock } from "./data";
 import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, source, validId, type C } from "./guard";
 import { chatDaily, pollUrgent } from "./chat";
 import { pollInterest } from "./interest";
+import { googleMailCallback, mailSetup } from "./google-mail";
 import { readOutbox } from "./mail";
 import { application, settlePayments } from "./application";
 import { checkin } from "./checkin";
@@ -47,6 +49,7 @@ import { signup } from "./signup";
 import { forum } from "./forum";
 import { forumNewsHourly } from "./forum-news";
 import { forumStaff } from "./forum-staff";
+import { floodGate } from "./flood";
 import { forumVideo } from "./forum-video";
 import { fitness } from "./fitness";
 import { workbook } from "./workbook";
@@ -60,6 +63,7 @@ import { nearby } from "./nearby";
 import { access } from "./member-access";
 import { photo } from "./photo";
 import { sweepProofs } from "./proof-store";
+import { lookAtRoom } from "./sf-room";
 import { settleUnsure } from "./storage-unsure";
 import { storageDaily } from "./storage-budget";
 import { dueRemindersDaily } from "./reminders";
@@ -95,8 +99,10 @@ import { mcp } from "./mcp";
 import { attendanceStaff } from "./attendance";
 import { memberShop, shopStaff } from "./shop-control";
 import { store } from "./store";
+import { storeLabel } from "./store-label";
 import { path } from "./path";
 import { progress } from "./progress";
+import { doctor } from "./doctor";
 import { reach } from "./reach";
 import { dogReview } from "./dog-review";
 import { alerts } from "./alerts";
@@ -172,6 +178,9 @@ app.use("*", async (c, next) => {
   }
   c.res = new Response(c.res.body, { status: c.res.status, statusText: c.res.statusText, headers: h });
 });
+
+// After the headers, before everything else.
+app.use("*", floodGate);
 
 app.onError((err, c) => {
   console.error("worker_unhandled", err instanceof Error ? err.message : String(err));
@@ -342,14 +351,9 @@ app.get("/api/scores/:id", requireSession, async (c) => {
 app.post("/api/outreach/:id", requireSession, requireAppWrite, async (c) => {
   const id = c.req.param("id");
   if (!validId(c, id)) return c.json({ error: "bad_request" }, 400);
-  let body: unknown;
-  try {
-    body = await c.req.json();
-  } catch {
-    return c.json({ error: "bad_request" }, 400);
-  }
-  if (!body || typeof body !== "object" || Array.isArray(body)) return c.json({ error: "bad_request" }, 400);
-  const { status, note } = body as Record<string, unknown>;
+  const body = await jsonObject(c);
+  if (!body) return c.json({ error: "bad_request" }, 400);
+  const { status, note } = body;
   if (typeof status !== "string" || !(OUTREACH_STATUSES as readonly string[]).includes(status)) {
     return c.json({ error: "bad_status" }, 400);
   }
@@ -548,6 +552,7 @@ member.route("/", access);
 app.route("/api/member", member);
 // Messaging someone, or logging a call, from a follow-up.
 app.route("/api/outreach", reach);
+app.route("/api/doctor", doctor);
 app.route("/api/handler-uploads", handlerStaff);
 // Every dog, its heats, papers and family (dogs.ts).
 app.route("/api/dogs", dogs);
@@ -602,8 +607,9 @@ app.route("/api/progress", progress);
 app.route("/api/path", path);
 // One service dog application: answers, files, and the contact log for its references (dog-review.ts).
 app.route("/api/dog-review", dogReview);
-// Store orders: the website shop's orders, printed and shipped (store.ts).
+// Store orders: the website shop's orders, printed and shipped (store.ts), and their shipping labels (store-label.ts).
 app.route("/api/store", store);
+app.route("/api/store", storeLabel);
 // Products on the website and in the members' shop: prices, stock, pictures and where each one shows (shop-control.ts).
 app.route("/api/shop", shopStaff);
 // The member community for staff: moderators' waiting list, spaces, settings (forum-staff.ts).
@@ -620,6 +626,9 @@ app.route("/api/finance/books", books);
 // Finances: Stripe payments put into QuickBooks (books-page.ts). Practice company only.
 app.route("/api/finance/stripe", stripeBooks);
 app.get("/auth/quickbooks", quickbooksCallback);
+// Sending email through Google as the info address (google-mail.ts). Salesforce admins only.
+app.route("/api/mail-setup", mailSetup);
+app.get("/auth/google-mail", googleMailCallback);
 // Ads and website results: Meta ads, Google Ads, the Google Ad Grant and Google Analytics, read only (marketing.ts).
 app.route("/api/marketing", marketing);
 // Giving histories, "is this a gift?", and the thank-you list and rules (giving.ts).
@@ -691,12 +700,15 @@ export default {
       await step("mark", () => markDaily(env));
       await step("books", () => booksDaily(env));
     } else if (ctl.cron === HOURLY) {
+      await step("prune", () => prune(env));
       await step("watch", () => runWatch(env));
       await step("news", async () => { await forumNewsHourly(env); });
     } else {
       // Urgent follow-ups first: they matter most if the run is cut short.
       await step("urgent", () => pollUrgent(env));
       await step("interest", () => pollInterest(env));
+      // How much of Salesforce's calls for the day are used, every 5 minutes.
+      if (new Date(ctl.scheduledTime).getUTCMinutes() % 5 === 0) await step("room", () => lookAtRoom(env));
       // Paid applications whose browser never came back, every 10 minutes.
       if (new Date(ctl.scheduledTime).getUTCMinutes() % 10 === 0) await step("payments", () => settlePayments(env));
     }

@@ -3,6 +3,7 @@ import { api } from "../lib/api";
 import { refusalText } from "../lib/refusals";
 import { ago, dueDate, money, shortDate, timeOfDay } from "../lib/format";
 import { navigate, onLink } from "../lib/router";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { ASK_LIMITS, REQUIRED, type ApprovalAsk, type ApprovalQueue, type ApprovalRequest, type ApprovalRule, type ApprovalType, type Blocked } from "../lib/approvals-types";
 import { Section } from "../components/Section";
@@ -40,7 +41,7 @@ const LONG: AskField[] = ["before", "after"];
 
 /** Staff approvals: ask someone who may decide to approve one exact action before anyone takes it. */
 export function ApprovalsPage({ show }: { show: "waiting" | "mine" | "all" }) {
-  const { data: d, err, reload } = useData(() => api.approvals(), "approvals", { keep: true });
+  const { data: d, err, reload, retry } = useData(() => api.approvals(), "approvals", { keep: true });
   const [asking, setAsking] = useState(false);
   // What the last change did: kept at page level because the row it came from may move to another list.
   const [flash, setFlash] = useState<string | null>(null);
@@ -51,7 +52,7 @@ export function ApprovalsPage({ show }: { show: "waiting" | "mine" | "all" }) {
       <p className="fresh">Ask for one exact action to be approved before anyone takes it. The table below says who decides. Nobody approves their own request.{d?.asOf && <> Updated {timeOfDay(d.asOf)}.</>}</p>
     </div>
   );
-  if (err) return <>{head}<p className="error" role="alert">{err}</p></>;
+  if (err) return <>{head}<LoadError err={err} retry={retry} /></>;
   if (!d) return <>{head}<p className="empty">Loading…</p></>;
   const waiting = d.requests.filter((r) => r.canDecide);
   const mine = d.requests.filter((r) => r.mine);
@@ -155,7 +156,7 @@ function DecideForm({ r, onChanged }: { r: ApprovalRequest; onChanged: (text: st
     }
   };
   const opt = (v: typeof decision, label: string, off = false) => (
-    <label className={`choice${decision === v ? " on" : ""}`}>
+    <label className={`answer${decision === v ? " on" : ""}`}>
       <input type="radio" name={id} value={v} checked={decision === v} disabled={off} onChange={() => setDecision(v)} />
       <span>{label}</span>
     </label>
@@ -286,7 +287,7 @@ function AskForm({ rules, onSent }: { rules: ApprovalRule[]; onSent: (text: stri
         </select>
       </div>
       {rule && <p className="small">{rule.anyAdmin ? "Any admin can approve this, except the one who asks." : rule.approver ? <>Decided by {rule.approver}{rule.alternate ? <>, or {rule.alternate} when {rule.approver} is the one asking</> : null}.</> : "Nobody is named to approve this yet, so it will wait until someone is."}{rule.maxAmount !== null && <> Staff can approve up to {money(rule.maxAmount)}; above that it goes to the board.</>}{rule.requirements && <> {rule.requirements}</>}</p>}
-      {type === "merge" && <p className="notice-plain">Two records of one person? Start from their page instead: open <a href="/people" onClick={onLink}>the person</a> and press Compare under Possible duplicates. The app then does the merge once it&rsquo;s approved, and can undo it.</p>}
+      {type === "merge" && <p className="notice-plain">Two records of one person? Start from their page instead: find the person and press Compare under Possible duplicates. The app then does the merge once it&rsquo;s approved, and can undo it. <a className="go" href="/people" onClick={onLink}>Find the person</a></p>}
       {type && (
         <>
           <Text id={`${id}-title`} label="Short title" value={v("title")} max={ASK_LIMITS.title} onChange={(x) => set("title", x)} required />

@@ -215,7 +215,7 @@ export function TeamsPage({ cohort }: { cohort: string }) {
                   <h2 id={`col-${col}`}>{colName(col)} <span className="head-count">({inClass})</span></h2>
                   {team && d.chat.available && (
                     space?.url
-                      ? <a href={space.url} target="_blank" rel="noopener noreferrer" className="small">Open the space<span className="sr-only"> for Team {team} (Google Chat, opens in a new tab)</span></a>
+                      ? <a href={space.url} target="_blank" rel="noopener noreferrer" className="link-btn">Open the space<span className="sr-only"> for Team {team} (Google Chat, opens in a new tab)</span></a>
                       : <span className="small muted">{space?.space ? "Space made, no link saved" : "No Google Chat space yet"}</span>
                   )}
                 </div>

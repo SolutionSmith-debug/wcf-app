@@ -1,8 +1,10 @@
 import { api } from "../lib/api";
 import { ago, timeOfDay } from "../lib/format";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { FirstRows } from "../components/FirstRows";
 import { Section } from "../components/Section";
+import { MailSetupPanel } from "../components/MailSetup";
 import { AccessReviewPanel, HealthPanel } from "../components/Governance";
 import type { FeedState } from "../lib/types";
 
@@ -14,10 +16,14 @@ const ACTION: Record<string, string> = {
   "progress.view": "Looked at participant progress (averages)",
   "shop.add": "Added a shop product", "shop.change": "Changed a shop product", "shop.picture": "Put a new picture on a shop product",
   "store.printed": "Marked a store order printed", "store.unprinted": "Took back a printed mark",
+  "store.packed": "Marked a store order packed", "store.unpacked": "Took back a packed mark", "store.hold": "Put a store order on hold", "store.unhold": "Took a store order off hold",
+  "store.shipped": "Marked a store order shipped", "store.reopen": "Marked a store order not shipped",
+  "store.label_bought": "Bought a shipping label", "store.label_printed": "Opened a shipping label", "store.label_voided": "Voided a shipping label",
   "access.review": "Marked the access review done", "access.give": "Gave a staff role", "access.take": "Took away a staff role",
   "makeup.approve": "Approved a make-up recording", "makeup.unapprove": "Took back a make-up approval",
   "alerts.settings": "Changed alert or report settings",
   "agent.connect": "Connected an AI agent", "agent.disconnect": "Disconnected an AI agent", "agent.access": "AI agent permission check",
+  "mail.connect": "Connected email sending", "mail.disconnect": "Disconnected email sending", "mail.test": "Sent test emails",
   "chat.notice": "Google Chat notice", "watch.alert": "Watchdog alert",
 };
 
@@ -35,14 +41,14 @@ const STATE: Record<FeedState, string> = {
  * access review, background jobs and the app's own log.
  */
 export function SystemsPage() {
-  const { data: d, err } = useData(() => api.systems(), "systems");
+  const { data: d, err, retry } = useData(() => api.systems(), "systems");
   const head = (
     <div className="page-head">
       <h1>Systems &amp; Governance</h1>
       <p className="fresh">Form errors, limits and storage, access, background jobs and the app&rsquo;s activity log.{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>
     </div>
   );
-  if (err) return <>{head}<p className="error" role="alert">{err}</p></>;
+  if (err) return <>{head}<LoadError err={err} retry={retry} /></>;
   if (!d) return <>{head}<p className="empty">Loading…</p></>;
 
   return (
@@ -130,9 +136,11 @@ export function SystemsPage() {
         </Section>
       )}
 
+      {d.admin && <MailSetupPanel />}
+
       {d.outbox && (
-        <Section id="mail" title="Held account emails, last 24 hours" count={d.outbox.length}
-          hint="Real email is off for the member side here, so account emails wait in this list instead. Anyone with a code below could use it: keep it to yourself.">
+        <Section id="mail" title="Held emails, last 24 hours" count={d.outbox.length}
+          hint="Emails that aren't really sent from here wait in this list instead. Anyone with a code below could use it: keep it to yourself.">
           {d.outbox.length === 0 ? <p className="empty">None held.</p> : (
             <ul className="rows">
               {d.outbox.map((m) => (

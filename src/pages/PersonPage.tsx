@@ -5,10 +5,12 @@ import { HIGH_RISK, isLate, lastDate, mostUrgentFirst, reasonWords, statusWords 
 import { ago, dueDate, shortDate, todayEt } from "../lib/format";
 import { classWords, standing, stepsLine, type Fact } from "../lib/standing";
 import { mayTake } from "../lib/tracks";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { FLAG_REASONS, type OutreachEntry, type PersonData, type PersonTrack, type StaffMember } from "../lib/types";
 import { AfterCoursePanel } from "../components/AfterCourse";
 import { AppAccount } from "../components/AppAccount";
+import { DoctorPanel } from "../components/DoctorPanel";
 import { Duplicates } from "../components/Duplicates";
 import { EventNotesPanel } from "../components/EventNotes";
 import { ScoresPanel } from "../components/ScoresPanel";
@@ -26,7 +28,7 @@ const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** One person: what is open, where they stand said once, then everything that happened. A panel with nothing in it isn't shown. */
 export function PersonPage({ id }: { id: string }) {
-  const { data, err, reload } = useData<PersonData>(() => api.person(id), id, { keep: true });
+  const { data, err, reload, retry } = useData<PersonData>(() => api.person(id), id, { keep: true });
   const timeline = useData(() => api.timeline(id), id, { keep: true });
   const [staff, setStaff] = useState<StaffMember[] | null>(null);
   // Follow-ups saved on this visit stay where they are, so the answer and "How long did that take?" can be read.
@@ -44,7 +46,7 @@ export function PersonPage({ id }: { id: string }) {
     timeline.reload();
   };
 
-  if (!data) return <>{err ? <p className="error" role="alert">{err}</p> : <p className="empty">Loading…</p>}</>;
+  if (!data) return <>{err ? <LoadError err={err} retry={retry} /> : <p className="empty">Loading…</p>}</>;
   const p = data.person;
   const place = [p.city, p.state].filter(Boolean).join(", ");
   // Volunteers and donors have records too: with nothing on file in a program they get no checklist.
@@ -61,13 +63,13 @@ export function PersonPage({ id }: { id: string }) {
       <div className="page-head person-head">
         <h1 className="as-written">{p.name}</h1>
         <p className="contact">
-          {p.phone && <a href={`tel:${p.phone.replace(/[^\d+]/g, "")}`}>{p.phone}</a>}
-          {p.email && <a href={`mailto:${p.email}`}>{p.email}</a>}
+          {p.phone && <a className="link-btn" href={`tel:${p.phone.replace(/[^\d+]/g, "")}`}>{p.phone}</a>}
+          {p.email && <a className="link-btn" href={`mailto:${p.email}`}>{p.email}</a>}
           {place && <span>{place}</span>}
           <a className="sf-open link-btn" href={data.salesforceUrl} target="_blank" rel="noopener noreferrer">Open in Salesforce<span className="sr-only"> (new tab)</span></a>
         </p>
       </div>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
 
       {now.length > 0 && (
         <section className="panel" aria-labelledby="follow-ups">
@@ -79,6 +81,8 @@ export function PersonPage({ id }: { id: string }) {
       {approve && account}
 
       <Standing tracks={tracks} facts={timeline.data || timeline.err ? standing(timeline.data, tracks) : null} />
+
+      <DoctorPanel key={`doctor-${p.id}`} personId={p.id} offer={tracks.some((t) => t.key === "resiliency")} />
 
       <Timeline key={p.id} data={timeline.data} err={timeline.err} reload={timeline.reload} />
 

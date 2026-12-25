@@ -5,6 +5,7 @@ import { api } from "../lib/api";
 import { shortDate, timeOfDay } from "../lib/format";
 import { useMyTrack } from "../lib/my-track";
 import { onLink, restate } from "../lib/router";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { point as pointOf } from "../lib/progress";
 import { offered } from "../lib/tracks";
@@ -25,7 +26,7 @@ import { StackBars, type Tone } from "../components/charts/StackBars";
  * only, for anyone with the staff app; someone on a track gets their own program's parts. One row of time spans at the top drives everything down to the class seats.
  */
 export function DropOffPage({ since }: { since: WindowKey }) {
-  const { data, err } = useData<PathData>(() => api.path(), "path", { keep: true });
+  const { data, err, retry } = useData<PathData>(() => api.path(), "path", { keep: true });
   const [sample, setSample] = useState(false);
   const dogs = useMyTrack().track === "k9";
   const d = sample ? data?.sample : data;
@@ -35,7 +36,7 @@ export function DropOffPage({ since }: { since: WindowKey }) {
         <h1>Where people drop off</h1>
         <p className="fresh">{dogs ? "From starting a service dog application to placement" : "From the interest form to the end of a class"}, and how long each step takes. Counts only, never names.{data && <> Updated {timeOfDay(data.asOf)}.</>}</p>
       </div>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!data && !err && <p className="empty">Loading…</p>}
       {data?.testPeople && (
         <div className="notice-plain drop-test">

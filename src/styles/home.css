@@ -3,20 +3,15 @@
 .home-count { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.3; }
 .home-head .fresh { grid-column: 1 / -1; }
 
-/* The whole row opens the person. A red bar marks a high-risk result. */
+/* The name opens the person. A red bar marks a high-risk result. */
 .today { list-style: none; margin: 0; padding: 0; }
-.today-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: center; min-height: 60px; padding: 10px 8px 10px 14px; border-left: var(--bar) solid var(--line); margin: 8px 0; }
+.today-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: center; min-height: 60px; padding: 10px 8px 10px 14px; border-left: var(--bar) solid var(--line); margin: 8px 0; }
 .today-row.risk { border-left-color: #DB0000; }
-.today-row:hover { background: var(--chip); }
-.today-row .work-name { font-size: 18px; overflow-wrap: anywhere; }
-.today-row .work-name::after { content: ""; position: absolute; inset: 0; }
-.today-row .work-name:focus-visible { outline: none; }
-.today-row:has(.work-name:focus-visible) { outline: 3px solid var(--red); outline-offset: 2px; }
+.today-row .work-name { justify-self: start; font-size: 18px; overflow-wrap: anywhere; }
 .today-row .work-meta { grid-column: 1; }
 .today-row .tag-overdue { grid-column: 2; grid-row: 1 / 3; }
 
 .safety-line { margin: 14px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 14px; color: var(--soft); }
-.safety-line summary { min-height: 32px; padding: 5px 0; cursor: pointer; }
 .safety-line strong { color: var(--ink); }
 .safety-line p { margin: 4px 0 0; }
 

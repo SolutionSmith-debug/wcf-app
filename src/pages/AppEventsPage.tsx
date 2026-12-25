@@ -3,6 +3,7 @@ import { ApiError, api, errorText } from "../lib/api";
 import { dueDate } from "../lib/format";
 import { APP_EVENT_LIMITS as MAX, EVENT_BUTTONS, costsMoney, type AppEvent, type AppEventInput, type EventButton, type EventKind, type Listing } from "../lib/member-events";
 import { onLink } from "../lib/router";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { EventCardFace } from "../components/events/EventFace";
 import { Section } from "../components/Section";
@@ -57,7 +58,7 @@ function linkHint(v: AppEventInput): string {
 
 /** App events: which WCF events the member app shows to volunteers, donors and people in a program, and what it says. */
 export function AppEventsPage() {
-  const { data: d, err, reload } = useData(() => api.appEvents(), "app-events", { keep: true });
+  const { data: d, err, reload, retry } = useData(() => api.appEvents(), "app-events", { keep: true });
   const [edit, setEdit] = useState<{ event: AppEvent | null } | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const said = useRef<HTMLParagraphElement>(null);
@@ -69,7 +70,7 @@ export function AppEventsPage() {
       <p className="fresh">What volunteers, donors and program members see under Events when they sign in.</p>
     </div>
   );
-  if (err && !d) return <>{head}<p className="error" role="alert">{err}</p></>;
+  if (err && !d) return <>{head}<LoadError err={err} retry={retry} /></>;
   if (!d) return <>{head}<p className="empty">Loading…</p></>;
   if (!d.canManage) return <>{head}<p className="notice-plain">Choosing the events in the app needs the WCF Website Events permission set in Salesforce.</p></>;
 
@@ -98,7 +99,7 @@ export function AppEventsPage() {
         {hidden.length === 0 ? <p className="empty">Nothing here.</p> : rows(hidden)}
       </Section>
       <p className="hint">
-        Events are campaigns in Salesforce. See who signed up under <a href="/event-signups" onClick={onLink}>Event sign-ups</a>. This page doesn&rsquo;t change warriorschoice.org: post there from <a href="/website-events" onClick={onLink}>Website events</a>.
+        Events are campaigns in Salesforce. This page doesn&rsquo;t change warriorschoice.org: post there from Website events. <a className="link-btn" href="/event-signups" onClick={onLink}>See who signed up</a> <a className="link-btn" href="/website-events" onClick={onLink}>Open Website events</a>
         An event marked Private in Salesforce never shows here or in the app.
       </p>
     </>
@@ -127,7 +128,7 @@ function Row({ e, gaps, onEdit, onSaved, onError }: { e: AppEvent; gaps: string;
         <p className="ev-meta">{[KIND[e.kind], e.time, e.place].filter(Boolean).join(" · ")}</p>
         <p className="ev-meta">
           {e.link && <>Button &ldquo;{e.button}&rdquo; opens a link. </>}
-          {(e.kind === "volunteer" || !e.link) && (e.signUps === null ? "Sign-ups can't be counted right now." : <a href={`/event-signups/${e.id}`} onClick={onLink}>{e.signUps} signed up<span className="sr-only"> for {e.title}</span></a>)}
+          {(e.kind === "volunteer" || !e.link) && (e.signUps === null ? "Sign-ups can't be counted right now." : <a className="link-btn" href={`/event-signups/${e.id}`} onClick={onLink}>{e.signUps} signed up<span className="sr-only"> for {e.title}</span></a>)}
           {e.name !== e.title && <> · Campaign: {e.name}</>}
         </p>
         {gaps && <p className="ev-meta">Could still use {gaps}.</p>}

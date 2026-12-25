@@ -36,7 +36,7 @@ export function ZoomTest({ k }: { k: Cohort | null }) {
       {on ? (
         <>
           <p>You tested Zoom on {longDay(on)}. You&rsquo;re set. If you switch to a different phone or computer, test again on that one.</p>
-          <p><OutLink href={ZOOM_TEST_URL} what="Zoom's test meeting, opens in a new tab">Open the Zoom test again</OutLink></p>
+          <p><OutLink className="go" href={ZOOM_TEST_URL} what="Zoom's test meeting, opens in a new tab">Open the Zoom test again</OutLink></p>
         </>
       ) : (
         <>

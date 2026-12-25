@@ -3,6 +3,7 @@ import { api, type BoardAnswer } from "../lib/api";
 import { refusalText } from "../lib/refusals";
 import { dueDate, etTime, shortDate, timeOfDay } from "../lib/format";
 import { navigate, onLink } from "../lib/router";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { CYCLE_KINDS, type BoardOverview, type DecisionRow } from "../lib/board-types";
 import { Section } from "../components/Section";
@@ -22,7 +23,7 @@ const NEW_CYCLE: Field[] = [
 
 /** Board and committee review: every review, items waiting for one, and formal actions with their follow-through. */
 export function BoardPage() {
-  const { data: d, err, reload } = useData(() => api.board(), "board", { keep: true, text: refusalText });
+  const { data: d, err, reload, retry } = useData(() => api.board(), "board", { keep: true, text: refusalText });
   const [adding, setAdding] = useState(false);
   const head = (
     <div className="page-head">
@@ -30,7 +31,7 @@ export function BoardPage() {
       <p className="fresh">Asynchronous review by the verified roster. Times are Eastern.{d?.asOf && <> Updated {timeOfDay(d.asOf)}.</>}</p>
     </div>
   );
-  if (err) return <>{head}<p className="error" role="alert">{err}</p></>;
+  if (err) return <>{head}<LoadError err={err} retry={retry} /></>;
   if (!d) return <>{head}<p className="empty">Loading…</p></>;
   const r = d.roles;
   const drafts = d.cycles.filter((c) => c.status === "Draft");
@@ -59,7 +60,7 @@ export function BoardPage() {
           <ul className="rows">
             {d.cycles.map((c) => (
               <li key={c.id}>
-                <a href={`/board/cycle/${c.id}`} onClick={onLink} className="work-name">{c.packetId}</a>
+                <a href={`/board/cycle/${c.id}`} onClick={onLink} className="go">{c.packetId}</a>
                 <span className="row-meta">{c.kind === "Committee" ? `${c.committee ?? "Committee"} (committee)` : "Board"} · version {c.version} · opens {etTime(c.opensAt) || "not set"} · closes {etTime(c.closesAt) || "not set"}</span>
                 <span className={`status${c.status === "Issued" ? " is-open" : ""}`}>{c.status === "Issued" ? "Open for review" : c.status}</span>
               </li>
@@ -118,10 +119,10 @@ function DecisionItem({ x, canComplete, onChanged }: { x: DecisionRow; canComple
     <li>
       <span className="work-name">{x.code ? `${x.code}: ` : ""}{x.topic}</span>
       <span className="row-meta">
-        {x.cycleId ? <a href={`/board/cycle/${x.cycleId}`} onClick={onLink}>{x.packetId}</a> : x.packetId}
+        {x.cycleId ? <a className="link-btn" href={`/board/cycle/${x.cycleId}`} onClick={onLink}>{x.packetId}</a> : x.packetId}
         {x.actionPath && x.actionPath !== "Not requested" ? ` · ${x.actionPath}` : ""}{x.verifiedOn ? `, verified ${shortDate(x.verifiedOn)}` : ""}
         {x.effectiveAt ? ` · effective ${etTime(x.effectiveAt)}` : ""}
-        {x.recordUrl && <> · <a href={x.recordUrl} target="_blank" rel="noopener noreferrer">formal record</a></>}
+        {x.recordUrl && <> · <a className="link-btn" href={x.recordUrl} target="_blank" rel="noopener noreferrer">Formal record</a></>}
       </span>
       <span className="status">{x.disposition}</span>
       {followUp && (

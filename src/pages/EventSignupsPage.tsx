@@ -6,10 +6,11 @@ import { signupsApi, signupsErrorText } from "../lib/event-signups-api";
 import { EVENT_KIND_WORDS as KIND, priorityTypes, type EventCounts, type PersonSignups, type SignupPerson, type SignupState } from "../lib/event-signups";
 import { fullDay, fullDays } from "../lib/format";
 import { onLink } from "../lib/router";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import "../styles/events.css";
 
-const PersonLink = ({ id, name }: { id: string; name: string }) => <a className="plink" href={`/event-signups/person/${id}`} onClick={onLink}>{name}</a>;
+const PersonLink = ({ id, name }: { id: string; name: string }) => <a className="link-btn plink" href={`/event-signups/person/${id}`} onClick={onLink}>{name}</a>;
 
 /** Event sign-ups: who signed up for which events, and staff notes on how it went. Looking for a person is on Volunteers (Seth, Dec 23 2026: one place). */
 export function EventSignupsPage() {
@@ -17,7 +18,7 @@ export function EventSignupsPage() {
     <>
       <div className="page-head">
         <h1>Event sign-ups</h1>
-        <p className="fresh">Who signed up for what, who came, and how it went. From Salesforce. Looking for someone, or for who to ask? <a href="/volunteers" onClick={onLink}>Volunteers</a> has everyone in one list.</p>
+        <p className="fresh">Who signed up for what, who came, and how it went. From Salesforce. Looking for someone, or for who to ask? <a className="link-btn" href="/volunteers" onClick={onLink}>See every volunteer</a></p>
       </div>
       <ByEvent />
     </>
@@ -25,8 +26,8 @@ export function EventSignupsPage() {
 }
 
 function ByEvent() {
-  const { data: d, err } = useData(() => signupsApi.events(), "events", { keep: true, text: signupsErrorText });
-  if (err) return <p className="error" role="alert">{err}</p>;
+  const { data: d, err, retry } = useData(() => signupsApi.events(), "events", { keep: true, text: signupsErrorText });
+  if (err) return <LoadError err={err} retry={retry} />;
   if (!d) return <p className="empty">Loading…</p>;
   if (!d.canSee) return <p className="notice-plain">Event sign-ups need the &ldquo;Event check-in and volunteers&rdquo; role. A super admin can give it to you on Staff access.</p>;
   // Newest first from Salesforce: what's coming reads better soonest first.
@@ -52,7 +53,7 @@ function EventTable({ events, past }: { events: EventCounts[]; past?: boolean })
       <tbody>
         {events.map((e) => (
           <tr key={e.id}>
-            <th scope="row" data-label="Event"><a href={`/event-signups/${e.id}`} onClick={onLink}>{e.name}</a><span className="muted small"> · {KIND[e.kind]}{partOf.has(e.id) && ` · Part of ${partOf.get(e.id)!.name}`}</span></th>
+            <th scope="row" data-label="Event"><a className="go" href={`/event-signups/${e.id}`} onClick={onLink}>{e.name}</a><span className="muted small"> {KIND[e.kind]}{partOf.has(e.id) && ` · Part of ${partOf.get(e.id)!.name}`}</span></th>
             <td data-label="Date">{fullDays(e.start, e.end)}</td>
             <td data-label="Signed up">{e.signedUp}</td>
             {past && <><td data-label="Came">{e.came}{e.noShow > 0 && <span className="muted small"> · {e.noShow} didn&rsquo;t</span>}</td><td data-label="Hours">{e.hours || "None"}</td></>}
@@ -65,10 +66,10 @@ function EventTable({ events, past }: { events: EventCounts[]; past?: boolean })
 }
 
 /** While one event or one person loads, or when it can't be shown. */
-const Waiting = ({ err }: { err: string | null }) => (
+const Waiting = ({ err, retry }: { err: string | null; retry: (() => void) | null }) => (
   <>
     <h1>Event sign-ups</h1>
-    {err ? <p className="error" role="alert">{err}</p> : <p className="empty">Loading…</p>}
+    {err ? <LoadError err={err} retry={retry} /> : <p className="empty">Loading…</p>}
   </>
 );
 
@@ -80,12 +81,12 @@ const GROUPS: { state: SignupState; title: string }[] = [
 ];
 
 export function EventSignupsEventPage({ id }: { id: string }) {
-  const { data: d, err } = useData(() => signupsApi.event(id), id, { text: signupsErrorText });
+  const { data: d, err, retry } = useData(() => signupsApi.event(id), id, { text: signupsErrorText });
   const [people, setPeople] = useState<SignupPerson[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => { if (d) setPeople(d.people); }, [d]);
-  if (!d) return <Waiting err={err} />;
+  if (!d) return <Waiting err={err} retry={retry} />;
   const e = d.event, over = (e.end ?? e.start) < d.today, n = (s: SignupState) => people.filter((p) => p.state === s).length;
   const going = people.filter((p) => p.state !== "canceled" && p.state !== "invited"), agreed = going.filter((p) => p.agreedOn).length;
   const saved = (name: string) => (p: PersonSignups) => {
@@ -106,8 +107,8 @@ export function EventSignupsEventPage({ id }: { id: string }) {
         <div className="ev-stat"><span className="ev-n">{n("no_show")}</span><span className="ev-l">didn&rsquo;t come</span></div>
         <div className="ev-stat"><span className="ev-n">{n("canceled")}</span><span className="ev-l">canceled</span></div>
       </div>
-      {e.kind === "volunteer" && <p><a href={`/check-in/${e.id}`} onClick={onLink}>Open this event&rsquo;s check-in list</a> to check people in or change hours.</p>}
-      {!over && <p><a href="/volunteers" onClick={onLink}>Find people to ask first</a>, by what staff noted they&rsquo;re good for.</p>}
+      {e.kind === "volunteer" && <p><a className="go" href={`/check-in/${e.id}`} onClick={onLink}>Check people in or change hours</a></p>}
+      {!over && <p><a className="go" href="/volunteers" onClick={onLink}>Find people to ask first</a></p>}
       {e.kind === "volunteer" && going.length > 0 && (
         <p>{agreed === 0 ? "None" : agreed} of the {going.length} {d.more ? "shown" : "who signed up"} {agreed === 1 ? "has" : "have"} agreed to WCF&rsquo;s volunteer policies and waiver in the app{agreed > 0 && ", with the date by their name"}.
           {agreed < going.length && " The website’s form asks people to agree too, but doesn’t save it on their record."}</p>
@@ -151,12 +152,12 @@ function Said({ text }: { text: string | null }) {
 // ── one person ───────────────────────────────────────────────────────────────
 
 export function EventSignupsPersonPage({ id }: { id: string }) {
-  const { data, err } = useData(() => signupsApi.person(id), id, { text: signupsErrorText });
+  const { data, err, retry } = useData(() => signupsApi.person(id), id, { text: signupsErrorText });
   const [p, setP] = useState<PersonSignups | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => { setP(data); }, [data]);
-  if (err || !p) return <Waiting err={err} />;
+  if (err || !p) return <Waiting err={err} retry={retry} />;
   const types = priorityTypes(p), eventName = (x: string | null) => p.events.find((e) => e.id === x)?.name ?? null;
   const remove = async (noteId: string) => {
     setProblem(null);
@@ -191,7 +192,7 @@ export function EventSignupsPersonPage({ id }: { id: string }) {
           <ul className="rows">
             {p.events.map((e) => (
               <li key={e.id} className="es-row">
-                <a className="plink" href={`/event-signups/${e.id}`} onClick={onLink}>{e.name}</a>
+                <a className="go" href={`/event-signups/${e.id}`} onClick={onLink}>{e.name}</a>
                 <span className="row-meta">{[fullDay(e.start), STATE_WORDS[e.state], e.hours !== null && e.hours > 0 && hoursWords(e.hours)].filter(Boolean).join(" · ")}</span>
               </li>
             ))}

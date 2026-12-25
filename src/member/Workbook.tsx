@@ -11,6 +11,15 @@ import { memberApi, memberError } from "./api";
 import { Sure, SupportNote, useActs, whichDay } from "./forum-parts";
 import { Message, useMemberRead } from "./parts";
 
+/** Words not saved yet, by lesson. In memory only: they last between pages, and go when the member signs out or closes the page. */
+const unsaved = new Map<string, Map<string, string>>();
+const draftsOf = (side: Side, n: number): Map<string, string> => {
+  const key = `${side}-${n}`, had = unsaved.get(key) ?? new Map<string, string>();
+  unsaved.set(key, had);
+  return had;
+};
+export const forgetDrafts = (): void => unsaved.clear();
+
 type Slide = { n: number; title: string };
 /** Once at the top, never under a box (Seth, Dec 24 2026). */
 const ReadBy = () => <p className="book-readby">{READ_BY}</p>;
@@ -45,7 +54,6 @@ export function useBook(side: Side, n: number, onEnd: (why: string) => void): Bo
   const [entries, setEntries] = useState<WorkbookEntry[]>([]);
   const [support, setSupport] = useState(0);
   const [at, setAt] = useState("");
-  const drafts = useRef(new Map<string, string>());
   const { busy, msg, act } = useActs(bookError, onEnd);
   useEffect(() => {
     if (!r.data) return;
@@ -70,7 +78,7 @@ export function useBook(side: Side, n: number, onEnd: (why: string) => void): Bo
       return "Removed.";
     });
   };
-  return { side, n, page: r.data, problem: r.problem, retry: r.retry, entries, busy, msg, support, at, save, remove, drafts: drafts.current };
+  return { side, n, page: r.data, problem: r.problem, retry: r.retry, entries, busy, msg, support, at, save, remove, drafts: draftsOf(side, n) };
 }
 
 function Down({ book }: { book: Book }) {
@@ -156,6 +164,8 @@ function Writer({ book, slide, labelledBy }: { book: Book; slide: Slide | null; 
 /** Something they wrote, WCF's answer, and a way to change or remove it. */
 function Entry({ book, e, where = false, plain = false }: { book: Book; e: WorkbookEntry; where?: boolean; plain?: boolean }) {
   const [doing, setDoing] = useState<"edit" | "remove" | null>(null);
+  // An answer can't be changed once WCF took its question down: Salesforce refuses it.
+  const fixed = e.answered || (e.kind === "Answer" && !e.prompt);
   const at = `e-${e.ref}`, name = e.kind === "Thought" ? (e.topic ?? "Something else").replace("'", "’") : e.kind;
   return (
     <li className="book-entry">
@@ -177,7 +187,7 @@ function Entry({ book, e, where = false, plain = false }: { book: Book; e: Workb
       {e.kind === "Question" && !e.answered && <p className="hint">Not answered yet.</p>}
       {doing === null && (
         <p className="book-do">
-          {!e.answered && <button type="button" className="link-btn" disabled={book.busy} onClick={() => setDoing("edit")}>Change<span className="sr-only"> this {name.toLowerCase()}</span></button>}
+          {!fixed && <button type="button" className="link-btn" disabled={book.busy} onClick={() => setDoing("edit")}>Change<span className="sr-only"> this {name.toLowerCase()}</span></button>}
           <button type="button" className="link-btn" disabled={book.busy} onClick={() => setDoing("remove")}>Remove<span className="sr-only"> this {name.toLowerCase()}</span></button>
         </p>
       )}

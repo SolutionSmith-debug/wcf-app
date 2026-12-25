@@ -1,6 +1,7 @@
 import { api } from "../lib/api";
 import { ago, shortDate, timeOfDay } from "../lib/format";
 import { navigate, onLink } from "../lib/router";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import type { Cohort, RiskRow } from "../lib/types";
 import { Binders } from "../components/AfterCourse";
@@ -12,7 +13,7 @@ import { Filter } from "../components/Filter";
 
 /** Resiliency: every cohort with seats, open high-risk follow-ups, attendance and make-ups, and outstanding check-ins. No scores. */
 export function ResiliencyPage({ cohort }: { cohort: string | null }) {
-  const { data: d, err } = useData(() => api.resiliency(), "resiliency");
+  const { data: d, err, retry } = useData(() => api.resiliency(), "resiliency");
 
   const head = (
     <div className="page-head">
@@ -20,7 +21,7 @@ export function ResiliencyPage({ cohort }: { cohort: string | null }) {
       <p className="fresh">Cohorts, {d && !d.riskAvailable ? "" : "open high-risk follow-ups, "}attendance, check-ins and certificate binders.{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>
     </div>
   );
-  if (err) return <>{head}<p className="error" role="alert">{err}</p></>;
+  if (err) return <>{head}<LoadError err={err} retry={retry} /></>;
   if (!d) return <>{head}<p className="empty">Loading…</p></>;
   if (!d.available) return <>{head}<p className="empty">Your Salesforce access doesn&rsquo;t include Resiliency cohorts.</p></>;
 
@@ -61,7 +62,7 @@ export function ResiliencyPage({ cohort }: { cohort: string | null }) {
           <tbody>
             {d.cohorts.map((c) => (
               <tr key={c.id}>
-                <td data-label="Cohort"><a href={`/resiliency?cohort=${c.id}`} onClick={(e) => { e.preventDefault(); navigate(`/resiliency?cohort=${c.id}`); }}>{c.name}</a></td>
+                <td data-label="Cohort"><a className="go" href={`/resiliency?cohort=${c.id}`} onClick={(e) => { e.preventDefault(); navigate(`/resiliency?cohort=${c.id}`); }}>{c.name}</a></td>
                 <td data-label="Status">{c.status}</td>
                 <td data-label="Dates">{dates(c)}</td>
                 <td data-label="Seats">{seats(c)}</td>

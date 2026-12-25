@@ -6,6 +6,7 @@ import { STATE_LABEL, WHY_LABEL } from "../lib/merge";
 import { mergeText } from "../lib/refusals";
 import { onLink } from "../lib/router";
 import { standingWords } from "../lib/standing";
+import { LoadError } from "./LoadError";
 import { useData } from "../lib/useData";
 
 /**
@@ -13,7 +14,7 @@ import { useData } from "../lib/useData";
  * Records from the October 2026 import that only share the name are counted, not listed (many people share a name).
  */
 export function Duplicates({ personId }: { personId: string }) {
-  const { data: d, err } = useData(() => api.mergePerson(personId), personId, { text: mergeText });
+  const { data: d, err, retry } = useData(() => api.mergePerson(personId), personId, { text: mergeText });
   const id = useId();
   // Salesforce's search takes a second or two. The panel comes only when there is something to settle, or the check failed.
   if (!err && (!d || (d.matches.length === 0 && d.merges.length === 0 && d.more === 0))) return null;
@@ -21,7 +22,7 @@ export function Duplicates({ personId }: { personId: string }) {
   return (
     <section className="panel" aria-labelledby={`${id}-h`}>
       <div className="panel-head"><h2 id={`${id}-h`}>Possible duplicates{d && d.matches.length > 0 && <span className="head-count"> ({d.matches.length + d.more})</span>}</h2></div>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {d && d.merges.length > 0 && (
         <ul className="rows dup-rows">
           {d.merges.map((m) => (

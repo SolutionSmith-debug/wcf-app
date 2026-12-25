@@ -53,6 +53,21 @@ export async function shrinkPhoto(f: File, max: number): Promise<{ blob: Blob; c
 
 export interface MediaMeta { kind: "photo" | "video"; dog: string; date: string; note: string; name: string }
 
+/** How long to wait before each new try, about two minutes in all: a phone changing from Wi-Fi to cellular, or a short outage, must not throw away a long video. */
+export const WAITS_MS = [1500, 3000, 6000, 12_000, 20_000, 30_000, 30_000, 30_000];
+/** A connection that went silent never says so by itself. */
+const SILENT_MS = 60_000;
+
+/** Waits before the next try. A device that knows it is offline starts again as soon as it is back. */
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((ok) => {
+    const done = () => { clearTimeout(t); window.removeEventListener("online", done); signal.removeEventListener("abort", done); ok(); };
+    const t = setTimeout(done, ms);
+    window.addEventListener("online", done);
+    signal.addEventListener("abort", done);
+  });
+}
+
 /** One piece, with progress. fetch can't report upload progress, so this uses XMLHttpRequest. */
 function putPart(url: string, token: string, body: Blob, onBytes: (n: number) => void, signal: AbortSignal): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -62,7 +77,13 @@ function putPart(url: string, token: string, body: Blob, onBytes: (n: number) =>
     x.setRequestHeader("X-Upload", token);
     x.setRequestHeader("Accept", "application/json");
     x.responseType = "json";
-    x.upload.onprogress = (e) => onBytes(e.loaded);
+    let silent = false, quiet = 0;
+    const heard = () => {
+      clearTimeout(quiet);
+      quiet = window.setTimeout(() => { silent = true; x.abort(); }, SILENT_MS);
+    };
+    x.upload.onprogress = (e) => { heard(); onBytes(e.loaded); };
+    x.onloadend = () => { clearTimeout(quiet); signal.removeEventListener("abort", stop); };
     x.onload = () => {
       const b = (x.response ?? {}) as { etag?: unknown; error?: unknown };
       if (x.status === 200 && typeof b.etag === "string") resolve(b.etag);
@@ -72,17 +93,18 @@ function putPart(url: string, token: string, body: Blob, onBytes: (n: number) =>
     x.ontimeout = () => reject(new ApiError(0, "network"));
     const stop = () => x.abort();
     signal.addEventListener("abort", stop, { once: true });
-    x.onabort = () => reject(new DOMException("Stopped", "AbortError"));
+    x.onabort = () => reject(silent ? new ApiError(0, "network") : new DOMException("Stopped", "AbortError"));
+    heard();
     x.send(body);
   });
 }
 
 /**
- * Send a file in pieces to `at`, which has /start, /part/:n, /finish and /abort. Each piece is tried up to three times;
+ * Send a file in pieces to `at`, which has /start, /part/:n, /finish and /abort. Each piece is tried for about two minutes;
  * stopping throws the pieces away. first and last: what goes with /start and /finish. Gives back /finish's answer.
- * finishAgain: only where finishing the same file twice is one record.
+ * finishAgain: only where finishing the same file twice is one record. onWait: true while the connection is down and it will try again.
  */
-export async function sendInPieces<T>(at: string, file: Blob, first: Record<string, unknown>, last: Record<string, unknown>, onProgress: (sent: number, total: number) => void, signal: AbortSignal, finishAgain = false): Promise<T> {
+export async function sendInPieces<T>(at: string, file: Blob, first: Record<string, unknown>, last: Record<string, unknown>, onProgress: (sent: number, total: number) => void, signal: AbortSignal, finishAgain = false, onWait: (waiting: boolean) => void = () => undefined): Promise<T> {
   const start = await answer<{ token: string; partSize: number }>(await fetch(`${at}/start`, {
     method: "POST", credentials: "same-origin", headers: { ...JSON_HEADERS, "Content-Type": "application/json" },
     body: JSON.stringify({ ...first, size: file.size }), signal,
@@ -98,12 +120,15 @@ export async function sendInPieces<T>(at: string, file: Blob, first: Record<stri
       for (let tries = 1; ; tries++) {
         try {
           const etag = await putPart(`${at}/part/${i + 1}`, start.token, piece, (n) => onProgress(i * start.partSize + n, file.size), signal);
+          onWait(false);
           parts.push({ n: i + 1, etag });
           break;
         } catch (e) {
-          const again = e instanceof ApiError && (e.code === "network" || e.status >= 500) && tries < 3 && !signal.aborted;
+          const again = e instanceof ApiError && (e.code === "network" || (e.status >= 500 && e.status !== 507)) && tries <= WAITS_MS.length && !signal.aborted;
           if (!again) throw e;
-          await new Promise((r) => setTimeout(r, 1500 * tries));
+          onWait(true);
+          await pause(WAITS_MS[tries - 1], signal);
+          if (signal.aborted) throw new DOMException("Stopped", "AbortError");
         }
       }
     }
@@ -115,9 +140,10 @@ export async function sendInPieces<T>(at: string, file: Blob, first: Record<stri
         }));
       } catch (e) {
         // fetch throws a TypeError when the connection drops, which is when the answer is most often the only thing lost.
-        const again = finishAgain && (e instanceof TypeError || (e instanceof ApiError && e.status >= 500 && e.status !== 507)) && tries < 3;
+        const again = finishAgain && (e instanceof TypeError || (e instanceof ApiError && e.status >= 500 && e.status !== 507)) && tries <= WAITS_MS.length && !signal.aborted;
         if (!again) throw e;
-        await new Promise((r) => setTimeout(r, 1500 * tries));
+        onWait(true);
+        await pause(WAITS_MS[tries - 1], signal);
       }
     }
   } catch (e) {
@@ -127,8 +153,8 @@ export async function sendInPieces<T>(at: string, file: Blob, first: Record<stri
 }
 
 /** A dog handler's training photo or video. */
-export const sendMedia = async (file: Blob, type: string, meta: MediaMeta, onProgress: (sent: number, total: number) => void, signal: AbortSignal): Promise<HandlerUpload> =>
-  (await sendInPieces<{ upload: HandlerUpload }>("/api/member/handler/media", file, { ...meta, type }, {}, onProgress, signal, true)).upload;
+export const sendMedia = async (file: Blob, type: string, meta: MediaMeta, onProgress: (sent: number, total: number) => void, signal: AbortSignal, onWait?: (waiting: boolean) => void): Promise<HandlerUpload> =>
+  (await sendInPieces<{ upload: HandlerUpload }>("/api/member/handler/media", file, { ...meta, type }, {}, onProgress, signal, true, onWait)).upload;
 
 /** A receipt or dog record, whole, with its details. */
 export async function sendFile(fields: Record<string, string>, file: Blob, name: string): Promise<HandlerUpload> {

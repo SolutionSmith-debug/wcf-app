@@ -7,13 +7,14 @@ import {
 } from "../lib/dog-review";
 import { addDays, shortDate, timeOfDay, todayEt } from "../lib/format";
 import type { StageRules } from "../lib/tools-types";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { PersonLink, Section } from "../components/Section";
 import { MoveForm } from "./ServiceDogPage";
 
 /** One service dog application: what they answered, their files, and where contacting each reference stands. */
 export function DogReviewPage({ id }: { id: string }) {
-  const { data: loaded, err, reload } = useData<DogReview>(() => api.dogReview(id), id, { keep: true });
+  const { data: loaded, err, reload, retry } = useData<DogReview>(() => api.dogReview(id), id, { keep: true });
   // Recording a contact answers with the whole application, so it replaces what was loaded.
   const [fresh, setFresh] = useState<DogReview | null>(null);
   useEffect(() => { setFresh(null); }, [loaded]);
@@ -25,7 +26,7 @@ export function DogReviewPage({ id }: { id: string }) {
   useEffect(() => { api.stageRules().then(setRules).catch(() => setRules(null)); }, []);
   useEffect(() => { if (said) saidRef.current?.focus(); }, [said]);
 
-  if (err) return <><h1>Application review</h1><p className="error" role="alert">{err}</p></>;
+  if (err) return <><h1>Application review</h1><LoadError err={err} retry={retry} /></>;
   if (!d) return <><h1>Application review</h1><p className="empty">Loading…</p></>;
 
   const counts = d.referencesAvailable && d.logAvailable ? countReferences(d.references) : null;
@@ -64,7 +65,7 @@ export function DogReviewPage({ id }: { id: string }) {
         )}
       </Section>
 
-      <Section id="files" title="Files" count={d.files.length} hint="Files open in Salesforce, in a new tab.">
+      <Section id="files" title="Files" count={d.files.length} hint="Files open in Salesforce, in a new tab. They came from outside WCF: if one asks you to sign in, download something or turn something on, close it.">
         {d.files.length === 0 ? <p className="empty">No files on this application.</p> : (
           <ul className="dr-files">{d.files.map((f) => <li key={f.id}><FileLink f={f} /></li>)}</ul>
         )}
@@ -104,8 +105,8 @@ function Rows({ rows }: { rows: AnswerRow[] }) {
 
 function shown(r: AnswerRow): ReactNode {
   if (r.kind === "date") return shortDate(r.value);
-  if (r.kind === "tel") return <a href={`tel:${r.value.replace(/[^\d+]/g, "")}`}>{r.value}</a>;
-  if (r.kind === "email") return <a href={`mailto:${encodeURIComponent(r.value).replace("%40", "@")}`}>{r.value}</a>;
+  if (r.kind === "tel") return <a className="link-btn" href={`tel:${r.value.replace(/[^\d+]/g, "")}`}>{r.value}</a>;
+  if (r.kind === "email") return <a className="link-btn" href={`mailto:${encodeURIComponent(r.value).replace("%40", "@")}`}>{r.value}</a>;
   return r.value;
 }
 
@@ -114,7 +115,7 @@ function FileLink({ f }: { f: ReviewFile }) {
   const about = [f.type, f.size ? size(f.size) : null].filter(Boolean).join(", ");
   return (
     <>
-      {f.url ? <a href={f.url} target="_blank" rel="noopener noreferrer">{f.title}<span className="sr-only"> (new tab)</span></a> : <span>{f.title}</span>}
+      {f.url ? <a className="link-btn" href={f.url} target="_blank" rel="noopener noreferrer">{f.title}<span className="sr-only"> (new tab)</span></a> : <span>{f.title}</span>}
       {about && <span className="muted small"> {about}</span>}
     </>
   );
@@ -134,8 +135,8 @@ function Reference({ r, d, onSaved }: { r: ReviewReference; d: DogReview; onSave
         {[r.relationship, r.years && `known ${r.years} year${r.years === "1" ? "" : "s"}`, r.last && `last in contact: ${r.last}`].filter(Boolean).join(" · ")}
       </p>
       <p className="dr-reach">
-        {r.phone && <a href={`tel:${r.phone.replace(/[^\d+]/g, "")}`}>{r.phone}</a>}
-        {r.email && <a href={`mailto:${encodeURIComponent(r.email).replace("%40", "@")}`}>{r.email}</a>}
+        {r.phone && <a className="link-btn" href={`tel:${r.phone.replace(/[^\d+]/g, "")}`}>{r.phone}</a>}
+        {r.email && <a className="link-btn" href={`mailto:${encodeURIComponent(r.email).replace("%40", "@")}`}>{r.email}</a>}
         {r.letter && <span>Letter: <FileLink f={r.letter} /></span>}
       </p>
       {r.log.length > 0 && (

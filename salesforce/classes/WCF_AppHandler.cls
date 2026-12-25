@@ -1,11 +1,13 @@
 /**
  * WCF_AppHandler: staff in the WCF web app see what dog handlers sent.
  *
- *   GET  /services/apexrest/wcfapphandler/v1/uploads?show=new|all   newest 200 uploads (new = not yet seen) and this year's
- *                                                                  receipt totals per dog
+ *   GET  /services/apexrest/wcfapphandler/v1/uploads?show=new|all|media   newest 200 uploads (new = not yet seen; media = photos and
+ *                                                                  videos only, largest first) and this year's receipt totals per dog
  *   GET  /services/apexrest/wcfapphandler/v1/media?id=<upload Id>   where one photo or video is in the app's storage, so the
  *                                                                  app can play it for this user
  *   POST /services/apexrest/wcfapphandler/v1/seen   {id}            mark one seen (the handler can no longer take it back)
+ *   POST /services/apexrest/wcfapphandler/v1/remove {id}            delete one photo or video's record, seen or not, and give back where
+ *                                                                  the file is, so the app deletes that too. Never a receipt or dog record
  *   GET, POST .../wcfapphandler/v1/dog-photo?dog=<Dog Id>            that dog's photo; the body is the JPEG
  *   GET  /services/apexrest/wcfapphandler/v1/due                    every dog record of handlers with an open placement, for
  *                                                                  that dog, with its next due date; the app works out which
@@ -30,8 +32,8 @@ global with sharing class WCF_AppHandler {
             String r = route(req);
             if (r == 'uploads') {
                 String show = req.params.get('show');
-                if (show != 'new' && show != 'all') throw fail(400, 'bad_request');
-                send(200, uploads(show == 'new'));
+                if (show != 'new' && show != 'all' && show != 'media') throw fail(400, 'bad_request');
+                send(200, uploads(show));
                 return;
             }
             if (r == 'media') { send(200, media(req.params.get('id'))); return; }
@@ -71,12 +73,18 @@ global with sharing class WCF_AppHandler {
                 send(200, new Map<String, Object>{ 'dogId' => dogId, 'photo' => true });
                 return;
             }
-            if (r != 'seen') throw fail(404, 'not_found');
+            if (r != 'seen' && r != 'remove') throw fail(404, 'not_found');
             Object o;
             try { o = JSON.deserializeUntyped(req.requestBody == null ? '' : req.requestBody.toString()); } catch (Exception e) { throw fail(400, 'bad_request'); }
             Map<String, Object> b = o instanceof Map<String, Object> ? (Map<String, Object>) o : new Map<String, Object>();
             WCF_Handler_Upload__c u = one(b.get('id') instanceof String ? (String) b.get('id') : null);
             if (!Schema.SObjectType.WCF_Handler_Upload__c.fields.Seen_By_Staff__c.isUpdateable()) throw fail(403, 'forbidden');
+            if (r == 'remove') {
+                if (u.Stored_In__c != 'App storage' || String.isBlank(u.Storage_Key__c)) throw fail(404, 'not_found');
+                new Marker().remove(u.Id);
+                send(200, new Map<String, Object>{ 'id' => u.Id, 'storageKey' => u.Storage_Key__c });
+                return;
+            }
             if (!u.Seen_By_Staff__c) new Marker().seen(u.Id);
             send(200, new Map<String, Object>{ 'ok' => true });
         } catch (StopException s) {
@@ -93,21 +101,30 @@ global with sharing class WCF_AppHandler {
 
     /**
      * An upload belongs to the handler's side (Private in Salesforce): staff with the role read them all but own none, and "Modify
-     * All" would also let them delete one. So this one mark is made here, for someone who has just been shown to see the upload
-     * and to hold the role that marks it.
+     * All" would also let them change or delete any of them. So the mark is made here, and a photo or video is deleted here, for
+     * someone who has just been shown to see the upload and to hold the role that marks it.
      */
     without sharing class Marker {
         void seen(Id uid) {
             update new WCF_Handler_Upload__c(Id = uid, Seen_By_Staff__c = true, Seen_On__c = System.now(), Seen_By__c = UserInfo.getUserId());
         }
+        void remove(Id uid) {
+            List<WCF_Handler_Upload__c> gone = new List<WCF_Handler_Upload__c>{ new WCF_Handler_Upload__c(Id = uid) };
+            delete gone;
+            Database.emptyRecycleBin(gone);
+        }
     }
 
-    static Map<String, Object> uploads(Boolean onlyNew) {
+    static Map<String, Object> uploads(String show) {
         List<Object> items = new List<Object>();
-        List<WCF_Handler_Upload__c> us = onlyNew
+        List<WCF_Handler_Upload__c> us = show == 'new'
             ? [SELECT Id, Kind__c, Handler__c, Handler__r.Name, Dog__r.Name, Category__c, Taken_On__c, Amount__c, Vendor__c, Handler_Note__c, Due_On__c, Due_For__c,
                       File_Name__c, File_Type__c, File_Size__c, Stored_In__c, Seen_By_Staff__c, Autofilled__c, Changed_After_Autofill__c, CreatedDate
                FROM WCF_Handler_Upload__c WHERE Seen_By_Staff__c = false WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 200]
+            : show == 'media'
+            ? [SELECT Id, Kind__c, Handler__c, Handler__r.Name, Dog__r.Name, Category__c, Taken_On__c, Amount__c, Vendor__c, Handler_Note__c, Due_On__c, Due_For__c,
+                      File_Name__c, File_Type__c, File_Size__c, Stored_In__c, Seen_By_Staff__c, Autofilled__c, Changed_After_Autofill__c, CreatedDate
+               FROM WCF_Handler_Upload__c WHERE Stored_In__c = 'App storage' WITH USER_MODE ORDER BY File_Size__c DESC NULLS LAST, CreatedDate LIMIT 200]
             : [SELECT Id, Kind__c, Handler__c, Handler__r.Name, Dog__r.Name, Category__c, Taken_On__c, Amount__c, Vendor__c, Handler_Note__c, Due_On__c, Due_For__c,
                       File_Name__c, File_Type__c, File_Size__c, Stored_In__c, Seen_By_Staff__c, Autofilled__c, Changed_After_Autofill__c, CreatedDate
                FROM WCF_Handler_Upload__c WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 200];

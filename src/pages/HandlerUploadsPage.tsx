@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { api, errorText } from "../lib/api";
 import { ago, shortDate } from "../lib/format";
-import { money, type StaffDue, type StaffUpload, type StorageUse } from "../lib/handler";
+import { money, type StaffDue, type StaffUpload, type StorageUse, type UploadsShow } from "../lib/handler";
 import { navigate } from "../lib/router";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { useKeepPlace } from "../lib/useKeepPlace";
 import { FirstRows } from "../components/FirstRows";
@@ -12,8 +13,8 @@ import { Filter } from "../components/Filter";
 const KIND: Record<StaffUpload["kind"], string> = { photo: "Training photo", video: "Training video", receipt: "Receipt", document: "Dog record" };
 
 /** Service Dog: what handlers sent from the app. Photos and videos play here; receipts and records open in Salesforce. */
-export function HandlerUploadsPage({ show }: { show: "new" | "all" }) {
-  const { data: d, err, reload } = useData(() => api.handlerUploads(show), `handler-${show}`, { keep: true });
+export function HandlerUploadsPage({ show }: { show: UploadsShow }) {
+  const { data: d, err, reload, retry } = useData(() => api.handlerUploads(show), `handler-${show}`, { keep: true });
   const { list, used } = useKeepPlace<HTMLUListElement>(d);
   const head = (
     <div className="page-head">
@@ -27,8 +28,9 @@ export function HandlerUploadsPage({ show }: { show: "new" | "all" }) {
       <Filter label="Show">
         <button type="button" className="chip" aria-pressed={show === "new"} onClick={() => navigate("/service-dog/uploads")}>Not seen yet</button>
         <button type="button" className="chip" aria-pressed={show === "all"} onClick={() => navigate("/service-dog/uploads?show=all")}>All recent</button>
+        <button type="button" className="chip" aria-pressed={show === "media"} onClick={() => navigate("/service-dog/uploads?show=media")}>Photos and videos</button>
       </Filter>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && (
         <>
@@ -45,11 +47,11 @@ export function HandlerUploadsPage({ show }: { show: "new" | "all" }) {
             )}
           </Section>
           <ComingDue />
-          <Section id="uploads" title={show === "new" ? "Not seen yet" : "Recent uploads"} count={d.items.length}
-            hint="Marking something seen stops the handler from taking it back.">
+          <Section id="uploads" title={show === "new" ? "Not seen yet" : show === "media" ? "Photos and videos" : "Recent uploads"} count={d.items.length}
+            hint={`${show === "media" ? "Largest first. " : ""}Marking something seen stops the handler from taking it back.`}>
             {d.items.length === 0 ? <p className="empty">{show === "new" ? "Nothing new." : "Nothing yet."}</p> : (
               <FirstRows key={show} rows={d.items} what="uploads">
-                {(shown) => <ul ref={list} className="sent">{shown.map((u, i) => <Item key={u.id} u={u} onSeen={() => { used(i); reload(); }} />)}</ul>}
+                {(shown) => <ul ref={list} className="sent">{shown.map((u, i) => <Item key={u.id} u={u} onDone={() => { used(i); reload(); }} />)}</ul>}
               </FirstRows>
             )}
           </Section>
@@ -62,11 +64,11 @@ export function HandlerUploadsPage({ show }: { show: "new" | "all" }) {
 
 /** Dog records (shots, licenses) coming due in the next weeks or past due, from the next due dates handlers give. */
 function ComingDue() {
-  const { data: d, err } = useData(() => api.handlerDue(), "handler-due");
+  const { data: d, err, retry } = useData(() => api.handlerDue(), "handler-due");
   return (
     <Section id="due" title="Dog records coming due" count={d?.items.length}
       hint={d ? `Due in the next ${d.remindDays} days or past due, soonest first. Handlers see the same reminder and get an email ${d.remindDays} days before, 7 days before and the day after. A newer record of the same kind ends it.` : undefined}>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && (d.items.length === 0 ? <p className="empty">Nothing coming due.</p> : (
         <ul className="due-list">
@@ -83,16 +85,18 @@ function DueItem({ r }: { r: StaffDue["items"][number] }) {
     <li className={r.days < 0 ? "past" : undefined}>
       <strong>{r.dogName}: {r.what}</strong>
       <span><PersonLink id={r.handlerId} name={r.handlerName} /> · {when}{r.date && <> · record dated {shortDate(r.date)}</>}
-        {r.fileUrl && <> · <a href={r.fileUrl} target="_blank" rel="noopener noreferrer">Open in Salesforce<span className="sr-only"> ({r.dogName}: {r.what}, opens in a new tab)</span></a></>}
+        {r.fileUrl && <> · <a className="link-btn" href={r.fileUrl} target="_blank" rel="noopener noreferrer">Open in Salesforce<span className="sr-only"> ({r.dogName}: {r.what}, opens in a new tab)</span></a></>}
       </span>
     </li>
   );
 }
 
-function Item({ u, onSeen }: { u: StaffUpload; onSeen: () => void }) {
+function Item({ u, onDone }: { u: StaffUpload; onDone: () => void }) {
   const [media, setMedia] = useState<{ url: string; type: string } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [sure, setSure] = useState(false);
+  const inApp = u.kind === "photo" || u.kind === "video";
   const title = [KIND[u.kind], u.category].filter(Boolean).join(": ");
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -107,7 +111,7 @@ function Item({ u, onSeen }: { u: StaffUpload; onSeen: () => void }) {
   };
   return (
     <li>
-      <p className="sent-head"><strong>{title}</strong>{u.date && <> · {shortDate(u.date)}</>} · sent {ago(u.sentAt)}</p>
+      <p className="sent-head"><strong>{title}</strong>{u.date && <> · {shortDate(u.date)}</>} · sent {ago(u.sentAt)}{inApp && u.size > 0 && <> · {mb(u.size)}</>}</p>
       <p className="sent-meta">
         <PersonLink id={u.handlerId} name={u.handlerName} />{u.dogName && <> · {u.dogName}</>}
         {u.amount !== null && <> · {money(u.amount)}{u.vendor ? ` at ${u.vendor}` : ""}</>}
@@ -119,24 +123,37 @@ function Item({ u, onSeen }: { u: StaffUpload; onSeen: () => void }) {
         ? <video className="media" controls preload="metadata" src={media.url} aria-label={`${title} from ${u.handlerName}`} />
         : <img className="media" src={media.url} alt={`${title} from ${u.handlerName}`} />)}
       <div className="row-actions">
-        {(u.kind === "photo" || u.kind === "video") && !media && (
+        {inApp && !media && (
           <button type="button" className="btn-line" disabled={busy} onClick={() => void run(async () => setMedia(await api.handlerPlay(u.id)))}>
             {u.kind === "video" ? "Play" : "Show"}<span className="sr-only"> {title} from {u.handlerName}</span>
           </button>
         )}
         {u.fileUrl && <a className="btn-line" href={u.fileUrl} target="_blank" rel="noopener noreferrer">Open in Salesforce<span className="sr-only"> (opens in a new tab)</span></a>}
         {!u.seen && (
-          <button type="button" className="btn-line" disabled={busy} onClick={() => void run(async () => { await api.handlerSeen(u.id); onSeen(); })}>
+          <button type="button" className="btn-line" disabled={busy} onClick={() => void run(async () => { await api.handlerSeen(u.id); onDone(); })}>
             Mark seen<span className="sr-only"> {title} from {u.handlerName}</span>
           </button>
         )}
         {u.seen && <span className="muted small">Seen</span>}
+        {inApp && !sure && (
+          <button type="button" className="btn-line" disabled={busy} onClick={() => { setMsg(null); setSure(true); }}>Delete<span className="sr-only"> {title} from {u.handlerName}</span></button>
+        )}
       </div>
+      {sure && (
+        <div className="notice-plain" role="group" aria-label={`Delete ${title} from ${u.handlerName}`}>
+          <p>Delete this {u.kind} for good? {u.handlerName} won&rsquo;t see it in the app any more either, and isn&rsquo;t told. It can&rsquo;t be brought back.</p>
+          <div className="row-actions">
+            <button type="button" className="btn-line" autoFocus disabled={busy} onClick={() => setSure(false)}>Keep it</button>
+            <button type="button" className="btn-stop" disabled={busy} onClick={() => void run(async () => { await api.handlerRemove(u.id); onDone(); })}>{busy ? "Deleting…" : "Yes, delete it"}</button>
+          </div>
+        </div>
+      )}
     </li>
   );
 }
 
 const gb = (n: number) => `${(n / 1e9).toFixed(n > 0 && n < 1e8 ? 2 : 1)} GB`;
+const mb = (n: number) => (n < 1e6 ? "under 1 MB" : `${Math.round(n / 1e6)} MB`);
 const num = (n: number) => n.toLocaleString("en-US");
 
 /** Photo and video storage against what Cloudflare gives free. The app stops below the free line, so nothing is charged. */
@@ -147,7 +164,7 @@ function Storage({ u }: { u: StorageUse }) {
       {u.level !== "ok" && (
         <p className="notice-plain" role="status">
           {u.level === "full"
-            ? "Storage is full: long videos may already be refused. To make room or raise the limit, ask whoever looks after the app."
+            ? "Storage is full: long videos may already be refused. To make room, choose Photos and videos above and delete what WCF no longer needs."
             : "Storage is filling up. Handlers can still send photos and videos for now."}
         </p>
       )}

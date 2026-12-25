@@ -5,8 +5,9 @@ import type {
 import type { TrainingOverview, TrainingTryDetail } from "./training-types";
 import type { DogLessons } from "./dog-lessons";
 import type { DogList, DogProfile } from "./dog-health";
-import type { StaffDue, StaffUploads } from "./handler";
-import { saveOnce } from "./save-once";
+import type { StaffDue, StaffUploads, UploadsShow } from "./handler";
+import type { DoctorCall, DoctorInput, DoctorPanelData, DoctorSent } from "./doctor";
+import { maybeSaved, saveOnce } from "./save-once";
 import type { ApprovalAsk, ApprovalQueue, ApprovalRequest } from "./approvals-types";
 import type { MergeAsk, MergeOne, MergePair, MergePerson } from "./merge-types";
 import type { AccessCheck, BoardCycle, BoardOverview, BoardRoles, Register, Roster } from "./board-types";
@@ -26,6 +27,8 @@ import type { EventInput, EventList, SiteImage, WebsiteEventsData } from "./webs
 export type BoardAnswer = { cycle: BoardCycle } | { overview: BoardOverview } | { register: Register } | { roster: Roster } | { ok: true };
 
 export class ApiError extends Error {
+  /** A save whose answer never came: it may be there all the same, so nobody should be told just to try again. */
+  unsure = false;
   /** body: whatever else the answer said, such as how long to wait. */
   constructor(public status: number, public code: string, public body: Record<string, unknown> = {}) {
     super(code);
@@ -62,6 +65,7 @@ async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
     return await send<T>(path, init);
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) window.dispatchEvent(new CustomEvent(SIGNED_OUT_EVENT, { detail: e.code }));
+    if (e instanceof ApiError) e.unsure = maybeSaved(path, init.method, e.code);
     throw e;
   }
 }
@@ -90,6 +94,15 @@ export const api = {
   reachCall: (id: string, result: CallResult, note: string) =>
     saveOnce(`call:${id}`, { result, note }, (key) =>
       req<{ item: WorkItem }>(`/api/outreach/${encodeURIComponent(id)}/call`, { method: "POST", body: JSON.stringify({ result, note }), headers: { "X-WCF-Save": key } })),
+  /** Someone's primary care doctor: the details, and an email or a call to them. */
+  doctor: (person: string) => req<DoctorPanelData>(`/api/doctor/${encodeURIComponent(person)}`),
+  saveDoctor: (person: string, d: DoctorInput) => req<DoctorPanelData>(`/api/doctor/${encodeURIComponent(person)}`, { method: "POST", body: JSON.stringify(d) }),
+  removeDoctor: (person: string) => req<DoctorPanelData>(`/api/doctor/${encodeURIComponent(person)}/remove`, { method: "POST", body: "{}" }),
+  emailDoctor: (person: string, text: string) =>
+    saveOnce(`doctor-email:${person}`, { text }, (key) => req<DoctorSent>(`/api/doctor/${encodeURIComponent(person)}/email`, { method: "POST", body: JSON.stringify({ text, key }) })),
+  callDoctor: (person: string, result: DoctorCall, note: string) =>
+    saveOnce(`doctor-call:${person}`, { result, note }, (key) =>
+      req<DoctorPanelData>(`/api/doctor/${encodeURIComponent(person)}/call`, { method: "POST", body: JSON.stringify({ result, note }), headers: { "X-WCF-Save": key } })),
   staff: () => req<{ staff: StaffMember[] }>("/api/staff"),
   assign: (id: string, userId: string | null) =>
     req<{ item: WorkItem }>(`/api/assign/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ userId }) }),
@@ -140,10 +153,11 @@ export const api = {
   addHeat: (id: string, v: { on: string; signs: string[]; note: string }) => req<DogProfile>(`/api/dogs/${encodeURIComponent(id)}/heat`, { method: "POST", body: JSON.stringify(v) }),
   heatStep: (heat: string, step: "seen" | "remove") => req<DogProfile>(`/api/dogs/heat/${encodeURIComponent(heat)}/${step}`, { method: "POST" }),
   dogParents: (id: string, v: { sire: string | null; dam: string | null }) => req<DogProfile>(`/api/dogs/${encodeURIComponent(id)}/parents`, { method: "POST", body: JSON.stringify(v) }),
-  handlerUploads: (show: "new" | "all") => req<StaffUploads>(`/api/handler-uploads?show=${show}`),
+  handlerUploads: (show: UploadsShow) => req<StaffUploads>(`/api/handler-uploads?show=${show}`),
   handlerDue: () => req<StaffDue>("/api/handler-uploads/due"),
   handlerPractice: (weeks: number) => req<StaffPractice>(`/api/handler-uploads/practice?weeks=${weeks}`),
   handlerSeen: (id: string) => req<{ ok: true }>(`/api/handler-uploads/${encodeURIComponent(id)}/seen`, { method: "POST" }),
+  handlerRemove: (id: string) => req<{ ok: true }>(`/api/handler-uploads/${encodeURIComponent(id)}/remove`, { method: "POST" }),
   handlerPlay: (id: string) => req<{ url: string; type: string }>(`/api/handler-uploads/${encodeURIComponent(id)}/play`),
   binders: () => req<BindersData>("/api/after-course/binders"),
   teams: (cohortId: string) => req<TeamsData>(`/api/teams/${encodeURIComponent(cohortId)}`),
@@ -203,8 +217,9 @@ export const api = {
   disconnectAgent: (id: string) => req<{ ok: true }>(`/api/agents/${encodeURIComponent(id)}/disconnect`, { method: "POST" }),
   agentRequest: (id: string) => req<AgentRequestView>(`/api/agents/requests/${encodeURIComponent(id)}`),
   /** next: Salesforce sign-in for the agent's own keys (or, with sample data, straight back to the agent). */
-  approveAgent: (id: string, write: boolean) =>
-    req<{ next: string }>(`/api/agents/requests/${encodeURIComponent(id)}/approve`, { method: "POST", body: JSON.stringify({ write }) }),
+  /** started: the person ticked that they began this themselves. The server refuses without it. */
+  approveAgent: (id: string, write: boolean, started: boolean) =>
+    req<{ next: string }>(`/api/agents/requests/${encodeURIComponent(id)}/approve`, { method: "POST", body: JSON.stringify({ write, started }) }),
   denyAgent: (id: string) => req<{ next: string }>(`/api/agents/requests/${encodeURIComponent(id)}/deny`, { method: "POST" }),
   myTime: (from: string, to: string) => req<MyTime>(`/api/time?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
   saveTime: (e: { id?: string; workedOn: string; minutes: number; activity: string; program: string; note: string }) =>
@@ -248,7 +263,10 @@ export function errorText(e: unknown): string {
       case "own_record": return "This is your own participant record. Staff accounts can't open their own record, flags or scores. If something on it needs changing, ask another staff member.";
       case "forbidden": return "Your Salesforce access doesn't include this. Ask an admin to add the WCF App permission set.";
       case "not_found": return "That record wasn't found, or you don't have access to it in Salesforce.";
-      case "salesforce_unavailable": return "Salesforce didn't answer. Try again in a minute.";
+      case "busy": return "The app is getting far more requests than usual. Wait a minute, then try again.";
+      case "salesforce_unavailable": return e.unsure
+        ? "Salesforce didn't answer, so this may or may not have saved. Look for it before you try again."
+        : "Salesforce didn't answer. Try again in a minute.";
       case "rejected": return "Salesforce didn't accept that change. Refresh and try again.";
       case "bad_query": return "Type a letter or a number to search.";
       case "bad_date": return "Pick a date from today to one year ahead.";
@@ -264,6 +282,7 @@ export function errorText(e: unknown): string {
       case "no_account": return "They don't have an app account, so nothing was sent.";
       case "too_many": return "They've had five messages from WCF in the past day, so nothing was sent. Try again tomorrow.";
       case "private_words": return "The message names something private, so nothing was sent. Take it out and try again.";
+      case "not_finished": return "This didn't go through. Press Send again: it can't arrive twice.";
       case "unsure": return "This may already have gone out, so it wasn't sent again. Look at the follow-up's history first.";
       case "message_too_long": return "The message is too long (1,000 characters max).";
       case "call_note_too_long": return "The note is too long (500 characters max).";

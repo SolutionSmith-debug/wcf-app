@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>A participant's primary care doctor and how to reach them, kept by staff on the person's page in the WCF web app (WCF_AppDoctor). No permission set opens this object: only that class reads it.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Primary Care Doctor</label>
+    <nameField>
+        <displayFormat>DOC-{00000}</displayFormat>
+        <label>Doctor Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Primary Care Doctors</pluralLabel>
+    <sharingModel>ControlledByParent</sharingModel>
+</CustomObject>

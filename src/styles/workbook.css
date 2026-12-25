@@ -19,7 +19,7 @@
 .book-help { margin: 0 0 8px; max-width: 72ch; color: var(--soft); }
 
 .book-all summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; min-height: 44px; cursor: pointer; }
-.book-all summary h2 { margin: 0; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.book-all summary h2 { margin: 0; }
 .book-part { margin-top: 20px; }
 .book-section { margin: 0 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--ink); font-size: 18px; font-weight: 700; }
 

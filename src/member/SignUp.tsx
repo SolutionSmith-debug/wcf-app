@@ -41,7 +41,7 @@ export function SignUp({ onIn }: { onIn: () => Promise<void> }) {
     return (
       <MemberFrame title="Create an account" narrow>
         <h1>Create an account</h1>
-        <p className="notice-plain">New volunteer and donor accounts aren&rsquo;t open yet. If WCF sent you an email with a code, <a href="/join" onClick={onLink}>create your account</a>.</p>
+        <p className="notice-plain">New volunteer and donor accounts aren&rsquo;t open yet. Did WCF send you an email with a code? <a className="go" href="/join" onClick={onLink}>Create your account</a></p>
         <p className="after"><a className="go" href="/member/signin" onClick={onLink}>Back to sign-in</a></p>
       </MemberFrame>
     );
@@ -74,7 +74,7 @@ export function SignUp({ onIn }: { onIn: () => Promise<void> }) {
           <a className="go" href="/member/signin" onClick={onLink}>I already have an account</a>
           <a className="go" href="/join" onClick={onLink}>WCF already sent me a code</a>
         </p>
-        <p className="hint">Here for the Resiliency Program or a service dog? <OutLink href={RESILIENCY}>Start on WCF&rsquo;s website</OutLink> instead, and WCF will send you an invitation.</p>
+        <p className="hint">Here for the Resiliency Program or a service dog? Start on WCF&rsquo;s website instead, and WCF will send you an invitation. <OutLink className="link-btn" href={RESILIENCY}>Open WCF&rsquo;s website</OutLink></p>
       </MemberFrame>
     );
   }
@@ -115,7 +115,7 @@ export function SignUp({ onIn }: { onIn: () => Promise<void> }) {
         <button type="button" className="link-btn" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.signupStart(email, await bot.token()); set("code")(""); }, "We sent another email. Older codes no longer work.")}>Send the code again</button>
         <button type="button" className="link-btn" onClick={() => { a.setMsg(null); set("code")(""); setStep("email"); }}>Use a different email address</button>
       </p>
-      <p className="hint">No code in the email? Then there&rsquo;s already an account for that address: <a href="/member/signin" onClick={onLink}>sign in</a>. No email at all? Look in your spam or junk folder.</p>
+      <p className="hint">No code in the email? Then there&rsquo;s already an account for that address. <a className="link-btn" href="/member/signin" onClick={onLink}>Sign in</a> No email at all? Look in your spam or junk folder.</p>
     </MemberFrame>
   );
 }

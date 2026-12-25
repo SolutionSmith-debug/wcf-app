@@ -229,7 +229,7 @@ function SendTraining({ dogs, onAdded, onSending }: { dogs: HandlerDog[]; onAdde
   const [date, setDate] = useState(todayEt());
   const [note, setNote] = useState("");
   const [files, setFiles] = useState<File[]>([]);
-  const [progress, setProgress] = useState<{ n: number; of: number; name: string; pct: number } | null>(null);
+  const [progress, setProgress] = useState<{ n: number; of: number; name: string; pct: number; waiting?: boolean } | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const stop = useRef<AbortController | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -253,23 +253,27 @@ function SendTraining({ dogs, onAdded, onSending }: { dogs: HandlerDog[]; onAdde
     onSending(true);
     let sent = 0, at = "";
     try {
+      // A file that can't go is named before anything is sent, not after the ones ahead of it.
+      for (const f of files) {
+        at = f.name;
+        const type = guessType(f);
+        if (!type.startsWith("video/") && !type.startsWith("image/")) throw new ApiError(400, "bad_file");
+        if (type.startsWith("video/") && f.size > MAX_VIDEO_BYTES) throw new ApiError(413, "too_big");
+      }
       for (const [i, f] of files.entries()) {
         at = f.name;
         const type = guessType(f);
         const video = type.startsWith("video/");
-        if (!video && !type.startsWith("image/")) throw new ApiError(400, "bad_file");
         setProgress({ n: i + 1, of: files.length, name: f.name, pct: 0 });
         let blob: Blob = f, sendType = type;
         if (!video) {
           const small = await shrinkPhoto(f, 2560);
           if (small) { blob = small.blob; sendType = "image/jpeg"; }
           if (blob.size > MAX_PHOTO_BYTES) throw new ApiError(413, "too_big");
-        } else if (f.size > MAX_VIDEO_BYTES) {
-          throw new ApiError(413, "too_big");
         }
         await sendMedia(blob, sendType, { kind: video ? "video" : "photo", dog, date, note, name: f.name }, (s, total) => {
           setProgress({ n: i + 1, of: files.length, name: f.name, pct: Math.floor((s / total) * 100) });
-        }, ctl.signal);
+        }, ctl.signal, (waiting) => setProgress((x) => x && { ...x, waiting }));
         sent++;
       }
       setMsg({ ok: true, text: sent === 1 ? "Sent. Thank you!" : `All ${sent} sent. Thank you!` });
@@ -309,7 +313,7 @@ function SendTraining({ dogs, onAdded, onSending }: { dogs: HandlerDog[]; onAdde
           <div className="sending">
             <label htmlFor={`${fileId}-p`}>Sending {progress.of > 1 ? `${progress.n} of ${progress.of}: ` : ""}{progress.name}</label>
             <progress id={`${fileId}-p`} max={100} value={progress.pct}>{progress.pct}%</progress>
-            <p className="hint" aria-live="polite">{progress.pct}%. Keep this page open until it says sent.</p>
+            <p className="hint" aria-live="polite">{progress.waiting ? "The connection dropped. Trying again by itself, so keep this page open." : `${progress.pct}%. Keep this page open until it says sent.`}</p>
             <button type="button" className="btn-line" onClick={() => stop.current?.abort()}>Stop sending</button>
           </div>
         ) : files.length > 0 && (
@@ -317,7 +321,7 @@ function SendTraining({ dogs, onAdded, onSending }: { dogs: HandlerDog[]; onAdde
         )}
         <Message msg={msg} near />
       </form>
-      <p className="hint">This doesn&rsquo;t log practice. Log your minutes on the <a href="/member/practice" onClick={onLink}>Practice log</a>.</p>
+      <p className="hint">This doesn&rsquo;t log practice. <a className="link-btn" href="/member/practice" onClick={onLink}>Log your minutes</a></p>
       <p className="hint">Videos can show where they were filmed. If that matters to you, film somewhere you don&rsquo;t mind WCF seeing.</p>
     </section>
   );

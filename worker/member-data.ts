@@ -3,6 +3,7 @@
 // WCF_MemberApplication and nothing else: it has no access to any object, so its key opens no records on its own.
 
 import { mac, open, seal } from "./crypto";
+import { readAgain } from "./d1-read";
 import { icsClock, icsDay, icsFile, icsStamp, icsText } from "./ics";
 import { memberKey } from "./member-store";
 import { mockMemberCall, mockMemberClass, mockMemberClassmates, mockMemberCourse, mockMemberGraduates, mockMemberHome, mockMemberRate, mockZoomTested } from "./mock";
@@ -13,6 +14,8 @@ import type { CheckinState, Env, MemberCall, MemberClass, MemberClassmates, Memb
 import { DOG_STAGES, FOLLOW_UP_WAVES, RES_STAGES, type FollowUp } from "../src/lib/journey";
 
 const BASE = "/services/apexrest/wcfmember/v1";
+/** The safety notices and the hourly check (chat.ts). */
+export const ALERTS_BASE = "/services/apexrest/wcfchatalerts/v1";
 export const APPLY_BASE = "/services/apexrest/wcfmemberapply/v1";
 const TIMEOUT_MS = 15_000;
 const TOKEN_KEY = "service_token";
@@ -22,7 +25,22 @@ export class MemberServiceOff extends Error {}
 
 export const serviceReady = (env: Env): boolean => Boolean(env.SF_MEMBER_URL && env.SF_MEMBER_CLIENT_ID && env.SF_MEMBER_CLIENT_SECRET);
 
-async function newToken(env: Env): Promise<string> {
+/**
+ * The service user's key, kept in this running copy of the Worker too, so a page's 17 reads don't each ask the database for it.
+ * Never longer than a minute, because the same look says whether Salesforce's calls for the day are nearly gone, and only for the
+ * same Salesforce user. Salesforce still refuses a key that ended.
+ */
+const HOLD_S = 60;
+let held: { who: string; token: string; nearlyOut: boolean; until: number } | null = null;
+const whoOf = (env: Env): string => `${env.SF_MEMBER_URL} ${env.SF_MEMBER_CLIENT_ID}`;
+const hold = (env: Env, token: string, nearlyOut: boolean): string => {
+  held = { who: whoOf(env), token, nearlyOut, until: now() + HOLD_S };
+  return token;
+};
+/** For tests: a fresh copy of the Worker holds nothing. */
+export const forgetHeldToken = (): void => { held = null; };
+
+async function newToken(env: Env, nearlyOut: boolean): Promise<string> {
   const res = await fetch(new URL("/services/oauth2/token", env.SF_MEMBER_URL), {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
@@ -34,15 +52,26 @@ async function newToken(env: Env): Promise<string> {
   if (typeof token !== "string" || !token) throw new SalesforceError("upstream", "service sign-in gave no token");
   await env.DB.prepare("INSERT INTO app_state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
     .bind(TOKEN_KEY, await seal(env.TOKEN_ENC_KEY, token), now()).run();
-  return token;
+  return hold(env, token, nearlyOut);
 }
 
-async function savedToken(env: Env): Promise<string | null> {
-  const row = await env.DB.prepare("SELECT value FROM app_state WHERE key = ?").bind(TOKEN_KEY).first<{ value: string }>();
+/** app_state: how much of Salesforce's calls for the day are used, in percent (sf-room.ts, every 5 minutes). */
+export const SF_USED = "sf_calls_used";
+/** From here on members' pages don't read, so staff, safety notices and saves keep the rest. */
+export const KEEP_FROM = 90;
+/** A look older than this says nothing any more. */
+const LOOK_S = 15 * 60;
+
+/** The saved sign-in, and whether Salesforce's calls for the day are nearly gone. One look at the database for both. */
+async function savedToken(env: Env): Promise<{ token: string | null; nearlyOut: boolean }> {
+  const { results } = await readAgain(() => env.DB.prepare("SELECT key, value, updated_at FROM app_state WHERE key IN (?, ?)").bind(TOKEN_KEY, SF_USED)
+    .all<{ key: string; value: string; updated_at: number }>());
+  const used = results.find((r) => r.key === SF_USED), row = results.find((r) => r.key === TOKEN_KEY);
+  const nearlyOut = used !== undefined && now() - used.updated_at <= LOOK_S && Number(used.value) >= KEEP_FROM;
   try {
-    return row ? await open(env.TOKEN_ENC_KEY, row.value) : null;
+    return { token: row ? hold(env, await open(env.TOKEN_ENC_KEY, row.value), nearlyOut) : null, nearlyOut };
   } catch {
-    return null;
+    return { token: null, nearlyOut };
   }
 }
 
@@ -52,8 +81,8 @@ export class MemberRefused extends Error {
 }
 const REFUSALS = ["not_yet", "too_late", "no_class", "no_makeup", "no_email"];
 
-/** One call as the service user, with one fresh sign-in if the saved one has ended. */
-export async function serviceCall(env: Env, path: string, query: Record<string, string> = {}, body?: { type: string; data: string | Uint8Array }, timeoutMs = TIMEOUT_MS): Promise<Response> {
+/** One call as the service user, with one fresh sign-in if the saved one has ended. `always`: a read that goes even when calls are kept back. */
+export async function serviceCall(env: Env, path: string, query: Record<string, string> = {}, body?: { type: string; data: string | Uint8Array }, timeoutMs = TIMEOUT_MS, always = false): Promise<Response> {
   if (!serviceReady(env)) throw new MemberServiceOff();
   if (!isSalesforceHost(env.SF_MEMBER_URL!)) throw new SalesforceError("upstream", "bad member service address");
   const u = new URL(path, env.SF_MEMBER_URL);
@@ -64,9 +93,18 @@ export async function serviceCall(env: Env, path: string, query: Record<string, 
     body: body?.data,
     signal: AbortSignal.timeout(timeoutMs),
   });
-  const saved = await savedToken(env);
-  let res = await go(saved ?? (await newToken(env)));
-  if (res.status === 401 && saved) res = await go(await newToken(env));
+  const mine = held && held.who === whoOf(env) && held.until > now() ? held : null;
+  const look = mine ?? (await savedToken(env));
+  if (look.nearlyOut && !body && !always && !path.startsWith(ALERTS_BASE)) throw new SalesforceError("upstream", "salesforce calls kept back");
+  let token = look.token, fresh = false;
+  if (!token) [token, fresh] = [await newToken(env, look.nearlyOut), true];
+  let res = await go(token);
+  if (res.status === 401 && mine) {
+    // Another copy of the Worker may have signed in again already: its key is the one to try before asking for one more.
+    const { token: saved } = await savedToken(env);
+    if (saved && saved !== mine.token) res = await go(saved);
+  }
+  if (res.status === 401 && !fresh) res = await go(await newToken(env, look.nearlyOut));
   return res;
 }
 

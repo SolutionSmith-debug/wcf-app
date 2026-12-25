@@ -30,6 +30,12 @@ export function useEvents(onEnd: (why: string) => void) {
       setAskOn(going ? event : null);
     } catch (x) {
       if (x instanceof ApiError && x.code === "agree_first") { setAgreed(false); setAsking(e.ref); }
+      // No answer, or a broken one: it may have gone through all the same, so ask how it stands.
+      if (!(x instanceof ApiError) || x.status >= 500) {
+        const d = await memberApi.events().catch(() => null);
+        if (d) { setEvents(d.events); setAgreed(d.agreed); }
+        if (d?.events.find((v) => v.name === e.name && v.start === e.start)?.going === going) return setAsking(null);
+      }
       throw x;
     }
   }, going ? `You're signed up for ${e.name}. If you can't make it, cancel here.` : `Your sign-up for ${e.name} is cancelled.`);
@@ -227,7 +233,7 @@ function EventPage({ path, ev, onEnd }: { path: string; ev: Events; onEnd: (why:
     <>
       <h1 ref={head} tabIndex={-1}>Events</h1>
       <EventsState ev={ev} none="No events are open right now. New ones will show here." />
-      {ev.events && ev.events.length > 0 && <p className="notice-plain">This event isn&rsquo;t open any more. See what else is coming up under <a href="/member/events" onClick={onLink}>All events</a>.</p>}
+      {ev.events && ev.events.length > 0 && <p className="notice-plain">This event isn&rsquo;t open any more. <a className="go" href="/member/events" onClick={onLink}>See what else is coming up</a></p>}
     </>
   );
   const others = ev.events!.filter((x) => x.ref !== e.ref).slice(0, 3);

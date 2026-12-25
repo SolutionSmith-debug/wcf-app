@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Own_Health__c</fullName>
+    <description>What the handler typed about their own health and needs, one answer for each question (JSON, keys in WCF_MemberDogTag.OWN_FIELDS). Public only in the parts they ticked.</description>
+    <label>About the Handler</label>
+    <length>32768</length>
+    <type>LongTextArea</type>
+    <visibleLines>6</visibleLines>
+</CustomField>

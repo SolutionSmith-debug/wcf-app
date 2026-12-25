@@ -5,6 +5,7 @@ import { reasonWords } from "../lib/followups";
 import { useMyTrack } from "../lib/my-track";
 import { navigate, onLink } from "../lib/router";
 import { TRACK_SUMMARY } from "../lib/tracks";
+import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import type {
   Block, CommunitySummary, LastOutreach, ResiliencySummary, ServiceDogSummary, SumCohort, SumDogApp, SumDogCheckin, SummaryData,
@@ -13,6 +14,7 @@ import type {
 import { ReachOut } from "../components/ReachOut";
 import { OutreachForm, useRecordOutreach } from "../components/RecordOutreach";
 import { FirstRows } from "../components/FirstRows";
+import { LinkCaution } from "../components/LinkCaution";
 import { PersonLink, Section } from "../components/Section";
 import { Filter } from "../components/Filter";
 import { PageTabs } from "../components/PageTabs";
@@ -30,7 +32,7 @@ export function SummaryPage(props: { program: SummaryProgram; days: SummaryDays 
   // Someone on a track has one summary: their own.
   const { track } = useMyTrack();
   const program = track ? TRACK_SUMMARY[track] : props.program;
-  const { data, err, reload } = useData(() => api.summary(program, days), `${program}-${days}`);
+  const { data, err, reload, retry } = useData(() => api.summary(program, days), `${program}-${days}`);
   const at = PROGRAMS.find((p) => p.key === program)!;
   // While a new choice loads, never show the old lists under the new heading.
   const d = data && data.program === program && data.days === days ? data : null;
@@ -48,9 +50,9 @@ export function SummaryPage(props: { program: SummaryProgram; days: SummaryDays 
         <button type="button" className="chip" aria-pressed={days === 1} onClick={() => navigate(url(program, 1))}>Since yesterday</button>
         <button type="button" className="chip" aria-pressed={days === 7} onClick={() => navigate(url(program, 7))}>Last 7 days</button>
       </Filter>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {d && <Body d={d} />}
-      {d && at.page && <p className="hint">More detail is on the <a href={at.page} onClick={onLink}>{at.label} page</a>.</p>}
+      {d && at.page && <p className="hint"><a className="go" href={at.page} onClick={onLink}>See more on the {at.label} page</a></p>}
     </>
   );
 }
@@ -151,7 +153,7 @@ function CohortTable({ rows, empty }: { rows: SumCohort[]; empty: string }) {
     <Table head={["Cohort", "Status", "Dates", "Seats", "High-risk open", "High-risk closed", "Check-ins outstanding"]}>
       {rows.map((c) => (
         <tr key={c.id}>
-          <td data-label="Cohort"><a className="plink" href={`/resiliency?cohort=${c.id}`} onClick={onLink}>{c.name}</a></td>
+          <td data-label="Cohort"><a className="go" href={`/resiliency?cohort=${c.id}`} onClick={onLink}>{c.name}</a></td>
           <td data-label="Status">{join(c.status, c.type)}</td>
           <td data-label="Dates">{[shortDate(c.start), shortDate(c.end)].filter(Boolean).join(" to ") || "Not set"}</td>
           <td data-label="Seats">{c.capacity ? `${c.enrolled} of ${c.capacity}` : c.enrolled}</td>
@@ -372,8 +374,8 @@ function Reach({ phone, email }: { phone: string | null; email: string | null })
   if (!phone && !email) return <span className="row-meta">No phone or email on file</span>;
   return (
     <>
-      {phone && <a href={`tel:${phone.replace(/[^\d+]/g, "")}`}>{phone}</a>}
-      {email && <a href={`mailto:${email}`}>{email}</a>}
+      {phone && <a className="link-btn" href={`tel:${phone.replace(/[^\d+]/g, "")}`}>{phone}</a>}
+      {email && <a className="link-btn" href={`mailto:${email}`}>{email}</a>}
     </>
   );
 }
@@ -420,6 +422,7 @@ function OutreachRow({ o, label }: { o: SumOutreach; label: string | null }) {
         {join(o.days !== null && (o.days <= 0 ? "Opened today" : `Waiting ${dayCount(o.days)}`), o.outreachOn && lastOutreach(o), o.owner ? `Owner: ${o.owner}` : "Unassigned")}
       </span>
       {o.details && <p className="row-note details-text">{o.details}</p>}
+      <LinkCaution text={o.details} staff />
       {o.open && !saved && <ReachOut to={{ id: o.outreachId, reason: o.reason, name: o.name, phone: o.phone, email: o.email, trying: o.trying }} onReached={() => { setStart("Contacted"); setOpen(true); }} />}
       {o.open && !saved && (
         <button type="button" className="btn-line rec" aria-expanded={open} onClick={() => { setStart(""); setOpen((x) => !x); }}>
@@ -438,7 +441,7 @@ function OutreachRow({ o, label }: { o: SumOutreach; label: string | null }) {
 
 function Who({ o }: { o: SumOutreach }) {
   if (o.personId || !o.leadUrl) return <PersonLink id={o.personId} name={o.name} />;
-  return <a className="plink" href={o.leadUrl} target="_blank" rel="noopener noreferrer">{o.name}<span className="sr-only"> (opens in Salesforce)</span></a>;
+  return <a className="link-btn plink" href={o.leadUrl} target="_blank" rel="noopener noreferrer">{o.name}<span className="sr-only"> (opens in Salesforce)</span></a>;
 }
 
 /** Read-only outreach lines: who, status, by whom and when. Notes are on the person page. */
@@ -489,7 +492,7 @@ function FormProblems({ d }: { d: SummaryData }) {
         ))}
         {files > 0 && <li><strong>{files} file{files === 1 ? "" : "s"} saved without a person</strong></li>}
       </ul>
-      <p className="hint">Details are in <a href="/systems" onClick={onLink}>Systems &amp; Governance</a>.</p>
+      <p className="hint"><a className="go" href="/systems" onClick={onLink}>See details in Systems &amp; Governance</a></p>
     </Section>
   );
 }

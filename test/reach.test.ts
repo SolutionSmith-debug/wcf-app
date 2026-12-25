@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { privateWords, REACH_STARTER } from "../src/lib/reach";
 import { statusWords } from "../src/lib/followups";
 import { resetSampleMessages } from "../worker/member-from-wcf";
+import { seal } from "../worker/crypto";
+import { forgetMailKey } from "../worker/google-mail";
 import { resetMock } from "../worker/mock";
 import type { Env } from "../worker/types";
 import { call, cookieFrom, makeEnv } from "./helpers";
@@ -17,10 +19,10 @@ const WORDS = "Hi, this is about your visit.\nWhat day works for a call?";
 
 type Sent = { to: string; subject: string; text: string; html: string; replyTo?: string };
 let sent: Sent[], posts: { path: string; body: Record<string, unknown> }[];
-let ways: Record<string, unknown>, started: Record<string, unknown>, refuse: Record<string, [number, string]>, order: string[], mailBreaks: boolean;
+let ways: Record<string, unknown>, started: Record<string, unknown>, refuse: Record<string, [number, string]>, order: string[], mailBreaks: boolean, mailBusy: number, lose: Record<string, number>;
 const item = { id: ITEM, ref: "OUT-1", personId: PERSON, personName: "Dana Example", reason: "New Interest", status: "Pending Outreach", openedOn: "2026-12-20T12:00:00Z", phone: "(555) 010-0100", email: "dana@example.org", secret: "LEAK" };
 
-const EMAIL = { send: async (m: Sent) => { if (mailBreaks) throw new Error("down"); order.push("email"); sent.push(m); } } as unknown as Env["EMAIL"];
+const EMAIL = { send: async (m: Sent) => { if (mailBreaks) throw new Error("down"); if (mailBusy-- > 0) throw Object.assign(new Error("busy"), { code: "E_RATE_LIMIT_EXCEEDED" }); order.push("email"); sent.push(m); } } as unknown as Env["EMAIL"];
 const quiet = makeEnv({ DEV_MOCK: "0", SF_ORG_ID: ORG });
 const live = makeEnv({ DEV_MOCK: "0", SF_ORG_ID: ORG, MAIL_MODE: "send", MAIL_FROM: "app@example.org", MAIL_ALLOW: "*", EMAIL });
 
@@ -36,6 +38,7 @@ function salesforce() {
     if (path === "ways") return json(ways);
     posts.push({ path, body: JSON.parse(String(init?.body)) as Record<string, unknown> });
     order.push(path);
+    if ((lose[path] ?? 0) > 0) { lose[path]--; if (path === "start") started = { ...started, fresh: false }; return json({}, 504); }
     return path === "start" ? json(started) : json({ ok: true, item });
   });
 }
@@ -53,8 +56,8 @@ const account = () => env.DB.prepare("INSERT INTO members (id, contact_id, email
 const log = async () => (await env.DB.prepare("SELECT * FROM audit_log WHERE action LIKE 'outreach.%' ORDER BY id").all<{ action: string; record_id: string; outcome: string; detail: string }>()).results;
 
 beforeEach(async () => {
-  for (const t of ["audit_log", "members", "outbox"]) await env.DB.prepare(`DELETE FROM ${t}`).run();
-  sent = []; posts = []; order = []; refuse = {}; mailBreaks = false;
+  for (const t of ["audit_log", "members", "outbox", "app_state"]) await env.DB.prepare(`DELETE FROM ${t}`).run();
+  sent = []; posts = []; order = []; refuse = {}; mailBreaks = false; mailBusy = 0; lose = {};
   ways = { id: ITEM, personId: PERSON, firstName: "Dana", phone: "(555) 010-0100", email: "dana@example.org", stop: null, emailStop: null, doNotCall: false, sensitive: true, notes: "LEAK" };
   started = { message: MESSAGE, state: "Sending", fresh: true, email: "dana@example.org", firstName: "Dana" };
   salesforce();
@@ -135,9 +138,43 @@ describe("an email from a follow-up", () => {
   it("never goes out twice for one press", async () => {
     started = { ...started, fresh: false, state: "Sent" };
     expect((await send(live, { way: "email", text: WORDS, key: PRESS })).body).toMatchObject({ state: "sent", logged: true });
-    started = { ...started, fresh: false, state: "Sending" };
-    expect(await send(live, { way: "email", text: WORDS, key: PRESS })).toEqual({ status: 409, body: { error: "unsure" } });
     expect(sent).toEqual([]);
+    started = { ...started, fresh: true, state: "Sending" };
+    expect((await send(live, { way: "email", text: WORDS, key: PRESS })).body).toMatchObject({ state: "sent" });
+    started = { ...started, fresh: false };   // Salesforce never heard how it ended: the press again only tells it
+    expect((await send(live, { way: "email", text: WORDS, key: PRESS })).body).toMatchObject({ state: "sent", logged: true });
+    expect(sent).toHaveLength(1);
+    await env.DB.prepare("UPDATE app_state SET value = 'sending'").run();   // cut off while it was going out
+    expect(await send(live, { way: "email", text: WORDS, key: PRESS })).toEqual({ status: 409, body: { error: "unsure" } });
+    expect(sent).toHaveLength(1);
+  });
+  it("goes out, once, when Salesforce kept it but its answer was lost", async () => {
+    lose.start = 1;
+    expect((await send(live, { way: "email", text: WORDS, key: PRESS })).body).toMatchObject({ state: "sent", logged: true });
+    lose.start = 2;
+    started = { ...started, message: "a7AWK000002REACHAA" };
+    expect((await send(live, { way: "email", text: WORDS, key: PRESS })).status).toBe(502);
+    expect(sent).toHaveLength(1);
+    expect((await send(live, { way: "email", text: WORDS, key: PRESS })).body).toMatchObject({ state: "sent", logged: true });
+    expect(sent).toHaveLength(2);
+  });
+  it("one of several presses at the same moment sends it", async () => {
+    started = { ...started, fresh: false };
+    const cookie = await signIn(live);
+    const rs = await Promise.all([1, 2, 3, 4].map(() => call(live, `${BASE}/api/outreach/${ITEM}/message`, { method: "POST", cookie, write: true, body: JSON.stringify({ way: "email", text: WORDS, key: PRESS }) })));
+    expect(rs.filter((r) => r.status === 200).length).toBeGreaterThan(0);
+    expect(sent).toHaveLength(1);
+  });
+  it("waits its turn when the mail service says too many are going out, and can be sent again after it failed", async () => {
+    mailBusy = 2;
+    expect((await send(live, { way: "email", text: WORDS, key: PRESS })).body).toMatchObject({ state: "sent" });
+    expect(sent).toHaveLength(1);
+    started = { ...started, message: "a7AWK000003REACHAA" };
+    mailBreaks = true;
+    expect((await send(live, { way: "email", text: WORDS, key: PRESS })).status).toBe(502);
+    mailBreaks = false;
+    expect((await send(live, { way: "email", text: WORDS, key: PRESS })).body).toMatchObject({ state: "sent" });
+    expect(sent).toHaveLength(2);
   });
   it("is refused while it names something private, except on a public inquiry", async () => {
     const text = "Your assessment score needs a talk about the Resiliency class.";
@@ -179,8 +216,14 @@ describe("a message in the app", () => {
     expect((await send(live, { way: "app", text: WORDS, key: PRESS })).body).toMatchObject({ state: "sent", notice: "none" });
     started.email = "dana@example.org";
     refuse.done = [500, "server_error"];
-    expect((await send(live, { way: "app", text: WORDS, key: PRESS })).body).toEqual({ error: "unsure" });
+    started.message = "a7AWK000004REACHAA";
+    expect((await send(live, { way: "app", text: WORDS, key: PRESS })).body).toEqual({ error: "not_finished" });
     expect(sent).toEqual([]);
+    refuse = {};
+    started.fresh = false;   // the same press again finishes it
+    started.state = "Sent";
+    for (let i = 0; i < 2; i++) expect((await send(live, { way: "app", text: WORDS, key: PRESS })).body).toMatchObject({ state: "sent", notice: "sent" });
+    expect(sent).toHaveLength(1);
   });
 });
 
@@ -240,5 +283,47 @@ describe("sample data", () => {
     expect(i.phone).toBeTruthy();
     const r = await call(e, `${at}/api/outreach/${i.id}/message`, { method: "POST", cookie, write: true, body: JSON.stringify({ way: "app", text: "Is Tuesday good?", key: PRESS }) });
     expect(await r.json()).toMatchObject({ state: "sent", logged: true, item: { status: i.status } });
+  });
+});
+
+describe("whose address it goes out from (Seth, Dec 24 2026)", () => {
+  const google = makeEnv({
+    DEV_MOCK: "0", SF_ORG_ID: ORG, MAIL_MODE: "send", MAIL_ALLOW: "*", GOOGLE_MAIL_CLIENT_ID: "client", GOOGLE_MAIL_CLIENT_SECRET: "secret",
+    MAIL_SENDERS: JSON.stringify({ resiliency: "class-test@warriorschoice.org", k9: "dogs-test@warriorschoice.org", community: "events-test@warriorschoice.org" }),
+  });
+  let raw: string[], silent: boolean;
+  beforeEach(async () => {
+    raw = []; silent = false;
+    forgetMailKey();
+    await env.DB.prepare("INSERT INTO app_state (key, value, updated_at) VALUES ('google-mail', ?, 1)").bind(JSON.stringify({ refresh: await seal(google.TOKEN_ENC_KEY, "lasting"), lapsed: 0 })).run();
+    const before = vi.mocked(globalThis.fetch).getMockImplementation()!;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url === "https://oauth2.googleapis.com/token") return json({ access_token: "key", expires_in: 3600 });
+      if (!url.startsWith("https://gmail.googleapis.com/")) return before(input, init);
+      raw.push(atob((JSON.parse(String(init?.body)) as { raw: string }).raw.replace(/-/g, "+").replace(/_/g, "/")));
+      if (silent) throw new Error("cut off");
+      return json({ id: "m" });
+    });
+  });
+  const from = () => /From: Warriors Choice Foundation <(.*?)>/.exec(raw.at(-1)!)![1];
+
+  it("follows the follow-up's track, and a flagged or unsorted one uses the info address", async () => {
+    let n = 0;
+    for (const [track, address] of [["resiliency", "class-test"], ["k9", "dogs-test"], ["community", "events-test"], ["safety", "info"], ["other", "info"], [undefined, "info"]]) {
+      ways = { ...ways, track };
+      started = { ...started, message: `a7AWK00000${n}REACHAA` };
+      expect((await send(google, { way: "email", text: WORDS, key: `press-000000000000001${n++}` })).status).toBe(200);
+      expect(from()).toBe(`${address}@warriorschoice.org`);
+    }
+  });
+  it("is never sent twice when Google doesn't say whether it took it", async () => {
+    silent = true;
+    expect(await send(google, { way: "email", text: WORDS, key: PRESS })).toMatchObject({ status: 409, body: { error: "unsure" } });
+    silent = false;
+    started = { ...started, fresh: false };
+    expect(await send(google, { way: "email", text: WORDS, key: PRESS })).toMatchObject({ status: 409, body: { error: "unsure" } });
+    expect(raw).toHaveLength(1);
+    expect(posts.some((p) => p.path === "done")).toBe(false);
   });
 });

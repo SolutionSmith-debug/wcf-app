@@ -10,8 +10,10 @@ import {
   LIFT_MAX, exerciseHref, findExercise, liftAt, liftsOf, nextDay, programHref, readPlan, sameName, setsOk, setsText, slugOf, timed,
   type ExercisePage, type Lift, type LiftPlace, type LiftSet, type MemberLifting, type PlanRow, type PlanWeek, type ProgramText,
 } from "../lib/lifting";
+import { daysText } from "../lib/my-plans";
 import { onLink, onLinkUp } from "../lib/router";
 import { memberApi, memberError } from "./api";
+import { AddPlan, type Added } from "./MyPlans";
 import { Message, longDay, useAction, useMemberRead } from "./parts";
 
 type Program = ProgramText & { weeks: PlanWeek[] };
@@ -36,7 +38,7 @@ function liftError(e: unknown): string {
  * all programs, one program, one day, and one exercise of that day. Reps and weight are the member's own: staff never
  * see them, even when a member shares their log. stretch: the Stretch and bands tab, which lists the same exercises by area.
  */
-export function LiftingPage({ place, stretch, tabs, onDid, onEnd }: { place: LiftPlace | undefined; stretch?: boolean; tabs: ReactNode; onDid: (p: LiftDone) => void; onEnd: (why: string) => void }) {
+export function LiftingPage({ place, stretch, tabs, onDid, onAdded, onEnd }: { place: LiftPlace | undefined; stretch?: boolean; tabs: ReactNode; onDid: (p: LiftDone) => void; onAdded: (a: Added) => void; onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.lifting, onEnd);
   const [data, setData] = useState<MemberLifting | null>(null);
   useEffect(() => { if (r.data) setData(r.data); }, [r.data]);
@@ -58,10 +60,10 @@ export function LiftingPage({ place, stretch, tabs, onDid, onEnd }: { place: Lif
     return x ? <OneExercise x={x} w={w} /> : place.exercise ? <Gone what="exercise" /> : <AllExercises w={w} />;
   }
   const at = place?.at;
-  if (!at) return <>{tabs}<Programs w={w} /></>;
+  if (!at) return <>{tabs}<Programs w={w} onAdded={onAdded} /></>;
   const p = programs.find((x) => slugOf(x.title) === at.program);
   if (!p) return <Gone what="program" />;
-  if (!at.week || !at.day) return <OneProgram p={p} w={w} setLifts={setLifts} />;
+  if (!at.week || !at.day) return <OneProgram p={p} w={w} setLifts={setLifts} onAdded={onAdded} />;
   const day = p.weeks[at.week - 1]?.days[at.day - 1], row = at.slot ? day?.rows[at.slot - 1] : undefined;
   if (!day || (at.slot && !row)) return <Gone what={at.slot ? "exercise" : "day"} />;
   const here = { p, w, week: at.week, day: at.day };
@@ -77,21 +79,22 @@ const Gone = ({ what }: { what: string }) => (
 
 // ── all programs ─────────────────────────────────────────────────────────────
 
-function Programs({ w }: { w: World }) {
+function Programs({ w, onAdded }: { w: World; onAdded: (a: Added) => void }) {
   const { shown, more } = useFirst(w.programs, "programs"), id = useId();
   return (
     <>
-      <p className="lede-sub">Lifting programs from WCF, day by day. Open an exercise to see how it&rsquo;s done and write down your reps and weight.</p>
+      <p className="lede-sub">Lifting programs from WCF, day by day. Add one to your workouts to get it on your days of the week, and open an exercise to see how it&rsquo;s done and write down your reps and weight.</p>
       {w.programs.length === 0 && <p className="notice-plain">No programs yet. New ones show here.</p>}
       <ul className="fit-list">
         {shown.map((p) => {
           const next = nextDay(p, w.lifts), started = w.lifts.some((l) => l.now && l.program === p.ref);
           return (
             <li key={p.ref}>
-              <FitnessCard item={{ ...NO_WORDS, kind: "Program", title: p.title, about: p.about, minutes: p.minutes, level: p.level as Effort | null, needs: p.needs, steps: p.steps, plan: p.plan }} tag={started ? "You started this" : undefined}>
+              <FitnessCard item={{ ...NO_WORDS, kind: "Program", title: p.title, about: p.about, minutes: p.minutes, level: p.level as Effort | null, needs: p.needs, steps: p.steps, plan: p.plan }} tag={p.days ? "In your workouts" : started ? "You started this" : undefined}>
                 <div className="row-actions">
                   {started && next && <a className="btn-red" href={programHref(p.title, next.week, next.day)} onClick={onLink}>Go to week {next.week}, day {next.day}</a>}
                   <a className="btn-line" href={programHref(p.title)} onClick={onLink}>See the program<span className="sr-only">: {p.title}</span></a>
+                  <AddPlan item={p} weeks={p.weeks} onAdded={onAdded} />
                 </div>
               </FitnessCard>
             </li>
@@ -117,7 +120,7 @@ export const Private = () => <p className="hint">Your reps and weight are only f
 const doneIn = (p: Program, lifts: Lift[], week: number, day: number): number =>
   p.weeks[week - 1]!.days[day - 1]!.rows.filter((r, k) => liftAt(lifts, p.ref, week, day, k + 1, r.exercise)).length;
 
-function OneProgram({ p, w, setLifts }: { p: Program; w: World; setLifts: SetLifts }) {
+function OneProgram({ p, w, setLifts, onAdded }: { p: Program; w: World; setLifts: SetLifts; onAdded: (a: Added) => void }) {
   const next = nextDay(p, w.lifts), started = w.lifts.some((l) => l.now && l.program === p.ref);
   const [week, setWeek] = useState(next?.week ?? 1);
   const days = (p.weeks[week - 1] ?? p.weeks[0]!).days;
@@ -134,6 +137,11 @@ function OneProgram({ p, w, setLifts }: { p: Program; w: World; setLifts: SetLif
             <a className="btn-red" href={programHref(p.title, next.week, next.day)} onClick={onLink}><Icon name="dumbbell" />Open this day</a>
           </>
         ) : <p>That&rsquo;s the whole program. Good work. You can start it over below, with what you lifted this time to go by.</p>}
+      </section>
+      <section className="panel" aria-labelledby={`${id}-mine`}>
+        <div className="panel-head"><h2 id={`${id}-mine`}>{p.days ? "In your workouts" : "Make it yours"}</h2></div>
+        <p>{p.days ? <>You do this on <strong>{daysText(p.days)}</strong>.</> : "Add it to My workouts to see which days to go, what you’re doing each day, and how far along you are."}</p>
+        <AddPlan item={p} weeks={p.weeks} onAdded={onAdded} />
       </section>
       <section className="panel" aria-labelledby={`${id}-how`}>
         <div className="panel-head"><h2 id={`${id}-how`}>How it works</h2></div>
@@ -371,7 +379,7 @@ function Stretch({ w, onDid }: { w: World; onDid: (p: LiftDone) => void }) {
       </section>
       <section className="panel" aria-labelledby={`${id}-done`}>
         <div className="panel-head"><h2 id={`${id}-done`}>When you&rsquo;re done</h2></div>
-        <p>Add it to your log, so it counts in your weeks. You can also <a href="/member/fitness/build" onClick={onLink}>build a workout</a> with the ones you use most.</p>
+        <p>Add it to your log, so it counts in your weeks. You can also build a workout with the ones you use most. <a className="go" href="/member/fitness/build" onClick={onLink}>Build a workout</a></p>
         <button type="button" className="btn-red" onClick={() => onDid({ ref: "", title: area === "Bands" ? "Band work" : area, activity: area === "Bands" ? "Strength" : "Stretching or yoga", minutes: 15 })}><Icon name="dumbbell" />Add it to my log</button>
       </section>
       <p className="hint">This is general exercise, not physical therapy or medical advice. If a doctor or therapist gave you exercises, do theirs. Stop for sharp pain, numbness or new weakness, and ask them about it.</p>

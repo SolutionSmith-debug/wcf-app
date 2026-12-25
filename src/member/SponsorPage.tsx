@@ -32,7 +32,7 @@ export function SponsorPage({ onEnd }: { onEnd: (why: string) => void }) {
         <p className="error" role="alert">We can&rsquo;t show this right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>
       )}
       {(r.problem === "off" || (r.data && all.length === 0)) && (
-        <p className="notice-plain">Nothing is open to sponsor right now. New dogs, programs, events and needs will show here. You can still give from <a href="/member" onClick={onLink}>Home</a>.</p>
+        <p className="notice-plain">Nothing is open to sponsor right now. New dogs, programs, events and needs will show here. You can still give from Home. <a className="go" href="/member" onClick={onLink}>Open Home</a></p>
       )}
       {r.data && <MonthlyGifts d={r.data} />}
       {open.length > 1 && (
@@ -54,7 +54,7 @@ export function SponsorPage({ onEnd }: { onEnd: (why: string) => void }) {
           <li>Sponsoring a dog helps pay for its care and training. It doesn&rsquo;t make the dog yours, and it has no part in who the dog goes to. To protect people&rsquo;s privacy, we don&rsquo;t share who that is.</li>
           <li>WCF doesn&rsquo;t give goods or services in return for a sponsorship.</li>
           <li>You pay on WCF&rsquo;s donation form, not in this app. A new gift can take a day to show here.</li>
-          <li><a href="/member/impact" onClick={onLink}>See where the money goes</a> across all of WCF.</li>
+          <li><a className="go" href="/member/impact" onClick={onLink}>See where the money goes across all of WCF</a></li>
         </ul>
         <p className="hint">Questions? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
         <p className="fine">

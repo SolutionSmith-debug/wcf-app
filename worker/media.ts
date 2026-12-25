@@ -29,6 +29,16 @@ const EXT: Record<string, string> = {
   "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/heic": "heic", "video/mp4": "mp4", "video/quicktime": "mov",
 };
 
+/**
+ * One piece of a video, passed to storage as it arrives. A copy of this Worker has 128 MB for everyone it is serving, so holding whole
+ * 8 MB pieces would run out with about a dozen people sending at once. More or fewer bytes than were announced is an error.
+ */
+export function asItComes(body: ReadableStream<Uint8Array>, bytes: number): ReadableStream<Uint8Array> {
+  const { readable, writable } = new FixedLengthStream(bytes);
+  body.pipeTo(writable).catch(() => undefined);   // the reading side fails too, and that is the one that is waited for
+  return readable;
+}
+
 /** Headers for sending a file. Pictures and videos show in the page; anything else downloads. Because of Content-Disposition, the Worker gives it a locked-down policy. */
 export function fileHeaders(type: string, name: string): Headers {
   const h = new Headers();

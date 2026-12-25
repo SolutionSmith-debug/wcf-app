@@ -902,6 +902,7 @@ public without sharing class WCF_PersonMerge {
         List<String> full = new List<String>();
         Map<String, Object> ch = changes(keep, gone, picks, full);
         Map<String, List<String>> an = anchors(keep, gone);
+        String no = refusal(keep, gone, except, an);
         List<String> carries = new List<String>();
         Set<String> chosen = new Set<String>();
         for (String k : CHOICES) chosen.addAll(GROUPS.get(k));
@@ -909,7 +910,7 @@ public without sharing class WCF_PersonMerge {
         if (has(STUDY) && blank(val(keep, STUDY)) && !blank(val(gone, STUDY))) carries.add(label(STUDY));
         return new Map<String, Object>{
             'keep' => side(keep, attached(keepId, KINDS.keySet())), 'gone' => side(gone, attached(goneId, KINDS.keySet())), 'rows' => compared(keep, gone, picks), 'why' => why(keep, gone),
-            'refusal' => refusal(keep, gone, except, an), 'keepReasons' => an.get('keep'), 'goneReasons' => an.get('gone'),
+            'refusal' => no, 'openId' => no == 'already_asked' ? openMerge(new Set<Id>{ keepId, goneId }, except) : null, 'keepReasons' => an.get('keep'), 'goneReasons' => an.get('gone'),
             'warnings' => warnings(keep, gone, ch, full), 'carries' => carries, 'seen' => fingerprint(keep, gone)
         };
     }

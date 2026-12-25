@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv, pdfWords } from "./helpers";
 import { APP, Browser, CONTACT_A, CONTACT_B, GOOD_PHOTO, GOOD_PW, json, outside } from "./member-helpers";
 import { FakeSalesforce, FakeStripe, GOOD, PDF as APP_PDF } from "./application-helpers";
+import { forgetHeldToken } from "../worker/member-data";
 import { forgetForm } from "../worker/application-data";
 import { createInvite } from "../worker/member-store";
 import { SoftPasskey } from "./passkey-fake";
@@ -382,6 +383,10 @@ function salesforce() {
     if (u.pathname.endsWith("/wcfapphandler/v1/media")) {
       const x = fake.uploads.find((f) => f.id === u.searchParams.get("id") && f.storageKey);
       return x ? json({ id: x.id, storageKey: x.storageKey, fileType: x.fileType }) : json({ error: "not_found" }, 404);
+    }
+    if (u.pathname.endsWith("/wcfapphandler/v1/remove")) {
+      const at = fake.uploads.findIndex((f) => f.id === (JSON.parse(String(init?.body)) as { id: string }).id && f.storageKey);
+      return at < 0 ? json({ error: "not_found" }, 404) : json({ id: fake.uploads[at].id, storageKey: fake.uploads.splice(at, 1)[0].storageKey });
     }
     // A profile photo (WCF_MemberPhoto).
     if (u.pathname.startsWith(PHOTO_PATH)) return photoFake(u, init);
@@ -862,6 +867,7 @@ describe("a member sees their own record and nothing else", () => {
   });
 
   it("signs the service user in once, keeps its token sealed, and signs in again when it ends", async () => {
+    forgetHeldToken();
     const seen = salesforce();
     const a = await join(CONTACT_A, "ann@example.org");
     await a.go("/api/member/home");
@@ -1553,6 +1559,24 @@ describe("a new interest form", () => {
     expect((await (await call(e, `${APP}/api/accounts/review`, { cookie })).json<{ count: number }>()).count).toBe(3);
   });
 
+  it("puts someone on the staff list when their invitation email didn't go out, and an approval sends a new one", async () => {
+    salesforce();
+    let down = true;
+    const out: string[] = [];
+    const real = { ...e, MAIL_MODE: "send", MAIL_ALLOW: "*", MAIL_FROM: "app@example.org",
+      EMAIL: { send: async (m: { to: string }) => { if (down) throw new Error("down"); out.push(m.to); } } as unknown as Env["EMAIL"] };
+    await poll(real);
+    interest = [row(1)];
+    await poll(real);
+    await poll(real);
+    expect(await invites()).toEqual([{ contact_id: CONTACT_A, status: "review", reason: "email_failed" }]);
+    down = false;
+    people = { [CONTACT_A]: { name: "Ann Example", email: "ann@example.org" } };
+    expect((await call(real, `${APP}/api/accounts/invite/${CONTACT_A}`, { method: "POST", write: true, cookie: await staff(), body: "{}" })).status).toBe(200);
+    expect(out).toEqual(["ann@example.org"]);
+    expect((await invites()).map((i) => i.status).sort()).toEqual(["closed", "sent"]);
+  });
+
   it("reminds someone who already has an account, and never re-points it", async () => {
     salesforce();
     await join(CONTACT_A, "ann@example.org");
@@ -2074,7 +2098,7 @@ describe("the 3D dog lessons are for handlers, decided by the session's own Cont
 
 describe("a dog's emergency page, insurance and training record belong to its handler", () => {
   const P = "/api/member/dog-emergency", on = { ...e, DOG_EMERGENCY: "1" } as Env;
-  const text = { care: "Keep the leash on.", health: null, kinName: null, kinRelation: null, kinPhone: null, vetName: null, vetPhone: null };
+  const text = { care: "Keep the leash on.", health: null, kinName: null, kinRelation: null, kinPhone: null, vetName: null, vetPhone: null, own: {} };
   const mine = async (b: Browser) => (await b.go(P)).json<MemberTags>();
 
   it("someone else's dog can't be read, changed, put up or taken down", async () => {
@@ -2423,6 +2447,21 @@ describe("a dog handler's uploads are theirs alone", () => {
     expect((await call(e, `${APP}${play.url}x`, { cookie })).status).toBe(404);
     // A member's upload ref is not a staff ticket.
     expect((await call(e, `${APP}/api/handler-uploads/media/${ref}`, { cookie })).status).toBe(404);
+
+    // Deleting one: staff only, from the app only, the record and the file both, and the log says which and nothing about it.
+    const key = fake.uploads[0].storageKey!, del = `/api/handler-uploads/${id}/remove`;
+    expect((await a.post(del, {})).status).toBe(401);
+    expect((await call(e, `${APP}${del}`, { cookie, method: "POST" })).status).toBe(403);
+    expect((await call(e, `${APP}/api/handler-uploads/nope/remove`, { cookie, method: "POST", write: true })).status).toBe(400);
+    expect(await e.MEDIA!.head(key)).not.toBeNull();
+    expect((await call(e, `${APP}${del}`, { cookie, method: "POST", write: true })).status).toBe(200);
+    expect(await e.MEDIA!.head(key)).toBeNull();
+    expect((await (await call(e, `${APP}/api/handler-uploads?show=media`, { cookie })).json<{ storage: Record<string, unknown> }>()).storage).toMatchObject({ files: 0, storedBytes: 0 });
+    expect((await call(e, `${APP}${play.url}`, { cookie })).status).toBe(404);
+    expect((await call(e, `${APP}${del}`, { cookie, method: "POST", write: true })).status).toBe(404);
+    const log = (await env.DB.prepare("SELECT * FROM audit_log WHERE action = 'handler_upload.remove' AND outcome = 'ok'").all()).results;
+    expect(log).toHaveLength(1);
+    expect(JSON.stringify(log)).not.toMatch(/Ann|Settle|v\.mp4|handler\//);
   });
 });
 
@@ -4120,6 +4159,7 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
     if (route === "log") return json({ contactId, entry: { ...row(own, String(b.note)), minutes: b.minutes } });
     if (route === "log/remove") return b.entry === own ? json({ contactId, removed: true }) : json({ error: "not_found" }, 404);
     if (route === "challenge") return json({ contactId, joined: b.join });
+    if (route === "plan") return json({ contactId, days: b.days, item: b.item });
     shares[contact] = b.on ? { shares: true, since: today, version: String(b.version) } : { shares: false, since: null, version: null };
     return json({ contactId, ...shares[contact] });
   };
@@ -4135,7 +4175,7 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
     expect((await (await a.go("/api/member/session")).json<{ fitnessOpen: boolean }>()).fitnessOpen).toBe(false);
     expect((await a.go(F)).status).toBe(503);
     expect((await a.go(`${F}/programs`)).status).toBe(503);
-    for (const p of ["log", "log/remove", "challenge", "share", "lift", "lift/restart"]) expect((await a.post(`${F}/${p}`, good)).status, p).toBe(503);
+    for (const p of ["log", "log/remove", "challenge", "share", "lift", "lift/restart", "plan"]) expect((await a.post(`${F}/${p}`, good)).status, p).toBe(503);
     expect((await new Browser(ef).go(F)).status).toBe(401);
     part[CONTACT_B] = { ...part[CONTACT_B], program: false };
     const b = await join(CONTACT_B, "bo@example.org", ef);
@@ -4174,6 +4214,26 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
     expect(calls).toEqual([]);
     expect((await a.post(`${F}/log/remove`, { entry: pa.log[0].ref })).status).toBe(200);
     expect(calls).toEqual([{ route: "log/remove", contact: CONTACT_A, body: { contact: CONTACT_A, entry: LOG_A } }]);
+  });
+
+  it("puts a WCF workout or program among their own only, on weekdays that make sense", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
+    type Lifts = { programs: { ref: string; days: number[] | null }[] };
+    const pa = await (await a.go(`${F}/programs`)).json<Lifts>(), pb = await (await b.go(`${F}/programs`)).json<Lifts>(), item = pa.programs[0].ref;
+    expect(pa.programs[0].days).toBeNull();
+    calls = [];
+    for (const no of [pb.programs[0].ref, PROGRAM, null, 7]) expect((await a.post(`${F}/plan`, { item: no, days: [1] })).status).toBe(404);
+    for (const extra of [{ contact: CONTACT_B }, { member: CONTACT_B }, { id: PROGRAM }]) expect((await a.post(`${F}/plan`, { item, days: [1], ...extra })).status).toBe(400);
+    for (const days of [null, "135", [0], [8], [1, 1], [1.5], ["1"]]) expect((await a.post(`${F}/plan`, { item, days })).status, JSON.stringify(days)).toBe(400);
+    expect(calls).toEqual([]);
+    expect(await a.post(`${F}/plan`, { item, days: [5, 1, 3] })).toEqual({ status: 200, body: { days: [1, 3, 5] } });
+    expect(await a.post(`${F}/plan`, { item, days: [] })).toEqual({ status: 200, body: { days: null } });
+    expect(calls.map((x) => x.body)).toEqual([{ contact: CONTACT_A, item: PROGRAM, days: "135" }, { contact: CONTACT_A, item: PROGRAM, days: null }]);
+    const rows = (await env.DB.prepare("SELECT detail FROM audit_log WHERE action = 'member.fitness'").all<{ detail: string }>()).results;
+    expect(rows.map((x) => x.detail)).toEqual(["WCF workout added or its days changed", "WCF workout taken off their own"]);
+    answerFor = CONTACT_B;
+    expect((await a.post(`${F}/plan`, { item, days: [1] })).status).toBe(502);
   });
 
   it("refuses an answer that is about someone else", async () => {
@@ -4575,7 +4635,8 @@ describe("battle buddies: a member sees only their own buddy, and what that pers
     ]);
     const rows = (await env.DB.prepare("SELECT * FROM audit_log WHERE action = 'member.buddy' ORDER BY id").all<{ detail: string }>()).results;
     expect(rows.map((x) => x.detail)).toEqual(["talked this week", "talked taken back", "number shown", "number hidden"]);
-    expect(JSON.stringify(rows)).not.toMatch(/555|Cal|SECRET/);
+    // Without the time: now and then its digits hold a 555.
+    expect(JSON.stringify(rows.map((x) => ({ ...x, at: 0 })))).not.toMatch(/555|Cal|SECRET/);
   });
 
   it("refuses an answer that is about someone else, and says when the buddy changed first", async () => {
