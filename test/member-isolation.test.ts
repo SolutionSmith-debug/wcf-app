@@ -3926,7 +3926,10 @@ describe("Their table at an event: their own seat and card, and only the people 
 
 describe("workouts members build: their own only, until they share one", () => {
   const ew: Env = { ...e, MEMBER_FITNESS: "1", MEMBER_COMMUNITY: "1" };
-  const W = "/api/member/workouts", F = "/api/member/forum", M = "/api/member/messages", today = todayEt();
+  const W = "/api/member/workouts", F = "/api/member/forum", M = "/api/member/messages";
+  // Worked out again for each test: this file can start before midnight Eastern and finish after it.
+  let today = "";
+  beforeEach(() => { today = todayEt(); });
   const PLAN = "Goblet squat | 3 | 10 | 1 min | Slow\nPlank | 3 | 30 sec |  | ", ROWS = [{ exercise: "Goblet squat", sets: 3, reps: "10", rest: "1 min", note: "Slow" }, { exercise: "Plank", sets: 3, reps: "30 sec", rest: null, note: null }];
   type Page = { workouts: { ref: string; title: string; rows: unknown[] }[]; lifts: Record<string, unknown>[] };
   const page = async (b: Browser) => (await b.go(W)).json<Page>();
@@ -4140,7 +4143,10 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
   const ef: Env = { ...e, MEMBER_FITNESS: "1" };
   const F = "/api/member/fitness", LOG_A = "a5LWK0000000L1AAAA", LOG_B = "a5LWK0000000L2AAAA", WORKOUT = "a5IWK0000000W1AAAA", CHALLENGE = "a5IWK0000000C1AAAA", PROGRAM = "a5IWK0000000P1AAAA";
   type Page = { activities: string[]; log: (Record<string, unknown> & { ref: string })[]; items: (Record<string, unknown> & { ref: string; kind: string })[]; share: { on: boolean; since: string | null } };
-  const today = todayEt(), daysBack = (n: number) => new Date(Date.parse(`${today}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+  // Worked out again for each test: this file can start before midnight Eastern and finish after it.
+  let today = "";
+  beforeEach(() => { today = todayEt(); });
+  const daysBack = (n: number) => new Date(Date.parse(`${today}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
   let calls: { route: string; contact: string; body: Record<string, unknown> }[] = [];
   let shares: Record<string, { shares: boolean; since: string | null; version: string | null }> = {};
   let answerFor: string | null = null;
@@ -4166,7 +4172,7 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
   };
   const world = () => { fitnessFake = fake; salesforce(); };
   const page = async (b: Browser) => (await b.go(F)).json<Page>();
-  const good = { date: today, activity: "Walking", minutes: 30, effort: null, note: null, workout: null };
+  const good = { get date() { return today; }, activity: "Walking", minutes: 30, effort: null, note: null, workout: null };
 
   beforeEach(() => { calls = []; shares = {}; answerFor = null; part[CONTACT_A] = { ...part[CONTACT_A], program: true }; part[CONTACT_B] = { ...part[CONTACT_B], program: true }; });
 
@@ -4362,8 +4368,11 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
 });
 
 describe("the leaderboard: every member sees the same one, each changes only their own, and nothing shows before WCF approves it", () => {
-  const ef: Env = { ...e, MEMBER_FITNESS: "1" }, L = "/api/member/leaderboard", today = todayEt();
-  const good = { event: "run1", list: "Women", mark: 431, date: today, show: false, version: LEADER_TERMS.version }, jpeg = btoa(String.fromCharCode(...testJpeg(640, 480, { exif: "GPS leak" })));
+  const ef: Env = { ...e, MEMBER_FITNESS: "1" }, L = "/api/member/leaderboard";
+  // Worked out again for each test: this file can start before midnight Eastern and finish after it.
+  let today = "";
+  beforeEach(() => { today = todayEt(); });
+  const good = { event: "run1", list: "Women", mark: 431, get date() { return today; }, show: false, version: LEADER_TERMS.version }, jpeg = btoa(String.fromCharCode(...testJpeg(640, 480, { exif: "GPS leak" })));
   const back = (days: number) => new Date(Date.parse(`${today}T12:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
   const row = (member: string, event: string, mark: number, state = "Posted", more: Record<string, unknown> = {}) => ({ id: leaderId(), member, event, list: "Women", mark, date: today, state, reason: null, key: null, ...more });
   const board = async (b: Browser) => (await b.go(L)).json<MemberLeaders>();

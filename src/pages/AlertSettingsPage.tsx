@@ -120,8 +120,8 @@ function AlertRow({ row, staff, onSave }: { row: AlertSettingRow; staff: AlertSe
               {active && (
                 <fieldset className="set-people">
                   <legend>Who gets it</legend>
-                  <label className="check"><input type="radio" name={`${id}-aud`} checked={audience === "everyone"} onChange={() => setAudience("everyone")} /> Everyone with access</label>
-                  <label className="check"><input type="radio" name={`${id}-aud`} checked={audience === "chosen"} onChange={() => setAudience("chosen")} /> Only the people I choose</label>
+                  <label className="answer"><input type="radio" name={`${id}-aud`} checked={audience === "everyone"} onChange={() => setAudience("everyone")} /> Everyone with access</label>
+                  <label className="answer"><input type="radio" name={`${id}-aud`} checked={audience === "chosen"} onChange={() => setAudience("chosen")} /> Only the people I choose</label>
                   {audience === "chosen" && (
                     <fieldset className="set-people">
                       <legend>Choose people</legend>

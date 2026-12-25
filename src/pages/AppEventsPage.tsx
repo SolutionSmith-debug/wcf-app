@@ -270,7 +270,7 @@ function EventForm({ e, today, pictures, onCancel, onSaved }: { e: AppEvent | nu
       <fieldset>
         <legend>In the app</legend>
         {([["Show", "Show it"], ["Featured", "Feature it: first, and larger"], ["Hidden", "Not yet"]] as const).map(([k, label]) => (
-          <label key={k} className="check"><input type="radio" name={f("listing")} checked={v.listing === k} onChange={() => set("listing", k)} /> {label}</label>
+          <label key={k} className="answer"><input type="radio" name={f("listing")} checked={v.listing === k} onChange={() => set("listing", k)} /> {label}</label>
         ))}
       </fieldset>
 

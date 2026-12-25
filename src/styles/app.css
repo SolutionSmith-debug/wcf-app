@@ -282,8 +282,10 @@ section.notice-plain > p { margin: 0 0 12px; }
 .chip:disabled { --frame: var(--line); }
 .answer, .radios label { --cut: 8px; --w: 1.5px; --face: var(--paper); --frame: var(--edge); display: flex; gap: 10px; align-items: flex-start; min-height: 44px; padding: 10px 12px; cursor: pointer; }
 .answer:hover, .radios label:hover { --face: var(--chip); }
-.answer.on, .radios label.on { --face: var(--ink); --frame: var(--ink); color: var(--paper); }
+.answer.on, .radios label.on, :is(.answer, .radios label):has(input:checked) { --face: var(--ink); --frame: var(--ink); color: var(--paper); }
 :is(.answer, .radios label):has(input:focus-visible) { outline: 3px solid var(--red); outline-offset: 2px; }
+.answer.on :is(.muted, small), :is(.answer, .radios label):has(input:checked) :is(.muted, small) { color: inherit; }
+.set-people > .answer + .answer { margin-top: 8px; }
 .radios label { align-items: center; padding: 8px 12px; }
 .answer input { width: 22px; height: 22px; margin: 1px 0 0; flex: none; }
 :is(.answer, .radios label) input:focus-visible { outline: none; }
@@ -538,8 +540,6 @@ mark.hit { background: color-mix(in srgb, currentColor 16%, transparent); color:
 .reading-help .ts { margin-left: 4px; }
 .reading-help .ts-1 { margin-left: 0; }
 .reading-help .ts[aria-pressed="true"] { --face: var(--ink); --frame: var(--ink); color: var(--paper); font-weight: 700; }
-.reading-help .rh-hide { --face: transparent; --frame: transparent; color: var(--soft); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; padding: 4px 8px; }
-.reading-help .rh-hide:hover { --face: transparent; color: var(--ink); text-decoration-thickness: 2px; text-decoration-color: var(--red); }
 .member[data-text="2"] > :is(.crisis, .reading-help, .member-nav, .sample, .member-main, .legal-foot) { zoom: 1.25; }
 .member[data-text="3"] > :is(.crisis, .reading-help, .member-nav, .sample, .member-main, .legal-foot) { zoom: 1.5; }
 .legal[data-text="2"] > :is(.crisis, .reading-help, .legal-main, .legal-foot) { zoom: 1.25; }
@@ -949,7 +949,9 @@ table.scores .muted.small { display: block; font-weight: 400; }
 .sa-role.changed { box-shadow: inset 0 0 0 1px var(--ink); font-weight: 700; }
 .sa-role input { width: 22px; height: 22px; margin: 0; flex: none; }
 .sa-role > span { min-width: 0; overflow-wrap: anywhere; }
-.sa-role small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+.answer.locked { color: var(--muted); cursor: default; }
+.answer.changed { font-weight: 700; }
+.sa-roles small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
 .sa-fold { border-top: 1px solid var(--line); }
 .sa-roles + .sa-fold { margin-top: 8px; }
 .sa-fold > summary { font-size: 15px; min-height: 44px; }
