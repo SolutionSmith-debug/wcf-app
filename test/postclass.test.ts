@@ -5,7 +5,7 @@ import { call, cookieFrom, makeEnv } from "./helpers";
 import { json, outside } from "./member-helpers";
 import { certificatePdf, jpegSize, longDate, pdfText, textWidth } from "../worker/certificate-pdf";
 import { LOCKUP_JPEG, WATERMARK_JPEG } from "../worker/certificate-images";
-import { cleanAddress, cleanAfterCourse, cleanBinders, shapeProgress } from "../worker/postclass";
+import { cleanAddress, cleanAfterCourse, cleanBinders, shapeCertificate, shapeProgress } from "../worker/postclass";
 
 const APP = "https://app.warriorschoice.org";
 const LOCAL = "http://localhost:5173";
@@ -57,6 +57,18 @@ describe("shaping and checking", () => {
     expect(cleanAddress({ street: "1 Main\nSt", city: "Jupiter", region: "AE", postal: "09001" })).toEqual({ address: { street: "1 Main St", street2: "", city: "Jupiter", region: "AE", postal: "09001" } });
     expect(cleanAddress(null)).toEqual({ error: "bad_request" });
     expect(cleanAddress({ street: "1 Main St", city: "J", region: "FL", postal: "33458", country: "US" })).toEqual({ error: "bad_request" });
+  });
+
+  it("never turns a state that is spelled out on the record into a different state on the binder form", () => {
+    const certificate = { name: "Ann Example", cohort: "Class A", completedOn: "2026-12-06", issuedOn: "2026-12-07" };
+    const region = (state: unknown, postal: unknown = "23220") =>
+      shapeCertificate({ certificate, binder: { status: "needed", mailedOn: null, address: { street: "1 Main St", street2: "", city: "Richmond", region: state, postal } } }).binder?.address;
+    // The first two letters of these names are another state's code: Virgin Islands, Nebraska, Massachusetts, Arkansas, Michigan.
+    expect(["Virginia", "New York", "Maryland", "Arizona", "Minnesota"].map((s) => region(s)?.region)).toEqual(["VA", "NY", "MD", "AZ", "MN"]);
+    expect([" fl ", "Florida", "FLORIDA", "ae"].map((s) => region(s)?.region)).toEqual(["FL", "FL", "FL", "AE"]);
+    // Anything it can't place is left for the member to choose, and so is a ZIP code that isn't whole.
+    expect(["Virginia Beach", "Ontario", "XX", "", null].map((s) => region(s)?.region)).toEqual(["", "", "", "", ""]);
+    expect(["23220", "23220-1234", "23220-12345", "2322"].map((z) => region("VA", z)?.postal)).toEqual(["23220", "23220-1234", "", ""]);
   });
 
   it("calls an improvement with no area it may name 'holding steady', and keeps checks in order", () => {

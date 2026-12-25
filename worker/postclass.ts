@@ -22,6 +22,7 @@ import type {
   AfterCourseData, BinderAddress, BinderRow, BindersData, BinderStaffStatus, ComparisonResult, Env, MemberCertificate,
   MemberProgress, Vars,
 } from "./types";
+import { US_STATES } from "../src/lib/us-states";
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const ymd = (x: unknown): string | null => (typeof x === "string" && YMD.test(x) ? x : null);
@@ -62,6 +63,17 @@ export function cleanAddress(b: Record<string, unknown> | null): { address: Bind
 
 const BINDER_STATES = ["needed", "ready", "mailed"] as const;
 
+/**
+ * The state on their record as its code, whether the record says "FL", "fl" or "Florida". Anything else is left empty for the
+ * member to choose. Never the first two letters of a longer word: "Virginia" came out as VI (the Virgin Islands) and
+ * "New York" as NE, ready to be saved to their record and written on the binder.
+ */
+function stateOnRecord(x: unknown): string {
+  const s = line(x, ADDRESS_MAX).toUpperCase();
+  const code = STATES.includes(s) ? s : US_STATES.find(([, name]) => name.toUpperCase() === s)?.[0];
+  return code && STATES.includes(code) ? code : "";
+}
+
 /** Field by field: their name for the certificate, their class name, dates, and their own address while it can still change. */
 export function shapeCertificate(raw: Record<string, unknown>): MemberCertificate {
   const c = obj(raw.certificate);
@@ -77,7 +89,7 @@ export function shapeCertificate(raw: Record<string, unknown>): MemberCertificat
       mailedOn: status === "mailed" ? ymd(b.mailedOn) : null,
       address: status === "mailed" ? null : {
         street: line(a.street, ADDRESS_MAX), street2: line(a.street2, ADDRESS_MAX), city: line(a.city, ADDRESS_MAX),
-        region: STATES.includes(line(a.region, 2).toUpperCase()) ? line(a.region, 2).toUpperCase() : "", postal: /^\d{5}(-\d{4})?$/.test(line(a.postal, 10)) ? line(a.postal, 10) : "",
+        region: stateOnRecord(a.region), postal: /^\d{5}(-\d{4})?$/.test(line(a.postal, ADDRESS_MAX)) ? line(a.postal, ADDRESS_MAX) : "",
       },
     };
   }
