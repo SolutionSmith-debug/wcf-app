@@ -3,7 +3,7 @@
 
 import type { Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
-import { open, randomToken, seal, sha256Hex } from "./crypto";
+import { isSignedToken, open, seal, sha256Hex, signedToken } from "./crypto";
 import { OUTBOX_S } from "./mail";
 import { DEVICE_S, INVITE_S, MEMBER_ABSOLUTE_S, MEMBER_IDLE_S } from "./member-store";
 import type { Env, StaffSession, Vars } from "./types";
@@ -30,6 +30,10 @@ export function cookieName(c: C): string {
   return isHttps(c) ? "__Host-wcf_session" : "wcf_session";
 }
 
+const COOKIE_MARK = "staff-cookie";
+/** The browser sent a staff cookie this app made. Says nothing about whether it still works. */
+export const hasStaffCookie = (c: C): Promise<boolean> => isSignedToken(c.env.TOKEN_ENC_KEY, COOKIE_MARK, getCookie(c, cookieName(c)));
+
 export interface NewSession {
   sfUserId: string;
   sfOrgId: string;
@@ -45,7 +49,7 @@ const visitUpsert = (env: Env, sfUserId: string, t: number) =>
     .bind(sfUserId, t);
 
 export async function createSession(c: C, s: NewSession): Promise<void> {
-  const raw = randomToken();
+  const raw = await signedToken(c.env.TOKEN_ENC_KEY, COOKIE_MARK);
   const t = now();
   const key = c.env.TOKEN_ENC_KEY;
   const prev = await c.env.DB.prepare("SELECT last_seen_at FROM staff_visits WHERE sf_user_id = ?").bind(s.sfUserId)
@@ -97,7 +101,7 @@ export type LoadResult = { ok: true; session: StaffSession } | { ok: false; reas
  */
 export async function loadSession(c: C): Promise<LoadResult> {
   const raw = getCookie(c, cookieName(c));
-  if (!raw || raw.length > 128) return { ok: false, reason: "none" };
+  if (!raw || !(await hasStaffCookie(c))) return { ok: false, reason: "none" };
   let row: Row | null;
   try {
     row = await c.env.DB.prepare("SELECT * FROM sessions WHERE id_hash = ?").bind(await sha256Hex(raw)).first<Row>();
@@ -178,7 +182,7 @@ export function clearCookie(c: C): void {
   deleteCookie(c, cookieName(c), { path: "/", secure: isHttps(c) });
 }
 
-/** Daily cron: drop dead sessions + stale OAuth states; keep audit 1 year. */
+/** Daily and hourly: drop dead sessions + stale OAuth states; keep audit 1 year. */
 export async function prune(env: Env): Promise<void> {
   const t = now();
   await env.DB.batch([

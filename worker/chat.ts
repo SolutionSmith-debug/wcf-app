@@ -13,17 +13,19 @@
 // posted under the webhook's own name. The address is never logged. D1 keeps only a one-way hash of each item announced,
 // for 8 days, so nothing is announced twice.
 
+import { dropState, getState, setState } from "./app-state";
 import { mac } from "./crypto";
-import { serviceFetch, serviceReady } from "./member-data";
+import { ALERTS_BASE, serviceFetch, serviceReady } from "./member-data";
 import { SalesforceError } from "./salesforce";
 import { audit, now } from "./session";
 import type { Env } from "./types";
+export { dropState, getState, setState } from "./app-state";
 
 export type ChatSpace = "urgent" | "systems";
 export type AlertKind = "high_risk" | "call_request" | "system_watch";
 export type UrgentKind = Exclude<AlertKind, "system_watch">;
 
-const BASE = "/services/apexrest/wcfchatalerts/v1";
+const BASE = ALERTS_BASE;
 /** Until a super admin chooses otherwise (in Salesforce). */
 const DEFAULT_SPACE: Record<AlertKind, ChatSpace> = { high_risk: "urgent", call_request: "urgent", system_watch: "systems" };
 
@@ -43,20 +45,6 @@ const PAGE = 50;
 /** Hashes of announced items are kept a little longer than Salesforce looks back (8 days). */
 const KEEP_S = 9 * 86400;
 const POST_TIMEOUT_MS = 10_000;
-
-// ── small working values (app_state) ─────────────────────────────────────────
-
-export async function getState(env: Env, key: string): Promise<{ value: string; at: number } | null> {
-  const r = await env.DB.prepare("SELECT value, updated_at FROM app_state WHERE key = ?").bind(key).first<{ value: string; updated_at: number }>();
-  return r ? { value: r.value, at: r.updated_at } : null;
-}
-export async function setState(env: Env, key: string, value: string, t = now()): Promise<void> {
-  await env.DB.prepare("INSERT INTO app_state (key, value, updated_at) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO UPDATE SET value = ?2, updated_at = ?3")
-    .bind(key, value, t).run();
-}
-export async function dropState(env: Env, ...keys: string[]): Promise<void> {
-  for (const k of keys) await env.DB.prepare("DELETE FROM app_state WHERE key = ?").bind(k).run();
-}
 
 // ── where a notice goes ──────────────────────────────────────────────────────
 

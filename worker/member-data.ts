@@ -13,6 +13,8 @@ import type { CheckinState, Env, MemberCall, MemberClass, MemberClassmates, Memb
 import { DOG_STAGES, FOLLOW_UP_WAVES, RES_STAGES, type FollowUp } from "../src/lib/journey";
 
 const BASE = "/services/apexrest/wcfmember/v1";
+/** The safety notices and the hourly check (chat.ts). */
+export const ALERTS_BASE = "/services/apexrest/wcfchatalerts/v1";
 export const APPLY_BASE = "/services/apexrest/wcfmemberapply/v1";
 const TIMEOUT_MS = 15_000;
 const TOKEN_KEY = "service_token";
@@ -37,12 +39,23 @@ async function newToken(env: Env): Promise<string> {
   return token;
 }
 
-async function savedToken(env: Env): Promise<string | null> {
-  const row = await env.DB.prepare("SELECT value FROM app_state WHERE key = ?").bind(TOKEN_KEY).first<{ value: string }>();
+/** app_state: how much of Salesforce's calls for the day are used, in percent (sf-room.ts, every 5 minutes). */
+export const SF_USED = "sf_calls_used";
+/** From here on members' pages don't read, so staff, safety notices and saves keep the rest. */
+export const KEEP_FROM = 90;
+/** A look older than this says nothing any more. */
+const LOOK_S = 15 * 60;
+
+/** The saved sign-in, and whether Salesforce's calls for the day are nearly gone. One look at the database for both. */
+async function savedToken(env: Env): Promise<{ token: string | null; nearlyOut: boolean }> {
+  const { results } = await env.DB.prepare("SELECT key, value, updated_at FROM app_state WHERE key IN (?, ?)").bind(TOKEN_KEY, SF_USED)
+    .all<{ key: string; value: string; updated_at: number }>();
+  const used = results.find((r) => r.key === SF_USED), row = results.find((r) => r.key === TOKEN_KEY);
+  const nearlyOut = used !== undefined && now() - used.updated_at <= LOOK_S && Number(used.value) >= KEEP_FROM;
   try {
-    return row ? await open(env.TOKEN_ENC_KEY, row.value) : null;
+    return { token: row ? await open(env.TOKEN_ENC_KEY, row.value) : null, nearlyOut };
   } catch {
-    return null;
+    return { token: null, nearlyOut };
   }
 }
 
@@ -52,8 +65,8 @@ export class MemberRefused extends Error {
 }
 const REFUSALS = ["not_yet", "too_late", "no_class", "no_makeup", "no_email"];
 
-/** One call as the service user, with one fresh sign-in if the saved one has ended. */
-export async function serviceCall(env: Env, path: string, query: Record<string, string> = {}, body?: { type: string; data: string | Uint8Array }, timeoutMs = TIMEOUT_MS): Promise<Response> {
+/** One call as the service user, with one fresh sign-in if the saved one has ended. `always`: a read that goes even when calls are kept back. */
+export async function serviceCall(env: Env, path: string, query: Record<string, string> = {}, body?: { type: string; data: string | Uint8Array }, timeoutMs = TIMEOUT_MS, always = false): Promise<Response> {
   if (!serviceReady(env)) throw new MemberServiceOff();
   if (!isSalesforceHost(env.SF_MEMBER_URL!)) throw new SalesforceError("upstream", "bad member service address");
   const u = new URL(path, env.SF_MEMBER_URL);
@@ -64,7 +77,8 @@ export async function serviceCall(env: Env, path: string, query: Record<string, 
     body: body?.data,
     signal: AbortSignal.timeout(timeoutMs),
   });
-  const saved = await savedToken(env);
+  const { token: saved, nearlyOut } = await savedToken(env);
+  if (nearlyOut && !body && !always && !path.startsWith(ALERTS_BASE)) throw new SalesforceError("upstream", "salesforce calls kept back");
   let res = await go(saved ?? (await newToken(env)));
   if (res.status === 401 && saved) res = await go(await newToken(env));
   return res;

@@ -16,7 +16,7 @@ import { Hono, type Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { createMiddleware } from "hono/factory";
 import { useMock } from "./data";
-import { jsonObject, requireAppWrite, requireSession, sfAnswer } from "./guard";
+import { jsonObject, readSmall, requireAppWrite, requireSession, sfAnswer } from "./guard";
 import { slowDown } from "./member-store";
 import { pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import { audit, now } from "./session";
@@ -118,31 +118,6 @@ export function cimdUrl(id: string): URL | null {
   } catch {
     return null;
   }
-}
-
-/** Reads at most `max` bytes of a body as text ("" when there is none); null when longer. */
-export async function readSmall(res: { body: ReadableStream<Uint8Array> | null }, max: number): Promise<string | null> {
-  if (!res.body) return "";
-  const reader = res.body.getReader();
-  const parts: Uint8Array[] = [];
-  let n = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    n += value.byteLength;
-    if (n > max) {
-      await reader.cancel();
-      return null;
-    }
-    parts.push(value);
-  }
-  const all = new Uint8Array(n);
-  let o = 0;
-  for (const p of parts) {
-    all.set(p, o);
-    o += p.byteLength;
-  }
-  return new TextDecoder().decode(all);
 }
 
 /** Read and check an agent app's metadata document. No redirects followed, 5 seconds, 5 KB. */

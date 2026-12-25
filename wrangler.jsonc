@@ -48,7 +48,15 @@
     // Every request goes through the Worker so security headers reach the SPA too.
     "run_worker_first": true
   },
-  "observability": { "enabled": true },
+  // Errors and warnings are kept. One log line for every request isn't: in a flood that would cost more than the requests.
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  // Counts that turn away a flood (worker/flood.ts), for each Cloudflare location, each minute. README "Floods of traffic".
+  "ratelimits": [
+    { "name": "NET_LIMIT", "namespace_id": "4101", "simple": { "limit": 3000, "period": 60 } },
+    { "name": "DOOR_LIMIT", "namespace_id": "4102", "simple": { "limit": 600, "period": 60 } },
+    { "name": "DOOR_ALL_LIMIT", "namespace_id": "4103", "simple": { "limit": 9000, "period": 60 } },
+    { "name": "PERSON_LIMIT", "namespace_id": "4104", "simple": { "limit": 600, "period": 60 } }
+  ],
   // Checking a password is slow on purpose (about a quarter of a second of processor time). Setting a
   // limit also makes a deploy to the Free plan fail, where sign-in would break: it needs Workers Paid.
   "limits": { "cpu_ms": 3000 },

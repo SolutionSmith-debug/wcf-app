@@ -9,7 +9,9 @@
 
 import { CHAT_FAILING, CHAT_OK, CHAT_SENT, alertsGet, chatOn, chatSpaceFor, dropState, getState, postChat, setState, webhookFor, type ChatSpace } from "./chat";
 import { deliver } from "./mail";
-import { serviceReady } from "./member-data";
+import { FLOOD_SEEN } from "./counter";
+import { SF_USED, serviceReady } from "./member-data";
+import { SF_HELD } from "./sf-room";
 import { audit, now } from "./session";
 import { FEED_STATES, type Env, type FeedState, type WatchData, type WatchFeed } from "./types";
 
@@ -37,6 +39,7 @@ export const LABELS: Record<string, string> = {
   zoom: "Zoom attendance", interest: "Resiliency interest form", checkins: "Check-ins", dog_apps: "Service dog applications",
   form_errors: "Form errors", jobs: "Scheduled jobs", failed_jobs: "Background jobs",
   salesforce: "Salesforce link", app_chat: "Google Chat notices", app_interest: "Account invitations from interest forms", app_daily: "App daily clean-up",
+  app_flood: "Unusual traffic", app_sf_room: "Salesforce calls for today",
 };
 
 interface SfFeed { key: SfKey; state: FeedState; last: string | null; date: string | null; count: number | null; names: string[] }
@@ -131,6 +134,16 @@ async function ownFeeds(env: Env, t: number): Promise<WatchFeed[]> {
   if (!d) out.push(feed("app_daily", "unknown", "Hasn't run since this check was added."));
   else if (t - d.at > DAILY_GRACE_S) out.push(feed("app_daily", "problem", `Last ran ${etTime(isoOf(d.at))}.`, isoOf(d.at)));
   else out.push(feed("app_daily", "ok", `Last ran ${etTime(isoOf(d.at))}.`, isoOf(d.at)));
+  // Floods turned away (worker/flood.ts), and members' pages held to keep Salesforce calls back (worker/sf-room.ts).
+  const [flood, held, used] = await Promise.all([getState(env, FLOOD_SEEN), getState(env, SF_HELD), getState(env, SF_USED)]);
+  const lately = (s: { at: number } | null) => s !== null && t - s.at <= HOUR + 600;
+  out.push(lately(flood)
+    ? feed("app_flood", "problem", `Far more requests than usual were turned away, last at ${etTime(isoOf(flood!.at))}. Look at the Worker's traffic in Cloudflare.`, isoOf(flood!.at))
+    : feed("app_flood", "ok", "Nothing turned away in the last hour."));
+  out.push(lately(held)
+    ? feed("app_sf_room", "problem", `Over 90% of today's Salesforce calls were used at ${etTime(isoOf(held!.at))}, so members' pages paused to keep staff and safety notices working.`, isoOf(held!.at))
+    : !lately(used) ? feed("app_sf_room", "unknown", "Salesforce hasn't said lately how many are used.")
+    : feed("app_sf_room", "ok", `${used!.value}% used.`, isoOf(used!.at)));
   return out;
 }
 

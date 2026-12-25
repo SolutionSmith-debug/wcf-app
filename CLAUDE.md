@@ -71,6 +71,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   (`src/lib/save-once.ts`): a random key in the `X-WCF-Save` header (`worker/save-key.ts`), and Apex gives back the record that key made
   (`WCF_SaveOnce`). A finished video is deleted only on a plain refusal; otherwise the daily run asks Salesforce first (`worker/storage-unsure.ts`).
   Only a 401 shows the sign-in page: any other trouble says so with Try again (`CantCheck`). A list that is cut short says how many are missing.
+- Floods (Seth, Dec 24 2026: "impervious to DDoS attacks as far as we can be"; `worker/flood.ts`, `counter.ts`, `sf-room.ts`; README "Floods of traffic"): counts turn a flood away before D1 or
+  Salesforce is asked. Leave room for a whole class on one network, slow down and never lock out, and a turned-away page shows the crisis lines. Read a JSON body with `jsonObject` or
+  `readSmall`, never `c.req.json()`. Near the end of Salesforce's daily calls members' reads pause first: staff, safety notices and saves never do.
 - `DEV_MOCK=1` serves fictional sample data, honoured only on localhost.
 - Volunteer skills map (`/volunteers?tab=map`, `worker/volunteer-map.ts`, Apex `WCF_AppEvents`): volunteers by wide area only (14 parts
   of Florida, else the state; `src/lib/volunteer-areas.ts`). ZIP codes and phone area codes stop in the Worker. Always say when a place

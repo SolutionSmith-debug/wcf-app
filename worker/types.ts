@@ -1,6 +1,16 @@
 // Cloudflare bindings + shared types for the WCF web app Worker.
 
+/** Cloudflare's rate limiting binding. */
+export interface Counter {
+  limit(o: { key: string; delta?: number }): Promise<{ success: boolean }>;
+}
+
 export interface Env {
+  /** Counts that turn away a flood (flood.ts): one network, one network not signed in, everyone not signed in, one person. */
+  NET_LIMIT?: Counter;
+  DOOR_LIMIT?: Counter;
+  DOOR_ALL_LIMIT?: Counter;
+  PERSON_LIMIT?: Counter;
   /** D1: sign-in records, sessions, short-lived codes, storage counts and the audit log only (see migrations/). */
   DB: D1Database;
   /** Built SPA assets. */
@@ -175,6 +185,10 @@ export interface MemberSession {
   createdAt: number;
   /** The version of the notices this member last accepted. */
   noticeVersion: string;
+  /** About how many requests this account has made today (member-store.ts countDay). */
+  today: number;
+  /** What that count is kept under: the account's scrambled email address, as the privacy notice says. */
+  countKey: string;
 }
 
 export interface MemberVars {

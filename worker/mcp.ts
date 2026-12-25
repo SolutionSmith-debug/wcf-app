@@ -9,7 +9,8 @@
 
 import { Hono, type Context } from "hono";
 import { mockSource, salesforceSource, useMock } from "./data";
-import { mcpResource, readSmall, resourceMetadataUrl } from "./agent-oauth";
+import { mcpResource, resourceMetadataUrl } from "./agent-oauth";
+import { readSmall } from "./guard";
 import {
   CALLS_PER_MINUTE, CHECK_EVERY_S, SAMPLE_INSTANCE, SCOPE_READ, SCOPE_WRITE, agentsAllowed, agentsOn, countCall, endGrant, grantForAccessKey,
   grantSession, markChecked, type Grant,

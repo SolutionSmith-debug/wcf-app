@@ -4,6 +4,7 @@ import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { isTrackKey } from "../src/lib/tracks";
 import { mockSource, salesforceSource, useMock, type DataSource } from "./data";
+import { under } from "./counter";
 import { OWN_RECORD, SalesforceError } from "./salesforce";
 import { clearCookie, destroyByHash, loadSession } from "./session";
 import type { Env, Vars } from "./types";
@@ -55,6 +56,8 @@ export const requireSession = createMiddleware<{ Bindings: Env; Variables: Vars 
     clearCookie(c);
     return c.json({ error: r.reason === "none" ? "unauthenticated" : r.reason }, 401);
   }
+  // One person asking for far too much, such as a page stuck in a loop (flood.ts).
+  if (!(await under(c.env.PERSON_LIMIT, `staff ${r.session.sfUserId}`))) return c.json({ error: "busy", seconds: 60 }, 429, { "Retry-After": "60" });
   c.set("session", r.session);
   await next();
 });
@@ -68,10 +71,40 @@ export const requireAppWrite = createMiddleware(async (c, next) => {
   await next();
 });
 
-/** Parse a JSON object body; null when it isn't one. */
+/** Reads at most `max` bytes of a body as text ("" when there is none); null when longer. */
+export async function readSmall(res: { body: ReadableStream<Uint8Array> | null }, max: number): Promise<string | null> {
+  if (!res.body) return "";
+  const reader = res.body.getReader();
+  const parts: Uint8Array[] = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.byteLength;
+    if (n > max) {
+      await reader.cancel();
+      return null;
+    }
+    parts.push(value);
+  }
+  const all = new Uint8Array(n);
+  let o = 0;
+  for (const p of parts) {
+    all.set(p, o);
+    o += p.byteLength;
+  }
+  return new TextDecoder().decode(all);
+}
+
+/** The most any form in the app sends: a join form with its photo, or a full set of slides, with room to spare. */
+const MAX_JSON = 3_000_000;
+
+/** Parse a JSON object body; null when it isn't one, or is longer than anything the app sends. */
 export async function jsonObject(c: Context): Promise<Record<string, unknown> | null> {
   try {
-    const b: unknown = await c.req.json();
+    const text = await readSmall(c.req.raw, MAX_JSON);
+    if (text === null) return null;
+    const b: unknown = JSON.parse(text);
     return b && typeof b === "object" && !Array.isArray(b) ? (b as Record<string, unknown>) : null;
   } catch {
     return null;
