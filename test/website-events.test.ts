@@ -519,6 +519,27 @@ describe("Website events page", () => {
     expect(fake.blocks[101].raw).toContain("maps?q=St.%20Sample%27s%20Hall");
   });
 
+  it("changes an event whose sign-up campaign this Salesforce doesn't have, keeping its link", async () => {
+    setUp();
+    delete fake.campaigns["701WK00000PANTRAAA"];
+    const ck = await signIn();
+    const d = await page(ck);
+    const pantry = d.lists.upcoming[0];
+    expect(pantry.campaignId).toBe("701WK00000PANTRAAA");
+    const res = await post(ck, "save", {
+      version: d.version, list: "upcoming", id: pantry.id,
+      event: { ...newEvent(), time: "2PM - 5PM", campaign: { kind: "existing", id: "701WK00000PANTRAAA" } },
+    });
+    expect(res.status).toBe(200);
+    const after = await res.json<WebsiteEventsData>();
+    expect(after.lists.upcoming[0]).toMatchObject({ id: pantry.id, time: "2PM - 5PM", campaignId: "701WK00000PANTRAAA" });
+    // A campaign picked for an event that doesn't link to it yet has to be one Salesforce has: staff are told to choose.
+    const res2 = await post(ck, "save", { version: after.version, list: "held", event: newEvent({ campaign: { kind: "existing", id: "701WK00000GONE0AAA" } }) });
+    expect(res2.status).toBe(400);
+    expect(await res2.json()).toEqual({ error: "bad_campaign" });
+    expect(fake.blocks[103].raw).toBe(heldBlock);
+  });
+
   it("in test mode, never touches a list that is public on the website", async () => {
     setUp();
     fake.blocks[101].status = "publish";

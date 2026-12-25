@@ -280,7 +280,15 @@ websiteEvents.post("/save", requireAppWrite, async (c) => {
       const camp = v.campaign!;
       if (camp.kind === "existing") {
         if (!CAMPAIGN_ID.test(camp.id)) return c.json({ error: "bad_campaign" }, 400);
-        campaignId = (await sf.get(camp.id)).id;
+        try {
+          campaignId = (await sf.get(camp.id)).id;
+        } catch (e) {
+          if (!(e instanceof SalesforceError && e.code === "not_found")) throw e;
+          // A campaign this org doesn't have (or this person can't see): the event keeps the link it already has,
+          // as it does when it moves, so it can still be changed. A newly picked campaign has to be there.
+          if (!old || forStaff(old.event, s.site).campaignId !== camp.id) return c.json({ error: "bad_campaign" }, 400);
+          campaignId = camp.id;
+        }
         await syncCampaign(sf, campaignId, list === "upcoming");
       } else {
         const description = `${v.date}, ${v.time}, ${v.place}`.slice(0, 1000);
