@@ -295,7 +295,7 @@ global without sharing class WCF_MemberForum {
         if (t.Author__c != null && t.Author__c != cid) writers.add(t.Author__c);
         for (WCF_Community_Post__c r : under) if (r.Author__c != null && r.Author__c != cid) writers.add(r.Author__c);
         Set<Id> listed = WCF_Forum.showing(cid, s.kind, s.key, writers);
-        Boolean board = s.kind == 'board', any = false;
+        Boolean board = s.kind == 'board', readable = false;
         Map<Id, Id> photos = board ? new Map<Id, Id>() : WCF_MemberPhoto.photosFor(listed);
         DateTime seen = board ? seenOn(cid) : null;
         List<Object> replies = new List<Object>();
@@ -303,12 +303,12 @@ global without sharing class WCF_MemberForum {
         for (WCF_Community_Post__c r : under) {
             Map<String, Object> v = view(r, cid, listed, photos);
             if (board) v.put('fresh', isNew(r, v, seen));
-            if (v.get('state') != 'gone') any = true;
+            if (v.get('state') != 'gone') readable = true;
             if (r.Status__c == shown) have++;
             replies.add(v);
         }
         Map<String, Object> v = view(t, cid, listed, photos);
-        if (v.get('state') == 'gone' && (!any || WCF_ForumFeatures.personal(t))) throw WCF_Forum.stop(404, 'not_found');
+        if (v.get('state') == 'gone' && (!readable || WCF_ForumFeatures.personal(t))) throw WCF_Forum.stop(404, 'not_found');
         if (board) v.put('fresh', isNew(t, v, seen));
         v.put('replies', replies);
         Integer missing = under.size() < take ? 0 : [SELECT COUNT() FROM WCF_Community_Post__c WHERE Parent__c = :postId AND Status__c = :shown] - have;
