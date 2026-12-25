@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { json, outside } from "./member-helpers";
 import { keysFrom, saveFrom, shapeFeed, shapeSettings } from "../worker/alerts";
-import { isAlertKey } from "../src/lib/alerts";
+import { isAlertKey, moreWaiting } from "../src/lib/alerts";
 
 const APP = "https://app.warriorschoice.org";
 const LOCAL = "http://localhost:5173";
@@ -50,6 +50,18 @@ describe("alert keys and shaping", () => {
     expect(f.kinds).toEqual([{ key: "interest", label: "New interest form", area: "Resiliency" }]);
     expect(JSON.stringify(f)).not.toMatch(/extra|score|leak|evil/);
     expect(shapeFeed(null)).toMatchObject({ items: [], count: 0, superAdmin: false });
+  });
+
+  it("knows how many alerts wait beyond the 200 the page is sent, so the page can say so", () => {
+    // Salesforce counts every alert that is waiting and sends the newest 200 (WCF_AppAlerts.MAX_ITEMS).
+    const sent = Array.from({ length: 200 }, (_, n) => item({ key: `interest:003WK0000000A${String(n).padStart(3, "0")}AA:2026-12-21`, personId: null, link: null }));
+    const f = shapeFeed({ asOf: "2026-12-21T22:00:00Z", days: 14, count: 312, done: 0, items: sent, kinds: [], superAdmin: false });
+    expect(f.items).toHaveLength(200);
+    expect(f.count).toBe(312);
+    expect(moreWaiting(f)).toBe(112);
+    // Nothing is missing when the whole list came, or when the count is behind the list.
+    expect(moreWaiting({ count: 3, items: f.items.slice(0, 3) })).toBe(0);
+    expect(moreWaiting({ count: 0, items: f.items.slice(0, 3) })).toBe(0);
   });
 
   it("re-shapes the settings page and drops anything that isn't an address-book entry", () => {
