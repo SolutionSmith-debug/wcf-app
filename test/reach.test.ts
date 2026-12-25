@@ -17,10 +17,10 @@ const WORDS = "Hi, this is about your visit.\nWhat day works for a call?";
 
 type Sent = { to: string; subject: string; text: string; html: string; replyTo?: string };
 let sent: Sent[], posts: { path: string; body: Record<string, unknown> }[];
-let ways: Record<string, unknown>, started: Record<string, unknown>, refuse: Record<string, [number, string]>, order: string[], mailBreaks: boolean;
+let ways: Record<string, unknown>, started: Record<string, unknown>, refuse: Record<string, [number, string]>, order: string[], mailBreaks: boolean, mailBusy: number, lose: Record<string, number>;
 const item = { id: ITEM, ref: "OUT-1", personId: PERSON, personName: "Dana Example", reason: "New Interest", status: "Pending Outreach", openedOn: "2026-12-20T12:00:00Z", phone: "(555) 010-0100", email: "dana@example.org", secret: "LEAK" };
 
-const EMAIL = { send: async (m: Sent) => { if (mailBreaks) throw new Error("down"); order.push("email"); sent.push(m); } } as unknown as Env["EMAIL"];
+const EMAIL = { send: async (m: Sent) => { if (mailBreaks) throw new Error("down"); if (mailBusy-- > 0) throw Object.assign(new Error("busy"), { code: "E_RATE_LIMIT_EXCEEDED" }); order.push("email"); sent.push(m); } } as unknown as Env["EMAIL"];
 const quiet = makeEnv({ DEV_MOCK: "0", SF_ORG_ID: ORG });
 const live = makeEnv({ DEV_MOCK: "0", SF_ORG_ID: ORG, MAIL_MODE: "send", MAIL_FROM: "app@example.org", MAIL_ALLOW: "*", EMAIL });
 
@@ -36,6 +36,7 @@ function salesforce() {
     if (path === "ways") return json(ways);
     posts.push({ path, body: JSON.parse(String(init?.body)) as Record<string, unknown> });
     order.push(path);
+    if ((lose[path] ?? 0) > 0) { lose[path]--; if (path === "start") started = { ...started, fresh: false }; return json({}, 504); }
     return path === "start" ? json(started) : json({ ok: true, item });
   });
 }
@@ -53,8 +54,8 @@ const account = () => env.DB.prepare("INSERT INTO members (id, contact_id, email
 const log = async () => (await env.DB.prepare("SELECT * FROM audit_log WHERE action LIKE 'outreach.%' ORDER BY id").all<{ action: string; record_id: string; outcome: string; detail: string }>()).results;
 
 beforeEach(async () => {
-  for (const t of ["audit_log", "members", "outbox"]) await env.DB.prepare(`DELETE FROM ${t}`).run();
-  sent = []; posts = []; order = []; refuse = {}; mailBreaks = false;
+  for (const t of ["audit_log", "members", "outbox", "app_state"]) await env.DB.prepare(`DELETE FROM ${t}`).run();
+  sent = []; posts = []; order = []; refuse = {}; mailBreaks = false; mailBusy = 0; lose = {};
   ways = { id: ITEM, personId: PERSON, firstName: "Dana", phone: "(555) 010-0100", email: "dana@example.org", stop: null, emailStop: null, doNotCall: false, sensitive: true, notes: "LEAK" };
   started = { message: MESSAGE, state: "Sending", fresh: true, email: "dana@example.org", firstName: "Dana" };
   salesforce();
@@ -135,9 +136,43 @@ describe("an email from a follow-up", () => {
   it("never goes out twice for one press", async () => {
     started = { ...started, fresh: false, state: "Sent" };
     expect((await send(live, { way: "email", text: WORDS, key: PRESS })).body).toMatchObject({ state: "sent", logged: true });
-    started = { ...started, fresh: false, state: "Sending" };
-    expect(await send(live, { way: "email", text: WORDS, key: PRESS })).toEqual({ status: 409, body: { error: "unsure" } });
     expect(sent).toEqual([]);
+    started = { ...started, fresh: true, state: "Sending" };
+    expect((await send(live, { way: "email", text: WORDS, key: PRESS })).body).toMatchObject({ state: "sent" });
+    started = { ...started, fresh: false };   // Salesforce never heard how it ended: the press again only tells it
+    expect((await send(live, { way: "email", text: WORDS, key: PRESS })).body).toMatchObject({ state: "sent", logged: true });
+    expect(sent).toHaveLength(1);
+    await env.DB.prepare("UPDATE app_state SET value = 'sending'").run();   // cut off while it was going out
+    expect(await send(live, { way: "email", text: WORDS, key: PRESS })).toEqual({ status: 409, body: { error: "unsure" } });
+    expect(sent).toHaveLength(1);
+  });
+  it("goes out, once, when Salesforce kept it but its answer was lost", async () => {
+    lose.start = 1;
+    expect((await send(live, { way: "email", text: WORDS, key: PRESS })).body).toMatchObject({ state: "sent", logged: true });
+    lose.start = 2;
+    started = { ...started, message: "a7AWK000002REACHAA" };
+    expect((await send(live, { way: "email", text: WORDS, key: PRESS })).status).toBe(502);
+    expect(sent).toHaveLength(1);
+    expect((await send(live, { way: "email", text: WORDS, key: PRESS })).body).toMatchObject({ state: "sent", logged: true });
+    expect(sent).toHaveLength(2);
+  });
+  it("one of several presses at the same moment sends it", async () => {
+    started = { ...started, fresh: false };
+    const cookie = await signIn(live);
+    const rs = await Promise.all([1, 2, 3, 4].map(() => call(live, `${BASE}/api/outreach/${ITEM}/message`, { method: "POST", cookie, write: true, body: JSON.stringify({ way: "email", text: WORDS, key: PRESS }) })));
+    expect(rs.filter((r) => r.status === 200).length).toBeGreaterThan(0);
+    expect(sent).toHaveLength(1);
+  });
+  it("waits its turn when the mail service says too many are going out, and can be sent again after it failed", async () => {
+    mailBusy = 2;
+    expect((await send(live, { way: "email", text: WORDS, key: PRESS })).body).toMatchObject({ state: "sent" });
+    expect(sent).toHaveLength(1);
+    started = { ...started, message: "a7AWK000003REACHAA" };
+    mailBreaks = true;
+    expect((await send(live, { way: "email", text: WORDS, key: PRESS })).status).toBe(502);
+    mailBreaks = false;
+    expect((await send(live, { way: "email", text: WORDS, key: PRESS })).body).toMatchObject({ state: "sent" });
+    expect(sent).toHaveLength(2);
   });
   it("is refused while it names something private, except on a public inquiry", async () => {
     const text = "Your assessment score needs a talk about the Resiliency class.";
@@ -179,8 +214,14 @@ describe("a message in the app", () => {
     expect((await send(live, { way: "app", text: WORDS, key: PRESS })).body).toMatchObject({ state: "sent", notice: "none" });
     started.email = "dana@example.org";
     refuse.done = [500, "server_error"];
-    expect((await send(live, { way: "app", text: WORDS, key: PRESS })).body).toEqual({ error: "unsure" });
+    started.message = "a7AWK000004REACHAA";
+    expect((await send(live, { way: "app", text: WORDS, key: PRESS })).body).toEqual({ error: "not_finished" });
     expect(sent).toEqual([]);
+    refuse = {};
+    started.fresh = false;   // the same press again finishes it
+    started.state = "Sent";
+    for (let i = 0; i < 2; i++) expect((await send(live, { way: "app", text: WORDS, key: PRESS })).body).toMatchObject({ state: "sent", notice: "sent" });
+    expect(sent).toHaveLength(1);
   });
 });
 

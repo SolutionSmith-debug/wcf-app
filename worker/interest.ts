@@ -22,7 +22,7 @@ const OVERLAP_S = 600;
 /** WCF_MemberApi's page size. */
 const PAGE = 50;
 
-export type ReviewReason = "no_email" | "same_email" | "has_records" | "has_account" | "email_in_use" | "other_name";
+export type ReviewReason = "no_email" | "same_email" | "has_records" | "has_account" | "email_in_use" | "other_name" | "email_failed";
 
 interface Row { outreachId: string; contactId: string; email: string | null; sameEmail: number; hasRecords: boolean; fromForm: boolean; openedOn: string }
 
@@ -105,6 +105,10 @@ async function handle(env: Env, r: Row): Promise<void> {
   const code = await createInvite(env, { contactId: r.contactId, email: r.email!, source: "form", outreachId: r.outreachId });
   if (!code) return note(env, r, eMac, "review", "email_in_use");
   const sent = await sendMail(env, env.APP_ORIGIN!, "invite", r.email!, code);
+  // Nobody is at the screen to see that it failed, so it goes on the list staff work from, where Approve sends a new one.
+  if (sent === "failed") {
+    await env.DB.prepare("UPDATE member_invites SET status = 'review', reason = 'email_failed', code_mac = NULL WHERE outreach_id = ? AND status = 'sent'").bind(r.outreachId).run();
+  }
   await audit(env, { actorName: "Interest form", action: "account.invite", recordId: r.contactId, outcome: sent === "failed" ? "error" : "ok", detail: sent === "failed" ? "email not sent" : "sent" });
 }
 

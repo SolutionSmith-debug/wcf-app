@@ -16,6 +16,8 @@ export const ABSOLUTE_S = 12 * 60 * 60;
 const TOUCH_EVERY_S = 60;
 /** app_state keys of the requests renewing a Salesforce token right now (salesforce.ts). Gone in seconds. */
 export const REFRESH_LEASE = "refresh:";
+/** app_state rows that say a staff message has been handed to the mail service (worker/reach.ts): the message's Salesforce Id and what became of it. */
+export const SENT_ONCE = "sent-once:";
 
 type C = Context<{ Bindings: Env; Variables: Vars }>;
 
@@ -184,6 +186,7 @@ export async function prune(env: Env): Promise<void> {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM sessions WHERE last_seen_at < ? OR created_at < ?").bind(t - IDLE_S, t - ABSOLUTE_S),
     env.DB.prepare("DELETE FROM app_state WHERE key LIKE ? AND updated_at < ?").bind(`${REFRESH_LEASE}%`, t - 3600),
+    env.DB.prepare("DELETE FROM app_state WHERE key LIKE ? AND updated_at < ?").bind(`${SENT_ONCE}%`, t - 7 * 86400),
     env.DB.prepare("DELETE FROM oauth_states WHERE created_at < ?").bind(t - 600),
     env.DB.prepare("DELETE FROM quickbooks_states WHERE created_at < ?").bind(t - 600),
     env.DB.prepare("DELETE FROM audit_log WHERE at < ?").bind(t - 365 * 24 * 3600),

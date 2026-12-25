@@ -472,8 +472,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Every open follow-up, wherever it is listed, shows the phone and email with Message and Log a call (`src/components/ReachOut.tsx`, `worker/reach.ts`,
   Apex `WCF_AppReach`). Only someone who may work that follow-up gets them. Five messages a person a day.
 - A message or a missed call is a try: it is logged on the follow-up by itself and never changes its status. Reaching someone is still "Record what happened".
-- Salesforce keeps the message (`WCF_Staff_Message__c`), then it goes out, then it is logged. The same press never sends twice, and when it
-  can't be known whether one went out, staff are told to look, not to send again.
+- Salesforce keeps the message (`WCF_Staff_Message__c`), then it goes out, then it is logged. The same press never sends twice (`claim` in
+  `worker/reach.ts`), so pressing Send again after an error is always safe: it finishes what wasn't done. Only when a send was cut off midway are staff told to look.
+- When the mail service says too many are going out at once, `worker/mail.ts` waits and asks again. An invitation from the interest form whose email failed goes on the accounts to approve.
 - An email never says why: a fixed subject, no program, no staff name, answers to info@. Except on a public inquiry, one naming something in
   `privateWords` (`src/lib/reach.ts`) is refused. Someone marked do not contact, or who opted out of email, is never written to.
 - In the app it is "Messages from WCF" (`/member/from-wcf`, `worker/member-from-wcf.ts`, Apex `WCF_MemberFromWcf`): one way, everyone with an

@@ -146,14 +146,25 @@ export async function deliver(env: Env, kind: string, to: string, m: { subject: 
   return send(env, kind, to, layout({ subject: m.subject, hello: m.hello, lead: m.lead, button: m.button, after: m.after }), m.replyTo);
 }
 
+/** Waits before asking again when the mail service says too many are going out at once. That refusal is certain, so asking again can't send twice. */
+const BUSY_WAITS_MS = [400, 900, 1800, 3000];
+
 async function send(env: Env, kind: string, to: string, m: { subject: string; text: string; html: string }, replyTo?: string): Promise<"sent" | "outbox" | "failed"> {
   if (env.MAIL_MODE === "send" && env.EMAIL && env.MAIL_FROM && mayReceive(env, to)) {
-    try {
-      await env.EMAIL.send({ from: { email: env.MAIL_FROM, name: "Warriors Choice Foundation" }, to, subject: m.subject, text: m.text, html: m.html, ...(replyTo ? { replyTo } : {}) });
-      return "sent";
-    } catch (e) {
-      console.error("mail_failed", kind, (e as { code?: string }).code ?? "unknown");
-      return "failed";
+    for (let tries = 0; ; tries++) {
+      try {
+        await env.EMAIL.send({ from: { email: env.MAIL_FROM, name: "Warriors Choice Foundation" }, to, subject: m.subject, text: m.text, html: m.html, ...(replyTo ? { replyTo } : {}) });
+        return "sent";
+      } catch (e) {
+        const code = (e as { code?: string }).code ?? "unknown";
+        if (code === "E_RATE_LIMIT_EXCEEDED" && tries < BUSY_WAITS_MS.length) {
+          // Spread out, so everyone who was refused together doesn't come back together.
+          await new Promise((r) => setTimeout(r, BUSY_WAITS_MS[tries] * (0.5 + Math.random())));
+          continue;
+        }
+        console.error("mail_failed", kind, code);
+        return "failed";
+      }
     }
   }
   const sealed = await seal(env.TOKEN_ENC_KEY, JSON.stringify({ to, subject: m.subject, text: m.text }));

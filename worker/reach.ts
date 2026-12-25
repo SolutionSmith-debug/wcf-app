@@ -12,7 +12,8 @@
 // An email says it is from WCF and nothing about why: a fixed subject, no program, no staff name, and the private words in
 // src/lib/reach.ts are refused. A message in the app is read after signing in; its email says only that there is one.
 // The order matters: Salesforce keeps the message first, then it goes out, then it is logged. So nothing goes out that
-// Salesforce would refuse, and a second press of the same button never sends twice.
+// Salesforce would refuse. Right before an email leaves, claim() writes that down once. So when Salesforce's answer is lost, the same
+// press again finishes what wasn't done (sends it, or only logs it), and still never sends twice.
 //
 // The activity log gets the follow-up, the way and what became of it: never the words, the address or the note. Never an agent tool.
 // Text messages (SMS) aren't here: WCF has no texting service.
@@ -29,7 +30,7 @@ import { cleanEmail } from "./member-store";
 import { mockEmails, mockReach, mockTried } from "./mock";
 import { SalesforceError, apex } from "./salesforce";
 import { sampleOnce, saveKey } from "./save-key";
-import { audit } from "./session";
+import { SENT_ONCE, audit, now } from "./session";
 import type { Env, Vars, WorkItem } from "./types";
 
 export const reach = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -102,15 +103,21 @@ reach.post("/:id/message", requireAppWrite, async (c) => {
     if (hidden.length > 0) return c.json({ error: "private_words", words: hidden }, 400);
 
     const m = await start(c, id, way, words, key, f);
-    if (!m.fresh) {
-      // The same press again. Whether an unfinished one went out can't be known, so it is never sent a second time.
+    if (!m.fresh && m.state !== "Sending") {
       if (m.state !== "Sent" && m.state !== "Held") return c.json({ error: "unsure" }, 409);
-      return c.json({ way, state: m.state === "Held" ? "held" : "sent", notice: null, logged: true, item: null } satisfies ReachSent);
+      // One in the app goes on: its email may still be owed.
+      if (way === "email") return c.json({ way, state: m.state === "Held" ? "held" : "sent", notice: null, logged: true, item: null } satisfies ReachSent);
     }
     const to = cleanEmail(m.email);
     const origin = mock(c) || !c.env.APP_ORIGIN ? new URL(c.req.url).origin : c.env.APP_ORIGIN;
     let went: "sent" | "outbox" | "failed" = "sent";
-    if (way === "email") went = to ? await deliver(c.env, "outreach", to, email(f.firstName, words)) : "failed";
+    if (way === "email") {
+      const before = await claim(c.env, m.id);
+      // Another press is sending it right now, or was cut off while it did: whether it went out can't be known.
+      if (before === "sending") return c.json({ error: "unsure" }, 409);
+      went = before ?? (to ? await deliver(c.env, "outreach", to, email(f.firstName, words)) : "failed");
+      if (before === null) await settle(c.env, m.id, went);
+    }
     const result = went === "outbox" ? "held" : went;
     const item = await done(c, id, m.id, way, result, words);
     if (result === "failed") {
@@ -122,9 +129,11 @@ reach.post("/:id/message", requireAppWrite, async (c) => {
       // Not in the app yet if Salesforce couldn't finish it, so no email says it is.
       if (item === null) {
         await note(c, "outreach.message", id, "error", "app, not finished");
-        return c.json({ error: "unsure" }, 409);
+        return c.json({ error: "not_finished" }, 502);
       }
-      const n = to ? await sendMail(c.env, origin, "message", to) : "failed";
+      const before = await claim(c.env, m.id);
+      const n: Went = before === "sending" ? "sent" : before ?? (to ? await sendMail(c.env, origin, "message", to) : "failed");
+      if (before === null) await settle(c.env, m.id, n);
       notice = n === "outbox" ? "held" : n === "sent" ? "sent" : "none";
       if (mock(c) && f.personId) sampleArrives(f.personId, words);
     }
@@ -148,9 +157,30 @@ function email(firstName: string | null, words: string) {
   };
 }
 
+type Went = "sent" | "outbox" | "failed";
+/** Takes this message's one turn to send its email. Null = it is this request's turn; else what became of the earlier turn. */
+async function claim(env: Env, message: string): Promise<"sending" | "sent" | "outbox" | null> {
+  const key = SENT_ONCE + message;
+  const mine = await env.DB.prepare("INSERT OR IGNORE INTO app_state (key, value, updated_at) VALUES (?, 'sending', ?) RETURNING key").bind(key, now()).first();
+  if (mine) return null;
+  const had = await env.DB.prepare("SELECT value FROM app_state WHERE key = ?").bind(key).first<{ value: string }>();
+  return had?.value === "sent" || had?.value === "outbox" ? had.value : "sending";
+}
+/** Trouble here leaves the turn taken: the email is never sent again, and the person is told to look. */
+async function settle(env: Env, message: string, went: Went): Promise<void> {
+  const key = SENT_ONCE + message;
+  await (went === "failed" ? env.DB.prepare("DELETE FROM app_state WHERE key = ?").bind(key) : env.DB.prepare("UPDATE app_state SET value = ? WHERE key = ?").bind(went, key))
+    .run().catch(() => console.error("reach_settle_failed"));
+}
+
+/** Asked a second time when the answer is lost: the key makes it the same message. */
 async function start(c: C, id: string, way: ReachWay, words: string, key: string, f: Facts): Promise<{ id: string; state: string; fresh: boolean; email: string | null }> {
   if (mock(c)) return sampleStart(id, key, f.optedOut ? null : f.email);
-  const r = obj(await apex<unknown>(c.env, c.get("session"), "POST", "/start", undefined, { id, way, text: words, key }, BASE));
+  const ask = () => apex<unknown>(c.env, c.get("session"), "POST", "/start", undefined, { id, way, text: words, key }, BASE);
+  const r = obj(await ask().catch((e: unknown) => {
+    if (e instanceof SalesforceError && (e.code !== "upstream" || e.apexCode)) throw e;
+    return ask();
+  }));
   if (typeof r.message !== "string" || !validId(c, r.message) || typeof r.state !== "string") throw new SalesforceError("upstream", "message answer did not match");
   return { id: r.message, state: r.state, fresh: r.fresh === true, email: text(r.email, 254) };
 }

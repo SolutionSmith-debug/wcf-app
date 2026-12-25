@@ -71,12 +71,16 @@ global with sharing class WCF_AppReach {
         String full = UserInfo.getUserId() + ':' + key;
         WCF_Staff_Message__c m = WIDE.byKey(full);
         if (m != null && (m.Outreach__c != o.Id || m.Way__c != way)) { no(400, 'bad_request'); return; }
+        // The app sends the words it was given, so the same key never stands for other words than the ones kept here.
+        if (m != null && m.State__c != FAILED && flat(m.Body__c) != flat(text)) { no(400, 'bad_request'); return; }
         if (m != null && m.State__c != FAILED) { WCF_AppApi.send(200, started(m, p)); return; }
         if (!isOpen(o)) { no(409, 'closed'); return; }
         if (p.stop != null) { no(409, p.stop); return; }
         if (way == 'Email' && p.email == null) { no(409, 'no_email'); return; }
         if (way == 'Email' && p.emailStop != null) { no(409, p.emailStop); return; }
         if (way == 'App' && o.Contact__c == null) { no(409, 'no_account'); return; }
+        // Taken in turns for one follow-up, so several people writing at the same moment can't pass the day's limit together.
+        if (m == null) WIDE.turn(o.Id);
         if (m == null && WIDE.today(o) >= DAY_LIMIT) { no(409, 'too_many'); return; }
         if (m == null) m = new WCF_Staff_Message__c(Send_Key__c = full, Outreach__c = o.Id, Contact__c = o.Contact__c, Way__c = way);
         m.Body__c = text.trim();
@@ -194,14 +198,15 @@ global with sharing class WCF_AppReach {
                 p.doNotCall = o.Lead__r.DoNotCall == true;
             }
         }
+        void turn(Id oid) { WCF_Outreach__c o = [SELECT Id FROM WCF_Outreach__c WHERE Id = :oid FOR UPDATE]; }
         void save(WCF_Staff_Message__c m) { upsert m; }
         WCF_Staff_Message__c byKey(String full) {
-            List<WCF_Staff_Message__c> ms = [SELECT Id, State__c, Way__c, Outreach__c FROM WCF_Staff_Message__c WHERE Send_Key__c = :full LIMIT 1];
+            List<WCF_Staff_Message__c> ms = [SELECT Id, State__c, Way__c, Outreach__c, Body__c FROM WCF_Staff_Message__c WHERE Send_Key__c = :full LIMIT 1];
             return ms.isEmpty() ? null : ms[0];
         }
-        /** Only the staff member who wrote it says what became of it. */
+        /** Only the staff member who wrote it says what became of it. Locked, so saying it twice at once adds one line. */
         WCF_Staff_Message__c message(Id mid) {
-            List<WCF_Staff_Message__c> ms = [SELECT Id, State__c, Way__c, Outreach__c, Body__c FROM WCF_Staff_Message__c WHERE Id = :mid AND CreatedById = :UserInfo.getUserId()];
+            List<WCF_Staff_Message__c> ms = [SELECT Id, State__c, Way__c, Outreach__c, Body__c FROM WCF_Staff_Message__c WHERE Id = :mid AND CreatedById = :UserInfo.getUserId() FOR UPDATE];
             return ms.isEmpty() ? null : ms[0];
         }
         Integer today(WCF_Outreach__c o) {
@@ -214,6 +219,7 @@ global with sharing class WCF_AppReach {
     static final WideReads WIDE = new WideReads();
 
     static String route() { return RestContext.request.requestURI.substringBefore('?').substringAfter('/wcfappreach/v1/').removeEnd('/').toLowerCase(); }
+    static String flat(String s) { return s == null ? '' : s.replaceAll('\\s+', ' ').trim(); }
     static String str(Object x) { return x instanceof String ? (String) x : null; }
     static void no(Integer status, String code) { WCF_AppApi.send(status, WCF_AppApi.err(code)); }
     static void broke(String how, Exception e) {

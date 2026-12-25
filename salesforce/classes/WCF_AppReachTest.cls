@@ -77,6 +77,7 @@ private class WCF_AppReachTest {
         System.assertEquals(s.get('message'), again.get('message'), 'the same press is the same message');
         System.assertEquals(false, again.get('fresh'));
         System.assertEquals('Sent', again.get('state'));
+        System.assertEquals(400, start(o.Id, 'email', 'Other words', 'aaaaaaaa-aaaa-aaaa').get('_status'), 'a key never stands for other words');
         o = risk();
         System.assertEquals('Pending Outreach', o.Status__c, 'a message never closes a follow-up');
         System.assertEquals(1, o.Log__c.countMatches('Sent an email: Hi Zz, Please call us.'), o.Log__c);
