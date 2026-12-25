@@ -96,7 +96,7 @@ function Compose({ to, ways, onSent }: { to: ReachTo; ways: ReachWays; onSent: (
     try {
       onSent(await api.reachMessage(to.id, way, text));
     } catch (x) {
-      setErr(x instanceof ApiError && x.code === "email_failed" ? "The email didn't go out, and nothing was logged. Check the address and try again." : errorText(x));
+      setErr(x instanceof ApiError && x.code === "email_failed" ? "The email didn't go out, and nothing was logged. Try again in a few minutes. If it fails again, check the address or call them." : errorText(x));
       setBusy(false);
     }
   };

@@ -80,8 +80,8 @@ async function email(c: C, id: string, kind: "approved" | "link"): Promise<Told>
     const { url } = await makeHoursLink(c.env, origin(c), id);
     const after = [`The link is yours alone and works for ${LINK_DAYS} days, so please don't pass it on.`, `Questions? Email ${CONTACT_EMAIL}.`];
     return await deliver(c.env, "hours", p.email, kind === "approved"
-      ? { subject: "Your volunteer hours are approved", lead: "Thank you for your time. WCF approved your volunteer hours, and your certificate is ready for you or your employer.", button: { text: "Get your certificate", url }, after }
-      : { subject: "Log your volunteer hours with WCF", lead: "Thank you for volunteering. Use this page to tell WCF about your hours. Once they're approved, you can download a certificate for yourself or your employer.", button: { text: "Log your hours", url }, after });
+      ? { subject: "Your volunteer hours are approved", lead: "Thank you for your time. WCF approved your volunteer hours, and your certificate is ready for you or your employer.", button: { text: "Get your certificate", url }, after, from: "community" }
+      : { subject: "Log your volunteer hours with WCF", lead: "Thank you for volunteering. Use this page to tell WCF about your hours. Once they're approved, you can download a certificate for yourself or your employer.", button: { text: "Log your hours", url }, after, from: "community" });
   } catch (e) {
     // The hours are saved either way: say the email didn't go, never that the approval failed.
     console.error("hours_email_failed", e instanceof SalesforceError ? e.code : e instanceof Error ? e.name : "error");

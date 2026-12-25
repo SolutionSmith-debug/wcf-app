@@ -62,6 +62,7 @@ private class WCF_AppReachTest {
         System.assertEquals('zz.reachone@example.com', w.get('email'));
         System.assertEquals('555-010-1000', w.get('phone'));
         System.assertEquals(true, w.get('sensitive'));
+        System.assertEquals(WCF_AppTracks.SAFETY, w.get('track'), 'no program address for a flagged follow-up');
         Test.startTest();
         Map<String, Object> s = start(o.Id, 'email', 'Hi Zz,\nPlease call us.', 'aaaaaaaa-aaaa-aaaa');
         System.assertEquals(200, s.get('_status'), String.valueOf(s));
@@ -77,6 +78,7 @@ private class WCF_AppReachTest {
         System.assertEquals(s.get('message'), again.get('message'), 'the same press is the same message');
         System.assertEquals(false, again.get('fresh'));
         System.assertEquals('Sent', again.get('state'));
+        System.assertEquals(400, start(o.Id, 'email', 'Other words', 'aaaaaaaa-aaaa-aaaa').get('_status'), 'a key never stands for other words');
         o = risk();
         System.assertEquals('Pending Outreach', o.Status__c, 'a message never closes a follow-up');
         System.assertEquals(1, o.Log__c.countMatches('Sent an email: Hi Zz, Please call us.'), o.Log__c);

@@ -281,6 +281,7 @@ export function errorText(e: unknown): string {
       case "no_account": return "They don't have an app account, so nothing was sent.";
       case "too_many": return "They've had five messages from WCF in the past day, so nothing was sent. Try again tomorrow.";
       case "private_words": return "The message names something private, so nothing was sent. Take it out and try again.";
+      case "not_finished": return "This didn't go through. Press Send again: it can't arrive twice.";
       case "unsure": return "This may already have gone out, so it wasn't sent again. Look at the follow-up's history first.";
       case "message_too_long": return "The message is too long (1,000 characters max).";
       case "call_note_too_long": return "The note is too long (500 characters max).";

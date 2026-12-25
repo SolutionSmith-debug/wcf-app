@@ -26,6 +26,8 @@
   //                                    postage. Without it staff make labels in ShipStation.
   //   SHOP_PRODUCTS_KEY                a second key from the website, for products and the members' shop. WCF's admin makes
   //                                    it on the website: WooCommerce > WCF App Shop. Not a WooCommerce key.
+  //   GOOGLE_MAIL_CLIENT_ID, GOOGLE_MAIL_CLIENT_SECRET   WCF's own Google app, for sending email as the info address
+  //                                    (README "Email"). MAIL_SENDERS: the program addresses, as JSON.
   //   QBO_CLIENT_ID, QBO_CLIENT_SECRET WCF's own Intuit app, for the Spending page (read only; README "Spending from
   //                                    QuickBooks"). Without them the page says it isn't connected.
   //   QBO_TEST_CLIENT_ID, QBO_TEST_CLIENT_SECRET   the same Intuit app's development keys, for the practice company
@@ -67,7 +69,8 @@
     // "1" = a new interest form sends the account email.
     "INTEREST_INVITES": "0",
     // "outbox" keeps account emails in an encrypted list for Salesforce admins. "send" sends real
-    // email to the addresses on MAIL_ALLOW ("*" = everyone, Production only) and needs the send_email binding.
+    // email to the addresses on MAIL_ALLOW ("*" = everyone, Production only). "admin" sends real email to STAFF_ALERT_TO and
+    // nobody else. Both need Google connected on Systems & Governance (README "Email").
     "MAIL_MODE": "outbox",
     "MAIL_ALLOW": "",
     // Storage alerts (photo and video storage filling up). WCF's admin mailbox, set in wrangler.local.jsonc.

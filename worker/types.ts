@@ -105,11 +105,16 @@ export interface Env {
    */
   SPONSOR_FORM_DOG?: string;
   SPONSOR_FORM_OTHER?: string;
-  /** "send" = real email. Anything else keeps emails in the encrypted outbox. */
+  /** "send" = real email to MAIL_ALLOW. "admin" = real email to STAFF_ALERT_TO and nobody else. Anything else keeps emails in the encrypted outbox. */
   MAIL_MODE?: string;
   /** Comma-separated addresses that may get real email. "*" = anyone (Production only). */
   MAIL_ALLOW?: string;
   MAIL_FROM?: string;
+  /** Sending through Google as the info address (worker/google-mail.ts): the Google app's keys. Secrets, never committed. */
+  GOOGLE_MAIL_CLIENT_ID?: string;
+  GOOGLE_MAIL_CLIENT_SECRET?: string;
+  /** The program addresses, as JSON: resiliency, k9, community, admin. A secret, never committed. One left out uses the info address. */
+  MAIL_SENDERS?: string;
   /** The app's own address, for links in emails (never taken from the request). */
   APP_ORIGIN?: string;
   /** Cloudflare Email Service. Present only once the domain is set up for it. */

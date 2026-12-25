@@ -2,10 +2,13 @@
 // tell someone looking at the phone that the person is in one.
 //
 // Emails carry a 6-digit code to type, never a one-time link: some mail filters open links first.
-// Real sending needs MAIL_MODE=send, the Cloudflare email binding, and the address on MAIL_ALLOW.
+// Real sending goes through Google as WCF's info address (google-mail.ts), or Cloudflare's email binding where Google's keys
+// aren't set. MAIL_MODE=send reaches the addresses on MAIL_ALLOW; MAIL_MODE=admin reaches WCF's admin mailbox and nobody else.
 // Everything else goes to the encrypted outbox that Salesforce admins can read in Systems & Governance.
 
+import type { SenderKey } from "../src/lib/mail-setup";
 import { open, seal } from "./crypto";
+import { GoogleMailError, adminBox, googleMail, mailState, sendByGoogle, senderAddress } from "./google-mail";
 import { now } from "./session";
 import type { Env, OutboxMail } from "./types";
 
@@ -137,28 +140,58 @@ ${m.after.map(p).join("")}
 }
 
 function mayReceive(env: Env, to: string): boolean {
+  if (env.MAIL_MODE === "admin") return to !== "" && to === adminBox(env);
+  if (env.MAIL_MODE !== "send") return false;
   const list = (env.MAIL_ALLOW ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
   return list.includes("*") || list.includes(to);
 }
 
 /** Addresses never reach the logs. */
-export async function sendMail(env: Env, origin: string, kind: MailKind, to: string, code = "", facts?: ReminderFacts | DeviceFacts): Promise<"sent" | "outbox" | "failed"> {
-  return send(env, kind, to, render(kind, origin, code, facts));
+export async function sendMail(env: Env, origin: string, kind: MailKind, to: string, code = "", facts?: ReminderFacts | DeviceFacts, from: SenderKey = "info"): Promise<"sent" | "outbox" | "failed"> {
+  return send(env, kind, to, render(kind, origin, code, facts), from).catch(notSure);
 }
+
+/** from: whose address it goes out from (src/lib/mail-setup.ts). Left out = WCF's info address. */
+interface Note { subject: string; hello?: string; lead: string; button?: { text: string; url: string }; after: string[]; from?: SenderKey; replyTo?: string }
 
 /** Any other note, such as one to WCF staff: a subject, a first line, a button if there is a page to open, and the lines after it, in the same plain layout. */
-export async function deliver(env: Env, kind: string, to: string, m: { subject: string; hello?: string; lead: string; replyTo?: string; button?: { text: string; url: string }; after: string[] }): Promise<"sent" | "outbox" | "failed"> {
-  return send(env, kind, to, layout({ subject: m.subject, hello: m.hello, lead: m.lead, button: m.button, after: m.after }), m.replyTo);
+export async function deliver(env: Env, kind: string, to: string, m: Note): Promise<"sent" | "outbox" | "failed"> {
+  return deliverOnce(env, kind, to, m).catch(notSure);
+}
+/** The same, but throws MailUnsure when the email may have gone: for whoever must never send it twice. */
+export async function deliverOnce(env: Env, kind: string, to: string, m: Note): Promise<"sent" | "outbox" | "failed"> {
+  return send(env, kind, to, layout({ subject: m.subject, hello: m.hello, lead: m.lead, button: m.button, after: m.after }), m.from ?? "info", m.replyTo);
+}
+/** The mail service never said whether it took the email. */
+export class MailUnsure extends Error {}
+function notSure(e: unknown): "failed" {
+  if (e instanceof MailUnsure) return "failed";
+  throw e;
 }
 
-async function send(env: Env, kind: string, to: string, m: { subject: string; text: string; html: string }, replyTo?: string): Promise<"sent" | "outbox" | "failed"> {
-  if (env.MAIL_MODE === "send" && env.EMAIL && env.MAIL_FROM && mayReceive(env, to)) {
-    try {
-      await env.EMAIL.send({ from: { email: env.MAIL_FROM, name: "Warriors Choice Foundation" }, to, subject: m.subject, text: m.text, html: m.html, ...(replyTo ? { replyTo } : {}) });
-      return "sent";
-    } catch (e) {
-      console.error("mail_failed", kind, (e as { code?: string }).code ?? "unknown");
-      return "failed";
+/** Waits before asking again when the mail service says too many are going out at once. That refusal is certain, so asking again can't send twice. */
+const BUSY_WAITS_MS = [400, 900, 1800, 3000];
+
+async function send(env: Env, kind: string, to: string, m: { subject: string; text: string; html: string }, sender: SenderKey, replyTo?: string): Promise<"sent" | "outbox" | "failed"> {
+  // Google's keys are in but nobody has connected it yet: held like everything else, not lost.
+  const google = googleMail(env), ready = google ? (await mailState(env)) !== "ready" : Boolean(env.EMAIL && env.MAIL_FROM);
+  if (mayReceive(env, to) && ready) {
+    for (let tries = 0; ; tries++) {
+      try {
+        if (google) await sendByGoogle(env, { from: senderAddress(env, sender), to, subject: m.subject, text: m.text, html: m.html });
+        else await env.EMAIL!.send({ from: { email: env.MAIL_FROM!, name: "Warriors Choice Foundation" }, to, subject: m.subject, text: m.text, html: m.html, ...(replyTo ? { replyTo } : {}) });
+        return "sent";
+      } catch (e) {
+        const code = (e as { code?: string }).code ?? "unknown";
+        if ((code === "E_RATE_LIMIT_EXCEEDED" || code === "busy") && tries < BUSY_WAITS_MS.length) {
+          // Spread out, so everyone who was refused together doesn't come back together.
+          await new Promise((r) => setTimeout(r, BUSY_WAITS_MS[tries] * (0.5 + Math.random())));
+          continue;
+        }
+        console.error("mail_failed", kind, code, e instanceof GoogleMailError ? e.message : "");
+        if (code === "unsure") throw new MailUnsure();
+        return "failed";
+      }
     }
   }
   const sealed = await seal(env.TOKEN_ENC_KEY, JSON.stringify({ to, subject: m.subject, text: m.text }));

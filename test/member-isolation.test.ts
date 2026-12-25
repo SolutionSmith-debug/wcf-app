@@ -1557,6 +1557,24 @@ describe("a new interest form", () => {
     expect((await (await call(e, `${APP}/api/accounts/review`, { cookie })).json<{ count: number }>()).count).toBe(3);
   });
 
+  it("puts someone on the staff list when their invitation email didn't go out, and an approval sends a new one", async () => {
+    salesforce();
+    let down = true;
+    const out: string[] = [];
+    const real = { ...e, MAIL_MODE: "send", MAIL_ALLOW: "*", MAIL_FROM: "app@example.org",
+      EMAIL: { send: async (m: { to: string }) => { if (down) throw new Error("down"); out.push(m.to); } } as unknown as Env["EMAIL"] };
+    await poll(real);
+    interest = [row(1)];
+    await poll(real);
+    await poll(real);
+    expect(await invites()).toEqual([{ contact_id: CONTACT_A, status: "review", reason: "email_failed" }]);
+    down = false;
+    people = { [CONTACT_A]: { name: "Ann Example", email: "ann@example.org" } };
+    expect((await call(real, `${APP}/api/accounts/invite/${CONTACT_A}`, { method: "POST", write: true, cookie: await staff(), body: "{}" })).status).toBe(200);
+    expect(out).toEqual(["ann@example.org"]);
+    expect((await invites()).map((i) => i.status).sort()).toEqual(["closed", "sent"]);
+  });
+
   it("reminds someone who already has an account, and never re-points it", async () => {
     salesforce();
     await join(CONTACT_A, "ann@example.org");
