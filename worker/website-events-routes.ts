@@ -9,7 +9,7 @@
 
 import { Hono } from "hono";
 import {
-  EVENT_LISTS, campaignNameFor, type EventInput, type EventList, type SignupCampaign, type SiteEvent, type SiteImage, type WebsiteEventsData,
+  EVENT_LIMITS, EVENT_LISTS, campaignNameFor, type EventInput, type EventList, type SignupCampaign, type SiteEvent, type SiteImage, type WebsiteEventsData,
 } from "../src/lib/website-events";
 import { useMock } from "./data";
 import { jsonObject, requireAppWrite, requireSession, sfAnswer, type C } from "./guard";
@@ -327,7 +327,8 @@ websiteEvents.post("/move", requireAppWrite, async (c) => {
     const from = found.list;
     const date = found.event.fields.date ?? "";
     if (to === "upcoming" && (!isDay(date) || date < todayEt())) return c.json({ error: "date_passed" }, 400);
-    if (to !== "past" && l.events[to].length >= 100) return c.json({ error: "too_many" }, 400);
+    // A list one event longer than the app reads (storedEvents) would stop every later read of the website's lists.
+    if (l.events[to].length >= (to === "past" ? EVENT_LIMITS.pastEvents : EVENT_LIMITS.events)) return c.json({ error: "too_many" }, 400);
 
     const campaignId = forStaff(found.event, s.site).campaignId;
     await syncCampaign(sf, campaignId, to === "upcoming");

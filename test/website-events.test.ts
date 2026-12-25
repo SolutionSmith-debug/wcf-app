@@ -577,6 +577,21 @@ describe("Website events page", () => {
     expect(log).toEqual({ outcome: "error", detail: "upcoming to held" });
   });
 
+  it("won't archive a 301st past event, which would stop the app reading the website's lists", async () => {
+    setUp();
+    const many = Array.from({ length: 300 }, (_, n) => ({ wcfId: `epast${String(n).padStart(4, "0")}`, date: "2025-01-01", title: `Sample past ${n}` }));
+    fake.blocks[102].raw = `<script>const allEvents = ${MARK_START}${JSON.stringify(many)}${MARK_END};</script>`;
+    const ck = await signIn();
+    const d = await page(ck);
+    expect(d.lists.past).toHaveLength(300);
+    const res = await post(ck, "move", { version: d.version, id: d.lists.upcoming[0].id, to: "past" });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "too_many" });
+    expect(fake.writes).toEqual([]);
+    expect(fake.campaigns["701WK00000PANTRAAA"].active).toBe(true);
+    expect((await call(e, `${BASE}/api/website-events`, { cookie: ck })).status).toBe(200);
+  });
+
   it("needs the app's header and a session for every change", async () => {
     setUp();
     const ck = await signIn();

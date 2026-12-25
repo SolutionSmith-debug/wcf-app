@@ -22,7 +22,7 @@ export function eventError(e: unknown): string {
     changed: "The website's events changed since this page loaded. The lists below are up to date: check them and try again.",
     date_passed: "That date has passed. The website's upcoming list only shows events from today on. Change the date, or move it to past events.",
     take_down_first: "Take the event off the website first, then delete it.",
-    too_many: "That list is full (100 events). Delete or archive some first.",
+    too_many: "That list is full (100 events, or 300 past events). Delete or archive some first.",
     bad_title: `Give the event a title (up to ${EVENT_LIMITS.title} characters).`,
     bad_date: "Pick the event's date.",
     bad_time: `Say when it runs, like "1PM - 4PM" (up to ${EVENT_LIMITS.time} characters).`,
