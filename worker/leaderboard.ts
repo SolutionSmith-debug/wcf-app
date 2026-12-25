@@ -129,6 +129,12 @@ leaderboard.use("*", requireMember, noInput, async (c, next) => {
 
 const LIMIT: Limit = { free: 20, capS: 3600 };
 const slow = (c: MC) => slowDown(c.env, "member-leaderboard", c.get("member").memberId, LIMIT);
+/**
+ * A 100 MB video is 13 pieces, and a piece that fails is sent again twice. Every piece is a counted write, and the count is one for
+ * the whole app and the month: without this, one account sending a piece over and over would stop every upload until the month ends.
+ */
+const PIECES: Limit = { free: 300, capS: 600, quietS: 6 * 3600 };
+const slowPieces = (c: MC) => slowDown(c.env, "member-leader-pieces", c.get("member").memberId, PIECES);
 const only = (b: Record<string, unknown> | null, keys: string[]): b is Record<string, unknown> =>
   b !== null && Object.keys(b).length === keys.length && keys.every((k) => Object.hasOwn(b, k));
 
@@ -276,6 +282,8 @@ leaderboard.put("/video/part/:n", requireAppWrite, async (c) => {
   const t = await readToken(c, c.req.header("X-Upload")), bucket = c.env.MEDIA, n = Number(c.req.param("n")), len = Number(c.req.header("Content-Length"));
   if (!t || !bucket) return c.json({ error: "bad_upload" }, 400);
   if (!/^\d{1,3}$/.test(c.req.param("n")) || n < 1 || n > Math.ceil(t.s / PART_BYTES) || !Number.isFinite(len) || len <= 0 || len > PART_BYTES) return c.json({ error: "bad_request" }, 400);
+  const w = await slowPieces(c);
+  if (w) return wait(c, w);
   if (!c.req.raw.body) return c.json({ error: "bad_request" }, 400);
   if (!(await takeOps(c.env, 1, 0))) return full(c);
   try {
@@ -290,6 +298,9 @@ leaderboard.post("/video/finish", requireAppWrite, async (c) => {
   if (!b || !t || !bucket) return c.json({ error: "bad_upload" }, 400);
   const parts = list(b.parts, 200).flatMap((p, i): R2UploadedPart[] => (p.n === i + 1 && typeof p.etag === "string" && p.etag && p.etag.length <= 200 ? [{ partNumber: i + 1, etag: p.etag }] : []));
   if (parts.length !== Math.ceil(t.s / PART_BYTES)) return c.json({ error: "bad_request" }, 400);
+  // Putting the pieces together is a counted write too, and can be asked for again and again with one token.
+  const w = await slowPieces(c);
+  if (w) return wait(c, w);
   const drop = async () => {
     await bucket.resumeMultipartUpload(t.k, t.m).abort().catch(() => undefined);
     await dropProof(c.env, t.k);

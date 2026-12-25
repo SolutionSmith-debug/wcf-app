@@ -4504,6 +4504,21 @@ describe("the leaderboard: every member sees the same one, each changes only the
     expect([await play(), await play(), await play()]).toEqual([200, 200, 200]);
   });
 
+  it("slows someone who keeps sending pieces of one video, so one account can't use up the month's storage", async () => {
+    const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef), video = testMp4({ pad: 200 });
+    const start = await a.post(`${L}/video/start`, { ...good, event: "squat", mark: 205, type: "video/mp4", size: video.length }), token = String(start.body.token);
+    const writes = async () => (await env.DB.prepare("SELECT COALESCE(SUM(class_a), 0) AS n FROM media_ops").first<{ n: number }>())!.n;
+    // A 100 MB video is 13 pieces, each sent up to three times. This is the same piece 300 times: every one is a counted write.
+    let sent = 0;
+    for (let i = 0; i < 300; i++) if ((await piece(a, token, video)).status === 200) sent++;
+    expect(sent).toBe(300);
+    const before = await writes(), more = await piece(a, token, video);
+    expect([more.status, (await more.json<{ error: string }>()).error, await writes()]).toEqual([429, "slow_down", before]);
+    // Putting the pieces together is counted with them. Someone else's video isn't.
+    expect((await a.post(`${L}/video/finish`, { token, parts: [{ n: 1, etag: "x" }] })).status).toBe(429);
+    expect((await film(b, video)).status).toBe(200);
+  });
+
   it("gives each person one page code for each viewer, and never the same one to two viewers", async () => {
     lf.rows = [row(CONTACT_A, "squat", 205), row(CONTACT_A, "bench", 135), row(CONTACT_B, "squat", 225)];
     const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
