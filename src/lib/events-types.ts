@@ -77,6 +77,16 @@ export interface HoursRow {
   method: CheckInMethod | null;
 }
 
+/**
+ * Whether hours staff just added for an event are in the log now, when they weren't before the press. The answer to a save
+ * can be lost after Salesforce kept the hours, and nothing stops the same hours being added a second time: so the page
+ * reads the log again before it says the save failed. Only the log's 90 days can be looked at: an older day still says it failed.
+ */
+export function hoursWentIn(before: HoursLog, after: HoursLog, sent: { personId: string; eventId: string; day: string; hours: number }): boolean {
+  const had = new Set(before.rows.map((r) => r.id));
+  return after.rows.some((r) => !had.has(r.id) && r.personId === sent.personId && r.eventId === sent.eventId && r.day === sent.day && r.hours === sent.hours && r.method === "Entered");
+}
+
 export interface HoursLog {
   asOf: string | null;
   today: string | null;
