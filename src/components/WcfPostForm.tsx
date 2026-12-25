@@ -84,7 +84,7 @@ export function WcfPostForm({ space, name, topics, send }: {
         <fieldset className="field">
           <legend>What is it?</legend>
           <div className="radios">
-            {KINDS.map((k) => <label key={k.value} className="check"><input type="radio" name={`${id}-k`} checked={kind === k.value} onChange={() => setKind(k.value)} /><span>{k.label}</span></label>)}
+            {KINDS.map((k) => <label key={k.value}><input type="radio" name={`${id}-k`} checked={kind === k.value} onChange={() => setKind(k.value)} /><span>{k.label}</span></label>)}
           </div>
         </fieldset>
       )}
