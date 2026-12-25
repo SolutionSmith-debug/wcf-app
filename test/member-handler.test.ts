@@ -358,6 +358,15 @@ describe("training photos and videos", () => {
 });
 
 describe("correcting and taking back", () => {
+  it("What you've sent says how many older things Salesforce left out of the list", async () => {
+    salesforce();
+    const a = await member(e, CONTACT_A, "ann@example.org");
+    const read = async () => (await a.go("/api/member/handler/uploads")).json<{ missing: number }>();
+    expect((await read()).missing).toBe(0);
+    salesforce((u) => (u.pathname.endsWith("/wcfmemberhandler/v1/uploads") ? Response.json({ contactId: CONTACT_A, dogs: [], uploads: [], totals: [], missing: 12 }) : undefined));
+    expect((await read()).missing).toBe(12);
+  });
+
   it("a receipt can be corrected; a photo can't", async () => {
     salesforce();
     const a = await member(e, CONTACT_A, "ann@example.org");

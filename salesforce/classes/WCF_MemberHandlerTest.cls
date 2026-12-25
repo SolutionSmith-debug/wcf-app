@@ -103,6 +103,14 @@ private class WCF_MemberHandlerTest {
         System.assertEquals(200, RestContext.response.statusCode);
         System.assertEquals(String.valueOf(a.Id), RestContext.response.headers.get('X-WCF-Contact'));
         System.assertEquals(jpeg().size(), RestContext.response.responseBody.size());
+
+        // A list that holds fewer than there are says how many it leaves out.
+        System.assertEquals(0, list1.get('missing'));
+        insert spent(a.Id, dogId, '2025-01-01', 10);
+        WCF_MemberHandler.PAGE = 1;
+        list1 = call('GET', 'uploads', new Map<String, String>{ 'contact' => a.Id }, null);
+        System.assertEquals(1, ((List<Object>) list1.get('uploads')).size());
+        System.assertEquals(1, list1.get('missing'));
     }
 
     static WCF_Handler_Upload__c spent(Id cid, Id dogId, String dayText, Decimal amount) {

@@ -106,7 +106,7 @@ function HandlerPages({ info, patch, onEnd, onChanged }: { info: HandlerInfo; pa
       )}
       {list && <Totals t={list.totals} />}
       {list && list.totals.years.length > 0 && <TaxReport t={list.totals} items={list.uploads} />}
-      {list && <Sent items={list.uploads} onChanged={added} />}
+      {list && <Sent items={list.uploads} missing={list.missing} onChanged={added} />}
       <p className="hint after">Photos and videos are kept in WCF&rsquo;s app storage. Receipts and records are kept in WCF&rsquo;s records under your name. Something wrong? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
     </>
   );
@@ -581,7 +581,7 @@ function TaxReport({ t, items }: { t: HandlerUploads["totals"]; items: HandlerUp
   );
 }
 
-function Sent({ items, onChanged }: { items: HandlerUpload[]; onChanged: () => void }) {
+function Sent({ items, missing, onChanged }: { items: HandlerUpload[]; missing: number; onChanged: () => void }) {
   const keys = uploadKeys(items);
   return (
     <section className="panel" aria-labelledby="sent-h">
@@ -591,6 +591,7 @@ function Sent({ items, onChanged }: { items: HandlerUpload[]; onChanged: () => v
           {items.map((u, i) => <SentItem key={keys[i]} u={u} onChanged={onChanged} />)}
         </ul>
       )}
+      {missing > 0 && <p className="hint">These are the newest {items.length}. {missing.toLocaleString("en-US")} older {missing === 1 ? "one isn\u2019t" : "ones aren\u2019t"} listed here. WCF still has {missing === 1 ? "it" : "them"}.</p>}
       <p className="hint">You can take something back until WCF has looked at it.</p>
     </section>
   );

@@ -270,7 +270,8 @@ export async function handlerUploads(env: Env, contactId: string, mock: boolean)
     const s = await shapeUpload(env, contactId, u, names, mock);
     if (s) uploads.push(s);
   }
-  return { uploads, totals: receiptTotals(list(raw.totals)) };
+  const missing = typeof raw.missing === "number" && Number.isInteger(raw.missing) && raw.missing > 0 ? Math.min(raw.missing, 100_000) : 0;
+  return { uploads, missing, totals: receiptTotals(list(raw.totals)) };
 }
 
 /** Every receipt of theirs dated in the period, oldest first, and their name, for the report they give their tax preparer. */

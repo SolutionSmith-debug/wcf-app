@@ -162,7 +162,8 @@ export function expensePeriod(key: string): ExpensePeriod | null {
 }
 export const expenseFile = (key: string): string => `WCF-Service-Dog-Expenses-${key.toUpperCase()}.pdf`;
 
-export interface HandlerUploads { uploads: HandlerUpload[]; totals: ReceiptTotals }
+/** missing: how many more they sent than are in uploads, which is the newest only. 0 when the list is whole. */
+export interface HandlerUploads { uploads: HandlerUpload[]; missing: number; totals: ReceiptTotals }
 
 /** Staff view of one upload (GET /api/handler-uploads). */
 export interface StaffUpload {

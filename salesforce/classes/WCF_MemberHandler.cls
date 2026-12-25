@@ -2,7 +2,8 @@
  * WCF_MemberHandler: what the WCF web app may do for dog handlers, who sign in to the app and have no Salesforce login.
  *
  *   GET  /services/apexrest/wcfmemberhandler/v1/me?contact=<Contact Id>        is this person a handler, and their dogs
- *   GET  /services/apexrest/wcfmemberhandler/v1/uploads?contact=<Contact Id>   what they sent (newest 300) and receipt sums
+ *   GET  /services/apexrest/wcfmemberhandler/v1/uploads?contact=<Contact Id>   what they sent (newest 300, and how many more
+ *                                                                              there are than that) and receipt sums
  *   GET  /services/apexrest/wcfmemberhandler/v1/expenses?contact=&from=&to=    every receipt of theirs dated in those days, and
  *                                                                              their name, for the report for their taxes
  *   GET  /services/apexrest/wcfmemberhandler/v1/file?contact=&upload=          one receipt's or record's file (their own)
@@ -48,7 +49,8 @@ global without sharing class WCF_MemberHandler {
         'application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/heic' => 'heic', 'video/mp4' => 'mp4', 'video/quicktime' => 'mov'
     };
     @TestVisible static final Integer MAX_FILE = 4500000;
-    static final Integer PAGE = 300;
+    /** How many uploads one list holds: the newest. What that leaves out is counted, so the page can say so. */
+    @TestVisible static Integer PAGE = 300;
     @TestVisible static Integer EXPENSES_MAX = 2000;
     /** Practice: up to 5 hours a session, logged up to 30 days back, taken back up to 14 days after logging, 13 weeks shown. */
     static final Integer MINUTES_MAX = 300, BACK_DAYS = 30, REMOVE_DAYS = 14, LIST_DAYS = 91, SKILLS_MAX = 12;
@@ -215,13 +217,15 @@ global without sharing class WCF_MemberHandler {
         List<Object> rows = new List<Object>();
         for (WCF_Handler_Upload__c u : Database.query('SELECT ' + FIELDS + ' FROM WCF_Handler_Upload__c WHERE Handler__c = :cid ORDER BY CreatedDate DESC, Id DESC LIMIT ' + PAGE))
             rows.add(row(u));
+        // A full list may not be all of them: the older ones it leaves out are counted (up to 5,000 in all).
+        Integer missing = rows.size() == PAGE ? Math.max(0, [SELECT COUNT() FROM WCF_Handler_Upload__c WHERE Handler__c = :cid LIMIT 5000] - rows.size()) : 0;
         List<Object> totals = new List<Object>();
         for (AggregateResult a : [SELECT CALENDAR_YEAR(Taken_On__c) y, CALENDAR_MONTH(Taken_On__c) m, Category__c cat, SUM(Amount__c) amt, COUNT(Id) n
                                   FROM WCF_Handler_Upload__c
                                   WHERE Handler__c = :cid AND Kind__c = 'Receipt' AND Taken_On__c != null AND Amount__c != null
                                   GROUP BY CALENDAR_YEAR(Taken_On__c), CALENDAR_MONTH(Taken_On__c), Category__c LIMIT 2000])
             totals.add(new Map<String, Object>{ 'year' => a.get('y'), 'month' => a.get('m'), 'category' => a.get('cat'), 'amount' => a.get('amt'), 'count' => a.get('n') });
-        return new Map<String, Object>{ 'contactId' => cid, 'dogs' => dogList(placements(cid)), 'uploads' => rows, 'totals' => totals };
+        return new Map<String, Object>{ 'contactId' => cid, 'dogs' => dogList(placements(cid)), 'uploads' => rows, 'missing' => missing, 'totals' => totals };
     }
 
     /** Receipts by the day on them, oldest first. more: there were too many to send, so the app makes no report rather than a short one. */
