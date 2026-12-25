@@ -278,6 +278,7 @@ export function memberError(e: unknown): string {
     case "bad_signin": return "That email address and password don't match. Check both, or choose \"Forgot your password?\"";
     case "bad_code": return "That code isn't right. Check the latest email from WCF and type the 6 digits again.";
     case "code_expired": return "That code has run out. Choose \"Send the code again\" for a new one.";
+    case "signin_again": return "That code has run out, and it's too late to send it again. Type your password and sign in again: we'll email you a new code.";
     case "bad_invite": return "That email address and code don't match, or the code has run out. Check the email from WCF, or choose \"Send the code again\".";
     case "already_joined": return "There is already an account for you. Try signing in instead.";
     case "slow_down": return `That's a lot of tries. For your safety, wait ${waitText(e.body.seconds)} and try again. You are not locked out.`;

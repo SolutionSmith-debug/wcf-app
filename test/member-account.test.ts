@@ -247,6 +247,22 @@ describe("signing in", () => {
     expect((await b.post("/api/member/code", { code: await lastCode(e, ANN) })).status).toBe(200);
   });
 
+  it("has nothing to send again once the 15 minutes are over, and says to sign in again instead", async () => {
+    await joined();
+    const b = new Browser(e);
+    await b.post("/api/member/signin", { email: ANN, password: GOOD_PW });
+    await env.DB.prepare("UPDATE member_codes SET expires_at = ?").bind(now() - 1).run();
+    const sent = (await mails(e)).length;
+    // The page reads "code_expired" as: choose "Send the code again". From that very button it would go round in a circle.
+    expect(await b.post("/api/member/code/resend")).toEqual({ status: 400, body: { error: "signin_again" } });
+    b.jar.delete("__Host-wcf_code"); // the browser lets the cookie go after 15 minutes too
+    expect(await b.post("/api/member/code/resend")).toEqual({ status: 400, body: { error: "signin_again" } });
+    expect((await mails(e)).length).toBe(sent);
+    // Signing in again is what sends a new code, and that one works.
+    expect((await b.post("/api/member/signin", { email: ANN, password: GOOD_PW })).body).toEqual({ next: "code" });
+    expect((await b.post("/api/member/code", { code: await lastCode(e, ANN) })).body).toEqual({ next: "home" });
+  });
+
   it("never says whether an address has an account", async () => {
     await joined();
     const b = new Browser(e);

@@ -185,8 +185,10 @@ member.post("/code", requireAppWrite, async (c) => {
 /** Send the code again, to the same address, for the same browser. */
 member.post("/code/resend", requireAppWrite, async (c) => {
   const p = await pendingCode(c);
+  // Once the 15 minutes are over nothing is waiting in this browser, so there is no address to send to. That has its own
+  // word: the page reads "code_expired" as "choose Send the code again", which is the button that asked.
   // Signing up sends its code again from its own page (signup.ts), with its own checks.
-  if (!p || (p.purpose !== "device" && p.purpose !== "reset")) return c.json({ error: "code_expired" }, 400);
+  if (!p || (p.purpose !== "device" && p.purpose !== "reset")) return c.json({ error: "signin_again" }, 400);
   const w = p.purpose === "device" ? await slowDown(c.env, "mail-signin", p.email_mac, MAIL_LIMIT) : await mailWait(c, p.email_mac);
   if (w) return wait(c, w);
   const email = await open(c.env.TOKEN_ENC_KEY, p.email_enc);
