@@ -77,7 +77,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   comes from a phone number: it is a guess. Never narrower than these areas, no pins.
 - Development pages (`worker/development.ts`, Apex `WCF_AppDevelopment`): WCF Development permission set only. The
   website shop's totals come without a buyer's name, contact details or street address. The donor map gets ZIP codes from Salesforce and turns them into
-  county counts in the Worker: no ZIP code reaches the browser, counties under 5 say "fewer than 5", no pins. The
+  county counts in the Worker: no ZIP code reaches the browser, counties under 5 say "fewer than 5", no pins. A state opens to its
+  counties (Seth, Dec 24 2026; `src/lib/donor-map.ts`): donors in a small county and donors with no usable ZIP code are one number together, never apart. The
   October 2026 Contact import is never used for outreach (Seth, Dec 21 2026). The funder report is counts only.
 - Finances (`worker/finance.ts`, Apex `WCF_AppFinance`; Seth, Dec 23 2026): `/finance` is money received, for the Development or
   Spending role, totals only (never a donor, a record or one payment). Only money that came in counts, sorted by `WCF_Giving`;

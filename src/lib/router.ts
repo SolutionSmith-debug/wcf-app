@@ -133,7 +133,7 @@ export type Route =
   | { name: "giving"; year: number | null }
   | { name: "givingDonor"; id: string }
   | { name: "thankYous" }
-  | { name: "geography"; show: GeoShow; level: GeoLevel; months: GeoMonths }
+  | { name: "geography"; show: GeoShow; level: GeoLevel; months: GeoMonths; state: string | null; county: string | null }
   /** Event check-in on a staff phone: the events, one event's list, and the pass scanner (its own page load, for the camera). */
   | { name: "checkin" }
   | { name: "checkinEvent"; id: string }
@@ -263,9 +263,10 @@ export function parse(loc: Location): Route {
   if (gd) return { name: "givingDonor", id: gd[1] };
   if (p === "/development/thank-yous") return { name: "thankYous" };
   if (p === "/donor-geography") {
+    const state = /^[A-Z]{2}$/.exec(q.get("state") ?? "")?.[0] ?? null, county = /^\d{5}$/.exec(q.get("county") ?? "")?.[0] ?? null;
     return {
       name: "geography", show: q.get("show") === "shop" ? "shop" : "donors", level: q.get("level") === "county" ? "county" : "state",
-      months: q.get("months") === "24" ? 24 : 12,
+      months: q.get("months") === "24" ? 24 : 12, state, county: state && county,
     };
   }
   if (p === "/check-in") return { name: "checkin" };
@@ -382,6 +383,7 @@ function pageKey(r: Route): string {
     case "work": return r.filter ? "work/follow-ups" : "work";
     case "development": case "giving": case "thankYous": return "development";
     case "eventSignupsEvent": case "eventPlan": case "checkinEvent": return `event/${r.id}`;
+    case "geography": return r.state ? "geography/state" : "geography";
     default: return "id" in r ? `${r.name}/${r.id}` : "cohort" in r && r.name === "classNotes" ? `${r.name}/${r.cohort}` : r.name;
   }
 }

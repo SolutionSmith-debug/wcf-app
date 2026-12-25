@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { nextCameFrom, readCameFrom, routeAt } from "../src/lib/router";
+import { mapHref, onMap } from "../src/lib/donor-map";
 import { memberParent, memberRecord, staffBackLabel, staffParent } from "../src/lib/back";
 
 const ID = "a0YSAMPLE000004";
@@ -83,5 +84,15 @@ describe("the Back button", () => {
 
   it("names a record in plain words, never whose it is", () => {
     expect(staffBackLabel(routeAt("/person/003SAMPLE0000002"), {})).toBe("person");
+  });
+
+  it("keeps the state and county in the address, and Back goes up to the whole map", () => {
+    const fl = { show: "shop", level: "state", months: 24, state: "FL", county: "12099" } as const;
+    expect(routeAt(mapHref(fl))).toEqual({ name: "geography", ...fl });
+    expect(routeAt("/donor-geography?state=florida&county=12099")).toMatchObject({ state: null, county: null });
+    expect(routeAt("/donor-geography?state=FL&county=33458x")).toMatchObject({ state: "FL", county: null });
+    expect(["FL", "DC", "PR", "AE", "ZZ", "toString", null].map((x) => onMap(x))).toEqual([true, true, false, false, false, false, false]);
+    expect(staffParent(routeAt(mapHref(fl)))?.href).toBe("/donor-geography");
+    expect(nextCameFrom("/donor-geography", mapHref(fl), null)).toEqual({ from: "/donor-geography", steps: 1 });
   });
 });

@@ -13,7 +13,8 @@ export interface Topology {
   arcs: [number, number][][];
   objects: Record<string, { type: "GeometryCollection"; geometries: Geometry[] }>;
 }
-export interface Shape { id: string; name: string; d: string }
+/** box: left, top, right, bottom. */
+export interface Shape { id: string; name: string; d: string; box: [number, number, number, number] }
 
 function decodeArcs(t: Topology): [number, number][][] {
   if (!t.transform) return t.arcs;
@@ -28,13 +29,17 @@ function decodeArcs(t: Topology): [number, number][][] {
   });
 }
 
-function ring(indexes: number[], arcs: [number, number][][]): string {
+function ring(indexes: number[], arcs: [number, number][][], box: Shape["box"]): string {
   const pts: [number, number][] = [];
   indexes.forEach((i, k) => {
     const a = i < 0 ? [...arcs[~i]].reverse() : arcs[i];
     a.forEach((p, j) => { if (k === 0 || j > 0) pts.push(p); });
   });
-  return pts.length ? `M${pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join("L")}Z` : "";
+  for (const [x, y] of pts) {
+    box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y);
+  }
+  // Two decimals: a small state fills the whole picture once it is opened.
+  return pts.length ? `M${pts.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join("L")}Z` : "";
 }
 
 /** One SVG path per area in the named object (states or counties), keyed by its FIPS code. */
@@ -43,8 +48,9 @@ export function shapes(t: Topology, object: string): Shape[] {
   return (t.objects[object]?.geometries ?? []).flatMap((g) => {
     if (!g.id || !g.arcs) return [];
     const polys = (g.type === "Polygon" ? [g.arcs] : g.type === "MultiPolygon" ? g.arcs : []) as number[][][];
-    const d = polys.map((rings) => rings.map((r) => ring(r, arcs)).join("")).join("");
-    return d ? [{ id: String(g.id), name: g.properties?.name ?? "", d }] : [];
+    const box: Shape["box"] = [Infinity, Infinity, -Infinity, -Infinity];
+    const d = polys.map((rings) => rings.map((r) => ring(r, arcs, box)).join("")).join("");
+    return d ? [{ id: String(g.id), name: g.properties?.name ?? "", d, box }] : [];
   });
 }
 

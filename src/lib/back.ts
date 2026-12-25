@@ -35,6 +35,7 @@ export function staffParent(r: Route): Parent | null {
     case "boardCycle": case "boardRoster": case "boardRegister": return { href: "/board", label: "Board review" };
     case "alertSettings": return { href: "/alerts", label: "Alerts" };
     case "givingDonor": return { href: "/development/giving", label: "giving histories" };
+    case "geography": return r.state ? { href: "/donor-geography", label: "the whole map" } : HOME;
     case "connectAgent": return { href: "/agents", label: "AI agents" };
     default: return HOME;
   }
