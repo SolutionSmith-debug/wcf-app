@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Buddy_Phone_Group__c</fullName>
+    <description>The battle buddy group this person agreed to show the number to. The number shows only while it is still their group.</description>
+    <label>Battle Buddy Phone Shown To</label>
+    <length>60</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

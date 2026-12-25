@@ -84,7 +84,6 @@ private class WCF_AppDogsTest {
         Id theirs = [SELECT Id FROM WCF_Dog_Heat__c LIMIT 1].Id;
         User u = staff();
         System.runAs(u) {
-            System.assertEquals('handlers_mark', call('POST', 'heat/remove', null, new Map<String, Object>{ 'heat' => theirs }).get('error'));
             Map<String, Object> r = call('POST', 'heat/seen', null, new Map<String, Object>{ 'heat' => theirs });
             System.assertEquals(true, ((Map<String, Object>) ((List<Object>) r.get('heats'))[0]).get('seen'), r);
             r = call('POST', 'heat', null, new Map<String, Object>{ 'dog' => loner, 'on' => String.valueOf(WCF_DogHealth.todayEt()), 'signs' => new List<String>{ 'Swelling' } });
@@ -96,6 +95,11 @@ private class WCF_AppDogsTest {
             System.assertEquals(404, call('POST', 'heat/seen', null, new Map<String, Object>{ 'heat' => mine.get('id') }).get('_status'));
         }
         System.assertEquals(u.Id, [SELECT Seen_By__c FROM WCF_Dog_Heat__c WHERE Id = :theirs].Seen_By__c);
+        System.runAs(u) {
+            Map<String, Object> r = call('POST', 'heat/remove', null, new Map<String, Object>{ 'heat' => theirs });
+            System.assertEquals(200, r.get('_status'), 'staff take off one a handler marked by mistake, seen or not');
+        }
+        System.assertEquals(0, [SELECT COUNT() FROM WCF_Dog_Heat__c WHERE Id = :theirs]);
     }
 
     @IsTest

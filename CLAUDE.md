@@ -182,7 +182,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   menu line: My dog links to it. Files still go in through My dog's record form. Staff: `/service-dog/dogs` (`worker/dogs.ts`, Apex `WCF_AppDogs`), with a heat calendar and a
   page for each dog with its family. The expected date is worked out only in `src/lib/dog-health.ts`, shown 2 and 3 weeks either side, always called an estimate. No
   accepted or "normal" lab value anywhere until WCF brings them, and the app never says what a result means. A dog's parents are its litter's, so changing
-  them changes the whole litter. Someone who has a dog later sees the days of its heats only. Never an agent tool. The log gets the step and record, never a sign, note or result.
+  them changes the whole litter. Someone who has a dog later sees the days of its heats only. Staff can take off any heat, also one a handler marked by mistake. Never an agent tool. The log gets the step and record, never a sign, note or result.
 - Red here is only a main button, where you are, or late. Totals, week bars and done ticks are grey or black.
 
 ## Emergency patch (Seth and A.J., Dec 24 2026)
@@ -388,6 +388,15 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Slides are WCF's course material: in Salesforce only (`WCF_Class_Deck__c`), never in this repo (the samples are about a hike). A save adds a version, never changes one.
 - A PowerPoint is read in the browser (`src/lib/pptx.ts`) and never uploaded. The window shared on Zoom never gets the speaker notes.
 - Never an agent tool, nothing for members. The audit log gets the class or week and the step: never the words or the link.
+
+## Battle buddies and the Mission Brief (Seth and A.J., Dec 24 2026; Seth: "integrated through all of the modules not just module six")
+- Both run in every week of a Resiliency class. Buddies are two classmates (three when the number is odd) who talk for five minutes once a week; three weeks out of four is the goal. Staff pair them on
+  `/resiliency/run` (`src/components/BattleBuddies.tsx`, `worker/buddies.ts`, Apex `WCF_AppBuddies`, the `WCF_Class_Staff` role), never themselves. Shared rules: `WCF_Buddies`, `src/lib/buddies.ts`.
+- Members: `#buddy-h` on My class (`src/member/Buddies.tsx`, `worker/member-buddies.ts`, Apex `WCF_MemberBuddies`) and a line under To do each week the class runs. One press counts for the group; only who pressed can take it back.
+- A buddy shows like any classmate. A phone number shows only when its owner types it for that buddy: never from their record, never to staff in the app, and a new pairing forgets it (the member privacy notice says so).
+- Staff see that a pair talked: never who pressed or what was said. "Check in with them" is a reason to say hello, never a sign of how someone is, and makes no follow-up.
+- The Mission Brief (`/resiliency/brief`) is a clock and a running order, first names and last initials because it may be on the shared screen. Nothing in it is saved. The questions for both are in the workbook only.
+- Never an agent tool. The audit log gets the class or record and the step: never who is with whom, or a number.
 
 ## One person, one record (Seth, Dec 23 2026)
 - Merging duplicates (`/merge/*`, `worker/merge.ts`, Apex `WCF_AppMerge` → `WCF_PersonMerge`): one pair at a time, never in bulk,

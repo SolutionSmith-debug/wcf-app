@@ -46,6 +46,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
   const wrote = useMemberRead(memberApi.fromWcf, onEnd);
   const news = useMemberRead(community ? memberApi.forumNew : noNews, onEnd);
   const asked = useMemberRead(book ? memberApi.workbook : noWorkbook, onEnd);
+  const buddies = useMemberRead(memberApi.buddies, onEnd);
   const training = useMemberRead(dog?.handler ? memberApi.training : noTraining, onEnd);
   const oneOnOne = useMemberRead(dog?.handler ? memberApi.trainingSessions : noSessions, onEnd);
   const modules = training.data?.handler ? training.data.modules : [];
@@ -58,6 +59,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
     unread: wrote.data?.unread,
     aboutYou: news.data?.asks,
     workbook: asked.data?.places,
+    buddy: buddies.data?.buddy,
     reminders: dog?.reminders,
     // Only make-ups for the class My class is showing, while it is still going.
     nights: k && k.state !== "finished" ? sessions.flatMap((s) => nightOf(att.data, s) ?? []) : [],
@@ -69,7 +71,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
     rate,
     needsPhoto: photo.data?.photo === false,
   }, todayEt());
-  const reads = [mine, att, checks, photo, training, oneOnOne, wrote, news, asked];
+  const reads = [mine, att, checks, photo, training, oneOnOne, wrote, news, asked, buddies];
   // The day someone finishes, the menu folds Resiliency for them, once (Seth, Dec 23 2026). Only when Salesforce says where they are.
   const stage = data?.tracks.find((t) => t.key === "resiliency")?.stage;
   useEffect(() => { if (stage) memberMenu.change((m) => foldOnce(m, "resiliency", stage === "finished")); }, [stage]);

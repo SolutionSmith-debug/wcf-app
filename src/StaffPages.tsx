@@ -12,6 +12,7 @@ import { NextClassPage } from "./pages/NextClassPage";
 import { ClassNotesPage } from "./pages/ClassNotesPage";
 import { RunClassPage } from "./pages/RunClassPage";
 import { ClassSlidesPage } from "./pages/ClassSlidesPage";
+import { MissionBriefPage } from "./pages/MissionBriefPage";
 import { PresentPage, SlideShowPage } from "./pages/PresentPage";
 import { FormTimePage } from "./pages/FormTimePage";
 import { ServiceDogPage } from "./pages/ServiceDogPage";
@@ -85,6 +86,7 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "nextClass" && <NextClassPage cohort={route.cohort} />}
       {route.name === "classNotes" && <ClassNotesPage key={route.cohort} cohort={route.cohort} />}
       {route.name === "runClass" && <RunClassPage cohort={route.cohort} />}
+      {route.name === "missionBrief" && <MissionBriefPage key={route.cohort} cohort={route.cohort} week={route.week} />}
       {route.name === "classSlides" && <ClassSlidesPage key={route.week} week={route.week} />}
       {route.name === "formTime" && <FormTimePage />}
       {route.name === "dropoff" && <DropOffPage since={route.since} />}

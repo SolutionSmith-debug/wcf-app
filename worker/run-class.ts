@@ -117,8 +117,8 @@ export function hostLink(x: unknown): string | null {
 
 const REFUSED = ["changed", "not_tonight", "no_meeting", "zoom_missing", "zoom_down", "not_ready", "already", "class_over"];
 
-/** One step that changes something or opens the meeting: logged either way, never with what was written or the link. */
-async function step(c: C, action: string, what: { record?: string; detail?: string }, go: () => Promise<Response>): Promise<Response> {
+/** One step that changes something or opens the meeting: logged either way, never with what was written or the link. Battle buddies use it too. */
+export async function step(c: C, action: string, what: { record?: string; detail?: string }, go: () => Promise<Response>, refused = REFUSED): Promise<Response> {
   const s = c.get("session");
   const log = (outcome: "ok" | "denied" | "error", why?: string) =>
     audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action, recordId: what.record, outcome, detail: [what.detail, why].filter(Boolean).join(": ") || undefined });
@@ -127,7 +127,7 @@ async function step(c: C, action: string, what: { record?: string; detail?: stri
     await log("ok");
     return r;
   } catch (e) {
-    const no = refusal(e, REFUSED);
+    const no = refusal(e, refused);
     await log(no || (e instanceof SalesforceError && e.code === "forbidden") ? "denied" : "error", no ?? (e instanceof SalesforceError ? e.code : "error"));
     return no ? c.json({ error: no }, 409) : handleSfError(c, e);
   }

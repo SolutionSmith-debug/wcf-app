@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>Battle buddies in a Resiliency class said, in the web app, that they talked this week. One for each group and week, on the enrollment of whoever pressed the button. Never what was said.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <externalSharingModel>ControlledByParent</externalSharingModel>
+    <label>Buddy Call</label>
+    <nameField>
+        <displayFormat>BC-{00000000}</displayFormat>
+        <label>Buddy Call Number</label>
+        <startingNumber>1</startingNumber>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Buddy Calls</pluralLabel>
+    <sharingModel>ControlledByParent</sharingModel>
+</CustomObject>
