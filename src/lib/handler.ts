@@ -44,7 +44,8 @@ export const VIDEO_TYPES = ["video/mp4", "video/quicktime"] as const;
 /**
  * How staff are shown a training photo or video they asked for: played, drawn in the page, or handed over as a file.
  * A HEIC photo (kept as it came when the handler's browser couldn't redraw it) is a file: most browsers can't draw one,
- * and the Worker sends it to be downloaded (fileHeaders in worker/media.ts).
+ * and the Worker sends it to be downloaded (fileHeaders in worker/media.ts). The page still tries to draw a file, for
+ * the browsers that can, and always gives the button to download it.
  */
 export type MediaLook = "video" | "picture" | "file";
 export const mediaLook = (type: string): MediaLook => (type.startsWith("video/") ? "video" : type === "image/heic" ? "file" : "picture");

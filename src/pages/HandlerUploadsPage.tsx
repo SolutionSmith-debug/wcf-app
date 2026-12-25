@@ -103,6 +103,8 @@ function Item({ u, onDone }: { u: StaffUpload; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState(false);
   const inApp = u.kind === "photo" || u.kind === "video";
+  // A HEIC photo is tried as a picture first, because Safari can draw one. Where it can't be drawn, the button to download it stays.
+  const [undrawn, setUndrawn] = useState(false);
   const title = [KIND[u.kind], u.category].filter(Boolean).join(": ");
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -127,10 +129,13 @@ function Item({ u, onDone }: { u: StaffUpload; onDone: () => void }) {
       {msg && <p className="error" role="alert">{msg}</p>}
       {media && mediaLook(media.type) === "video" && <video className="media" controls preload="metadata" src={media.url} aria-label={`${title} from ${u.handlerName}`} />}
       {media && mediaLook(media.type) === "picture" && <img className="media" src={media.url} alt={`${title} from ${u.handlerName}`} />}
+      {media && mediaLook(media.type) === "file" && !undrawn && (
+        <img className="media" src={media.url} alt={`${title} from ${u.handlerName}`} onError={() => setUndrawn(true)} />
+      )}
       {media && mediaLook(media.type) === "file" && (
         <p>
-          <a className="btn-line" href={media.url} download>Download the photo<span className="sr-only"> {title} from {u.handlerName}</span></a>{" "}
-          <span className="hint">It&rsquo;s a HEIC photo, which most browsers can&rsquo;t show in a page.</span>
+          <a className="btn-line" href={media.url} download>Download the photo<span className="sr-only"> {title} from {u.handlerName}</span></a>
+          {undrawn && <>{" "}<span className="hint">It&rsquo;s a HEIC photo, which most browsers can&rsquo;t show in a page.</span></>}
         </p>
       )}
       <div className="row-actions">
