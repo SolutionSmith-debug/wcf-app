@@ -227,7 +227,7 @@ function EventPage({ path, ev, onEnd }: { path: string; ev: Events; onEnd: (why:
     <>
       <h1 ref={head} tabIndex={-1}>Events</h1>
       <EventsState ev={ev} none="No events are open right now. New ones will show here." />
-      {ev.events && ev.events.length > 0 && <p className="notice-plain">This event isn&rsquo;t open any more. See what else is coming up under <a href="/member/events" onClick={onLink}>All events</a>.</p>}
+      {ev.events && ev.events.length > 0 && <p className="notice-plain">This event isn&rsquo;t open any more. <a className="go" href="/member/events" onClick={onLink}>See what else is coming up</a></p>}
     </>
   );
   const others = ev.events!.filter((x) => x.ref !== e.ref).slice(0, 3);

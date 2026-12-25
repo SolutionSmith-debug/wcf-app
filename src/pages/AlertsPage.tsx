@@ -131,7 +131,7 @@ export function AlertsPage({ area: start }: { area: string | null }) {
                   <li key={i.key} className="alert-row">
                     <div className="alert-what">
                       <span className="alert-title">{i.title}{area ? "" : ` · ${i.area}`}</span>
-                      {i.link ? <a href={i.link} onClick={onLink} className="plink">{i.name}</a> : <strong>{i.name}</strong>}
+                      {i.link ? <a href={i.link} onClick={onLink} className="link-btn plink">{i.name}</a> : <strong>{i.name}</strong>}
                       {(i.detail || i.at) && <span className="row-meta">{[i.detail, i.at ? timeOfDay(i.at) : null].filter(Boolean).join(" · ")}</span>}
                     </div>
                     <button type="button" className="btn-line rec" disabled={busy}

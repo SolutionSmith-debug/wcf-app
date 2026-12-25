@@ -100,7 +100,7 @@ function Send({ w, to: { forum, messages }, onEnd }: { w: MyWorkout; to: Places;
         </form>
       )}
       {!graduate && <p className="hint">Once you finish the course you can also share with all alumni.</p>}
-      {messages?.on && !messages.takes && <p className="hint">To send it to one person, <a href="/member/messages" onClick={onLink}>turn on private messages</a> first.</p>}
+      {messages?.on && !messages.takes && <p className="hint">To send it to one person, turn on private messages first. <a className="link-btn" href="/member/messages" onClick={onLink}>Turn them on</a></p>}
     </>
   );
 }

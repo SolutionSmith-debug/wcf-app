@@ -118,7 +118,7 @@ function Grant({ g }: { g: AccessGrant }) {
           {g.holders.map((h) => (
             <tr key={h.userId}>
               <td data-label="Person">
-                {h.url ? <a className="plink" href={h.url} target="_blank" rel="noopener noreferrer">{h.name}<span className="sr-only"> in Salesforce (opens a new tab)</span></a> : h.name}
+                {h.url ? <a className="link-btn plink" href={h.url} target="_blank" rel="noopener noreferrer">{h.name}<span className="sr-only"> in Salesforce (opens a new tab)</span></a> : h.name}
                 {h.type && <span className="muted small"> · {h.type}</span>}
               </td>
               <td data-label="Profile">{h.profile ?? "–"}</td>

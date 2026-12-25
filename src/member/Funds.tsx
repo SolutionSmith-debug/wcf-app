@@ -41,7 +41,7 @@ export function MonthlyGifts({ d, home = false }: { d: MemberSponsor; home?: boo
 function Monthly({ g, l, home }: { g: MonthlyGift; l: Sponsorship | null; home: boolean }) {
   return (
     <>
-      <p className="monthly-top"><b>{money(g.amount)}</b> a month {l ? <>goes to <Named l={l} home={home}>{l.title}</Named></> : g.code ? <>goes to sponsorship {g.code}</> : "goes where WCF needs it"}</p>
+      <p className="monthly-top"><b>{money(g.amount)}</b> a month {l ? <>goes to <Named className="link-btn" l={l} home={home}>{l.title}</Named></> : g.code ? <>goes to sponsorship {g.code}</> : "goes where WCF needs it"}</p>
       <p className="monthly-dates">You&rsquo;ve given {money(g.given)} since {day(g.since)}. Last gift: {day(g.last)}.</p>
       {!g.code && <p>It isn&rsquo;t set to one dog, program or event, so WCF uses it across its work. <a className="go" href="/member/impact" onClick={onLink}>See where the money goes</a></p>}
       {l && l.state === "open" && (

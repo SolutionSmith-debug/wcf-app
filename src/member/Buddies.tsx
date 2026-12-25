@@ -30,7 +30,7 @@ export function BuddyPanel({ read, book }: { read: ReturnType<typeof useMemberRe
       <div className="panel-head"><h2 id="buddy-h">Your battle {more ? "buddies" : "buddy"}</h2></div>
       <ul className="names">
         {b.people.map((p, i) => (
-          <li key={i}><Avatar name={p.name} src={p.photo && peerPhotoUrl(p.photo)} /><span>{p.name}{p.phone && <><br /><a href={`tel:+1${p.phone}`}>{phoneShown(p.phone)}</a></>}</span></li>
+          <li key={i}><Avatar name={p.name} src={p.photo && peerPhotoUrl(p.photo)} /><span>{p.name}{p.phone && <><br /><a className="link-btn" href={`tel:+1${p.phone}`}>{phoneShown(p.phone)}</a></>}</span></li>
         ))}
       </ul>
       <p>Talk for about five minutes once a week, for as long as the class runs. Give each other a SITREP: how you&rsquo;re doing and what you need.</p>

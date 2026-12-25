@@ -51,7 +51,7 @@ export function LargeEventsPage() {
             <Adder label="Set up a large event">{() => <OpForm fields={DETAILS} submit="Set it up" text={planErrorText} run={(b) => largeApi.add(b as unknown as LargeDetails)} onDone={(x) => navigate(`/large-events/${x.large.id}`)} />}</Adder>
           </Section>
           {past.length > 0 && <Section id="le-past" title="Past" count={past.length}>{rows(past)}</Section>}
-          <p className="hint">A single event doesn&rsquo;t need this. Its sign-ups, check-in and costs are under <a href="/event-signups" onClick={onLink}>Event sign-ups</a>.</p>
+          <p className="hint">A single event doesn&rsquo;t need this. Its sign-ups, check-in and costs are under Event sign-ups. <a className="link-btn" href="/event-signups" onClick={onLink}>Open Event sign-ups</a></p>
         </>
       )}
     </>
@@ -138,7 +138,7 @@ function PlanTab({ b }: { b: Big }) {
       </Section>
       <Section id="le-emergency" title="In an emergency">
         <ul className="ep-call">
-          <li><p><strong>Fire, police or medical</strong></p><p><a className="ep-tel" href="tel:911">Call 911</a></p></li>
+          <li><p><strong>Fire, police or medical</strong></p><p><a className="link-btn ep-tel" href="tel:911">Call 911</a></p></li>
           {roles("Emergency").map((r) => <Call key={r.id} t={b.of(r.eventId)} r={r} where={r.eventId ? b.where(r.eventId) : undefined} />)}
         </ul>
         <AddRole b={b} kind="Emergency" label="Add an emergency contact" />
@@ -199,7 +199,7 @@ function AddEvent({ b, close }: { b: Big; close: () => void }) {
     <>
       {l.length > 0 ? <OpForm submit="Add it" text={planErrorText} onDone={close} fields={[{ name: "eventId", label: "Event", kind: "select", required: true, options: l.map((e) => ({ value: e.id, label: `${e.name}, ${fullDay(e.start)}` })) }]} run={(v) => b.save({ what: "event", eventId: String(v.eventId), add: true })} />
         : <p className="empty">Every event is already part of a large one.</p>}
-      <p className="hint">Not on the list yet? <a href="/app-events" onClick={onLink}>Make it under App events</a> first, and pick &ldquo;Not yet&rdquo; if it shouldn&rsquo;t show in the app.</p>
+      <p className="hint">Not on the list yet? Make it under App events first, and pick &ldquo;Not yet&rdquo; if it shouldn&rsquo;t show in the app. <a className="link-btn" href="/app-events" onClick={onLink}>Open App events</a></p>
     </>
   );
 }
@@ -214,7 +214,7 @@ function AddRole({ b, kind, label }: { b: Big; kind: RoleKind; label: string }) 
 
 function TablesTab({ b, event }: { b: Big; event: string | null }) {
   const { events: all } = b.d, at = all.find((x) => x.event.id === event) ?? all.find((x) => x.tables > 0) ?? all.find((x) => x.event.kind !== "volunteer") ?? all[0];
-  if (!at) return <p className="empty">Add the events on the <a href={`/large-events/${b.id}`} onClick={onLink}>Plan tab</a> first. Each one has its own tables.</p>;
+  if (!at) return <p className="empty">Add the events on the Plan tab first. Each one has its own tables. <a className="go" href={`/large-events/${b.id}`} onClick={onLink}>Open the plan</a></p>;
   return (
     <>
       <nav className="vtabs le-pick" aria-label="Which event's tables">

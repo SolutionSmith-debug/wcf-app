@@ -34,7 +34,7 @@ function Result({ msg, busy }: { msg: Msg; busy?: boolean }) {
 const Sf = ({ href, children }: { href: string | null; children: ReactNode }) =>
   href ? <a className="link-btn" href={href} target="_blank" rel="noopener noreferrer">{children}<span className="sr-only"> (opens Salesforce)</span></a> : <>{children}</>;
 const DonorLink = ({ id, name }: { id: string | null; name: string }) =>
-  id ? <a className="plink" href={`/development/giving/${id}`} onClick={onLink}>{name}</a> : <>{name}</>;
+  id ? <a className="link-btn plink" href={`/development/giving/${id}`} onClick={onLink}>{name}</a> : <>{name}</>;
 
 // ── giving histories: every donor of a year ──────────────────────────────────
 
@@ -272,7 +272,7 @@ function AddThanks({ donor, name, onAdded }: { donor: string; name: string; onAd
   };
   return (
     <Section id="donor-thank" title="Add a thank-you" >
-      <p className="hint">Adds them to <a href="/development/thank-yous" onClick={onLink}>Thank-yous</a> for someone to do.</p>
+      <p className="hint">Adds them to Thank-yous for someone to do. <a className="link-btn" href="/development/thank-yous" onClick={onLink}>Open Thank-yous</a></p>
       <form className="stack rule-form" onSubmit={(e) => void add(e)}>
         {err && <p className="error" role="alert">{err}</p>}
         <div className="field">

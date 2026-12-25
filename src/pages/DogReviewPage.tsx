@@ -104,8 +104,8 @@ function Rows({ rows }: { rows: AnswerRow[] }) {
 
 function shown(r: AnswerRow): ReactNode {
   if (r.kind === "date") return shortDate(r.value);
-  if (r.kind === "tel") return <a href={`tel:${r.value.replace(/[^\d+]/g, "")}`}>{r.value}</a>;
-  if (r.kind === "email") return <a href={`mailto:${encodeURIComponent(r.value).replace("%40", "@")}`}>{r.value}</a>;
+  if (r.kind === "tel") return <a className="link-btn" href={`tel:${r.value.replace(/[^\d+]/g, "")}`}>{r.value}</a>;
+  if (r.kind === "email") return <a className="link-btn" href={`mailto:${encodeURIComponent(r.value).replace("%40", "@")}`}>{r.value}</a>;
   return r.value;
 }
 
@@ -134,8 +134,8 @@ function Reference({ r, d, onSaved }: { r: ReviewReference; d: DogReview; onSave
         {[r.relationship, r.years && `known ${r.years} year${r.years === "1" ? "" : "s"}`, r.last && `last in contact: ${r.last}`].filter(Boolean).join(" · ")}
       </p>
       <p className="dr-reach">
-        {r.phone && <a href={`tel:${r.phone.replace(/[^\d+]/g, "")}`}>{r.phone}</a>}
-        {r.email && <a href={`mailto:${encodeURIComponent(r.email).replace("%40", "@")}`}>{r.email}</a>}
+        {r.phone && <a className="link-btn" href={`tel:${r.phone.replace(/[^\d+]/g, "")}`}>{r.phone}</a>}
+        {r.email && <a className="link-btn" href={`mailto:${encodeURIComponent(r.email).replace("%40", "@")}`}>{r.email}</a>}
         {r.letter && <span>Letter: <FileLink f={r.letter} /></span>}
       </p>
       {r.log.length > 0 && (

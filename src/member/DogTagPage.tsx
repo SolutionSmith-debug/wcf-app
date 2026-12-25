@@ -183,7 +183,7 @@ function Patch({ code, up }: { code: string; up: boolean }) {
     <section className="panel" aria-labelledby="tag-patch-h">
       <div className="panel-head"><h2 id="tag-patch-h">Your patch</h2></div>
       <div className="tag-patch" role="img" aria-label="The patch: In case of emergency, a QR code, Scan me" dangerouslySetInnerHTML={{ __html: patchSvg(url) }} />
-      <p>{up ? <><a href={url} target="_blank" rel="noopener noreferrer">Open your page<span className="sr-only"> (opens in a new tab)</span></a> the way a scan does.</> : "It opens nothing while your page is down."}</p>
+      <p>{up ? <a className="go" href={url} target="_blank" rel="noopener noreferrer">Open your page the way a scan does<span className="sr-only"> (opens in a new tab)</span></a> : "It opens nothing while your page is down."}</p>
       <p className="hint">Don&rsquo;t have it printed yet. WCF will tell you when the web address is final. Until then, a printed patch could stop working.</p>
       <Message msg={a.msg} near />
       <div className="tag-actions">
@@ -209,7 +209,7 @@ function Insurance({ dog, onTags }: { dog: TagDog; onTags: (t: MemberTags) => vo
         <Message msg={a.msg} near />
         <p><button type="submit" className="btn-line" disabled={a.busy}>{a.busy ? "Saving…" : "Save insurance"}</button></p>
       </form>
-      <p>Add the policy itself, and a reminder before it ends, <a href="/member/dog#record-h" onClick={onLink}>as a dog record on My dog</a>. Choose &ldquo;Insurance&rdquo;.</p>
+      <p>Add the policy itself, and a reminder before it ends, as a dog record on My dog. Choose &ldquo;Insurance&rdquo;. <a className="go" href="/member/dog#record-h" onClick={onLink}>Add a dog record</a></p>
     </Section>
   );
 }

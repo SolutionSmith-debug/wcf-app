@@ -161,7 +161,7 @@ function Checkins({ list }: { list: MemberClass["checkins"] }) {
   return (
     <section className="panel" aria-labelledby="checkins-h">
       <div className="panel-head"><h2 id="checkins-h">Check-ins</h2></div>
-      <p className="hint">Short check-ins show how you&rsquo;re doing over time. WCF emails you when each one opens, and you fill it in on your <a href="/member/checkin" onClick={onLink}>Check-in</a> page.</p>
+      <p className="hint">Short check-ins show how you&rsquo;re doing over time. WCF emails you when each one opens. <a className="link-btn" href="/member/checkin" onClick={onLink}>Open your Check-in page</a></p>
       <ul className="rows">
         {list.map((x, i) => (
           <li key={i}>

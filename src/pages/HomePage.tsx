@@ -115,7 +115,7 @@ function TodayRow({ i: item }: { i: WorkItem }) {
   const about = [reasonWords(i.reason), statusWords(i.status, true, i.lastUpdateBy !== null), `opened ${ago(i.openedOn)}`, i.mine ? "yours" : "unassigned"];
   return (
     <li className={i.priority === 1 ? "today-row risk" : "today-row"}>
-      <a className="work-name" href={href} onClick={onLink}>{i.personName}</a>
+      <a className="link-btn work-name" href={href} onClick={onLink}>{i.personName}</a>
       <span className="work-meta">{about.join(" · ")}</span>
       {i.overdue && <span className="tag-overdue">Late</span>}
       <ReachOut to={{ id: i.id, reason: i.reason, name: i.personName, phone: i.phone, email: i.email, trying: i.trying }} onTried={tried} />
@@ -151,7 +151,7 @@ function StillTrying({ items, today }: { items: WorkItem[]; today: number }) {
 function SafetyRoles({ s }: { s: SafetyInfo }) {
   return (
     <details className="safety-line">
-      <summary><strong>Program safety:</strong> {s.lead ? `lead ${s.lead}` : "no lead set up yet"} · {s.deputy ? `deputy ${s.deputy}` : "no deputy set up yet"}</summary>
+      <summary><span><strong>Program safety:</strong> {s.lead ? `lead ${s.lead}` : "no lead set up yet"} · {s.deputy ? `deputy ${s.deputy}` : "no deputy set up yet"}</span></summary>
       <p>
         New high-risk follow-ups go to the lead (the deputy when there is no lead); any not contacted within 24 hours go to the deputy.
         {" "}These are operational roles. Clinical questions go to a qualified professional.

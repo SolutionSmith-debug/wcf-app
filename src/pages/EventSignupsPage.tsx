@@ -9,7 +9,7 @@ import { onLink } from "../lib/router";
 import { useData } from "../lib/useData";
 import "../styles/events.css";
 
-const PersonLink = ({ id, name }: { id: string; name: string }) => <a className="plink" href={`/event-signups/person/${id}`} onClick={onLink}>{name}</a>;
+const PersonLink = ({ id, name }: { id: string; name: string }) => <a className="link-btn plink" href={`/event-signups/person/${id}`} onClick={onLink}>{name}</a>;
 
 /** Event sign-ups: who signed up for which events, and staff notes on how it went. Looking for a person is on Volunteers (Seth, Dec 23 2026: one place). */
 export function EventSignupsPage() {
@@ -17,7 +17,7 @@ export function EventSignupsPage() {
     <>
       <div className="page-head">
         <h1>Event sign-ups</h1>
-        <p className="fresh">Who signed up for what, who came, and how it went. From Salesforce. Looking for someone, or for who to ask? <a href="/volunteers" onClick={onLink}>Volunteers</a> has everyone in one list.</p>
+        <p className="fresh">Who signed up for what, who came, and how it went. From Salesforce. Looking for someone, or for who to ask? <a className="link-btn" href="/volunteers" onClick={onLink}>See every volunteer</a></p>
       </div>
       <ByEvent />
     </>

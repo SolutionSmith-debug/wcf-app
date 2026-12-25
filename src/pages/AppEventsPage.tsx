@@ -98,7 +98,7 @@ export function AppEventsPage() {
         {hidden.length === 0 ? <p className="empty">Nothing here.</p> : rows(hidden)}
       </Section>
       <p className="hint">
-        Events are campaigns in Salesforce. See who signed up under <a href="/event-signups" onClick={onLink}>Event sign-ups</a>. This page doesn&rsquo;t change warriorschoice.org: post there from <a href="/website-events" onClick={onLink}>Website events</a>.
+        Events are campaigns in Salesforce. This page doesn&rsquo;t change warriorschoice.org: post there from Website events. <a className="link-btn" href="/event-signups" onClick={onLink}>See who signed up</a> <a className="link-btn" href="/website-events" onClick={onLink}>Open Website events</a>
         An event marked Private in Salesforce never shows here or in the app.
       </p>
     </>

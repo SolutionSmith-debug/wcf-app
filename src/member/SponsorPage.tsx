@@ -32,7 +32,7 @@ export function SponsorPage({ onEnd }: { onEnd: (why: string) => void }) {
         <p className="error" role="alert">We can&rsquo;t show this right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>
       )}
       {(r.problem === "off" || (r.data && all.length === 0)) && (
-        <p className="notice-plain">Nothing is open to sponsor right now. New dogs, programs, events and needs will show here. You can still give from <a href="/member" onClick={onLink}>Home</a>.</p>
+        <p className="notice-plain">Nothing is open to sponsor right now. New dogs, programs, events and needs will show here. You can still give from Home. <a className="go" href="/member" onClick={onLink}>Open Home</a></p>
       )}
       {r.data && <MonthlyGifts d={r.data} />}
       {open.length > 1 && (

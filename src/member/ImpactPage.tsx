@@ -28,7 +28,7 @@ export function ImpactPage({ onEnd }: { onEnd: (why: string) => void }) {
       )}
       {(r.problem === "off" || (r.data && !now)) && (
         <p className="notice-plain">
-          We&rsquo;re getting these figures ready. Until then, WCF&rsquo;s tax returns are public: <OutLink href={IRS_SEARCH}>search for Warriors Choice Foundation on the IRS website</OutLink>.
+          We&rsquo;re getting these figures ready. Until then, WCF&rsquo;s tax returns are public. <OutLink className="go" href={IRS_SEARCH}>Search for Warriors Choice Foundation on the IRS website</OutLink>
         </p>
       )}
       {now && (
@@ -44,7 +44,7 @@ export function ImpactPage({ onEnd }: { onEnd: (why: string) => void }) {
       <section className="panel" aria-labelledby="read-h">
         <div className="panel-head"><h2 id="read-h">How to read this</h2></div>
         <p>Every charity sorts what it spends into the same three groups on its yearly tax return, so you can compare one charity with another.</p>
-        <p>The figures are for all of WCF&rsquo;s spending, not for one person&rsquo;s gift. If you&rsquo;d like your gift to go to something in particular, you can <a href="/member/sponsor" onClick={onLink}>sponsor a dog, a program, an event or something WCF needs</a>.</p>
+        <p>The figures are for all of WCF&rsquo;s spending, not for one person&rsquo;s gift. Your gift can also go to something in particular. <a className="go" href="/member/sponsor" onClick={onLink}>Sponsor a dog, a program, an event or something WCF needs</a></p>
       </section>
       <p className="hint">Questions about the figures? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
     </>

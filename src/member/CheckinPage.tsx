@@ -6,7 +6,7 @@ import {
   TOTAL_QUESTIONS, answered, blanks, emptyAnswers, emptyIntake, intakeMissing, phoneOk,
   type Answers, type CheckinSection, type Intake, type MemberCheckin, type ScaleKey,
 } from "../lib/checkin";
-import { onLink, onLinkUp } from "../lib/router";
+import { onLinkUp } from "../lib/router";
 import { memberApi, memberError } from "./api";
 import { Check, Message, useMemberRead } from "./parts";
 import { useFormTime } from "./useFormTime";
@@ -56,7 +56,7 @@ function HandedIn({ label }: { label: string }) {
       <p className="notice-ok" role="status">WCF has your {label.toLowerCase()}.</p>
       <p>
         Some of these questions are about hard things. If they stirred something up, you don&rsquo;t have to wait: <a href="tel:988">call 988</a> and
-        press 1, or <a href="sms:838255">text 838255</a>, any time. To talk with someone at WCF, choose &ldquo;Ask WCF to call me&rdquo; on <a href="/member" onClick={onLink}>My steps</a>.
+        press 1, or <a href="sms:838255">text 838255</a>, any time. To talk with someone at WCF, choose &ldquo;Ask WCF to call me&rdquo; on My steps.
       </p>
       <p><a className="go" href="/member" onClick={onLinkUp}>Go to My steps</a></p>
     </>

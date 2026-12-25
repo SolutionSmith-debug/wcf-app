@@ -1,9 +1,10 @@
 // Finds a link or button that stands on its own without one of WCF's button shapes ("BUTTONS" in src/styles/app.css).
 // Runs with `npm run typecheck`. Seth, Dec 24 2026: "I don't want any basic links", and to keep hunting for them.
 //
-// What may stay plain: a link inside a sentence, a phone number or email address, menus and tabs, and the name of a
-// person or a dog that opens its record (class "plink" or "work-name"). A link after a full stop, with nothing said
-// after it, stands on its own. Anything else needs className="go" (opens something) or "link-btn" (small, in a tight row).
+// What may stay plain: menus and tabs, and inside a sentence a link to a notice, an email address, a phone number or a source
+// outside the app. A link to one of the app's own pages acts as a button, so it is one, even in a sentence: say the sentence,
+// then the button. Anything else needs className="go" (opens something) or "link-btn" (small, in a tight row; also people's
+// names, phone numbers and email addresses in a list).
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,13 +13,15 @@ import ts from "typescript";
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const LINKS = new Set(["a", "OutLink", "JumpTo", "Named"]);
 const BRANDED = /^(go|link-btn|btn-[a-z]+|chip|rate-btn|answer|dog-btn|rh-toggle|om-reset)$/;
-const NAMES = /^(plink|work-name)$/;
 /** Parts with a shape of their own, looked at one by one: each opens or picks something without being a line of underlined text. */
-const OWN_SHAPE = /^(tile|brand|skip|since-link|event-more|kin|find-btn|menu-fold|menu-btn|om-\w+|msg-row|vm-row|tk|ts|read-btn|rh-hide)$/;
-/** Whole files that are only sentences, a menu, a list of search results or the footer. */
-const SKIP = new Set(["src/legal/content.tsx", "src/components/QuickFind.tsx", "src/components/LegalFooter.tsx"]);
-/** Links made from text staff or members wrote, and the list of blanks on a form: always inside someone's sentence. */
-const IN_TEXT = new Set(["src/member/fields.tsx", "src/member/Lesson.tsx", "src/member/Apply.tsx"]);
+const OWN_SHAPE = /^(tile|brand|skip|event-more|kin|find-btn|menu-fold|menu-btn|om-\w+|msg-row|vm-row|tk|ts|read-btn|rh-hide)$/;
+/** Whole files that are only sentences, a menu, a list of search results, the footer or the crisis line. */
+const SKIP = new Set(["src/legal/content.tsx", "src/components/QuickFind.tsx", "src/components/LegalFooter.tsx", "src/components/CrisisLine.tsx"]);
+/** Where a link inside a sentence may go without being a button: a notice, an email or a phone, or outside the app. */
+const MAY_BE_WORDS = /^["{`]*(tel|mailto|sms)[:(]|^"\/(member\/)?(terms|privacy|cookies|accessibility)"/;
+const outside = (n) => tagOf(n) === "OutLink" || attr(n, "target")?.getText() === '"_blank"' || MAY_BE_WORDS.test(attr(n, "href")?.getText() ?? "");
+/** Links made from text staff or members wrote, the list of blanks on a form, and WCF's email address as a part of its own: always inside someone's sentence. */
+const IN_TEXT = new Set(["src/member/fields.tsx", "src/member/Lesson.tsx", "src/member/Apply.tsx", "src/member/GivingPage.tsx", "src/member/Hours.tsx"]);
 /** Buttons that are the row, the picture or the chart mark they pick, or a tab, styled by their own list. A new file here needs a look on the page. */
 const PICKS = new Set(["src/components/LiftViews.tsx", "src/components/SponsorGallery.tsx",
   "src/member/ForumPage.tsx", "src/pages/BooksPage.tsx", "src/pages/ClassSlidesPage.tsx", "src/pages/FinancesPage.tsx"]);
@@ -67,9 +70,9 @@ export function plainLinks(file, text) {
   (function walk(n) {
     if (isEl(n)) {
       const tag = tagOf(n), has = classes(n), link = LINKS.has(tag);
-      if ((link || tag === "button") && !has.some((c) => c === "yesClass" || (c === "className" && link) || BRANDED.test(c) || NAMES.test(c) || OWN_SHAPE.test(c))) {
+      if ((link || tag === "button") && !has.some((c) => c === "yesClass" || (c === "className" && link) || BRANDED.test(c) || OWN_SHAPE.test(c))) {
         const plain = link
-          ? !/^["{`]*(tel|mailto|sms)[:(]/.test(attr(n, "href")?.getText() ?? "") && !attr(n, "aria-current") && !IN_TEXT.has(file) && !inMenu(n) && !/<img\b/.test(n.getText()) && !inSentence(around(n))
+          ? !attr(n, "aria-current") && !IN_TEXT.has(file) && !inMenu(n) && !/<img\b/.test(n.getText()) && !(outside(n) && inSentence(around(n)))
           : !PICKS.has(file);
         if (plain) found.push({ line: src.getLineAndCharacterOfPosition(n.getStart()).line + 1, what: n.getText().replace(/\s+/g, " ").slice(0, 150) });
       }

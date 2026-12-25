@@ -452,7 +452,7 @@ function Compose({ space, topics, topic, photos, fitness, busy, hold, onSend, ke
           )}
         </details>
       )}
-      {fitness && <p className="hint">Want to share a workout you built? Open it under <a href={MINE_HREF} onClick={onLink}>My workouts</a> and choose Share.</p>}
+      {fitness && <p className="hint">Want to share a workout you built? Open it under My workouts and choose Share. <a className="link-btn" href={MINE_HREF} onClick={onLink}>My workouts</a></p>}
     </Write>
   );
 }

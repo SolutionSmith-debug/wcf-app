@@ -77,6 +77,7 @@
 .fund-near { margin: 20px 0 0; }
 .monthly > li + li { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
 .monthly-top { margin: 0; font-size: 19px; }
+.monthly-top .link-btn { font-size: 16px; }
 .monthly-top b { font-size: 26px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .monthly-dates { margin: 2px 0 8px; color: var(--soft); }
 .give-links { margin: 16px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }

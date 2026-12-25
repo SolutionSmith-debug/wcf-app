@@ -286,7 +286,7 @@ function AskForm({ rules, onSent }: { rules: ApprovalRule[]; onSent: (text: stri
         </select>
       </div>
       {rule && <p className="small">{rule.anyAdmin ? "Any admin can approve this, except the one who asks." : rule.approver ? <>Decided by {rule.approver}{rule.alternate ? <>, or {rule.alternate} when {rule.approver} is the one asking</> : null}.</> : "Nobody is named to approve this yet, so it will wait until someone is."}{rule.maxAmount !== null && <> Staff can approve up to {money(rule.maxAmount)}; above that it goes to the board.</>}{rule.requirements && <> {rule.requirements}</>}</p>}
-      {type === "merge" && <p className="notice-plain">Two records of one person? Start from their page instead: open <a href="/people" onClick={onLink}>the person</a> and press Compare under Possible duplicates. The app then does the merge once it&rsquo;s approved, and can undo it.</p>}
+      {type === "merge" && <p className="notice-plain">Two records of one person? Start from their page instead: find the person and press Compare under Possible duplicates. The app then does the merge once it&rsquo;s approved, and can undo it. <a className="go" href="/people" onClick={onLink}>Find the person</a></p>}
       {type && (
         <>
           <Text id={`${id}-title`} label="Short title" value={v("title")} max={ASK_LIMITS.title} onChange={(x) => set("title", x)} required />

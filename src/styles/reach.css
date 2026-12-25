@@ -1,7 +1,7 @@
 /* Reaching someone from a follow-up: their number and address, Message and Log a call (src/components/ReachOut.tsx). */
 .reach { min-width: 0; }
-.reach-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
-.reach-line > a { display: inline-flex; align-items: center; min-height: 40px; overflow-wrap: anywhere; }
+.reach-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.reach-line > a { min-height: 40px; }
 .reach-do { display: flex; flex-wrap: wrap; gap: 8px; }
 .reach-do .btn-line { min-height: 40px; padding: 6px 12px; font-size: 14px; }
 .reach-form .note input { font-size: 16px; font-weight: 400; }
@@ -13,12 +13,10 @@
 /* Someone staff couldn't reach: how the automatic emails stand. */
 .trying p { margin: 0 0 6px; font-size: 15px; }
 .trying .link-btn { min-height: 32px; }
-/* On Home the whole row is a link; these sit above it. */
-.today-row > .reach { grid-column: 1 / -1; position: relative; z-index: 1; justify-self: start; max-width: 100%; }
+.today-row > .reach { grid-column: 1 / -1; justify-self: start; max-width: 100%; }
 .today-row > .reach:has(.reach-form) { justify-self: stretch; }
 @media (max-width: 560px) {
   .work-row > .reach { grid-column: 1; }
-  .reach-line { row-gap: 0; }
-  .reach-line > a { flex-basis: 100%; min-height: 44px; }
+  .reach-line > a { min-height: 44px; }
   .reach-do .btn-line, .trying .link-btn { min-height: 44px; }
 }

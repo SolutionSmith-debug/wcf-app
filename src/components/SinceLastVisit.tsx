@@ -56,7 +56,7 @@ export function SinceLastVisit() {
           <ul className="since-list">
             {items.map((i) => (
               <li key={i.key}>
-                <a href={i.href} onClick={onLink} className="since-link"><span className="since-count">{i.count}</span> <span className="since-label">{i.label}</span></a>
+                <a href={i.href} onClick={onLink} className="go since-link"><span className="since-count">{i.count}</span> <span>{i.label}</span></a>
                 {i.rows.length > 0 && (
                   <ul className="since-rows">
                     {i.rows.map((r, k) => (

@@ -80,7 +80,7 @@
 .lead-who { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .lead-who .row-meta { display: block; margin: 0; }
 .lead-mark { flex: none; font-size: 20px; font-variant-numeric: tabular-nums; }
-.lead-who a { font-weight: 700; }
+@media (max-width: 420px) { .lead-list li { flex-wrap: wrap; gap: 8px 10px; } .lead-who { flex-basis: calc(100% - 110px); } .lead-mark { margin-left: calc(39.6px + 10px); } }
 .lead-person { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
 .lead-person h1 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .lead-person .avatar { width: 72px; height: 72px; font-size: 22px; }
