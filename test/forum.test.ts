@@ -426,7 +426,8 @@ describe("sample data (localhost)", () => {
     const f = await feed();
     expect(f).toMatchObject({ open: true, posting: true });
     expect(f.spaces.map((s) => s.kind)).toEqual(["class", "graduates", "board", "wcf", "standard"]);
-    expect(JSON.stringify(f)).not.toMatch(/003SAMPLE|a0PSAMPLE|a0CSAMPLE|Sample Staff|Park|Nolan/);
+    // Without the sealed refs: they are random letters, which now and then spell a name.
+    expect(JSON.stringify(f).replace(/[\w-]{60,}/g, "")).not.toMatch(/003SAMPLE|a0PSAMPLE|a0CSAMPLE|Sample Staff|Park|Nolan/);
     // Every post is read first in the sample settings: the new one waits, and its writer sees that.
     const r = await say("post", { space: f.spaces[0].ref, text: "A sample hello" });
     expect(await r.json()).toMatchObject({ support: false, post: { state: "waiting", mine: true, text: "A sample hello" } });
