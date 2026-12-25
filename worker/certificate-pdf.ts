@@ -87,8 +87,11 @@ function wrap(runs: { text: string; font: Font }[], size: number, max: number): 
   const lineWidth = (l: { text: string; font: Font }[]) => l.reduce((s, x) => s + textWidth(x.text, x.font, size), 0);
   for (const [i, w] of words.entries()) {
     const piece = w.text + (w.space && i < words.length - 1 ? " " : "");
-    const add = textWidth(w.text, w.font, size);
-    if (line.length && width + add > max) {
+    // A word takes along whatever follows it with no space between (the full stop after the class name), and a line never breaks
+    // before such a piece: a class name that ended right at the end of a line left the next line starting with ". You showed up".
+    let add = textWidth(w.text, w.font, size);
+    for (let k = i; !words[k].space && k + 1 < words.length; k++) add += textWidth(words[k + 1].text, words[k + 1].font, size);
+    if (line.length && words[i - 1].space && width + add > max) {
       // drop the trailing space of the full line
       const last = line[line.length - 1];
       last.text = last.text.replace(/ $/, "");

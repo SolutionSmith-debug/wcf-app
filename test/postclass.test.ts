@@ -57,6 +57,39 @@ describe("the certificate PDF", () => {
     expect(printed("\u0141ukasz Wa\u0142\u0119sa")).toBe("Lukasz Walesa");
   });
 
+  it("never starts a line of the certificate with the full stop that follows the class name", () => {
+    // The body's lines as printed: every piece of 12.5 pt text, grouped by its height on the page, left to right.
+    const lines = (cohort: string): string[] => {
+      const pdf = text(certificatePdf({ name: "Jordan Sample", cohort, completedOn: "2026-12-06" }));
+      const rows = new Map<string, { x: number; s: string }[]>();
+      for (const m of pdf.matchAll(/BT \/F[12] 12\.5 Tf [\d.]+ Tc [\d. ]+ rg ([\d.]+) ([\d.]+) Td <([0-9a-f]*)> Tj ET/g)) {
+        const s = (m[3].match(/../g) ?? []).map((h) => String.fromCharCode(parseInt(h, 16))).join("");
+        rows.set(m[2], [...(rows.get(m[2]) ?? []), { x: Number(m[1]), s }]);
+      }
+      return [...rows.entries()].sort((a, b) => Number(b[0]) - Number(a[0])).map(([, r]) => r.sort((a, b) => a.x - b.x).map((p) => p.s).join(""));
+    };
+    // A class name that ends right at the end of the first line: its last word and the full stop move down together.
+    expect(lines("Cohort 10 (November)")).toEqual([
+      "for completing the Warriors Choice Foundation Resiliency Program with Cohort 10",
+      "(November). You showed up, did the work, and stood with the warriors beside you. That",
+      "commitment is the foundation everything else is built on.",
+    ]);
+    // One that fits stays as it was.
+    expect(lines("Cohort 4 (January)")).toEqual([
+      "for completing the Warriors Choice Foundation Resiliency Program with Cohort 4 (January).",
+      "You showed up, did the work, and stood with the warriors beside you. That commitment is the",
+      "foundation everything else is built on.",
+    ]);
+    const months = ["January", "March", "June", "September", "November", "December"];
+    for (let k = 1; k <= 30; k++) {
+      for (const name of [`Cohort ${k}`, `2027-Cohort ${k}`, ...months.flatMap((m) => [`Cohort ${k} (${m})`, `Cohort ${k} (${m} 2027)`, `Cohort ${k} - ${m} 2027`])]) {
+        const got = lines(name);
+        expect(got.filter((l) => /^[.,]/.test(l)), name).toEqual([]);
+        expect(got.join(" "), name).toBe(`for completing the Warriors Choice Foundation Resiliency Program with ${name}. You showed up, did the work, and stood with the warriors beside you. That commitment is the foundation everything else is built on.`);
+      }
+    }
+  });
+
   it("uses RGB JPEG logos the PDF can show as they are", () => {
     expect(jpegSize(LOCKUP_JPEG)).toEqual({ width: 573, height: 360, components: 3 });
     expect(jpegSize(WATERMARK_JPEG)).toEqual({ width: 246, height: 240, components: 3 });
