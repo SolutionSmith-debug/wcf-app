@@ -403,7 +403,7 @@ function Tracks({ d, p, draft, busy, labelledBy, pick }: { d: StaffAccessData; p
         {[null, ...TRACK_NAMES].map((t) => {
           const off = busy || (alone && t !== now) || (t !== null && t !== on && t !== now && (on !== null || trackBlocked(d, p, draft.picks, t) !== null));
           return (
-            <label key={t ?? "none"} className={`sa-role${off ? " locked" : ""}${step && t === now ? " changed" : ""}`}>
+            <label key={t ?? "none"} className={`answer${off ? " locked" : ""}${step && t === now ? " changed" : ""}`}>
               <input type="radio" name={name} checked={t === now} disabled={off} onChange={() => pick(t === on ? undefined : t)} />
               <span>{t ? trackInfo(t).title : "No track"}{t && missing.includes(t) && <small>Not set up yet</small>}</span>
             </label>

@@ -300,8 +300,8 @@ function EventForm(props: {
 
       <fieldset className="ev-button">
         <legend>The event&rsquo;s button</legend>
-        <label className="check"><input type="radio" name={f("btn")} checked={button === "signup"} onChange={() => setButton("signup")} /> Volunteer sign-up (tracked in Salesforce)</label>
-        <label className="check"><input type="radio" name={f("btn")} checked={button === "link"} onChange={() => setButton("link")} /> A link to another page (tickets, more information)</label>
+        <label className="answer"><input type="radio" name={f("btn")} checked={button === "signup"} onChange={() => setButton("signup")} /> Volunteer sign-up (tracked in Salesforce)</label>
+        <label className="answer"><input type="radio" name={f("btn")} checked={button === "link"} onChange={() => setButton("link")} /> A link to another page (tickets, more information)</label>
         {button === "signup" && (
           <div className="field">
             <label htmlFor={f("camp")}>Sign-up campaign</label>
