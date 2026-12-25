@@ -62,6 +62,16 @@ export interface EntryInput {
 /** support: show the writer the crisis lines. Nobody else is told. */
 export interface EntrySaved { entry: WorkbookEntry; support: boolean }
 
+/** One box on the page: what is being written, the prompt it answers, or the entry it changes. */
+export interface EntryBox { kind: EntryKind; topic?: ThoughtTopic | null; prompt?: WorkbookPrompt; entry?: WorkbookEntry; slide?: { n: number; title: string } | null; text: string }
+/**
+ * What the page sends for one box. A changed answer still names the question it answers: the Worker and Salesforce refuse an
+ * answer that names none, and the member was told to "write something first" each time they changed one.
+ */
+export function entryInput(side: Side, n: number, v: EntryBox): EntryInput {
+  return { side, n, kind: v.kind, topic: v.topic ?? null, prompt: v.prompt?.ref ?? v.entry?.prompt ?? null, entry: v.entry?.ref ?? null, slide: v.slide ?? null, text: v.text, shared: v.entry?.shared ?? true };
+}
+
 /** The prompts under their headings, in WCF's order. */
 export function bySection(prompts: WorkbookPrompt[]): { section: string | null; prompts: WorkbookPrompt[] }[] {
   const out: { section: string | null; prompts: WorkbookPrompt[] }[] = [];

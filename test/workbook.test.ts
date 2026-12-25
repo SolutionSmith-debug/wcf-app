@@ -4,13 +4,13 @@
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
-import { json, outside, type Seen } from "./member-helpers";
+import { Browser, json, outside, type Seen } from "./member-helpers";
 import { TOOLS } from "../worker/agent-tools";
 import { cleanPrompt } from "../worker/workbook-staff";
 import { sampleMemberWorkbook, sampleStaffWorkbook } from "../worker/workbook-sample";
 import {
-  THOUGHT_TOPICS, bySection, isLesson, lessonsOf, promptProblems, saidByLesson, READ_BY,
-  type PromptWords, type StaffThought, type WorkbookPrompt,
+  THOUGHT_TOPICS, bySection, entryInput, isLesson, lessonsOf, promptProblems, saidByLesson, READ_BY,
+  type EntrySaved, type PromptWords, type StaffThought, type WorkbookPage, type WorkbookPrompt,
 } from "../src/lib/workbook";
 import memberPage from "../src/member/Workbook.tsx?raw";
 import notice from "../src/legal/content.tsx?raw";
@@ -63,6 +63,26 @@ describe("the sample keeps the same rules as Salesforce", () => {
     expect(staff).not.toContain("zz note zz");
     expect(JSON.stringify(sampleStaffWorkbook("/notes", null, "Pat"))).toContain("zz note zz");
     expect(() => sampleMemberWorkbook("/save", me, { ...save, kind: "Note", text: "x", shared: false })).toThrow("changed");
+  });
+});
+
+describe("what the member's page sends", () => {
+  it("names the question when an answer to it is changed, so the change is saved and stays under its question", async () => {
+    const m = new Browser(makeEnv({ DEV_MOCK: "1" }), "http://localhost:5173");
+    expect((await m.go("/api/member/sample")).status).toBe(302);
+    const page = await (await m.go("/api/member/workbook/class/3")).json<WorkbookPage>();
+    const mine = page.entries.find((x) => x.kind === "Answer" && x.prompt !== null)!;
+    expect(page.prompts.map((p) => p.ref)).toContain(mine.prompt);
+    // "Change" under an answer saves it this way (Entry in src/member/Workbook.tsx): the kind, the entry and the new words.
+    const sent = entryInput("class", 3, { kind: mine.kind, topic: mine.topic, entry: mine, slide: mine.slide, text: "The first mile." });
+    const r = await m.post("/api/member/workbook/save", sent);
+    expect([r.status, r.body.error]).toEqual([200, undefined]);
+    const now = (r.body as unknown as EntrySaved).entry;
+    expect([now.text, now.prompt]).toEqual(["The first mile.", mine.prompt]);
+    // A note, a question and a thought still go without one, and a new answer names the prompt it was written under.
+    expect(entryInput("class", 3, { kind: "Note", text: "x" }).prompt).toBeNull();
+    expect(entryInput("class", 3, { kind: "Answer", prompt: page.prompts[0]!, text: "x" }).prompt).toBe(page.prompts[0]!.ref);
+    expect((await m.post("/api/member/workbook/save", { ...sent, text: mine.text })).status).toBe(200); // the sample as it was
   });
 });
 
