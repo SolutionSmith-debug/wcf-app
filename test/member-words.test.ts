@@ -18,4 +18,18 @@ describe("what a member reads when an answer is refused", () => {
     // The page's two forms, the acknowledgment and the quiz, both read their answers this way.
     expect(trainingPage.match(/useAction\(\w+\)/g)).toEqual(["useAction(trainingError)", "useAction(trainingError)"]);
   });
+
+  it("after the sign-in has ended, says so, instead of blaming WCF's side and saying to try again in a minute", async () => {
+    // A save answers 401 with one of these three words when the member signed out in another tab or on another
+    // device, changed the password elsewhere, or ran into a time limit. Trying again can never work.
+    const read = (code: string) => memberError(new ApiError(401, code));
+    for (const code of ["idle", "expired", "unauthenticated"]) {
+      expect(read(code), code).not.toBe("Something went wrong on our side. Try again in a minute.");
+      expect(read(code), code).toMatch(/sign in again/);
+      // What they typed is still on the page, and is gone once they reload.
+      expect(read(code), code).toMatch(/Copy anything you typed/);
+    }
+    expect(read("idle")).toMatch(/30 minutes/);
+    expect(read("expired")).toMatch(/12-hour/);
+  });
 });

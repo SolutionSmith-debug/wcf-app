@@ -352,6 +352,11 @@ export function memberError(e: unknown): string {
     case "agree_first": return "Please read WCF's volunteer policies and check the box first.";
     case "closed": return "Sign-ups for that event have closed. Reload the page to see what's open.";
     case "no_binder": return "Your binder doesn't need an address right now. If something looks wrong, email info@warriorschoice.org.";
+    // A save or another button pressed after the sign-in ended: signed out in another tab or on another device, a new password
+    // set elsewhere, or a time limit. Trying again can't work, and what they typed is still on the page until they reload.
+    case "idle": return "You were signed out after 30 minutes without activity, so that didn't go through. Copy anything you typed, then reload this page and sign in again.";
+    case "expired": return "Your sign-in reached its 12-hour limit, so that didn't go through. Copy anything you typed, then reload this page and sign in again.";
+    case "unauthenticated": return "You're signed out, so that didn't go through. Copy anything you typed, then reload this page and sign in again.";
     default: return "Something went wrong on our side. Try again in a minute.";
   }
 }
