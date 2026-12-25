@@ -53,9 +53,11 @@ export function WebsiteEventsPage() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   useEffect(() => setD(loaded), [loaded]);
 
-  const done = (next: WebsiteEventsData, text: string) => {
+  // row = the event a row's button was for. A form open on another event, or on a new one, stays open with what was
+  // typed in it: only the form's own save, or a button on that same event, closes it.
+  const done = (next: WebsiteEventsData, text: string, row?: string) => {
     setD(next);
-    setEdit(null);
+    setEdit((open) => (row !== undefined && open && open.event?.id !== row ? open : null));
     const later = next.flushed === false ? " Visitors may see the old list for a few minutes." : "";
     setMsg({ ok: true, text: (next.mode === "test" ? `Test list: ${text}` : text) + later });
   };
@@ -123,7 +125,7 @@ export function WebsiteEventsPage() {
 
 function Rows(props: {
   d: WebsiteEventsData; list: EventList; manage: boolean; onEdit: (e: SiteEvent) => void;
-  onDone: (d: WebsiteEventsData, text: string) => void; onError: (e: unknown) => void;
+  onDone: (d: WebsiteEventsData, text: string, row?: string) => void; onError: (e: unknown) => void;
 }) {
   const { d, list } = props;
   const rows = d.lists[list];
@@ -135,7 +137,7 @@ function Rows(props: {
 
 function Row(props: {
   d: WebsiteEventsData; list: EventList; e: SiteEvent; manage: boolean; onEdit: (e: SiteEvent) => void;
-  onDone: (d: WebsiteEventsData, text: string) => void; onError: (e: unknown) => void;
+  onDone: (d: WebsiteEventsData, text: string, row?: string) => void; onError: (e: unknown) => void;
 }) {
   const { d, list, e } = props;
   const [busy, setBusy] = useState(false);
@@ -145,7 +147,7 @@ function Row(props: {
   const run = async (work: () => Promise<WebsiteEventsData>, text: string) => {
     setBusy(true);
     try {
-      props.onDone(await work(), text);
+      props.onDone(await work(), text, e.id);
     } catch (x) {
       props.onError(x);
     } finally {
