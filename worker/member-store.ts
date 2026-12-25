@@ -166,7 +166,11 @@ export async function rememberDevice(c: MC, memberId: string): Promise<string> {
 
 // ── slow-down ────────────────────────────────────────────────────────────────
 
-export interface Limit { free: number; capS: number }
+/**
+ * quietS: how long without a try clears the count. A day unless it says so. Something people do every day needs less, or its count
+ * only ever goes up; keep it longer than capS, so that waiting out the longest wait doesn't clear it.
+ */
+export interface Limit { free: number; capS: number; quietS?: number }
 /**
  * "Slow down, never lock out" has to hold for the owner while a stranger is guessing. So the strict
  * limits count one address from one network (or one known device), and only a loose limit counts an
@@ -187,20 +191,20 @@ const limitKey = (env: Env, kind: string, value: string) => mac(memberKey(env), 
 /**
  * Count one try BEFORE doing the work, in a single statement, so many tries at once can't slip
  * through. Returns 0 to go ahead, or how many seconds to wait. After the free tries the wait
- * doubles from 30 seconds up to the cap, and a quiet day clears it.
+ * doubles from 30 seconds up to the cap, and a quiet day (or the limit's own quietS) clears it.
  */
 export async function slowDown(env: Env, kind: string, value: string, limit: Limit): Promise<number> {
   const key = await limitKey(env, kind, value), t = now();
   const ok = await env.DB.prepare(
     `INSERT INTO throttle (key, tries, next_at, updated_at) VALUES (?1, 1, ?2, ?2)
      ON CONFLICT (key) DO UPDATE SET
-       tries = CASE WHEN updated_at < ?2 - 86400 THEN 1 ELSE tries + 1 END,
-       next_at = ?2 + CASE WHEN updated_at < ?2 - 86400 OR tries + 1 < ?3 THEN 0
+       tries = CASE WHEN updated_at < ?2 - ?5 THEN 1 ELSE tries + 1 END,
+       next_at = ?2 + CASE WHEN updated_at < ?2 - ?5 OR tries + 1 < ?3 THEN 0
                            ELSE MIN(?4, 30 * (1 << MIN(tries + 1 - ?3, 10))) END,
        updated_at = ?2
      WHERE next_at <= ?2
      RETURNING tries`,
-  ).bind(key, t, limit.free, limit.capS).first();
+  ).bind(key, t, limit.free, limit.capS, limit.quietS ?? 86400).first();
   if (ok) return 0;
   const row = await env.DB.prepare("SELECT next_at FROM throttle WHERE key = ?").bind(key).first<{ next_at: number }>();
   return Math.max(1, (row?.next_at ?? t + 1) - t);

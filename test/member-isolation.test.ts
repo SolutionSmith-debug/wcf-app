@@ -4302,6 +4302,37 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
     for (const date of ["2026-02-30", "soon", null]) expect((await a.post(`${F}/lift`, { ...old, date, sets: [] })).status, String(date)).toBe(400);
   });
 
+  it("keeps taking sets and workouts from someone who logs every day, and still slows a run of tries", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org", ef), ref = (await (await a.go(`${F}/programs`)).json<{ programs: { ref: string }[] }>()).programs[0].ref;
+    const set = { program: ref, week: 1, day: 1, slot: 1, exercise: "Back squat", date: today, sets: [{ reps: 5, pounds: 135 }] };
+    // The counts' own clock: every one is moved back, as if that many hours had passed.
+    const later = (hours: number) => env.DB.prepare("UPDATE throttle SET next_at = next_at - ?1, updated_at = updated_at - ?1").bind(hours * 3600).run();
+    const saved = async (path: string, body: Record<string, unknown>, times: number) => {
+      let n = 0;
+      for (let i = 0; i < times; i++) if ((await a.post(`${F}/${path}`, body)).status === 200) n++;
+      return n;
+    };
+    // Thirteen days of lifting, 25 lines a day, each day starting 23 hours after the last line of the day before.
+    const days: number[] = [];
+    for (let d = 0; d < 13; d++) {
+      days.push(await saved("lift", set, 25));
+      await later(23);
+    }
+    expect(days).toEqual(Array(13).fill(25));
+    // A workout every morning and evening for a month, then two logged one after the other.
+    for (let i = 0; i < 62; i++) {
+      expect((await a.post(`${F}/log`, good)).status, `workout ${i + 1}`).toBe(200);
+      await later(12);
+    }
+    expect(await saved("log", good, 2)).toBe(2);
+    // A run of tries with no break is slowed as before: 300 lines, and the next one waits.
+    await later(23);
+    expect(await saved("lift", set, 300)).toBe(300);
+    const next = await a.post(`${F}/lift`, set);
+    expect([next.status, (next.body as { error: string }).error]).toEqual([429, "slow_down"]);
+  });
+
   it("checks a workout before it is sent, and writes down only that something was logged", async () => {
     world();
     const a = await join(CONTACT_A, "ann@example.org", ef);
@@ -4460,6 +4491,17 @@ describe("the leaderboard: every member sees the same one, each changes only the
     expect((await a.post(`${L}/hide`, { result: (await board(a)).mine[0].ref })).status).toBe(200);
     expect([await files(), (await play(b, row.video!)).status, (await board(b)).boards[0].rows[0].video]).toEqual([[], 404, null]);
     expect((await logged()).map((x) => x.detail)).toEqual(["result sent", "result video hidden"]);
+  });
+
+  it("keeps playing videos for someone who watches a few every day", async () => {
+    const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
+    expect((await film(a, testMp4({ pad: 200 }), { show: true })).status).toBe(200);
+    lf.rows[0].state = "Posted";
+    const ref = (await board(b)).boards[0].rows[0].video!, play = async () => (await b.go(`${L}/video/${ref}`)).status;
+    expect(await play()).toBe(200);
+    // A player asks for one video in many pieces. Here 599 of them in the past weeks with never a day between, the last one 23 hours ago.
+    await env.DB.prepare("UPDATE throttle SET tries = 599, next_at = next_at - 82800, updated_at = updated_at - 82800").run();
+    expect([await play(), await play(), await play()]).toEqual([200, 200, 200]);
   });
 
   it("gives each person one page code for each viewer, and never the same one to two viewers", async () => {

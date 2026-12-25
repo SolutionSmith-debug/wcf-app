@@ -131,7 +131,10 @@ fitness.use("*", requireMember, noInput, async (c, next) => {
   await next();
 });
 
-const LIMIT: Limit = { free: 60, capS: 3600 };
+// Someone who logs every day never has a day without a try, so a count that waits for one would only go up until it slowed them
+// for good. These clear after six quiet hours, a night's sleep.
+const QUIET_S = 6 * 3600;
+const LIMIT: Limit = { free: 60, capS: 3600, quietS: QUIET_S };
 const mock = (c: MC) => useMock(c.env, c.req.url);
 /** Exactly these keys, nothing else: anything naming a record is refused. */
 const only = (b: Record<string, unknown> | null, keys: string[]): b is Record<string, unknown> =>
@@ -146,7 +149,7 @@ function trouble(c: MC, what: string, e: unknown) {
   return c.json({ error: "salesforce_unavailable" }, 502);
 }
 /** A workout has 20 or 30 sets to save, one line at a time, so lifting has a count of its own. */
-const LIFTS: Limit = { free: 300, capS: 3600 };
+const LIFTS: Limit = { free: 300, capS: 3600, quietS: QUIET_S };
 const slowLifts = (c: MC) => slowDown(c.env, "member-lifts", c.get("member").memberId, LIFTS);
 const slow = (c: MC) => slowDown(c.env, "member-fitness", c.get("member").memberId, LIMIT);
 

@@ -325,8 +325,8 @@ leaderboard.post("/video/abort", requireAppWrite, async (c) => {
 
 // ── the video on someone's results page ──────────────────────────────────────
 
-/** A player asks for one video in many pieces. */
-const PLAYS: Limit = { free: 600, capS: 3600 };
+/** A player asks for one video in many pieces. Someone who watches a few every day never has a quiet day, so this count clears after six quiet hours. */
+const PLAYS: Limit = { free: 600, capS: 3600, quietS: 6 * 3600 };
 leaderboard.get("/video/:ref", async (c) => {
   const m = c.get("member"), id = await idIn(c.env, m.contactId, "lvideo", c.req.param("ref"));
   if (!id) return c.json({ error: "not_found" }, 404);
