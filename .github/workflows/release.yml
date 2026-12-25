@@ -103,7 +103,7 @@ jobs:
           ok=0; sf project deploy start --target-org letterfix --wait 90 --concise "${args[@]}" > "$RUNNER_TEMP/sf.txt" 2>&1 || ok=$?
           sed -E 's/[A-Za-z0-9_.+-]+@[A-Za-z0-9.-]+/(address)/g; s/\b[0-9A-Za-z]{5}0{4}[0-9A-Za-z]{6}([0-9A-Za-z]{3})?\b/(id)/g' "$RUNNER_TEMP/sf.txt" | tail -n 300
           # Salesforce carries on when we stop waiting, so ask how it stands, and call it off rather than let it finish unseen.
-          state() { sf project deploy report --use-most-recent --json 2>/dev/null | node -e 'let t = ""; process.stdin.on("data", (d) => t += d).on("end", () => { try { console.log(String(JSON.parse(t).result.status).replace(/\W/g, "")); } catch { console.log("unknown"); } })'; }
+          state() { { sf project deploy report --use-most-recent --json 2>/dev/null || true; } | node -e 'let t = ""; process.stdin.on("data", (d) => t += d).on("end", () => { try { console.log(String(JSON.parse(t).result.status).replace(/\W/g, "")); } catch { console.log("unknown"); } })'; }
           if [ "$ok" != 0 ]; then
             now=$(state)
             if [[ "$now" =~ ^(Pending|InProgress|Canceling|FinalizingDeploy)$ ]]; then
