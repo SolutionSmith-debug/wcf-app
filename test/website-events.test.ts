@@ -7,7 +7,7 @@ import { testJpeg } from "./photo-fake";
 import { cleanPng } from "../worker/png";
 import {
   EventsFormatError, MARK_END, MARK_START, campaignFromLink, cleanInput, escapeHtml, forStaff, listJson, locate, replaceList, safeUrl,
-  storedEvents, unescapeHtml,
+  storedEvents, storedFields, unescapeHtml,
 } from "../worker/website-events";
 import { resetMockSite } from "../worker/website-events-mock";
 import type { WebsiteEventsData } from "../src/lib/website-events";
@@ -158,6 +158,16 @@ describe("checking what staff send", () => {
     expect(r.value.mapUrl).toBe("https://www.google.com/maps?q=1%20Sample%20St%2C%20Jupiter%2C%20FL&output=embed");
     expect(r.value.buttonText).toBe("Learn More");
     expect(escapeHtml(r.value.title)).toBe("Pantry &lt;b&gt;Day&lt;/b&gt; &amp; more");
+  });
+
+  it("builds a map the app knows again when the address has an apostrophe", () => {
+    const r = cleanInput({ ...good, mapAddress: "St. Sample's Hall, 5 Sample St, Jupiter, FL" }, SITE, TODAY);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    // No link the app writes to the website holds an apostrophe, and the app has to read its own map back:
+    // read back as "no map", the next change to the event would take the map off the website.
+    expect(r.value.mapUrl).toBe("https://www.google.com/maps?q=St.%20Sample%27s%20Hall%2C%205%20Sample%20St%2C%20Jupiter%2C%20FL&output=embed");
+    expect(forStaff({ id: "eabcdef12", fields: storedFields(r.value, r.value.link) }, SITE).mapUrl).toBe(r.value.mapUrl);
   });
 
   it("refuses links and pictures that could do harm or aren't the website's own", () => {
@@ -488,6 +498,25 @@ describe("Website events page", () => {
     // The wrong list for that id: refused.
     const d2 = await page(ck);
     expect((await post(ck, "save", { version: d2.version, list: "past", id: pantry.id, event: newEvent() })).status).toBe(409);
+  });
+
+  it("keeps the map of an event whose address has an apostrophe when the event is changed later", async () => {
+    setUp();
+    const ck = await signIn();
+    const d = await page(ck);
+    let res = await post(ck, "save", { version: d.version, list: "upcoming", event: newEvent({ mapAddress: "St. Sample's Hall, 5 Sample St" }) });
+    const one = await res.json<WebsiteEventsData>();
+    const ev = one.lists.upcoming.find((x) => x.title.startsWith("Sample Coat Drive"))!;
+    expect(ev.mapUrl).toBe("https://www.google.com/maps?q=St.%20Sample%27s%20Hall%2C%205%20Sample%20St&output=embed");
+    // Staff change the time and leave the address box empty: the page sends back the map it was given.
+    res = await post(ck, "save", {
+      version: one.version, list: "upcoming", id: ev.id,
+      event: newEvent({ time: "11AM - 2PM", mapUrl: ev.mapUrl, campaign: { kind: "existing", id: ev.campaignId } }),
+    });
+    expect(res.status).toBe(200);
+    const two = await res.json<WebsiteEventsData>();
+    expect(two.lists.upcoming.find((x) => x.id === ev.id)).toMatchObject({ time: "11AM - 2PM", mapUrl: ev.mapUrl });
+    expect(fake.blocks[101].raw).toContain("maps?q=St.%20Sample%27s%20Hall");
   });
 
   it("in test mode, never touches a list that is public on the website", async () => {

@@ -408,8 +408,12 @@ export function cleanInput(raw: unknown, site: string, today: string): { ok: tru
   let mapUrl = "";
   const mapAddress = b.mapAddress === undefined || b.mapAddress === "" ? "" : plain(b.mapAddress, EVENT_LIMITS.mapAddress);
   if (mapAddress === null) return { ok: false, error: "bad_map" };
-  if (mapAddress) mapUrl = mapUrlFor(mapAddress);
-  else if (typeof b.mapUrl === "string" && b.mapUrl !== "") {
+  if (mapAddress) {
+    // The map the app builds passes the same check as any other link, so the app always knows it again.
+    const built = safeUrl(mapUrlFor(mapAddress));
+    if (!built) return { ok: false, error: "bad_map" };
+    mapUrl = built;
+  } else if (typeof b.mapUrl === "string" && b.mapUrl !== "") {
     const m = safeUrl(b.mapUrl);
     if (!m || !/^https:\/\/(www\.)?google\.com\/maps[/?]/.test(m)) return { ok: false, error: "bad_map" };
     mapUrl = m;
