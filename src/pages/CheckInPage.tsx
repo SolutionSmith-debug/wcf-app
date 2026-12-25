@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { eventErrorText, eventsApi, type WalkIn } from "../lib/events-api";
 import type { EventDetail, EventPerson, EventSummary } from "../lib/events-types";
 import { dueDate, timeOfDay, todayEt } from "../lib/format";
@@ -83,6 +83,8 @@ export function CheckInEventPage({ id }: { id: string }) {
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [said, setSaid] = useState<{ text: string; undo?: EventPerson } | null>(null);
   const [actErr, setActErr] = useState<string | null>(null);
+  // The answer about someone new shows beside their form, at the bottom of a long list. Every other one is at the top.
+  const [atForm, setAtForm] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [find, setFind] = useState("");
   const [show, setShow] = useState<Show>("all");
@@ -100,6 +102,7 @@ export function CheckInEventPage({ id }: { id: string }) {
   /** Run one change; the answer is the whole event again, so the list is always what Salesforce now holds. */
   const act = async (key: string, work: () => Promise<EventDetail>, done: (x: EventDetail) => { text: string; undo?: EventPerson }) => {
     setBusy(key);
+    setAtForm(key === "walkin");
     setSaid(null);
     setActErr(null);
     try {
@@ -127,6 +130,21 @@ export function CheckInEventPage({ id }: { id: string }) {
   const undo = (p: EventPerson) => act(p.contactId, () => eventsApi.undo(id, p.contactId), (x) => ({ text: `Check-in undone for ${name(x, p.name)}.` }));
   const checkOut = (p: EventPerson) => act(p.contactId, () => eventsApi.checkOut(id, p.contactId), (x) => ({ text: `${name(x, p.name)} is checked out${x.last?.hours ? ` with ${hoursText(x.last.hours)}` : ""}.` }));
   const setHours = (p: EventPerson, h: number) => act(p.contactId, () => eventsApi.setHours(id, p.contactId, h), (x) => ({ text: `${hoursText(h)} saved for ${name(x, p.name)}.` }));
+  const answer = (byForm: boolean) => (
+    <>
+      <div role="status" aria-live="polite" className="said">
+        {said && atForm === byForm && (
+          <p className="ok">
+            {said.text}{" "}
+            {said.undo && said.undo.came && (
+              <button type="button" className="link-btn" disabled={busy !== null} onClick={() => { const u = said.undo!; void undo(u); }}>Undo</button>
+            )}
+          </p>
+        )}
+      </div>
+      {actErr && atForm === byForm && <p className="error" role="alert">{actErr}</p>}
+    </>
+  );
 
   return (
     <>
@@ -153,17 +171,7 @@ export function CheckInEventPage({ id }: { id: string }) {
         <p className="hint">Check-in for this event is closed. It opens the day before and closes the day after. You can still fill in hours.</p>
       )}
 
-      <div role="status" aria-live="polite" className="said">
-        {said && (
-          <p className="ok">
-            {said.text}{" "}
-            {said.undo && said.undo.came && (
-              <button type="button" className="link-btn" disabled={busy !== null} onClick={() => { const u = said.undo!; void undo(u); }}>Undo</button>
-            )}
-          </p>
-        )}
-      </div>
-      {actErr && <p className="error" role="alert">{actErr}</p>}
+      {answer(false)}
 
       {e.hoursToFill > 0 && <HoursForAll d={d} busy={busy} onSave={(h) => act("all", () => eventsApi.hoursAll(id, h), (x) => ({ text: `${hoursText(h)} filled in for ${x.updated ?? 0} ${x.updated === 1 ? "person" : "people"}.` }))} />}
 
@@ -215,7 +223,7 @@ export function CheckInEventPage({ id }: { id: string }) {
         </ul>
       </Section>
 
-      {e.open && <WalkIns d={d} busy={busy} act={act} />}
+      {e.open && <WalkIns d={d} busy={busy} act={act}>{answer(true)}</WalkIns>}
     </>
   );
 }
@@ -280,7 +288,7 @@ function HoursForAll({ d, busy, onSave }: { d: EventDetail; busy: string | null;
 type Act = (key: string, work: () => Promise<EventDetail>, done: (x: EventDetail) => { text: string; undo?: EventPerson }) => Promise<boolean>;
 
 /** People who didn't sign up: find them in Salesforce first, and only add someone new when they aren't there. */
-function WalkIns({ d, busy, act }: { d: EventDetail; busy: string | null; act: Act }) {
+function WalkIns({ d, busy, act, children }: { d: EventDetail; busy: string | null; act: Act; children: ReactNode }) {
   const [w, setW] = useState<WalkIn>({ firstName: "", lastName: "", email: "", phone: "" });
   const onList = new Set(d.people.filter((p) => p.came).map((p) => p.contactId));
   const id = d.event.id;
@@ -326,6 +334,7 @@ function WalkIns({ d, busy, act }: { d: EventDetail; busy: string | null; act: A
           {field("phone", "Mobile (optional if email given)", "tel", "off", 20)}
         </div>
         <button type="submit" className="btn-red" disabled={busy !== null}>Add and check in</button>
+        {children}
       </form>
     </Section>
   );

@@ -1125,6 +1125,17 @@ dialog.find::backdrop { background: rgba(0, 0, 0, .6); }
 .j-now .j-label { font-weight: 700; }
 .journey-now { margin: 12px 0 0; font-weight: 700; }
 @media (max-width: 420px) { .j-label { font-size: 12px; } }
+/* Larger text on a phone: one stop a line, and one dog button a line, so no word is cut in two. */
+@media (max-width: 600px) {
+  .member:is([data-text="2"], [data-text="3"]) .journey-stops { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .member:is([data-text="2"], [data-text="3"]) .journey-stops li { flex-direction: row; gap: 10px; text-align: left; }
+  .member:is([data-text="2"], [data-text="3"]) .journey-stops li::before { top: -10px; bottom: 50%; left: 12px; right: auto; width: 4px; height: auto; }
+  .member:is([data-text="2"], [data-text="3"]) .j-label { margin-top: 0; font-size: 14px; }
+  .member:is([data-text="2"], [data-text="3"]) .j-dot { flex: none; }
+  .member:is([data-text="2"], [data-text="3"]) .dog-btns { grid-template-columns: minmax(0, 1fr); }
+  .member:is([data-text="2"], [data-text="3"]) .dog-btn { flex-direction: row; text-align: left; }
+  .member:is([data-text="2"], [data-text="3"]) .dog-head { flex: none; width: 64px; }
+}
 
 /* "Test your Zoom" on My class. */
 .plain-steps { margin: 4px 0 12px; padding-left: 22px; }

@@ -70,7 +70,7 @@ function CohortParts({ k, workbook, book, buddy, onEnd }: { k: Cohort; workbook:
   // Attendance adds a line under each past session; if it can't be read, My class shows without it.
   const read = useMemberRead(memberApi.attendance, onEnd), att = read.data;
   // "How was it?" waits for attendance: someone who missed a session isn't asked about it.
-  const ask = (s: Cohort["sessions"][number]) => !!(att || read.problem) && askRating(s, nightOf(att, s));
+  const ask = (s: Cohort["sessions"][number]) => !!(att || read.problem === "off") && askRating(s, nightOf(att, s));
   const shown = k.sessions.some((s) => nightOf(att, s));
   const done = k.state === "finished";
   const ahead = k.sessions.some((s) => s.when !== "past");

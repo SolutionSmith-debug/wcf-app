@@ -108,18 +108,21 @@ export function SupportNote() {
  * A box to write in, with how much room is left. It empties only once what was written has been sent.
  * note: a line that stays under the box. children: what else goes with it, like a photo. hold: it can't go just yet.
  */
-export function Write({ label, max, busy, hold = false, button, onSend, onCancel, note, children }: {
+export function Write({ label, max, busy, hold = false, button, onSend, onCancel, note, kept, children }: {
   label: string; max: number; busy: boolean; hold?: boolean; button: string; onSend: (text: string) => Promise<boolean>; onCancel?: () => void; note?: string; children?: ReactNode;
+  /** Holds what is typed while the reader looks at another tab of the same page. */
+  kept?: { words: Map<string, string>; at: string };
 }) {
   const id = useId();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(() => kept?.words.get(kept.at) ?? "");
+  const type = (v: string) => { setText(v); kept?.words.set(kept.at, v); };
   const left = max - text.trim().length;
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (hold || !text.trim() || left < 0) return;
     void onSend(text).then((ok) => {
       if (!ok) return;
-      setText("");
+      type("");
       onCancel?.();
     });
   };
@@ -127,7 +130,7 @@ export function Write({ label, max, busy, hold = false, button, onSend, onCancel
     <form className="forum-write" onSubmit={submit}>
       <div className="field">
         <label htmlFor={id}>{label}</label>
-        <textarea id={id} rows={3} value={text} maxLength={max * 2} aria-describedby={`${id}-n`} onChange={(e) => setText(e.target.value)} />
+        <textarea id={id} rows={3} value={text} maxLength={max * 2} aria-describedby={`${id}-n`} onChange={(e) => type(e.target.value)} />
         <p className="hint" id={`${id}-n`}>{left >= 0 ? `${many(left)} characters left.` : `${many(-left)} characters too long.`}{note ? ` ${note}` : ""}</p>
       </div>
       {children}

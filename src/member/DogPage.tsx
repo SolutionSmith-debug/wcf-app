@@ -4,6 +4,7 @@ import { Filter } from "../components/Filter";
 import { DogHead } from "../components/DogHead";
 import { CONTACT_EMAIL } from "../legal/links";
 import { ApiError } from "../lib/api";
+import { typedAmount } from "../lib/format";
 import {
   DOCUMENT_CATEGORIES, DUE_FOR_MAX, DUE_MAX_YEARS, MAX_DOC_BYTES, MAX_PHOTO_BYTES, MAX_VIDEO_BYTES, NOTE_MAX, RECEIPT_CATEGORIES, VENDOR_MAX,
   QUARTERS, addYears, expenseFile, expensePeriod, money, type DueReminder, type HandlerDog, type HandlerInfo, type HandlerUpload, type HandlerUploads, type ReceiptGuess,
@@ -157,6 +158,10 @@ function NoteField({ label, value, onChange }: { label: string; value: string; o
  * When the next record of this kind is due (a rabies shot, a license), and what is due. Both optional. The quick buttons
  * count from the date on the record; the handler can type any date instead.
  */
+const BAD_AMOUNT = "Type the amount in dollars and cents, like 45.00.";
+const DUE_TOO_SOON = "The next due date must be after the date on the record.";
+const dueTooSoon = (date: string, due: string): boolean => due !== "" && due <= date;
+
 function DueFields({ date, due, dueFor, onDue, onDueFor }: {
   date: string; due: string; dueFor: string; onDue: (v: string) => void; onDueFor: (v: string) => void;
 }) {
@@ -384,7 +389,8 @@ function AddReceipt({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => void
   const save = (e: FormEvent) => {
     e.preventDefault();
     if (!file) return a.setMsg({ ok: false, text: memberError(new ApiError(400, "no_file")) });
-    const amount = Number(form.amount.replace(/[$,\s]/g, ""));
+    const amount = typedAmount(form.amount);
+    if (Number.isNaN(amount)) return a.setMsg({ ok: false, text: BAD_AMOUNT });
     const autofilled = !!guess && Object.keys(guess).length > 0;
     const changed = autofilled && (
       (guess.amount !== undefined && Math.abs(guess.amount - amount) > 0.001) || (guess.date !== undefined && guess.date !== form.date)
@@ -392,7 +398,7 @@ function AddReceipt({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => void
     );
     void a.run(async () => {
       await sendFile({
-        kind: "receipt", dog, category: form.category, date: form.date, amount: Number.isFinite(amount) ? amount.toFixed(2) : form.amount,
+        kind: "receipt", dog, category: form.category, date: form.date, amount: amount.toFixed(2),
         vendor: form.vendor, note: form.note, autofilled: autofilled ? "1" : "0", changed: changed ? "1" : "0",
       }, file.blob, file.name);
       setFile(null);
@@ -453,6 +459,7 @@ function AddRecord({ dogs, replaces, onAdded }: { dogs: HandlerDog[]; replaces: 
   const save = (e: FormEvent) => {
     e.preventDefault();
     if (!file) return a.setMsg({ ok: false, text: memberError(new ApiError(400, "no_file")) });
+    if (dueTooSoon(date, due)) return a.setMsg({ ok: false, text: DUE_TOO_SOON });
     void a.run(async () => {
       const type = guessType(file);
       if (type !== "application/pdf" && !type.startsWith("image/")) throw new ApiError(400, "bad_file");
@@ -632,10 +639,12 @@ function Amend({ u, onDone }: { u: HandlerUpload; onDone: (saved: boolean) => vo
   const amtId = useId(), vendorId = useId();
   const save = (e: FormEvent) => {
     e.preventDefault();
+    if (receipt && Number.isNaN(typedAmount(amount))) return a.setMsg({ ok: false, text: BAD_AMOUNT });
+    if (!receipt && dueTooSoon(date, due)) return a.setMsg({ ok: false, text: DUE_TOO_SOON });
     void a.run(async () => {
       await memberApi.amendUpload(u.ref, {
         kind: u.kind, category, date, note,
-        ...(receipt ? { amount: Number(amount.replace(/[$,\s]/g, "")), vendor } : { due, dueFor }),
+        ...(receipt ? { amount: typedAmount(amount), vendor } : { due, dueFor }),
       });
       onDone(true);
     });

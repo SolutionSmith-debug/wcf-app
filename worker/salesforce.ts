@@ -144,6 +144,18 @@ export function sameOrg(a: string, b: string): boolean {
   return a.slice(0, 15) === b.slice(0, 15);
 }
 
+const hostOf = (url: string | undefined): string | null => (url && isSalesforceHost(url) ? new URL(url).hostname : null);
+
+/** The app has been told which Salesforce org is WCF's. Without that nobody can sign in. */
+export const orgKnown = (env: Env): boolean => Boolean(env.SF_ORG_ID) || hostOf(env.SF_MEMBER_URL) !== null;
+
+/** Only WCF's own org may sign staff in: by its id when SF_ORG_ID is set, else by the address the member side uses. */
+export function ourOrg(env: Env, orgId: string, instanceUrl: string): boolean {
+  if (env.SF_ORG_ID) return sameOrg(orgId, env.SF_ORG_ID);
+  const ours = hostOf(env.SF_MEMBER_URL);
+  return ours !== null && hostOf(instanceUrl) === ours;
+}
+
 /** How long one renewal may take before another request may start its own, and how long the others wait for it. */
 const LEASE_S = 20;
 const WAIT_MS = 16_000;

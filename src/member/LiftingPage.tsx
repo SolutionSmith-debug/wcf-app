@@ -284,6 +284,7 @@ export function SetForm({ row, sec, now, last, day, onDay, keep }: {
     e.preventDefault();
     const used = rows.filter((r) => r.reps.trim() || r.pounds.trim());
     const sets = used.map((r) => ({ reps: count(r.reps), pounds: poundsOf(r.pounds) }));
+    if (date < daysAgo(BACK_DAYS) || date > todayEt()) return a.setMsg({ ok: false, text: `Pick a day in the last ${BACK_DAYS} days.` });
     if (!sets.length) return a.setMsg({ ok: false, text: `Type the ${unit.toLowerCase()} for at least one set.` });
     if (!setsOk(sets)) return a.setMsg({ ok: false, text: `Check each set: ${unit.toLowerCase()} as a whole number, and weight up to ${LIFT_MAX.pounds.toLocaleString("en-US")} pounds in steps of half a pound. Leave the weight empty if you used none.` });
     void a.run(() => keep(sets, date), `Saved: ${setsText(sets, sec)}.`);

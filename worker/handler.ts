@@ -30,6 +30,7 @@ import {
   AMOUNT_MAX, DOC_TYPES, DUE_FOR_MAX, DUE_MAX_YEARS, MAX_DOC_BYTES, MAX_PARTS, MAX_PHOTO_BYTES, MAX_VIDEO_BYTES, NOTE_MAX, PART_BYTES, PHOTO_TYPES, VENDOR_MAX, VIDEO_TYPES,
   addYears, categoriesFor, daysBetween, expenseFile, expensePeriod, isAmount, isDay, type UploadKind,
 } from "../src/lib/handler";
+import { typedAmount } from "../src/lib/format";
 import { BACK_DAYS, MINUTES_MAX, SKILLS_MAX, SKILL_MAX_LEN, hasLevel, isPercent } from "../src/lib/practice";
 
 export const handler = new Hono<{ Bindings: Env; Variables: MemberVars }>();
@@ -83,7 +84,7 @@ function pastDay(x: unknown): string | null | "bad" {
 
 function money(x: unknown): number | null | "bad" {
   if (x === undefined || x === null || x === "") return null;
-  const n = typeof x === "string" ? Number(x.replace(/[$,\s]/g, "")) : x;
+  const n = typeof x === "string" ? typedAmount(x) : x;
   if (typeof n !== "number" || !Number.isFinite(n)) return "bad";
   const r = Math.round(n * 100) / 100;
   return isAmount(r) && r > 0 && r <= AMOUNT_MAX ? r : "bad";
