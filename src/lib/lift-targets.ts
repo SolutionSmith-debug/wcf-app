@@ -46,8 +46,8 @@ export function increaseOf(steps: string[]): number | "some" | null {
 
 const lb = (n: number): string => n.toLocaleString("en-US", { maximumFractionDigits: 1 });
 const top = (sets: LiftSet[]): number => Math.max(...sets.map((s) => s.pounds ?? 0));
-/** Down to a weight a bar can be loaded to. */
-const loadable = (n: number): number => { const by = n >= 45 ? 5 : 2.5; return Math.floor(n / by + 1e-6) * by; };
+/** The nearest weight a bar can be loaded to. Always rounding down would lose a few pounds more each week. */
+const loadable = (n: number): number => { const by = n >= 45 ? 5 : 2.5; return Math.round(n / by) * by; };
 const daysBetween = (a: string, b: string): number => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
 
 /** What they did on this exercise on earlier lines of the program, this time through, each with the line it was for. Latest first. */

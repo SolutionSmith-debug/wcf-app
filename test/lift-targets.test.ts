@@ -29,13 +29,21 @@ describe("a target weight", () => {
     expect(aim(p, [did(1, sets(2, 10, 100))], 2)?.pounds).toEqual([105, 105]);
     expect(aim(p, [did(1, sets(2, 10, 15))], 2)?.pounds).toEqual([15, 15]);
   });
-  it("follows the program's percentages, down to a weight a bar can hold", () => {
+  it("follows the program's percentages, to the nearest weight a bar can hold", () => {
     const p = program(["4 | 5 | 70%", "4 | 5 | 75%", "4 | 5 | 75%", "4 | 5 | 65%"], LITTLE), one = did(1, sets(4, 5, 140));
     expect(aim(p, [one], 2)?.pounds).toEqual([150, 150, 150, 150]);
     expect(aim(p, [one, did(2, sets(4, 4, 150))], 3)?.pounds).toEqual([150, 150, 150, 150]);
     expect(aim(p, [one], 4)?.pounds).toEqual([130, 130, 130, 130]);
     expect(aim(p, [did(1, sets(4, 4, 140))], 2)?.pounds).toEqual([140, 140, 140, 140]);
     expect([percentOf("75-80%, RPE 7.5"), percentOf("72.5%"), percentOf("RPE 8"), percentOf(null)]).toEqual([77.5, 72.5, null, null]);
+  });
+  it("doesn't drift when the percentages go up and down for weeks", () => {
+    const hard = [70, 75, 77.5, 72.5, 80, 67.5, 82.5, 75, 85, 70, 77.5, 80], p = program(hard.map((x) => `3 | 5 | ${x}%`), LITTLE), lifts = [did(1, sets(3, 5, 140), { date: "2026-12-01" })];
+    for (let w = 2; w <= hard.length; w++) {
+      const got = aim(p, lifts, w, "2026-12-12")!.pounds![0]!;
+      expect(Math.abs(got - 2 * hard[w - 1]!)).toBeLessThanOrEqual(5);
+      lifts.push(did(w, sets(3, 5, got), { date: `2026-12-${String(w).padStart(2, "0")}` }));
+    }
   });
   it("gives no number with nothing to go by, only what they did in this program this time through", () => {
     const p = program(["3 | 8", "3 | 8"]), l = sets(3, 8, 95);
