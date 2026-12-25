@@ -221,7 +221,7 @@ function ReadingHelpRow({ page }: { page: string }) {
           <Icon name={read.reading ? "stop" : "speaker"} size={18} />{read.reading ? "Stop reading" : "Read this page aloud"}
         </button>
       )}
-      <button type="button" className="rh-hide" onClick={hide}>Hide<span className="sr-only"> reading help</span></button>
+      <button type="button" className="link-btn rh-hide" onClick={hide}>Hide<span className="sr-only"> reading help</span></button>
     </div>
   );
 }

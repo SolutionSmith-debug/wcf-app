@@ -73,7 +73,7 @@ export function NoteForm({ personId, name, eventId, events, ratings, types, onSa
       <fieldset className="field es-rating">
         <legend>How did it go?</legend>
         {ratings.map((r, i) => (
-          <label key={r} className="check"><input ref={i === 0 ? first : undefined} type="radio" name={`${id}-r`} checked={rating === r} onChange={() => setRating(r)} /><span>{r}</span></label>
+          <label key={r} className="answer"><input ref={i === 0 ? first : undefined} type="radio" name={`${id}-r`} checked={rating === r} onChange={() => setRating(r)} /><span>{r}</span></label>
         ))}
         {rating && <button type="button" className="link-btn" onClick={() => setRating(null)}>Clear</button>}
       </fieldset>
