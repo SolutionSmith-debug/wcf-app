@@ -232,6 +232,35 @@ private class WCF_AppEventsTest {
         }
     }
 
+    @IsTest static void anInviteOnlyEventIsNeverOnCheckInOrInTheHoursLog() {
+        Id ben = who('ZZTESTVolTwo');
+        Date d0 = WCF_AppEvents.todayEt();
+        Id rt = [SELECT Id FROM RecordType WHERE SobjectType = 'Campaign' AND DeveloperName = :WCF_AppEvents.RT LIMIT 1].Id;
+        Campaign secret = new Campaign(Name = 'ZZTEST Invite only', RecordTypeId = rt, StartDate = d0, EndDate = d0, IsActive = true, App_Listing__c = 'Private');
+        insert secret;
+        statuses(new List<Campaign>{ secret });
+        insert new CampaignMember(CampaignId = secret.Id, ContactId = ben, Status = WCF_AppEvents.SIGNED);
+        // Two hours someone gave there, kept the way this class keeps hours added afterwards.
+        GW_Volunteers__Volunteer_Job__c job = new GW_Volunteers__Volunteer_Job__c(Name = WCF_AppEvents.DEFAULT_JOB, GW_Volunteers__Campaign__c = secret.Id);
+        insert job;
+        insert new GW_Volunteers__Volunteer_Hours__c(GW_Volunteers__Contact__c = ben, GW_Volunteers__Volunteer_Job__c = job.Id, GW_Volunteers__Start_Date__c = d0,
+            GW_Volunteers__Status__c = WCF_AppEvents.DONE, GW_Volunteers__Number_of_Volunteers__c = 1, GW_Volunteers__Hours_Worked__c = 2,
+            Check_In_Method__c = WCF_AppEvents.ENTERED);
+        System.runAs(staff()) {
+            Map<String, Object> o = call('GET', 'events', null, null, 200);
+            System.assert(!((List<Object>) o.get('events')).isEmpty(), 'the other events still show');
+            System.assert(!JSON.serialize(o).contains('Invite only'), 'not on the check-in page');
+            call('GET', 'event', new Map<String, String>{ 'id' => secret.Id }, null, 404);
+            call('POST', 'checkin', null, new Map<String, Object>{ 'eventId' => secret.Id, 'contactId' => ben, 'method' => 'Tap' }, 404);
+            call('POST', 'log', null, new Map<String, Object>{ 'eventId' => secret.Id, 'contactId' => ben, 'day' => String.valueOf(d0), 'hours' => 1 }, 404);
+            o = call('GET', 'log', null, null, 200);
+            System.assert(!JSON.serialize(o).contains('Invite only'), 'not in the hours log, nor among the events hours can be added to');
+            System.assertEquals(0, ((List<Object>) o.get('rows')).size(), 'its hours are in no list');
+            System.assert(!((List<Object>) o.get('events')).isEmpty(), 'the other events can still get hours');
+        }
+        System.assertEquals(1, [SELECT COUNT() FROM GW_Volunteers__Volunteer_Hours__c WHERE GW_Volunteers__Contact__c = :ben], 'nothing was added');
+    }
+
     @IsTest static void findsVolunteersBySkillGroupAndAvailability() {
         System.runAs(staff()) {
             Map<String, Object> o = call('GET', 'volunteers', new Map<String, String>{ 'skills' => 'Grant Writing;Event Planning' }, null, 200);
