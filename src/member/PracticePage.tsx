@@ -7,7 +7,7 @@ import { monthDay, todayEt } from "../lib/format";
 import { NOTE_MAX, type HandlerDog, type HandlerInfo } from "../lib/handler";
 import { DogFace, memberDogPhoto } from "../components/DogPhoto";
 import {
-  BACK_DAYS, MINUTES_MAX, PRACTICE_WEEKS, REMOVE_DAYS, minutesText, practiceWeeks, recentSkills, type CommandLevel, type PracticeDog, type PracticeLog, type PracticeSession,
+  BACK_DAYS, MINUTES_MAX, PRACTICE_WEEKS, REMOVE_DAYS, minutesText, pickedProblem, practiceWeeks, recentSkills, type CommandLevel, type PracticeDog, type PracticeLog, type PracticeSession,
   type PracticeWeek,
 } from "../lib/practice";
 import { memberApi, memberError } from "./api";
@@ -96,7 +96,8 @@ function LogForm({ log, onLevel, onAdded }: { log: PracticeLog; onLevel: (dog: s
     e.preventDefault();
     const n = Number(minutes.trim());
     if (!Number.isInteger(n) || n < 1 || n > MINUTES_MAX) return a.setMsg({ ok: false, text: `Type how many minutes you practiced, from 1 to ${MINUTES_MAX}.` });
-    if (!picked.length) return a.setMsg({ ok: false, text: "Pick at least one skill you worked on." });
+    const wrong = pickedProblem(picked);
+    if (wrong) return a.setMsg({ ok: false, text: wrong });
     void a.run(async () => {
       // In the order Salesforce lists them, so the log reads the same every time.
       const { session } = await memberApi.logPractice({ dog, date, minutes: n, skills: skills.filter((k) => picked.includes(k)), note: note ?? "" });
