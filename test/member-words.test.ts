@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "../src/lib/api";
-import { memberError, trainingError } from "../src/member/api";
 import trainingPage from "../src/member/TrainingPage.tsx?raw";
+
+// The page's own files are checked with the browser's types, not the Worker's, so they are loaded by name here.
+const page = async <T,>(files: Record<string, () => Promise<unknown>>) => (await Object.values(files)[0]()) as T;
+type Words = (e: unknown) => string;
+const { memberError, trainingError } = await page<{ memberError: Words; trainingError: Words }>(import.meta.glob("../src/member/api.ts"));
+const { ApiError } = await page<{ ApiError: new (status: number, code: string, body?: Record<string, unknown>) => Error }>(import.meta.glob("../src/lib/api.ts"));
 
 describe("what a member reads when an answer is refused", () => {
   it("on the dog training page, says what happened to the acknowledgment or the quiz, not to an application", () => {
