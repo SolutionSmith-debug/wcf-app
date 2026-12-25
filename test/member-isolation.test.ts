@@ -4552,6 +4552,8 @@ describe("the leaderboard: every member sees the same one, each changes only the
     const a = await join(CONTACT_A, "ann@example.org", ef);
     expect(await a.post(`${L}/photo`, { ...good, event: "squat", mark: 205, jpeg })).toEqual({ status: 400, body: { error: "needs_video" } });
     expect(await film(a, testMp4({ hidden: true }))).toEqual({ status: 400, body: { error: "bad_video" } });
+    // A drone's or an action camera's flight line, kept as a subtitle track, says the place too.
+    expect(await film(a, testMp4({ drone: true }))).toEqual({ status: 400, body: { error: "bad_video" } });
     expect(await film(a, new TextEncoder().encode("this is not a video at all"))).toEqual({ status: 400, body: { error: "bad_video" } });
     expect([await files(), lf.rows]).toEqual([[], []]);
     expect(await film(a, testMp4({ pad: 5000 }))).toEqual({ status: 200, body: { ok: true } });
