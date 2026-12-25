@@ -28,6 +28,22 @@
 .fit-now li + li { margin-top: 18px; }
 .fit-share ul { margin-bottom: 14px; }
 
+/* Your weeks: each opens on its days (FitnessWeeks.tsx) */
+.fit-open { list-style: none; margin: 0 0 10px; padding: 0; border-top: 1px solid var(--line); }
+.fit-open > li { border-bottom: 1px solid var(--line); }
+.fit-open summary { display: grid; grid-template-columns: 1em 6.5em minmax(24px, 1fr) minmax(0, 11em); gap: 10px; min-height: 52px; font-weight: 400; }
+.fit-open summary h3 { margin: 0; font-size: 16px; }
+.fit-open summary:hover h3 { text-decoration: underline; text-underline-offset: 4px; }
+.fit-open .wbar { min-width: 0; }
+.fit-open .wbar span { background: var(--soft); }
+.fit-week { padding: 4px 0 18px 14px; border-left: var(--bar) solid var(--edge); margin-bottom: 14px; }
+.fit-day + .fit-day { margin-top: 20px; }
+.fit-day h4 { margin: 0 0 6px; font-size: 17px; }
+.fit-day p { margin: 4px 0 8px; overflow-wrap: anywhere; }
+.fit-trend { margin-top: 14px; }
+.fit-trend .week-lines li { grid-template-columns: 7em minmax(24px, 1fr) 5em; }
+@media (max-width: 560px) { .fit-open summary { grid-template-columns: 1em minmax(0, 1fr) auto; } .fit-open .wbar { grid-column: 2 / -1; grid-row: 2; margin-bottom: 8px; } }
+
 /* staff */
 .fit-weeks { width: 100%; max-width: 560px; }
 .fit-form textarea { width: 100%; padding: 10px 12px; }
@@ -55,6 +71,9 @@
 .lift-sets label { display: block; font-size: 14px; color: var(--soft); }
 .lift-sets input { width: 100%; min-height: 48px; padding: 10px 12px; font-size: 18px; font-variant-numeric: tabular-nums; }
 
+.lift-goal { margin: 0; padding: 10px 14px; background: var(--chip); border-left: var(--bar) solid var(--edge); }
+.lift-aim { display: block; margin-bottom: 6px; color: var(--muted); }
+.lift-sets input::placeholder { font-style: italic; }
 .lift-how > div { margin-top: 18px; }
 .lift-how :is(h2, h4) { margin: 0 0 6px; font-size: 18px; font-weight: 700; letter-spacing: 0; text-transform: none; }
 .lift-how :is(ol, ul) { margin: 0; padding-left: 24px; }

@@ -1401,7 +1401,7 @@ const memberSteps = (t) => [
   }],
   ["/member/fitness", async () => {
     await t.go("/member/fitness");
-    await t.page.waitForSelector("table.weeks");
+    await t.page.waitForSelector(".fit-open");
   }],
   ["/member/fitness (missing minutes, the rest of the form open)", async () => {
     await t.page.$$eval("form details", (ds) => ds.forEach((d) => { d.open = true; }));
@@ -1458,6 +1458,20 @@ const memberSteps = (t) => [
   ["/member/fitness/programs/weekly-warrior/1/1", async () => {
     await t.go("/member/fitness/programs/weekly-warrior/1/1");
     await t.page.waitForSelector(".lift-day");
+  }],
+  ["/member/fitness (weeks and lifts open)", async () => {
+    await t.go("/member/fitness");
+    for (const n of [0, 1]) await t.page.locator(".fit-open summary").nth(n).click();
+    await t.page.click(".fit-trend summary");
+    await t.page.waitForSelector(".fit-day table");
+    await t.page.waitForSelector(".fit-trend select");
+  }],
+  ["/member/fitness/programs/weekly-warrior/2/2/1 (a target, reps typed and the weight still gray)", async () => {
+    await t.go("/member/fitness/programs/weekly-warrior/2/2/1");
+    await t.page.waitForSelector(".lift-goal strong");
+    await t.page.locator(".lift-sets input").first().fill("8");
+    await t.page.click('.lift-form button[type="submit"]');
+    await t.page.waitForSelector(".lift-form [role=alert]");
   }],
   ["/member/fitness/programs/weekly-warrior/1/1/1", async () => {
     await t.go("/member/fitness/programs/weekly-warrior/1/1/1");

@@ -10,6 +10,7 @@ import {
   LIFT_MAX, exerciseHref, findExercise, liftAt, liftsOf, nextDay, programHref, readPlan, sameName, setsOk, setsText, slugOf, timed,
   type ExercisePage, type Lift, type LiftPlace, type LiftSet, type MemberLifting, type PlanRow, type PlanWeek, type ProgramText,
 } from "../lib/lifting";
+import { poundsText, targetFor, type Target } from "../lib/lift-targets";
 import { daysText } from "../lib/my-plans";
 import { onLink, onLinkUp } from "../lib/router";
 import { memberApi, memberError } from "./api";
@@ -214,7 +215,9 @@ function OneDay({ p, w, week, day, onDid }: Here & { onDid: (p: LiftDone) => voi
           link={(r, slot) => <a className="go" href={programHref(p.title, week, day, slot)} onClick={onLink}>{r.exercise}</a>}
           logged={(r, slot) => {
             const l = liftAt(w.lifts, p.ref, week, day, slot, r.exercise);
-            return l ? <strong>{setsText(l.sets, timed(r.reps))}</strong> : <a className="btn-line" href={programHref(p.title, week, day, slot)} onClick={onLink}>Log sets<span className="sr-only">: {r.exercise}</span></a>;
+            if (l) return <strong>{setsText(l.sets, timed(r.reps))}</strong>;
+            const aim = poundsText(targetFor(p, w.lifts, week, day, slot, todayEt())?.pounds ?? null);
+            return <>{aim && <span className="lift-aim">Target {aim}</span>}<a className="btn-line" href={programHref(p.title, week, day, slot)} onClick={onLink}>Log sets<span className="sr-only">: {r.exercise}</span></a></>;
           }} />
         <HardWords weeks={[{ days: [d] }]} />
       </section>
@@ -255,7 +258,7 @@ function DayExercise({ p, w, week, day, slot, row, setLifts }: Here & { slot: nu
         {row.note && <p>{row.note}</p>}
         {row.pair && <p>{d.rows.filter((r) => r.pair?.[0] === row.pair![0] && r !== row).map((r) => r.exercise).join(" and ")}: do {row.sets === 1 ? "it" : "a set"} back to back with this one.</p>}
         {before[0] && <p><strong>Last time</strong>, {longDay(before[0].date)}: {setsText(before[0].sets, sec)}{sameName(before[0].exercise) !== sameName(row.exercise) && ` (${before[0].exercise})`}</p>}
-        <SetForm row={row} sec={sec} now={now} last={before[0]} keep={keep} />
+        <SetForm row={row} sec={sec} now={now} last={before[0]} aim={now ? null : targetFor(p, w.lifts, week, day, slot, todayEt())} keep={keep} />
         <HardWords weeks={[{ days: [{ name: "", rows: [row] }] }]} />
       </section>
       <div className="row-actions">
@@ -277,20 +280,33 @@ const poundsOf = (s: string): number | null => (/^\s*0*\s*$/.test(s) ? null : co
 
 /**
  * The sets of one exercise. keep saves them (none = take them back). onDay: this line can be done on many days, so choosing
- * a day shows that day's.
+ * a day shows that day's. aim: the weight to go for, in gray where theirs goes. It is only a suggestion: it is saved once they
+ * type it, press "Fill in the target", or say yes when a set has reps and its weight is still gray.
  */
-export function SetForm({ row, sec, now, last, day, onDay, keep }: {
-  row: { sets: number }; sec: boolean; now: Pick<Lift, "date" | "sets"> | undefined; last: Pick<Lift, "sets"> | undefined; day?: string; onDay?: (d: string) => void; keep: (sets: LiftSet[], date: string) => Promise<void>;
+export function SetForm({ row, sec, now, last, day, aim, onDay, keep }: {
+  row: { sets: number; reps?: string }; aim?: Target | null; sec: boolean; now: Pick<Lift, "date" | "sets"> | undefined; last: Pick<Lift, "sets"> | undefined; day?: string; onDay?: (d: string) => void; keep: (sets: LiftSet[], date: string) => Promise<void>;
 }) {
   const id = useId(), unit = sec ? "Seconds" : "Reps";
   const empty = (n: number) => Array.from({ length: n }, () => ({ reps: "", pounds: "" }));
   const start = Array.from({ length: Math.max(row.sets, now?.sets.length ?? 0) }, (_, k) => ({ reps: now?.sets[k] ? String(now.sets[k].reps) : "", pounds: now?.sets[k]?.pounds ? String(now.sets[k].pounds) : "" }));
-  const [rows, setRows] = useState(start), [date, setDate] = useState(now?.date ?? day ?? todayEt()), [sure, setSure] = useState(false);
+  const [rows, setRows] = useState(start), [date, setDate] = useState(now?.date ?? day ?? todayEt()), [sure, setSure] = useState(false), [ask, setAsk] = useState(false);
   const a = useAction(liftError);
+  const goal = poundsText(aim?.pounds ?? null), goalAt = (k: number): number | null => (aim?.pounds && (k < aim.pounds.length ? aim.pounds[k] : aim.pounds.at(-1))) ?? null;
+  const filled = (all: typeof rows, only: (r: (typeof rows)[number]) => boolean) => all.map((r, k) => (!r.pounds.trim() && goalAt(k) !== null && only(r) ? { ...r, pounds: String(goalAt(k)) } : r));
+  const gray = rows.flatMap((r, k) => (r.reps.trim() && !r.pounds.trim() && goalAt(k) !== null ? [goalAt(k)] : []));
   const set = (k: number, part: "reps" | "pounds", v: string) => setRows((all) => all.map((r, i) => (i === k ? { ...r, [part]: v } : r)));
   const save = (e: FormEvent) => {
     e.preventDefault();
-    const used = rows.filter((r) => r.reps.trim() || r.pounds.trim());
+    if (gray.length) {
+      a.setMsg(null);
+      return setAsk(true);
+    }
+    send(rows);
+  };
+  const send = (all: typeof rows) => {
+    setAsk(false);
+    setRows(all);
+    const used = all.filter((r) => r.reps.trim() || r.pounds.trim());
     const sets = used.map((r) => ({ reps: count(r.reps), pounds: poundsOf(r.pounds) }));
     if (date < daysAgo(BACK_DAYS) || date > todayEt()) return a.setMsg({ ok: false, text: `Pick a day in the last ${BACK_DAYS} days.` });
     if (!sets.length) return a.setMsg({ ok: false, text: `Type the ${unit.toLowerCase()} for at least one set.` });
@@ -300,17 +316,19 @@ export function SetForm({ row, sec, now, last, day, onDay, keep }: {
   return (
     <form className="stack lift-form" onSubmit={save} noValidate>
       <Message msg={a.msg} />
+      {aim && <p className="lift-goal" id={`${id}-g`}>{goal && <><strong>Target: {goal}.</strong> </>}{aim.why}</p>}
       <div className="lift-sets">
         {rows.map((r, k) => (
           <fieldset key={k}>
             <legend>Set {k + 1}</legend>
-            <div><label htmlFor={`${id}-r${k}`}>{unit}<span className="sr-only">, set {k + 1}</span></label><input id={`${id}-r${k}`} inputMode="numeric" autoComplete="off" value={r.reps} onChange={(e) => set(k, "reps", e.target.value)} /></div>
-            <div><label htmlFor={`${id}-p${k}`}>Pounds<span className="sr-only">, set {k + 1}</span></label><input id={`${id}-p${k}`} inputMode="decimal" autoComplete="off" value={r.pounds} onChange={(e) => set(k, "pounds", e.target.value)} /></div>
+            <div><label htmlFor={`${id}-r${k}`}>{unit}<span className="sr-only">, set {k + 1}</span></label><input id={`${id}-r${k}`} inputMode="numeric" autoComplete="off" placeholder={aim && row.reps && /^\d+(-\d+)?$/.test(row.reps) ? row.reps : undefined} value={r.reps} onChange={(e) => set(k, "reps", e.target.value)} /></div>
+            <div><label htmlFor={`${id}-p${k}`}>Pounds<span className="sr-only">, set {k + 1}</span></label><input id={`${id}-p${k}`} inputMode="decimal" autoComplete="off" placeholder={goalAt(k) === null ? undefined : String(goalAt(k))} aria-describedby={aim ? `${id}-g` : undefined} value={r.pounds} onChange={(e) => set(k, "pounds", e.target.value)} /></div>
           </fieldset>
         ))}
       </div>
-      <p className="hint">No weight, or a band? Leave pounds empty. For two dumbbells, type the weight of one.</p>
+      <p className="hint">{goal ? "Gray numbers are only a target. Type what you did over them, or 0 for no weight." : "No weight, or a band? Leave pounds empty."} For two dumbbells, type the weight of one.</p>
       <div className="quick">
+        {goal && rows.some((r, k) => !r.pounds.trim() && goalAt(k) !== null) && <button type="button" className="chip" onClick={() => setRows((all) => filled(all, () => true))}>Fill in the target weight</button>}
         {rows.length > 1 && <button type="button" className="chip" disabled={!rows[0]!.reps && !rows[0]!.pounds} onClick={() => setRows((all) => all.map((r) => (r.reps || r.pounds ? r : all[0]!)))}>Copy set 1 to the empty ones</button>}
         {last && !now && <button type="button" className="chip" onClick={() => setRows((all) => all.map((r, k) => (last.sets[k] ? { reps: String(last.sets[k].reps), pounds: last.sets[k].pounds === null ? "" : String(last.sets[k].pounds) } : r)))}>Fill in last time&rsquo;s</button>}
         {rows.length < LIFT_MAX.sets && <button type="button" className="chip" onClick={() => setRows((all) => [...all, { reps: "", pounds: "" }])}>Add a set</button>}
@@ -319,6 +337,16 @@ export function SetForm({ row, sec, now, last, day, onDay, keep }: {
         <label htmlFor={`${id}-d`}>Day you did it</label>
         <input id={`${id}-d`} type="date" required min={daysAgo(BACK_DAYS)} max={todayEt()} value={date} onChange={(e) => { const d = e.target.value || todayEt(); setDate(d); onDay?.(d); }} />
       </div>
+      {ask && gray.length > 0 && (
+        <div className="notice-plain" role="alert">
+          <p>The weight is still gray on {gray.length === 1 ? "1 set" : `${gray.length} sets`}. Did you lift the target, {poundsText(gray)}?</p>
+          <div className="row-actions">
+            <button type="button" className="btn-red" disabled={a.busy} onClick={() => send(filled(rows, (r) => r.reps.trim() !== ""))}>Yes, save it</button>
+            <button type="button" className="btn-line" disabled={a.busy} onClick={() => send(rows)}>No weight</button>
+            <button type="button" className="link-btn" onClick={() => setAsk(false)}>Let me type it</button>
+          </div>
+        </div>
+      )}
       <div className="row-actions">
         <button type="submit" className="btn-red" disabled={a.busy}>{a.busy ? "Saving…" : now ? "Save changes" : "Save my sets"}</button>
         {now && (!sure ? <button type="button" className="link-btn" onClick={() => setSure(true)}>Take these back</button>

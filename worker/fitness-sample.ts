@@ -71,7 +71,7 @@ const lifts: LiftRow[] = (() => {
   const p = items.find((i) => i.kind === "Program")!, weeks = readPlan(p.plan!).weeks, load = [65, 45, 20, 15, 0, 10];
   return [[1, 1, 9], [1, 2, 7], [1, 3, 4], [2, 1, 1]].flatMap(([week, d, back]) => weeks[week! - 1]!.days[d! - 1]!.rows.slice(0, week === 2 ? 2 : 9).map((r, k) => {
     const lb = (load[k] ?? 0) + (week === 2 ? 5 : 0), reps = Number(/\d+/.exec(r.reps)?.[0] ?? 8);
-    return { member: JORDAN, program: p.id, past: false, week: week!, day: d!, slot: k + 1, exercise: r.exercise, date: day(back!), sets: Array.from({ length: r.sets }, (_, n) => `${n === r.sets - 1 ? Math.max(1, reps - 1) : reps}x${load[k] ? lb : ""}`).join(",") };
+    return { member: JORDAN, program: p.id, past: false, week: week!, day: d!, slot: k + 1, exercise: r.exercise, date: day(back!), sets: Array.from({ length: r.sets }, (_, n) => `${n === r.sets - 1 && k % 2 ? Math.max(1, reps - 1) : reps}x${load[k] ? lb : ""}`).join(",") };
   }));
 })();
 

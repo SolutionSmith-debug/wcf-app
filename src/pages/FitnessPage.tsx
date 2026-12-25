@@ -240,7 +240,7 @@ function ItemForm({ kind, i, activities, others, pages, onSave, onCancel }: {
         )}
         {r && <div className="fit-pair">{box("minutes", "Minutes to make")}{box("serves", "People it feeds")}</div>}
         {!c && area("needs", r ? "Ingredients" : "What they need", `One on each line.${!r ? " Leave it empty if they need nothing." : ""}`)}
-        {!c && area("steps", p ? "How it works" : "Steps", p ? "Which days, how to warm up, when to add weight, when to stop. One thing on each line." : "One on each line. The app numbers them.")}
+        {!c && area("steps", p ? "How it works" : "Steps", p ? "Which days, how to warm up, when to add weight, when to stop. One thing on each line. For members to see a target that goes up, write it as \"When you get every rep, add 5 pounds next time.\"" : "One on each line. The app numbers them.")}
         {p && <PlanField id={f("plan")} value={v.plan} onChange={set("plan")} pages={pages.filter((e) => e.shown)} />}
         {x && (
           <>

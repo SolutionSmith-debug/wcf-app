@@ -7,7 +7,7 @@ import { Careful } from "../components/LiftViews";
 import { useFirst } from "../components/FirstRows";
 import { ApiError } from "../lib/api";
 import {
-  BACK_DAYS, EFFORTS, FITNESS_TABS, LOG_WEEKS, MINUTES_MAX, NOTE_MAX, SHARE_TERMS, challengeProgress, challengeState, fitnessWeeks, goalText,
+  BACK_DAYS, EFFORTS, FITNESS_TABS, MINUTES_MAX, NOTE_MAX, SHARE_TERMS, challengeProgress, challengeState, goalText,
   type Effort, type FitnessItem, type FitnessKind, type FitnessShare, type FitnessTab, type LoggedWorkout, type MemberFitness,
 } from "../lib/fitness";
 import { todayEt } from "../lib/format";
@@ -16,6 +16,7 @@ import { navigate, onLink } from "../lib/router";
 import type { LiftPlace } from "../lib/lifting";
 import type { MinePlace } from "../lib/member-workouts";
 import { memberApi, memberError } from "./api";
+import { Weeks } from "./FitnessWeeks";
 import { LeaderboardPage } from "./LeaderboardPage";
 import { LiftingPage, type LiftDone } from "./LiftingPage";
 import { AddPlan, type Added } from "./MyPlans";
@@ -72,7 +73,7 @@ export function FitnessPage({ tab, athlete, lift, mine, community, onEnd }: { ta
       {r.problem && (r.problem === "off" ? <p className="notice-plain">This page isn&rsquo;t open yet.</p> : (
         <p className="error" role="alert">We can&rsquo;t show this right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>
       ))}
-      {data && tab === "" && <MyLog data={data} change={change} doing={doing} onDone={() => setDoing(null)} />}
+      {data && tab === "" && <MyLog data={data} change={change} doing={doing} onDone={() => setDoing(null)} onEnd={onEnd} />}
       {data && tab === "workouts" && <Workouts list={of("Workout")} onDid={did} onAdded={(a, ref) => { planned(ref, a.days); setAdded(a); }} />}
       {data && tab === "challenges" && <Challenges list={of("Challenge")} log={data.log} change={change} />}
       {data && tab === "recipes" && <Recipes list={of("Recipe")} />}
@@ -82,7 +83,7 @@ export function FitnessPage({ tab, athlete, lift, mine, community, onEnd }: { ta
 
 // ── my log ───────────────────────────────────────────────────────────────────
 
-function MyLog({ data, change, doing, onDone }: { data: MemberFitness; change: Change; doing: LiftDone | null; onDone: () => void }) {
+function MyLog({ data, change, doing, onDone, onEnd }: { data: MemberFitness; change: Change; doing: LiftDone | null; onDone: () => void; onEnd: (why: string) => void }) {
   const today = todayEt();
   const now = data.items.filter((i) => i.kind === "Challenge" && i.joined && challengeState(i, today) === "now");
   return (
@@ -96,7 +97,7 @@ function MyLog({ data, change, doing, onDone }: { data: MemberFitness; change: C
           <ul className="fit-now">{now.map((c) => <li key={c.ref}><strong>{c.title}</strong><Progress c={c} log={data.log} /></li>)}</ul>
         </section>
       )}
-      <Weeks log={data.log} today={today} />
+      <Weeks log={data.log} today={today} onEnd={onEnd} />
       <Logged log={data.log} onRemoved={(ref) => change((d) => ({ ...d, log: d.log.filter((w) => w.ref !== ref) }))} />
       <Share share={data.share} onChanged={(share) => change((d) => ({ ...d, share }))} />
     </>
@@ -175,35 +176,6 @@ function LogForm({ activities, doing, onAdded, onDone }: { activities: string[];
         <button type="submit" className="btn-red" disabled={a.busy}><Icon name="dumbbell" />Log workout</button>
       </form>
       <Careful />
-    </section>
-  );
-}
-
-function Weeks({ log, today }: { log: LoggedWorkout[]; today: string }) {
-  const weeks = fitnessWeeks(log, today), [now, last] = weeks;
-  const most = Math.max(60, ...weeks.map((w) => w.minutes));
-  return (
-    <section className="panel" aria-labelledby="weeks-h">
-      <div className="panel-head"><h2 id="weeks-h">Your weeks</h2></div>
-      <dl className="totals">
-        <div><dt>This week</dt><dd>{minutesText(now.minutes)}</dd></div>
-        <div><dt>Days this week</dt><dd>{now.days}</dd></div>
-        <div><dt>Last week</dt><dd>{minutesText(last.minutes)}</dd></div>
-      </dl>
-      <table className="dtable weeks">
-        <caption className="sr-only">Minutes and days in each of the last {LOG_WEEKS} weeks</caption>
-        <thead><tr><th scope="col">Week of</th><th scope="col">Minutes</th><th scope="col">Days</th></tr></thead>
-        <tbody>
-          {weeks.map((w, i) => (
-            <tr key={w.start}>
-              <td data-label="Week of">{i === 0 ? "This week" : longDay(w.start).replace(/^\w+, /, "")}</td>
-              <td data-label="Minutes"><span className="wbar" aria-hidden="true"><span style={{ width: `${Math.round((w.minutes / most) * 100)}%` }} /></span>{minutesText(w.minutes)}</td>
-              <td data-label="Days">{w.days}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="hint">Weeks start on Monday.</p>
     </section>
   );
 }
