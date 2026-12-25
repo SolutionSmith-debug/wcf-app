@@ -135,6 +135,15 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             hours, and for whom, never the hours or what was done. AI agents get none of it.
           </li>
         </ul>
+        <h2>A participant&rsquo;s primary care doctor</h2>
+        <ul>
+          <li>
+            Staff who work with the Resiliency program can keep the name, clinic, phone number and email address of a participant&rsquo;s doctor
+            on their page, tick that WCF has the signed permission, and email or log a call to that doctor. Salesforce keeps each email and call
+            with what was written and who made it. The activity log records whose page and the step, never the doctor or the words. AI agents get
+            none of it, and you can&rsquo;t see this on your own record.
+          </li>
+        </ul>
         <h2>Planning classes, class notes and time on forms</h2>
         <ul>
           <li>
@@ -460,6 +469,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>Your program records stay in WCF's Salesforce, including the answers you send here. This website shows you your steps, your class and your certificate, and does not keep a copy. A mailing address you give for your binder is saved straight to Salesforce.</li>
           <li>When you ask WCF to call you, rate a session, say Zoom works, sign up for a WCF event, offer to volunteer or log volunteer hours, that goes to WCF's Salesforce. Session ratings don't carry your name.</li>
           <li>WCF staff can write to you here. Their messages are kept with your record in WCF&rsquo;s Salesforce, and no other member sees them.</li>
+          <li>In the Resiliency Program, WCF keeps your primary care doctor&rsquo;s name and contact details with your record in Salesforce once you give them to us. WCF staff who work with the program can see them and, with your signed permission, email or call your doctor.</li>
           <li>If you post in the community, the people in that space see what you wrote beside your first name, last initial and photo, and WCF staff who look after the community can read it with your full name. If you post without your name, other members don&rsquo;t see who wrote it, but WCF staff can, to keep people safe.</li>
           <li>If you&rsquo;re in a class or finished the course and turn on private messages, only you and the person you write to see them in the app, unless one of you reports a message to WCF.</li>
           <li>If you log workouts or build your own, only you see them in the app. If you put a workout you built on a post or a message, the people who see that see its exercises. Your reps and weight stay yours even then. If you choose to share, the WCF staff chosen for it see how many days and minutes you work out each week. Sharing starts off.</li>

@@ -491,6 +491,12 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - No texting: WCF has no texting service, and adding one is Seth's call. Never an agent tool: agents' lists leave out the phone and email.
   The activity log gets the follow-up, the way and the result: never the words, the address or a call's note.
 
+## A participant's primary care doctor (Seth, Dec 24 2026: "stored on their profile and a way for us to send emails" or call "from their profile")
+- On `/person/:id` (`src/components/DoctorPanel.tsx`, `worker/doctor.ts`, Apex `WCF_AppDoctor`): the Resiliency track and leadership only, never one's own. Offered for someone in the Resiliency Program.
+- Participants sign a permission, handled outside the app (Seth). Here it is one tick, and a missing one is a reminder, never a stop. Don't build the signing.
+- An email goes to the address on file only, never names who wrote it, and its subject never says whom it is about. Five a day about one person. Every email and call is listed on the page.
+- Kept apart from the doctor a handler puts on the emergency page: that one is the handler's to show. Never shown to members, never an agent tool. The log gets the person and the step, nothing else.
+
 ## People staff couldn't reach (Seth, Dec 24 2026: "they should move to their own group, but not fall off reporting entirely. It should also trigger automatic emails. Every 2 days")
 - A follow-up recorded as "Couldn't reach them" is still open work, high-risk included: Home, `/work?filter=unreached`, the person page and Summaries all show the
   group (`src/lib/trying.ts`, `src/components/TryingLine.tsx`, Apex `WCF_OutreachRetry`). `WCF_OutreachRetry.GROUP_WHERE` alone says who is in it. Older ones closed before this never rejoin by themselves.

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Send_Key__c</fullName>
+    <description>One press of the button: the staff member and a random key, so a second press never sends or logs twice.</description>
+    <label>Send Key</label>
+    <length>80</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>true</unique>
+    <caseSensitive>true</caseSensitive>
+    <externalId>false</externalId>
+</CustomField>
