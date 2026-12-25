@@ -166,7 +166,10 @@ workbook.post("/save", requireAppWrite, async (c) => {
     const done = await entry(c.env, m.contactId, r.entry);
     if (!done) throw unreadable("the entry");
     await log(c, "member.workbook", m.contactId, "ok", was ? "entry changed" : STEP[kind]); // never the words or the lesson
-    return c.json({ entry: { ...done, prompt: typeof b.prompt === "string" ? b.prompt : null }, support: r.support === true } satisfies EntrySaved);
+    // A changed entry goes back under the ref the page has for it. Each ref made is a new one, and the page lists entries and puts
+    // "Saved." beside them by that ref: with a new one the message had nowhere to show, and the keyboard lost its place.
+    const ref = was && typeof b.entry === "string" ? b.entry : done.ref;
+    return c.json({ entry: { ...done, ref, prompt: typeof b.prompt === "string" ? b.prompt : null }, support: r.support === true } satisfies EntrySaved);
   } catch (e) {
     return trouble(c, "save", e);
   }

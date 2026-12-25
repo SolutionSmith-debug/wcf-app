@@ -85,6 +85,21 @@ describe("what the member's page sends", () => {
     expect((await m.post("/api/member/workbook/save", { ...sent, text: mine.text })).status).toBe(200); // the sample as it was
   });
 
+  it("gives a changed entry back under the ref the page knows it by, so \"Saved.\" has an entry to stand beside", async () => {
+    const m = new Browser(makeEnv({ DEV_MOCK: "1" }), "http://localhost:5173");
+    await m.go("/api/member/sample");
+    const page = await (await m.go("/api/member/workbook/class/3")).json<WorkbookPage>();
+    // The page keeps each entry, and the message about it, by the entry's ref (Entry and Said in src/member/Workbook.tsx).
+    for (const mine of [page.entries.find((x) => x.kind === "Note")!, page.entries.find((x) => x.kind === "Answer" && x.prompt !== null)!]) {
+      const r = await m.post("/api/member/workbook/save", entryInput("class", 3, { kind: mine.kind, topic: mine.topic, entry: mine, slide: mine.slide, text: mine.text }));
+      expect(r.status, mine.kind).toBe(200);
+      expect((r.body as unknown as EntrySaved).entry.ref, mine.kind).toBe(mine.ref);
+    }
+    // The ref still opens the same entry afterwards.
+    const again = await (await m.go("/api/member/workbook/class/3")).json<WorkbookPage>();
+    expect(again.entries.map((x) => x.text).sort()).toEqual(page.entries.map((x) => x.text).sort());
+  });
+
   it("lets a member change an answer after WCF took its question down, and still wants a question for a new answer", async () => {
     const m = new Browser(makeEnv({ DEV_MOCK: "1" }), "http://localhost:5173");
     await m.go("/api/member/sample");
