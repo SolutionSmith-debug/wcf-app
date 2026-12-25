@@ -3,6 +3,7 @@
 // WCF_MemberApplication and nothing else: it has no access to any object, so its key opens no records on its own.
 
 import { mac, open, seal } from "./crypto";
+import { readAgain } from "./d1-read";
 import { icsClock, icsDay, icsFile, icsStamp, icsText } from "./ics";
 import { memberKey } from "./member-store";
 import { mockMemberCall, mockMemberClass, mockMemberClassmates, mockMemberCourse, mockMemberGraduates, mockMemberHome, mockMemberRate, mockZoomTested } from "./mock";
@@ -22,6 +23,20 @@ export class MemberServiceOff extends Error {}
 
 export const serviceReady = (env: Env): boolean => Boolean(env.SF_MEMBER_URL && env.SF_MEMBER_CLIENT_ID && env.SF_MEMBER_CLIENT_SECRET);
 
+/**
+ * The service user's key, kept in this running copy of the Worker too, so a page's 17 reads don't each ask the database for it.
+ * Never longer than a few minutes, and only for the same Salesforce user. Salesforce still refuses one that ended.
+ */
+const HOLD_S = 300;
+let held: { who: string; token: string; until: number } | null = null;
+const whoOf = (env: Env): string => `${env.SF_MEMBER_URL} ${env.SF_MEMBER_CLIENT_ID}`;
+const hold = (env: Env, token: string): string => {
+  held = { who: whoOf(env), token, until: now() + HOLD_S };
+  return token;
+};
+/** For tests: a fresh copy of the Worker holds nothing. */
+export const forgetHeldToken = (): void => { held = null; };
+
 async function newToken(env: Env): Promise<string> {
   const res = await fetch(new URL("/services/oauth2/token", env.SF_MEMBER_URL), {
     method: "POST",
@@ -34,13 +49,13 @@ async function newToken(env: Env): Promise<string> {
   if (typeof token !== "string" || !token) throw new SalesforceError("upstream", "service sign-in gave no token");
   await env.DB.prepare("INSERT INTO app_state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
     .bind(TOKEN_KEY, await seal(env.TOKEN_ENC_KEY, token), now()).run();
-  return token;
+  return hold(env, token);
 }
 
 async function savedToken(env: Env): Promise<string | null> {
-  const row = await env.DB.prepare("SELECT value FROM app_state WHERE key = ?").bind(TOKEN_KEY).first<{ value: string }>();
+  const row = await readAgain(() => env.DB.prepare("SELECT value FROM app_state WHERE key = ?").bind(TOKEN_KEY).first<{ value: string }>());
   try {
-    return row ? await open(env.TOKEN_ENC_KEY, row.value) : null;
+    return row ? hold(env, await open(env.TOKEN_ENC_KEY, row.value)) : null;
   } catch {
     return null;
   }
@@ -64,9 +79,16 @@ export async function serviceCall(env: Env, path: string, query: Record<string, 
     body: body?.data,
     signal: AbortSignal.timeout(timeoutMs),
   });
-  const saved = await savedToken(env);
-  let res = await go(saved ?? (await newToken(env)));
-  if (res.status === 401 && saved) res = await go(await newToken(env));
+  const mine = held && held.who === whoOf(env) && held.until > now() ? held.token : null;
+  let token = mine ?? (await savedToken(env)), fresh = false;
+  if (!token) [token, fresh] = [await newToken(env), true];
+  let res = await go(token);
+  if (res.status === 401 && mine) {
+    // Another copy of the Worker may have signed in again already: its key is the one to try before asking for one more.
+    const saved = await savedToken(env);
+    if (saved && saved !== mine) res = await go(saved);
+  }
+  if (res.status === 401 && !fresh) res = await go(await newToken(env));
   return res;
 }
 

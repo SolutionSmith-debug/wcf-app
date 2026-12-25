@@ -4,6 +4,7 @@
 import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { mac, randomToken, sameHex, seal, sha256Hex, sixDigits } from "./crypto";
+import { readAgain } from "./d1-read";
 import { now } from "./session";
 import type { Env, MemberSession, MemberVars } from "./types";
 
@@ -88,9 +89,9 @@ export async function createMemberSession(c: MC, memberId: string, deviceHash: s
 export async function loadMember(c: MC): Promise<MemberSession | "none" | "idle" | "expired"> {
   const hash = await cookieHash(c, "member");
   if (!hash) return "none";
-  const row = await c.env.DB.prepare(
+  const row = await readAgain(() => c.env.DB.prepare(
     "SELECT s.member_id, s.created_at, s.last_seen_at, m.contact_id, m.notice_version FROM member_sessions s JOIN members m ON m.id = s.member_id WHERE s.id_hash = ?",
-  ).bind(hash).first<{ member_id: string; created_at: number; last_seen_at: number; contact_id: string; notice_version: string }>();
+  ).bind(hash).first<{ member_id: string; created_at: number; last_seen_at: number; contact_id: string; notice_version: string }>());
   if (!row) return "none";
   const t = now();
   const over = t - row.created_at > MEMBER_ABSOLUTE_S || t < row.created_at ? "expired" : t - row.last_seen_at > MEMBER_IDLE_S ? "idle" : null;
