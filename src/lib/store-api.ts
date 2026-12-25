@@ -26,6 +26,9 @@ export async function saveLabel(id: number, number: string): Promise<void> {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+/** ShipStation's own reason, when it gave one. */
+const why = (e: ApiError) => (typeof e.body?.said === "string" && e.body.said ? ` It said: “${e.body.said}”` : "");
+
 export function storeError(e: unknown): string {
   if (e instanceof ApiError) switch (e.code) {
     case "store_changes_off": return "Moving orders along from the app is switched off on the website. An administrator switches it on in WooCommerce, under WCF App Link.";
@@ -41,8 +44,8 @@ export function storeError(e: unknown): string {
     case "label_busy": return "A label for this order was just bought, or is being bought now. Close this, wait a minute, then open Shipping label again.";
     case "label_unknown": return "ShipStation didn't say whether this label was bought. Don't buy another. Wait a minute, then open Shipping label again, or look in ShipStation.";
     case "label_no_funds": return "There isn't enough postage left in ShipStation. Nothing was bought. Add funds there, then try again.";
-    case "label_address": return "The carrier won't take this address. Nothing was bought. Fix the address in ShipStation, then try again.";
-    case "label_refused": return "ShipStation said no. Nothing was changed. Check this order in ShipStation.";
+    case "label_address": return "The carrier won't take this address. Nothing was bought. Fix the address in ShipStation, then try again." + why(e);
+    case "label_refused": return "ShipStation said no. Nothing was bought. Check this order in ShipStation." + why(e);
     case "label_key": return "ShipStation didn't accept the app's key. Tell whoever looks after the app. Until then, make labels in ShipStation.";
     case "void_refused": return "The carrier wouldn't void this label. It may have been used, or be too old.";
     case "shipstation_unavailable": return "ShipStation didn't answer. Wait a minute and try again.";

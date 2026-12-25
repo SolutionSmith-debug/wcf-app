@@ -53,7 +53,7 @@ While the repository variable `AUTO_RELEASE` is `1`, a merge to `main` releases 
 test class that names them, then database changes, then the Worker, then a check that the site serves the new build. If a
 Salesforce test fails nothing is saved there and the site isn't touched. It can't reach Production.
 A new field nobody has to fill in brings only the tests that name it; anything else on an object brings every test of that
-object (`scripts/letterfix-changes.mjs`). A save Salesforce hasn't finished after 90 minutes is called off, so it can't land later.
+object (`scripts/letterfix-changes.mjs`). A class no test names brings its own test class, or the tests of what uses it. A save Salesforce hasn't finished after 90 minutes is called off, so it can't land later.
 - **What is on at the dev site** is `dev-site.jsonc`: change it in a pull request. Ids, addresses and mailboxes are in the
   secret `DEV_SITE_CONFIG` (a copy of `wrangler.local.jsonc`). A new var needs its default in `wrangler.jsonc`.
 - **Keys** are secrets of the GitHub environment `dev-site`, given to `main` only: `CLOUDFLARE_API_TOKEN` (this Worker, and D1),

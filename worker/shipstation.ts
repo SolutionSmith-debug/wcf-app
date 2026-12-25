@@ -21,7 +21,8 @@ const SE_ID = /^[A-Za-z0-9-]{1,64}$/;
 
 /** refused: ShipStation said no, nothing happened. unknown: no clear answer, so it may have. */
 export class ShipError extends Error {
-  constructor(readonly code: "refused" | "unknown" | "bad_key" | "no_funds" | "bad_address", message: string) { super(message); }
+  /** said: ShipStation's own reason. It can hold the buyer's details, so it only leaves through withoutBuyer(). */
+  constructor(readonly code: "refused" | "unknown" | "bad_key" | "no_funds" | "bad_address", message: string, readonly said = "") { super(message); }
 }
 
 export const labelsConfigured = (env: Env): boolean => Boolean(env.SHIPSTATION_KEY);
@@ -59,10 +60,12 @@ async function ask(env: Env, method: "GET" | "POST" | "PUT", path: string, body?
   // 402 = the plan doesn't include the API.
   if (res.status === 401 || res.status === 402 || res.status === 403) throw new ShipError("bad_key", `shipstation ${res.status}`);
   if (res.status >= 400 && res.status < 500 && res.status !== 408) {
-    // ShipStation's words can repeat an address, so only their kind is kept.
-    const said = list(obj(got).errors).map((e) => `${text(e.error_code, 60)} ${text(e.message, 300)}`).join(" ").toLowerCase();
-    const code = /insufficient|balance|funds/.test(said) ? "no_funds" : /address|postal|zip/.test(said) ? "bad_address" : "refused";
-    throw new ShipError(code, `shipstation ${res.status}`);
+    const errors = list(obj(got).errors), said = errors.map((e) => text(e.message, 300)).filter(Boolean).join(" ");
+    const all = `${errors.map((e) => text(e.error_code, 60)).join(" ")} ${said}`.toLowerCase();
+    const code = /insufficient|balance|funds/.test(all) ? "no_funds" : /address|postal|zip/.test(all) ? "bad_address" : "refused";
+    // ShipStation's words can repeat an address, so the log gets only its codes.
+    const kinds = errors.flatMap((e) => [e.error_code, e.field_name]).filter((k): k is string => typeof k === "string" && /^[A-Za-z_.[\]0-9]{1,80}$/.test(k));
+    throw new ShipError(code, `shipstation ${res.status} ${kinds.join(" ")}`.trim(), said);
   }
   throw new ShipError("unknown", `shipstation ${res.status}`);
 }
@@ -98,6 +101,15 @@ export async function findShipment(env: Env, o: { number: string; placedAt: stri
   return { id: seId(s.shipment_id)!, status: text(s.shipment_status, 30), asked: text(s.requested_shipment_service, 80) || null, box: packages.length === 1 ? boxOf(packages[0]) : null, raw: s };
 }
 
+/** Why ShipStation said no, for staff, without anything that is the buyer's. Empty when it gave no reason. */
+export function withoutBuyer(said: string, s: Shipment): string {
+  let out = said;
+  for (const v of [...Object.values(obj(s.raw.ship_to)), ...Object.values(obj(s.raw.return_to))]) {
+    if (typeof v === "string" && v.trim().length > 2) out = out.replace(new RegExp(v.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "…");
+  }
+  return out.replace(/\S+@\S+/g, "…").replace(/\+?\d[\d ().-]{8,}\d/g, "…").replace(/\bse-[A-Za-z0-9-]+/g, "…").slice(0, 300);
+}
+
 /** ShipStation's own fields, which it doesn't take back. */
 const READ_ONLY = ["shipment_id", "created_at", "modified_at", "shipment_status", "tags", "total_weight", "batch_ids", "sales_order_ids"];
 const same = (a: Box | null, b: Box) => a !== null && a.ounces === b.ounces && a.length === b.length && a.width === b.width && a.height === b.height;
@@ -115,6 +127,9 @@ export async function weigh(env: Env, s: Shipment, box: Box): Promise<void> {
   await ask(env, "PUT", `shipments/${s.id}`, body);
 }
 
+/** Media and Library Mail are for books and the like, One Rate needs FedEx's own box, and the Postal Service folded the last two into Ground Advantage. */
+const NOT_FOR_US = /media mail|library mail|one ?rate|first class mail(?! international)|parcel select/;
+
 export interface Rate { id: string; carrier: string; service: string; cents: number; days: number | null }
 
 /** What each service costs, cheapest first, and the postage left (WCF's carriers share one balance, and each reports it). */
@@ -129,7 +144,8 @@ export async function prices(env: Env, shipmentId: string): Promise<{ rates: Rat
     const total = parts.reduce<number>((n, p) => n + (p ?? NaN), 0);
     // A flat-rate box is a price for the Postal Service's own box, not for the one that was measured.
     const own = r.package_type === null || r.package_type === undefined || r.package_type === "package";
-    if (!id || !own || !(total > 0) || r.validation_status === "invalid" || r.trackable !== true) return [];
+    const names = `${text(r.service_type, 80)} | ${text(r.service_code, 80)} | ${text(r.package_type, 80)}`.toLowerCase().replace(/[-_®™]/g, (m) => (m === "®" || m === "™" ? "" : " "));
+    if (!id || !own || NOT_FOR_US.test(names) || !(total > 0) || r.validation_status === "invalid" || r.trackable !== true) return [];
     return [{ id, carrier: text(r.carrier_friendly_name, 40) || "Carrier", service: text(r.service_type, 80) || text(r.service_code, 80), cents: total, days: typeof r.delivery_days === "number" && r.delivery_days > 0 ? r.delivery_days : null }];
   });
   rates.sort((a, b) => a.cents - b.cents);
@@ -144,6 +160,9 @@ export function carrierName(code: string): string {
   return CARRIER_NAME.find(([re]) => re.test(code.toLowerCase()))?.[1] ?? "Carrier";
 }
 
+/** "ups_ground_saver" reads "UPS Ground Saver". */
+const serviceName = (code: string) => code.split("_").filter(Boolean).map((w) => ({ ups: "UPS", usps: "USPS", fedex: "FedEx", dhl: "DHL" })[w] ?? w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+
 function cleanLabel(x: unknown): Label | null {
   const l = obj(x), id = seId(l.label_id), shipmentId = seId(l.shipment_id), number = text(l.tracking_number, 60);
   if (!id || !shipmentId || l.voided === true || l.is_return_label === true || (l.status !== "completed" && l.status !== "processing")) return null;
@@ -151,7 +170,7 @@ function cleanLabel(x: unknown): Label | null {
   return {
     id, shipmentId, pdf: typeof obj(l.label_download).pdf === "string" ? String(obj(l.label_download).pdf) : null,
     shown: {
-      carrier: carrierName(text(l.carrier_code, 40)), service: text(l.service_code, 80).replace(/_/g, " "),
+      carrier: carrierName(text(l.carrier_code, 40)), service: serviceName(text(l.service_code, 80)),
       number: /^[A-Za-z0-9-]{4,60}$/.test(number) ? number : null, url: null, cents: l.shipment_cost ? cost : null, boughtAt: when(l.created_at),
     },
   };
