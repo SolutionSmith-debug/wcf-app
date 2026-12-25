@@ -193,6 +193,8 @@ export interface StaffUpload {
 export type UploadsShow = "new" | "all" | "media";
 export interface StaffUploads {
   items: StaffUpload[];
+  /** How many more Salesforce has than are in items, which is the newest only. 0 when the list is whole. */
+  missing: number;
   /** This year's receipts per dog. */
   totals: { dogName: string; handlerName: string; total: number; count: number }[];
   year: number;

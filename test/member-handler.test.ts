@@ -10,6 +10,7 @@ import { receiptTotals } from "../worker/handler-data";
 import { expensePdf } from "../worker/expense-pdf";
 import { PHOTO_TYPES, VIDEO_TYPES, expensePeriod, mediaLook, pickDog, pickedRef, uploadKeys, type HandlerInfo, type HandlerUpload } from "../src/lib/handler";
 import { fileHeaders, parseRange, sniff } from "../worker/media";
+import { cleanStaffUploads } from "../worker/handler-staff";
 import { guessReceipt } from "../src/lib/receipt-read";
 
 const e = makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP, SF_MEMBER_URL: SF, SF_MEMBER_CLIENT_ID: "svc-id", SF_MEMBER_CLIENT_SECRET: "svc-secret" });
@@ -444,6 +445,11 @@ describe("file helpers", () => {
     expect(parseRange("bytes=100-", 100)).toBe("bad");
     expect(parseRange("bytes=1-2,4-5", 100)).toBe("bad");
     expect(parseRange(undefined, 100)).toBeNull();
+  });
+  it("the staff list passes on how many uploads Salesforce left out of it", () => {
+    const answer = (more: Record<string, unknown>) => cleanStaffUploads({ items: [], totals: [], year: 2026, ...more }, SF);
+    expect(answer({ missing: 37 }).missing).toBe(37);
+    expect([answer({}).missing, answer({ missing: "9" }).missing, answer({ missing: -4 }).missing]).toEqual([0, 0, 0]);
   });
   // A HEIC photo is kept as it came when the handler's browser couldn't redraw it, and most browsers can't draw one.
   it("staff are handed a photo as a file exactly when the Worker sends it as one, never a picture that can't be drawn", () => {

@@ -54,6 +54,12 @@ export function HandlerUploadsPage({ show }: { show: UploadsShow }) {
                 {(shown) => <ul ref={list} className="sent">{shown.map((u, i) => <Item key={u.id} u={u} onDone={() => { used(i); reload(); }} />)}</ul>}
               </FirstRows>
             )}
+            {d.missing > 0 && (
+              <p className="hint">
+                These are the {show === "media" ? "largest" : "newest"} {d.items.length}. {d.missing.toLocaleString("en-US")} {show === "media" ? "smaller" : "older"} {d.missing === 1 ? "one isn\u2019t" : "ones aren\u2019t"} listed
+                {show === "new" ? ": they are waiting too, and show here as you mark these seen." : "."}
+              </p>
+            )}
           </Section>
           {d.storage && <Storage u={d.storage} />}
         </>
