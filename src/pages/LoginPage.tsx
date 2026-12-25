@@ -12,7 +12,7 @@ const REASONS: Record<string, string> = {
 };
 
 export function LoginPage({ reason, returnTo }: { reason: string | null; returnTo: string }) {
-  const msg = reason ? REASONS[reason === "expired" && returnTo === "/" ? "expired_state" : reason] ?? null : null;
+  const msg = reason ? REASONS[reason] ?? null : null;
   const href = `/auth/login?return=${encodeURIComponent(returnTo)}`;
   return (
     <main className="login" id="main">
