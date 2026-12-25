@@ -8,7 +8,6 @@ import {
   addDays, cleanNote, duration, firstMonth, functionOf, lockedDay, monthList, monthlyPace, shares, shownMonths, total, weekStart,
   type MonthRow,
 } from "../src/lib/time";
-import { routeAt } from "../src/lib/router";
 
 const APP = "https://app.warriorschoice.org";
 const LOCAL = "http://localhost:5173";
@@ -196,15 +195,14 @@ describe("routes, as the signed-in staff user", () => {
     }
   });
 
-  it("a week that starts on a day that doesn't exist is turned away, and the page shows this week instead", async () => {
+  // The page's half (its address takes only a real day) is in test/back-button.test.ts, the one test that may load the router.
+  it("a week that starts on a day that doesn't exist is turned away", async () => {
     salesforce();
     const cookie = await staff();
     // With no last day given, the Worker works it out from the first: that must not be tried on a day that isn't one.
     for (const q of ["from=2026-13-45", "from=2026-02-30", "from=abc"]) {
       expect((await call(e, `${APP}/api/time?${q}`, { cookie })).status, q).toBe(400);
     }
-    expect(routeAt("/time?week=2026-12-23")).toEqual({ name: "time", week: "2026-12-23" });
-    for (const w of ["2026-13-45", "2026-02-30", "2026-00-10", "next"]) expect(routeAt(`/time?week=${w}`), w).toEqual({ name: "time", week: null });
   });
 
   it("saves only the entry's own fields and logs what was done, never minutes or notes", async () => {

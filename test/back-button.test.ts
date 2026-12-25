@@ -96,3 +96,11 @@ describe("the Back button", () => {
     expect(nextCameFrom("/donor-geography", mapHref(fl), null)).toEqual({ from: "/donor-geography", steps: 1 });
   });
 });
+
+// Here because this is the one test that may load the router (it needs the browser's types). The Worker's half is in test/time.test.ts.
+describe("My time's address", () => {
+  it("takes only a real day for its week: one that doesn't exist shows this week instead of breaking the page", () => {
+    expect(routeAt("/time?week=2026-12-23")).toEqual({ name: "time", week: "2026-12-23" });
+    for (const w of ["2026-13-45", "2026-02-30", "2026-00-10", "next"]) expect(routeAt(`/time?week=${w}`), w).toEqual({ name: "time", week: null });
+  });
+});
