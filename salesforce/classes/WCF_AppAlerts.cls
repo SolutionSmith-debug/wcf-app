@@ -287,14 +287,25 @@ global with sharing class WCF_AppAlerts {
         for (WCF_Alert_Inbox__c b : box) kept.addAll(lines(b.Done_Keys__c));
         if (done) kept.addAll(keys); else kept.removeAll(keys);
         Date floor = WCF_AppApi.todayEt().addDays(-KEEP_DAYS);
-        List<String> out = new List<String>();
+        // Each key with its day in front, only to sort them by day.
+        List<String> byDay = new List<String>();
         for (String k : kept) {
             Date d;
             try { d = Date.valueOf(k.substringAfterLast(':')); } catch (Exception e) { continue; }
-            if (d >= floor) out.add(k);
+            if (d >= floor) byDay.add(String.valueOf(d) + '\n' + k);
         }
-        out.sort();
-        while (out.size() > MAX_KEPT) out.remove(0);
+        byDay.sort();
+        // The newest that fit. The field has room for far fewer than MAX_KEPT keys, and Salesforce refuses a save that is
+        // longer than the field: every "done" then failed until old keys aged out. So the ones from the oldest days give way
+        // (a line break is counted as two characters, to be safe).
+        Integer room = WCF_Alert_Inbox__c.Done_Keys__c.getDescribe().getLength(), used = 0;
+        List<String> out = new List<String>();
+        for (Integer i = byDay.size() - 1; i >= 0 && out.size() < MAX_KEPT; i--) {
+            String k = byDay[i].substringAfter('\n');
+            if (used + k.length() + 2 > room) break;
+            used += k.length() + 2;
+            out.add(k);
+        }
         String text = out.isEmpty() ? null : String.join(out, '\n');
         if (box.isEmpty()) {
             Database.insert(new WCF_Alert_Inbox__c(Done_Keys__c = text), AccessLevel.USER_MODE);
