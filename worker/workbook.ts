@@ -26,6 +26,7 @@ import { MemberServiceOff, mustBeFor, serviceFetch } from "./member-data";
 import { programOnly } from "./member-me";
 import { slowDown, type Limit, type MC } from "./member-store";
 import { SalesforceError } from "./salesforce";
+import { sampleOnce, saveKey } from "./save-key";
 import type { Env, MemberVars } from "./types";
 import { lessonIn, slideIn, workbookOpen } from "./workbook-data";
 import { SampleStop, sampleMemberWorkbook } from "./workbook-sample";
@@ -157,7 +158,8 @@ workbook.post("/save", requireAppWrite, async (c) => {
   const w = await slow(c);
   if (w) return wait(c, w);
   try {
-    const r = await ask(c, "/save", { ...at, kind, topic, prompt: asked, entry: was, slide, text: words, shared: b.shared });
+    const key = was ? null : saveKey(c), save = () => ask(c, "/save", { ...at, kind, topic, prompt: asked, entry: was, slide, text: words, shared: b.shared, saveKey: key });
+    const r = await (useMock(c.env, c.req.url) ? sampleOnce(`workbook:${m.contactId}`, key, save) : save());
     const done = await entry(c.env, m.contactId, r.entry);
     if (!done) throw unreadable("the entry");
     await log(c, "member.workbook", m.contactId, "ok", was ? "entry changed" : STEP[kind]); // never the words or the lesson

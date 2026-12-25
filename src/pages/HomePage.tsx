@@ -4,7 +4,7 @@ import { api, errorText } from "../lib/api";
 import { reasonWords, statusWords } from "../lib/followups";
 import { ago, timeOfDay, titleClass } from "../lib/format";
 import { onLink } from "../lib/router";
-import { TODO_AREAS, firstRows, needsToday, peopleIn, restByTrack, stillTrying, type TodoData, type TodoShop } from "../lib/todo";
+import { TODO_AREAS, firstRows, moreText, needsToday, peopleIn, restByTrack, stillTrying, type TodoData, type TodoShop } from "../lib/todo";
 import type { HomeData, SafetyInfo, WorkItem } from "../lib/types";
 import { UNREACHED } from "../lib/trying";
 import { useTodo } from "../lib/useTodo";
@@ -94,7 +94,8 @@ function Today({ d, missing, items, waiting, safety }: { d: TodoData | null; mis
         <a href="/work?filter=all" onClick={onLink} className="go see-all">All open follow-ups</a>
       </div>
       {!d && waiting && <p className="empty">Loading…</p>}
-      {missing && <p className="error" role="alert">Couldn&rsquo;t check follow-ups just now. Refresh to try again.</p>}
+      {(missing || (!d && !waiting)) && <p className="error" role="alert">Couldn&rsquo;t check follow-ups just now. Refresh to try again.</p>}
+      {d && d.more > 0 && <p className="error" role="alert">{moreText(d.more)}</p>}
       {d && !missing && items.length === 0 && <p className="empty">Nobody is waiting on a call from you. High-risk results, people who ask for a call and anything late show here.</p>}
       {items.length > 0 && (
         <ul className="today" aria-label="People to reach today, most urgent first">

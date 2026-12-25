@@ -63,6 +63,16 @@ private class WCF_FitnessTest {
         call('GET', '/wcfmemberfitness/v1/else', new Map<String, String>{ 'contact' => one }, null, 404);
     }
 
+    @IsTest static void sendingAgainAfterALostAnswerSavesOnce() {
+        Id one = who('One');
+        Map<String, Object> w = workout(1, 30);
+        w.put('saveKey', '00000000-0000-4000-8000-000000000001');
+        Object first = ((Map<String, Object>) member('log', one, w, 200).get('entry')).get('id');
+        for (Integer i = 0; i < 4; i++) member('log', one, workout(1, 10), 200);
+        System.assertEquals(first, ((Map<String, Object>) member('log', one, w, 200).get('entry')).get('id'), 'even once the day is full');
+        System.assertEquals(5, [SELECT COUNT() FROM WCF_Workout_Log__c]);
+    }
+
     @IsTest static void aWorkoutIsChecked() {
         Id one = who('One');
         member('log', one, workout(31, 30), 400);

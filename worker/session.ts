@@ -14,6 +14,8 @@ export const IDLE_S = 30 * 60;
 export const ABSOLUTE_S = 12 * 60 * 60;
 /** Touch D1 at most once a minute per session (keeps writes low). */
 const TOUCH_EVERY_S = 60;
+/** app_state keys of the requests renewing a Salesforce token right now (salesforce.ts). Gone in seconds. */
+export const REFRESH_LEASE = "refresh:";
 
 type C = Context<{ Bindings: Env; Variables: Vars }>;
 
@@ -87,9 +89,12 @@ interface Row {
   last_seen_at: number;
 }
 
-export type LoadResult = { ok: true; session: StaffSession } | { ok: false; reason: "none" | "idle" | "expired" };
+export type LoadResult = { ok: true; session: StaffSession } | { ok: false; reason: "none" | "idle" | "expired" | "down" };
 
-/** Load + validate + slide the idle window. Fails closed on any D1 or decrypt error. */
+/**
+ * Load + validate + slide the idle window. Fails closed on any D1 or decrypt error. "down" = the sign-in couldn't be checked
+ * just now: nobody gets in on it, and it isn't ended either.
+ */
 export async function loadSession(c: C): Promise<LoadResult> {
   const raw = getCookie(c, cookieName(c));
   if (!raw || raw.length > 128) return { ok: false, reason: "none" };
@@ -97,7 +102,7 @@ export async function loadSession(c: C): Promise<LoadResult> {
   try {
     row = await c.env.DB.prepare("SELECT * FROM sessions WHERE id_hash = ?").bind(await sha256Hex(raw)).first<Row>();
   } catch {
-    return { ok: false, reason: "none" };
+    return { ok: false, reason: "down" };
   }
   if (!row) return { ok: false, reason: "none" };
   const t = now();
@@ -178,6 +183,7 @@ export async function prune(env: Env): Promise<void> {
   const t = now();
   await env.DB.batch([
     env.DB.prepare("DELETE FROM sessions WHERE last_seen_at < ? OR created_at < ?").bind(t - IDLE_S, t - ABSOLUTE_S),
+    env.DB.prepare("DELETE FROM app_state WHERE key LIKE ? AND updated_at < ?").bind(`${REFRESH_LEASE}%`, t - 3600),
     env.DB.prepare("DELETE FROM oauth_states WHERE created_at < ?").bind(t - 600),
     env.DB.prepare("DELETE FROM quickbooks_states WHERE created_at < ?").bind(t - 600),
     env.DB.prepare("DELETE FROM audit_log WHERE at < ?").bind(t - 365 * 24 * 3600),

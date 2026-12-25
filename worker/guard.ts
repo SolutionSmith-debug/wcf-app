@@ -50,6 +50,8 @@ export function sfAnswer(e: unknown): { error: string; status: 400 | 403 | 404 |
 export const requireSession = createMiddleware<{ Bindings: Env; Variables: Vars }>(async (c, next) => {
   const r = await loadSession(c);
   if (!r.ok) {
+    // The sign-in couldn't be read: say so and leave it alone, or a moment's trouble would sign everyone out.
+    if (r.reason === "down") return c.json({ error: "unavailable" }, 503);
     clearCookie(c);
     return c.json({ error: r.reason === "none" ? "unauthenticated" : r.reason }, 401);
   }

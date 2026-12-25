@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Last_Try_Key__c</fullName>
+    <description>The last press that added to this follow-up: the staff member and a random key, so pressing again after a lost answer never logs it twice.</description>
+    <externalId>false</externalId>
+    <label>Last Try Key</label>
+    <length>80</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

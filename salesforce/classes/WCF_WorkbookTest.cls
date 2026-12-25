@@ -141,6 +141,18 @@ private class WCF_WorkbookTest {
         System.assert(!Database.undelete((Id) note, false).isSuccess(), 'gone for good');
     }
 
+    @IsTest static void sendingAgainAfterALostAnswerSavesOnce() {
+        Id ann = who('Class');
+        Map<String, Object> once = entry(ann, 'class', 3, 'Answer', 'one', true);
+        once.put('prompt', prompt('A worksheet'));
+        once.put('saveKey', '00000000-0000-4000-8000-000000000001');
+        Object first = saved(once);
+        System.assertEquals(first, saved(once), 'the same press, not a second answer to the prompt');
+        once.put('saveKey', '00000000-0000-4000-8000-000000000002');
+        save(once, 409);
+        System.assertEquals(1, [SELECT COUNT() FROM WCF_Workbook_Entry__c]);
+    }
+
     @IsTest static void onePromptOneAnswerUnlessItRepeats() {
         Id ann = who('Class');
         Map<String, Object> once = entry(ann, 'class', 3, 'Answer', 'one', true), often = entry(ann, 'class', 3, 'Answer', 'one', true), draft = entry(ann, 'class', 3, 'Answer', 'one', true);

@@ -21,7 +21,9 @@ import { cleanFileName, fileHeaders, serveStored, sniff, storedHead } from "./me
 import { PHOTO_CHANGE_LIMIT, picture } from "./photo-data";
 import { log, noInput, requireMember, wait } from "./member";
 import { slowDown, type Limit, type MC } from "./member-store";
+import { saveKey } from "./save-key";
 import { checkStorageAlert, released, reserve, roomForPhoto, storageUse, stored, takeOps, unreserve } from "./storage-budget";
+import { askLater, maybeSaved } from "./storage-unsure";
 import { now } from "./session";
 import type { Env, MemberVars } from "./types";
 import {
@@ -240,7 +242,7 @@ handler.post("/file", noInput, requireAppWrite, async (c) => {
     autofilled: kind === "receipt" && flag(get("autofilled")), changed: kind === "receipt" && flag(get("changed")),
   };
   try {
-    const upload = await createUpload(c.env, m.contactId, f, bytes, null, mock(c));
+    const upload = await createUpload(c.env, m.contactId, f, bytes, null, mock(c), saveKey(c));
     await log(c, "handler.upload", m.contactId, "ok", kind);
     return c.json({ upload });
   } catch (e) {
@@ -357,13 +359,21 @@ handler.post("/media/finish", noInput, requireAppWrite, async (c) => {
     await bucket.resumeMultipartUpload(t.k, t.u).abort().catch(() => undefined);
     await released(c.env, t.k);
   };
-  // Putting the pieces together is a write; checking the first bytes is a read.
-  if (!(await takeOps(c.env, 1, 1))) {
-    await drop();
+  // Putting the pieces together is a write; checking the first bytes is a read, and so is looking for a file finished before.
+  if (!(await takeOps(c.env, 1, 2))) {
+    // Only the pieces go: a file an earlier try finished may already have its record.
+    await bucket.resumeMultipartUpload(t.k, t.u).abort().catch(() => undefined);
+    await unreserve(c.env, t.k);
     return full(c, "writes");
   }
+  let again = false;   // this file was finished by an earlier try whose answer never arrived
   try {
-    const obj = await bucket.resumeMultipartUpload(t.k, t.u).complete(parts);
+    const obj = await bucket.resumeMultipartUpload(t.k, t.u).complete(parts).catch(async (e: unknown) => {
+      const had = await bucket.head(t.k).catch(() => null);
+      if (!had) throw e;
+      again = true;
+      return had;
+    });
     await stored(c.env, t.k, obj.size);
     const head = obj.size === t.s ? await storedHead(bucket, t.k) : null;
     const type = head ? sniff(head) : null;
@@ -376,12 +386,20 @@ handler.post("/media/finish", noInput, requireAppWrite, async (c) => {
       kind: t.kind, dogId: t.dog, category: null, date: t.date, amount: null, vendor: null, note: t.note, due: null, dueFor: null,
       fileName: t.name, fileType: type, size: obj.size, autofilled: false, changed: false,
     };
-    const upload = await createUpload(c.env, m.contactId, f, null, t.k, mock(c));
+    // Asking twice is safe: the file's own name is the key, and Salesforce answers with the record it already made.
+    const record = () => createUpload(c.env, m.contactId, f, null, t.k, mock(c), t.k.slice(t.k.indexOf("/") + 1));
+    const upload = await record().catch((e: unknown) => {
+      if (!maybeSaved(e)) throw e;
+      again = true;
+      return record();
+    });
     await log(c, "handler.upload", m.contactId, "ok", t.kind);
     await checkStorageAlert(c.env);
     return c.json({ upload });
   } catch (e) {
-    await drop();
+    // The record may be there even though the answer isn't, and then the file must be too.
+    if (again || maybeSaved(e)) await askLater(c.env, t.k);
+    else await drop();
     await log(c, "handler.upload", m.contactId, "error", t.kind);
     return trouble(c, "media_finish", e);
   }
@@ -496,7 +514,7 @@ handler.post("/practice", noInput, requireAppWrite, async (c) => {
   const wait_s = await slowDown(c.env, "handler-practice", m.memberId, PRACTICE_LIMIT);
   if (wait_s) return wait(c, wait_s);
   try {
-    const session = await addPractice(c.env, m.contactId, { dogId: dog.id, date, minutes, skills, note }, mock(c));
+    const session = await addPractice(c.env, m.contactId, { dogId: dog.id, date, minutes, skills, note }, mock(c), saveKey(c));
     await log(c, "handler.practice", m.contactId, "ok");
     return c.json({ session });
   } catch (e) {

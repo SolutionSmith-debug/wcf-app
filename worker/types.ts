@@ -399,6 +399,8 @@ export interface HomeData {
 export interface WorkData {
   asOf: string;
   items: WorkItem[];
+  /** How many the list left out because it is so long (at least that many). */
+  more: number;
 }
 
 export interface TrackStep {
