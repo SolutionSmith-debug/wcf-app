@@ -500,6 +500,8 @@ agentsApi.post("/requests/:id/approve", requireSession, requireAppWrite, async (
   if (!(await sameBrowser(c, r.browser_hash))) return c.json({ error: "other_browser" }, 403);
   const body = await jsonObject(c);
   if (!body || typeof body.write !== "boolean") return c.json({ error: "bad_request" }, 400);
+  // Anyone can register an agent under any name and send staff its link, so they say here that they started this themselves.
+  if (body.started !== true) return c.json({ error: "not_started" }, 400);
   let allowed: boolean;
   try {
     allowed = await allowedFor(c);

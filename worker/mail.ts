@@ -11,6 +11,8 @@ import type { Env, OutboxMail } from "./types";
 
 export type MailKind = "invite" | "signup" | "exists" | "device" | "reset" | "changed" | "passkey" | "reminder" | "news" | "message";
 
+/** A new-device code's one fact: the rough name of the device asking ("Chrome on Windows"), so someone who isn't asking can tell. */
+export interface DeviceFacts { device: string }
 /** A reminder email's one fact: the day something is due, and whether that day has passed. Never what it is. */
 export interface ReminderFacts { dueOn: string; past: boolean }
 
@@ -21,7 +23,10 @@ export const OUTBOX_S = 24 * 3600;
 /** button: one page to open. Only for something that signs nobody in (a volunteer's hours link). */
 interface Copy { subject: string; hello?: string; lead: string; steps?: string[]; code?: string; button?: { text: string; url: string }; after: string[] }
 
-function copy(kind: MailKind, origin: string, code: string, facts?: ReminderFacts): Copy {
+function copy(kind: MailKind, origin: string, code: string, given?: ReminderFacts | DeviceFacts): Copy {
+  const facts = given && "dueOn" in given ? given : undefined, device = given && "device" in given ? given.device : null;
+  // Where the code goes: a fake page asks for it too, and the real one is easiest to check against the email.
+  const only = `Type it only at ${new URL(origin).host}, on the page where you asked for it. Any other page asking for it is fake.`;
   const ignore = "If you weren't expecting this, you can ignore it. WCF will never ask you to tell anyone this code.";
   switch (kind) {
     case "invite":
@@ -30,14 +35,14 @@ function copy(kind: MailKind, origin: string, code: string, facts?: ReminderFact
         lead: "Create your WCF account to continue. It takes about two minutes.",
         steps: [`Go to ${origin}/join`, "Enter this email address and the code below", "Choose a password and add a photo of yourself"],
         code,
-        after: ["The code works for 7 days. If it runs out, use \"Send the code again\" on that page.", ignore],
+        after: [`Type the code only at ${new URL(origin).host}. Any other page asking for it is fake.`, "The code works for 7 days. If it runs out, use \"Send the code again\" on that page.", ignore],
       };
     case "signup":
       return {
         subject: "Your WCF account code",
         lead: "Type this code to finish creating your WCF account.",
         code,
-        after: ["The code works for 15 minutes.", ignore],
+        after: [only, "The code works for 15 minutes.", ignore],
       };
     case "exists":
       return {
@@ -49,16 +54,16 @@ function copy(kind: MailKind, origin: string, code: string, facts?: ReminderFact
     case "device":
       return {
         subject: "Your WCF sign-in code",
-        lead: "Type this code to finish signing in on a new device.",
+        lead: device ? `Type this code to finish signing in on a new device: ${device}.` : "Type this code to finish signing in on a new device.",
         code,
-        after: ["The code works for 15 minutes.", `If you aren't signing in right now, someone may know your password. Change it at ${origin}/member/reset. WCF will never ask you to tell anyone this code.`],
+        after: [only, "The code works for 15 minutes.", `If ${device ? "that isn't your device, or " : ""}you aren't signing in right now, don't type the code anywhere: someone may know your password. Change it at ${origin}/member/reset. WCF will never ask you to tell anyone this code.`],
       };
     case "reset":
       return {
         subject: "Your WCF password code",
         lead: "Type this code to choose a new password.",
         code,
-        after: ["The code works for 15 minutes.", ignore],
+        after: [only, "The code works for 15 minutes.", ignore],
       };
     case "changed":
       return {
@@ -106,7 +111,7 @@ function copy(kind: MailKind, origin: string, code: string, facts?: ReminderFact
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-export function render(kind: MailKind, origin: string, code = "", facts?: ReminderFacts): { subject: string; text: string; html: string } {
+export function render(kind: MailKind, origin: string, code = "", facts?: ReminderFacts | DeviceFacts): { subject: string; text: string; html: string } {
   return layout(copy(kind, origin, code, facts));
 }
 
@@ -137,7 +142,7 @@ function mayReceive(env: Env, to: string): boolean {
 }
 
 /** Addresses never reach the logs. */
-export async function sendMail(env: Env, origin: string, kind: MailKind, to: string, code = "", facts?: ReminderFacts): Promise<"sent" | "outbox" | "failed"> {
+export async function sendMail(env: Env, origin: string, kind: MailKind, to: string, code = "", facts?: ReminderFacts | DeviceFacts): Promise<"sent" | "outbox" | "failed"> {
   return send(env, kind, to, render(kind, origin, code, facts));
 }
 

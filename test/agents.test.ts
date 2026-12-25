@@ -103,7 +103,7 @@ async function register(redirect = REDIRECT, name = "Test Agent"): Promise<strin
 }
 
 /** Agent → browser → allow page → second Salesforce sign-in → code. Returns what the agent and browser hold. */
-async function connect(opts: { write?: boolean; clientId?: string; redirect?: string; scope?: string } = {}) {
+async function connect(opts: { write?: boolean; started?: boolean; clientId?: string; redirect?: string; scope?: string } = {}) {
   const clientId = opts.clientId ?? (await register(opts.redirect));
   const redirect = opts.redirect ?? REDIRECT;
   const { verifier, challenge } = await pkce();
@@ -118,7 +118,7 @@ async function connect(opts: { write?: boolean; clientId?: string; redirect?: st
   expect(page.pathname).toBe("/connect-agent");
   const requestId = page.searchParams.get("request")!;
   const browser = `${staff}; ${cookieNamed(auth, "__Host-wcf_agent")}`;
-  const approve = await call(e, `${BASE}/api/agents/requests/${requestId}/approve`, { method: "POST", write: true, cookie: browser, body: JSON.stringify({ write: !!opts.write }) });
+  const approve = await call(e, `${BASE}/api/agents/requests/${requestId}/approve`, { method: "POST", write: true, cookie: browser, body: JSON.stringify({ write: !!opts.write, started: opts.started ?? true }) });
   return { clientId, redirect, verifier, requestId, browser, staff, approve };
 }
 
@@ -341,6 +341,15 @@ describe("connecting an agent", () => {
     expect(view.allowed).toBe(false);
   });
 
+  it("nothing is allowed until the person says they started it themselves", async () => {
+    salesforce();
+    const c = await connect({ started: false });
+    expect(c.approve.status).toBe(400);
+    expect(await c.approve.json()).toEqual({ error: "not_started" });
+    const row = await env.DB.prepare("SELECT approved_by FROM agent_requests ORDER BY created_at DESC LIMIT 1").first<{ approved_by: string | null }>();
+    expect(row?.approved_by).toBeNull();
+  });
+
   it("a forwarded link can't be approved from another browser", async () => {
     salesforce();
     const clientId = await register();
@@ -350,7 +359,7 @@ describe("connecting an agent", () => {
     const id = new URL(auth.headers.get("location")!, BASE).searchParams.get("request")!;
     const someoneElse = await signIn();
     expect((await call(e, `${BASE}/api/agents/requests/${id}`, { cookie: someoneElse })).status).toBe(403);
-    const res = await call(e, `${BASE}/api/agents/requests/${id}/approve`, { method: "POST", write: true, cookie: someoneElse, body: JSON.stringify({ write: false }) });
+    const res = await call(e, `${BASE}/api/agents/requests/${id}/approve`, { method: "POST", write: true, cookie: someoneElse, body: JSON.stringify({ write: false, started: true }) });
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ error: "other_browser" });
   });

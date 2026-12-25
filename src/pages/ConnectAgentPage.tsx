@@ -14,7 +14,8 @@ export const AGENT_NEVER = "assessment scores, high-risk and check-in follow-ups
  */
 export function ConnectAgentPage({ request }: { request: string }) {
   const { data: d, err, reload, retry } = useData(() => api.agentRequest(request), `agent-request-${request}`);
-  const [write, setWrite] = useState<boolean | null>(null);
+  const [write, setWrite] = useState(false);
+  const [started, setStarted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actErr, setActErr] = useState<string | null>(null);
   useCameBack(() => { setBusy(false); reload(); });
@@ -29,7 +30,6 @@ export function ConnectAgentPage({ request }: { request: string }) {
   if (err) return <>{head}<LoadError err={err} retry={retry} />{back}</>;
   if (!d) return <>{head}<p className="empty">Loading…</p></>;
 
-  const canWrite = write ?? d.asksToWrite;
   // Leaving this page: Salesforce sign-in for the agent's keys, or back to the agent.
   const go = (p: Promise<{ next: string }>) => {
     setBusy(true);
@@ -70,11 +70,18 @@ export function ConnectAgentPage({ request }: { request: string }) {
         </ul>
         {d.allowed ? (
           <>
-            <label className="check after">
-              <input type="checkbox" checked={canWrite} onChange={(e) => setWrite(e.target.checked)} />
+            <label className="check">
+              <input type="checkbox" checked={write} onChange={(e) => setWrite(e.target.checked)} />
               <span>
                 Also let it record outreach, assign work and set follow-up dates
-                <span className="hint check-hint">Only on open items you can see. It can make these changes without asking you each time.</span>
+                <span className="hint check-hint">{d.asksToWrite ? "It asked for this. " : ""}Leave it off unless you need it. Only on open items you can see. It can make these changes without asking you each time.</span>
+              </span>
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={started} onChange={(e) => setStarted(e.target.checked)} />
+              <span>
+                I started connecting this agent myself, just now
+                <span className="hint check-hint">If a message, a website or another person sent you here, press Deny. That is how someone gets into your account without your password.</span>
               </span>
             </label>
             <p className="hint">Next, Salesforce asks you to sign in once more (it may go straight through). That gives the agent its own keys; it never sees yours. This request ends in about {minutes} minute{minutes === 1 ? "" : "s"}.</p>
@@ -84,7 +91,7 @@ export function ConnectAgentPage({ request }: { request: string }) {
         )}
         {actErr && <p className="error" role="alert">{actErr}</p>}
         <div className="after">
-          {d.allowed && <button type="button" className="btn-red" disabled={busy} onClick={() => go(api.approveAgent(request, canWrite))}>Allow</button>}
+          {d.allowed && <button type="button" className="btn-red" disabled={busy || !started} onClick={() => go(api.approveAgent(request, write, started))}>Allow</button>}
           <button type="button" className="btn-line" disabled={busy} onClick={() => go(api.denyAgent(request))}>Deny</button>
         </div>
       </div>
