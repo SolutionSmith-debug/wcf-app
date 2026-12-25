@@ -28,9 +28,35 @@
   :root { --geo-1: #3D3D3D; --geo-2: #5E5E5E; --geo-3: #858585; --geo-4: #B3B3B3; --geo-5: #E6E6E6; }
 }
 .geo-controls { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-bottom: 12px; }
-.usmap { display: block; width: 100%; height: auto; max-width: 980px; }
+.geo-box { position: relative; max-width: 980px; }
+.usmap { display: block; width: 100%; height: auto; aspect-ratio: 975 / 610; }
+.geo-near { fill: var(--paper); stroke: var(--line); }
+.geo-near:hover { fill: var(--chip); }
+.geo-zoomed .geo-borders path { stroke: var(--ink); stroke-width: 1.5; }
+.usmap .geo, .usmap .geo-near { cursor: pointer; }
 .geo { stroke: var(--paper); stroke-width: .5; stroke-linejoin: round; }
-.geo:hover { stroke: var(--ink); stroke-width: 1.5; }
+.geo-zoomed path { vector-effect: non-scaling-stroke; }
+.geo-zoomed .geo { stroke: var(--edge); stroke-width: .75; }
+.geo-over { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; pointer-events: none; }
+.geo-picked { fill: #DB0000; stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; pointer-events: none; }
+.geo-tip { width: max-content; max-width: 240px; transform: translate(-50%, calc(-100% - 14px)); }
+.geo-tip[data-flip] { transform: translate(-50%, 14px); }
+.geo-tip[data-side="left"] { transform: translate(0, calc(-100% - 14px)); }
+.geo-tip[data-side="right"] { transform: translate(-100%, calc(-100% - 14px)); }
+.geo-tip[data-flip][data-side="left"] { transform: translate(0, 14px); }
+.geo-tip[data-flip][data-side="right"] { transform: translate(-100%, 14px); }
+.geo-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 12px; }
+.geo-top p { margin: 0; }
+.geo-split { display: grid; gap: 16px 24px; align-items: start; }
+@media (min-width: 1100px) { .geo-split { grid-template-columns: minmax(0, 1fr) 280px; } }
+.geo-split + .hint { margin-top: 16px; }
+.geo-card { border-left: 4px solid #DB0000; background: var(--chip); padding: 14px 16px; }
+.geo-card h3 { font-size: 20px; margin: 0; }
+.geo-card dl { display: grid; gap: 10px; margin: 12px 0; }
+.geo-card dt { font-size: 14px; color: var(--muted); }
+.geo-card dd { margin: 0; font-size: 22px; font-weight: 700; }
+.geo-card p { margin: 8px 0 0; }
+.geo-row-on th { box-shadow: inset 4px 0 0 #DB0000; padding-left: 12px; }
 .geo-0 { fill: var(--chip); }
 .geo-1 { fill: var(--geo-1); }
 .geo-2 { fill: var(--geo-2); }

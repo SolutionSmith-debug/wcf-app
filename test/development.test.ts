@@ -7,6 +7,8 @@ import { json, outside } from "./member-helpers";
 import { cleanGrants, cleanOutcomes, cleanOverview, countyRows, donorGeography, monthsTo, shopSummary } from "../worker/development";
 import { shapeOrder } from "../worker/woo";
 import { countyOf } from "../worker/zip-county";
+import { frameOn, placeOf, share, stateView, withState } from "../src/lib/donor-map";
+import { shapes, type Topology } from "../src/lib/topo";
 
 const APP = "https://app.warriorschoice.org";
 const LOCAL = "http://localhost:5173";
@@ -109,6 +111,35 @@ describe("shaping", () => {
     expect(g.unplaced).toBe(3);
     expect(JSON.stringify(g)).not.toMatch(/33458|34994|zip|900/);
     expect(donorGeography({ available: true, states: [{ state: "fl", donors: 2, amount: 40 }] }, "state", 24).rows).toEqual([{ code: "FL", count: 2, amount: 40 }]);
+  });
+
+  it("opens one state from the same answers, and never says how many a small county has", () => {
+    const answer = {
+      available: true, donors: 40,
+      states: [{ state: "FL", donors: 20, amount: 900 }, { state: "GA", donors: 6, amount: 50 }],
+      zips: [{ zip: "33458", donors: 9 }, { zip: "34994", donors: 3 }, { zip: "30303", donors: 6 }],
+    };
+    const by = (level: "state" | "county") => donorGeography(answer, level, 12);
+    const fl = stateView(by("state"), by("county"), "FL");
+    expect(fl).toEqual({
+      row: { code: "FL", count: 20, amount: 900 }, hidden: true,
+      counties: [{ code: "12099", count: 9, amount: null }, { code: "12085", count: null, amount: null }],
+      rest: 11, // the 3 in Martin and the 8 with no usable ZIP code, as one number
+    });
+    expect(stateView(by("state"), by("county"), "GA")).toMatchObject({ rest: 0, hidden: false, counties: [{ code: "13121", count: 6 }] });
+    expect(stateView(by("state"), by("county"), "MT")).toEqual({ row: null, counties: [], rest: 0, hidden: false });
+    expect(withState({ ...by("state"), total: 40, abroad: 2, unknown: 3 })).toBe(35);
+    expect(placeOf(fl.counties, 9)).toBe(1);
+    expect([share(9, 20), share(1, 400), share(0, 5), share(1, 0)]).toEqual(["45%", "under 1%", "0%", null]);
+  });
+
+  it("knows the part of the map each area covers", () => {
+    const t: Topology = { type: "Topology", arcs: [[[10, 20], [40, 20], [40, 30], [10, 20]]], objects: { states: { type: "GeometryCollection", geometries: [{ type: "Polygon", id: "12", properties: { name: "Florida" }, arcs: [[0]] }] } } };
+    expect(shapes(t, "states")[0].box).toEqual([10, 20, 40, 30]);
+    const [x, y, w, h] = frameOn([10, 20, 40, 30]);
+    expect(w / h).toBeCloseTo(975 / 610);
+    expect([x < 10, y < 20, x + w > 40, y + h > 30]).toEqual([true, true, true, true]);
+    expect(frameOn([10, 10, 11, 11])[2]).toBe(24);
   });
 
   it("counts months back from today", () => {
