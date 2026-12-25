@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { CONTACT_EMAIL } from "../legal/links";
 import { AboutCourse } from "./AboutCourse";
 import { askRating } from "../lib/rating";
@@ -5,6 +6,7 @@ import { onLink } from "../lib/router";
 import type { MemberClass } from "../lib/types";
 import { useAtHash } from "../lib/useAtHash";
 import { CALENDAR_URL, memberApi } from "./api";
+import { BuddyPanel } from "./Buddies";
 import { CallMe } from "./CallMe";
 import { CertificateNote, SinceYouStarted } from "./AfterCourse";
 import { nightOf } from "./Attendance";
@@ -30,7 +32,9 @@ export function ClassPage({ week, book, onEnd }: { week?: number; book: boolean;
 function MyClass({ book, onEnd }: { book: boolean; onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.myClass, onEnd);
   const c = r.data;
-  useAtHash(c !== null);
+  // Read here, not in the panel, so a link to it from My steps lands once it is on the page.
+  const buddies = useMemberRead(memberApi.buddies, onEnd);
+  useAtHash(c !== null && (buddies.data !== null || buddies.problem !== null));
   return (
     <>
       <h1>My class</h1>
@@ -43,7 +47,7 @@ function MyClass({ book, onEnd }: { book: boolean; onEnd: (why: string) => void 
       {c && !c.cohort && (
         <p className="notice-plain">You&rsquo;re not in a class yet. Once you are, your class dates will show here.</p>
       )}
-      {c?.cohort && <CohortParts k={c.cohort} workbook={c.workbookUrl} book={book} onEnd={onEnd} />}
+      {c?.cohort && <CohortParts k={c.cohort} workbook={c.workbookUrl} book={book} buddy={<BuddyPanel read={buddies} book={book} />} onEnd={onEnd} />}
       {c && <AboutCourse open={!c.cohort} scheduled={(c.cohort?.sessions.length ?? 0) > 0} onEnd={onEnd} />}
       {c && c.checkins.length > 0 && <Checkins list={c.checkins} />}
       {c && <SinceYouStarted onEnd={onEnd} />}
@@ -59,7 +63,7 @@ function statusLine(k: Cohort): string {
   return k.startDate ? `Starts ${longDay(k.startDate)}` : "Starting soon";
 }
 
-function CohortParts({ k, workbook, book, onEnd }: { k: Cohort; workbook: string | null; book: boolean; onEnd: (why: string) => void }) {
+function CohortParts({ k, workbook, book, buddy, onEnd }: { k: Cohort; workbook: string | null; book: boolean; buddy: ReactNode; onEnd: (why: string) => void }) {
   // Weekly checks only add a link per session; if they can't be read, My class shows without them.
   const checks = useMemberRead(memberApi.checks, onEnd).data;
   const checkOf = (week: number) => (checks?.inClass ? checks.weeks.find((w) => w.week === week) : undefined);
@@ -94,6 +98,8 @@ function CohortParts({ k, workbook, book, onEnd }: { k: Cohort; workbook: string
       )}
 
       <ZoomTest k={k} />
+
+      {!done && buddy}
 
       <section className="panel" aria-labelledby="sched-h">
         <div className="panel-head">

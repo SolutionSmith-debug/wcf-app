@@ -19,6 +19,7 @@ import type { Help, MemberContacts } from "../lib/contacts";
 import { MESSAGE_TERMS, type MemberMessages, type MessageSent, type MessageThread } from "../lib/messages";
 import type { MemberLeaders, ResultInput } from "../lib/leaderboard";
 import { sendInPieces } from "./upload";
+import type { MemberBuddies } from "../lib/buddies";
 import type { EntryInput, EntrySaved, MemberWorkbook, Side, WorkbookPage } from "../lib/workbook";
 import { SHARE_TERMS, type FitnessShare, type LoggedWorkout, type MemberFitness, type WorkoutInput } from "../lib/fitness";
 import type { LiftInput, MemberLifting } from "../lib/lifting";
@@ -188,6 +189,11 @@ export const memberApi = {
   workbookSave: (v: EntryInput) => post<EntrySaved>("/workbook/save", { ...v }),
   workbookRemove: (entry: string) => post<{ ok: true }>("/workbook/remove", { entry }),
   workbookSeen: (side: Side, n: number) => post<{ ok: true }>("/workbook/seen", { side, n }),
+  /** Their battle buddy. Every step answers with the panel as it stands after it. */
+  buddies: () => send<MemberBuddies>("/api/member/buddies"),
+  buddyTalked: () => post<MemberBuddies>("/buddies/talked"),
+  buddyUndo: () => post<MemberBuddies>("/buddies/undo"),
+  buddyPhone: (phone: string | null) => post<MemberBuddies>("/buddies/phone", { phone }),
   /** Fitness: refs come from the member's own page. */
   fitness: () => send<MemberFitness>("/api/member/fitness"),
   logWorkout: (v: WorkoutInput) => post<{ entry: LoggedWorkout }>("/fitness/log", { ...v }),

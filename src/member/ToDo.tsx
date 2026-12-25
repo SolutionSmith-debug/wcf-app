@@ -73,6 +73,11 @@ function Item({ s, rate }: { s: Step; rate?: Session }) {
         <Go href="/member/checkin" about={s.label}>Fill it in</Go>
       </Row>
     );
+    case "buddy": return (
+      <Row title={`Talk with ${s.who}`} detail={`Your battle buddy call, about five minutes. By ${longDay(s.due)}`}>
+        <Go href="/member/class#buddy-h" about="your battle buddy">Open</Go>
+      </Row>
+    );
     case "zoom": return (
       <Row title="Test your Zoom" detail="Before your first class, on the device you’ll use. About two minutes.">
         <Go href="/member/class#zoom-h" about="the Zoom test">Start</Go>
