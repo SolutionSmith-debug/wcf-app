@@ -232,6 +232,20 @@ private class WCF_MessagesTest {
         System.assertEquals(0, rows(WCF_ForumNews.due(), 'people').size());
     }
 
+    /** Someone who hasn't opened the community for over a month is still told, once, that a message came in. */
+    @IsTest static void someoneAwayForOverAMonthIsStillEmailed() {
+        ready(true);
+        turn('Ann', true); turn('Bo', true);
+        update new WCF_Community_Member__c(Id = [SELECT Id FROM WCF_Community_Member__c WHERE Member__c = :who('Bo')].Id, Visited_On__c = System.now().addDays(-45));
+        System.assertEquals(0, rows(WCF_ForumNews.due(), 'people').size(), 'nothing new yet');
+        write('Ann', 'Bo', 'Hello Bo');
+        List<Object> due = rows(WCF_ForumNews.due(), 'people');
+        System.assertEquals(1, due.size(), 'a last visit 45 days ago is no reason to say nothing');
+        System.assertEquals('bo@example.org', at(due, 0).get('email'));
+        WCF_ForumNews.noticed(new Map<String, Object>{ 'contacts' => new List<Object>{ who('Bo') } });
+        System.assertEquals(0, rows(WCF_ForumNews.due(), 'people').size(), 'one email until they have been back');
+    }
+
     @IsTest static void aBlockIsQuietAndWorksBothWays() {
         ready(true);
         turn('Ann', true); turn('Bo', true);

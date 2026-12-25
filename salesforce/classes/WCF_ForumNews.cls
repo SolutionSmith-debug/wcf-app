@@ -39,10 +39,10 @@ public without sharing class WCF_ForumNews {
         if (cfg.open && cfg.emailNotices) {
             Map<Id, DateTime> visited = new Map<Id, DateTime>();
             Set<Id> writes = new Set<Id>(), seen = new Set<Id>();
-            DateTime floor = System.now().addDays(-DAYS);
-            // Newest change first, so a second row left by a merge is passed over.
+            // Newest change first, so a second row left by a merge is passed over. However long ago the last visit was: someone
+            // who hasn't been back for over a month is who this email is for. What counts as news is still only the last DAYS days.
             for (WCF_Community_Member__c m : [SELECT Member__c, Messages_On__c, Email_Notices__c, Visited_On__c, Noticed_On__c FROM WCF_Community_Member__c
-                    WHERE Member__c != null AND Visited_On__c > :floor ORDER BY LastModifiedDate DESC, Id DESC LIMIT 2000]) {
+                    WHERE Member__c != null AND Visited_On__c != null ORDER BY LastModifiedDate DESC, Id DESC LIMIT 2000]) {
                 if (!seen.add(m.Member__c) || !m.Email_Notices__c || (m.Noticed_On__c != null && m.Noticed_On__c >= m.Visited_On__c)) continue;
                 visited.put(m.Member__c, m.Visited_On__c);
                 if (m.Messages_On__c) writes.add(m.Member__c);
