@@ -15,7 +15,7 @@ import { ReachOut } from "../components/ReachOut";
 import { OutreachForm, useRecordOutreach } from "../components/RecordOutreach";
 import { FirstRows } from "../components/FirstRows";
 import { LinkCaution } from "../components/LinkCaution";
-import { PersonLink, Section } from "../components/Section";
+import { JumpTo, PersonLink, Section } from "../components/Section";
 import { Filter } from "../components/Filter";
 import { PageTabs } from "../components/PageTabs";
 
@@ -343,17 +343,17 @@ function lastOutreach(o: LastOutreach): string {
   return `${o.outreachStatus}${o.outreachBy ? ` by ${o.outreachBy}` : ""}${o.outreachOn ? `, ${shortDate(o.outreachOn)}` : ""}`;
 }
 
-/** The numbers at the top. Each one jumps to its list below. */
+/** The numbers at the top. Each one jumps to its list below, without a step of its own: the Back button still knows where this page was opened from. */
 function Glance({ items }: { items: { to: string; label: string; n: { available: boolean; count: number }; urgent?: boolean }[] }) {
   return (
     <section aria-labelledby="glance">
       <h2 id="glance" className="sr-only">At a glance</h2>
       <div className="tiles">
         {items.map((t) => (
-          <a key={t.to} href={`#${t.to}`} className={`tile compact${t.urgent && t.n.count > 0 ? " urgent" : ""}`}>
+          <JumpTo key={t.to} id={t.to} className={`tile compact${t.urgent && t.n.count > 0 ? " urgent" : ""}`}>
             <span className="tile-count">{t.n.available ? t.n.count : "–"}</span>
             <span className="tile-label">{t.label}</span>
-          </a>
+          </JumpTo>
         ))}
       </div>
     </section>
