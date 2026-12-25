@@ -3,7 +3,7 @@ import { api, packetUrl, type BoardAnswer } from "../lib/api";
 import { refusalText } from "../lib/refusals";
 import { etTime, shortDate } from "../lib/format";
 import { LoadError } from "../components/LoadError";
-import { recipientBody } from "../lib/board";
+import { outcomeStart, recipientBody } from "../lib/board";
 import { useData } from "../lib/useData";
 import {
   ACTION_PATHS, AUTHORITIES, BOARD_DISPOSITIONS, CHECKS, COMMITTEE_DISPOSITIONS, DISCLOSURE_DISPOSITIONS, FORMAL, LANES, NOTE_STATUSES, NOTE_TYPES, SECTIONS,
@@ -421,7 +421,7 @@ function Outcome({ cy, i, formal, decidable, take }: { cy: BoardCycle; i: BoardI
         <details>
           <summary>Record the outcome</summary>
           <p className="hint">Approved or Not approved needs the verified path, who verified it, the basis, a link to the formal record and the current wording. Once saved, a formal outcome is final.</p>
-          <OpForm key={`o-${i.revision}`} initial={{ revision: i.revision, disposition: i.disposition ?? "" }} fixed={{ itemId: i.id }} fields={[
+          <OpForm key={`o-${i.revision}`} initial={outcomeStart(i)} fixed={{ itemId: i.id }} fields={[
             { name: "disposition", label: "Outcome", kind: "select", options, required: true },
             { name: "actionPath", label: "How it was taken", kind: "select", options: ACTION_PATHS },
             { name: "verifiedBy", label: "Verified by", kind: "text", max: 120 },

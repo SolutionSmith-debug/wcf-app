@@ -12,7 +12,7 @@ import { etTime, packetPdf } from "../worker/board-pdf";
 import { wrapText } from "../worker/pdf-pages";
 import { STANDARD_REGISTER } from "../worker/board-register";
 import { waitingForMe } from "../src/lib/approvals";
-import { recipientBody, signing } from "../src/lib/board";
+import { OUTCOME_KEYS, outcomeStart, recipientBody, signing } from "../src/lib/board";
 import type { ApprovalQueue, ApprovalRequest } from "../worker/approvals-types";
 import type { BoardCycle, BoardOverview, Register, Roster } from "../worker/board-types";
 
@@ -241,6 +241,28 @@ describe("sample data (localhost only)", () => {
     // New words there still replace the old ones, and an empty access problem still clears that one.
     const second = await (await post("/api/board/recipient", recipientBody({ id: who, channel: "Email and a mailed copy", accessIssue: null }))).json<{ cycle: BoardCycle }>();
     expect(row(second.cycle)).toEqual([null, "Email and a mailed copy"]);
+  });
+
+  it("board: changing one thing about a recorded outcome keeps the recusals and who follows through", async () => {
+    // The form has a box for everything the Worker takes, and sends every box: an empty one as null, which erases what was saved.
+    expect([...OUTCOME_KEYS].sort()).toEqual(Object.keys(OPS.closeout.fields).filter((k) => k !== "itemId").sort());
+    const sent = (itemId: string, start: Record<string, unknown>, typed: Record<string, unknown>) =>
+      ({ itemId, ...Object.fromEntries(OUTCOME_KEYS.map((k) => { const v = typed[k] ?? start[k]; return [k, v === "" || v === undefined ? null : v]; })) });
+    const o = await (await call(m, `${LOCAL}/api/board`, { cookie })).json<BoardOverview>();
+    const past = o.cycles.find((c) => c.packetId === "2026-Q4-BR01")!;
+    const item = (c: BoardCycle) => c.items.find((x) => x.code === "BR-02")!;
+    const cy = await (await call(m, `${LOCAL}/api/board/cycle/${past.id}`, { cookie })).json<BoardCycle>();
+    const before = item(cy);
+    expect([before.disposition, before.carryForwardOn !== null]).toEqual(["Deferred", true]);
+    // The Secretary adds who recused and who follows through to the deferred item.
+    const first = await (await post("/api/board/closeout", sent(before.id, outcomeStart(before),
+      { carryForwardOn: before.carryForwardOn, recusals: "Sample Director Two", ownerId: "005SAMPLE000000002", dueOn: "2027-03-01" }))).json<{ cycle: BoardCycle }>();
+    expect([item(first.cycle).recusals, item(first.cycle).ownerId, item(first.cycle).dueOn]).toEqual(["Sample Director Two", "005SAMPLE000000002", "2027-03-01"]);
+    // Another day they open the form again and only move the day it is carried forward to.
+    const second = await (await post("/api/board/closeout", sent(before.id, outcomeStart(item(first.cycle)), { carryForwardOn: "2027-04-20" }))).json<{ cycle: BoardCycle }>();
+    const after = item(second.cycle);
+    expect([after.recusals, after.ownerId, after.dueOn, after.carryForwardOn], "moving one date erased the recusals, the owner and the due date")
+      .toEqual(["Sample Director Two", "005SAMPLE000000002", "2027-03-01", "2027-04-20"]);
   });
 
   it("board: a new revision of a signed document can be issued to the seats that signed the last one", async () => {

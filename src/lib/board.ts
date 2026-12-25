@@ -1,5 +1,5 @@
 // Rules of the board pages that can be checked without a browser.
-import type { Execution } from "./board-types";
+import type { BoardItem, Execution } from "./board-types";
 
 /**
  * What the Secretary's "how the notice went out, or an access problem" form sends for one recipient. How the notice went out
@@ -20,4 +20,18 @@ export function signing<S extends { id: string }>(docId: string, executions: Exe
   const rows = executions.filter((e) => e.docId === docId);
   const now = rows.filter((e) => !e.stale);
   return { rows, current: now.length, signed: now.filter((e) => e.signature === "Signed").length, notYet: seats.filter((s) => !now.some((e) => e.seatId === s.id)) };
+}
+
+/** The boxes of the Secretary's "Record the outcome" form, by the names the app sends. */
+export const OUTCOME_KEYS = ["disposition", "actionPath", "verifiedBy", "verifiedOn", "basis", "recordUrl", "meetingSummary", "effectiveAt", "revision", "recusals",
+  "ownerId", "dueOn", "carryForwardOn"] as const;
+
+/**
+ * What that form starts from: everything already recorded for the item. The form sends every box, and an empty box erases what
+ * was saved. Started empty, it wiped the recusals, the follow-through owner and the due date when the Secretary came back to
+ * change one thing, with those still showing just above the form. The wording version starts at the current one, as before.
+ */
+export function outcomeStart(i: BoardItem): Record<string, unknown> {
+  const saved = i as unknown as Record<string, unknown>;
+  return { ...Object.fromEntries(OUTCOME_KEYS.map((k) => [k, saved[k] ?? ""])), revision: i.revision, disposition: i.disposition ?? "" };
 }
