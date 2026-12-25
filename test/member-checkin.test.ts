@@ -164,6 +164,31 @@ describe("saving", () => {
     expect(await (await a.go("/api/member/checkin")).json()).toEqual({ state: "unavailable" });
   });
 
+  it("never sends Salesforce a draft it would refuse whole because of what is in the phone box", async () => {
+    salesforce();
+    const b = await join(CONTACT_B, "bo@example.org");
+    // WCF_MemberCheckin.phone, which a draft goes through as well: plain spaces, dots, dashes and brackets out, then 10 to 15 digits.
+    const salesforceTakes = (p: unknown) => p === null || (typeof p === "string" && /^\+?[0-9]{10,15}$/.test(p.replace(/[ \t\n\x0B\f\r().-]/g, "")));
+    const sent = async (kind: "draft" | "submit", phone: string) => {
+      ck.saves = [];
+      const r = await b.post(`/api/member/checkin/${kind}`, { wave: "Baseline", step: 1, answers: {}, intake: { agree: true, research: "yes", veteran: "no", phone } });
+      return { status: r.status, phone: (ck.saves[0]?.body.intake as { phone?: unknown } | undefined)?.phone };
+    };
+    // Half typed, or not a number at all: the other answers are still saved, without it.
+    for (const half of ["555 01", "(555) 010-43", "n/a"]) {
+      const got = await sent("draft", half);
+      expect(got.status, half).toBe(200);
+      expect(salesforceTakes(got.phone), `${half} was sent as ${String(got.phone)}`).toBe(true);
+    }
+    // A whole number stays in the draft as typed.
+    expect((await sent("draft", "(555) 010-4321")).phone).toBe("(555) 010-4321");
+    // A pasted number with spaces that don't break: the page takes it (phoneOk), so Salesforce has to as well.
+    const pasted = "555\u00A0010\u202F4321";
+    expect(phoneOk(pasted)).toBe(true);
+    expect(salesforceTakes((await sent("draft", pasted)).phone), "draft").toBe(true);
+    expect(salesforceTakes((await sent("submit", pasted)).phone), "handed in").toBe(true);
+  });
+
   it("slows down a stuck button without locking anyone out", async () => {
     salesforce();
     const a = await join(CONTACT_A, "ann@example.org");

@@ -140,11 +140,12 @@ export function todoSections(d: TodoData, shop: TodoShop | null, show: TodoTrack
 }
 /**
  * The rows to draw before "Show all" is pressed: the first few, and every urgent follow-up (a high-risk result, someone who asked
- * for a call) however many there are. A list only one longer is drawn whole.
+ * for a call, anything late: the ones Home lists for today) however many there are. A list only one longer is drawn whole.
  */
 export function firstRows(g: Pick<TodoGroup, "work" | "items">, first: number): Pick<TodoGroup, "work" | "items"> {
   if (g.work.length + g.items.length <= first * 1.25) return { work: g.work, items: g.items };
-  return { work: g.work.filter((w, i) => i < first || w.priority === 1), items: g.items.slice(0, first) };
+  // Salesforce puts the longest wait first, so a call asked for today is the last row: it must not wait behind "Show all".
+  return { work: g.work.filter((w, i) => i < first || w.priority === 1 || callToday(w)), items: g.items.slice(0, first) };
 }
 const said = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const sum = (rows: TodoItem[]) => rows.reduce((n, i) => n + i.n, 0);

@@ -111,11 +111,13 @@ const newestFirst = (a: TimelineEvent, b: TimelineEvent) => (a.at < b.at ? 1 : a
 
 export function cleanTimeline(x: unknown, id: string): TimelineData {
   const o = obj(x), p = obj(o.person);
-  // Salesforce must have answered for the person asked about.
-  if (p.id !== id) throw new SalesforceError("upstream", "timeline for another record");
+  // Salesforce must have answered for the person asked about. It answers with the long id, also when the address held the short one
+  // (15 characters) that Salesforce reports print: the same id, or its 15-character form.
+  const answered = p.id === id ? id : idOf(p.id);
+  if (!answered || answered.slice(0, 15) !== id.slice(0, 15)) throw new SalesforceError("upstream", "timeline for another record");
   return {
     asOf: line(o.asOf, 40), today: ymd(o.today),
-    person: { id, name: line(p.name, 160) || "Unknown person" },
+    person: { id: answered, name: line(p.name, 160) || "Unknown person" },
     current: list(o.current).flatMap((c) => {
       const label = line(c.label, 40), value = line(c.value, 80);
       return label && value ? [{ label, value }] : [];
@@ -339,8 +341,8 @@ tools.get("/timeline/:id", async (c) => {
   const s = c.get("session");
   try {
     const data = useMock(c.env, c.req.url) ? mockTimeline(id) : cleanTimeline(await apex<unknown>(c.env, s, "GET", "/tools/timeline", { id }), id);
-    // Salesforce answered first: the app account is added only for a person this user may see.
-    data.events = [...data.events, ...accountEvents(await accountStatus(c.env, id))].sort(newestFirst).slice(0, 300);
+    // Salesforce answered first: the app account is added only for a person this user may see. It is kept under the long id.
+    data.events = [...data.events, ...accountEvents(await accountStatus(c.env, data.person.id))].sort(newestFirst).slice(0, 300);
     return c.json(data);
   } catch (e) {
     if (e instanceof SalesforceError && e.message === OWN_RECORD) {

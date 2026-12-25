@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeEnv } from "./helpers";
 import { APP, Browser, CONTACT_A, CONTACT_B, mails } from "./member-helpers";
 import { CONTACT_C, DOG_A, PDF, SF, SKILLS, fake, member, receiptFields, resetFake, salesforce, sendForm, today, JPEG } from "./handler-fake";
+import worker from "../worker/index";
 import { dueRemindersDaily } from "../worker/reminders";
 import { addYears, daysBetween, dueReminders, dueWhat, type DueRecord } from "../src/lib/handler";
 import { SKILLS_MAX, commandSlug, hasLevel, minutesText, pickedProblem, practiceWeeks, topSkills, weekStart, type PracticeLog } from "../src/lib/practice";
@@ -79,7 +80,7 @@ describe("reminders on My dog and My steps", () => {
     await sendForm(e, a, record(dog, { category: "License or registration", date: plus(-10), due: plus(355) }), PDF, "l.pdf");
     let h = await (await a.go("/api/member/handler")).json<{ reminders: unknown[] }>();
     expect(h.reminders).toEqual([{ dog: "Ranger", what: "Rabies shot", category: "Vaccination record", dueFor: "Rabies shot", dueOn: plus(20), days: 20 }]);
-    expect(JSON.stringify(h)).not.toMatch(/leak|a0X|003WK/);
+    expect(JSON.stringify(h)).not.toMatch(/leak|a0X(WK|SA)|003WK/);
     // The new rabies record, due in three years.
     await sendForm(e, a, record(dog, { date: today(), due: addYears(today(), 3), dueFor: "Rabies shot" }), PDF, "r2.pdf");
     h = await (await a.go("/api/member/handler")).json<{ reminders: unknown[] }>();
@@ -148,7 +149,7 @@ describe("practice log", () => {
     const log = await (await a.go("/api/member/handler/practice")).json<{ skills: string[]; sessions: unknown[] }>();
     expect(log.skills).toEqual(SKILLS);
     expect(log.sessions).toHaveLength(1);
-    expect(JSON.stringify(log)).not.toMatch(/leak|a0X|a0Y|003WK/);
+    expect(JSON.stringify(log)).not.toMatch(/leak|a0[XY](WK|SA)|003WK/);
     // The audit log says a session was logged, never what was in it.
     const audit = await env.DB.prepare("SELECT action, detail FROM audit_log WHERE action LIKE 'handler.practice%'").all();
     expect(audit.results).toHaveLength(1);
@@ -210,7 +211,7 @@ describe("commands on the practice log", () => {
     const log = await logOf(a);
     expect(log.dogs[0].levels).toEqual({ Sit: { percent: 100, on: today() } });
     expect(log.sessions).toEqual([]);
-    expect(JSON.stringify(log)).not.toMatch(/leak|a0X|003WK/);
+    expect(JSON.stringify(log)).not.toMatch(/leak|a0X(WK|SA)|003WK/);
     const audit = await env.DB.prepare("SELECT action, detail FROM audit_log WHERE action LIKE 'handler.practice%'").all();
     expect(audit.results).toHaveLength(2);
     expect(JSON.stringify(audit.results)).not.toMatch(/Sit|60|100/);
@@ -357,5 +358,27 @@ describe("daily reminder email", () => {
   it("does nothing without the member service set up", async () => {
     const off = makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP, SF_MEMBER_URL: "" });
     expect(await dueRemindersDaily(off)).toBeNull();
+  });
+
+  // An email goes only on its own day (30 and 7 days before, the day after), so a morning that failed can't wait for tomorrow.
+  it("a morning when Salesforce couldn't say who is due is made up for later the same day, once", async () => {
+    await handlerWithRecord(plus(30));
+    fake.emails[CONTACT_A] = "ann@example.org";
+    const run = (cron: string, hourUtc: number) =>
+      worker.scheduled({ cron, scheduledTime: Date.parse(`${today()}T${String(hourUtc).padStart(2, "0")}:07:00Z`), noRetry() {} } as ScheduledController, e);
+    const reminders = async () => (await mails(e)).filter((m) => m.subject === "You have a reminder from WCF").length;
+    // The hourly runs before the morning one leave the reminders alone, so the hour they go out stays the same.
+    await run("7 * * * *", 5);
+    expect(await reminders()).toBe(0);
+    // 09:00 UTC: Salesforce's answer can't be used, as when it is down.
+    fake.dueDayLie = plus(1);
+    await run("0 9 * * *", 9);
+    expect(await reminders()).toBe(0);
+    // An hour later it is back.
+    fake.dueDayLie = null;
+    await run("7 * * * *", 10);
+    expect(await reminders()).toBe(1);
+    await run("7 * * * *", 11);
+    expect(await reminders()).toBe(1);
   });
 });

@@ -18,7 +18,7 @@ function months(): string[] {
 }
 
 /**
- * A post from WCF in one space: the words, and what can go with them. In "From WCF" that is a spotlight on a dog or a person, or what
+ * A post from WCF in one space: its subject, the words, and what can go with them. Words only where members post without their names. In "From WCF" that is a spotlight on a dog or a person, or what
  * someone earned and what WCF sent them; in "The standard", one thing a dog should do. Any of them can have a photo or a video
  * (Seth and A.J., Dec 24 2026). A post about a person goes to that person first: the form says so before it is sent.
  * send gives back what went wrong, or null.
@@ -38,7 +38,7 @@ export function WcfPostForm({ space, name, topics, send }: {
   useEffect(() => () => stop.current?.abort(), []);
   useEffect(() => { if (err) said.current?.focus(); }, [err]);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((now) => ({ ...now, [k]: e.target.value }));
-  const left = POST_MAX - f.text.trim().length, titled = space.kind === "wcf" || space.kind === "standard";
+  const left = POST_MAX - f.text.trim().length, board = space.kind === "board";
 
   const drop = () => {
     setPicked(null);
@@ -60,7 +60,7 @@ export function WcfPostForm({ space, name, topics, send }: {
     e.preventDefault();
     const word = (s: string) => s.trim() || null;
     const extras: WcfExtras = {
-      title: titled ? word(f.title) : null, feature: kind || null, month: kind === "spotlight" ? f.month : null, about: kind ? who?.id ?? null : null,
+      title: word(f.title), feature: kind || null, month: kind === "spotlight" ? f.month : null, about: kind ? who?.id ?? null : null,
       dog: kind === "spotlight" ? word(f.dog) : null, gift: kind === "reward" ? word(f.gift) : null, alt: picked ? word(f.alt) : null,
     };
     const no = !f.text.trim() ? "Write something first." : left < 0 ? "That is too long." : extrasProblem(space.kind, extras, picked !== null);
@@ -106,12 +106,10 @@ export function WcfPostForm({ space, name, topics, send }: {
             <div className="field"><label htmlFor={`${id}-m`}>Month</label><select id={`${id}-m`} value={f.month} onChange={set("month")}>{months().map((m) => <option key={m} value={m}>{monthName(m)}</option>)}</select></div>
           </>
         )}
-        {titled && (
-          <div className="field">
-            <label htmlFor={`${id}-t`}>{space.kind === "standard" ? "What the dog does" : kind ? "Title" : "Title (optional)"}</label>
-            <input id={`${id}-t`} type="text" maxLength={TITLE_MAX} placeholder={space.kind === "standard" ? "Heel" : kind === "reward" ? "30 days in a row" : kind === "spotlight" ? "Dog of the month" : ""} value={f.title} onChange={set("title")} />
-          </div>
-        )}
+        <div className="field">
+          <label htmlFor={`${id}-t`}>{space.kind === "standard" ? "What the dog does" : "Subject"}</label>
+          <input id={`${id}-t`} type="text" maxLength={TITLE_MAX} placeholder={space.kind === "standard" ? "Heel" : kind === "reward" ? "30 days in a row" : kind === "spotlight" ? "Dog of the month" : ""} value={f.title} onChange={set("title")} />
+        </div>
         <div className="field">
           <label htmlFor={id}>{space.kind === "standard" ? "How it should look" : "What it says"}</label>
           <textarea id={id} rows={4} value={f.text} aria-describedby={`${id}-n`} onChange={set("text")} />
@@ -124,11 +122,11 @@ export function WcfPostForm({ space, name, topics, send }: {
             <select id={`${id}-o`} value={f.topic} onChange={set("topic")}><option value="">No topic</option>{topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
           </div>
         )}
-        <div className="field">
+        {!board && <div className="field">
           <label htmlFor={`${id}-f`}>Photo or video (optional)</label>
           <p className="hint" id={`${id}-fh`}>Only people who said yes to being in it. Videos: MP4 or MOV, up to {SPONSOR_VIDEO_BYTES / 1024 / 1024} MB. Where it was taken is left out before it&rsquo;s sent.</p>
           <input ref={file} id={`${id}-f`} type="file" accept="image/*,video/mp4,video/quicktime" aria-describedby={`${id}-fh`} disabled={busy !== null} onChange={(e) => void pick(e.target.files?.[0])} />
-        </div>
+        </div>}
         {busy === "open" && <p role="status">Getting it ready…</p>}
         {picked && (
           <>

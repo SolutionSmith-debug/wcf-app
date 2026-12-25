@@ -19,6 +19,13 @@ export interface ClassDates {
   /** The missed-session rule, while WCF has it on. */
   rule: { misses: number; inARow: boolean } | null;
 }
+/**
+ * Whether My class has a panel about their place or their dates. Not while their class runs, and not for a place in a class whose
+ * first day isn't set yet: there is no day to show and nothing to answer, and the panel was an empty box headed "Your place".
+ */
+export const datesPanel = (d: Pick<ClassDates, "state" | "start">): boolean =>
+  d.state !== "none" && d.state !== "running" && !(d.state === "booked" && !d.start);
+
 /** How far ahead someone can pick (WCF_MemberClassDates.MAX_MONTHS). */
 export const MAX_MONTHS_AHEAD = 18;
 

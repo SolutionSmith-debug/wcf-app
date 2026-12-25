@@ -1,7 +1,7 @@
 import "../styles/donor-pages.css";
 import { useState, type ReactNode } from "react";
 import { money, todayEt } from "../lib/format";
-import { CARE_STAGES, dogLine, progress, type ListingWords, type ShownMedia } from "../lib/donor-pages";
+import { CARE_STAGES, dogLine, openUntil, progress, type ListingWords, type ShownMedia } from "../lib/donor-pages";
 import { SponsorGallery } from "./SponsorGallery";
 
 /** Where one listing is on the Sponsor page. */
@@ -47,6 +47,7 @@ export function SponsorCard({ l, photo, media, mine = 0, closed = false, childre
   const [broken, setBroken] = useState(false);
   const line = about(l);
   const line1 = line ? line[0].toUpperCase() + line.slice(1) : "";
+  const until = openUntil(l, closed);
   return (
     <article className="sp-card" id={cardId(l.code)} tabIndex={-1} aria-label={l.title}>
       {photo && !broken && <img src={photo} alt={l.kind === "Dog" ? `${l.title}, the dog` : ""} width="480" height="480" loading="lazy" decoding="async" onError={() => setBroken(true)} />}
@@ -59,7 +60,7 @@ export function SponsorCard({ l, photo, media, mine = 0, closed = false, childre
         <dl className="sp-facts">
           {l.purpose && <div><dt>Your gift pays for</dt><dd>{l.purpose}</dd></div>}
           {l.fallback && <div><dt>If plans change</dt><dd>{l.fallback}</dd></div>}
-          {l.ends && <div><dt>Open until</dt><dd>{day(l.ends)}</dd></div>}
+          {until && <div><dt>Open until</dt><dd>{day(until)}</dd></div>}
         </dl>
         <Given l={l} closed={closed} />
         {children}

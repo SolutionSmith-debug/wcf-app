@@ -10,7 +10,7 @@ import { TOOLS } from "../worker/agent-tools";
 import { giveLink, formsReady, shapeReport } from "../worker/donor-data";
 import { cleanListing, cleanReport, shapeFunds, shapeSponsors } from "../worker/donor-pages";
 import {
-  dogLine, isLink, listingProblems, percentOf, readMoney, reportProblems, restOf, sponsorTotals, standing, totalOf,
+  asDonorsSee, dogLine, isLink, listingProblems, openUntil, percentOf, readMoney, reportProblems, restOf, saveWords, sponsorTotals, standing, totalOf,
   type ListingInput, type ReportInput, type StaffFunds, type StaffListing, type StaffReport, type StaffSponsors,
 } from "../src/lib/donor-pages";
 import { roleInfo } from "../src/lib/staff-access";
@@ -49,6 +49,16 @@ describe("the figures", () => {
     expect([readMoney("$330,858"), readMoney("12.5"), readMoney(""), readMoney("1e5"), readMoney("-3"), readMoney("12.345")]).toEqual([330858, 12.5, null, null, null, null]);
   });
 
+  it("never says 100% for a part that isn't all of the spending", () => {
+    // $997 of $1,000 is 99.7%: rounded, donors would read that nothing went to the other two parts.
+    expect([percentOf(997, 1000), percentOf(2, 1000), percentOf(1, 1000)]).toEqual(["over 99%", "under 1%", "under 1%"]);
+    expect([percentOf(995, 1000), percentOf(994, 1000), percentOf(999.99, 1000)]).toEqual(["over 99%", "99%", "over 99%"]);
+    // All of it is still all of it, and the total is added up the same way the page does.
+    expect(percentOf(1000, 1000)).toBe("100%");
+    const all = { parts: [{ amount: 0.29 }, { amount: 0 }, { amount: 0 }] } as Parameters<typeof totalOf>[0];
+    expect(percentOf(0.29, totalOf(all))).toBe("100%");
+  });
+
   it("every problem is said in plain words", () => {
     expect(reportProblems(REPORT)).toEqual([]);
     const programs = (over: object) => ({ ...REPORT, parts: [{ ...REPORT.parts[0], ...over }, ...REPORT.parts.slice(1)] });
@@ -82,6 +92,36 @@ describe("a listing", () => {
     for (const bad of [{ kind: "Person" }, { dog: "x" }, { event: EVENT }, { kind: "Item" }, { goal: "6000" }, { ends: "soon" }, { title: null }, { story: 4 }]) {
       expect(cleanListing({ ...LISTING, ...bad }), JSON.stringify(bad)).toBeNull();
     }
+  });
+
+  it("says 'Open until' only while someone can still give", () => {
+    const l = { ends: "2027-03-01", goal: 100, raised: 40 };
+    expect(openUntil(l, false)).toBe("2027-03-01");
+    // Closed before its last day (the dog was matched, or staff closed it): the card can't say it is open until then.
+    expect(openUntil(l, true)).toBeNull();
+    // Fully sponsored: the card has no button, so it isn't open either.
+    expect(openUntil({ ...l, raised: 100 }, false)).toBeNull();
+    expect(openUntil({ ...l, goal: null, raised: 500 }, false)).toBe("2027-03-01");
+    expect(openUntil({ ...l, ends: null }, false)).toBeNull();
+  });
+
+  it("shows staff a stopped listing the way donors get it: the closed card, with no word on where the dog is", () => {
+    const dog = { sex: "Female" as const, breed: "Belgian Malinois", born: "2025-06-01", stage: "In Training" as const };
+    const see = (status: StaffListing["status"], stopped: StaffListing["stopped"]) => asDonorsSee({ status, stopped, dog });
+    // The dog was matched or left, the event is over, the last day passed: nobody can give, and only people who gave still see it.
+    for (const why of ["dog_matched", "dog_left", "event_off", "ended"] as const) expect(see("Open", why), why).toEqual({ closed: true, l: { status: "Open", stopped: why, dog: { ...dog, stage: null } } });
+    expect(see("Closed", null)).toEqual({ closed: true, l: { status: "Closed", stopped: null, dog: { ...dog, stage: null } } });
+    // Reaching its goal doesn't close it, and a draft shows as it will look once it is open.
+    for (const [status, stopped] of [["Open", "funded"], ["Open", null], ["Draft", "ended"]] as const) expect(see(status, stopped), `${status} ${stopped}`).toEqual({ closed: false, l: { status, stopped, dog } });
+    expect(asDonorsSee({ status: "Open", stopped: "ended", dog: null })).toEqual({ closed: true, l: { status: "Open", stopped: "ended", dog: null } });
+  });
+
+  it("tells staff that a change to a closed listing shows at once to the people who gave", () => {
+    expect(saveWords("Open")).toEqual({ button: "Save changes", done: "Saved. Donors see the change now." });
+    // A closed listing is no draft: the people who gave to it still read it, with whatever was just saved.
+    expect(saveWords("Closed")).toEqual({ button: "Save changes", done: "Saved. The people who gave to it see the change now." });
+    expect(saveWords("Draft")).toEqual({ button: "Save draft", done: "Saved. Donors don't see it until you open it." });
+    expect(saveWords(undefined)).toEqual(saveWords("Draft"));
   });
 
   it("describes a dog without its record: sex, breed and age only", () => {

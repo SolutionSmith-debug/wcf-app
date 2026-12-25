@@ -190,6 +190,8 @@ export interface MemberSession {
   /** The only Salesforce Contact this session can ever read. */
   contactId: string;
   createdAt: number;
+  /** When its 30 quiet minutes last began, as the database has it: noted once a minute at most, so up to a minute before the call. */
+  seenAt: number;
   /** The version of the notices this member last accepted. */
   noticeVersion: string;
   /** About how many requests this account has made today (member-store.ts countDay). */

@@ -293,7 +293,10 @@ public without sharing class WCF_Training {
         for (WCF_Quiz_Attempt__c t : [SELECT Contact__c, Module__c, Submitted_At__c FROM WCF_Quiz_Attempt__c
                 WHERE Contact__c IN :people AND Module__c IN :mods AND Status__c = :PASSED ORDER BY Submitted_At__c ASC]) {
             String k = t.Contact__c + '|' + t.Module__c;
-            if (!firstPass.containsKey(k)) firstPass.put(k, t.Submitted_At__c == null ? Date.today() : t.Submitted_At__c.dateGmt());
+            // The day in Florida, like the day it was signed: in the evening there it is already the next day in UTC,
+            // and the training record prints this day next to the signing day.
+            if (!firstPass.containsKey(k)) firstPass.put(k, t.Submitted_At__c == null ? WCF_AppApi.todayEt()
+                : Date.valueOf(t.Submitted_At__c.format('yyyy-MM-dd', 'America/New_York')));
         }
         Map<Id, WCF_Training_Module__c> ms = new Map<Id, WCF_Training_Module__c>([SELECT Id, Number__c FROM WCF_Training_Module__c
             WHERE Id IN :mods AND (Course__c = :COURSE OR Course__c = null)]);

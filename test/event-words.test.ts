@@ -1,6 +1,6 @@
 // The day and time of a WCF event: what a calendar can hold of the time staff typed, how soon it is, and each event's own address.
 import { describe, expect, it } from "vitest";
-import { EVENT_KEY, costsMoney, eventHours, eventKeys, howSoon } from "../src/lib/member-events";
+import { EVENT_KEY, costsMoney, eventHours, eventKeys, howSoon, nextEvents } from "../src/lib/member-events";
 import { icsClock, icsFile, icsText } from "../worker/ics";
 
 describe("an event's hours, from what staff typed", () => {
@@ -39,6 +39,23 @@ describe("an event's own address", () => {
     expect([...keys]).toEqual([["a", "2027-01-09"], ["b", "2027-01-09-2"], ["c", "2027-01-16"], ["d", "undated"]]);
     for (const k of keys.values()) expect(k).toMatch(EVENT_KEY);
     for (const bad of ["2027-1-9", "sample-dinner", "2027-01-09-", "2027-01-09-123", "undatedx"]) expect(bad).not.toMatch(EVENT_KEY);
+  });
+});
+
+describe("your next events, on the Volunteer page", () => {
+  const ev = (ref: string, start: string, going: boolean, kind = "volunteer") => ({ ref, start, going, kind });
+  it("keeps an event they cancel there in view, so it can be put back, though every answer seals it a new ref", () => {
+    const first = nextEvents([ev("r1", "2027-01-09", true), ev("r2", "2027-01-16", false), ev("r3", "2027-01-20", true, "event")], new Set());
+    expect(first.mine.map((e) => e.ref)).toEqual(["r1"]);
+    // They cancel: the answer is the same event, not going any more, under a ref made for that answer.
+    const cancelled = nextEvents([ev("r1-again", "2027-01-09", false), ev("r2", "2027-01-16", false), ev("r3", "2027-01-20", true, "event")], first.seen);
+    expect(cancelled.mine.map((e) => e.ref)).toEqual(["r1-again"]);
+    // And they put it back.
+    const back = nextEvents([ev("r1-third", "2027-01-09", true), ev("r2", "2027-01-16", false), ev("r3", "2027-01-20", true, "event")], cancelled.seen);
+    expect(back.mine.map((e) => e.ref)).toEqual(["r1-third"]);
+  });
+  it("never lists one they didn't sign up to help at", () => {
+    expect(nextEvents([ev("r2", "2027-01-16", false), ev("r3", "2027-01-20", true, "event")], new Set()).mine).toEqual([]);
   });
 });
 

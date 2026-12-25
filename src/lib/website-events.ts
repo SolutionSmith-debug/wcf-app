@@ -115,7 +115,11 @@ export function campaignNameFor(title: string, date: string): string {
   return (when ? `${t.slice(0, EVENT_LIMITS.campaignName - when.length - 3)} - ${when}` : t.slice(0, EVENT_LIMITS.campaignName)).trim();
 }
 
-/** The Google Maps address the website shows for a place, with no key needed. */
+/**
+ * The Google Maps address the website shows for a place, with no key needed. An apostrophe ("St. Mary's Hall") is
+ * spelled out like every other mark: no link the app writes to the website holds one, and with one in it the app
+ * wouldn't know its own map again.
+ */
 export function mapUrlFor(address: string): string {
-  return `https://www.google.com/maps?q=${encodeURIComponent(address.trim())}&output=embed`;
+  return `https://www.google.com/maps?q=${encodeURIComponent(address.trim()).replace(/'/g, "%27")}&output=embed`;
 }

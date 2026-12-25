@@ -10,7 +10,7 @@ import { mf, resetMessages, talk } from "./messages-fake";
 import { testJpeg } from "./photo-fake";
 import { checkDecision, checkGroup, checkMessageDecision, cleanOverview, cleanStaffMessage, cleanStaffPost } from "../worker/forum-staff";
 import { resetForumSample } from "../worker/forum-sample";
-import { cleanLine, cleanPhrase, cleanPostText, cleanSettings, messageOrder, queueOrder, type ForumOverview, type ForumSettings, type MemberForum, type StaffGroup, type StaffPost, type StaffSpaceData } from "../src/lib/forum";
+import { cleanLine, cleanPhrase, cleanPostText, cleanSettings, messageOrder, queueOrder, type ForumOverview, type ForumSettings, type MemberForum, type StaffGroup, type ForumThread, type StaffPost, type StaffSpaceData } from "../src/lib/forum";
 import type { MemberMessages } from "../src/lib/messages";
 import { TOOLS } from "../worker/agent-tools";
 
@@ -51,7 +51,7 @@ describe("shaping and checking", () => {
     expect(p).toEqual({
       id: raw.id, ref: "POST-000001", kind: "class", cohortId: CLASS_A, groupId: null, space: "Class A", topic: null, nameless: false, picture: false, alt: null, workout: { title: "Garage day", rows: [{ exercise: "Plank", sets: 3, reps: "30 sec", rest: null, note: "My words" }] }, replyTo: { id: "a2PWK00000POST0002", text: "The thread" },
       author: { personId: CONTACT_A, name: "Ann Example" }, postedBy: null, text: "Words", at: "2026-12-23T15:00:00.000Z", status: "waiting", heldFor: "reported", watch: true,
-      reports: [{ reason: "safety", at: "2026-12-23T15:01:00.000Z" }], decided: { action: "hide", by: "Mo Moderator", on: "2026-12-23T15:02:00.000Z", reason: "private" }, own: false, card: null,
+      reports: [{ reason: "safety", at: "2026-12-23T15:01:00.000Z" }], decided: { action: "hide", by: "Mo Moderator", on: "2026-12-23T15:02:00.000Z", reason: "private" }, own: false, title: null, card: null,
     });
     expect(JSON.stringify(p)).not.toMatch(/leak|BBBBBB|27/);
     // Their own post as a participant: the words, and nothing about how it was handled.
@@ -184,7 +184,7 @@ describe("as the signed-in staff member", () => {
     const d = await (await get()).json<ForumOverview>();
     expect(d).toMatchObject({ moderator: false, canSet: true, queue: [], spaces: [] });
     expect(d.settings.watchPhrases).toEqual(["zz watch phrase"]);
-    for (const [path, body] of [["space", { kind: "graduates" }], ["decide", { id: ff.posts[0].id, action: "show" }], ["say", { kind: "graduates", text: "Hello" }]] as const)
+    for (const [path, body] of [["space", { kind: "graduates" }], ["decide", { id: ff.posts[0].id, action: "show" }], ["say", { kind: "graduates", title: "Hello", text: "Hello" }]] as const)
       expect((await post(path, body)).status, path).toBe(403);
     expect(ff.posts[0].status).toBe("waiting");
   });
@@ -278,19 +278,23 @@ describe("as the signed-in staff member", () => {
   });
 
   it("posts and replies as WCF, and logs that without the words", async () => {
-    let r = await post("say", { kind: "class", cohortId: CLASS_A, text: "  Welcome, class  " });
+    let r = await post("say", { kind: "class", cohortId: CLASS_A, title: " First night ", text: "  Welcome, class  " });
     expect(r.status).toBe(200);
     const first = (await r.json<{ post: StaffPost }>()).post;
-    expect(first).toMatchObject({ author: null, postedBy: MOD, text: "Welcome, class", status: "shown", kind: "class", cohortId: CLASS_A });
+    expect(first).toMatchObject({ author: null, postedBy: MOD, title: "First night", text: "Welcome, class", status: "shown", kind: "class", cohortId: CLASS_A });
     r = await post("say", { parent: first.id, text: "And a reply" });
-    expect((await r.json<{ post: StaffPost }>()).post.replyTo).toEqual({ id: first.id, text: "Welcome, class" });
-    expect(sent("POST say")).toEqual([{ kind: "class", cohort: CLASS_A, text: "Welcome, class" }, { parent: first.id, text: "And a reply" }]);
-    for (const bad of [{ kind: "class", text: "Hi" }, { parent: first.id, kind: "class", cohortId: CLASS_A, text: "Hi" }, { parent: "x", text: "Hi" }, { kind: "graduates", text: "Hi", as: "Ann" }])
+    const reply = (await r.json<{ post: StaffPost }>()).post;
+    expect(reply.replyTo).toEqual({ id: first.id, text: "First night\nWelcome, class" });
+    // And to a reply: what it answers is that reply, not the post.
+    r = await post("say", { parent: reply.id, text: "Further down" });
+    expect((await r.json<{ post: StaffPost }>()).post.replyTo).toEqual({ id: reply.id, text: "And a reply" });
+    expect(sent("POST say")).toEqual([{ kind: "class", cohort: CLASS_A, title: "First night", text: "Welcome, class" }, { parent: first.id, text: "And a reply" }, { parent: reply.id, text: "Further down" }]);
+    for (const bad of [{ kind: "class", title: "Hi", text: "Hi" }, { kind: "graduates", text: "No subject" }, { parent: first.id, title: "Hi", text: "Hi" }, { parent: first.id, kind: "class", cohortId: CLASS_A, text: "Hi" }, { parent: "x", text: "Hi" }, { kind: "graduates", title: "Hi", text: "Hi", as: "Ann" }])
       expect((await post("say", bad)).status, JSON.stringify(bad)).toBe(400);
-    expect(await (await post("say", { kind: "graduates", text: "x".repeat(2001) })).json()).toEqual({ error: "bad_text" });
+    expect(await (await post("say", { kind: "graduates", title: "Hi", text: "x".repeat(2001) })).json()).toEqual({ error: "bad_text" });
     expect(await (await post("say", { parent: first.id, text: "x".repeat(1001) })).json()).toEqual({ error: "bad_text" });
-    expect((await logs()).map((l) => [l.action, l.outcome, l.detail])).toEqual([["forum.say", "ok", "post"], ["forum.say", "ok", "reply"]]);
-    expect(JSON.stringify((await env.DB.prepare("SELECT * FROM audit_log").all()).results)).not.toMatch(/Welcome|And a reply/);
+    expect((await logs()).map((l) => [l.action, l.outcome, l.detail])).toEqual([["forum.say", "ok", "post"], ["forum.say", "ok", "reply"], ["forum.say", "ok", "reply"]]);
+    expect(JSON.stringify((await env.DB.prepare("SELECT * FROM audit_log").all()).results)).not.toMatch(/Welcome|First night|And a reply|Further/);
   });
 
   it("a reported private message: the moderator sees it, decides, and every look and decision is logged without the words", async () => {
@@ -358,10 +362,10 @@ describe("as the signed-in staff member", () => {
     const d = await (await post("space", { kind: "group", groupId: walks.id })).json<StaffSpaceData>();
     expect([d.space, d.threads.map((t) => t.text)]).toEqual([{ kind: "group", cohortId: null, groupId: walks.id, name: "Early walks" }, ["In the group"]]);
     expect((await (await post("space", { kind: "graduates" })).json<StaffSpaceData>()).threads.map((t) => [t.text, t.topic])).toEqual([["About work", "Work"]]);
-    expect((await (await post("say", { kind: "group", groupId: walks.id, text: "Welcome" })).json<{ post: StaffPost }>()).post).toMatchObject({ kind: "group", groupId: walks.id, author: null });
-    expect((await (await post("say", { kind: "graduates", topic: work.id, text: "A tip" })).json<{ post: StaffPost }>()).post).toMatchObject({ kind: "graduates", topic: "Work" });
-    expect(sent("POST say")).toEqual([{ kind: "group", group: walks.id, text: "Welcome" }, { kind: "graduates", topic: work.id, text: "A tip" }]);
-    for (const bad of [{ kind: "group", text: "Hi" }, { kind: "group", groupId: walks.id, topic: work.id, text: "Hi" }, { kind: "class", cohortId: CLASS_A, topic: work.id, text: "Hi" }, { kind: "graduates", topic: "x", text: "Hi" }, { parent: ff.posts[0].id, topic: work.id, text: "Hi" }])
+    expect((await (await post("say", { kind: "group", groupId: walks.id, title: "Hello", text: "Welcome" })).json<{ post: StaffPost }>()).post).toMatchObject({ kind: "group", groupId: walks.id, author: null });
+    expect((await (await post("say", { kind: "graduates", topic: work.id, title: "Hello", text: "A tip" })).json<{ post: StaffPost }>()).post).toMatchObject({ kind: "graduates", topic: "Work" });
+    expect(sent("POST say")).toEqual([{ kind: "group", group: walks.id, title: "Hello", text: "Welcome" }, { kind: "graduates", topic: work.id, title: "Hello", text: "A tip" }]);
+    for (const bad of [{ kind: "group", title: "Hi", text: "Hi" }, { kind: "group", groupId: walks.id, topic: work.id, title: "Hi", text: "Hi" }, { kind: "class", cohortId: CLASS_A, topic: work.id, title: "Hi", text: "Hi" }, { kind: "graduates", topic: "x", title: "Hi", text: "Hi" }, { parent: ff.posts[0].id, topic: work.id, text: "Hi" }])
       expect((await post("say", bad)).status, JSON.stringify(bad)).toBe(400);
   });
 
@@ -429,9 +433,9 @@ describe("sample data (localhost)", () => {
     // Without the sealed refs: they are random letters, which now and then spell a name.
     expect(JSON.stringify(f).replace(/[\w-]{60,}/g, "")).not.toMatch(/003SAMPLE|a0PSAMPLE|a0CSAMPLE|Sample Staff|Park|Nolan/);
     // Every post is read first in the sample settings: the new one waits, and its writer sees that.
-    const r = await say("post", { space: f.spaces[0].ref, text: "A sample hello" });
-    expect(await r.json()).toMatchObject({ support: false, post: { state: "waiting", mine: true, text: "A sample hello" } });
-    expect((await (await say("post", { space: f.spaces[0].ref, text: "about the sample watch phrase" })).json<{ support: boolean }>()).support).toBe(true);
+    const r = await say("post", { space: f.spaces[0].ref, title: "Hello", text: "A sample hello" });
+    expect(await r.json()).toMatchObject({ support: false, post: { state: "waiting", mine: true, title: "Hello", text: "A sample hello" } });
+    expect((await (await say("post", { space: f.spaces[0].ref, title: "Hello", text: "about the sample watch phrase" })).json<{ support: boolean }>()).support).toBe(true);
 
     const o = await (await call(e, `${LOCAL}/api/forum`, { cookie: staff })).json<ForumOverview>();
     expect(o).toMatchObject({ moderator: true, canSet: true });
@@ -440,6 +444,12 @@ describe("sample data (localhost)", () => {
     expect((await say("decide", { id: waiting.id, action: "show" }, staff, "/api/forum/")).status).toBe(200);
     const shown = (await feed()).spaces[0].posts.find((p) => p.text === "A sample hello")!;
     expect(shown.state).toBe("shown");
+
+    // One with replies opens with all of them, and an answer to a reply says which one it is under.
+    const talk = (await feed()).spaces[0].posts.find((p) => p.count > 1)!, open = await (await say("thread", { post: talk.ref })).json<ForumThread>();
+    expect(open).toMatchObject({ kind: "class", missing: 0, post: { ref: talk.ref, title: talk.title, count: talk.count } });
+    expect(open.replies.filter((x) => x.state !== "gone")).toHaveLength(talk.count);
+    expect(open.replies.some((x) => open.replies.some((y) => y.ref === x.to))).toBe(true);
 
     // Report someone else's post: it goes back to the moderators and out of the space.
     const other = (await feed()).spaces[0].posts.find((p) => !p.mine && !p.wcf && p.state === "shown")!;
@@ -452,7 +462,7 @@ describe("sample data (localhost)", () => {
     const closed = await say("settings", { ...o.settings, open: false }, staff, "/api/forum/");
     expect(closed.status).toBe(200);
     expect(await feed()).toEqual({ open: false, posting: false, photos: false, messages: false, spaces: [], asks: [], topics: [], groups: [], since: null, notices: null });
-    expect([(await say("post", { space: f.spaces[0].ref, text: "Still there?" })).status]).toEqual([409]);
+    expect([(await say("post", { space: f.spaces[0].ref, title: "Hello", text: "Still there?" })).status]).toEqual([409]);
   });
 
   it("a sample graduate joins a group, writes to another, blocks and reports; the moderator sees only what was reported", async () => {

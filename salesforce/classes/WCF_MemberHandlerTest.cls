@@ -103,6 +103,22 @@ private class WCF_MemberHandlerTest {
         System.assertEquals(200, RestContext.response.statusCode);
         System.assertEquals(String.valueOf(a.Id), RestContext.response.headers.get('X-WCF-Contact'));
         System.assertEquals(jpeg().size(), RestContext.response.responseBody.size());
+
+        // Staff can attach more files to the record in Salesforce. "Open the file" is still the one the handler sent.
+        List<ContentVersion> more = new List<ContentVersion>();
+        for (Integer i = 0; i < 3; i++) more.add(new ContentVersion(Title = 'ZZ staff file ' + i, PathOnClient = 'zz' + i + '.txt', VersionData = Blob.valueOf('ZZ for staff only ' + i), FirstPublishLocationId = u.Id));
+        insert more;
+        System.assertEquals(4, [SELECT COUNT() FROM ContentDocumentLink WHERE LinkedEntityId = :u.Id]);
+        call('GET', 'file', new Map<String, String>{ 'contact' => a.Id, 'upload' => u.Id }, null);
+        System.assertEquals(EncodingUtil.base64Encode(jpeg()), EncodingUtil.base64Encode(RestContext.response.responseBody), 'the handler\'s own file, not one added later');
+
+        // A list that holds fewer than there are says how many it leaves out.
+        System.assertEquals(0, list1.get('missing'));
+        insert spent(a.Id, dogId, '2025-01-01', 10);
+        WCF_MemberHandler.PAGE = 1;
+        list1 = call('GET', 'uploads', new Map<String, String>{ 'contact' => a.Id }, null);
+        System.assertEquals(1, ((List<Object>) list1.get('uploads')).size());
+        System.assertEquals(1, list1.get('missing'));
     }
 
     static WCF_Handler_Upload__c spent(Id cid, Id dogId, String dayText, Decimal amount) {

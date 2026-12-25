@@ -368,8 +368,10 @@ app.post("/api/outreach/:id", requireSession, requireAppWrite, async (c) => {
     await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "outreach.update", recordId: id, outcome: "ok", detail: status });
     return c.json({ item });
   } catch (e) {
-    await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "outreach.update", recordId: id, outcome: "error", detail: e instanceof SalesforceError ? e.code : "error" });
-    return handleSfError(c, e);
+    // "Couldn't reach them" from a page that was open while a colleague closed the follow-up: Salesforce saves nothing.
+    const closed = e instanceof SalesforceError && e.apexCode === "closed";
+    await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "outreach.update", recordId: id, outcome: closed ? "denied" : "error", detail: closed ? "closed" : e instanceof SalesforceError ? e.code : "error" });
+    return closed ? c.json({ error: "closed" }, 409) : handleSfError(c, e);
   }
 });
 
@@ -703,6 +705,9 @@ export default {
       await step("prune", () => prune(env));
       await step("watch", () => runWatch(env));
       await step("news", async () => { await forumNewsHourly(env); });
+      // Dog record reminders again, if the 09:00 run couldn't read who is due: each email goes only on its own day, so
+      // tomorrow's run can't make up for it. Never before that run, so the hour the emails go out stays the same.
+      if (new Date(ctl.scheduledTime).getUTCHours() >= 10) await step("reminders", async () => { await dueRemindersDaily(env); });
     } else {
       // Urgent follow-ups first: they matter most if the run is cut short.
       await step("urgent", () => pollUrgent(env));

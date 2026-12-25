@@ -4,13 +4,13 @@
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
-import { json, outside, type Seen } from "./member-helpers";
+import { Browser, json, outside, type Seen } from "./member-helpers";
 import { TOOLS } from "../worker/agent-tools";
 import { cleanPrompt } from "../worker/workbook-staff";
 import { sampleMemberWorkbook, sampleStaffWorkbook } from "../worker/workbook-sample";
 import {
-  THOUGHT_TOPICS, bySection, isLesson, lessonsOf, promptProblems, saidByLesson, READ_BY,
-  type PromptWords, type StaffThought, type WorkbookPrompt,
+  THOUGHT_TOPICS, bySection, entryInput, isLesson, lessonsOf, promptProblems, saidByLesson, READ_BY,
+  type EntrySaved, type PromptWords, type StaffThought, type WorkbookPage, type WorkbookPrompt,
 } from "../src/lib/workbook";
 import memberPage from "../src/member/Workbook.tsx?raw";
 import notice from "../src/legal/content.tsx?raw";
@@ -63,6 +63,69 @@ describe("the sample keeps the same rules as Salesforce", () => {
     expect(staff).not.toContain("zz note zz");
     expect(JSON.stringify(sampleStaffWorkbook("/notes", null, "Pat"))).toContain("zz note zz");
     expect(() => sampleMemberWorkbook("/save", me, { ...save, kind: "Note", text: "x", shared: false })).toThrow("changed");
+  });
+});
+
+describe("what the member's page sends", () => {
+  it("names the question when an answer to it is changed, so the change is saved and stays under its question", async () => {
+    const m = new Browser(makeEnv({ DEV_MOCK: "1" }), "http://localhost:5173");
+    expect((await m.go("/api/member/sample")).status).toBe(302);
+    const page = await (await m.go("/api/member/workbook/class/3")).json<WorkbookPage>();
+    const mine = page.entries.find((x) => x.kind === "Answer" && x.prompt !== null)!;
+    expect(page.prompts.map((p) => p.ref)).toContain(mine.prompt);
+    // "Change" under an answer saves it this way (Entry in src/member/Workbook.tsx): the kind, the entry and the new words.
+    const sent = entryInput("class", 3, { kind: mine.kind, topic: mine.topic, entry: mine, slide: mine.slide, text: "The first mile." });
+    const r = await m.post("/api/member/workbook/save", sent);
+    expect([r.status, r.body.error]).toEqual([200, undefined]);
+    const now = (r.body as unknown as EntrySaved).entry;
+    expect([now.text, now.prompt]).toEqual(["The first mile.", mine.prompt]);
+    // A note, a question and a thought still go without one, and a new answer names the prompt it was written under.
+    expect(entryInput("class", 3, { kind: "Note", text: "x" }).prompt).toBeNull();
+    expect(entryInput("class", 3, { kind: "Answer", prompt: page.prompts[0]!, text: "x" }).prompt).toBe(page.prompts[0]!.ref);
+    expect((await m.post("/api/member/workbook/save", { ...sent, text: mine.text })).status).toBe(200); // the sample as it was
+  });
+
+  it("gives a changed entry back under the ref the page knows it by, so \"Saved.\" has an entry to stand beside", async () => {
+    const m = new Browser(makeEnv({ DEV_MOCK: "1" }), "http://localhost:5173");
+    await m.go("/api/member/sample");
+    const page = await (await m.go("/api/member/workbook/class/3")).json<WorkbookPage>();
+    // The page keeps each entry, and the message about it, by the entry's ref (Entry and Said in src/member/Workbook.tsx).
+    for (const mine of [page.entries.find((x) => x.kind === "Note")!, page.entries.find((x) => x.kind === "Answer" && x.prompt !== null)!]) {
+      const r = await m.post("/api/member/workbook/save", entryInput("class", 3, { kind: mine.kind, topic: mine.topic, entry: mine, slide: mine.slide, text: mine.text }));
+      expect(r.status, mine.kind).toBe(200);
+      expect((r.body as unknown as EntrySaved).entry.ref, mine.kind).toBe(mine.ref);
+    }
+    // The ref still opens the same entry afterwards.
+    const again = await (await m.go("/api/member/workbook/class/3")).json<WorkbookPage>();
+    expect(again.entries.map((x) => x.text).sort()).toEqual(page.entries.map((x) => x.text).sort());
+  });
+
+  it("lets a member change an answer after WCF took its question down, and still wants a question for a new answer", async () => {
+    const m = new Browser(makeEnv({ DEV_MOCK: "1" }), "http://localhost:5173");
+    await m.go("/api/member/sample");
+    const read = async () => (await (await m.go("/api/member/workbook/class/3")).json<WorkbookPage>());
+    const before = (await read()).entries.find((x) => x.kind === "Answer" && x.prompt !== null)!;
+    type Kept = { id: string; version: string; text: string };
+    const kept = () => (sampleStaffWorkbook("/prompts", null, "Pat").prompts as Kept[]).find((p) => p.text === before.asked)!;
+    sampleStaffWorkbook("/prompts/hide", { id: kept().id, version: kept().version }, "Pat");
+    try {
+      // The answer stays in their workbook by the words it was asked in, with no prompt left for the page to name.
+      const mine = (await read()).entries.find((x) => x.text === before.text)!;
+      expect([mine.kind, mine.prompt, mine.asked]).toEqual(["Answer", null, before.asked]);
+      const sent = entryInput("class", 3, { kind: mine.kind, topic: mine.topic, entry: mine, slide: mine.slide, text: "The first mile." });
+      expect(sent.prompt).toBeNull();
+      const r = await m.post("/api/member/workbook/save", sent);
+      expect([r.status, r.body.error]).toEqual([200, undefined]);
+      expect((r.body as unknown as EntrySaved).entry.text).toBe("The first mile.");
+      expect((await m.post("/api/member/workbook/save", { ...sent, text: before.text })).status).toBe(200);
+      // Something new is still refused when the kind and the prompt don't go together.
+      const fresh = { side: "class", n: 3, topic: null, entry: null, slide: null, text: "x", shared: true };
+      expect((await m.go("/api/member/workbook/save", { body: { ...fresh, kind: "Answer", prompt: null }, headers: { "X-WCF-Save": crypto.randomUUID() } })).status).toBe(400);
+      expect((await m.go("/api/member/workbook/save", { body: { ...fresh, kind: "Note", prompt: before.prompt }, headers: { "X-WCF-Save": crypto.randomUUID() } })).status).toBe(400);
+      expect((await m.post("/api/member/workbook/save", { ...sent, kind: "Note", prompt: before.prompt })).status).toBe(400);
+    } finally {
+      sampleStaffWorkbook("/prompts/show", { id: kept().id, version: kept().version }, "Pat");
+    }
   });
 });
 

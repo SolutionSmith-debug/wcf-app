@@ -8,9 +8,16 @@
 
 import type { BuiltWorkout } from "./member-workouts";
 
-/** A post starts a thread; a reply sits under one. Plain text only. */
+/**
+ * A post has a subject and its words, and opens on a page of its own with the replies underneath; a reply can answer the post or any
+ * reply under it (Seth, Dec 24 2026: "something a little bit more like Reddit"). Plain text only. No votes and no scores.
+ */
 export const POST_MAX = 2000;
 export const REPLY_MAX = 1000;
+/** A subject, one line. Posts from before there were subjects have none: subjectOf gives a list something to show. */
+export const TITLE_MAX = 80;
+/** The replies a member gets when they open a post, oldest first (WCF_Forum.THREAD_MAX). The page says how many more there are. */
+export const THREAD_MAX = 500;
 /** Threads shown at a time, newest activity first. */
 export const PAGE = 20;
 /** What a writer says is in their photo, for people who can't see it. */
@@ -54,7 +61,6 @@ export const isSpaceKind = (x: unknown): x is SpaceKind => typeof x === "string"
  */
 export const FEATURES = ["spotlight", "reward"] as const;
 export type Feature = (typeof FEATURES)[number];
-export const TITLE_MAX = 80;
 export const DOG_MAX = 60;
 export const GIFT_MAX = 120;
 export const isMonth = (x: unknown): x is string => typeof x === "string" && /^20\d\d-(0[1-9]|1[0-2])$/.test(x);
@@ -70,9 +76,9 @@ export const monthName = (ym: string): string => new Date(`${ym}-15T12:00:00Z`).
 export interface WcfExtras { title: string | null; feature: Feature | null; month: string | null; about: string | null; dog: string | null; gift: string | null; alt: string | null }
 /** Why what goes with a post can't be sent, or null when it can: the same rules as WCF_ForumFeatures.fill. file = it has a photo or a video. */
 export function extrasProblem(kind: SpaceKind, x: WcfExtras, file: boolean): string | null {
-  if (kind === "board" && (file || Object.values(x).some((v) => v !== null))) return "Posts here are words only.";
+  if (kind === "board" && (file || Object.entries(x).some(([k, v]) => k !== "title" && v !== null))) return "Posts here are words only.";
   if (x.feature && kind !== "wcf") return "A spotlight or a reward goes in From WCF.";
-  if ((x.feature || kind === "standard") && !x.title) return "Give it a title.";
+  if (!x.title) return "Give it a subject.";
   if ((x.feature === "spotlight") !== (x.month !== null) || (x.month !== null && !isMonth(x.month))) return "Choose the month.";
   if (x.feature === "spotlight" && !x.about && !x.dog) return "Choose the person, write the dog's name, or both.";
   if (x.feature === "reward" && !x.about) return "Choose who earned it.";
@@ -128,7 +134,7 @@ export const cleanLine = (x: unknown, max: number): string | null => (typeof x =
  *  shown    everyone in the space sees it
  *  waiting  their own, not yet showing to others (a moderator reads it first)
  *  hidden   their own, taken down by a moderator
- *  gone     no longer shown (taken back, taken down, or its writer has left): only ever a thread that still has replies
+ *  gone     no longer shown (taken back, taken down, or its writer has left): only ever one that still has something showing under it
  */
 export type PostState = "shown" | "waiting" | "hidden" | "gone";
 
@@ -138,6 +144,8 @@ export type PostState = "shown" | "waiting" | "hidden" | "gone";
  */
 export interface ForumReply {
   ref: string;
+  /** The reply it answers, by its ref in the same thread, or null when it answers the post itself. */
+  to: string | null;
   name: string | null;
   photo: string | null;
   /** Posted by WCF staff. Shown as "Warriors Choice Foundation": never a staff name. */
@@ -158,13 +166,19 @@ export interface ForumReply {
 }
 /** What a post from WCF carries, as members see it. about = the person's first name and last initial; aboutMe = it is about the reader. */
 export interface PostCard {
-  title: string | null; feature: Feature | null; month: string | null; about: string | null; aboutMe: boolean; dog: string | null; gift: string | null;
+  feature: Feature | null; month: string | null; about: string | null; aboutMe: boolean; dog: string | null; gift: string | null;
   /** A handle for its video, or null. The post's photo is the picture shown before it plays. */
   video: string | null;
 }
 export interface ForumPost extends ForumReply {
-  replies: ForumReply[];
-  /** Only on a post from WCF that has something besides its words. */
+  /** Its subject. Null on a post from before there were subjects, and on one that is gone. */
+  title: string | null;
+  /** The replies this member would see on opening it. Their words come only then (ForumThread). */
+  count: number;
+  /** When the newest reply from someone else was shown. Always null on the board, where newReply says whether it is new to them. */
+  newest: string | null;
+  newReply?: boolean;
+  /** Only on a post from WCF that has something besides its subject and words. */
   card: PostCard | null;
   /** The topic it was posted under (the graduates' space only). */
   topic: string | null;
@@ -186,6 +200,9 @@ export interface ForumSpace {
   more: string | null;
 }
 
+/** POST /api/member/forum/thread: one post, opened. replies come oldest first; missing = how many more there are than these. */
+export interface ForumThread { kind: SpaceKind; name: string | null; post: ForumPost; replies: ForumReply[]; missing: number }
+
 export interface ForumTopic { ref: string; name: string; about: string | null }
 /** A group graduates can join. members = how many are in it, never who. fresh = something new since they last looked (only in one they joined). */
 export interface ForumGroup { ref: string; name: string; about: string | null; joined: boolean; members: number; fresh: boolean }
@@ -203,6 +220,53 @@ export interface MemberForum {
 }
 /** Something someone else wrote that started showing after this member last looked. */
 export const isFresh = (p: ForumReply, since: string | null): boolean => !p.mine && (p.fresh === true || (p.shownOn !== null && since !== null && p.shownOn > since));
+/** The post is new to them, or a reply under it is. */
+export const hasFresh = (p: ForumPost, since: string | null): boolean => isFresh(p, since) || p.newReply === true || (p.newest !== null && since !== null && p.newest > since);
+
+/** What a list calls a post: its subject, or how its words begin when it has none. */
+export function subjectOf(p: { title: string | null; text: string | null }): string {
+  if (p.title) return p.title;
+  const first = (p.text ?? "").split("\n")[0];
+  return startOf(first, TITLE_MAX) || "A post that is no longer showing";
+}
+/** The start of some words, cut between two of them. */
+export function startOf(text: string | null, max: number): string {
+  const t = (text ?? "").replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max - 1), at = cut.lastIndexOf(" ");
+  return `${(at > max / 2 ? cut.slice(0, at) : cut).replace(/[\s,.;:]+$/, "")}…`;
+}
+
+/**
+ * Replies in the order they were written, without the ones that are gone and have nothing showing under them. One that is gone and
+ * does keeps its place, so an answer never seems to be to something else. An answer comes after what it answers, always.
+ */
+export function withoutGone<T>(replies: T[], id: (r: T) => string, to: (r: T) => string | null, gone: (r: T) => boolean): T[] {
+  const needed = new Set<string>(), keep: T[] = [];
+  for (const r of [...replies].reverse()) {
+    if (gone(r) && !needed.has(id(r))) continue;
+    keep.push(r);
+    const up = to(r);
+    if (up) needed.add(up);
+  }
+  return keep.reverse();
+}
+/** A reply with the answers to it. under = how many there are below it, at every level, that show. */
+export interface Branch<T> { reply: T; answers: Branch<T>[]; under: number }
+/** The replies as a tree. One whose place can't be found sits right under the post. */
+export function branches<T>(replies: T[], id: (r: T) => string, to: (r: T) => string | null, gone: (r: T) => boolean = () => false): Branch<T>[] {
+  const at = new Map<string, Branch<T>>(), tops: Branch<T>[] = [];
+  for (const reply of replies) {
+    const b: Branch<T> = { reply, answers: [], under: 0 }, up = to(reply);
+    ((up && at.get(up)?.answers) || tops).push(b);
+    at.set(id(reply), b);
+  }
+  for (const reply of [...replies].reverse()) {
+    const b = at.get(id(reply))!;
+    b.under = b.answers.reduce((n, a) => n + a.under + (gone(a.reply) ? 0 : 1), 0);
+  }
+  return tops;
+}
 
 /** GET /api/member/forum/new: replies in threads they are part of, conversations with something unread, and posts about them that wait for their yes. */
 export interface ForumNew { replies: number; messages: number; asks: number }
@@ -222,7 +286,7 @@ export type HeldFor = (typeof HELD_FOR)[number];
 
 /** What a post from WCF carries, as staff see it. answer = what the person it is about said, or null when it isn't about a person. */
 export interface StaffCard {
-  title: string | null; feature: Feature | null; month: string | null; about: { personId: string; name: string } | null; answer: "asked" | "yes" | "no" | null;
+  feature: Feature | null; month: string | null; about: { personId: string; name: string } | null; answer: "asked" | "yes" | "no" | null;
   dog: string | null; gift: string | null; video: boolean;
 }
 /** A class coach a moderator named. listed = they switched on "open to contact" themself, so members see them. */
@@ -245,9 +309,11 @@ export interface StaffPost {
   alt: string | null;
   /** The workout on it. */
   workout: BuiltWorkout | null;
-  /** Only on a post from WCF that has something besides its words. */
+  /** Its subject. Null on a reply, and on a post from before there were subjects. */
+  title: string | null;
+  /** Only on a post from WCF that has something besides its subject and words. */
   card: StaffCard | null;
-  /** The thread it replies to, with the start of its words, or null for a post that starts a thread. */
+  /** What it answers, a reply or the post itself, with the start of its words, or null for a post that starts a thread. */
   replyTo: { id: string; text: string | null } | null;
   /** The member who wrote it, or null for a post made as WCF and for one on the board (nameless). */
   author: { personId: string; name: string } | null;
@@ -384,11 +450,11 @@ export function messageOrder(a: StaffMessage, b: StaffMessage): number {
   return urgent(a) - urgent(b) || a.at.localeCompare(b.at);
 }
 
-/** The member's page once they take something back: a thread with others' replies keeps its place, with nothing in it. */
+const nothing = { state: "gone" as const, text: null, name: null, photo: null, person: null, mine: false, wcf: false, shownOn: null, fresh: false };
+/** The member's list once they take a post back: one with replies keeps its place, with nothing in it. */
 export function takenBack(posts: ForumPost[], ref: string): ForumPost[] {
-  return posts.flatMap((p) => {
-    if (p.ref !== ref) return [{ ...p, replies: p.replies.filter((x) => x.ref !== ref) }];
-    const replies = p.replies.filter((x) => x.state === "shown");
-    return replies.length ? [{ ...p, replies, state: "gone" as const, text: null, name: null, photo: null, mine: false, topic: null, picture: null, alt: null, workout: null, card: null, shownOn: null, fresh: false }] : [];
-  });
+  return posts.flatMap((p) => (p.ref !== ref ? [p] : p.count > 0 ? [{ ...p, ...nothing, title: null, topic: null, picture: null, alt: null, workout: null, card: null }] : []));
 }
+/** The open post once they take back one of its replies. An answered one keeps its place, with nothing in it. */
+export const replyTakenBack = (replies: ForumReply[], ref: string): ForumReply[] =>
+  withoutGone(replies.map((r) => (r.ref === ref ? { ...r, ...nothing } : r)), (r) => r.ref, (r) => r.to, (r) => r.state === "gone");

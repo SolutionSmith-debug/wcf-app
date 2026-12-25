@@ -150,7 +150,10 @@ workbook.post("/save", requireAppWrite, async (c) => {
   if (!only(b, ["side", "n", "kind", "topic", "prompt", "entry", "slide", "text", "shared"])) return c.json({ error: "bad_request" }, 400);
   const at = lessonIn(b), kind = ENTRY_KINDS.find((k) => k === b.kind), topic = b.topic === null ? null : THOUGHT_TOPICS.find((t) => t === b.topic);
   const words = typeof b.text === "string" ? prose(b.text) : "", slide = b.slide === null ? null : slideIn(b.slide);
-  if (!at || !kind || topic === undefined || (kind === "Thought") !== (topic !== null) || (kind === "Answer") !== (b.prompt !== null) || !words || words.length > WORKBOOK_MAX.text ||
+  // A new answer names the prompt it answers, and nothing else names one. A changed answer may come without: once WCF takes a
+  // prompt down the page has none left to name, and the answer stays with the prompt it was written for either way.
+  const promptFits = kind === "Answer" ? b.prompt !== null || b.entry !== null : b.prompt === null;
+  if (!at || !kind || topic === undefined || (kind === "Thought") !== (topic !== null) || !promptFits || !words || words.length > WORKBOOK_MAX.text ||
     (b.slide !== null && !slide) || typeof b.shared !== "boolean") return c.json({ error: "bad_details" }, 400);
   const was = b.entry === null ? null : await idIn(c.env, m.contactId, "wbentry", b.entry);
   const asked = b.prompt === null ? null : await idIn(c.env, m.contactId, "wbprompt", b.prompt);
@@ -163,7 +166,10 @@ workbook.post("/save", requireAppWrite, async (c) => {
     const done = await entry(c.env, m.contactId, r.entry);
     if (!done) throw unreadable("the entry");
     await log(c, "member.workbook", m.contactId, "ok", was ? "entry changed" : STEP[kind]); // never the words or the lesson
-    return c.json({ entry: { ...done, prompt: typeof b.prompt === "string" ? b.prompt : null }, support: r.support === true } satisfies EntrySaved);
+    // A changed entry goes back under the ref the page has for it. Each ref made is a new one, and the page lists entries and puts
+    // "Saved." beside them by that ref: with a new one the message had nowhere to show, and the keyboard lost its place.
+    const ref = was && typeof b.entry === "string" ? b.entry : done.ref;
+    return c.json({ entry: { ...done, ref, prompt: typeof b.prompt === "string" ? b.prompt : null }, support: r.support === true } satisfies EntrySaved);
   } catch (e) {
     return trouble(c, "save", e);
   }

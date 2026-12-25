@@ -171,6 +171,24 @@ private class WCF_AppDogReviewTest {
     }
 
     @IsTest
+    static void theSubmittedDayIsTheOneOnTheBoardWhateverTheReadersTimeZone() {
+        // Half past one in the morning of June 16 in Florida, which is still the evening of June 15 on the west coast.
+        DateTime sent = DateTime.newInstanceGmt(2026, 6, 16, 5, 30, 0);
+        Contact c = new Contact(FirstName = 'Zz', LastName = 'ZZTEST Late Evening', Population__c = 'Veteran');
+        insert c;
+        WCF_Program__c p = new WCF_Program__c(Contact__c = c.Id, Program_Type__c = WCF_ServiceDogPipeline.DOG_TYPE,
+            Service_Dog_Stage__c = 'Application Submitted', Application_Submitted_Date__c = sent);
+        insert p;
+        User u = reviewer(false);
+        System.runAs(new User(Id = UserInfo.getUserId())) { update new User(Id = u.Id, TimeZoneSidKey = 'America/Los_Angeles'); }
+        System.runAs(u) {
+            Map<String, Object> r = call('GET', 'one', p.Id, null);
+            System.assertEquals(200, r.get('_status'), r);
+            System.assertEquals('2026-06-16', r.get('submittedOn'), 'the day in Florida, the same one the Service Dog board shows');
+        }
+    }
+
+    @IsTest
     static void nobodyOpensTheirOwnApplication() {
         WCF_Program__c p = application();
         User u = reviewer(true);

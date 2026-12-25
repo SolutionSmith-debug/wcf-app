@@ -363,6 +363,45 @@ describe("the hourly watchdog", () => {
     expect(w.feeds.find((f) => f.key === "app_chat")?.state).toBe("idle");
   });
 
+  it("tries again the next hour when the email about a change couldn't be sent", async () => {
+    fakes();
+    let mailDown = true;
+    const sent: string[] = [];
+    const mail = { send: async (m: { subject: string }) => { if (mailDown) throw new Error("mail is down"); sent.push(m.subject); } };
+    const real = makeEnv({ ...e, CHAT_URGENT_WEBHOOK: undefined, CHAT_SYSTEMS_WEBHOOK: undefined, MAIL_MODE: "send", MAIL_FROM: "app@example.org", MAIL_ALLOW: ALERTS, EMAIL: mail as unknown as Env["EMAIL"] });
+    await setState(real, DAILY_RAN, "1");
+    feeds = sfFeeds();
+    await runWatch(real);
+    feeds = sfFeeds({ zoom: { state: "quiet", date: "2026-12-18", last: "2026-11-09T01:02:00.000Z" } });
+    await runWatch(real);
+    // Nobody heard: the email failed and there is no Chat space. The page still shows it.
+    expect(sent).toEqual([]);
+    expect(await log("watch.alert")).toEqual([{ actor_name: "Watchdog", outcome: "error", detail: "Zoom attendance: quiet (email failed, chat not posted)" }]);
+    expect((await readWatch(real)).feeds.find((f) => f.key === "zoom")?.state).toBe("quiet");
+
+    // An hour later the mail works again: the admin mailbox is told then, and only once.
+    mailDown = false;
+    await runWatch(real);
+    expect(sent).toEqual(["WCF app: Zoom attendance needs a look"]);
+    await runWatch(real);
+    expect(sent).toHaveLength(1);
+
+    // "Back to normal" is tried again the same way, and never sent for something nobody was told about.
+    mailDown = true;
+    feeds = sfFeeds();
+    await runWatch(real);
+    mailDown = false;
+    await runWatch(real);
+    expect(sent).toEqual(["WCF app: Zoom attendance needs a look", "WCF app: Zoom attendance is back to normal"]);
+    mailDown = true;
+    feeds = sfFeeds({ form_errors: { state: "problem", count: 2 } });
+    await runWatch(real);
+    feeds = sfFeeds();
+    mailDown = false;
+    await runWatch(real);
+    expect(sent).toHaveLength(2);
+  });
+
   it("runs on the hourly timer, and the daily run marks itself", async () => {
     fakes();
     feeds = sfFeeds();

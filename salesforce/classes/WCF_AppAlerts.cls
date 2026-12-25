@@ -88,17 +88,24 @@ global with sharing class WCF_AppAlerts {
         DateTime since = midnightEt(sinceDay);
         List<Item> items = new List<Item>();
         List<Object> kinds = new List<Object>();
+        // A kind is read PER_KIND at a time, newest first. For each one this person marked done, one more is read: without
+        // that, once the newest of a busy kind (more than PER_KIND in these days) were done, the older ones never showed.
+        Set<String> done = doneKeys();
+        Map<String, Integer> doneOf = new Map<String, Integer>();
+        for (String d : done) {
+            String kindKey = d.substringBefore(':');
+            doneOf.put(kindKey, (doneOf.containsKey(kindKey) ? doneOf.get(kindKey) : 0) + 1);
+        }
         for (WCF_AlertSettings.Kind k : WCF_AlertSettings.KINDS) {
             if (!WCF_AlertSettings.alertFor(k.key, me) || !gateOk(k.gate)) continue;
             List<Item> found;
-            try { found = read(k.key, since, sinceDay, today); }
+            try { found = read(k.key, since, sinceDay, today, PER_KIND + (doneOf.containsKey(k.key) ? doneOf.get(k.key) : 0)); }
             catch (Exception e) { continue; }   // the person can't read this list: no alerts of this kind for them
             kinds.add(new Map<String, Object>{ 'key' => k.key, 'label' => k.label, 'area' => k.area });
             for (Item i : found) { i.kind = k; items.add(i); }
         }
 
         Set<Id> own = WCF_AppSafety.ownContacts();
-        Set<String> done = doneKeys();
         List<Item> keep = new List<Item>();
         Integer doneCount = 0;
         for (Item i : items) {
@@ -151,10 +158,9 @@ global with sharing class WCF_AppAlerts {
 
     static String person(Id contactId) { return contactId == null ? null : '/person/' + contactId; }
 
-    /** One kind's list, read as the signed-in user. Throws when they can't read it. */
-    @TestVisible static List<Item> read(String kind, DateTime since, Date sinceDay, Date today) {
+    /** One kind's list, the newest n, read as the signed-in user. Throws when they can't read it. */
+    @TestVisible static List<Item> read(String kind, DateTime since, Date sinceDay, Date today, Integer n) {
         List<Item> out = new List<Item>();
-        Integer n = PER_KIND;
         if (kind == 'interest') {
             for (Contact c : [SELECT Id, Name, Interest_Date__c FROM Contact WHERE Interest_Date__c >= :sinceDay AND Interest_Date__c <= :today
                     AND Interest_Status__c != null AND Interest_Status__c NOT IN ('Declined', 'Disqualified', 'Removed')
@@ -287,14 +293,25 @@ global with sharing class WCF_AppAlerts {
         for (WCF_Alert_Inbox__c b : box) kept.addAll(lines(b.Done_Keys__c));
         if (done) kept.addAll(keys); else kept.removeAll(keys);
         Date floor = WCF_AppApi.todayEt().addDays(-KEEP_DAYS);
-        List<String> out = new List<String>();
+        // Each key with its day in front, only to sort them by day.
+        List<String> byDay = new List<String>();
         for (String k : kept) {
             Date d;
             try { d = Date.valueOf(k.substringAfterLast(':')); } catch (Exception e) { continue; }
-            if (d >= floor) out.add(k);
+            if (d >= floor) byDay.add(String.valueOf(d) + '\n' + k);
         }
-        out.sort();
-        while (out.size() > MAX_KEPT) out.remove(0);
+        byDay.sort();
+        // The newest that fit. The field has room for far fewer than MAX_KEPT keys, and Salesforce refuses a save that is
+        // longer than the field: every "done" then failed until old keys aged out. So the ones from the oldest days give way
+        // (a line break is counted as two characters, to be safe).
+        Integer room = WCF_Alert_Inbox__c.Done_Keys__c.getDescribe().getLength(), used = 0;
+        List<String> out = new List<String>();
+        for (Integer i = byDay.size() - 1; i >= 0 && out.size() < MAX_KEPT; i--) {
+            String k = byDay[i].substringAfter('\n');
+            if (used + k.length() + 2 > room) break;
+            used += k.length() + 2;
+            out.add(k);
+        }
         String text = out.isEmpty() ? null : String.join(out, '\n');
         if (box.isEmpty()) {
             Database.insert(new WCF_Alert_Inbox__c(Done_Keys__c = text), AccessLevel.USER_MODE);

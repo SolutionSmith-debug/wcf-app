@@ -340,21 +340,27 @@ public with sharing class WCF_AppReports {
             Id rt = WCF_EventSignups.rtId();
             if (rt == null) { out.put('signups', unavailable()); out.put('events', unavailable()); return; }
             Set<Id> withNew = new Set<Id>();
-            List<Object> rows = new List<Object>();
-            for (CampaignMember m : [SELECT Id, Status, CreatedDate, CampaignId, Campaign.Name, Name, Email, Phone, MobilePhone, ContactId
+            List<CampaignMember> signed = [SELECT Id, Status, CreatedDate, CampaignId, Campaign.Name, Name, Email, Phone, MobilePhone, ContactId
                     FROM CampaignMember WHERE Campaign.RecordTypeId = :rt AND CreatedDate >= :since AND Status NOT IN :WCF_AppEvents.INVITED
-                    WITH USER_MODE ORDER BY Campaign.StartDate, CreatedDate LIMIT :MAX_ROWS]) {
-                withNew.add(m.CampaignId);
+                    WITH USER_MODE ORDER BY Campaign.StartDate, CreatedDate LIMIT :MAX_ROWS];
+            for (CampaignMember m : signed) withNew.add(m.CampaignId);
+            List<Campaign> evs = [SELECT Id, Name, StartDate, EndDate FROM Campaign WHERE RecordTypeId = :rt
+                AND ((IsActive = true AND (StartDate = null OR StartDate >= :today OR EndDate >= :today)) OR Id IN :withNew)
+                WITH USER_MODE ORDER BY StartDate NULLS LAST, Name LIMIT 50];
+            Set<Id> ids = new Map<Id, Campaign>(evs).keySet();
+            // An event marked Private, such as an invite-only one, is left out whole, as on a person's timeline: the event, who signed up and its numbers.
+            Set<Id> asked = new Set<Id>(withNew);
+            asked.addAll(ids);
+            Set<Id> hidden = WCF_PersonActivity.privateAmong(asked);
+            List<Object> rows = new List<Object>();
+            for (CampaignMember m : signed) {
+                if (hidden.contains(m.CampaignId)) continue;
                 rows.add(new Map<String, Object>{
                     'id' => m.Id, 'event' => m.Campaign.Name, 'personId' => m.ContactId, 'name' => nameOr(m.Name),
                     'phone' => String.isNotBlank(m.MobilePhone) ? m.MobilePhone : m.Phone, 'email' => m.Email,
                     'status' => m.Status, 'on' => ymd(dayEt(m.CreatedDate))
                 });
             }
-            List<Campaign> evs = [SELECT Id, Name, StartDate, EndDate FROM Campaign WHERE RecordTypeId = :rt
-                AND ((IsActive = true AND (StartDate = null OR StartDate >= :today OR EndDate >= :today)) OR Id IN :withNew)
-                WITH USER_MODE ORDER BY StartDate NULLS LAST, Name LIMIT 50];
-            Set<Id> ids = new Map<Id, Campaign>(evs).keySet();
             Map<Id, Integer> going = new Map<Id, Integer>(), total = new Map<Id, Integer>();
             for (AggregateResult ar : [SELECT CampaignId cid, Status st, COUNT(Id) n FROM CampaignMember
                     WHERE CampaignId IN :ids AND Status NOT IN :WCF_AppEvents.NOT_GOING WITH USER_MODE GROUP BY CampaignId, Status]) {
@@ -364,11 +370,14 @@ public with sharing class WCF_AppReports {
                 if (WCF_EventSignups.GOING.contains((String) ar.get('st'))) going.put(cid, (going.containsKey(cid) ? going.get(cid) : 0) + n);
             }
             List<Object> evRows = new List<Object>();
-            for (Campaign c : evs) evRows.add(new Map<String, Object>{
-                'id' => c.Id, 'name' => c.Name, 'start' => ymd(c.StartDate), 'end' => ymd(c.EndDate),
-                'past' => c.StartDate != null && c.StartDate < today && (c.EndDate == null || c.EndDate < today),
-                'confirmed' => going.containsKey(c.Id) ? going.get(c.Id) : 0, 'total' => total.containsKey(c.Id) ? total.get(c.Id) : 0
-            });
+            for (Campaign c : evs) {
+                if (hidden.contains(c.Id)) continue;
+                evRows.add(new Map<String, Object>{
+                    'id' => c.Id, 'name' => c.Name, 'start' => ymd(c.StartDate), 'end' => ymd(c.EndDate),
+                    'past' => c.StartDate != null && c.StartDate < today && (c.EndDate == null || c.EndDate < today),
+                    'confirmed' => going.containsKey(c.Id) ? going.get(c.Id) : 0, 'total' => total.containsKey(c.Id) ? total.get(c.Id) : 0
+                });
+            }
             out.put('signups', block(rows));
             out.put('events', block(evRows));
         } catch (Exception e) {

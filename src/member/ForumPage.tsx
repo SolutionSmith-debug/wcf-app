@@ -1,20 +1,17 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ApiError } from "../lib/api";
 import {
-  ALT_MAX, POST_MAX, REPLY_MAX, SPACE_NAMES, isFresh, isWcfOnly, monthNow, takenBack, type ForumGroup, type ForumPost, type ForumPosted, type ForumReply, type ForumSpace, type ForumTopic, type MemberForum, type PostCard, type ReportReason,
+  ALT_MAX, POST_MAX, SPACE_NAMES, hasFresh, isFresh, isWcfOnly, monthNow, startOf, subjectOf, takenBack, type ForumGroup, type ForumPost, type ForumPosted, type ForumSpace, type ForumTopic, type MemberForum,
 } from "../lib/forum";
-import { LinkCaution } from "../components/LinkCaution";
-import { CONTACT_EMAIL } from "../legal/links";
-import { MINE_HREF, type BuiltWorkout } from "../lib/member-workouts";
+import { MINE_HREF } from "../lib/member-workouts";
 import { onLink } from "../lib/router";
 import { FirstRows } from "../components/FirstRows";
-import { PostGift, PostTitle, featureLabel } from "../components/PostFeature";
-import { MediaTile } from "../components/SponsorGallery";
-import { MY_PHOTO_URL, memberApi, peerPhotoUrl, postPhotoUrl, postVideoUrl } from "./api";
-import { BLOCK_WORDS, ReportForm, SupportNote, Sure, Write, forumError, messageTo, useActs, when, whichDay, type Act } from "./forum-parts";
+import { featureLabel } from "../components/PostFeature";
+import { memberApi, postPhotoUrl } from "./api";
+import { OpenPost, Words } from "./ForumPost";
+import { SupportNote, Sure, WHO, Write, forumError, spaceTitle, useActs, when, whichDay } from "./forum-parts";
 import { OpenContacts } from "./OpenContacts";
-import { Avatar, Check, Message, useMemberRead } from "./parts";
-import { SharedWorkout } from "./SharedWorkout";
+import { Check, Message, useMemberRead } from "./parts";
 import { wholeJpeg } from "./photo-crop";
 import "../styles/donor-pages.css";
 import "../styles/forum.css";
@@ -32,6 +29,9 @@ import "../styles/forum.css";
  * "No names" is the board (Seth, Dec 24 2026): a post there shows without its writer's name. This page says what other
  * members see and never says or suggests that WCF can't see who wrote it: the member terms and privacy notice say it can.
  *
+ * A list shows each post's subject and how it begins. Opening one (ForumPost.tsx) shows all of it and the replies, at an address of
+ * its own, so the browser's Back returns to the list (Seth, Dec 24 2026).
+ *
  * Wording rules: this page never says WCF is watching, and never says when anyone will read or answer a post
  * (src/legal/coverage.ts). A post that is waiting says only that. The support note shows the crisis lines and never
  * says why it is there. Who moderates and what is held are WCF's settings: nothing here states them.
@@ -47,23 +47,18 @@ const keyOf = (v: View): string => (v.tab === "graduates" ? `graduates:${v.topic
 const cameWith = (d: MemberForum): Record<string, ForumSpace> =>
   Object.fromEntries(d.spaces.map((s) => [s.kind === "graduates" ? keyOf({ tab: "graduates", topic: null }) : s.kind, s]));
 
-const spaceTitle = (s: ForumSpace): string => (s.kind === "class" ? s.name ?? "Your class" : s.kind === "group" ? s.name ?? "Group" : s.kind === "board" ? "Posts without names" : SPACE_NAMES[s.kind]);
-const WHO: Record<ForumSpace["kind"], string> = {
-  class: "the people in your class", group: "alumni in this group", graduates: "everyone who has finished the course",
-  board: "everyone in a class and all alumni", wcf: "everyone in a class and all alumni", standard: "everyone in a class and all alumni",
-};
 const LEAD: Partial<Record<ForumSpace["kind"], string>> = {
   wcf: "News from Warriors Choice Foundation: the dog or person we’re spotlighting this month, and what people have earned.",
   standard: "How a dog should do each thing. Use it to see what you’re working toward.",
 };
 
-export function ForumPage({ onEnd, fitness }: { onEnd: (why: string) => void; fitness: boolean }) {
+export function ForumPage({ post, onEnd, fitness }: { post?: string; onEnd: (why: string) => void; fitness: boolean }) {
   const r = useMemberRead(memberApi.forum, onEnd);
   const d = r.data;
-  const problem = !d && r.problem;
+  const problem = !d && r.problem, ready = d !== null && d.open && d.spaces.length > 0;
   return (
     <>
-      <h1>Community</h1>
+      {!(post && ready) && <h1>Community</h1>}
       {!d && !problem && <p className="empty">Loading…</p>}
       {problem === "off" && <p className="notice-plain">The community isn&rsquo;t open yet.</p>}
       {problem === "down" && (
@@ -76,12 +71,12 @@ export function ForumPage({ onEnd, fitness }: { onEnd: (why: string) => void; fi
           <p><a className="go" href="/member" onClick={onLink}>See your steps</a></p>
         </>
       )}
-      {d?.open && d.spaces.length > 0 && <Community d={d} reload={r.retry} onEnd={onEnd} fitness={fitness} />}
+      {ready && <Community d={d!} post={post} reload={r.retry} onEnd={onEnd} fitness={fitness} />}
     </>
   );
 }
 
-function Community({ d, reload, onEnd, fitness }: { d: MemberForum; fitness: boolean; reload: () => void; onEnd: (why: string) => void }) {
+function Community({ d, post, reload, onEnd, fitness }: { d: MemberForum; post?: string; fitness: boolean; reload: () => void; onEnd: (why: string) => void }) {
   // Whether they have a photo, so their own posts show it without asking for a picture that isn't there.
   const [myPhoto, setMyPhoto] = useState(false);
   const [unread, setUnread] = useState(0);
@@ -104,6 +99,12 @@ function Community({ d, reload, onEnd, fitness }: { d: MemberForum; fitness: boo
     memberApi.forumSeen().catch(() => undefined);
     return () => { live = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once a visit
+  // Back from a post, the reader is where they left the list.
+  const opened = useRef(post);
+  useEffect(() => {
+    if (post === undefined && opened.current) document.getElementById(`post-${opened.current}`)?.focus();
+    opened.current = post;
+  }, [post]);
   // A fresh read of the page: its spaces replace what was here, and a topic or group is read again when it is shown.
   useEffect(() => setSpaces(cameWith(d)), [d]);
 
@@ -131,7 +132,7 @@ function Community({ d, reload, onEnd, fitness }: { d: MemberForum; fitness: boo
 
   const of = (kind: ForumSpace["kind"]) => d.spaces.find((s) => s.kind === kind);
   const board = of("board"), fromWcf = of("wcf"), standard = of("standard"), named = d.spaces.filter((s) => s.kind === "class" || s.kind === "graduates");
-  const anyNew = (s: ForumSpace) => s.posts.some((p) => isFresh(p, since) || p.replies.some((x) => isFresh(x, since)));
+  const anyNew = (s: ForumSpace) => s.posts.some((p) => hasFresh(p, since));
   const tabs = [
     ...named.map((s) => ({ tab: s.kind === "class" ? "class" as const : "graduates" as const, label: spaceTitle(s), fresh: anyNew(s) })),
     ...(groups.length ? [{ tab: "groups" as const, label: "Groups", fresh: groups.some((g) => g.fresh) }] : []),
@@ -143,12 +144,26 @@ function Community({ d, reload, onEnd, fitness }: { d: MemberForum; fitness: boo
   const go = (tab: View["tab"]) => setView(tab === "graduates" ? { tab, topic: null } : tab === "groups" ? { tab, group: null } : { tab });
   const month = monthNow(), spotlights = view.tab === "wcf" ? [] : (fromWcf?.posts ?? []).filter((p) => p.state === "shown" && p.card?.feature === "spotlight" && p.card.month === month);
 
+  // An open post: this list waits behind it, as it was. The post it was opened from is in one of the lists read so far, or in none
+  // when its address was opened by itself.
+  const lists = Object.values(spaces), from = post === undefined ? undefined : lists.find((s) => s.posts.some((p) => p.ref === post));
+  const changed = (next: (p: ForumPost) => ForumPost | null) => {
+    if (!from) return reload();
+    setSpaces((now) => Object.fromEntries(Object.entries(now).flatMap(([k, s]) => {
+      if (s.posts.some((p) => p.ref === post)) return [[k, { ...s, posts: s.posts.flatMap((p) => (p.ref !== post ? [p] : next(p) ?? takenBack([p], p.ref))) }]];
+      return from.kind === "graduates" && s.kind === "graduates" ? [] : [[k, s]];
+    })));
+  };
+  if (post !== undefined) {
+    const found = from?.posts.find((p) => p.ref === post);
+    return <OpenPost key={post} at={post} first={from && found ? { post: found, space: from } : null} d={d} fitness={fitness} since={since} words={words.current} myPhoto={myPhoto} onEnd={onEnd} reload={reload} changed={changed} />;
+  }
   return (
     <>
       <p className="lede">A place to talk with {named.length > 1 ? "your class and other alumni" : WHO[first.kind]}</p>
       {(d.asks.length > 0 || hadAsks) && <AboutYou asks={d.asks} onChanged={reload} onEnd={onEnd} />}
       <HowItWorks graduate={d.spaces.some((s) => s.kind === "graduates")} photos={d.photos} board={board !== undefined} wcf={fromWcf !== undefined || standard !== undefined} />
-      {spotlights.length > 0 && <Spotlights posts={spotlights} onOpen={() => go("wcf")} />}
+      {spotlights.length > 0 && <Spotlights posts={spotlights} />}
       {d.messages && (
         <p className="forum-to-messages">
           <a href="/member/messages" onClick={onLink} className="btn-line">Private messages</a>
@@ -169,7 +184,7 @@ function Community({ d, reload, onEnd, fitness }: { d: MemberForum; fitness: boo
       {view.tab === "people" && <OpenContacts onEnd={onEnd} />}
       {view.tab !== "people" && (view.tab !== "groups" || group) && (
         // One Space for every topic, so half-written words stay in the box when the topic is changed.
-        <Space key={view.tab === "graduates" ? "graduates" : key} space={space} to={all ?? space} d={d} fitness={fitness} since={since} words={words.current} myPhoto={myPhoto} topic={topic} group={group} onEnd={onEnd} reload={reload}
+        <Space key={view.tab === "graduates" ? "graduates" : key} space={space} to={all ?? space} d={d} fitness={fitness} since={since} words={words.current} topic={topic} group={group} onEnd={onEnd}
           pickTopic={(name) => setView({ tab: "graduates", topic: name })} left={() => { setView({ tab: "groups", group: null }); reload(); }} change={change} />
       )}
       {open && !space && (down
@@ -196,7 +211,8 @@ function HowItWorks({ graduate, photos, board, wcf }: { graduate: boolean; photo
         <li>Be respectful, even when you disagree. No selling or advertising.</li>
         <li>Keep private details out: phone numbers, addresses, and health or legal details, yours or anyone else&rsquo;s.</li>
         {photos && <li>Only post a photo you took or may share, and ask first if someone else is in it.</li>}
-        <li>If a post worries you or doesn&rsquo;t belong, choose &ldquo;Report&rdquo; under it. You can take back anything you wrote.</li>
+        <li>Open a post to read all of it and what others answered. You can answer the post, or any reply under it.</li>
+        <li>If a post or a reply worries you or doesn&rsquo;t belong, choose &ldquo;Report&rdquo; under it. You can take back anything you wrote.</li>
       </ul>
     </details>
   );
@@ -269,12 +285,12 @@ interface SpaceProps {
   /** Missing while a topic or a group is being read: its name, and the choice of topic, still show. */
   space: ForumSpace | undefined;
   /** Where a new post goes: known in the graduates' space even while a topic is being read. */
-  to: ForumSpace | undefined; d: MemberForum; fitness: boolean; since: string | null; words: Map<string, string>; myPhoto: boolean; topic?: ForumTopic; group?: ForumGroup; onEnd: (why: string) => void;
-  reload: () => void; pickTopic: (name: string | null) => void; left: () => void;
+  to: ForumSpace | undefined; d: MemberForum; fitness: boolean; since: string | null; words: Map<string, string>; topic?: ForumTopic; group?: ForumGroup; onEnd: (why: string) => void;
+  pickTopic: (name: string | null) => void; left: () => void;
   /** same = nothing was written or taken back: only more of this view was read. */
   change: (next: (s: ForumSpace) => ForumSpace, same?: boolean) => void;
 }
-function Space({ space, to, d, fitness, since, words, myPhoto, topic, group, onEnd, reload, pickTopic, left, change }: SpaceProps) {
+function Space({ space, to, d, fitness, since, words, topic, group, onEnd, pickTopic, left, change }: SpaceProps) {
   const { busy, msg, act } = useActs(forumError, onEnd);
   const [support, setSupport] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -284,47 +300,22 @@ function Space({ space, to, d, fitness, since, words, myPhoto, topic, group, onE
     setSupport(p.support);
     return p.post.state === "waiting" ? "Thanks. Only you can see this for now: WCF reads some posts before they show to others." : "Posted.";
   };
-  const post = (text: string, more: { topic?: string; photo?: string; alt?: string }) => act(async () => {
+  const post = (title: string, text: string, more: { topic?: string; photo?: string; alt?: string }) => act(async () => {
     if (!to) return;
-    const p = await memberApi.forumPost(to.ref, text, more);
+    const p = await memberApi.forumPost(to.ref, title, text, more);
     change((s) => ({ ...s, posts: [p.post as ForumPost, ...s.posts] }));
     return after(p);
-  });
-  const reply = (thread: ForumPost, text: string) => act(async () => {
-    const p = await memberApi.forumReply(thread.ref, text);
-    change((s) => ({ ...s, posts: s.posts.map((t) => (t.ref === thread.ref ? { ...t, replies: [...t.replies, p.post] } : t)) }));
-    return after(p);
-  });
-  const report = (ref: string, reason: ReportReason) => act(async () => {
-    await memberApi.forumReport(ref, reason);
-    return "Thanks. Your report has gone to the WCF staff who look after this space. If you think someone is in danger right now, call 911, or call 988 and press 1.";
-  });
-  const remove = (ref: string) => act(async () => {
-    await memberApi.forumRemove(ref);
-    change((s) => ({ ...s, posts: takenBack(s.posts, ref) }));
-    return "Taken back. It no longer shows to anyone in the space.";
-  });
-  const block = (person: string, name: string) => act(async () => {
-    await memberApi.block(person, true);
-    reload();
-    return `${name} is blocked. Their posts don't show to you, and they aren't told. You can undo it under Private messages.`;
   });
   const older = () => act(async () => {
     if (!space?.more) return;
     const next = await memberApi.forumOlder(space.more);
     change((s) => ({ ...s, posts: [...s.posts, ...next.posts], more: next.more }), true);
   });
-  const stop = (ref: string) => act(async () => {
-    await memberApi.forumAbout(ref, false);
-    change((s) => ({ ...s, posts: s.posts.filter((p) => p.ref !== ref) }), true);
-    return "Done. That post no longer shows to anyone in the community.";
-  });
   const leave = () => act(async () => {
     if (!group) return;
     await memberApi.forumGroup(group.ref, false);
     left();
   });
-  const can: Can = { fitness, posting: d.posting, messages: d.messages, busy, myPhoto, since, reply, report, remove, block, stop };
 
   return (
     <section aria-labelledby="space-h">
@@ -356,7 +347,7 @@ function Space({ space, to, d, fitness, since, words, myPhoto, topic, group, onE
           {!d.posting && !readOnly && <p className="notice-plain">New posts aren&rsquo;t being taken right now. You can still read what&rsquo;s here.</p>}
           {space.posts.length === 0 && <p className="empty">Nothing here yet.{d.posting && !readOnly ? " You can be the first to say hello." : ""}</p>}
           <ol className="forum-threads">
-            {space.posts.map((t) => <li key={t.ref}><Thread thread={t} topicShown={!topic} board={board} readOnly={readOnly} can={can} /></li>)}
+            {space.posts.map((t) => <li key={t.ref}><Row p={t} topicShown={!topic} board={board} readOnly={readOnly} since={since} /></li>)}
           </ol>
           {space.more && <p><button type="button" className="btn-line" disabled={busy} onClick={() => void older()}>Show older posts</button></p>}
         </>
@@ -375,8 +366,11 @@ const PHOTO_NO: Record<Exclude<Awaited<ReturnType<typeof wholeJpeg>>, object>, s
 };
 
 /** A new post: the words, and for alumni a topic if they want one. Where WCF takes photos, one of those too. hold = what's here is still being read. */
-function Compose({ space, topics, topic, photos, fitness, busy, hold, onSend, kept }: { space: ForumSpace; topics: ForumTopic[]; topic?: ForumTopic; photos: boolean; fitness: boolean; busy: boolean; hold: boolean; onSend: (text: string, more: { topic?: string; photo?: string; alt?: string }) => Promise<boolean>; kept: { words: Map<string, string>; at: string } }) {
+function Compose({ space, topics, topic, photos, fitness, busy, hold, onSend, kept }: { space: ForumSpace; topics: ForumTopic[]; topic?: ForumTopic; photos: boolean; fitness: boolean; busy: boolean; hold: boolean; onSend: (title: string, text: string, more: { topic?: string; photo?: string; alt?: string }) => Promise<boolean>; kept: { words: Map<string, string>; at: string } }) {
   const id = useId();
+  // The list comes first, and the form when they ask for it. Words they left half-written open it again.
+  const [open, setOpen] = useState(() => Boolean(kept.words.get(kept.at) || kept.words.get(`${kept.at}:subject`)));
+  const [asked, setAsked] = useState(false);
   const [under, setUnder] = useState("");
   const [photo, setPhoto] = useState<Extra | null>(null);
   const [alt, setAlt] = useState("");
@@ -400,25 +394,31 @@ function Compose({ space, topics, topic, photos, fitness, busy, hold, onSend, ke
     clear();
     setNo(PHOTO_NO[r]);
   };
-  const send = async (text: string) => {
+  const send = async (text: string, title: string) => {
     const at = topic?.ref ?? topics.find((t) => t.name === under)?.ref;
-    const ok = await onSend(text, { ...(at ? { topic: at } : {}), ...(photo ? { photo: photo.base64, ...(alt.trim() ? { alt: alt.trim() } : {}) } : {}) });
+    const ok = await onSend(title, text, { ...(at ? { topic: at } : {}), ...(photo ? { photo: photo.base64, ...(alt.trim() ? { alt: alt.trim() } : {}) } : {}) });
     if (ok) {
       clear();
       setUnder("");
     }
     return ok;
   };
+  const cancel = () => {
+    for (const k of [kept.at, `${kept.at}:subject`]) kept.words.delete(k);
+    clear();
+    setOpen(false);
+  };
   const to = space.kind === "class" ? "Write to your class" : space.kind === "group" ? `Write to ${space.name ?? "the group"}` : topic ? `Write to other alumni about ${topic.name}` : "Write to other alumni";
   const choose = topics.length > 0 && !topic;
+  if (!open) return <p><button type="button" className="btn-red" onClick={() => { setAsked(true); setOpen(true); }}>Write a post</button></p>;
   if (space.kind === "board") {
     return (
-      <Write label="Write something" max={POST_MAX} busy={busy} hold={hold} button="Post without your name" onSend={send} kept={kept}
-        note="Others see your words, not your name or photo. Leave out details that would tell people it’s you." />
+      <Write subject open={asked} label="Write something" max={POST_MAX} busy={busy} hold={hold} button="Post without your name" onSend={send} onCancel={cancel} kept={kept}
+        note="Others see your subject and words, not your name or photo. Leave out details that would tell people it’s you." />
     );
   }
   return (
-    <Write label={to} max={POST_MAX} busy={busy} hold={hold || reading} button="Post" onSend={send} kept={kept}>
+    <Write subject open={asked} label={to} max={POST_MAX} busy={busy} hold={hold || reading} button="Post" onSend={send} onCancel={cancel} kept={kept}>
       {(choose || photos) && (
         <details className="forum-more">
           <summary>{choose && photos ? "Add a topic or a photo" : photos ? "Add a photo" : "Add a topic"}</summary>
@@ -458,50 +458,35 @@ function Compose({ space, topics, topic, photos, fitness, busy, hold, onSend, ke
   );
 }
 
-// ── posts ────────────────────────────────────────────────────────────────────
+// ── the list ─────────────────────────────────────────────────────────────────
 
-/** What the reader can do here, and what an entry needs to know to show it. */
-interface Can {
-  fitness: boolean; posting: boolean; messages: boolean; busy: boolean; myPhoto: boolean; since: string | null;
-  reply: (thread: ForumPost, text: string) => ReturnType<Act>; report: (ref: string, reason: ReportReason) => ReturnType<Act>;
-  remove: (ref: string) => ReturnType<Act>; block: (person: string, name: string) => ReturnType<Act>;
-  /** Take back their yes to a post from WCF about them. */
-  stop: (ref: string) => ReturnType<Act>;
-}
+const postHref = (ref: string) => `/member/community/post/${ref}`;
 
-function Thread({ thread, topicShown, board, readOnly, can }: { thread: ForumPost; topicShown: boolean; board: boolean; readOnly: boolean; can: Can }) {
-  const [replying, setReplying] = useState(false);
-  const canReply = can.posting && thread.state === "shown" && !readOnly;
+/** One post in a list: its subject, who and when, how it begins, and how many have answered. Opening it shows the rest. */
+function Row({ p, topicShown, board, readOnly, since }: { p: ForumPost; topicShown: boolean; board: boolean; readOnly: boolean; since: string | null }) {
+  const by = p.mine ? "You" : p.wcf ? "Warriors Choice Foundation" : p.nameless ? null : p.name, gone = p.state === "gone";
+  const facts = [by, board ? whichDay(p.at) : when(p.at), p.nameless && p.mine && "Others don’t see your name", topicShown && p.topic, p.card?.video && "Video", p.workout && "Workout"].filter(Boolean);
   return (
-    <article className={thread.card?.feature ? "forum-thread is-feature" : "forum-thread"} aria-label={thread.state === "gone" ? "A post that is no longer showing" : `Post from ${who(thread)}`}>
-      <Entry post={thread} topic={topicShown ? thread.topic : null} picture={thread.picture} alt={thread.alt} workout={thread.workout} card={thread.card} board={board} can={can} />
-      {thread.replies.length > 0 && (
-        <ol className="forum-replies" aria-label="Replies">
-          {thread.replies.map((p) => <li key={p.ref}><Entry post={p} board={board} can={can} reply /></li>)}
-        </ol>
-      )}
-      {canReply && !replying && <p className="forum-actions"><button type="button" className="link-btn" onClick={() => setReplying(true)}>Reply</button></p>}
-      {canReply && replying && <Write label={`Reply to ${who(thread)}`} max={REPLY_MAX} busy={can.busy} button={board ? "Reply without your name" : "Send reply"} onSend={(text) => can.reply(thread, text)} onCancel={() => setReplying(false)} />}
+    <article className={p.card?.feature ? "forum-row is-feature" : "forum-row"}>
+      <div className="forum-row-words">
+        {p.card?.feature && <p className="feature-label">{featureLabel(p.card.feature, p.card.month)}</p>}
+        <h3><a className="post-row" id={`post-${p.ref}`} href={postHref(p.ref)} onClick={onLink}>{subjectOf(p)}</a></h3>
+        {!gone && <p className="row-meta">{facts.join(" · ")}</p>}
+        {p.title && <p className="forum-start">{startOf(p.text, 180)}</p>}
+        <p className="forum-row-foot">
+          {!readOnly && <span>{p.count === 0 ? "No replies yet" : p.count === 1 ? "1 reply" : `${p.count.toLocaleString("en-US")} replies`}</span>}
+          {isFresh(p, since) ? <span className="tag tag-miss">New</span> : hasFresh(p, since) && <span className="tag tag-miss">New reply</span>}
+          {p.state === "waiting" && <span className="tag">Only you can see this for now</span>}
+          {p.state === "hidden" && <span className="tag">Taken down</span>}
+        </p>
+      </div>
+      {p.picture && <img src={postPhotoUrl(p.picture)} alt="" loading="lazy" decoding="async" />}
     </article>
   );
 }
 
-/** What a post says and shows: for one from WCF, its title, and a video that loads only once someone plays it. */
-function Words({ text, picture, alt, card }: { text: string | null; picture: string | null; alt: string | null; card: PostCard | null }) {
-  const about = card && { ...card, who: card.about };
-  return (
-    <>
-      {about && <PostTitle p={about} />}
-      <p className="forum-text">{text}</p>
-      <PostGift gift={card?.gift ?? null} />
-      {picture && card?.video ? <div className="forum-video"><MediaTile m={{ key: picture, kind: "video", caption: alt ?? "Video", on: null, picture: postPhotoUrl(picture), video: postVideoUrl(card.video) }} /></div>
-        : picture && <img className="forum-photo" src={postPhotoUrl(picture)} alt={alt ?? "Photo with no description"} loading="lazy" decoding="async" />}
-    </>
-  );
-}
-
 /** This month's spotlight, at the top of whatever they are reading. */
-function Spotlights({ posts, onOpen }: { posts: ForumPost[]; onOpen: () => void }) {
+function Spotlights({ posts }: { posts: ForumPost[] }) {
   return (
     <ul className="spotlights" aria-label="This month's spotlight">
       {posts.map((p) => (
@@ -509,8 +494,8 @@ function Spotlights({ posts, onOpen }: { posts: ForumPost[]; onOpen: () => void 
           {p.picture && <img src={postPhotoUrl(p.picture)} alt="" loading="lazy" decoding="async" />}
           <div>
             <p className="feature-label">{featureLabel("spotlight", p.card!.month)}</p>
-            <strong>{p.card!.title}</strong>
-            <button type="button" className="link-btn" onClick={onOpen}>Read it<span className="sr-only">: {p.card!.title}</span></button>
+            <strong>{subjectOf(p)}</strong>
+            <a className="link-btn" href={postHref(p.ref)} onClick={onLink}>Read it<span className="sr-only">: {subjectOf(p)}</span></a>
           </div>
         </li>
       ))}
@@ -537,71 +522,14 @@ function AboutYou({ asks, onChanged, onEnd }: { asks: ForumPost[]; onChanged: ()
       <ul className="posts-about-you">
         {left.map((p) => (
           <li key={p.ref}>
-            <div className="forum-thread is-feature"><Words text={p.text} picture={p.picture} alt={p.alt} card={p.card} /></div>
+            <div className="forum-thread is-feature"><Words title={p.title} text={p.text} picture={p.picture} alt={p.alt} card={p.card} /></div>
             <div className="search-row">
-              <button type="button" className="btn-red" disabled={busy} onClick={() => void answer(p, true)}>Yes, show it<span className="sr-only">: {p.card?.title}</span></button>
-              <button type="button" className="btn-line" disabled={busy} onClick={() => void answer(p, false)}>No, don&rsquo;t show it<span className="sr-only">: {p.card?.title}</span></button>
+              <button type="button" className="btn-red" disabled={busy} onClick={() => void answer(p, true)}>Yes, show it<span className="sr-only">: {p.title}</span></button>
+              <button type="button" className="btn-line" disabled={busy} onClick={() => void answer(p, false)}>No, don&rsquo;t show it<span className="sr-only">: {p.title}</span></button>
             </div>
           </li>
         ))}
       </ul>
     </section>
-  );
-}
-
-const who = (p: ForumReply): string => (p.mine ? "you" : p.wcf ? "Warriors Choice Foundation" : p.name ?? "a member");
-
-/** One post or reply: who, when, the words as plain text, its photo, and what its reader can do with it. */
-function Entry({ post, topic = null, picture = null, alt = null, workout = null, card = null, board, can, reply = false }: { post: ForumReply; topic?: string | null; picture?: string | null; alt?: string | null; workout?: BuiltWorkout | null; card?: PostCard | null; board: boolean; can: Can; reply?: boolean }) {
-  const [ask, setAsk] = useState<"report" | "remove" | "block" | "stop" | null>(null);
-  const [reported, setReported] = useState(false);
-  if (post.state === "gone") return <p className="forum-gone">This post is no longer showing.</p>;
-  const name = post.mine ? "You" : post.wcf ? "Warriors Choice Foundation" : post.name ?? "A member";
-  const what = reply ? "reply" : "post", person = post.person;
-  return (
-    <div className={`forum-entry${reply ? " is-reply" : ""}`}>
-      <div className="forum-by">
-        {post.wcf ? <span className="avatar avatar-none" aria-hidden="true">WCF</span> : post.nameless ? <span className="avatar avatar-none" aria-hidden="true">?</span> : <Avatar name={post.name ?? "You"} src={post.mine ? (can.myPhoto ? MY_PHOTO_URL : null) : post.photo && peerPhotoUrl(post.photo)} />}
-        <span>
-          <strong>{name}</strong>
-          {post.wcf && <span className="tag forum-tag">WCF staff</span>}
-          {isFresh(post, can.since) && <span className="tag tag-miss forum-tag">New</span>}
-          <span className="row-meta forum-when">{board ? whichDay(post.at) : when(post.at)}{post.nameless && post.mine && " · Others don’t see your name"}{topic && ` · ${topic}`}</span>
-        </span>
-      </div>
-      {post.state === "waiting" && <p className="forum-state">Only you can see this for now. WCF reads some posts before they show to others.</p>}
-      {post.state === "hidden" && <p className="forum-state">WCF took this {what} down, so it doesn&rsquo;t show to anyone else. To ask about it, email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>}
-      <Words text={post.text} picture={picture} alt={alt} card={card} />
-      {!post.mine && !post.wcf && <LinkCaution text={post.text} />}
-      {workout && <SharedWorkout w={workout} mine={post.mine} canSave={can.fitness} />}
-      {ask === null && (
-        <p className="forum-actions">
-          {post.mine && <button type="button" className="link-btn" disabled={can.busy} onClick={() => setAsk("remove")}>Take back<span className="sr-only"> your {what}</span></button>}
-          {can.messages && person && <button type="button" className="link-btn" onClick={() => messageTo(person)}>Message<span className="sr-only"> {name}</span></button>}
-          {!post.mine && !post.wcf && !reported && <button type="button" className="link-btn" disabled={can.busy} onClick={() => setAsk("report")}>Report<span className="sr-only"> this {what} from {name}</span></button>}
-          {reported && <span className="row-meta">Reported</span>}
-          {card?.aboutMe && <button type="button" className="link-btn" disabled={can.busy} onClick={() => setAsk("stop")}>Stop showing this post about you</button>}
-          {person && <button type="button" className="link-btn" disabled={can.busy} onClick={() => setAsk("block")}>Block<span className="sr-only"> {name}</span></button>}
-        </p>
-      )}
-      {ask === "remove" && (
-        <Sure label={`Take back your ${what}`} busy={can.busy} yes="Take it back" no="Keep it" onYes={() => void can.remove(post.ref)} onNo={() => setAsk(null)}>
-          Take this {what} back? It will stop showing to everyone in the space. WCF staff can still read it.
-        </Sure>
-      )}
-      {ask === "stop" && (
-        <Sure label="Stop showing this post about you" busy={can.busy} yes="Stop showing it" no="Leave it" onYes={() => void can.stop(post.ref)} onNo={() => setAsk(null)}>
-          Stop showing this post? It goes away for everyone, and it can&rsquo;t be put back.
-        </Sure>
-      )}
-      {ask === "block" && person && (
-        <Sure label={`Block ${name}`} busy={can.busy} yes={`Block ${name}`} onYes={() => void can.block(person, name)} onNo={() => setAsk(null)}>Block {name}? {BLOCK_WORDS}</Sure>
-      )}
-      {ask === "report" && (
-        <ReportForm what={what} busy={can.busy} onCancel={() => setAsk(null)} onSend={(reason) => void can.report(post.ref, reason).then((ok) => { if (ok) { setReported(true); setAsk(null); } })}>
-          Your report goes to the WCF staff who look after this space. The person who wrote the {what} isn&rsquo;t told who reported it.
-        </ReportForm>
-      )}
-    </div>
   );
 }

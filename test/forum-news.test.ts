@@ -8,7 +8,7 @@ import { FORUM_PATH, ff, forumFake, resetForum } from "./forum-fake";
 import { forumNewsHourly } from "../worker/forum-news";
 import { createInvite } from "../worker/member-store";
 import { fitted } from "../src/lib/photo";
-import { ABOUT_MAX, ALT_MAX, GROUPS_MAX, GROUP_NAME_MAX, HIDE_REASONS, PAGE, PHRASES_MAX, PHRASE_MAX, POST_MAX, REPLY_MAX, REPORTS_TO_HIDE_MAX, REPORT_REASONS, SETTING_FLAGS, takenBack, type ForumPost } from "../src/lib/forum";
+import { ABOUT_MAX, ALT_MAX, GROUPS_MAX, GROUP_NAME_MAX, HIDE_REASONS, PAGE, PHRASES_MAX, PHRASE_MAX, POST_MAX, REPLY_MAX, REPORTS_TO_HIDE_MAX, REPORT_REASONS, SETTING_FLAGS, THREAD_MAX, branches, hasFresh, replyTakenBack, startOf, subjectOf, takenBack, type ForumPost, type ForumReply } from "../src/lib/forum";
 import { DOG_MAX, GIFT_MAX, TITLE_MAX } from "../src/lib/forum";
 import { HELP } from "../src/lib/contacts";
 import { MESSAGE_MAX, MESSAGE_PAGE, MESSAGE_TERMS, REPORT_CONTEXT } from "../src/lib/messages";
@@ -86,7 +86,7 @@ describe("the \"something new\" email", () => {
 describe("what the app and Salesforce must agree on", () => {
   const number = (src: string, name: string) => Number(new RegExp(`\\b${name} = (\\d+)`).exec(src)?.[1]);
   it("the same limits on both sides", () => {
-    const ours = { POST_MAX, REPLY_MAX, ALT_MAX, GROUP_NAME_MAX, ABOUT_MAX, PAGE, PHRASES_MAX, PHRASE_MAX, GROUPS_MAX, REPORTS_MAX: REPORTS_TO_HIDE_MAX };
+    const ours = { POST_MAX, REPLY_MAX, THREAD_MAX, ALT_MAX, GROUP_NAME_MAX, ABOUT_MAX, PAGE, PHRASES_MAX, PHRASE_MAX, GROUPS_MAX, REPORTS_MAX: REPORTS_TO_HIDE_MAX };
     expect(Object.fromEntries(Object.keys(ours).map((k) => [k, number(rules, k)]))).toEqual(ours);
     expect([number(messagesApex, "TEXT_MAX"), number(messagesApex, "PAGE")]).toEqual([MESSAGE_MAX, MESSAGE_PAGE]);
     expect([number(featuresApex, "TITLE_MAX"), number(featuresApex, "DOG_MAX"), number(featuresApex, "GIFT_MAX")]).toEqual([TITLE_MAX, DOG_MAX, GIFT_MAX]);
@@ -112,12 +112,35 @@ describe("what the app and Salesforce must agree on", () => {
 });
 
 describe("small parts of the pages", () => {
-  const post = (over: Partial<ForumPost>): ForumPost => ({ ref: "a", name: "Ann E.", photo: null, person: null, wcf: false, mine: true, state: "shown", text: "Mine", at: "2026-12-23T15:00:00Z", shownOn: null, topic: "Work", picture: "p", alt: "A dog", workout: null, card: null, replies: [], ...over });
+  const post = (over: Partial<ForumPost>): ForumPost => ({ ref: "a", name: "Ann E.", photo: null, person: null, wcf: false, mine: true, state: "shown", text: "Mine", at: "2026-12-23T15:00:00Z", shownOn: null, topic: "Work", picture: "p", alt: "A dog", workout: null, card: null, to: null, title: "A subject", count: 0, newest: null, ...over });
   it("a post taken back goes, and leaves only an empty place while others' answers show under it", () => {
-    const { replies: _r, topic: _t, picture: _p, alt: _a, workout: _w, card: _c, ...reply } = post({ ref: "r", mine: false, text: "Answer" });
     expect(takenBack([post({}), post({ ref: "b" })], "a").map((p) => p.ref)).toEqual(["b"]);
-    expect(takenBack([post({ replies: [reply] })], "a")).toMatchObject([{ state: "gone", text: null, name: null, picture: null, alt: null, topic: null, replies: [{ text: "Answer" }] }]);
-    expect(takenBack([post({ replies: [reply] })], "r")).toMatchObject([{ state: "shown", replies: [] }]);
+    expect(takenBack([post({ count: 2 })], "a")).toMatchObject([{ state: "gone", title: null, text: null, name: null, picture: null, alt: null, topic: null, count: 2 }]);
+  });
+  const reply = (ref: string, to: string | null, state: ForumReply["state"] = "shown"): ForumReply => ({ ref, to, state, name: "Ann E.", photo: null, person: null, wcf: false, mine: true, text: `Words of ${ref}`, at: "2026-12-23T15:00:00Z", shownOn: null });
+  it("a reply taken back goes, or keeps an empty place while an answer to it shows", () => {
+    const all = [reply("a", null), reply("b", "a"), reply("c", "b"), reply("d", null)];
+    expect(replyTakenBack(all, "c").map((r) => r.ref)).toEqual(["a", "b", "d"]);
+    expect(replyTakenBack(all, "b")).toMatchObject([{ ref: "a" }, { ref: "b", state: "gone", text: null, name: null, mine: false }, { ref: "c", state: "shown" }, { ref: "d" }]);
+    // The last answer under an empty place goes, and the empty place with it.
+    expect(replyTakenBack(replyTakenBack(all, "b"), "c").map((r) => r.ref)).toEqual(["a", "d"]);
+  });
+  it("replies sit under what they answer, however deep, and an empty place isn't counted", () => {
+    const tree = branches([reply("a", null), reply("b", "a", "gone"), reply("c", "b"), reply("d", null), reply("e", "a"), reply("f", "not here")], (r) => r.ref, (r) => r.to, (r) => r.state === "gone");
+    const shape = (l: typeof tree): unknown => l.map((x) => [x.reply.ref, x.under, shape(x.answers)]);
+    expect(shape(tree)).toEqual([["a", 2, [["b", 1, [["c", 0, []]]], ["e", 0, []]]], ["d", 0, []], ["f", 0, []]]);
+  });
+  it("a post from before there were subjects is called by how it begins", () => {
+    expect(subjectOf({ title: "Boots", text: "Which ones?" })).toBe("Boots");
+    expect(subjectOf({ title: null, text: "Morning all\nMore words" })).toBe("Morning all");
+    const long = subjectOf({ title: null, text: "word ".repeat(40) });
+    expect([long.length <= 80, long.endsWith("word…")]).toEqual([true, true]);
+    expect(subjectOf({ title: null, text: null })).toBe("A post that is no longer showing");
+    expect(startOf("x".repeat(100), 20)).toBe(`${"x".repeat(19)}…`);
+  });
+  it("a list marks a post as new for a new reply too, and never by a time on the board", () => {
+    const p = post({ mine: false, at: "2026-12-01T00:00:00Z", shownOn: "2026-12-01T00:00:00Z" }), since = "2026-12-10T00:00:00Z";
+    expect([hasFresh(p, since), hasFresh({ ...p, newest: "2026-12-11T00:00:00Z" }, since), hasFresh({ ...p, newest: "2026-12-11T00:00:00Z" }, null), hasFresh({ ...p, newReply: true }, null)]).toEqual([false, true, false, true]);
   });
   it("a picture is made smaller, never bigger, and keeps its shape", () => {
     expect([fitted(4000, 3000, 1600), fitted(3000, 4000, 1600), fitted(800, 600, 1600), fitted(5000, 2, 1600)]).toEqual([{ w: 1600, h: 1200 }, { w: 1200, h: 1600 }, { w: 800, h: 600 }, { w: 1600, h: 1 }]);

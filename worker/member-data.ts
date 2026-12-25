@@ -415,9 +415,13 @@ export async function classCalendar(env: Env, contactId: string, mock: boolean, 
 /** Letters, marks and spaces only, so a name can carry no markup, link or number (a phone, an Id). */
 const NAME = /^[\p{L}\p{M}][\p{L}\p{M}' .-]*$/u;
 
-/** "Sam R." from first name and last initial. Anything else Salesforce might send about a person is dropped here. */
+/**
+ * "Sam R." from first name and last initial. Anything else Salesforce might send about a person is dropped here.
+ * An apostrophe as a phone types it (De’Andre) counts as a plain one: left as it came, the name failed the check, and that
+ * person was on nobody's list of classmates or alumni, and their battle buddy was told they had none.
+ */
 export function memberName(p: Record<string, unknown>): string | null {
-  const first = typeof p.first === "string" ? p.first.normalize("NFC").replace(/\s+/g, " ").trim().slice(0, 40) : "";
+  const first = typeof p.first === "string" ? p.first.normalize("NFC").replace(/[\u2018\u2019\u00B4`]/g, "'").replace(/\s+/g, " ").trim().slice(0, 40) : "";
   if (!first || !NAME.test(first)) return null;
   const initial = typeof p.initial === "string" && /^\p{Lu}$/u.test(p.initial) ? p.initial : null;
   return initial ? `${first} ${initial}.` : first;

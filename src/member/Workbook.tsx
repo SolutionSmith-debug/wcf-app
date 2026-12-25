@@ -4,8 +4,8 @@ import { ApiError } from "../lib/api";
 import { onLink } from "../lib/router";
 import { useAtHash } from "../lib/useAtHash";
 import {
-  READ_BY, THOUGHT_TOPICS, WORKBOOK_MAX, bySection, lessonHref, lessonName, lessonsOf,
-  type EntryKind, type Side, type ThoughtTopic, type WorkbookEntry, type WorkbookPage, type WorkbookPrompt,
+  READ_BY, THOUGHT_TOPICS, WORKBOOK_MAX, bySection, entryInput, lessonHref, lessonName, lessonsOf,
+  type EntryBox, type EntryKind, type Side, type ThoughtTopic, type WorkbookEntry, type WorkbookPage, type WorkbookPrompt,
 } from "../lib/workbook";
 import { memberApi, memberError } from "./api";
 import { Sure, SupportNote, useActs, whichDay } from "./forum-parts";
@@ -44,7 +44,7 @@ export interface Book {
   busy: boolean; msg: { ok: boolean; text: string } | null; support: number;
   /** Which box the last answer belongs beside. */
   at: string;
-  save: (at: string, v: { kind: EntryKind; topic?: ThoughtTopic | null; prompt?: WorkbookPrompt; entry?: WorkbookEntry; slide?: Slide | null; text: string }) => Promise<boolean>;
+  save: (at: string, v: EntryBox) => Promise<boolean>;
   remove: (at: string, e: WorkbookEntry) => Promise<boolean>;
   drafts: Map<string, string>;
 }
@@ -64,7 +64,7 @@ export function useBook(side: Side, n: number, onEnd: (why: string) => void): Bo
   const save: Book["save"] = (where, v) => {
     setAt(where);
     return act(async () => {
-      const done = await memberApi.workbookSave({ side, n, kind: v.kind, topic: v.topic ?? null, prompt: v.prompt?.ref ?? null, entry: v.entry?.ref ?? null, slide: v.slide ?? null, text: v.text, shared: v.entry?.shared ?? true });
+      const done = await memberApi.workbookSave(entryInput(side, n, v));
       setEntries((all) => (v.entry ? all.map((e) => (e.ref === v.entry!.ref ? done.entry : e)) : [done.entry, ...all]));
       if (done.support) setSupport((x) => x + 1);
       return v.entry ? "Saved." : v.kind === "Question" ? "Sent to WCF. The answer will show here." : v.kind === "Thought" ? "Sent to WCF." : "Saved.";

@@ -8,7 +8,7 @@ import { resetMock } from "../worker/mock";
 import { resetEventsMock } from "../worker/events-mock";
 import { makePass, readPass } from "../worker/event-pass";
 import { seal } from "../worker/crypto";
-import type { EventDetail, EventsList, HoursLog, PeopleAsk, VolunteerMap, VolunteerMatches } from "../src/lib/events-types";
+import { hoursWentIn, type EventDetail, type EventsList, type HoursLog, type PeopleAsk, type VolunteerMap, type VolunteerMatches } from "../src/lib/events-types";
 import { FLORIDA_AREAS, isAreaId } from "../src/lib/volunteer-areas";
 import { countAreas, placedIn } from "../worker/volunteer-map";
 
@@ -183,6 +183,27 @@ describe("volunteer hours and skills (sample data)", () => {
     expect(await bad({ hours: 0.1 })).toBe("bad_hours");
     expect(await bad({ eventId: "x" })).toBe("bad_request");
     expect((await eventLog()).map((l) => [l.action, l.record_id, l.detail])).toEqual([["volunteer.hours", PAST_EV, "entered"]]);
+  });
+
+  it("knows the hours went in when the answer to the save was lost, so a second press can't add them twice", async () => {
+    const ck = await signIn();
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+    const before = await (await get(ck, "/api/volunteers/hours")).json<HoursLog>();
+    const sent = { personId: CASEY, eventId: PAST_EV, day: today, hours: 4 };
+    // Nothing was saved: the log is as it was, so the page says it failed.
+    expect(hoursWentIn(before, before, sent)).toBe(false);
+    // Salesforce kept them and the answer never came: the log, read again, has them.
+    await post(ck, "/api/volunteers/hours", { contactId: CASEY, eventId: PAST_EV, day: today, hours: 4 });
+    const after = await (await get(ck, "/api/volunteers/hours")).json<HoursLog>();
+    expect(hoursWentIn(before, after, sent)).toBe(true);
+    // Never someone else's hours, another number of hours or another day, and never hours that were there before the press.
+    expect(hoursWentIn(before, after, { ...sent, personId: AVERY })).toBe(false);
+    expect(hoursWentIn(before, after, { ...sent, hours: 3 })).toBe(false);
+    expect(hoursWentIn(before, after, { ...sent, day: "2026-01-01" })).toBe(false);
+    expect(hoursWentIn(after, after, sent)).toBe(false);
+    // Nothing else stops the second press: the same hours sent again are simply added again.
+    const twice = await (await post(ck, "/api/volunteers/hours", { contactId: CASEY, eventId: PAST_EV, day: today, hours: 4 })).json<HoursLog>();
+    expect(twice.rows.filter((r) => r.personId === CASEY && r.day === today && r.hours === 4)).toHaveLength(2);
   });
 
   it("finds volunteers by skill, skill group and availability, best match first, with no contact details", async () => {

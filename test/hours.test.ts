@@ -14,7 +14,7 @@ import { now } from "../worker/session";
 import { TOOLS } from "../worker/agent-tools";
 import type { HoursLog } from "../src/lib/events-types";
 import { VOLUNTEER_TERMS } from "../src/lib/member-events";
-import { LINK_DAYS, STAFF_BACK_DAYS, WORK_KINDS, WORK_PLACES, checkEntry, cleanSignature, hoursIn, periodDays, type ApprovedHours, type HoursToApprove, type VolunteerHoursPerson } from "../src/lib/volunteer-hours";
+import { LINK_DAYS, STAFF_BACK_DAYS, WORK_KINDS, WORK_PLACES, checkEntry, cleanSignature, hoursIn, hoursWereSent, linkToken, periodDays, type ApprovedHours, type HoursToApprove, type MyHours, type VolunteerHoursPerson, type WorkEntry } from "../src/lib/volunteer-hours";
 import kindField from "../salesforce/objects/GW_Volunteers__Volunteer_Hours__c/fields/Work_Kind__c.field-meta.xml?raw";
 import placeField from "../salesforce/objects/GW_Volunteers__Volunteer_Hours__c/fields/Work_Place__c.field-meta.xml?raw";
 
@@ -74,6 +74,14 @@ describe("a volunteer's own link", () => {
       expect(await readHoursToken(e, bad), String(bad).slice(0, 30)).toBeNull();
   });
 
+  it("reads a link an email program mangled as one that doesn't work, never as a page that won't open", () => {
+    expect(linkToken("#WCFH1.abc_DEF-123")).toBe("WCFH1.abc_DEF-123");
+    expect(linkToken("#WCFH1.abc%2D123")).toBe("WCFH1.abc-123");
+    // A stray % or half a character can't be read as an address at all: no token, so the page says the link doesn't work.
+    for (const bad of ["#WCFH1.abc%", "#WCFH1.abc%E2%80", "#%zz"]) expect(linkToken(bad)).toBe("");
+    expect(linkToken("")).toBe("");
+  });
+
   it("opens that person's hours and certificate, and signs nobody in", async () => {
     const seen = world(), e = E(), b = new Browser(e), token = await link(e);
     const r = await b.post("/api/hours-link/open", { token });
@@ -94,6 +102,26 @@ describe("a volunteer's own link", () => {
     // The token is in no address the Worker called.
     expect(seen.some((s) => s.url.includes("WCFH1"))).toBe(false);
     expect((await logged()).map((l) => l.detail)).toEqual(["sent, link, agreed to the volunteer policies"]);
+  });
+
+  it("knows the hours were sent when the answer was lost, so nobody is told to send them again", async () => {
+    world();
+    const e = E(), b = new Browser(e), token = await link(e);
+    const open = async () => (await b.post("/api/hours-link/open", { token })).body as unknown as MyHours;
+    const sent = checkEntry(ENTRY) as WorkEntry, before = await open();
+    // Nothing was saved: the list is as it was, so the page says it didn't go.
+    expect(hoursWereSent(before, before, sent)).toBe(false);
+    // Salesforce kept them and the answer never came: read again, they are waiting.
+    await b.post("/api/hours-link/log", { token, ...ENTRY, agree: VOLUNTEER_TERMS.version });
+    const after = await open();
+    expect(after.waiting.map((w) => w.details)).toEqual(["ANN'S WORK", "Wrote posts"]);
+    expect(hoursWereSent(before, after, sent)).toBe(true);
+    // Never for other work, other hours or another day, and never for hours that were waiting before the press.
+    expect(hoursWereSent(before, after, { ...sent, details: "Wrote letters" })).toBe(false);
+    expect(hoursWereSent(before, after, { ...sent, hours: 3 })).toBe(false);
+    expect(hoursWereSent(before, after, { ...sent, kind: "Office and admin work" })).toBe(false);
+    expect(hoursWereSent(before, after, { ...sent, day: "2026-01-01" })).toBe(false);
+    expect(hoursWereSent(after, after, sent)).toBe(false);
   });
 
   it("names nobody else, and does nothing without a good token", async () => {

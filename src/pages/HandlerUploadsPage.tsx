@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, errorText } from "../lib/api";
 import { ago, shortDate } from "../lib/format";
-import { money, type StaffDue, type StaffUpload, type StorageUse, type UploadsShow } from "../lib/handler";
+import { money, mediaLook, type StaffDue, type StaffUpload, type StorageUse, type UploadsShow } from "../lib/handler";
 import { navigate } from "../lib/router";
 import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
@@ -54,6 +54,12 @@ export function HandlerUploadsPage({ show }: { show: UploadsShow }) {
                 {(shown) => <ul ref={list} className="sent">{shown.map((u, i) => <Item key={u.id} u={u} onDone={() => { used(i); reload(); }} />)}</ul>}
               </FirstRows>
             )}
+            {d.missing > 0 && (
+              <p className="hint">
+                These are the {show === "media" ? "largest" : "newest"} {d.items.length}. {d.missing.toLocaleString("en-US")} {show === "media" ? "smaller" : "older"} {d.missing === 1 ? "one isn\u2019t" : "ones aren\u2019t"} listed
+                {show === "new" ? ": they are waiting too, and show here as you mark these seen." : "."}
+              </p>
+            )}
           </Section>
           {d.storage && <Storage u={d.storage} />}
         </>
@@ -97,6 +103,8 @@ function Item({ u, onDone }: { u: StaffUpload; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState(false);
   const inApp = u.kind === "photo" || u.kind === "video";
+  // A HEIC photo is tried as a picture first, because Safari can draw one. Where it can't be drawn, the button to download it stays.
+  const [undrawn, setUndrawn] = useState(false);
   const title = [KIND[u.kind], u.category].filter(Boolean).join(": ");
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -119,9 +127,17 @@ function Item({ u, onDone }: { u: StaffUpload; onDone: () => void }) {
       </p>
       {u.note && <p className="sent-note">{u.note}</p>}
       {msg && <p className="error" role="alert">{msg}</p>}
-      {media && (media.type.startsWith("video/")
-        ? <video className="media" controls preload="metadata" src={media.url} aria-label={`${title} from ${u.handlerName}`} />
-        : <img className="media" src={media.url} alt={`${title} from ${u.handlerName}`} />)}
+      {media && mediaLook(media.type) === "video" && <video className="media" controls preload="metadata" src={media.url} aria-label={`${title} from ${u.handlerName}`} />}
+      {media && mediaLook(media.type) === "picture" && <img className="media" src={media.url} alt={`${title} from ${u.handlerName}`} />}
+      {media && mediaLook(media.type) === "file" && !undrawn && (
+        <img className="media" src={media.url} alt={`${title} from ${u.handlerName}`} onError={() => setUndrawn(true)} />
+      )}
+      {media && mediaLook(media.type) === "file" && (
+        <p>
+          <a className="btn-line" href={media.url} download>Download the photo<span className="sr-only"> {title} from {u.handlerName}</span></a>
+          {undrawn && <>{" "}<span className="hint">It&rsquo;s a HEIC photo, which most browsers can&rsquo;t show in a page.</span></>}
+        </p>
+      )}
       <div className="row-actions">
         {inApp && !media && (
           <button type="button" className="btn-line" disabled={busy} onClick={() => void run(async () => setMedia(await api.handlerPlay(u.id)))}>

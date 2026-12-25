@@ -239,7 +239,7 @@ private class WCF_MemberTrainingTest {
         System.assertEquals(5, done.Points__c);
         System.assertNotEquals(null, done.Marked_At__c);
         WCF_Module_Progress__c pr = [SELECT Passed_On__c, Key__c FROM WCF_Module_Progress__c WHERE Contact__c = :a];
-        System.assertEquals(done.Submitted_At__c.dateGmt(), pr.Passed_On__c);
+        System.assertEquals(Date.valueOf(WCF_MemberTraining.signedDay(done.Submitted_At__c)), pr.Passed_On__c, 'the day in Florida');
         System.assertEquals(WCF_Training.progressKey(a, mod(0).Id), pr.Key__c);
 
         Test.startTest();   // a second allowance of queries: this test makes many requests
@@ -317,6 +317,15 @@ private class WCF_MemberTrainingTest {
         System.assertEquals(false, wrong.get('correct'));
         System.assertEquals('A', wrong.get('yours'));
         System.assertEquals('B', wrong.get('right'));
+    }
+
+    @IsTest static void anEveningPassKeepsItsDayInFlorida() {
+        Id a = who('TrainOne');
+        // Eight in the evening of December 23 in Florida is already December 24 in UTC.
+        insert new WCF_Quiz_Attempt__c(Contact__c = a, Module__c = mod(1).Id, Submitted_At__c = Datetime.newInstanceGmt(2026, 12, 24, 1, 0, 0),
+            Status__c = WCF_Training.PASSED, Points__c = 5, Points_Possible__c = 5, Points_Needed__c = 4, Auto_Points__c = 5, Answers__c = '{"1":"B"}');
+        System.assertEquals(Date.newInstance(2026, 12, 23), [SELECT Passed_On__c FROM WCF_Module_Progress__c WHERE Contact__c = :a].Passed_On__c,
+            'the same day the handler saw, not the next one');
     }
 
     @IsTest static void otherCoursesStayOut() {

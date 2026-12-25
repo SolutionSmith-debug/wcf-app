@@ -9,6 +9,7 @@ import { QuickFind } from "./QuickFind";
 import { Icon } from "./Icon";
 import { OwnMenu } from "./OwnMenu";
 import { BackButton } from "./BackButton";
+import { JumpTo } from "./Section";
 import { staffMark, titleMark } from "../lib/marks";
 import { staffBackLabel, staffParent } from "../lib/back";
 import { useMenuHidden } from "../lib/useMenuHidden";
@@ -139,7 +140,8 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
   }, [current, menu.hidden]);
   return (
     <div className="shell">
-      <a className="skip" href="#main">Skip to content</a>
+      {/* Not a plain #main link: the browser's own step would make the Back button forget where this page was opened from. */}
+      <JumpTo className="skip" id="main">Skip to content</JumpTo>
       <header className="top">
         <a href="/" onClick={onLink} className="brand" aria-label="WCF Home">
           <img src="/brand-white.png" alt="Warriors Choice Foundation" width="292" height="38" />

@@ -275,8 +275,10 @@ function call<T = unknown>(c: C, method: "GET" | "POST", path: string, query?: R
 timeStaff.get("/", async (c) => {
   const today = todayEt();
   const from = c.req.query("from") ?? weekStart(today);
+  // Checked before the week's last day is worked out from it: six days can't be added to a day that doesn't exist.
+  if (!isDay(from)) return c.json({ error: "bad_request" }, 400);
   const to = c.req.query("to") ?? addDays(from, 6);
-  if (!isDay(from) || !isDay(to) || to < from || daysBetween(from, to) > MAX_RANGE_DAYS) return c.json({ error: "bad_request" }, 400);
+  if (!isDay(to) || to < from || daysBetween(from, to) > MAX_RANGE_DAYS) return c.json({ error: "bad_request" }, 400);
   if (useMock(c.env, c.req.url)) return c.json(mockMine(from, to));
   try {
     return c.json(cleanMine(await call(c, "GET", "/mine", { from, to }), from, to));

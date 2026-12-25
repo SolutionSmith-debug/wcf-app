@@ -195,6 +195,16 @@ describe("routes, as the signed-in staff user", () => {
     }
   });
 
+  // The page's half (its address takes only a real day) is in test/back-button.test.ts, the one test that may load the router.
+  it("a week that starts on a day that doesn't exist is turned away", async () => {
+    salesforce();
+    const cookie = await staff();
+    // With no last day given, the Worker works it out from the first: that must not be tried on a day that isn't one.
+    for (const q of ["from=2026-13-45", "from=2026-02-30", "from=abc"]) {
+      expect((await call(e, `${APP}/api/time?${q}`, { cookie })).status, q).toBe(400);
+    }
+  });
+
   it("saves only the entry's own fields and logs what was done, never minutes or notes", async () => {
     salesforce();
     const cookie = await staff();

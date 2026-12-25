@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import { planErrorText } from "../../lib/event-plan-api";
-import { PLAN_MAX as MAX, type Bottom, type Counted, type PlanCost, type PlanFile, type PlanIncome, type PlanPart, type PlanRole, type PlanSave, type RoleKind } from "../../lib/event-plan";
+import { PLAN_MAX as MAX, addedCost, type Bottom, type Counted, type PlanCost, type PlanFile, type PlanIncome, type PlanPart, type PlanRole, type PlanSave, type RoleKind } from "../../lib/event-plan";
 import { fullDay, money, todayEt } from "../../lib/format";
 import { MAX_DOC_BYTES } from "../../lib/handler";
 import { OpForm, type Field } from "../OpForm";
@@ -10,9 +10,9 @@ import { Section } from "../Section";
 // their receipts, money typed by hand and pictures. A Holder says which of the two a row or a form belongs to.
 
 export interface Holder {
-  busy: boolean; categories: string[]; costs: { id: string }[]; fileUrl: (id: string) => string;
+  busy: boolean; categories: string[]; costs: PlanCost[]; fileUrl: (id: string) => string;
   /** For a form: saves, shows the new page, and lets the form word a refusal itself. Answers with this holder's costs. */
-  save: (s: PlanSave) => Promise<{ id: string }[]>;
+  save: (s: PlanSave) => Promise<PlanCost[]>;
   /** For a button: the same, with what happened said at the top. */
   tap: (s: PlanSave, said: string) => void;
   drop: (what: PlanPart, id: string, said: string) => void;
@@ -175,10 +175,10 @@ export function AddCost({ t, pick }: { t: Holder; pick?: ReactNode }) {
       setNote("We couldn't read this receipt. Please type the details.");
     }
   };
-  // The new cost is the one that wasn't there before: its receipt goes on it.
+  // The receipt goes on the cost this form just added: the new one that says what was typed, because someone else may have added a cost meanwhile.
   const save = async (b: Record<string, unknown>) => {
-    const had = new Set(t.costs.map((c) => c.id)), f = file, now = await t.save({ what: "cost", ...b } as PlanSave);
-    const added = now.find((c) => !had.has(c.id));
+    const had = t.costs, f = file, now = await t.save({ what: "cost", ...b } as PlanSave);
+    const added = addedCost(had, now, b);
     setOpen(false);
     if (f && added) await t.attach([f], added.id);
   };

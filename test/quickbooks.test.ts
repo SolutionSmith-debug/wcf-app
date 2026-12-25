@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { json, outside, type Seen } from "./member-helpers";
 import { forgetBooks, shapeReport } from "../worker/quickbooks";
-import { accounts, againstLastYear, bookMonths, finishedThrough, inMonth, isUnsorted, type Books, type BooksAnswer } from "../src/lib/books";
+import { accounts, againstLastYear, bookMonths, finishedThrough, inMonth, isUnsorted, notCompared, restByMonth, type Books, type BooksAnswer } from "../src/lib/books";
+import { sum } from "../src/lib/finance";
 
 const APP = "https://app.warriorschoice.org";
 const LOCAL = "http://localhost:5173";
@@ -70,6 +71,17 @@ describe("the page's sums", () => {
     expect(inMonth(spent, "2026-12")).toBe(160);
     expect(["Uncategorized Expense", "Ask My Accountant", "Travel"].map(isUnsorted)).toEqual([true, true, false]);
   });
+  it("keeps a month's columns adding up to its total when an account comes to nothing over the period", () => {
+    // 400 went to Travel in November and was moved out of it in December: nothing over both months, and still in each.
+    const rows = [...spent, { month: "2026-11", name: "Travel", amount: 400 }, { month: "2026-12", name: "Travel", amount: -400 }, { month: "2026-12", name: "Supplies", amount: 30 }];
+    const months = ["2026-11", "2026-12"], own = ["Payroll", "Trainers", "Office G&A", "Uncategorized Expense"];
+    const rest = restByMonth(rows, months, own);
+    expect(rest && [...rest]).toEqual([["2026-11", 400], ["2026-12", -370]]);
+    for (const m of months) expect(sum([...own.map((name) => inMonth(rows.filter((r) => r.name === name), m)), rest!.get(m)!])).toBe(inMonth(rows, m));
+    // With nothing but that account outside the columns, the column is still there.
+    expect(restByMonth(rows.filter((r) => r.name !== "Supplies"), months, own)).toEqual(new Map([["2026-11", 400], ["2026-12", -400]]));
+    expect(restByMonth(spent, months, own)).toBeNull();
+  });
   it("starts at the first month with anything in the books", () => {
     expect(bookMonths({ spent, income, today: "2026-12-23" }, "12m")).toEqual(["2026-11", "2026-12"]);
     expect(bookMonths({ spent, income, today: "2026-12-23" }, "2025")).toEqual([]);
@@ -87,6 +99,11 @@ describe("the page's sums", () => {
     expect(againstLastYear({ ...d, today: "2026-01-20" })).toBeNull();
     expect(againstLastYear({ ...d, spent: year(2026, 150, 11) })).toBeNull();
     expect(finishedThrough({ spent: [], income: [], today: "2026-12-23" })).toBeNull();
+    // In January last year is all there: what is missing is a finished month of this year, and the page must not say otherwise.
+    expect(notCompared({ ...d, today: "2026-01-20" })).toBe("early");
+    expect(notCompared({ ...d, spent: year(2026, 150, 11) })).toBe("none");
+    expect(notCompared({ spent: [], income: [], today: "2026-12-23" })).toBe("none");
+    expect(notCompared(d)).toBeNull();
   });
 });
 

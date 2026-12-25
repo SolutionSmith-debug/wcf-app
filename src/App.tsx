@@ -26,7 +26,7 @@ export function App() {
   return (
     <PageGuard at={location.pathname}>
       <Suspense fallback={boot}>
-        {route.name === "tag" ? <TagPage /> : route.name === "member" ? <MemberApp page={route.page} n={route.n} event={route.event} tab={route.tab} lift={route.lift} mine={route.mine} view={route.view} command={route.command} athlete={route.athlete} /> : <StaffApp route={route} />}
+        {route.name === "tag" ? <TagPage /> : route.name === "member" ? <MemberApp page={route.page} n={route.n} event={route.event} tab={route.tab} lift={route.lift} mine={route.mine} view={route.view} command={route.command} athlete={route.athlete} post={route.post} /> : <StaffApp route={route} />}
       </Suspense>
     </PageGuard>
   );
@@ -85,7 +85,12 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" | "tag" }>
       navigate("/");
       return null;
     }
-    const reason = route.name === "login" ? route.error : state.kind === "out" ? state.reason : null;
+    // The address says why only when Salesforce sent someone back here. Signing out after 30 quiet minutes also goes to
+    // /login, with its reason kept in the page: without it the sign-in page said nothing about what happened.
+    // "expired" in the address is Salesforce's own sign-in taking too long. From the app itself it is the 12-hour limit,
+    // and someone on Home when that comes has "/" to go back to as well, so only where the word came from tells them apart.
+    const asked = route.name === "login" ? route.error : null;
+    const reason = asked === "expired" ? "expired_state" : asked ?? (state.kind === "out" ? state.reason : null);
     const back = route.name === "login" ? "/" : location.pathname + location.search;
     return <LoginPage reason={reason} returnTo={back} />;
   }

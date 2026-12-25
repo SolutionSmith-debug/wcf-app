@@ -2405,7 +2405,7 @@ describe("a dog handler's uploads are theirs alone", () => {
     const pr = await (await call(e, `${APP}/api/handler-uploads/practice?weeks=4`, { cookie })).json<{ rows: Record<string, unknown>[] }>();
     expect(pr.rows).toHaveLength(1);
     expect(pr.rows[0]).toMatchObject({ handlerName: "Ann Example", dogName: "Ranger", quiet: false, lastOn: today(), topSkills: ["Sit"] });
-    expect(JSON.stringify([due, pr])).not.toMatch(/leak|a0X|a0Y/);
+    expect(JSON.stringify([due, pr])).not.toMatch(/leak|a0[XY](WK|SA)/);
     // A dog's photo opens with the ref from their own list, never with an Id or a member's cookie.
     const photo = `${APP}/api/handler-uploads/dog/${String(pr.rows[0].dogRef)}/photo`;
     expect((await call(e, photo, { cookie })).status).toBe(200);
@@ -2942,8 +2942,11 @@ describe("the member community: a member reaches only their own spaces, and noth
   const ef: Env = { ...e, MEMBER_COMMUNITY: "1" };
   const CONTACT_C = "003WK0000000CCCCCC";
   const F = "/api/member/forum";
-  type Feed = { open: boolean; posting: boolean; topics: { ref: string; name: string }[]; groups: { ref: string; name: string; joined: boolean; members: number; fresh: boolean }[]; notices: { on: boolean } | null; messages: boolean; spaces: { ref: string; kind: string; name: string | null; more: string | null; posts: (Record<string, unknown> & { ref: string; replies: (Record<string, unknown> & { ref: string })[] })[] }[] };
+  type Row = Record<string, unknown> & { ref: string; count: number };
+  type Thread = { kind: string; name: string | null; post: Row; replies: (Record<string, unknown> & { ref: string; to: string | null })[]; missing: number };
+  type Feed = { open: boolean; posting: boolean; topics: { ref: string; name: string }[]; groups: { ref: string; name: string; joined: boolean; members: number; fresh: boolean }[]; notices: { on: boolean } | null; messages: boolean; spaces: { ref: string; kind: string; name: string | null; more: string | null; posts: Row[] }[] };
   const feed = async (b: Browser) => (await b.go(F)).json<Feed>();
+  const opened = async (b: Browser, post: string) => (await b.post(`${F}/thread`, { post })).body as unknown as Thread;
   const sealFor = (o: Record<string, unknown>) => seal(e.TOKEN_ENC_KEY, JSON.stringify({ x: now() + 600, ...o }));
   const sent = (route: string) => ff.calls.filter((c) => c.route === route).map((c) => c.body);
   const LEAKS = /a2[PGTMR]WK|a1OWK|003WK|005WK|069WK|LEAK|leak@|Example|Moderator|heldFor|reporters|Watch phrase|Review first|watchPhrases|staffName|authorId|"who"/;
@@ -2961,7 +2964,7 @@ describe("the member community: a member reaches only their own spaces, and noth
     expect((await (await a.go("/api/member/session")).json<{ communityOpen: boolean }>()).communityOpen).toBe(false);
     expect([(await a.go(F)).status, await (await a.go(F)).json()]).toEqual([503, { error: "not_connected" }]);
     expect((await a.go(`${F}/new`)).status).toBe(503);
-    for (const path of ["older", "post", "reply", "report", "remove", "open", "group", "seen", "notices", "about"]) expect((await a.post(`${F}/${path}`, { text: "Hello" })).status, path).toBe(503);
+    for (const path of ["older", "thread", "post", "reply", "report", "remove", "open", "group", "seen", "notices", "about"]) expect((await a.post(`${F}/${path}`, { text: "Hello" })).status, path).toBe(503);
     expect(seen.filter((s) => s.url.includes("wcfmemberforum"))).toEqual([]);
     const on = await join(CONTACT_B, "bo@example.org", ef);
     expect((await (await on.go("/api/member/session")).json<{ communityOpen: boolean }>()).communityOpen).toBe(true);
@@ -2972,7 +2975,7 @@ describe("the member community: a member reaches only their own spaces, and noth
   it("shows their own spaces, re-shaped, by first name and last initial, with refs made for them alone", async () => {
     salesforce();
     const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
-    const cy = seed({ kind: "class", author: CONTACT_C, text: "Class A words\r\n\r\n\r\n\r\nfrom Cy\u0007" });
+    const cy = seed({ kind: "class", author: CONTACT_C, title: "Sunday\nhike", text: "Class A words\r\n\r\n\r\n\r\nfrom Cy\u0007" });
     seed({ kind: "class", parent: cy.id, author: CONTACT_A, text: "Ann's waiting reply", status: "waiting", heldFor: "Review first", shownOn: null });
     seed({ kind: "class", parent: cy.id, author: CONTACT_C, text: "Cy's waiting reply", status: "waiting", heldFor: "Watch phrase", watch: true, shownOn: null });
     seed({ kind: "class", author: null, text: "From WCF" });
@@ -2983,14 +2986,19 @@ describe("the member community: a member reaches only their own spaces, and noth
     expect(f).toMatchObject({ open: true, posting: true });
     expect(f.spaces.map((s) => [s.kind, s.name, Object.keys(s).sort()])).toEqual([["class", "Class A", ["kind", "more", "name", "posts", "ref"]]]);
     const [wcf, post] = f.spaces[0].posts;
-    expect(Object.keys(post).sort()).toEqual(["alt", "at", "card", "mine", "name", "person", "photo", "picture", "ref", "replies", "shownOn", "state", "text", "topic", "wcf", "workout"]);
+    expect(Object.keys(post).sort()).toEqual(["alt", "at", "card", "count", "mine", "name", "newest", "person", "photo", "picture", "ref", "shownOn", "state", "text", "title", "to", "topic", "wcf", "workout"]);
     // The handle is for Message and Block. Nobody gets one to themselves or to WCF.
-    expect(post).toMatchObject({ name: "Cy E.", person: expect.stringMatching(/^[A-Za-z0-9_-]{20,}$/), mine: false, wcf: false, state: "shown", text: "Class A words\n\nfrom Cy" });
+    expect(post).toMatchObject({ name: "Cy E.", person: expect.stringMatching(/^[A-Za-z0-9_-]{20,}$/), mine: false, wcf: false, state: "shown", title: "Sunday hike", text: "Class A words\n\nfrom Cy", count: 1, newest: null, card: null });
     expect(String(post.photo)).toMatch(/^[A-Za-z0-9_-]{20,}$/);
-    expect(post.replies.map(({ ref: _r, at: _a, ...x }) => x)).toEqual([{ name: "Ann E.", person: null, shownOn: null, photo: null, wcf: false, mine: true, state: "waiting", text: "Ann's waiting reply" }]);
+    // The list says only how many replies there are. Their words come when the post is opened.
+    expect(raw).not.toMatch(/waiting reply/);
+    const open = await opened(a, post.ref);
+    expect(open).toMatchObject({ kind: "class", name: "Class A", missing: 0, post: { ref: post.ref, title: "Sunday hike", count: 1 } });
+    expect(JSON.stringify(open)).not.toMatch(LEAKS);
+    expect(open.replies.map(({ ref: _r, at: _a, ...x }) => x)).toEqual([{ to: null, name: "Ann E.", person: null, shownOn: null, photo: null, wcf: false, mine: true, state: "waiting", text: "Ann's waiting reply" }]);
     expect(wcf).toMatchObject({ name: null, wcf: true, mine: false, photo: null, text: "From WCF" });
     expect(raw).not.toMatch(LEAKS);
-    expect(raw).not.toMatch(/Class B|Graduate words|Cy's waiting/);
+    expect(raw + JSON.stringify(open)).not.toMatch(/Class B|Graduate words|Cy's waiting/);
     // Bo is in another class and has finished: those two spaces, and nothing of class A.
     const theirs = await (await b.go(F)).text();
     expect((JSON.parse(theirs) as Feed).spaces.map((s) => s.kind)).toEqual(["class", "graduates"]);
@@ -3014,26 +3022,28 @@ describe("the member community: a member reaches only their own spaces, and noth
     ff.settings.board = true;
     const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
     const work = group("topic", "Work"), at = (iso: string) => ({ at: iso, shownOn: Date.parse(iso) });
-    const top = seed({ kind: "board", author: CONTACT_B, text: "Hard week", group: work.id, picture: testJpeg(300, 200), alt: "Bo at home", workout: "Bo's day\nPlank | 3 | 30 sec |  | ", ...at("2026-12-20T04:31:07Z") });
+    const top = seed({ kind: "board", author: CONTACT_B, title: "Up at night", text: "Hard week", group: work.id, picture: testJpeg(300, 200), alt: "Bo at home", workout: "Bo's day\nPlank | 3 | 30 sec |  | ", ...at("2026-12-20T04:31:07Z") });
     seed({ kind: "board", parent: top.id, author: CONTACT_B, text: "Still here", ...at("2026-12-20T15:42:11Z") });
-    seed({ kind: "board", parent: top.id, author: CONTACT_C, text: "Same", ...at("2026-12-20T16:00:59Z") });
+    seed({ kind: "board", parent: top.id, to: ff.posts.at(-1)!.id, author: CONTACT_C, text: "Same", ...at("2026-12-20T16:00:59Z") });
     seed({ kind: "board", parent: top.id, author: null, text: "From WCF", ...at("2026-12-20T17:00:59Z") });
     // Ann and Bo are in different classes, and Ann hasn't finished: the board is the one space they share.
     const f = await feed(a), board = f.spaces.find((s) => s.kind === "board")!;
     expect(f.spaces.map((s) => s.kind)).toEqual(["class", "board"]);
     const others = { name: null, photo: null, person: null, wcf: false, mine: false, state: "shown", shownOn: null, nameless: true, fresh: true };
-    const [{ ref: _p, replies, ...post }] = board.posts;
+    const [{ ref: postRef, ...post }] = board.posts;
     // The day only: 4:31 AM UTC is still the 19th in Florida.
-    expect(post).toEqual({ ...others, text: "Hard week", at: "2026-12-19T12:00:00.000Z", topic: null, picture: null, alt: null, workout: null, card: null });
+    expect(post).toEqual({ ...others, to: null, title: "Up at night", count: 3, newest: null, newReply: true, text: "Hard week", at: "2026-12-19T12:00:00.000Z", topic: null, picture: null, alt: null, workout: null, card: null });
     // The writer's own reply reads exactly like anyone else's: nothing links the two.
-    expect(replies.map(({ ref: _r, ...x }) => x)).toEqual([
-      { ...others, text: "Still here", at: "2026-12-20T12:00:00.000Z" }, { ...others, text: "Same", at: "2026-12-20T12:00:00.000Z" },
-      { name: null, photo: null, person: null, wcf: true, mine: false, state: "shown", shownOn: null, fresh: true, text: "From WCF", at: "2026-12-20T12:00:00.000Z" },
+    const open = await opened(a, postRef), { ref: _p, ...top1 } = open.post;
+    expect(top1).toEqual(post);
+    expect(open.replies.map(({ ref: _r, ...x }) => x)).toEqual([
+      { ...others, to: null, text: "Still here", at: "2026-12-20T12:00:00.000Z" }, { ...others, to: open.replies[0].ref, text: "Same", at: "2026-12-20T12:00:00.000Z" },
+      { to: null, name: null, photo: null, person: null, wcf: true, mine: false, state: "shown", shownOn: null, fresh: true, text: "From WCF", at: "2026-12-20T12:00:00.000Z" },
     ]);
     // Every way to read it again gives the same. The handles are left out: they are encrypted, new each time, and random letters could spell a name.
-    const words = (v: unknown) => JSON.stringify(v, (k, x) => (k === "ref" || k === "more" ? undefined : x));
+    const words = (v: unknown) => JSON.stringify(v, (k, x) => (k === "ref" || k === "more" || k === "to" ? undefined : x));
     const again = await a.post(`${F}/open`, { space: board.ref });
-    for (const raw of [words(board), words(again.body)]) {
+    for (const raw of [words(board), words(again.body), words(open)]) {
       expect(raw).not.toMatch(LEAKS);
       expect(raw).not.toMatch(/Bo|Cy|:31|:42|04:|15:|16:/);
     }
@@ -3044,15 +3054,15 @@ describe("the member community: a member reaches only their own spaces, and noth
     expect((older.body.posts as { text: string }[]).map((p) => p.text)).toEqual(["Hard week"]);
     expect(words(older.body)).not.toMatch(/Bo|Cy|:31|:42/);
     // Blocking someone, or the writer leaving, changes nothing there: a post that went away would say whose it was.
-    const texts = async () => (await feed(a)).spaces[1].posts.map((p) => [p.text, p.replies.length]);
+    const texts = async () => Promise.all((await feed(a)).spaces[1].posts.map(async (p) => [p.text, p.count, (await opened(a, p.ref)).replies.map((x) => [x.state, x.text])]));
     const before = await texts();
     ff.blocks.add(`${CONTACT_A}>${CONTACT_B}`);
     ff.people.set(CONTACT_B, { first: "Bo", last: "Example", classId: CLASS_B, graduate: false, photo: null });
     expect(await texts()).toEqual(before);
     // Their own post says so to them alone, and the log doesn't say where it was.
-    const mine = await a.post(`${F}/post`, { space: (await feed(a)).spaces[1].ref, text: "My words" });
+    const mine = await a.post(`${F}/post`, { space: (await feed(a)).spaces[1].ref, title: "A subject", text: "My words" });
     expect(mine.body.post).toMatchObject({ mine: true, nameless: true, name: null, photo: null, person: null, shownOn: null, at: expect.stringMatching(/T12:00:00\.000Z$/) });
-    expect(sent("POST post")).toEqual([{ contact: CONTACT_A, kind: "board", text: "My words" }]);
+    expect(sent("POST post")).toEqual([{ contact: CONTACT_A, kind: "board", title: "A subject", text: "My words" }]);
     const bobs = (await feed(b)).spaces.find((s) => s.kind === "board")!, hers = bobs.posts.find((p) => p.text === "My words")!;
     expect(hers).toMatchObject({ mine: false, nameless: true, name: null, photo: null, person: null });
     expect((await b.post(`${F}/reply`, { post: hers.ref, text: "Thank you" })).status).toBe(200);
@@ -3072,12 +3082,12 @@ describe("the member community: a member reaches only their own spaces, and noth
     const f = await feed(b), ref = f.spaces.find((s) => s.kind === "board")!.ref, asked = ff.calls.length;
     group("topic", "Work");
     const topic = (await feed(b)).topics[0].ref, photo = btoa(String.fromCharCode(...testJpeg(300, 200))), workout = await sealFor({ p: "fitmine", c: CONTACT_B, i: "a2WWK00000WORK0001" });
-    expect((await b.post(`${F}/post`, { space: ref, text: "Hi", topic })).status).toBe(404);
-    for (const extra of [{ photo }, { photo, alt: "Me" }, { workout }]) expect(await b.post(`${F}/post`, { space: ref, text: "Hi", ...extra }), Object.keys(extra).join()).toEqual({ status: 400, body: { error: "bad_request" } });
+    expect((await b.post(`${F}/post`, { space: ref, title: "A subject", text: "Hi", topic })).status).toBe(404);
+    for (const extra of [{ photo }, { photo, alt: "Me" }, { workout }]) expect(await b.post(`${F}/post`, { space: ref, title: "A subject", text: "Hi", ...extra }), Object.keys(extra).join()).toEqual({ status: 400, body: { error: "bad_request" } });
     expect(ff.calls.slice(asked).map((c) => c.route)).toEqual(["GET feed"]); // the photo was never sent on
     ff.people.set(CONTACT_B, { first: "Bo", last: "Example", classId: null, graduate: false, photo: null });
     expect((await feed(b)).spaces).toEqual([]);
-    expect((await b.post(`${F}/post`, { space: ref, text: "Hi" })).status).toBe(404);
+    expect((await b.post(`${F}/post`, { space: ref, title: "A subject", text: "Hi" })).status).toBe(404);
     ff.people.set(CONTACT_B, { first: "Bo", last: "Example", classId: CLASS_B, graduate: true, photo: null });
     ff.settings.board = false;
     expect((await feed(b)).spaces.map((s) => s.kind)).toEqual(["class", "graduates"]);
@@ -3100,26 +3110,26 @@ describe("the member community: a member reaches only their own spaces, and noth
     salesforce();
     const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
     const space = (await feed(a)).spaces[0].ref;
-    const r = await a.post(`${F}/post`, { space, text: "  Hello class\r\n\r\n\r\n\r\nfrom Ann  " });
+    const r = await a.post(`${F}/post`, { space, title: "A subject", text: "  Hello class\r\n\r\n\r\n\r\nfrom Ann  " });
     expect(r.status).toBe(200);
     expect(Object.keys(r.body).sort()).toEqual(["post", "support"]);
     expect(r.body.support).toBe(false);
-    expect(r.body.post).toMatchObject({ name: "Ann E.", mine: true, state: "shown", text: "Hello class\n\nfrom Ann", photo: null, replies: [] });
+    expect(r.body.post).toMatchObject({ name: "Ann E.", mine: true, state: "shown", title: "A subject", text: "Hello class\n\nfrom Ann", photo: null, count: 0, newest: null });
     expect(JSON.stringify(r.body)).not.toMatch(LEAKS);
-    expect(sent("POST post")).toEqual([{ contact: CONTACT_A, kind: "class", cohort: CLASS_A, text: "Hello class\n\nfrom Ann" }]);
+    expect(sent("POST post")).toEqual([{ contact: CONTACT_A, kind: "class", cohort: CLASS_A, title: "A subject", text: "Hello class\n\nfrom Ann" }]);
     // Anything that names a record, a person or a space by its Id is refused before Salesforce is asked.
-    for (const bad of [{ space, text: "Hi", contact: CONTACT_B }, { space, text: "Hi", author: CONTACT_B }, { text: "Hi", cohort: CLASS_B, kind: "class" }, { space }, { text: "Hi" }, { space: CLASS_B, text: "Hi" }, [], "x"])
+    for (const bad of [{ space, text: "Hi", contact: CONTACT_B }, { space, text: "Hi", author: CONTACT_B }, { text: "Hi", cohort: CLASS_B, kind: "class" }, { space }, { space, text: "Hi" }, { space, title: "Hi" }, { text: "Hi" }, { space: CLASS_B, text: "Hi" }, [], "x"])
       expect((await a.go(`${F}/post`, { method: "POST", body: bad })).status, JSON.stringify(bad)).toBeGreaterThanOrEqual(400);
-    for (const text of ["", "   \n ", 7, null, "x".repeat(2001)]) expect(await a.post(`${F}/post`, { space, text }), String(text).slice(0, 9)).toEqual({ status: 400, body: { error: "bad_text" } });
+    for (const text of ["", "   \n ", 7, null, "x".repeat(2001)]) expect(await a.post(`${F}/post`, { space, title: "A subject", text }), String(text).slice(0, 9)).toEqual({ status: 400, body: { error: "bad_text" } });
     expect((await a.go(`${F}/post?contact=${CONTACT_B}`, { method: "POST", body: { space, text: "Hi" } })).status).toBe(400);
-    expect((await a.go(`${F}/post`, { method: "POST", body: { space, text: "Hi" }, write: false })).status).toBe(403);
+    expect((await a.go(`${F}/post`, { method: "POST", body: { space, title: "A subject", text: "Hi" }, write: false })).status).toBe(403);
     // Bo can't use Ann's ref, a ref that has run out, or one made for something else.
     for (const forged of [space, await sealFor({ p: "fspace", c: CONTACT_A, k: "class", i: CLASS_A }), await sealFor({ p: "fspace", c: CONTACT_B, k: "class", i: CLASS_B, x: now() - 1 }),
       await sealFor({ p: "fpost", c: CONTACT_B, k: "class", i: CLASS_B }), await sealFor({ p: "fspace", c: CONTACT_B, k: "class", i: null }), await sealFor({ p: "fspace", c: CONTACT_B, k: "staff", i: CLASS_B }), space.slice(0, -2)])
-      expect(await b.post(`${F}/post`, { space: forged, text: "Let me in" })).toEqual({ status: 404, body: { error: "not_found" } });
+      expect(await b.post(`${F}/post`, { space: forged, title: "A subject", text: "Let me in" })).toEqual({ status: 404, body: { error: "not_found" } });
     expect(sent("POST post")).toHaveLength(1);
     // Even a ref the app itself made for Bo can't reach a space Salesforce says Bo isn't in.
-    expect((await b.post(`${F}/post`, { space: await sealFor({ p: "fspace", c: CONTACT_B, k: "class", i: CLASS_A }), text: "Let me in" })).status).toBe(404);
+    expect((await b.post(`${F}/post`, { space: await sealFor({ p: "fspace", c: CONTACT_B, k: "class", i: CLASS_A }), title: "Hi", text: "Let me in" })).status).toBe(404);
     expect(ff.posts.map((p) => [p.author, p.cohort])).toEqual([[CONTACT_A, CLASS_A]]);
     const log = (await env.DB.prepare("SELECT record_id, outcome, detail FROM audit_log WHERE action = 'member.forum'").all()).results;
     expect(log).toEqual([{ record_id: CONTACT_A, outcome: "ok", detail: "post" }]);
@@ -3129,21 +3139,64 @@ describe("the member community: a member reaches only their own spaces, and noth
     salesforce();
     const a = await join(CONTACT_A, "ann@example.org", ef), c = await join(CONTACT_C, "cy@example.org", ef);
     const space = (await feed(a)).spaces[0].ref;
-    const r = await a.post(`${F}/post`, { space, text: "Thinking about the ZZ watch phrase today" });
+    const r = await a.post(`${F}/post`, { space, title: "A subject", text: "Thinking about the ZZ watch phrase today" });
     expect(r.body).toMatchObject({ support: true, post: { state: "waiting", mine: true } });
     expect(JSON.stringify(r.body)).not.toMatch(LEAKS);
     expect((await feed(c)).spaces[0].posts).toEqual([]);
     expect((await feed(a)).spaces[0].posts.map((p) => p.state)).toEqual(["waiting"]);
     ff.settings.supportNote = false;
-    expect((await a.post(`${F}/post`, { space, text: "zz watch phrase" })).body.support).toBe(false);
+    expect((await a.post(`${F}/post`, { space, title: "A subject", text: "zz watch phrase" })).body.support).toBe(false);
     // Nobody moderating, or posting switched off: the page is told "paused", never why.
     ff.settings.posting = false;
-    expect(await a.post(`${F}/post`, { space, text: "Hello" })).toEqual({ status: 409, body: { error: "paused" } });
+    expect(await a.post(`${F}/post`, { space, title: "A subject", text: "Hello" })).toEqual({ status: 409, body: { error: "paused" } });
     expect((await feed(a)).posting).toBe(false);
     // An answer that isn't the member's own new post is refused.
     ff.settings.posting = true;
     ff.answerAs = CONTACT_C;
-    expect((await a.post(`${F}/post`, { space, text: "Hello" })).status).toBe(502);
+    expect((await a.post(`${F}/post`, { space, title: "A subject", text: "Hello" })).status).toBe(502);
+  });
+
+  it("opens one post with every reply under it, and only one in a space the member is in", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
+    const cy = seed({ kind: "class", author: CONTACT_C, title: "Boots", text: "Which ones?" });
+    const r1 = seed({ kind: "class", parent: cy.id, author: CONTACT_C, text: "Old pair is done" });
+    const r2 = seed({ kind: "class", parent: cy.id, to: r1.id, author: CONTACT_A, text: "Try them on late in the day" });
+    seed({ kind: "class", parent: cy.id, author: CONTACT_C, text: "Taken down and unanswered", status: "hidden" });
+    const theirs = seed({ kind: "class", cohort: CLASS_B, author: CONTACT_B, title: "Class B post", text: "Class B words" });
+    ff.missing = 4;
+    const ref = (await feed(a)).spaces[0].posts[0].ref, t = await opened(a, ref);
+    expect(Object.keys(t).sort()).toEqual(["kind", "missing", "name", "post", "replies"]);
+    expect([t.missing, t.post.ref, t.post.count]).toEqual([4, ref, 2]);
+    expect(t.replies.map((x) => [x.text, x.to])).toEqual([["Old pair is done", null], ["Try them on late in the day", t.replies[0].ref]]);
+
+    // A reply to a reply, by the handle the open post came with, and to that one again.
+    const said = await a.post(`${F}/reply`, { post: t.replies[1].ref, text: "And bring your socks" });
+    expect(said.body.post).toMatchObject({ mine: true, to: t.replies[1].ref });
+    expect(sent("POST reply")).toEqual([{ contact: CONTACT_A, post: r2.id, text: "And bring your socks" }]);
+    expect((await a.post(`${F}/reply`, { post: (said.body.post as { ref: string }).ref, text: "Two pairs" })).status).toBe(200);
+    const deep = await opened(a, ref), at = (text: string) => deep.replies.find((x) => x.text === text)!;
+    expect(at("Two pairs").to).toBe(at("And bring your socks").ref);
+    // One in the middle goes: its place stays, with nothing in it, because there are answers under it.
+    r1.status = "hidden";
+    const later = await opened(a, ref);
+    expect(later.replies[0]).toEqual({ ref: later.replies[0].ref, to: null, name: null, photo: null, person: null, wcf: false, mine: false, state: "gone", text: null, at: r1.at, shownOn: null });
+    expect([later.replies.length, later.post.count]).toEqual([4, 3]);
+
+    // Someone else's handle, a bare Id, one made for something else and one that ran out never reach Salesforce.
+    const asked = ff.calls.length;
+    for (const forged of [ref, cy.id, theirs.id, await sealFor({ p: "fpost", c: CONTACT_A, i: theirs.id }), await sealFor({ p: "fpost", c: CONTACT_B, i: cy.id, x: now() - 1 }), await sealFor({ p: "fpic", c: CONTACT_B, i: cy.id }), 7, null])
+      expect(await b.post(`${F}/thread`, { post: forged })).toEqual({ status: 404, body: { error: "not_found" } });
+    for (const bad of [{}, { post: ref, contact: CONTACT_B }, { post: ref, space: "x" }]) expect((await a.post(`${F}/thread`, bad)).status).toBe(400);
+    expect(ff.calls.length).toBe(asked);
+    // One the app made can't open a post in a space Salesforce says they aren't in, or a reply on its own.
+    expect((await b.post(`${F}/thread`, { post: await sealFor({ p: "fpost", c: CONTACT_B, i: cy.id }) })).status).toBe(404);
+    expect((await a.post(`${F}/thread`, { post: await sealFor({ p: "fpost", c: CONTACT_A, i: theirs.id }) })).status).toBe(404);
+    expect((await a.post(`${F}/thread`, { post: t.replies[0].ref })).status).toBe(404);
+    ff.answerAs = CONTACT_C;
+    expect((await a.post(`${F}/thread`, { post: ref })).status).toBe(502);
+    // Opening one is not in the log.
+    expect((await env.DB.prepare("SELECT detail FROM audit_log WHERE action = 'member.forum'").all()).results).toEqual([{ detail: "reply" }, { detail: "reply" }]);
   });
 
   it("replies, reports and taking a post back use the member's own refs only", async () => {
@@ -3157,7 +3210,7 @@ describe("the member community: a member reaches only their own spaces, and noth
     const r = await a.post(`${F}/reply`, { post: cyRef, text: " Good to hear " });
     expect(r.status).toBe(200);
     expect(r.body.post).toMatchObject({ name: "Ann E.", mine: true, state: "shown", text: "Good to hear" });
-    expect(Object.keys(r.body.post as object).sort()).toEqual(["at", "mine", "name", "person", "photo", "ref", "shownOn", "state", "text", "wcf"]);
+    expect(Object.keys(r.body.post as object).sort()).toEqual(["at", "mine", "name", "person", "photo", "ref", "shownOn", "state", "text", "to", "wcf"]);
     expect(sent("POST reply")).toEqual([{ contact: CONTACT_A, post: cy.id, text: "Good to hear" }]);
     const mine = (r.body.post as { ref: string }).ref;
     expect(await a.post(`${F}/reply`, { post: cyRef, text: "x".repeat(1001) })).toEqual({ status: 400, body: { error: "bad_text" } });
@@ -3230,8 +3283,8 @@ describe("the member community: a member reaches only their own spaces, and noth
     salesforce();
     const a = await join(CONTACT_A, "ann@example.org", ef);
     const space = (await feed(a)).spaces[0].ref;
-    for (let i = 0; i < 12; i++) expect((await a.post(`${F}/post`, { space, text: `Post ${i}` })).status, String(i)).toBe(200);
-    const r = await a.go(`${F}/post`, { method: "POST", body: { space, text: "One too many" } });
+    for (let i = 0; i < 12; i++) expect((await a.post(`${F}/post`, { space, title: "A subject", text: `Post ${i}` })).status, String(i)).toBe(200);
+    const r = await a.go(`${F}/post`, { method: "POST", body: { space, title: "A subject", text: "One too many" } });
     expect(r.status).toBe(429);
     expect(Number(r.headers.get("Retry-After"))).toBeGreaterThan(0);
     expect(ff.posts).toHaveLength(12);
@@ -3297,23 +3350,23 @@ describe("the member community: a member reaches only their own spaces, and noth
     const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
     const work = group("topic", "Work");
     const f = await feed(b), [cls, grads] = f.spaces.map((s) => s.ref), topic = f.topics[0].ref;
-    expect((await b.post(`${F}/post`, { space: grads, topic, text: "A question" })).body.post).toMatchObject({ topic: "Work", state: "shown" });
-    expect(sent("POST post")).toEqual([{ contact: CONTACT_B, kind: "graduates", topic: work.id, text: "A question" }]);
+    expect((await b.post(`${F}/post`, { space: grads, topic, title: "A subject", text: "A question" })).body.post).toMatchObject({ topic: "Work", state: "shown" });
+    expect(sent("POST post")).toEqual([{ contact: CONTACT_B, kind: "graduates", topic: work.id, title: "A subject", text: "A question" }]);
     // A topic belongs to the graduates' space, and Ann's space has none.
-    expect((await b.post(`${F}/post`, { space: cls, topic, text: "Hi" })).status).toBe(404);
-    expect((await a.post(`${F}/post`, { space: (await feed(a)).spaces[0].ref, topic, text: "Hi" })).status).toBe(404);
+    expect((await b.post(`${F}/post`, { space: cls, topic, title: "A subject", text: "Hi" })).status).toBe(404);
+    expect((await a.post(`${F}/post`, { space: (await feed(a)).spaces[0].ref, topic, title: "A subject", text: "Hi" })).status).toBe(404);
     // The place a photo was taken never leaves this server.
     const photo = btoa(String.fromCharCode(...testJpeg(300, 200, { exif: "GPS 26.9 -80.1", comment: "private note", after: [1, 2, 3] })));
-    const r = await b.post(`${F}/post`, { space: grads, text: "Look at this", photo, alt: " A trail\nat sunrise " });
+    const r = await b.post(`${F}/post`, { space: grads, title: "A subject", text: "Look at this", photo, alt: " A trail\nat sunrise " });
     expect(r.status).toBe(200);
     expect(r.body.post).toMatchObject({ state: "waiting", alt: "A trail at sunrise", picture: expect.stringMatching(/^[A-Za-z0-9_-]{20,}$/) });
     expect(JSON.stringify(r.body)).not.toMatch(LEAKS);
     expect(sent("POST photo")).toEqual([{ contact: CONTACT_B, bytes: expect.any(Number) }]);
-    expect(sent("POST post")[1]).toEqual({ contact: CONTACT_B, kind: "graduates", text: "Look at this", photo: fileId(1), alt: "A trail at sunrise" });
+    expect(sent("POST post")[1]).toEqual({ contact: CONTACT_B, kind: "graduates", title: "A subject", text: "Look at this", photo: fileId(1), alt: "A trail at sunrise" });
     expect(new TextDecoder("latin1").decode(ff.photos.get(fileId(1))!.bytes)).not.toMatch(/GPS|private note/);
     const asked = ff.calls.length;
     for (const [bad, error] of [[{ photo: "not a photo" }, "bad_file"], [{ photo: btoa("GIF89a") }, "bad_file"], [{ photo: "" }, "no_file"], [{ photo, alt: "" }, "bad_text"], [{ photo, alt: "a".repeat(201) }, "bad_text"], [{ alt: "No photo" }, "bad_request"], [{ photo: fileId(1) }, "bad_file"]] as const)
-      expect(await b.post(`${F}/post`, { space: grads, text: "Hi", ...bad }), JSON.stringify(bad).slice(0, 40)).toEqual({ status: 400, body: { error } });
+      expect(await b.post(`${F}/post`, { space: grads, title: "A subject", text: "Hi", ...bad }), JSON.stringify(bad).slice(0, 40)).toEqual({ status: 400, body: { error } });
     expect(ff.calls.length).toBe(asked);
     // The photo on a post: Bo's own while it waits; nobody else's until it shows, and then only through their own handle.
     const pic = (r.body.post as { picture: string }).picture, p = ff.posts.at(-1)!;
@@ -3329,7 +3382,7 @@ describe("the member community: a member reaches only their own spaces, and noth
     expect((await b.go(`${F}/photo/${pic}`)).status).toBe(502);
     ff.answerAs = null;
     ff.settings.photos = false;
-    expect(await b.post(`${F}/post`, { space: grads, text: "Hi", photo })).toEqual({ status: 409, body: { error: "no_photos" } });
+    expect(await b.post(`${F}/post`, { space: grads, title: "A subject", text: "Hi", photo })).toEqual({ status: 409, body: { error: "no_photos" } });
     const log = (await env.DB.prepare("SELECT detail FROM audit_log WHERE action = 'member.forum' ORDER BY id").all()).results;
     expect(log).toEqual([{ detail: "post" }, { detail: "post with a photo" }]);
   });
@@ -3354,12 +3407,12 @@ describe("the member community: a member reaches only their own spaces, and noth
     salesforce();
     const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
     const KEY = "community/0123abcd-0123-4abc-8def-0123456789ab";
-    const p = seed({ kind: "wcf", text: "Thirty days", status: "waiting", heldFor: "Yes", shownOn: null, picture: testJpeg(300, 200), alt: "Ann at the gym", card: { title: "Every day", feature: "reward", gift: "A cooler", about: CONTACT_A, answer: "asked", video: KEY } });
-    type Card = { about: string | null; aboutMe: boolean; video: string | null; title: string | null };
+    const p = seed({ kind: "wcf", text: "Thirty days", status: "waiting", heldFor: "Yes", shownOn: null, picture: testJpeg(300, 200), alt: "Ann at the gym", card: { feature: "reward", gift: "A cooler", about: CONTACT_A, answer: "asked", video: KEY }, title: "Every day" });
+    type Card = { about: string | null; aboutMe: boolean; video: string | null };
     type WithAsks = Feed & { asks: { ref: string; text: string; card: Card }[] };
     const read = async (who: Browser) => (await who.go(F)).json<WithAsks>();
     const raw = await (await a.go(F)).text(), mine = JSON.parse(raw) as WithAsks;
-    expect(mine.asks).toMatchObject([{ state: "waiting", wcf: true, text: "Thirty days", card: { title: "Every day", feature: "reward", about: "Ann E.", aboutMe: true, gift: "A cooler", dog: null, month: null } }]);
+    expect(mine.asks).toMatchObject([{ state: "waiting", wcf: true, text: "Thirty days", title: "Every day", card: { feature: "reward", about: "Ann E.", aboutMe: true, gift: "A cooler", dog: null, month: null } }]);
     expect(raw).not.toMatch(LEAKS);
     expect(raw).not.toContain(KEY);
     expect(await (await a.go(`${F}/new`)).json()).toMatchObject({ asks: 1 });
@@ -3375,8 +3428,8 @@ describe("the member community: a member reaches only their own spaces, and noth
     expect(await a.post(`${F}/about`, { post: ref, yes: true })).toEqual({ status: 200, body: { yes: true } });
     // Everyone sees it now, by first name and last initial. Nobody can post, reply to it as a report, or take back someone else's yes.
     const shown = (await read(b)).spaces.find((s) => s.kind === "wcf")!;
-    expect(shown.posts[0]).toMatchObject({ text: "Thirty days", wcf: true, name: null, card: { about: "Ann E.", aboutMe: false, title: "Every day" } });
-    expect((await b.post(`${F}/post`, { space: shown.ref, text: "Hi" })).status).toBe(404);
+    expect(shown.posts[0]).toMatchObject({ text: "Thirty days", wcf: true, name: null, card: { about: "Ann E.", aboutMe: false }, title: "Every day" });
+    expect((await b.post(`${F}/post`, { space: shown.ref, title: "A subject", text: "Hi" })).status).toBe(404);
     expect((await b.post(`${F}/about`, { post: shown.posts[0].ref, yes: false })).status).toBe(404);
     // The video plays from the app's storage, in the pieces a player asks for.
     await e.MEDIA!.put(KEY, "0123456789");
@@ -3396,7 +3449,7 @@ describe("the member community: a member reaches only their own spaces, and noth
   it("what a post from WCF carries is never read off a member's own post", async () => {
     salesforce();
     const a = await join(CONTACT_A, "ann@example.org", ef);
-    seed({ kind: "class", author: CONTACT_C, text: "Cy's words", card: { title: "LEAK", feature: "reward", gift: "LEAK", about: CONTACT_A } });
+    seed({ kind: "class", author: CONTACT_C, text: "Cy's words", card: { feature: "reward", gift: "LEAK", about: CONTACT_A } });
     expect((await feed(a)).spaces[0].posts[0].card).toBeNull();
   });
 
@@ -4013,10 +4066,10 @@ describe("workouts members build: their own only, until they share one", () => {
     const [a, b] = await both(), mine = (await page(a)).workouts[0].ref, theirs = (await page(b)).workouts[0].ref;
     const spaces = async (x: Browser) => (await (await x.go(F)).json<{ spaces: { ref: string; posts: { workout: unknown; text: string }[] }[] }>()).spaces;
     const space = (await spaces(a))[0].ref;
-    for (const w of [theirs, wf.rows[1].id, 7]) expect((await a.post(`${F}/post`, { space, text: "Try this", workout: w })).status).toBe(404);
-    expect((await a.post(`${F}/post`, { space, text: "Try this", workout: mine, plan: PLAN })).status).toBe(400);
+    for (const w of [theirs, wf.rows[1].id, 7]) expect((await a.post(`${F}/post`, { space, title: "A subject", text: "Try this", workout: w })).status).toBe(404);
+    expect((await a.post(`${F}/post`, { space, title: "A subject", text: "Try this", workout: mine, plan: PLAN })).status).toBe(400);
     expect(ff.posts).toEqual([]);
-    const r = await a.post(`${F}/post`, { space, text: "Try this", workout: mine });
+    const r = await a.post(`${F}/post`, { space, title: "A subject", text: "Try this", workout: mine });
     expect(r.status).toBe(200);
     expect(r.body.post).toMatchObject({ workout: { title: "Ann day", rows: ROWS } });
     wf.rows[0].title = "Changed later";
@@ -4146,6 +4199,7 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
   // Worked out again for each test: this file can start before midnight Eastern and finish after it.
   let today = "";
   beforeEach(() => { today = todayEt(); });
+  const daysBack = (n: number) => new Date(Date.parse(`${today}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
   let calls: { route: string; contact: string; body: Record<string, unknown> }[] = [];
   let shares: Record<string, { shares: boolean; since: string | null; version: string | null }> = {};
   let answerFor: string | null = null;
@@ -4159,7 +4213,8 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
       items: [item(WORKOUT, "Workout", { minutes: 20, level: "Easy", activity: "Strength" }), item(CHALLENGE, "Challenge", { goalType: "Days", goal: 5, starts: today, ends: today }), item(WORKOUT, "Challenge", {})] });
     if (route === "programs") return json({ contactId, items: [item(PROGRAM, "Program", { plan: "Week 1\nDay 1: Lower\nBack squat | 3 | 5", level: "Easy", minutes: 40 }), item(WORKOUT, "Exercise", { video: "abcdefghijk", also: ["Squat"] }), item(CHALLENGE, "Program", { plan: "not a plan" })],
       lifts: [{ id: own, program: PROGRAM, week: 1, day: 1, slot: 1, exercise: "Back squat", date: today, sets: contact === CONTACT_A ? "5x111" : "5x222", past: false, memberName: "Ann Example" }, { id: own, program: CHALLENGE, week: 1, day: 1, slot: 1, exercise: "Row", date: today, sets: "8x", past: true }, { program: PROGRAM, week: 1, day: 1, slot: 1, exercise: "Row", date: today, sets: "lots" }] });
-    if (route === "lift") return json({ contactId, saved: b.sets !== null });
+    // WCF_MemberFitness.lift checks the day on everything it is sent, sets or none.
+    if (route === "lift") return String(b.date) > today || String(b.date) < daysBack(30) ? json({ error: "bad_details" }, 400) : json({ contactId, saved: b.sets !== null });
     if (route === "lift/restart") return json({ contactId, restarted: true });
     if (route === "log") return json({ contactId, entry: { ...row(own, String(b.note)), minutes: b.minutes } });
     if (route === "log/remove") return b.entry === own ? json({ contactId, removed: true }) : json({ error: "not_found" }, 404);
@@ -4290,6 +4345,53 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
     expect((await a.go(`${F}/programs`)).status).toBe(502);
     expect((await a.post(`${F}/lift`, set)).status).toBe(502);
     expect((await a.post(`${F}/lift/restart`, { program: ref })).status).toBe(502);
+  });
+
+  it("takes sets back however long ago they were logged, and still takes new ones only for the last 30 days", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org", ef), ref = (await (await a.go(`${F}/programs`)).json<{ programs: { ref: string }[] }>()).programs[0].ref;
+    // Week 1 of a 16-week program, looked at again in week 7: the form sends the day the sets were logged on.
+    const old = { program: ref, week: 1, day: 1, slot: 1, exercise: "Back squat", date: daysBack(40), sets: [{ reps: 5, pounds: 135 }] };
+    calls = [];
+    expect((await a.post(`${F}/lift`, old)).status).toBe(400);
+    expect(calls).toEqual([]);
+    expect(await a.post(`${F}/lift`, { ...old, sets: [] })).toEqual({ status: 200, body: { ok: true } });
+    expect(calls.map((x) => x.body)).toEqual([{ contact: CONTACT_A, program: PROGRAM, week: 1, day: 1, slot: 1, exercise: "Back squat", date: today, sets: null }]);
+    // A day that isn't one is still refused.
+    for (const date of ["2026-02-30", "soon", null]) expect((await a.post(`${F}/lift`, { ...old, date, sets: [] })).status, String(date)).toBe(400);
+  });
+
+  it("keeps taking sets and workouts from someone who logs every day, and still slows a run of tries", async () => {
+    world();
+    // Weeks of logging are sent here within seconds, about 700 requests. Tests run without the flood counts (helpers.ts): with
+    // the one that turns away an account asking 600 times in a minute, how many lines were saved depended on how fast this ran.
+    const a = await join(CONTACT_A, "ann@example.org", ef), ref = (await (await a.go(`${F}/programs`)).json<{ programs: { ref: string }[] }>()).programs[0].ref;
+    const set = { program: ref, week: 1, day: 1, slot: 1, exercise: "Back squat", date: today, sets: [{ reps: 5, pounds: 135 }] };
+    // The counts' own clock: every one is moved back, as if that many hours had passed.
+    const later = (hours: number) => env.DB.prepare("UPDATE throttle SET next_at = next_at - ?1, updated_at = updated_at - ?1").bind(hours * 3600).run();
+    const saved = async (path: string, body: Record<string, unknown>, times: number) => {
+      let n = 0;
+      for (let i = 0; i < times; i++) if ((await a.post(`${F}/${path}`, body)).status === 200) n++;
+      return n;
+    };
+    // Thirteen days of lifting, 25 lines a day, each day starting 23 hours after the last line of the day before.
+    const days: number[] = [];
+    for (let d = 0; d < 13; d++) {
+      days.push(await saved("lift", set, 25));
+      await later(23);
+    }
+    expect(days).toEqual(Array(13).fill(25));
+    // A workout every morning and evening for a month, then two logged one after the other.
+    for (let i = 0; i < 62; i++) {
+      expect((await a.post(`${F}/log`, good)).status, `workout ${i + 1}`).toBe(200);
+      await later(12);
+    }
+    expect(await saved("log", good, 2)).toBe(2);
+    // A run of tries with no break is slowed as before: 300 lines, and the next one waits.
+    await later(23);
+    expect(await saved("lift", set, 300)).toBe(300);
+    const next = await a.post(`${F}/lift`, set);
+    expect([next.status, (next.body as { error: string }).error]).toEqual([429, "slow_down"]);
   });
 
   it("checks a workout before it is sent, and writes down only that something was logged", async () => {
@@ -4455,6 +4557,32 @@ describe("the leaderboard: every member sees the same one, each changes only the
     expect((await logged()).map((x) => x.detail)).toEqual(["result sent", "result video hidden"]);
   });
 
+  it("keeps playing videos for someone who watches a few every day", async () => {
+    const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
+    expect((await film(a, testMp4({ pad: 200 }), { show: true })).status).toBe(200);
+    lf.rows[0].state = "Posted";
+    const ref = (await board(b)).boards[0].rows[0].video!, play = async () => (await b.go(`${L}/video/${ref}`)).status;
+    expect(await play()).toBe(200);
+    // A player asks for one video in many pieces. Here 599 of them in the past weeks with never a day between, the last one 23 hours ago.
+    await env.DB.prepare("UPDATE throttle SET tries = 599, next_at = next_at - 82800, updated_at = updated_at - 82800").run();
+    expect([await play(), await play(), await play()]).toEqual([200, 200, 200]);
+  });
+
+  it("slows someone who keeps sending pieces of one video, so one account can't use up the month's storage", async () => {
+    const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef), video = testMp4({ pad: 200 });
+    const start = await a.post(`${L}/video/start`, { ...good, event: "squat", mark: 205, type: "video/mp4", size: video.length }), token = String(start.body.token);
+    const writes = async () => (await env.DB.prepare("SELECT COALESCE(SUM(class_a), 0) AS n FROM media_ops").first<{ n: number }>())!.n;
+    // A 100 MB video is 13 pieces, each sent up to three times. This is the same piece 300 times: every one is a counted write.
+    let sent = 0;
+    for (let i = 0; i < 300; i++) if ((await piece(a, token, video)).status === 200) sent++;
+    expect(sent).toBe(300);
+    const before = await writes(), more = await piece(a, token, video);
+    expect([more.status, (await more.json<{ error: string }>()).error, await writes()]).toEqual([429, "slow_down", before]);
+    // Putting the pieces together is counted with them. Someone else's video isn't.
+    expect((await a.post(`${L}/video/finish`, { token, parts: [{ n: 1, etag: "x" }] })).status).toBe(429);
+    expect((await film(b, video)).status).toBe(200);
+  });
+
   it("gives each person one page code for each viewer, and never the same one to two viewers", async () => {
     lf.rows = [row(CONTACT_A, "squat", 205), row(CONTACT_A, "bench", 135), row(CONTACT_B, "squat", 225)];
     const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
@@ -4477,6 +4605,8 @@ describe("the leaderboard: every member sees the same one, each changes only the
     const a = await join(CONTACT_A, "ann@example.org", ef);
     expect(await a.post(`${L}/photo`, { ...good, event: "squat", mark: 205, jpeg })).toEqual({ status: 400, body: { error: "needs_video" } });
     expect(await film(a, testMp4({ hidden: true }))).toEqual({ status: 400, body: { error: "bad_video" } });
+    // A drone's or an action camera's flight line, kept as a subtitle track, says the place too.
+    expect(await film(a, testMp4({ drone: true }))).toEqual({ status: 400, body: { error: "bad_video" } });
     expect(await film(a, new TextEncoder().encode("this is not a video at all"))).toEqual({ status: 400, body: { error: "bad_video" } });
     expect([await files(), lf.rows]).toEqual([[], []]);
     expect(await film(a, testMp4({ pad: 5000 }))).toEqual({ status: 200, body: { ok: true } });
@@ -4511,6 +4641,22 @@ describe("the leaderboard: every member sees the same one, each changes only the
     expect([await files(), await logged()]).toEqual([[], []]);
     lf.no = null;
     expect((await a.post(`${L}/photo`, { ...good, date: back(90), jpeg })).status).toBe(200);
+  });
+
+  it("keeps the proof of a result Salesforce saved when only its answer was lost, so WCF can still open it", async () => {
+    const a = await join(CONTACT_A, "ann@example.org", ef);
+    // Salesforce saves the result and the app never hears back: the member is told it didn't work, and the picture has to stay.
+    lf.lost = true;
+    expect((await a.post(`${L}/photo`, { ...good, jpeg })).status).toBe(502);
+    expect(lf.rows).toMatchObject([{ member: CONTACT_A, state: "Waiting" }]);
+    expect(await files()).toEqual([lf.rows[0].key]);
+    // The same for a video: it is whole in the storage before Salesforce is told.
+    lf.rows = [];
+    for (const k of await files()) await ef.MEDIA!.delete(k);
+    lf.lost = true;
+    expect((await film(a, testMp4({ pad: 200 }))).status).toBe(502);
+    expect(await files()).toEqual([lf.rows[0].key]);
+    expect(await logged()).toEqual([]);
   });
 });
 

@@ -724,6 +724,14 @@ both are settings here, not code, and nothing below is a promise to anyone.
     `WCF_Community_Block__c` — who blocked whom. Nobody is told they were blocked.
   - A post gains its topic or group, and one photo (a Salesforce File on the post) with its description. A report
     points at a post or a message. Every one of these is Private sharing, with no field access for anyone.
+- Subjects and replies to replies (Seth, Dec 24 2026: "a little bit more like Reddit"). `Title__c` is a post's subject: every new one
+  has it, and an older one without shows how its words begin. `Reply_To__c` is the reply a reply answers, empty when it answers the post;
+  `Parent__c` stays the post that started the thread, at any depth, so moderating, notices and the order of a space didn't change. `feed`
+  and `page` send posts with how many replies there are and when the newest was shown (on the board only whether one is new), never the
+  replies' words. `thread` sends one post with every reply under it, 500 at most, and says how many are missing. A reply that no longer
+  shows comes as "gone", with only its Id, its time and what it answered, so answers under it keep their place. Watch phrases are looked for in
+  the subject too. No votes and no scores. Deploy order: the `Reply_To__c` field, then `WCF_Forum`, `WCF_ForumFeatures`, `WCF_MemberForum`,
+  `WCF_AppForum` and `WCF_ForumTest` together, before the site: the new site asks for `thread`. In the minutes between, the older site shows posts without their replies.
 - Posting without a name (Seth, Dec 24 2026): one more space, `Board` in `WCF_Community_Post__c.Space__c`, for everyone in a class and every
   graduate. Off until a super admin ticks `WCF_Community_Setting__c.Board__c`. The writer is saved like on any post, but members get no name, photo,
   handle or time of day, and blocking someone or a writer leaving changes nothing they see. Moderators get these posts without the name and ask for
@@ -746,7 +754,7 @@ both are settings here, not code, and nothing below is a promise to anyone.
   phrases. A watch phrase match only puts the post in front of a moderator (and comes first in their list). It never
   creates an outreach, a flag or any record about the person: a trained person reading the post decides what happens.
 - `classes/WCF_MemberForum.cls` — `/services/apexrest/wcfmemberforum/v1/*` for the member service user (`without
-  sharing`; the Contact always comes from the app's session): `GET feed`, `new`, `photo`, `POST page`, `post`,
+  sharing`; the Contact always comes from the app's session): `GET feed`, `new`, `photo`, `POST page`, `thread`, `post`,
   `photo`, `reply`, `report`, `remove`, `group` (join or leave), `about` (their yes or no to a post about them), `seen`, `notices`. A member reaches only their own class's space and, once finished, the graduates' space. Others appear as
   first name and last initial. Nobody can post while the community is closed, posting is paused, or nobody holds the
   moderator role. 40 posts a day at most per member.
@@ -916,7 +924,7 @@ For anyone matched with a dog (Recipient on a Placement that is Pending or Activ
   quiz, sign the acknowledgment.
 - `classes/WCF_AppTraining.cls` — `/services/apexrest/wcftrain/v1/*` for staff, `with sharing` + USER_MODE:
   tries waiting to be marked, every handler's modules, one try with the marking guide, give marks, open a
-  module early.
+  module early. Nobody gets their own: a trainer who is a dog handler too has their answers marked by someone else.
 - `permissionsets/WCF_Training_Staff` — trainers: edit modules and questions, read every handler's progress
   and tries, give written marks, open a module early. Never delete. Tabs "Training Modules" and
   "Quiz Tries". Progress and tries are Public Read/Write so trainers can mark records the service user

@@ -2,7 +2,8 @@
  * WCF_AppHandler: staff in the WCF web app see what dog handlers sent.
  *
  *   GET  /services/apexrest/wcfapphandler/v1/uploads?show=new|all|media   newest 200 uploads (new = not yet seen; media = photos and
- *                                                                  videos only, largest first) and this year's receipt totals per dog
+ *                                                                  videos only, largest first), how many more there are than
+ *                                                                  that, and this year's receipt totals per dog
  *   GET  /services/apexrest/wcfapphandler/v1/media?id=<upload Id>   where one photo or video is in the app's storage, so the
  *                                                                  app can play it for this user
  *   POST /services/apexrest/wcfapphandler/v1/seen   {id}            mark one seen (the handler can no longer take it back)
@@ -22,6 +23,8 @@
 @RestResource(urlMapping='/wcfapphandler/v1/*')
 global with sharing class WCF_AppHandler {
     static final Set<String> OPEN = new Set<String>{ 'Pending', 'Active' };
+    /** How many uploads one list holds: the newest. What that leaves out is counted, so the page can say so. */
+    @TestVisible static Integer LIST_MAX = 200;
     public class StopException extends Exception { public Integer status; public String code; }
     static StopException fail(Integer status, String code) { StopException s = new StopException(code); s.status = status; s.code = code; return s; }
 
@@ -120,14 +123,23 @@ global with sharing class WCF_AppHandler {
         List<WCF_Handler_Upload__c> us = show == 'new'
             ? [SELECT Id, Kind__c, Handler__c, Handler__r.Name, Dog__r.Name, Category__c, Taken_On__c, Amount__c, Vendor__c, Handler_Note__c, Due_On__c, Due_For__c,
                       File_Name__c, File_Type__c, File_Size__c, Stored_In__c, Seen_By_Staff__c, Autofilled__c, Changed_After_Autofill__c, CreatedDate
-               FROM WCF_Handler_Upload__c WHERE Seen_By_Staff__c = false WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 200]
+               FROM WCF_Handler_Upload__c WHERE Seen_By_Staff__c = false WITH USER_MODE ORDER BY CreatedDate DESC LIMIT :LIST_MAX]
             : show == 'media'
             ? [SELECT Id, Kind__c, Handler__c, Handler__r.Name, Dog__r.Name, Category__c, Taken_On__c, Amount__c, Vendor__c, Handler_Note__c, Due_On__c, Due_For__c,
                       File_Name__c, File_Type__c, File_Size__c, Stored_In__c, Seen_By_Staff__c, Autofilled__c, Changed_After_Autofill__c, CreatedDate
-               FROM WCF_Handler_Upload__c WHERE Stored_In__c = 'App storage' WITH USER_MODE ORDER BY File_Size__c DESC NULLS LAST, CreatedDate LIMIT 200]
+               FROM WCF_Handler_Upload__c WHERE Stored_In__c = 'App storage' WITH USER_MODE ORDER BY File_Size__c DESC NULLS LAST, CreatedDate LIMIT :LIST_MAX]
             : [SELECT Id, Kind__c, Handler__c, Handler__r.Name, Dog__r.Name, Category__c, Taken_On__c, Amount__c, Vendor__c, Handler_Note__c, Due_On__c, Due_For__c,
                       File_Name__c, File_Type__c, File_Size__c, Stored_In__c, Seen_By_Staff__c, Autofilled__c, Changed_After_Autofill__c, CreatedDate
-               FROM WCF_Handler_Upload__c WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 200];
+               FROM WCF_Handler_Upload__c WITH USER_MODE ORDER BY CreatedDate DESC LIMIT :LIST_MAX];
+        // A full list may not be all of them: the ones it leaves out are counted (up to 5,000 in all).
+        Integer missing = 0;
+        if (us.size() == LIST_MAX) {
+            Integer every;
+            if (show == 'new') every = [SELECT COUNT() FROM WCF_Handler_Upload__c WHERE Seen_By_Staff__c = false WITH USER_MODE LIMIT 5000];
+            else if (show == 'media') every = [SELECT COUNT() FROM WCF_Handler_Upload__c WHERE Stored_In__c = 'App storage' WITH USER_MODE LIMIT 5000];
+            else every = [SELECT COUNT() FROM WCF_Handler_Upload__c WITH USER_MODE LIMIT 5000];
+            missing = Math.max(0, every - us.size());
+        }
         Map<Id, Id> docOf = new Map<Id, Id>();
         Set<Id> fileRecs = new Set<Id>();
         for (WCF_Handler_Upload__c u : us) if (u.Stored_In__c == 'Salesforce Files') fileRecs.add(u.Id);
@@ -150,7 +162,7 @@ global with sharing class WCF_AppHandler {
                                   WHERE Kind__c = 'Receipt' AND CALENDAR_YEAR(Taken_On__c) = :year AND Amount__c != null
                                   WITH USER_MODE GROUP BY Dog__r.Name, Handler__r.Name ORDER BY SUM(Amount__c) DESC LIMIT 200])
             totals.add(new Map<String, Object>{ 'dogName' => a.get('dn'), 'handlerName' => a.get('hn'), 'total' => a.get('amt'), 'count' => a.get('n') });
-        return new Map<String, Object>{ 'items' => items, 'totals' => totals, 'year' => year };
+        return new Map<String, Object>{ 'items' => items, 'missing' => missing, 'totals' => totals, 'year' => year };
     }
 
     /** The open placements: who handles which dog now. */

@@ -118,7 +118,9 @@ export function cleanIntake(x: unknown): Intake | null {
   let phone: string | null = null;
   if (o.phone !== undefined && o.phone !== null && o.phone !== "") {
     if (typeof o.phone !== "string" || o.phone.length > PHONE_MAX || /[\u0000-\u001F\u007F]/.test(o.phone)) return null;
-    phone = o.phone.trim() || null;
+    // Every kind of space becomes a plain one: Salesforce takes only plain spaces out before it counts the digits, and a
+    // number someone pasted can carry one that doesn't break. The page took it, and then the intake could not be handed in.
+    phone = o.phone.replace(/\s/g, " ").trim() || null;
   }
   return { agree: o.agree === true, research, veteran, branches: veteran === "no" ? [] : branches, phone };
 }

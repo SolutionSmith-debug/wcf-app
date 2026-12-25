@@ -31,6 +31,21 @@ describe("what a video says about where it was taken", () => {
     const top = (await topBoxes(clean.length, async (at, n) => clean.slice(at, at + n)))!, moov = top.find((x) => x.type === "moov")!;
     expect(details(clean.slice(moov.start, moov.end))).toEqual([]);
   });
+  it("a drone's flight line, written as subtitles or as a text track, is blanked too, and a camera's frame count stays", async () => {
+    // Drones and action cameras write where they flew as words in a track of their own, the way subtitles are kept.
+    const dirty = testMp4({ drone: true });
+    expect(text(dirty)).toMatch(/HOME\(W: 080[\s\S]*GPS \(-80/);
+    const clean = new Uint8Array(await (await cleanVideo(new Blob([dirty], { type: "video/mp4" })))!.arrayBuffer());
+    expect(clean.length).toBe(dirty.length);
+    expect(text(clean)).not.toMatch(/HOME|GPS \(|080\.0|28\.0000|sbtl|text/);
+    // Picture, sound and the frame count are what a player reads: they stay as they were.
+    for (const stays of ["PICTURE", "vide", "tmcd", "FRM7"]) expect(text(clean)).toContain(stays);
+    const top = (await topBoxes(clean.length, async (at, n) => clean.slice(at, at + n)))!, moov = top.find((x) => x.type === "moov")!;
+    expect(details(clean.slice(moov.start, moov.end))).toEqual([]);
+    // Uncleaned, the Worker's own check sees both tracks.
+    const before = (await topBoxes(dirty.length, async (at, n) => dirty.slice(at, at + n)))!.find((x) => x.type === "moov")!;
+    expect(details(dirty.slice(before.start, before.end))?.map((x) => x.type)).toEqual(["trak", "trak"]);
+  });
   it("a file that can't be followed isn't guessed at", async () => {
     for (const b of [new Uint8Array(40), new TextEncoder().encode("not a video at all, only words"), testMp4({ hidden: true }).slice(0, 90), new Uint8Array(0)]) expect(await cleanVideo(new Blob([b]))).toBeNull();
     // Readings that claim to sit where the index is would blank the wrong thing.
@@ -114,10 +129,15 @@ describe("staff add and take off photos and videos", () => {
   });
 
   it("a video that still says where it was taken, isn't a video, or Salesforce refuses is thrown away", async () => {
-    for (const bad of [testMp4({ hidden: true }), new TextEncoder().encode("<script>alert(1)</script>".padEnd(300))]) {
+    for (const bad of [testMp4({ hidden: true }), testMp4({ drone: true }), new TextEncoder().encode("<script>alert(1)</script>".padEnd(300))]) {
       expect(await send(bad)).toEqual({ status: 400, body: { error: "bad_video" } });
       expect(await kept()).toEqual([]);
     }
+    // The same drone video is taken once the browser has cleaned it.
+    const cleaned = new Uint8Array(await (await cleanVideo(new Blob([testMp4({ drone: true, pad: 5000 })])))!.arrayBuffer());
+    expect((await send(cleaned)).status).toBe(200);
+    const [had] = await kept();
+    await e.MEDIA!.delete(had);
     answer = (p) => (p === "media/room" ? json({ room: true }) : json({ error: "media_full" }, 409));
     expect(await send(testMp4())).toEqual({ status: 409, body: { error: "media_full" } });
     expect(await kept()).toEqual([]);

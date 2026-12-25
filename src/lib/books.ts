@@ -38,6 +38,16 @@ export function accounts(rows: BooksRow[], months: string[]): Account[] {
 
 export const inMonth = (rows: { month: string; amount: number }[], month: string): number => sum(rows.filter((r) => r.month === month).map((r) => r.amount));
 
+/**
+ * The chart's "Everything else" column, month by month: whatever a month holds outside the accounts that have a column of
+ * their own, so a month's columns add up to its total. That takes in an account that comes to nothing over the period
+ * (spent one month, moved or paid back in another), which is in no list. null when no month has anything there.
+ */
+export function restByMonth(rows: BooksRow[], months: string[], own: string[]): Map<string, number> | null {
+  const others = rows.filter((r) => months.includes(r.month) && !own.includes(r.name) && r.amount !== 0);
+  return others.length ? new Map(months.map((m) => [m, inMonth(others, m)])) : null;
+}
+
 /** Months of a period from the first with anything in the books, so a company that started late has no empty run-up. */
 export function bookMonths(d: Pick<Books, "spent" | "income" | "today">, period: string): string[] {
   const all = periodMonths(d.today, period), used = new Set([...d.spent, ...d.income].filter((r) => r.amount !== 0).map((r) => r.month));
@@ -75,4 +85,14 @@ export function againstLastYear(d: Pick<Books, "spent" | "income" | "today">): {
   const upTo = (y: string) => sum(d.spent.filter((r) => r.month >= y && r.month <= `${y}${through.slice(4)}`).map((r) => r.amount));
   const before = upTo(last);
   return before > 0 ? { through, now: upTo(year), before } : null;
+}
+
+/**
+ * Why this year isn't set against last. "early": last year is in the books, and no month of this year looks finished yet
+ * (all of January, and February until the books catch up). "none": the books have nothing for last year's same months.
+ */
+export function notCompared(d: Pick<Books, "spent" | "income" | "today">): "early" | "none" | null {
+  if (againstLastYear(d)) return null;
+  const through = finishedThrough(d), year = d.today.slice(0, 4);
+  return d.spent.some((r) => r.month < year && r.amount !== 0) && (!through || through < year) ? "early" : "none";
 }

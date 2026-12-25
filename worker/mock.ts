@@ -221,6 +221,8 @@ export function mockPerson(id: string, track: TrackKey | null = null): PersonDat
 export function mockUpdateOutreach(id: string, status: OutreachStatus, note: string): WorkItem {
   const o = store.find((x) => x.id === id);
   if (!o) throw new SalesforceError("not_found", "not found");
+  // As Salesforce does: someone a colleague already reached isn't moved to the couldn't-reach group by an out-of-date page.
+  if (status === "Unable to Reach" && !OPEN(o)) throw new SalesforceError("upstream", "salesforce 409", "closed");
   const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
   if (status !== "Unable to Reach") o.trying = null; else o.trying ??= trying(0, 0);
   o.status = status;

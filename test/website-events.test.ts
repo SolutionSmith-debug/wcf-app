@@ -7,7 +7,7 @@ import { testJpeg } from "./photo-fake";
 import { cleanPng } from "../worker/png";
 import {
   EventsFormatError, MARK_END, MARK_START, campaignFromLink, cleanInput, escapeHtml, forStaff, listJson, locate, replaceList, safeUrl,
-  storedEvents, unescapeHtml,
+  storedEvents, storedFields, unescapeHtml,
 } from "../worker/website-events";
 import { resetMockSite } from "../worker/website-events-mock";
 import type { WebsiteEventsData } from "../src/lib/website-events";
@@ -158,6 +158,16 @@ describe("checking what staff send", () => {
     expect(r.value.mapUrl).toBe("https://www.google.com/maps?q=1%20Sample%20St%2C%20Jupiter%2C%20FL&output=embed");
     expect(r.value.buttonText).toBe("Learn More");
     expect(escapeHtml(r.value.title)).toBe("Pantry &lt;b&gt;Day&lt;/b&gt; &amp; more");
+  });
+
+  it("builds a map the app knows again when the address has an apostrophe", () => {
+    const r = cleanInput({ ...good, mapAddress: "St. Sample's Hall, 5 Sample St, Jupiter, FL" }, SITE, TODAY);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    // No link the app writes to the website holds an apostrophe, and the app has to read its own map back:
+    // read back as "no map", the next change to the event would take the map off the website.
+    expect(r.value.mapUrl).toBe("https://www.google.com/maps?q=St.%20Sample%27s%20Hall%2C%205%20Sample%20St%2C%20Jupiter%2C%20FL&output=embed");
+    expect(forStaff({ id: "eabcdef12", fields: storedFields(r.value, r.value.link) }, SITE).mapUrl).toBe(r.value.mapUrl);
   });
 
   it("refuses links and pictures that could do harm or aren't the website's own", () => {
@@ -490,6 +500,46 @@ describe("Website events page", () => {
     expect((await post(ck, "save", { version: d2.version, list: "past", id: pantry.id, event: newEvent() })).status).toBe(409);
   });
 
+  it("keeps the map of an event whose address has an apostrophe when the event is changed later", async () => {
+    setUp();
+    const ck = await signIn();
+    const d = await page(ck);
+    let res = await post(ck, "save", { version: d.version, list: "upcoming", event: newEvent({ mapAddress: "St. Sample's Hall, 5 Sample St" }) });
+    const one = await res.json<WebsiteEventsData>();
+    const ev = one.lists.upcoming.find((x) => x.title.startsWith("Sample Coat Drive"))!;
+    expect(ev.mapUrl).toBe("https://www.google.com/maps?q=St.%20Sample%27s%20Hall%2C%205%20Sample%20St&output=embed");
+    // Staff change the time and leave the address box empty: the page sends back the map it was given.
+    res = await post(ck, "save", {
+      version: one.version, list: "upcoming", id: ev.id,
+      event: newEvent({ time: "11AM - 2PM", mapUrl: ev.mapUrl, campaign: { kind: "existing", id: ev.campaignId } }),
+    });
+    expect(res.status).toBe(200);
+    const two = await res.json<WebsiteEventsData>();
+    expect(two.lists.upcoming.find((x) => x.id === ev.id)).toMatchObject({ time: "11AM - 2PM", mapUrl: ev.mapUrl });
+    expect(fake.blocks[101].raw).toContain("maps?q=St.%20Sample%27s%20Hall");
+  });
+
+  it("changes an event whose sign-up campaign this Salesforce doesn't have, keeping its link", async () => {
+    setUp();
+    delete fake.campaigns["701WK00000PANTRAAA"];
+    const ck = await signIn();
+    const d = await page(ck);
+    const pantry = d.lists.upcoming[0];
+    expect(pantry.campaignId).toBe("701WK00000PANTRAAA");
+    const res = await post(ck, "save", {
+      version: d.version, list: "upcoming", id: pantry.id,
+      event: { ...newEvent(), time: "2PM - 5PM", campaign: { kind: "existing", id: "701WK00000PANTRAAA" } },
+    });
+    expect(res.status).toBe(200);
+    const after = await res.json<WebsiteEventsData>();
+    expect(after.lists.upcoming[0]).toMatchObject({ id: pantry.id, time: "2PM - 5PM", campaignId: "701WK00000PANTRAAA" });
+    // A campaign picked for an event that doesn't link to it yet has to be one Salesforce has: staff are told to choose.
+    const res2 = await post(ck, "save", { version: after.version, list: "held", event: newEvent({ campaign: { kind: "existing", id: "701WK00000GONE0AAA" } }) });
+    expect(res2.status).toBe(400);
+    expect(await res2.json()).toEqual({ error: "bad_campaign" });
+    expect(fake.blocks[103].raw).toBe(heldBlock);
+  });
+
   it("in test mode, never touches a list that is public on the website", async () => {
     setUp();
     fake.blocks[101].status = "publish";
@@ -530,6 +580,81 @@ describe("Website events page", () => {
     expect(fake.blocks[103].raw).toBe(before.held);
     expect(fake.blocks[101].raw).toBe(before.up);
     expect(fake.campaigns["701WK00000PANTRAAA"].active).toBe(true);
+  });
+
+  it("opens the sign-up campaign again when a take-down fails before anything moved", async () => {
+    setUp();
+    const ck = await signIn();
+    const d = await page(ck);
+    const before = { up: fake.blocks[101].raw, held: fake.blocks[103].raw };
+    fake.failWrite = 103;
+    const res = await post(ck, "move", { version: d.version, id: d.lists.upcoming[0].id, to: "held" });
+    expect(res.status).toBe(502);
+    // The event is still on the website, so people must still be able to sign up for it.
+    expect(fake.blocks[101].raw).toBe(before.up);
+    expect(fake.blocks[103].raw).toBe(before.held);
+    expect(fake.campaigns["701WK00000PANTRAAA"].active).toBe(true);
+    const log = await env.DB.prepare("SELECT outcome, detail FROM audit_log WHERE sf_user_id = ? AND action = 'site-events.move' ORDER BY id DESC LIMIT 1").bind(USER).first();
+    expect(log).toEqual({ outcome: "error", detail: "upcoming to held" });
+  });
+
+  it("won't archive a 301st past event, which would stop the app reading the website's lists", async () => {
+    setUp();
+    const many = Array.from({ length: 300 }, (_, n) => ({ wcfId: `epast${String(n).padStart(4, "0")}`, date: "2025-01-01", title: `Sample past ${n}` }));
+    fake.blocks[102].raw = `<script>const allEvents = ${MARK_START}${JSON.stringify(many)}${MARK_END};</script>`;
+    const ck = await signIn();
+    const d = await page(ck);
+    expect(d.lists.past).toHaveLength(300);
+    const res = await post(ck, "move", { version: d.version, id: d.lists.upcoming[0].id, to: "past" });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "too_many" });
+    expect(fake.writes).toEqual([]);
+    expect(fake.campaigns["701WK00000PANTRAAA"].active).toBe(true);
+    expect((await call(e, `${BASE}/api/website-events`, { cookie: ck })).status).toBe(200);
+  });
+
+  it("keeps a sign-up campaign open while another event on the website still uses it", async () => {
+    setUp();
+    const ck = await signIn();
+    let d = await page(ck);
+    const pantry = d.lists.upcoming[0];
+    expect(pantry.campaignId).toBe("701WK00000PANTRAAA");
+    // The same event listed a second time (a post that seemed to fail and was made again), with the same campaign.
+    let res = await post(ck, "save", { version: d.version, list: "upcoming", event: newEvent({ title: "Sample Pantry again", campaign: { kind: "existing", id: "701WK00000PANTRAAA" } }) });
+    expect(res.status).toBe(200);
+    d = await res.json<WebsiteEventsData>();
+    const twin = d.lists.upcoming.find((x) => x.title === "Sample Pantry again")!;
+    expect(twin.campaignId).toBe("701WK00000PANTRAAA");
+    // Taking the second one down must not shut sign-ups for the one still on the website.
+    res = await post(ck, "move", { version: d.version, id: twin.id, to: "held" });
+    expect(res.status).toBe(200);
+    expect(fake.campaigns["701WK00000PANTRAAA"].active).toBe(true);
+    d = await res.json<WebsiteEventsData>();
+    // Nor must an event saved without posting that names the same campaign.
+    res = await post(ck, "save", { version: d.version, list: "held", event: newEvent({ title: "Sample not posted", campaign: { kind: "existing", id: "701WK00000PANTRAAA" } }) });
+    expect(res.status).toBe(200);
+    expect(fake.campaigns["701WK00000PANTRAAA"].active).toBe(true);
+    d = await res.json<WebsiteEventsData>();
+    // When the last event that uses it leaves the upcoming list, it closes as before.
+    res = await post(ck, "move", { version: d.version, id: pantry.id, to: "held" });
+    expect(res.status).toBe(200);
+    expect(fake.campaigns["701WK00000PANTRAAA"].active).toBe(false);
+  });
+
+  it("makes no sign-up campaign for a new event when its list is already full", async () => {
+    setUp();
+    const many = Array.from({ length: 100 }, (_, n) => ({ wcfId: `eheld${String(n).padStart(4, "0")}`, date: day(60), title: `Sample held ${n}` }));
+    fake.blocks[103].raw = heldBlock.replace("[]", JSON.stringify(many));
+    const ck = await signIn();
+    const d = await page(ck);
+    expect(d.lists.held).toHaveLength(100);
+    const campaigns = Object.keys(fake.campaigns).sort();
+    const res = await post(ck, "save", { version: d.version, list: "held", event: newEvent() });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "too_many" });
+    // Refused before anything is made: a campaign left behind would be made again on every try.
+    expect(Object.keys(fake.campaigns).sort()).toEqual(campaigns);
+    expect(fake.writes).toEqual([]);
   });
 
   it("needs the app's header and a session for every change", async () => {

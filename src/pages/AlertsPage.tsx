@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ALERT_AREAS, type AlertArea, type AlertFeed, type AlertItem } from "../lib/alerts";
+import { ALERT_AREAS, moreWaiting, type AlertArea, type AlertFeed, type AlertItem } from "../lib/alerts";
 import { alertsApi } from "../lib/alerts-api";
 import { errorText } from "../lib/api";
 import { addDays, shortDate, timeOfDay, todayEt } from "../lib/format";
@@ -65,6 +65,8 @@ export function AlertsPage({ area: start }: { area: string | null }) {
     try {
       await alertsApi.mark(undo.keys, false);
       setHidden((h) => new Set([...h].filter((k) => !undo.keys.includes(k))));
+      // Put back after the list was read again: those alerts aren't in it any more, so read it once more.
+      if (undo.keys.some((k) => !feed?.items.some((i) => i.key === k))) setN((x) => x + 1);
       setUndo(null);
     } catch (e) {
       setErr(errorText(e));
@@ -86,6 +88,8 @@ export function AlertsPage({ area: start }: { area: string | null }) {
   if (!feed) return <>{head}{err ? <p className="error" role="alert">{err}</p> : <p className="empty">Loading…</p>}</>;
 
   const doneCount = feed.done + hidden.size;
+  // The list stops at the newest 200. The bell counts every one, so say how many more wait.
+  const more = moreWaiting(feed);
   return (
     <>
       {head}
@@ -113,7 +117,13 @@ export function AlertsPage({ area: start }: { area: string | null }) {
       {err && <p className="error" role="alert">{err}</p>}
 
       {shown.length === 0 ? (
-        <p className="empty">Nothing waiting{area ? ` for ${area}` : ""}. New alerts show up here as they happen.</p>
+        more === 0 ? <p className="empty">Nothing waiting{area ? ` for ${area}` : ""}. New alerts show up here as they happen.</p>
+          : open.length === 0 ? (
+            <p className="empty">
+              {more} more {more === 1 ? "alert is" : "alerts are"} waiting.{" "}
+              <button type="button" className="link-btn" onClick={() => setN((x) => x + 1)}>Show them</button>
+            </p>
+          ) : <p className="empty">None for {area} among the newest {feed.items.length} alerts. {more} more {more === 1 ? "is" : "are"} waiting behind them: mark some done, then Refresh.</p>
       ) : (
         <>
           <div className="alert-bar">
@@ -123,6 +133,7 @@ export function AlertsPage({ area: start }: { area: string | null }) {
               Mark all {shown.length} done
             </button>
           </div>
+          {more > 0 && <p className="hint">The list holds the newest {feed.items.length} alerts. {more} more {more === 1 ? "is" : "are"} waiting behind them: mark some done, then Refresh.</p>}
           {days.map((d) => (
             <section key={d.on} aria-labelledby={`day-${d.on}`}>
               <h2 className="alert-day" id={`day-${d.on}`}>{dayLabel(d.on)}</h2>

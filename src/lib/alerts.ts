@@ -58,6 +58,13 @@ export interface AlertFeed {
   superAdmin: boolean;
 }
 
+/**
+ * How many alerts wait beyond the ones on the page. Salesforce counts every one and sends the newest 200
+ * (WCF_AppAlerts.MAX_ITEMS), so a long list is cut short: the page says how many are missing, and never says
+ * "Nothing waiting" while this is above 0.
+ */
+export const moreWaiting = (feed: Pick<AlertFeed, "count" | "items">): number => Math.max(0, feed.count - feed.items.length);
+
 // ── settings (super admins only) ─────────────────────────────────────────────
 
 export type ChatSpace = "urgent" | "systems";

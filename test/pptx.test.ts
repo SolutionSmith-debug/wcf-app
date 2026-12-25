@@ -63,6 +63,19 @@ describe("reading a PowerPoint", () => {
     expect(d.left.map((l) => l.what)).toEqual(["a chart or diagram", "1 more picture (a slide here holds one)"]);
   });
 
+  it("keeps the largest picture of a slide the way PowerPoint itself writes one", async () => {
+    // PowerPoint puts an a:ext that is no size (in an a:extLst) in a picture's name and in the picture, before the a:ext that is its size.
+    const real = (id: string, size: number) => `<p:pic><p:nvPicPr><p:cNvPr id="4" name="Picture 3"><a:extLst><a:ext uri="{FF2B5EF4-FFF2-40B4-BE49-F238E27FC236}"><a16:creationId id="{0}"/></a:ext></a:extLst></p:cNvPr><p:cNvPicPr/><p:nvPr/></p:nvPicPr>`
+      + `<p:blipFill><a:blip r:embed="${id}"><a:extLst><a:ext uri="{28A0092B-C50C-407E-A947-70E740481C1C}"><a14:useLocalDpi val="0"/></a:ext></a:extLst></a:blip><a:stretch><a:fillRect/></a:stretch></p:blipFill>`
+      + `<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${size}" cy="${size}"/></a:xfrm></p:spPr></p:pic>`;
+    const photo = new Uint8Array([1, 2, 3, 4]);
+    const d = await readPptx(await zip(show([{
+      xml: sld(sp("title", p("A small logo, then the photo")) + real("rId1", 10) + real("rId2", 90)),
+      rels: [["rId1", "image", "../media/logo.png"], ["rId2", "image", "../media/photo.jpg"]],
+    }], { "ppt/media/logo.png": new Uint8Array([9]), "ppt/media/photo.jpg": photo })));
+    expect(d.slides[0].picture).toEqual({ name: "ppt/media/photo.jpg", bytes: photo });
+  });
+
   it("stops at 80 slides and at too many words", async () => {
     const d = await readPptx(await zip(show(Array.from({ length: 83 }, (_, i) => ({ xml: sld(sp("title", p(`S${i}`)) + sp("body", p(i ? "x" : "y".repeat(3000)))) })))));
     expect([d.slides.length, d.more, d.slides[0].text.length]).toEqual([80, 3, 2000]);

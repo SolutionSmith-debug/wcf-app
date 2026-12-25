@@ -16,7 +16,7 @@ import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/
 import { VOLUNTEER_TERMS, type MemberEvent, type MemberEvents, type MemberMe, type MemberPlace, type MemberVolunteering, type StillToAsk } from "../lib/member-events";
 import type { MyCard, MyTable } from "../lib/event-plan";
 import type { MemberImpact, MemberSponsor, ShownMedia, Sponsorship } from "../lib/donor-pages";
-import type { ForumNew, ForumPost, ForumPosted, ForumSpace, MemberForum, ReportReason } from "../lib/forum";
+import type { ForumNew, ForumPost, ForumPosted, ForumSpace, ForumThread, MemberForum, ReportReason } from "../lib/forum";
 import type { Help, MemberContacts } from "../lib/contacts";
 import { MESSAGE_TERMS, type MemberMessages, type MessageSent, type MessageThread } from "../lib/messages";
 import type { MemberLeaders, ResultInput } from "../lib/leaderboard";
@@ -129,7 +129,9 @@ export const memberApi = {
   /** One topic in the graduates' space, a group they joined, or a space the page came with, read again. */
   forumOpen: (what: { topic: string } | { group: string } | { space: string }) => post<ForumSpace>("/forum/open", what),
   /** photo: the JPEG as base64, and alt what its writer says is in it. */
-  forumPost: (space: string, text: string, more: { topic?: string; photo?: string; alt?: string; workout?: string } = {}) => post<ForumPosted>("/forum/post", { space, text, ...more }),
+  /** One post with every reply under it, by the ref it came with. */
+  forumThread: (ref: string) => post<ForumThread>("/forum/thread", { post: ref }),
+  forumPost: (space: string, title: string, text: string, more: { topic?: string; photo?: string; alt?: string; workout?: string } = {}) => post<ForumPosted>("/forum/post", { space, title, text, ...more }),
   forumReply: (ref: string, text: string) => post<ForumPosted>("/forum/reply", { post: ref, text }),
   forumReport: (ref: string, reason: ReportReason) => post<{ ok: true }>("/forum/report", { post: ref, reason }),
   forumRemove: (ref: string) => post<{ ok: true }>("/forum/remove", { post: ref }),
@@ -278,6 +280,7 @@ export function memberError(e: unknown): string {
     case "bad_signin": return "That email address and password don't match. Check both, or choose \"Forgot your password?\"";
     case "bad_code": return "That code isn't right. Check the latest email from WCF and type the 6 digits again.";
     case "code_expired": return "That code has run out. Choose \"Send the code again\" for a new one.";
+    case "signin_again": return "That code has run out, and it's too late to send it again. Type your password and sign in again: we'll email you a new code.";
     case "bad_invite": return "That email address and code don't match, or the code has run out. Check the email from WCF, or choose \"Send the code again\".";
     case "already_joined": return "There is already an account for you. Try signing in instead.";
     case "slow_down": return `That's a lot of tries. For your safety, wait ${waitText(e.body.seconds)} and try again. You are not locked out.`;
@@ -320,11 +323,9 @@ export function memberError(e: unknown): string {
     case "no_makeup": return "That make-up isn't open any more. Reload the page to see where it stands.";
     case "no_email": return "WCF doesn't have an email address for you. Email info@warriorschoice.org and we'll fix that.";
     case "no_class": return "You're not in a class right now, so there's nothing to rate.";
-    case "incomplete": return "Some questions don't have an answer yet. Answer every question, then send again.";
     case "bad_answer": return "Some answers couldn't be read. Check each question has one choice picked, and written answers are under 4,000 characters.";
     case "not_open": return "This quiz can't be taken right now. Reload the page to see when you can take it.";
     case "bad_name": return "Type your full name to sign.";
-    case "changed": return "This acknowledgment was just updated. Reload the page, read the new version, and sign again.";
     case "too_long": return "Your answers are too long to send. Shorten your written answers and try again.";
     case "too_big": return "That file is too big. Receipts and records can be up to 4.5 MB, photos 20 MB and videos 500 MB.";
     case "bad_file": return "That file type can't be sent. Use a photo (JPG, PNG or HEIC), a PDF, or a video (MP4 or MOV).";
@@ -353,8 +354,26 @@ export function memberError(e: unknown): string {
     case "agree_first": return "Please read WCF's volunteer policies and check the box first.";
     case "closed": return "Sign-ups for that event have closed. Reload the page to see what's open.";
     case "no_binder": return "Your binder doesn't need an address right now. If something looks wrong, email info@warriorschoice.org.";
+    // A save or another button pressed after the sign-in ended: signed out in another tab or on another device, a new password
+    // set elsewhere, or a time limit. Trying again can't work, and what they typed is still on the page until they reload.
+    case "idle": return "You were signed out after 30 minutes without activity, so that didn't go through. Copy anything you typed, then reload this page and sign in again.";
+    case "expired": return "Your sign-in reached its 12-hour limit, so that didn't go through. Copy anything you typed, then reload this page and sign in again.";
+    case "unauthenticated": return "You're signed out, so that didn't go through. Copy anything you typed, then reload this page and sign in again.";
     default: return "Something went wrong on our side. Try again in a minute.";
   }
+}
+
+/**
+ * What to tell a handler on the dog training page. Its acknowledgment and its quiz answer with two words the service dog
+ * application also uses for something else, so this page reads its own first. Before, a handler who signed an acknowledgment
+ * WCF had just updated was told their application was open in another window.
+ */
+export function trainingError(e: unknown): string {
+  if (e instanceof ApiError) {
+    if (e.code === "changed") return "This acknowledgment was just updated. Reload the page, read the new version, and sign again.";
+    if (e.code === "incomplete") return "Some questions don't have an answer yet. Answer every question, then send again.";
+  }
+  return memberError(e);
 }
 
 /** The problems the server found when an application was sent. */

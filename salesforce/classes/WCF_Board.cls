@@ -596,6 +596,16 @@ public without sharing class WCF_Board {
         }
     }
 
+    /** A seat that lost its verified access, or went to another sign-in user, takes the old user's shares with it. */
+    public static void seatAfter(List<WCF_Board_Seat__c> rows, Map<Id, WCF_Board_Seat__c> old) {
+        Set<Id> users = new Set<Id>();
+        for (WCF_Board_Seat__c s : rows) {
+            WCF_Board_Seat__c o = old.get(s.Id);
+            if (o.User__c != null && o.Access_Verified_On__c != null && (s.Access_Verified_On__c == null || s.User__c != o.User__c)) users.add(o.User__c);
+        }
+        if (!users.isEmpty()) WCF_BoardShare.unshare(users);
+    }
+
     public static void recipientBefore(List<WCF_Board_Recipient__c> rows, Map<Id, WCF_Board_Recipient__c> old) {
         Boolean sec = secretary();
         Set<Id> ids = new Set<Id>();

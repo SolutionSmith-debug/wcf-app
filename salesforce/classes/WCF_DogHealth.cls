@@ -42,7 +42,9 @@ public without sharing class WCF_DogHealth {
     public static void changeHeat(Id heatId, String dayRaw, Object signsRaw, String note) {
         WCF_Dog_Heat__c was = [SELECT Id, Dog__c, First_Signs_On__c, Signs__c, Note__c FROM WCF_Dog_Heat__c WHERE Id = :heatId];
         WCF_Dog_Heat__c h = checked(was.Dog__c, heatId, dayRaw, signsRaw, note);
-        if (h.First_Signs_On__c == was.First_Signs_On__c && new Set<String>(parts(h.Signs__c)) == new Set<String>(parts(was.Signs__c)) && h.Note__c == was.Note__c) return;
+        // == on text takes no notice of capitals, so a note changed only in its capitals read as "saved as it was" and was never saved.
+        Boolean sameNote = h.Note__c == null ? was.Note__c == null : h.Note__c.equals(was.Note__c);
+        if (h.First_Signs_On__c == was.First_Signs_On__c && new Set<String>(parts(h.Signs__c)) == new Set<String>(parts(was.Signs__c)) && sameNote) return;
         h.Id = heatId;
         h.Seen_By_Staff__c = false;
         update h;

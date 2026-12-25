@@ -169,8 +169,8 @@ public without sharing class WCF_ForumFeatures {
         Boolean given = false;
         for (String k : KEYS) if (b.get(k) != null) given = true;
         if (!given) return;
-        // Words only where members post without their names: nothing else belongs there.
-        if (kind == 'board') throw WCF_Forum.stop(400, 'bad_request');
+        // A subject and words only where members post without their names: nothing else belongs there.
+        if (kind == 'board') for (String k : KEYS) if (k != 'title' && b.get(k) != null) throw WCF_Forum.stop(400, 'bad_request');
         p.Title__c = words(b, 'title', TITLE_MAX);
         Object f = b.get('feature');
         String feature = f == 'spotlight' ? SPOTLIGHT : f == 'reward' ? REWARD : null;

@@ -124,6 +124,10 @@ const noFlags = <T extends { reason?: string | null }>(b: Block<T>) => keepBlock
 
 /** A work item without the phone number and address the staff pages show on it: a list is for choosing work, and get_person has them for one person. */
 export function agentItem({ phone: _p, email: _e, ...rest }: WorkItem) { return rest; }
+/** The same for a list in a summary: its rows keep the name and the person's id, never the phone number or address. */
+function listed<T extends { phone: string | null; email: string | null }>(b: Block<T>) {
+  return { ...b, rows: b.rows.map(({ phone: _p, email: _e, ...rest }) => rest) };
+}
 
 /**
  * Home without safety follow-ups. For staff with a safety role, Salesforce's tile counts include the follow-ups agents
@@ -178,23 +182,25 @@ export function agentStaff(s: StaffData) {
 export function agentSummary(s: SummaryData) {
   const base = {
     asOf: s.asOf, days: s.days, since: s.since, program: s.program,
-    updated: noFlags(s.updated), earlier: noFlags(s.earlier), unreached: noFlags(s.unreached), formErrors: s.formErrors, orphanFiles: s.orphanFiles,
+    updated: listed(noFlags(s.updated)), earlier: listed(noFlags(s.earlier)), unreached: listed(noFlags(s.unreached)),
+    formErrors: s.formErrors, orphanFiles: s.orphanFiles,
   };
   if (s.program === "resiliency") {
     const cohort = ({ openRisk: _o, closedRisk: _c, ...rest }: typeof s.current.rows[number]) => rest;
     return {
-      ...base, notContacted: noFlags(s.notContacted), newInterest: s.newInterest, newIntake: s.newIntake, invited: s.invited, awaiting: s.awaiting,
+      ...base, notContacted: listed(noFlags(s.notContacted)), newInterest: listed(s.newInterest), newIntake: listed(s.newIntake),
+      invited: listed(s.invited), awaiting: listed(s.awaiting),
       current: { ...s.current, rows: s.current.rows.map(cohort) }, past: { ...s.past, rows: s.past.rows.map(cohort) },
       checkins: s.checkins, changes: s.changes, newlyLapsed: s.newlyLapsed,
     };
   }
   if (s.program === "service-dog") {
     return {
-      ...base, newApps: s.newApps, waiting: noFlags(s.waiting), open: s.open, stages: s.stages, dogDone: s.dogDone, dogWaiting: s.dogWaiting,
-      dogOverdue: s.dogOverdue, dogNotSent: s.dogNotSent, dogUpcoming: s.dogUpcoming,
+      ...base, newApps: s.newApps, waiting: listed(noFlags(s.waiting)), open: s.open, stages: s.stages, dogDone: listed(s.dogDone),
+      dogWaiting: listed(s.dogWaiting), dogOverdue: listed(s.dogOverdue), dogNotSent: listed(s.dogNotSent), dogUpcoming: listed(s.dogUpcoming),
     };
   }
-  return { ...base, received: noFlags(s.received), waiting: noFlags(s.waiting), signups: s.signups, events: s.events, skills: s.skills };
+  return { ...base, received: listed(noFlags(s.received)), waiting: listed(noFlags(s.waiting)), signups: listed(s.signups), events: s.events, skills: s.skills };
 }
 
 // ── running a tool ───────────────────────────────────────────────────────────

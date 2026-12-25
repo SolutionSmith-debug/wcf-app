@@ -7,7 +7,7 @@ import { ApiError } from "../lib/api";
 import { typedAmount } from "../lib/format";
 import {
   DOCUMENT_CATEGORIES, DUE_FOR_MAX, DUE_MAX_YEARS, MAX_DOC_BYTES, MAX_PHOTO_BYTES, MAX_VIDEO_BYTES, NOTE_MAX, RECEIPT_CATEGORIES, VENDOR_MAX,
-  QUARTERS, addYears, expenseFile, expensePeriod, money, type DueReminder, type HandlerDog, type HandlerInfo, type HandlerUpload, type HandlerUploads, type ReceiptGuess,
+  QUARTERS, addYears, expenseFile, expensePeriod, money, pickDog, pickedRef, uploadKeys, type DogPick, type DueReminder, type HandlerDog, type HandlerInfo, type HandlerUpload, type HandlerUploads, type ReceiptGuess,
 } from "../lib/handler";
 import { onLink } from "../lib/router";
 import { memberApi, memberError } from "./api";
@@ -106,7 +106,7 @@ function HandlerPages({ info, patch, onEnd, onChanged }: { info: HandlerInfo; pa
       )}
       {list && <Totals t={list.totals} />}
       {list && list.totals.years.length > 0 && <TaxReport t={list.totals} items={list.uploads} />}
-      {list && <Sent items={list.uploads} onChanged={added} />}
+      {list && <Sent items={list.uploads} missing={list.missing} onChanged={added} />}
       <p className="hint after">Photos and videos are kept in WCF&rsquo;s app storage. Receipts and records are kept in WCF&rsquo;s records under your name. Something wrong? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
     </>
   );
@@ -122,6 +122,12 @@ function Field({ label, hint, children, id }: { label: string; hint?: string; id
       {children}
     </div>
   );
+}
+
+/** The dog a form is for, as the ref to send, and how the picker changes it. start: the name of the dog to begin with. */
+function useDog(dogs: HandlerDog[], start?: string): [string, (ref: string) => void] {
+  const [pick, setPick] = useState<DogPick | null>(() => pickDog(dogs, dogs.find((d) => d.name === start)?.ref ?? ""));
+  return [pickedRef(dogs, pick), (ref) => setPick(pickDog(dogs, ref))];
 }
 
 function DogField({ dogs, value, onChange }: { dogs: HandlerDog[]; value: string; onChange: (v: string) => void }) {
@@ -225,7 +231,7 @@ function TrainingClosed() {
 }
 
 function SendTraining({ dogs, onAdded, onSending }: { dogs: HandlerDog[]; onAdded: () => void; onSending: (on: boolean) => void }) {
-  const [dog, setDog] = useState(dogs[0]?.ref ?? "");
+  const [dog, setDog] = useDog(dogs);
   const [date, setDate] = useState(todayEt());
   const [note, setNote] = useState("");
   const [files, setFiles] = useState<File[]>([]);
@@ -333,7 +339,7 @@ interface ReceiptForm { category: string; date: string; amount: string; vendor: 
 const blankReceipt = (): ReceiptForm => ({ category: "", date: todayEt(), amount: "", vendor: "", note: "" });
 
 function AddReceipt({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => void }) {
-  const [dog, setDog] = useState(dogs[0]?.ref ?? "");
+  const [dog, setDog] = useDog(dogs);
   const [file, setFile] = useState<{ blob: Blob; name: string } | null>(null);
   const [form, setForm] = useState<ReceiptForm>(blankReceipt());
   const [guess, setGuess] = useState<ReceiptGuess | null>(null);
@@ -444,7 +450,7 @@ function AddReceipt({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => void
 
 /** replaces: the record that is due, so the new one starts as the same kind for the same dog. A reminder ends only when those match. */
 function AddRecord({ dogs, replaces, onAdded }: { dogs: HandlerDog[]; replaces: DueReminder | null; onAdded: () => void }) {
-  const [dog, setDog] = useState((dogs.find((d) => d.name === replaces?.dog) ?? dogs[0])?.ref ?? "");
+  const [dog, setDog] = useDog(dogs, replaces?.dog);
   const [category, setCategory] = useState(replaces?.category ?? "");
   const [date, setDate] = useState(todayEt());
   const [due, setDue] = useState("");
@@ -575,15 +581,17 @@ function TaxReport({ t, items }: { t: HandlerUploads["totals"]; items: HandlerUp
   );
 }
 
-function Sent({ items, onChanged }: { items: HandlerUpload[]; onChanged: () => void }) {
+function Sent({ items, missing, onChanged }: { items: HandlerUpload[]; missing: number; onChanged: () => void }) {
+  const keys = uploadKeys(items);
   return (
     <section className="panel" aria-labelledby="sent-h">
       <div className="panel-head"><h2 id="sent-h">What you&rsquo;ve sent</h2></div>
       {items.length === 0 ? <p>Nothing yet.</p> : (
         <ul className="sent">
-          {items.map((u) => <SentItem key={u.ref} u={u} onChanged={onChanged} />)}
+          {items.map((u, i) => <SentItem key={keys[i]} u={u} onChanged={onChanged} />)}
         </ul>
       )}
+      {missing > 0 && <p className="hint">These are the newest {items.length}. {missing.toLocaleString("en-US")} older {missing === 1 ? "one isn\u2019t" : "ones aren\u2019t"} listed here. WCF still has {missing === 1 ? "it" : "them"}.</p>}
       <p className="hint">You can take something back until WCF has looked at it.</p>
     </section>
   );

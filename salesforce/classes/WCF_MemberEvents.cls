@@ -26,8 +26,9 @@
  *
  * A sign-up is a Campaign Member set to Confirmed, as Form 32 makes it, so for a volunteer event it lands in the
  * community relations daily and weekly (WCF_EventSignups) with every other sign-up. Cancelling sets Canceled. A member
- * WCF already marked Completed or No-Show is never changed here. An event or fundraiser with a link of its own (a ticket
- * page) has no sign-up here.
+ * WCF already marked Completed or No-Show is never changed here: the event then has no sign-up button for them, a press
+ * from an older page is answered closed, and Completed (checked in at the door) still reads as signed up. An event or
+ * fundraiser with a link of its own (a ticket page) has no sign-up here.
  *
  * Skills are Form 7's (WCF_VolunteerSkills.SKILL_GROUP), saved to the same field Form 7 uses
  * (GW_Volunteers__Volunteer_Skills__c, whose trigger fills the skill groups), with Interested_in_Volunteering__c ticked,
@@ -56,8 +57,10 @@ global without sharing class WCF_MemberEvents {
     static final Set<String> SHOWN = new Set<String>{ 'Show', 'Featured' }, NOT_SHOWN = new Set<String>{ 'Hidden', 'Private' };
     public static final String CONFIRMED = 'Confirmed';
     public static final String CANCELED = 'Canceled';
-    /** Statuses WCF records after an event. The app never changes them. */
-    static final Set<String> SETTLED = new Set<String>{ 'Completed', 'No-Show' };
+    /** They came: what a check-in at the door sets (WCF_AppEvents.DONE). */
+    static final String CAME = 'Completed';
+    /** Statuses WCF records at or after an event. The app never changes them. */
+    static final Set<String> SETTLED = new Set<String>{ CAME, 'No-Show' };
     @TestVisible static final Integer MAX_EVENTS = 20;
     static final Integer DETAILS_MAX = 1000, KNOW_MAX = 500, PAST_MAX = 20, WORDING_MAX = 1000;
     static final String CAMPAIGN_FIELDS = 'SELECT Id, Name, StartDate, EndDate, Description, RecordType.DeveloperName, App_Listing__c, '
@@ -211,7 +214,10 @@ global without sharing class WCF_MemberEvents {
         return Database.query(CAMPAIGN_FIELDS + (only == null ? '' : 'AND Id = :only ') + 'ORDER BY StartDate ASC, Name ASC LIMIT :MAX_EVENTS');
     }
 
-    /** What a person sees of an event. Never who else is going, or how many. */
+    /**
+     * What a person sees of an event. Never who else is going, or how many. Someone staff checked in at the door reads
+     * Completed while the event is still in the list: they are still signed up, with nothing left to press.
+     */
     static Map<String, Object> eventOut(Campaign c, String status) {
         String kind = KINDS.get(c.RecordType.DeveloperName);
         String details = text(c.App_Details__c, DETAILS_MAX);
@@ -221,7 +227,8 @@ global without sharing class WCF_MemberEvents {
             'time' => c.App_Time__c, 'place' => c.App_Place__c, 'address' => c.App_Address__c, 'cost' => c.App_Cost__c, 'who' => c.App_Who__c,
             'bring' => c.App_Bring__c, 'know' => text(c.App_Know__c, KNOW_MAX), 'details' => details,
             'link' => c.App_Link__c, 'button' => c.App_Button__c, 'image' => c.App_Image__c,
-            'featured' => c.App_Listing__c == 'Featured', 'signUp' => canSignUp(c), 'going' => status == CONFIRMED
+            'featured' => c.App_Listing__c == 'Featured', 'signUp' => canSignUp(c) && !SETTLED.contains(status),
+            'going' => status == CONFIRMED || status == CAME
         };
     }
 
@@ -249,7 +256,9 @@ global without sharing class WCF_MemberEvents {
         Boolean going = (Boolean) g;
         List<CampaignMember> ms = [SELECT Id, Status FROM CampaignMember WHERE ContactId = :cid AND CampaignId = :eid LIMIT 1];
         String status = ms.isEmpty() ? null : ms[0].Status;
-        if (going && status != CONFIRMED && !SETTLED.contains(status)) {
+        // WCF already recorded how it went, which a page opened before the check-in can't know: nothing changes, and it is told so.
+        if (SETTLED.contains(status)) { send(409, err('closed')); return; }
+        if (going && status != CONFIRMED) {
             if (cs[0].RecordType.DeveloperName == VOLUNTEER_RT && !agreed(cid, body, eid)) { send(409, err('agree_first')); return; }
             haveStatuses(eid);
             if (ms.isEmpty()) insert new CampaignMember(CampaignId = eid, ContactId = cid, Status = CONFIRMED);

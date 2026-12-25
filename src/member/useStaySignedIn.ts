@@ -15,12 +15,15 @@ export const BUSY_EVENT = "wcf:busy";
 export function useStaySignedIn(idleSeconds: number, onEnd: (why: string) => void): { minutesLeft: number | null; stay: () => void } {
   const [minutesLeft, setLeft] = useState<number | null>(null);
   const input = useRef(Date.now()), contact = useRef(Date.now()), asking = useRef(false);
+  // How many quiet seconds the server said were left when it last answered. It can be up to a minute under the whole 30 (the
+  // server notes the time once a minute), so each answer's own number is counted down, never the first one again.
+  const idle = useRef(idleSeconds);
 
   const ping = useCallback(async () => {
     if (asking.current) return;
     asking.current = true;
     try {
-      await memberApi.session();
+      idle.current = (await memberApi.session()).idleSeconds;
       contact.current = Date.now();
       setLeft(null);
     } catch (e) {
@@ -37,7 +40,7 @@ export function useStaySignedIn(idleSeconds: number, onEnd: (why: string) => voi
     // A long upload counts as being here (the upload itself keeps the server's session going).
     window.addEventListener(BUSY_EVENT, bump);
     const tick = () => {
-      const quiet = Date.now() - contact.current, left = idleSeconds - quiet / 1000;
+      const quiet = Date.now() - contact.current, left = idle.current - quiet / 1000;
       if (left <= 0) return onEnd("idle");
       if (left <= WARN_S) return setLeft(Math.max(1, Math.ceil(left / 60)));
       if (input.current > contact.current && quiet > PING_EVERY_MS) void ping();
@@ -51,7 +54,7 @@ export function useStaySignedIn(idleSeconds: number, onEnd: (why: string) => voi
       document.removeEventListener("visibilitychange", tick);
       window.clearInterval(t);
     };
-  }, [idleSeconds, onEnd, ping]);
+  }, [onEnd, ping]);
 
   return { minutesLeft, stay: () => void ping() };
 }

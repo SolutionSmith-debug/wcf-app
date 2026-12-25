@@ -131,7 +131,10 @@ fitness.use("*", requireMember, noInput, async (c, next) => {
   await next();
 });
 
-const LIMIT: Limit = { free: 60, capS: 3600 };
+// Someone who logs every day never has a day without a try, so a count that waits for one would only go up until it slowed them
+// for good. These clear after six quiet hours, a night's sleep.
+const QUIET_S = 6 * 3600;
+const LIMIT: Limit = { free: 60, capS: 3600, quietS: QUIET_S };
 const mock = (c: MC) => useMock(c.env, c.req.url);
 /** Exactly these keys, nothing else: anything naming a record is refused. */
 const only = (b: Record<string, unknown> | null, keys: string[]): b is Record<string, unknown> =>
@@ -146,7 +149,7 @@ function trouble(c: MC, what: string, e: unknown) {
   return c.json({ error: "salesforce_unavailable" }, 502);
 }
 /** A workout has 20 or 30 sets to save, one line at a time, so lifting has a count of its own. */
-const LIFTS: Limit = { free: 300, capS: 3600 };
+const LIFTS: Limit = { free: 300, capS: 3600, quietS: QUIET_S };
 const slowLifts = (c: MC) => slowDown(c.env, "member-lifts", c.get("member").memberId, LIFTS);
 const slow = (c: MC) => slowDown(c.env, "member-fitness", c.get("member").memberId, LIMIT);
 
@@ -228,14 +231,16 @@ fitness.post("/lift", requireAppWrite, async (c) => {
   const b = await jsonObject(c), m = c.get("member");
   if (!only(b, ["program", "week", "day", "slot", "exercise", "date", "sets"])) return c.json({ error: "bad_request" }, 400);
   const today = todayEt(), week = wholeIn(b.week, PLAN_MAX.weeks), day = wholeIn(b.day, PLAN_MAX.days), slot = wholeIn(b.slot, PLAN_MAX.rows), sets = setsIn(b.sets);
-  if (!week || !day || !slot || !sets || !isDay(b.date) || b.date > today || b.date < firstDay(today) || typeof b.exercise !== "string" || !b.exercise.trim() || b.exercise.length > LIFT_MAX.name)
+  // New sets go on a day in the last 30. Taking sets back is for any day: a program runs up to 16 weeks, and week 1 can still be wrong in week 7.
+  if (!week || !day || !slot || !sets || !isDay(b.date) || (sets.length > 0 && (b.date > today || b.date < firstDay(today))) || typeof b.exercise !== "string" || !b.exercise.trim() || b.exercise.length > LIFT_MAX.name)
     return c.json({ error: "bad_details" }, 400);
   const program = await idIn(c.env, m.contactId, "fititem", b.program);
   if (!program) return c.json({ error: "not_found" }, 404);
   const w = await slowLifts(c);
   if (w) return wait(c, w);
   try {
-    const r = await ask(c.env, mock(c), "/lift", m.contactId, { program, week, day, slot, exercise: b.exercise, date: b.date, sets: sets.length ? packSets(sets) : null });
+    // Salesforce finds the sets by program, week, day and exercise, and checks the day on whatever it is sent: with nothing to keep, today goes.
+    const r = await ask(c.env, mock(c), "/lift", m.contactId, { program, week, day, slot, exercise: b.exercise, date: sets.length ? b.date : today, sets: sets.length ? packSets(sets) : null });
     if (r.saved !== sets.length > 0) throw unreadable("the answer");
     await log(c, "member.fitness", m.contactId, "ok", sets.length ? "sets logged" : "sets removed"); // never which exercise, how many or how heavy
     return c.json({ ok: true });

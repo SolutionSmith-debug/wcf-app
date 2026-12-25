@@ -247,6 +247,22 @@ describe("signing in", () => {
     expect((await b.post("/api/member/code", { code: await lastCode(e, ANN) })).status).toBe(200);
   });
 
+  it("has nothing to send again once the 15 minutes are over, and says to sign in again instead", async () => {
+    await joined();
+    const b = new Browser(e);
+    await b.post("/api/member/signin", { email: ANN, password: GOOD_PW });
+    await env.DB.prepare("UPDATE member_codes SET expires_at = ?").bind(now() - 1).run();
+    const sent = (await mails(e)).length;
+    // The page reads "code_expired" as: choose "Send the code again". From that very button it would go round in a circle.
+    expect(await b.post("/api/member/code/resend")).toEqual({ status: 400, body: { error: "signin_again" } });
+    b.jar.delete("__Host-wcf_code"); // the browser lets the cookie go after 15 minutes too
+    expect(await b.post("/api/member/code/resend")).toEqual({ status: 400, body: { error: "signin_again" } });
+    expect((await mails(e)).length).toBe(sent);
+    // Signing in again is what sends a new code, and that one works.
+    expect((await b.post("/api/member/signin", { email: ANN, password: GOOD_PW })).body).toEqual({ next: "code" });
+    expect((await b.post("/api/member/code", { code: await lastCode(e, ANN) })).body).toEqual({ next: "home" });
+  });
+
   it("never says whether an address has an account", async () => {
     await joined();
     const b = new Browser(e);
@@ -290,6 +306,22 @@ describe("signing in", () => {
     await waitOut();
     expect((await stranger.post("/api/member/signin", { email: ANN, password: GOOD_PW })).body).toEqual({ next: "code" });
   }, 20_000); // about 20 real password checks: 4-6 s on a CI runner, over vitest's 5 s default
+
+  it("never counts a right password as a guess, so a device that isn't remembered can sign in as often as it likes", async () => {
+    await joined();
+    await env.DB.exec("DELETE FROM throttle"); // creating the account counted the photo it saved: start from nothing
+    const signIn = async () => {
+      const b = new Browser(e, APP, "203.0.113.77");
+      const r = await b.post("/api/member/signin", { email: ANN, password: GOOD_PW });
+      return r.status === 200 ? (await b.post("/api/member/code", { code: await lastCode(e, ANN), shared: true })).status : r.status;
+    };
+    expect(await signIn()).toBe(200);
+    // As after 100 such sign-ins with no quiet day between them: whatever one sign-in left counted, a hundred times over.
+    await env.DB.prepare("UPDATE throttle SET tries = tries * 100").run();
+    expect(await signIn()).toBe(200);
+    expect(await signIn()).toBe(200); // nobody typed a wrong password, so nobody is told to wait
+    expect(await count("SELECT COALESCE(SUM(tries), 0) n FROM throttle")).toBe(0);
+  });
 
   it("a stranger can't hold the owner up on a new device either", async () => {
     await joined();
@@ -367,6 +399,27 @@ describe("sessions", () => {
     c2.jar = new Map((await joined(CONTACT_B, "bo@example.org")).jar);
     await env.DB.prepare("UPDATE member_sessions SET created_at = ?, last_seen_at = ?").bind(now() - 43201, now()).run();
     expect(await (await c2.go("/api/member/session")).json()).toEqual({ error: "expired" });
+  });
+
+  it("tell the page how much quiet time is really left, so \"Stay signed in\" works for as long as the page offers it", async () => {
+    const b = await joined();
+    const left = async () => (await (await b.go("/api/member/session")).json<{ idleSeconds: number }>()).idleSeconds;
+    // The page counts down from this answer. Here it asks 50 seconds after another call, which is too soon for the time to
+    // be noted again: the sign-in's 30 minutes began 50 seconds ago, and the answer says so instead of a whole 30 minutes.
+    await env.DB.exec("UPDATE member_sessions SET last_seen_at = last_seen_at - 50");
+    const first = await left();
+    expect(first).toBeGreaterThanOrEqual(1745);
+    expect(first).toBeLessThanOrEqual(1750);
+    // Nothing more was written down for it: the time noted is still the one from 50 seconds ago.
+    const noted = await env.DB.prepare("SELECT last_seen_at AS t FROM member_sessions").first<{ t: number }>();
+    expect(Math.floor(Date.now() / 1000) - noted!.t).toBeGreaterThanOrEqual(50);
+    // With a minute left of what it was told, the member presses "Stay signed in": the sign-in is still on, the press is
+    // noted, and the 30 minutes are whole again.
+    await env.DB.exec(`UPDATE member_sessions SET last_seen_at = last_seen_at - ${first - 60}`);
+    expect(await left()).toBe(1800);
+    // Told the whole 30 minutes the first time, the page would have offered the button until now, after the sign-in ended.
+    await env.DB.exec("UPDATE member_sessions SET last_seen_at = last_seen_at - 1801");
+    expect(await (await b.go("/api/member/session")).json()).toEqual({ error: "idle" });
   });
 
   it("signing out everywhere ends every browser and forgets every device", async () => {

@@ -3,6 +3,7 @@ import { api, type BoardAnswer } from "../lib/api";
 import { refusalText } from "../lib/refusals";
 import { money, shortDate, timeOfDay } from "../lib/format";
 import { LoadError } from "../components/LoadError";
+import { signing } from "../lib/board";
 import { useData } from "../lib/useData";
 import { APPLIES_TO, DOC_KINDS, DOC_STATUSES, SIGNATURES, type Execution, type GovDoc, type Register } from "../lib/board-types";
 import { Section } from "../components/Section";
@@ -85,10 +86,8 @@ export function BoardRegisterPage() {
 
 function DocRow({ x, d, sec, take }: { x: GovDoc; d: Register; sec: boolean; take: (a: BoardAnswer) => void }) {
   const [open, setOpen] = useState(false);
-  const rows = d.executions.filter((e) => e.docId === x.id);
-  const signed = rows.filter((e) => e.signature === "Signed" && !e.stale).length;
+  const { rows, current, signed, notYet } = signing(x.id, d.executions, d.seats);
   const seatName = (id: string) => d.seats.find((s) => s.id === id)?.name ?? "Seat";
-  const notYet = d.seats.filter((s) => !rows.some((e) => e.seatId === s.id));
   return (
     <li>
       <span className="work-name">{x.code}: {x.title}</span>
@@ -97,7 +96,7 @@ function DocRow({ x, d, sec, take }: { x: GovDoc; d: Register; sec: boolean; tak
         {x.adoptedOn ? ` · adopted ${shortDate(x.adoptedOn)}${x.adoptedBy ? ` (${x.adoptedBy})` : ""}` : ""}{x.nextReviewOn ? ` · review ${shortDate(x.nextReviewOn)}` : ""}
       </span>
       <span className="status">{x.status}</span>
-      {rows.length > 0 && <span className="row-meta row-note">{signed} of {rows.length} signed for this revision</span>}
+      {current > 0 && <span className="row-meta row-note">{signed} of {current} signed for this revision</span>}
       <button type="button" className="btn-line rec" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{open ? "Close" : "Open"}</button>
       {open && (
         <div className="row-form stack">

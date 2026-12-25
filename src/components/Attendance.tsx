@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, api, errorText } from "../lib/api";
+import { soFar } from "../lib/attendance-summary";
 import type { AttendanceCell, AttendanceData, AttendancePerson, AttendanceSession, Makeup, RecordingState } from "../lib/attendance-types";
 import { dueDate } from "../lib/format";
 import { LoadError } from "./LoadError";
@@ -174,21 +175,12 @@ function People({ rows, sessions }: { rows: AttendancePerson[]; sessions: Attend
               <PersonLink id={p.personId} name={p.name} />
             </th>
             {p.cells.map((c) => <td key={c.week} data-label={`Week ${c.week}`}><Cell c={c} /></td>)}
-            <td data-label="So far">{summary(p)}</td>
+            <td data-label="So far">{soFar(p)}</td>
           </tr>
         ))}
       </tbody>
     </table>
   );
-}
-
-function summary(p: AttendancePerson): string {
-  if (p.status === "Withdrawn") return `Left the class after attending ${p.attended}`;
-  const parts = [`${p.attended} attended`];
-  if (p.madeUp) parts.push(`${p.madeUp} made up`);
-  if (p.missed) parts.push(`${p.missed} still to make up`);
-  if (p.unknown) parts.push(`${p.unknown} no data`);
-  return parts.join(" · ");
 }
 
 function Cell({ c }: { c: AttendanceCell }) {

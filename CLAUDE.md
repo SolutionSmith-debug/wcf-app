@@ -303,6 +303,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Watch phrases only put a post in front of a moderator sooner. They never decide anything about a person, never create a
   follow-up, and never replace reading the posts (A.J., Dec 21 2026). The starter list (`WCF_Forum.STARTER_PHRASES`) is a draft for A.J. to
   review; sample data uses a made-up phrase.
+- Posts work like Reddit's (Seth, Dec 24 2026: "a subject and then can open the post and see the full text and replies underneath, and you can further
+  reply"): every new post has a subject, on the No names board and from WCF too, and opens on its own page (`/member/community/post/<ref>`,
+  `src/member/ForumPost.tsx`). Any reply can be answered (`Reply_To__c`; `Parent__c` stays the post that started it). A list carries no reply's words, only how many
+  there are. A reply that goes keeps an empty place while an answer to it shows. No votes, scores or ranking by them.
 - Topics, groups, photos, private messages and reply notices (Seth, Dec 23 2026: "different topics and groups"): each is off until a super
   admin switches it on. A topic is a label on a Graduates post; a group is joined and left freely, and only moderators add or close either.
   Members see how many are in a group, never who. One photo a post: a Salesforce File, not R2, held for a moderator unless the setting says not to.
@@ -346,6 +350,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   of text staff type (`PLAN_HELP`), and an exercise in them opens the exercise page with that name or one of its other names. Reps and weight are the
   member's only: never shown to staff, even when the log is shared. A video loads from YouTube only once someone presses play, and the notices say so.
   Programs staff bring stay in Salesforce, never in this repo; the ones in `worker/lifting-starter.ts` were written for it.
+- Targets (Seth, Dec 24 2026: "auto-filled so people can see what weight they could be or should be targeting"; `src/lib/lift-targets.ts`): the gray weight on a program's line comes only from
+  what that member lifted earlier in that program and what the program says: its percentages, or a step with "every rep" and "add 5 pounds". Never a guessed first weight, never one for a
+  test of someone's best. Gray is never saved by itself: they type it, fill it in, or say yes when a set has reps and no weight.
+- "Your weeks" on My log open (Seth, Dec 24 2026; `src/lib/lift-weeks.ts`, `src/member/FitnessWeeks.tsx`): each day's workouts, sets and how each lift changed. Weight there is what they
+  lifted, never what they weigh. The member's own page only.
 - "email wcf-admin if you want your specific workout uploaded" (Seth, Dec 23 2026): the Programs page says so. The address is the var `WORKOUT_MAIL`, never in this repo.
 - WCF's programs and workouts among a member's own (Seth, Dec 25 2026: "click a button to move it to your workouts, and then it's tracked under that tab"): one press adds
   it on suggested weekdays, and My workouts opens on "Your week", each one's days and how far along they are (`src/lib/my-plans.ts`, `src/member/MyPlans.tsx`). Salesforce keeps

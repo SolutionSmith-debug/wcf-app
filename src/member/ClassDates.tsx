@@ -1,6 +1,6 @@
 import "../styles/classes.css";
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
-import { MAX_MONTHS_AHEAD, datesProblem, monthsOn, type ClassDates } from "../lib/class-dates";
+import { MAX_MONTHS_AHEAD, datesPanel, datesProblem, monthsOn, type ClassDates } from "../lib/class-dates";
 import { missWords } from "../lib/class-plan";
 import { ApiError } from "../lib/api";
 import { fullDays, longDay, todayEt } from "../lib/format";
@@ -38,7 +38,7 @@ export function ClassDatesPanel({ onEnd, onMoved }: { onEnd: (why: string) => vo
   }, [onEnd, onMoved, r]);
   if (!d || d.state === "none") return null;
   const rule = d.rule && <p className="hint after">If you miss {missWords(d.rule)} and don&rsquo;t make them up, your place moves to the next class, so you can take the whole course.</p>;
-  if (d.state === "running") return rule || null;
+  if (!datesPanel(d)) return rule || null;
   return (
     <section className="panel" aria-labelledby="dates-h">
       <div className="panel-head"><h2 id="dates-h">{d.state === "offered" ? "A place is held for you" : d.state === "booked" ? "Your place" : "When can you start?"}</h2></div>

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { json, outside } from "./member-helpers";
 import { cleanAttendance, mockAttendance } from "../worker/attendance";
+import { soFar } from "../src/lib/attendance-summary";
 
 const APP = "https://app.warriorschoice.org";
 const LOCAL = "http://localhost:5173";
@@ -98,6 +99,34 @@ describe("attendance: re-shaping Salesforce's answer", () => {
     const makeups = new Set(d.people.rows.flatMap((p) => p.cells.flatMap((c) => (c.makeup ? [c.makeup.state] : []))));
     for (const s of ["done", "overdue", "waiting", "moved"]) expect(makeups.has(s as never)).toBe(true);
     expect(mockAttendance("a0YSAMPLE000003").sessions.filter((s) => s.when === "past" && !s.recorded)).toHaveLength(3);
+  });
+});
+
+describe("attendance: the So far column", () => {
+  const night = (week: number, state: "present" | "absent" | "partial", makeup: string | null = null) =>
+    cell(week, state, { makeup: makeup && { state: makeup, required: false, due: "2026-12-14T23:00:00Z", linkSent: makeup !== "waiting", watched: 0, completedOn: null } });
+  /** One person as Salesforce counts them: a night missed or joined in part is "missed" unless its make-up is done. */
+  const person = (cells: ReturnType<typeof night>[], counts: { attended: number; madeUp: number; missed: number }) =>
+    cleanAttendance(answer({ people: { available: true, rows: [{ personId: PERSON, name: "Sam Sample", status: "Active", unknown: 0, ...counts, cells }] } })).people.rows[0];
+
+  it("says 'still to make up' only for a make-up that can still be done", () => {
+    // Waiting for the recording, or open and not yet due: they can still do it.
+    expect(soFar(person([night(1, "present"), night(2, "absent", "waiting"), night(3, "partial", "open")], { attended: 1, madeUp: 0, missed: 2 })))
+      .toBe("1 attended · 2 still to make up");
+    // Week 7 has no make-up at all.
+    expect(soFar(person([1, 2, 3, 4, 5, 6].map((w) => night(w, "present")).concat(night(7, "absent")), { attended: 6, madeUp: 0, missed: 1 })))
+      .toBe("6 attended · 1 not made up");
+    // Past due, the member's make-up page is closed. Excused, kept and closed are settled too.
+    expect(soFar(person([night(1, "absent", "done"), night(2, "partial", "overdue"), night(3, "absent", "excused"), night(4, "absent", "open")], { attended: 0, madeUp: 1, missed: 3 })))
+      .toBe("0 attended · 1 made up · 1 still to make up · 2 not made up");
+  });
+
+  it("reads the same as before for the rest", () => {
+    const rows = mockAttendance("a0YSAMPLE000005").people.rows;
+    expect(soFar(rows.find((p) => p.name === "Jordan Reyes")!)).toBe("3 attended");
+    expect(soFar(rows.find((p) => p.name === "Marcus Bell")!)).toBe("2 attended · 1 still to make up");
+    expect(soFar(rows.find((p) => p.name === "Alicia Moreno")!)).toBe("Left the class after attending 0");
+    expect(soFar(mockAttendance("a0YSAMPLE000003").people.rows[0])).toBe("3 attended · 1 made up · 3 no data");
   });
 });
 
