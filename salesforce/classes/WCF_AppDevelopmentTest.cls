@@ -197,6 +197,21 @@ private class WCF_AppDevelopmentTest {
         }
     }
 
+    /** An address abroad often has no state: its country alone says "outside the U.S.", not "no usable address". */
+    @IsTest static void mapsADonorAbroadWhoseAddressHasNoState() {
+        Contact far = new Contact(FirstName = 'Uma', LastName = 'Abroad', MailingCity = 'Leeds', MailingCountry = 'United Kingdom');
+        insert far;
+        far = [SELECT Id, AccountId FROM Contact WHERE Id = :far.Id];
+        Id donation = Schema.SObjectType.Opportunity.getRecordTypeInfosByDeveloperName().get('Donation').getRecordTypeId();
+        insert gift('Uma Abroad Donation', donation, far, 40, TODAY.addDays(-6));
+        System.runAs(dev()) {
+            Map<String, Object> b = call('geography', new Map<String, String>{ 'months' => '12' });
+            System.assertEquals(1, b.get('abroad'), 'the country is enough to know they live outside the U.S.');
+            System.assertEquals(0, b.get('unknown'), 'so the address is not called unusable');
+            System.assert(!JSON.serialize(b).contains('Uma'), 'no names on the map');
+        }
+    }
+
     @IsTest static void showsTheGrantPipeline() {
         System.runAs(dev()) {
             Map<String, Object> b = call('grants', null);

@@ -534,6 +534,9 @@ global with sharing class WCF_AppDevelopment {
             String st = null, zip = null, country = null;
             if (a != null && String.isNotBlank(a.BillingState)) { st = a.BillingState; zip = a.BillingPostalCode; country = a.BillingCountry; }
             else if (c != null && String.isNotBlank(c.MailingState)) { st = c.MailingState; zip = c.MailingPostalCode; country = c.MailingCountry; }
+            // An address abroad often has no state at all: its country still says the donor lives outside the U.S.
+            else if (a != null && String.isNotBlank(a.BillingCountry)) country = a.BillingCountry;
+            else if (c != null && String.isNotBlank(c.MailingCountry)) country = c.MailingCountry;
             if (!isUs(country)) { abroad.add(k); return; }
             String code = stateCode(st);
             if (code == null) { unknown.add(k); return; }
