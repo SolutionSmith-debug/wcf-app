@@ -174,6 +174,8 @@ export async function rememberDevice(c: MC, memberId: string): Promise<string> {
  * only ever goes up; keep it longer than capS, so that waiting out the longest wait doesn't clear it.
  */
 export interface Limit { free: number; capS: number; quietS?: number }
+/** For something people do every day: a night away starts the count again. */
+export const NIGHT_S = 6 * 3600;
 /**
  * "Slow down, never lock out" has to hold for the owner while a stranger is guessing. So the strict
  * limits count one address from one network (or one known device), and only a loose limit counts an

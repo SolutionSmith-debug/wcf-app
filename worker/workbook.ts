@@ -24,7 +24,7 @@ import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
 import { log, noInput, requireMember, wait } from "./member";
 import { MemberServiceOff, mustBeFor, serviceFetch } from "./member-data";
 import { programOnly } from "./member-me";
-import { slowDown, type Limit, type MC } from "./member-store";
+import { NIGHT_S, slowDown, type Limit, type MC } from "./member-store";
 import { SalesforceError } from "./salesforce";
 import { sampleOnce, saveKey } from "./save-key";
 import type { Env, MemberVars } from "./types";
@@ -109,7 +109,7 @@ workbook.use("*", requireMember, noInput, programOnly, async (c, next) => {
 });
 
 /** A long evening with a lesson is a lot of small notes. */
-const LIMIT: Limit = { free: 150, capS: 3600 };
+const LIMIT: Limit = { free: 150, capS: 3600, quietS: NIGHT_S };
 const slow = (c: MC) => slowDown(c.env, "member-workbook", c.get("member").memberId, LIMIT);
 const only = (b: Record<string, unknown> | null, keys: string[]): b is Record<string, unknown> =>
   b !== null && Object.keys(b).length === keys.length && keys.every((k) => Object.hasOwn(b, k));

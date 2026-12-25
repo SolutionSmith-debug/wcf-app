@@ -20,7 +20,7 @@ import { mockMyHours, mockSendHours, mockUndoHours } from "./hours-mock";
 import { log, noInput, requireMember, wait } from "./member";
 import { MemberServiceOff, mustBeFor, serviceFetch, todayEt } from "./member-data";
 import { agreeOk, agreedNow, line, list, termsFor, ymd } from "./member-events";
-import { slowDown, type Limit, type MC } from "./member-store";
+import { NIGHT_S, slowDown, type Limit, type MC } from "./member-store";
 import { SalesforceError } from "./salesforce";
 import type { Env, MemberVars } from "./types";
 import {
@@ -119,7 +119,7 @@ export function hoursTrouble(c: MC, what: string, e: unknown) {
 // ── the steps, for a signed-in member and for a volunteer's link ─────────────
 
 /** Several entries in one sitting is normal; hundreds aren't. */
-const WRITE_LIMIT: Limit = { free: 30, capS: 3600 };
+const WRITE_LIMIT: Limit = { free: 30, capS: 3600, quietS: NIGHT_S };
 const mock = (c: MC) => useMock(c.env, c.req.url);
 const slow = (c: MC, contactId: string) => slowDown(c.env, "hours-write", contactId, WRITE_LIMIT);
 

@@ -327,6 +327,27 @@ describe("training photos and videos", () => {
     expect([await receipt(), await receipt(), fake.uploads.length]).toEqual([502, 200, 1]);
   });
 
+  it("slows someone who keeps sending pieces, and a slowed piece costs nothing", async () => {
+    salesforce();
+    const a = await member(e, CONTACT_A, "ann@example.org"), video = MP4(1000);
+    const start = await a.post("/api/member/handler/media/start", { kind: "video", dog: await dogRef(a), date: today(), name: "x.mp4", type: "video/mp4", size: video.length });
+    const token = start.body.token as string, writes = async () => (await env.DB.prepare("SELECT COALESCE(SUM(class_a), 0) AS n FROM media_ops").first<{ n: number }>())!.n;
+    await env.DB.exec("DELETE FROM throttle");
+    const first = await putPart(e, a, token, 1, video), { etag } = await first.json<{ etag: string }>();
+    expect(first.status).toBe(200);
+    // As if 1,199 had been sent: one more is free, then it slows.
+    await env.DB.exec("UPDATE throttle SET tries = 1199 WHERE key NOT LIKE 'day %'");
+    expect((await putPart(e, a, token, 1, video)).status).toBe(200);
+    const before = await writes();
+    expect((await putPart(e, a, token, 1, video)).status).toBe(429);
+    expect((await a.post("/api/member/handler/media/finish", { token, parts: [{ n: 1, etag }] })).status).toBe(429);
+    expect(await writes()).toBe(before);
+    // A night away starts the count again, and the upload is still there to finish.
+    await env.DB.exec("UPDATE throttle SET updated_at = updated_at - 25000, next_at = next_at - 25000 WHERE key NOT LIKE 'day %'");
+    const again = await (await putPart(e, a, token, 1, video)).json<{ etag: string }>();
+    expect((await a.post("/api/member/handler/media/finish", { token, parts: [{ n: 1, etag: again.etag }] })).status).toBe(200);
+  });
+
   it("a file that isn't really a video is thrown away", async () => {
     salesforce();
     const a = await member(e, CONTACT_A, "ann@example.org");

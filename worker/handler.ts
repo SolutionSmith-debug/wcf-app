@@ -20,7 +20,7 @@ import { expensePdf } from "./expense-pdf";
 import { asItComes, cleanFileName, fileHeaders, serveStored, sniff, storedHead } from "./media";
 import { PHOTO_CHANGE_LIMIT, picture } from "./photo-data";
 import { log, noInput, requireMember, wait } from "./member";
-import { slowDown, type Limit, type MC } from "./member-store";
+import { NIGHT_S, slowDown, type Limit, type MC } from "./member-store";
 import { saveKey } from "./save-key";
 import { checkStorageAlert, released, reserve, roomForPhoto, storageUse, stored, takeOps, unreserve } from "./storage-budget";
 import { askLater, maybeSaved } from "./storage-unsure";
@@ -37,12 +37,18 @@ export const handler = new Hono<{ Bindings: Env; Variables: MemberVars }>();
 handler.use("*", requireMember);
 
 /** New uploads per member: plenty for a busy week, not enough to fill storage. Changes are cheaper. */
-const UPLOAD_LIMIT: Limit = { free: 40, capS: 3600 };
-const CHANGE_LIMIT: Limit = { free: 60, capS: 600 };
+const UPLOAD_LIMIT: Limit = { free: 40, capS: 3600, quietS: NIGHT_S };
+/**
+ * Pieces sent, counted for the member. All of the app's storage is about 1,150 pieces, so nobody uploading real files gets near this,
+ * even with pieces sent again after a lost connection. Every piece is a counted write, and that count is one for the whole app.
+ */
+const PIECES: Limit = { free: 1200, capS: 600, quietS: NIGHT_S };
+const slowPieces = (c: MC) => slowDown(c.env, "handler-pieces", c.get("member").memberId, PIECES);
+const CHANGE_LIMIT: Limit = { free: 60, capS: 600, quietS: NIGHT_S };
 /** Practice sessions: a few a day is normal; this only stops a script. */
-const PRACTICE_LIMIT: Limit = { free: 30, capS: 3600 };
+const PRACTICE_LIMIT: Limit = { free: 30, capS: 3600, quietS: NIGHT_S };
 /** The sliders save by themselves, so someone going down the whole list sends one for each command. */
-const LEVEL_LIMIT: Limit = { free: 120, capS: 600 };
+const LEVEL_LIMIT: Limit = { free: 120, capS: 600, quietS: NIGHT_S };
 const MEDIA_TOKEN_S = 6 * 3600;
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -124,7 +130,7 @@ function details(kind: UploadKind, b: Record<string, unknown>): Details | null {
 const flag = (x: unknown) => x === true || x === "1" || x === "true";
 
 /** Each picture is one Salesforce call. */
-const PHOTO_READ_LIMIT: Limit = { free: 600, capS: 600 };
+const PHOTO_READ_LIMIT: Limit = { free: 600, capS: 600, quietS: NIGHT_S };
 
 /** Their dog's photo. Salesforce checks again that the dog is placed with them. */
 handler.get("/dog/:ref/photo", noInput, async (c) => {
@@ -328,6 +334,8 @@ handler.put("/media/part/:n", noInput, requireAppWrite, async (c) => {
   const len = Number(c.req.header("Content-Length"));
   if (!Number.isFinite(len) || len <= 0 || len > PART_BYTES) return c.json({ error: "bad_request" }, 400);
   if (!c.req.raw.body) return c.json({ error: "bad_request" }, 400);
+  const wait_s = await slowPieces(c);
+  if (wait_s) return wait(c, wait_s);
   if (!(await takeOps(c.env, 1, 0))) return full(c, "writes");
   try {
     const part = await bucket.resumeMultipartUpload(t.k, t.u).uploadPart(n, asItComes(c.req.raw.body, len));
@@ -352,6 +360,8 @@ handler.post("/media/finish", noInput, requireAppWrite, async (c) => {
     parts.push({ partNumber: i + 1, etag: o.etag });
   }
   if (parts.length !== Math.ceil(t.s / PART_BYTES)) return c.json({ error: "bad_request" }, 400);
+  const wait_s = await slowPieces(c);
+  if (wait_s) return wait(c, wait_s);
 
   const drop = async () => {
     await bucket.delete(t.k).catch(() => undefined);

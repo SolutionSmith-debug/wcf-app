@@ -24,7 +24,7 @@ import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
 import { firstDay, setsIn } from "./lifts-in";
 import { log, noInput, requireMember, wait } from "./member";
 import { MemberServiceOff, mustBeFor, serviceFetch, todayEt } from "./member-data";
-import { slowDown, type Limit, type MC } from "./member-store";
+import { NIGHT_S, slowDown, type Limit, type MC } from "./member-store";
 import { SalesforceError } from "./salesforce";
 import type { Env, MemberVars } from "./types";
 import { sampleWorkouts } from "./workouts-sample";
@@ -95,8 +95,8 @@ workouts.use("*", requireMember, noInput, async (c, next) => {
   await next();
 });
 
-const LIMIT: Limit = { free: 60, capS: 3600 };
-const LIFTS: Limit = { free: 300, capS: 3600 };
+const LIMIT: Limit = { free: 60, capS: 3600, quietS: NIGHT_S };
+const LIFTS: Limit = { free: 300, capS: 3600, quietS: NIGHT_S };
 /** Exactly these keys, nothing else: anything naming a record is refused. */
 const only = (b: Record<string, unknown> | null, keys: string[]): b is Record<string, unknown> =>
   b !== null && Object.keys(b).length === keys.length && keys.every((k) => Object.hasOwn(b, k));

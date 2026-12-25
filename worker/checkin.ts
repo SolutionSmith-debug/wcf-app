@@ -16,7 +16,7 @@ import { log, noInput, requireMember, wait } from "./member";
 import { notShared } from "./shared-account";
 import { MemberServiceOff } from "./member-data";
 import { programOnly } from "./member-me";
-import { slowDown, type Limit, type MC } from "./member-store";
+import { NIGHT_S, slowDown, type Limit, type MC } from "./member-store";
 import type { Env, MemberVars } from "./types";
 import { BASELINE, MAX_STEP, cleanAnswers, cleanIntake, isWave, phoneOk, type CheckinSave } from "../src/lib/checkin";
 
@@ -24,7 +24,7 @@ export const checkin = new Hono<{ Bindings: Env; Variables: MemberVars }>();
 checkin.use("*", requireMember, noInput, programOnly);
 
 /** Saving on every page turn: plenty for several sittings, not enough to hammer Salesforce. */
-const DRAFT_LIMIT: Limit = { free: 150, capS: 300 };
+const DRAFT_LIMIT: Limit = { free: 150, capS: 300, quietS: NIGHT_S };
 const SUBMIT_LIMIT: Limit = { free: 10, capS: 600 };
 /** A whole check-in is about 2 KB as JSON. */
 const MAX_BODY = 16_000;
