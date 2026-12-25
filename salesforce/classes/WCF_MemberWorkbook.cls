@@ -120,8 +120,10 @@ global without sharing class WCF_MemberWorkbook {
         open(cid, side, n);
         String kind = WCF_Fitness.text(b.get('kind'), 20), text = WCF_Fitness.text(b.get('text'), WCF_Workbook.TEXT_MAX), topic = WCF_Fitness.text(b.get('topic'), 40);
         Boolean thought = kind == WCF_Workbook.THOUGHT, answer = kind == WCF_Workbook.ANSWER;
+        // A new answer names its prompt, and nothing else names one. A changed answer may come without: once WCF hides a prompt the page has none to name.
+        Boolean promptFits = answer ? (b.get('prompt') != null || b.get('entry') != null) : b.get('prompt') == null;
         if (text == null || !(b.get('shared') instanceof Boolean) || !(thought || answer || kind == WCF_Workbook.NOTE || kind == WCF_Workbook.QUESTION)
-            || (thought ? !WCF_Workbook.TOPICS.contains(topic) : topic != null) || answer != (b.get('prompt') != null)) throw WCF_Fitness.stop(400, 'bad_details');
+            || (thought ? !WCF_Workbook.TOPICS.contains(topic) : topic != null) || !promptFits) throw WCF_Fitness.stop(400, 'bad_details');
         // One save at a time for one person, so a double press can't answer a prompt twice.
         List<Contact> hold = [SELECT Id FROM Contact WHERE Id = :cid FOR UPDATE];
         WCF_Workbook_Entry__c was = b.get('entry') == null ? null : own(cid, b.get('entry'));

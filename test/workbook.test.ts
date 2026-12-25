@@ -84,6 +84,34 @@ describe("what the member's page sends", () => {
     expect(entryInput("class", 3, { kind: "Answer", prompt: page.prompts[0]!, text: "x" }).prompt).toBe(page.prompts[0]!.ref);
     expect((await m.post("/api/member/workbook/save", { ...sent, text: mine.text })).status).toBe(200); // the sample as it was
   });
+
+  it("lets a member change an answer after WCF took its question down, and still wants a question for a new answer", async () => {
+    const m = new Browser(makeEnv({ DEV_MOCK: "1" }), "http://localhost:5173");
+    await m.go("/api/member/sample");
+    const read = async () => (await (await m.go("/api/member/workbook/class/3")).json<WorkbookPage>());
+    const before = (await read()).entries.find((x) => x.kind === "Answer" && x.prompt !== null)!;
+    type Kept = { id: string; version: string; text: string };
+    const kept = () => (sampleStaffWorkbook("/prompts", null, "Pat").prompts as Kept[]).find((p) => p.text === before.asked)!;
+    sampleStaffWorkbook("/prompts/hide", { id: kept().id, version: kept().version }, "Pat");
+    try {
+      // The answer stays in their workbook by the words it was asked in, with no prompt left for the page to name.
+      const mine = (await read()).entries.find((x) => x.text === before.text)!;
+      expect([mine.kind, mine.prompt, mine.asked]).toEqual(["Answer", null, before.asked]);
+      const sent = entryInput("class", 3, { kind: mine.kind, topic: mine.topic, entry: mine, slide: mine.slide, text: "The first mile." });
+      expect(sent.prompt).toBeNull();
+      const r = await m.post("/api/member/workbook/save", sent);
+      expect([r.status, r.body.error]).toEqual([200, undefined]);
+      expect((r.body as unknown as EntrySaved).entry.text).toBe("The first mile.");
+      expect((await m.post("/api/member/workbook/save", { ...sent, text: before.text })).status).toBe(200);
+      // Something new is still refused when the kind and the prompt don't go together.
+      const fresh = { side: "class", n: 3, topic: null, entry: null, slide: null, text: "x", shared: true };
+      expect((await m.go("/api/member/workbook/save", { body: { ...fresh, kind: "Answer", prompt: null }, headers: { "X-WCF-Save": crypto.randomUUID() } })).status).toBe(400);
+      expect((await m.go("/api/member/workbook/save", { body: { ...fresh, kind: "Note", prompt: before.prompt }, headers: { "X-WCF-Save": crypto.randomUUID() } })).status).toBe(400);
+      expect((await m.post("/api/member/workbook/save", { ...sent, kind: "Note", prompt: before.prompt })).status).toBe(400);
+    } finally {
+      sampleStaffWorkbook("/prompts/show", { id: kept().id, version: kept().version }, "Pat");
+    }
+  });
 });
 
 describe("the staff page", () => {
