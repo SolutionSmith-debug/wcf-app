@@ -86,6 +86,27 @@ export interface HandlerUpload {
 }
 
 /**
+ * Which dog a form on My dog is for, kept by its place in the list and its name. The ref alone can't be it: refs are sealed again
+ * every time the dogs are read (after each upload), so a picker holding an old ref showed the first dog while the form still sent
+ * for the dog picked before, and a handler with two dogs could file a receipt or record under the wrong one.
+ */
+export interface DogPick { at: number; name: string; ref: string }
+export function pickDog(dogs: HandlerDog[], ref: string): DogPick | null {
+  const at = dogs.findIndex((d) => d.ref === ref);
+  return at < 0 ? null : { at, name: dogs[at].name, ref };
+}
+/**
+ * The ref a form sends, and the value of its "Which dog" picker: the dog picked, as the list has it now. That is the dog in the
+ * same place if its name still fits, else the one with that name. Nothing picked yet is the first dog. A dog that is no longer in
+ * the list keeps its old ref, so Salesforce is asked about that dog and says no: it is never swapped for another.
+ */
+export function pickedRef(dogs: HandlerDog[], pick: DogPick | null): string {
+  if (!pick) return dogs[0]?.ref ?? "";
+  const dog = dogs[pick.at]?.name === pick.name ? dogs[pick.at] : dogs.find((d) => d.name === pick.name);
+  return dog?.ref ?? pick.ref;
+}
+
+/**
  * What names each row of "What you've sent" on My dog: the same every time the list is read. The ref can't be it. It is sealed
  * again on each read, and a row whose name changes starts over, so an open "Fix details" form closed and lost what was typed
  * whenever the list was read again (a video that finished sending, another row saved). The name is everything the row shows,

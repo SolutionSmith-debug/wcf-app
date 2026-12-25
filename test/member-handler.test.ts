@@ -8,7 +8,7 @@ import { CONTACT_C, DOG_A, SF, JPEG, MP4, PDF, cookie, fake, member, putPart, re
 import { askLater, settleUnsure } from "../worker/storage-unsure";
 import { receiptTotals } from "../worker/handler-data";
 import { expensePdf } from "../worker/expense-pdf";
-import { expensePeriod, uploadKeys, type HandlerUpload } from "../src/lib/handler";
+import { expensePeriod, pickDog, pickedRef, uploadKeys, type HandlerInfo, type HandlerUpload } from "../src/lib/handler";
 import { parseRange, sniff } from "../worker/media";
 import { guessReceipt } from "../src/lib/receipt-read";
 
@@ -151,6 +151,31 @@ describe("receipts and dog records", () => {
         { year: 2025, total: 30, count: 1, quarters: [{ total: 30, count: 1 }, { total: 0, count: 0 }, { total: 0, count: 0 }, { total: 0, count: 0 }] },
       ],
     });
+  });
+});
+
+describe("a handler with two dogs", () => {
+  it("the dog the picker shows is the dog a receipt is filed under, also after the dogs are read again", async () => {
+    salesforce();
+    fake.dogs[CONTACT_A] = [{ id: DOG_A, name: "Ranger" }, { id: "a0XWK0000000DOGCCC", name: "Scout" }];
+    const a = await member(e, CONTACT_A, "ann@example.org");
+    const dogs = async () => (await (await a.go("/api/member/handler")).json<HandlerInfo>()).dogs;
+    const first = await dogs(), pick = pickDog(first, first[1].ref);
+    expect(pick).toMatchObject({ name: "Scout" });
+    // My dog reads the dogs again after every upload, and each read seals new refs.
+    const again = await dogs();
+    expect(again.map((d) => d.ref)).not.toEqual(first.map((d) => d.ref));
+    const value = pickedRef(again, pick);
+    // What a "Which dog" picker shows when its value is none of its choices: the first one.
+    const shown = again.find((d) => d.ref === value) ?? again[0];
+    expect((await sendForm(e, a, receiptFields(value), JPEG)).status).toBe(200);
+    const filed = fake.dogs[CONTACT_A].find((d) => d.id === fake.uploads[0].dogId)?.name;
+    expect([shown.name, filed]).toEqual(["Scout", "Scout"]);
+    // Nothing picked is the first dog. A dog that is gone is never swapped for another: Salesforce is asked about it and says no.
+    expect(pickedRef(again, null)).toBe(again[0].ref);
+    expect(pickedRef([again[0]], pick)).toBe(first[1].ref);
+    // The dogs in another order: the name finds the dog.
+    expect(pickedRef([again[1], again[0]], pick)).toBe(again[1].ref);
   });
 });
 
