@@ -27,6 +27,8 @@ export interface Env {
    */
   WC_URL?: string;
   SHOP_ORDERS_KEY?: string;
+  /** WCF's ShipStation API (V2) key, a secret, for shipping labels on Store orders (shipstation.ts). It can spend postage. Unset = labels are made in ShipStation. */
+  SHIPSTATION_KEY?: string;
   /** The key to the website's other add-on: products, and the members' shop (shop-control.ts). A secret WCF's admin makes there. */
   SHOP_PRODUCTS_KEY?: string;
   /** "1" = the members' shop is in the app. It still stays closed until an administrator opens it on the website. */

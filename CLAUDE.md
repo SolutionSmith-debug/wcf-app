@@ -97,9 +97,14 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   thank-you count is the Thank-yous list's. The attorney's tax paragraph changes only when WCF says so. Agents get none of it; the log gets the step and record only.
 - Store orders (`worker/store.ts`, Apex `WCF_AppStore`): WCF Store Orders permission set only. The website shop is read
   only through WCF's own add-on on the site (`website/app-orders.php`, `worker/shop.ts`; secret `SHOP_ORDERS_KEY`, var
-  `WC_URL`), never with a WooCommerce key. Orders stay in WooCommerce and nothing is copied here. The one write is the
-  printed mark, the same one the shop's print-ticket email sets (Seth, Dec 22 2026). The add-on is live on the website:
+  `WC_URL`), never with a WooCommerce key. Orders stay in WooCommerce and nothing is copied here. The printed
+  mark is the same one the shop's print-ticket email sets (Seth, Dec 22 2026). The add-on is live on the website:
   a change to that file reaches shoppers' site only when WCF pastes it into its WPCode snippet, with Seth's OK.
+- Moving orders along and shipping labels (Seth, Dec 24 2026: "manage our full shop workflow from the backend, including generating shipping labels and marking the
+  different statuses"; `worker/store-label.ts`, `shipstation.ts`, `src/components/StoreLabel.tsx`): the add-on's `status` route is off until an administrator ticks it on the
+  website. Only "shipped" emails the customer. Unpaid orders, cancelling and refunds stay in WooCommerce. A label spends real postage from WCF's ShipStation wherever
+  `SHIPSTATION_KEY` is set: a person presses Buy at a price they were shown, one label an order (a claim in D1 for 10 minutes), and when the answer is lost staff are told
+  to look, not to buy again. The buyer's address is only on the PDF, never kept or in an answer. Never an agent tool. The log gets the order number and the step only.
 - Shop products and the members' shop (`/store/products`, `/member/shop`, `worker/shop-control.ts`, `website/app-shop.php`; Seth, Dec 23 2026): one
   WooCommerce, and a product's place decides who can buy it. Changing products is the Shop products role (`WCF_Shop_Manager`), never an agent tool and
   never in a track. The add-on has its own key and two switches of its own, off until WCF turns them on; it can hide a product, never delete one.
