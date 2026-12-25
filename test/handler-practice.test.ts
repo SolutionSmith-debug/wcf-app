@@ -175,6 +175,20 @@ describe("practice log", () => {
     expect((await a.post("/api/member/handler/practice", { ...good, date: plus(-30) })).status).toBe(200);
   });
 
+  it("never slows someone for logging every day: a night away starts the count again", async () => {
+    salesforce();
+    const a = await member(e, CONTACT_A, "ann@example.org");
+    const log = async (dog: string) => (await a.post("/api/member/handler/practice", { dog, date: today(), minutes: 10, skills: ["Sit"], note: "" })).status;
+    const dog = await dogRef(a);
+    await env.DB.exec("DELETE FROM throttle");
+    expect(await log(dog)).toBe(200);
+    const ago = (h: number) => env.DB.exec(`UPDATE throttle SET tries = 500, updated_at = unixepoch() - ${h * 3600}, next_at = unixepoch() - ${h * 3600} WHERE key NOT LIKE 'day %'`);
+    await ago(5);
+    expect([await log(dog), await log(dog)]).toEqual([200, 429]);
+    await ago(7);
+    expect([await log(dog), await log(dog)]).toEqual([200, 200]);
+  });
+
   it("a session can be taken back for 14 days", async () => {
     salesforce();
     const a = await member(e, CONTACT_A, "ann@example.org");

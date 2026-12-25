@@ -4392,7 +4392,7 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
     expect(await saved("lift", set, 300)).toBe(300);
     const next = await a.post(`${F}/lift`, set);
     expect([next.status, (next.body as { error: string }).error]).toEqual([429, "slow_down"]);
-  });
+  }, 30_000); // about 700 requests: around 5 s on a busy computer, over vitest's 5 s default
 
   it("checks a workout before it is sent, and writes down only that something was logged", async () => {
     world();

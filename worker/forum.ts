@@ -52,7 +52,7 @@ import { isVideoType } from "./donor-data";
 import { serveStored } from "./media";
 import { log, noInput, requireMember, wait } from "./member";
 import { MemberServiceOff, memberName, mustBeFor, serviceCall, serviceFetch } from "./member-data";
-import { slowDown, type Limit, type MC } from "./member-store";
+import { NIGHT_S, slowDown, type Limit, type MC } from "./member-store";
 import { FILE_TIMEOUT_MS, SAMPLE_JPEG, isPhotoId, photoField, photoRef, picture, pictureFrom } from "./photo-data";
 import { SalesforceError } from "./salesforce";
 import { takeOps } from "./storage-budget";
@@ -308,13 +308,13 @@ forum.use("*", requireMember, noInput, async (c, next) => {
 });
 
 /** Plenty for a conversation; a stuck button or a script can't flood a space or the moderators. Salesforce keeps a daily cap too. */
-const POST_LIMIT: Limit = { free: 12, capS: 3600 };
+const POST_LIMIT: Limit = { free: 12, capS: 3600, quietS: NIGHT_S };
 const REPORT_LIMIT: Limit = { free: 10, capS: 3600 };
 const GROUP_LIMIT: Limit = { free: 60, capS: 3600 };
 /** Each photo shown is one Salesforce call. */
-const PICTURE_LIMIT: Limit = { free: 1000, capS: 600 };
+const PICTURE_LIMIT: Limit = { free: 1000, capS: 600, quietS: NIGHT_S };
 /** Each piece of a video a player asks for is one Salesforce call and up to two reads of the app's storage. */
-const VIDEO_LIMIT: Limit = { free: 300, capS: 600 };
+const VIDEO_LIMIT: Limit = { free: 300, capS: 600, quietS: NIGHT_S };
 const mock = (c: MC) => useMock(c.env, c.req.url);
 /** Exactly these keys, and maybe these others, nothing else: anything naming a record is refused. */
 const only = (b: Record<string, unknown> | null, keys: string[], maybe: string[] = []): b is Record<string, unknown> =>

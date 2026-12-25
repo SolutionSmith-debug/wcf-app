@@ -24,7 +24,7 @@ import { cleanJpeg } from "./jpeg";
 import { serveStored } from "./media";
 import { noInput, requireMember, wait } from "./member";
 import { MemberServiceOff, mustBeFor, serviceCall, serviceFetch } from "./member-data";
-import { slowDown, type Limit, type MC } from "./member-store";
+import { NIGHT_S, slowDown, type Limit, type MC } from "./member-store";
 import { SalesforceError } from "./salesforce";
 import { now } from "./session";
 import { takeOps } from "./storage-budget";
@@ -136,9 +136,9 @@ async function askPhoto(env: Env, contactId: string, path: "/photo" | "/media", 
 
 // ── routes ───────────────────────────────────────────────────────────────────
 
-const READ_LIMIT: Limit = { free: 600, capS: 600 };
+const READ_LIMIT: Limit = { free: 600, capS: 600, quietS: NIGHT_S };
 /** A player asks for a video in pieces, so one viewing is many of these. */
-const VIDEO_LIMIT: Limit = { free: 400, capS: 900 };
+const VIDEO_LIMIT: Limit = { free: 400, capS: 900, quietS: NIGHT_S };
 const jpegAnswer = (bytes: Uint8Array) =>
   new Response(bytes, { headers: { "Content-Type": "image/jpeg", "Content-Disposition": 'inline; filename="photo.jpg"', "Content-Length": String(bytes.length) } });
 const mock = (c: MC) => useMock(c.env, c.req.url);

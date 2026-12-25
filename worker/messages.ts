@@ -31,7 +31,7 @@ import { communityOpen } from "./forum-switch";
 import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
 import { log, noInput, requireMember, wait } from "./member";
 import { MemberServiceOff, memberName, mustBeFor, serviceFetch } from "./member-data";
-import { slowDown, type Limit, type MC } from "./member-store";
+import { NIGHT_S, slowDown, type Limit, type MC } from "./member-store";
 import { isPhotoId, photoRef } from "./photo-data";
 import { SalesforceError } from "./salesforce";
 import type { Env, MemberVars } from "./types";
@@ -150,9 +150,9 @@ messages.use("*", requireMember, noInput, async (c, next) => {
 });
 
 /** Plenty for a conversation, not for a script. Salesforce keeps its own daily caps (100 messages, 15 new people). */
-const SEND_LIMIT: Limit = { free: 80, capS: 3600 };
-const OPEN_LIMIT: Limit = { free: 400, capS: 600 };
-const OTHER_LIMIT: Limit = { free: 40, capS: 3600 };
+const SEND_LIMIT: Limit = { free: 80, capS: 3600, quietS: NIGHT_S };
+const OPEN_LIMIT: Limit = { free: 400, capS: 600, quietS: NIGHT_S };
+const OTHER_LIMIT: Limit = { free: 40, capS: 3600, quietS: NIGHT_S };
 const mock = (c: MC) => useMock(c.env, c.req.url);
 /** Exactly these keys, and maybe these others, nothing else: anything naming a record is refused. */
 const only = (b: Record<string, unknown> | null, keys: string[], maybe: string[] = []): b is Record<string, unknown> =>

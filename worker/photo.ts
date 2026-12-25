@@ -14,7 +14,7 @@ import { useMock } from "./data";
 import { requireAppWrite, sfAnswer } from "./guard";
 import { log, noInput, requireMember, wait } from "./member";
 import { MemberServiceOff } from "./member-data";
-import { slowDown, type Limit, type MC } from "./member-store";
+import { NIGHT_S, slowDown, type Limit, type MC } from "./member-store";
 import { PHOTO_CHANGE_LIMIT, PhotoRefused, checkPhoto, openPhotoRef, ownPhoto, peerPhoto, photoStatus, picture, savePhoto } from "./photo-data";
 import { notShared } from "./shared-account";
 import type { Env, MemberVars } from "./types";
@@ -24,7 +24,7 @@ export const photo = new Hono<{ Bindings: Env; Variables: MemberVars }>();
 photo.use("*", requireMember);
 
 /** Each picture shown is one Salesforce call. Plenty for a long list looked at many times a day, not enough to wear out Salesforce. */
-const READ_LIMIT: Limit = { free: 1500, capS: 600 };
+const READ_LIMIT: Limit = { free: 1500, capS: 600, quietS: NIGHT_S };
 
 const mock = (c: MC) => useMock(c.env, c.req.url);
 
