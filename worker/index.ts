@@ -703,6 +703,9 @@ export default {
       await step("prune", () => prune(env));
       await step("watch", () => runWatch(env));
       await step("news", async () => { await forumNewsHourly(env); });
+      // Dog record reminders again, if the 09:00 run couldn't read who is due: each email goes only on its own day, so
+      // tomorrow's run can't make up for it. Never before that run, so the hour the emails go out stays the same.
+      if (new Date(ctl.scheduledTime).getUTCHours() >= 10) await step("reminders", async () => { await dueRemindersDaily(env); });
     } else {
       // Urgent follow-ups first: they matter most if the run is cut short.
       await step("urgent", () => pollUrgent(env));
