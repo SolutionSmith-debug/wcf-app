@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { accounts, againstLastYear, bookMonths, finishedThrough, inMonth, type Account, type Books, type BooksAnswer } from "../lib/books";
+import { accounts, againstLastYear, bookMonths, finishedThrough, inMonth, restByMonth, type Account, type Books, type BooksAnswer } from "../lib/books";
 import { booksApi, booksErrorText } from "../lib/books-api";
 import { change, money, monthLabel, plural } from "../lib/development-api";
 import { sum, type Period } from "../lib/finance";
@@ -65,13 +65,13 @@ function Display({ d, period, picked: asked }: { d: Books; period: Period; picke
 
   // The chart: the three biggest, the one picked if it isn't among them, the rest together, and what isn't sorted.
   const own = all.filter((a) => toneOf(all, a) !== 4 || a === picked);
-  const rest = all.filter((a) => !own.includes(a));
+  const rest = restByMonth(d.spent, months, own.map((a) => a.name));
   const parts: Part[] = [
     ...own.filter((a) => !a.unsorted).map((a) => ({ key: a.name, name: a.name, tone: toneOf(all, a) })),
-    ...(rest.length ? [{ key: REST, name: "Everything else", tone: 4 as const }] : []),
+    ...(rest ? [{ key: REST, name: "Everything else", tone: 4 as const }] : []),
     ...own.filter((a) => a.unsorted).map((a) => ({ key: a.name, name: a.name, tone: "open" as const })),
   ];
-  const cell = (part: string, m: string) => sum(d.spent.filter((r) => r.month === m && (part === REST ? rest.some((a) => a.name === r.name) : r.name === part)).map((r) => r.amount));
+  const cell = (part: string, m: string) => (part === REST ? rest?.get(m) ?? 0 : sum(d.spent.filter((r) => r.month === m && r.name === part).map((r) => r.amount)));
   const inPicked = (m: string) => (picked ? cell(picked.name, m) : inMonth(d.spent, m));
   const best = months.reduce((a, m) => (inPicked(m) > inPicked(a) ? m : a), months[0]);
   const share = (n: number) => (total > 0 ? `${Math.round((n / total) * 100)}%` : "0%");
