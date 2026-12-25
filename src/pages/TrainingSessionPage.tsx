@@ -136,11 +136,17 @@ function TimePanel({ d, trainers, listErr, busy, run }: { d: StaffSessionDetail;
 
 const typed = (d: StaffSessionDetail) => ({ rough: d.rough ?? "", ...Object.fromEntries(PART_KEYS.map((k) => [k, d[k] ?? ""])) }) as Record<PartKey | "rough", string>;
 
+/** Notes typed and not saved yet, by session, for as long as this tab is open: they are still there after a look at another page. Never kept in the browser. */
+const drafts = new Map<string, { rev: StaffSessionDetail["rev"]; v: ReturnType<typeof typed> }>();
+
 function Notes({ d, busy, run }: { d: StaffSessionDetail; busy: boolean; run: Run }) {
   const id = useId();
-  const [v, setV] = useState(() => typed(d));
+  const [v, setV] = useState(() => drafts.get(d.id)?.v ?? typed(d));
+  // The session was saved by someone in between: say so, since saving these would replace what is there.
+  const [from, setFrom] = useState(() => drafts.get(d.id)?.rev ?? d.rev);
   const shared = d.status === "Done", started = d.startsAt !== null && Date.parse(d.startsAt) <= Date.now();
   const dirty = JSON.stringify(v) !== JSON.stringify(typed(d)), empty = PART_KEYS.every((k) => !v[k].trim());
+  useEffect(() => { if (dirty) drafts.set(d.id, { rev: from, v }); else drafts.delete(d.id); }, [d.id, dirty, from, v]);
   useEffect(() => {
     if (!dirty) return;
     const stay = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -150,11 +156,13 @@ function Notes({ d, busy, run }: { d: StaffSessionDetail; busy: boolean; run: Ru
   const save = (share: boolean) => run(async () => {
     const r = await sessionsApi.notes(d.id, { rev: d.rev, share, ...v });
     setV(typed(r.session));
+    setFrom(r.session.rev);
     return r;
   }, !share ? "Draft saved. The handler can’t see it." : shared ? "Updated in the handler’s account. It shows as new again." : "Shared. The notes are in the handler’s account.");
   return (
     <Section id="notes" title="Notes" hint={shared ? `In the handler’s account since ${etTime(d.sharedOn)}. ${d.seenOn ? "They have read them." : "Not read yet."}` : sessionOver(d) ? "The handler sees that the notes are on the way." : undefined}>
       <div className="stack os-form">
+        {dirty && from !== d.rev && <p className="notice-plain">This session was changed after you typed these notes. Check them before you save.</p>}
         <div className="field">
           <label htmlFor={`${id}-r`}>Your own notes</label>
           <textarea id={`${id}-r`} rows={4} maxLength={ROUGH_MAX} value={v.rough} aria-describedby={`${id}-rh`} onChange={(e) => setV({ ...v, rough: e.target.value })} />
