@@ -358,3 +358,27 @@ describe("as the signed-in user in Salesforce", () => {
     expect(log.results).toEqual([{ action: "board.issue", record_id: CYCLE, outcome: "ok" }]);
   });
 });
+
+describe("sample data when the Worker has just started", () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it("dates the sample requests and the sample review from today, though a Worker has no clock while its files load", async () => {
+    // While a Worker's files load, the time reads zero. Load both sample files that way, then ask with the clock running.
+    vi.resetModules();
+    vi.spyOn(Date, "now").mockReturnValue(0);
+    const approvals = await import("../worker/approvals-mock");
+    const board = await import("../worker/board-mock");
+    vi.restoreAllMocks();
+    const near = (iso: string | null, days = 30) => Math.abs(Date.parse(iso ?? "") - Date.now()) < days * 86_400_000;
+
+    const queue = approvals.mockQueue("Sample Staff") as ApprovalQueue;
+    const merge = queue.requests.find((r) => r.ref === "APR-01006")!;
+    expect([merge.status, near(merge.requestedOn)], "an approval from yesterday read Expired, asked for in 1969").toEqual(["Approved", true]);
+    expect(queue.requests.every((r) => near(r.requestedOn))).toBe(true);
+
+    // The review that is out now opened yesterday and closes within the week.
+    const overview = board.mockBoardGet("overview", {}) as BoardOverview;
+    const out = overview.cycles.find((c) => c.status === "Issued")!;
+    expect([near(out.opensAt, 3), Date.parse(out.closesAt ?? "") > Date.now()], "the sample review opened in 1969 and had closed in 1970").toEqual([true, true]);
+  });
+});

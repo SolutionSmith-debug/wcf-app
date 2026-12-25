@@ -18,10 +18,12 @@ const ADMINS = [ME, "Sample Program Lead"];
 let rules: Rule[] = [];
 let reqs: Req[] = [];
 let seq = 1010;
+let made = false;
 
 const ymd = (t: number) => new Date(t).toISOString().slice(0, 10);
 
 export function resetApprovalsMock(): void {
+  made = true;
   const now = Date.now();
   rules = [
     { key: "message", label: "Group message", approver: null, alternate: null, anyAdmin: true, second: "Never", secondApprover: null, max: null, days: 14, status: "Recommended",
@@ -63,7 +65,8 @@ export function resetApprovalsMock(): void {
   reqs = [r1, r2, r3, r4, r5, r6, r7];
   seq = 1010;
 }
-resetApprovalsMock();
+/** The sample requests are dated from today, so they are made on the first request: a Worker has no clock while its files load, and made then they were all dated 1969 and read Expired. */
+const ready = () => { if (!made) resetApprovalsMock(); };
 
 const ruleOf = (t: ApprovalType) => rules.find((r) => r.key === t) ?? null;
 const needsSecond = (a: Rule, r: Req) => a.second === "Always" || (a.second === "If clinical data" && r.ask.clinical === true);
@@ -108,6 +111,7 @@ function shape(r: Req, me: string): Record<string, unknown> {
 }
 
 export function mockQueue(me: string): unknown {
+  ready();
   const labels: [ApprovalType, string][] = [["message", "Group message"], ["claim", "Program or marketing claim"], ["k9cost", "K9 operating cost"],
     ["export", "Personal-data export"], ["merge", "Record merge"], ["system", "System change"]];
   return {
@@ -129,6 +133,7 @@ function find(rid: string): Req {
 }
 
 export function mockAsk(me: string, ask: ApprovalAsk): unknown {
+  ready();
   const a = ruleOf(ask.type);
   if (!a) refuse("type_not_open");
   for (const k of REQUIRED[ask.type]) if (ask[k] === null || ask[k] === undefined) refuse("missing_fields");
@@ -140,6 +145,7 @@ export function mockAsk(me: string, ask: ApprovalAsk): unknown {
 }
 
 export function mockDecide(me: string, rid: string, decision: "approve" | "decline" | "board", note: string | null): unknown {
+  ready();
   const r = find(rid), a = ruleOf(r.type);
   if (r.status !== "Waiting") refuse("bad_change");
   if (r.by === me) refuse("own_request");
@@ -171,6 +177,7 @@ export function mockDecide(me: string, rid: string, decision: "approve" | "decli
 }
 
 export function mockWithdraw(me: string, rid: string): unknown {
+  ready();
   const r = find(rid);
   if (r.by !== me) refuse("not_yours");
   if (r.status !== "Waiting") refuse("bad_change");
@@ -179,6 +186,7 @@ export function mockWithdraw(me: string, rid: string): unknown {
 }
 
 export function mockDone(me: string, rid: string, evidence: string): unknown {
+  ready();
   const r = find(rid), a = ruleOf(r.type);
   if (r.status !== "Approved") refuse("bad_change");
   if (r.by !== me && !decides(a, r, me)) refuse("not_yours");
@@ -190,6 +198,7 @@ export function mockDone(me: string, rid: string, evidence: string): unknown {
 
 /** A sample merge was carried out in the app: its request is used up. */
 export function mockMergeDone(mergeId: string, by: string): void {
+  ready();
   const r = reqs.find((x) => x.mergeId === mergeId);
   if (r) { r.status = "Done"; r.done = { by, on: Date.now(), evidence: "Merged in the app." }; }
 }
