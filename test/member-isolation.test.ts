@@ -2199,6 +2199,10 @@ describe("a dog handler's uploads are theirs alone", () => {
     const asked = fake.asked.length;
     expect((await b.post(`${H}/heat`, heat(own.ref))).body).toEqual({ error: "bad_dog" });
     expect((await b.post(`${H}/heat/remove`, { heat: own.heats[0].ref })).status).toBe(400);
+    const fix = { heat: own.heats[0].ref, on: today(), signs: [], note: "" };
+    expect((await b.post(`${H}/heat/change`, fix)).status).toBe(400);
+    expect((await a.post(`${H}/heat/change`, { ...fix, heat: own.papers[0].ref })).status).toBe(400);
+    expect((await a.post(`${H}/heat/change`, { ...fix, contact: CONTACT_B })).status).toBe(400);
     expect((await b.post(`${H}/tests`, { paper: own.papers[0].ref, tests: [] })).status).toBe(400);
     // A Salesforce Id, another kind of ref, or a Contact in the request opens nothing.
     expect((await b.post(`${H}/heat`, heat(DOG_A))).body).toEqual({ error: "bad_dog" });

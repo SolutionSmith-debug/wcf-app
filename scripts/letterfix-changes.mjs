@@ -9,7 +9,7 @@ const since = process.argv[2];
 if (!/^[0-9a-f]{40}$/.test(since ?? "")) throw new Error("Give the full id of the last released commit");
 const git = (filter) => execFileSync("git", ["diff", "--no-renames", "--name-only", "-z", `--diff-filter=${filter}`, since, "HEAD", "--", "salesforce"], { encoding: "utf8" })
   .split("\0").filter((f) => f && !/^salesforce\/(sample-data|setup)\/|README\.md$/.test(f));
-const changed = git("ACMT"), gone = git("D");
+const changed = git("ACMT"), added = new Set(git("A")), gone = git("D");
 if (gone.length) console.log(`Removed from the repository. Remove by hand in LetterFix if it should go there too:\n  ${gone.join("\n  ")}`);
 
 // A class or trigger is one thing in two files; the sf command finds the other half.
@@ -17,12 +17,20 @@ const files = [...new Set(changed.map((f) => (/\.(cls|trigger)-meta\.xml$/.test(
 const nameOf = (f) => basename(f).split(".")[0];
 // A field counts as its object: many objects have a Status__c, and a test of another one says nothing about this change. On a
 // standard object it is the other way round, because nearly every test makes a Contact.
-const namesOf = (f) => { const object = /^salesforce\/objects\/([^/]+)\//.exec(f)?.[1]; return object?.endsWith("__c") ? object : nameOf(f); };
-const names = [...new Set(files.map(namesOf))];
+// A new field nobody has to fill in can't break what was there before, so it brings only the tests that name the field and its
+// object. One that refuses a record without it (or a second one like it) still brings every test of the object.
+const objectOf = (f) => { const o = /^salesforce\/objects\/([^/]+)\//.exec(f)?.[1]; return o?.endsWith("__c") ? o : undefined; };
+const isExtra = (f) => added.has(f) && objectOf(f) && f.endsWith(".field-meta.xml")
+  && !/<required>true<|<unique>true<|<type>MasterDetail</.test(readFileSync(f, "utf8"));
+// Each entry is what a test has to name, all of it.
+const wanted = files.map((f) => (isExtra(f) ? [objectOf(f), nameOf(f)] : [objectOf(f) ?? nameOf(f)]));
+// Merging two people goes through every kind of record that hangs on a Contact, without naming it.
+if (files.some((f) => added.has(f) && /<referenceTo>Contact</.test(readFileSync(f, "utf8")))) wanted.push(["WCF_PersonMergeTest"]);
+const has = (text, name) => new RegExp(`\\b${name.replace(/[^\w]/g, "\\$&")}\\b`, "i").test(text);
 const dir = "salesforce/classes", tests = readdirSync(dir).filter((f) => f.endsWith(".cls")).filter((f) => {
   const text = readFileSync(`${dir}/${f}`, "utf8");
   return /@isTest\b/i.test(text) && /\btestMethod\b|@isTest\s+(\(.*?\)\s*)?(private |public )?static/i.test(text)
-    && names.some((n) => new RegExp(`\\b${n.replace(/[^\w]/g, "\\$&")}\\b`, "i").test(text));
+    && wanted.some((names) => names.every((n) => has(text, n)));
 }).map((f) => f.slice(0, -4));
 
 const args = files.length ? [...files.flatMap((f) => ["--source-dir", f]), "--test-level", tests.length ? "RunSpecifiedTests" : "NoTestRun", ...tests.flatMap((t) => ["--tests", t])] : [];
