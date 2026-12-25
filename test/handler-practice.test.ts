@@ -7,7 +7,7 @@ import { APP, Browser, CONTACT_A, CONTACT_B, mails } from "./member-helpers";
 import { CONTACT_C, DOG_A, PDF, SF, SKILLS, fake, member, receiptFields, resetFake, salesforce, sendForm, today, JPEG } from "./handler-fake";
 import { dueRemindersDaily } from "../worker/reminders";
 import { addYears, daysBetween, dueReminders, dueWhat, type DueRecord } from "../src/lib/handler";
-import { commandSlug, hasLevel, minutesText, practiceWeeks, topSkills, weekStart, type PracticeLog } from "../src/lib/practice";
+import { SKILLS_MAX, commandSlug, hasLevel, minutesText, pickedProblem, practiceWeeks, topSkills, weekStart, type PracticeLog } from "../src/lib/practice";
 import { cleanCommands } from "../worker/handler-data";
 import { cleanStaffPractice } from "../worker/handler-staff";
 
@@ -127,6 +127,13 @@ describe("reminder rules", () => {
 });
 
 describe("practice log", () => {
+  it("says how many skills fit in one practice, instead of letting the save be refused", () => {
+    const picks = (n: number) => Array.from({ length: n }, (_, i) => `Skill ${i}`);
+    expect(pickedProblem([])).toMatch(/at least one skill/);
+    expect(pickedProblem(picks(SKILLS_MAX))).toBeNull();
+    expect(pickedProblem(picks(SKILLS_MAX + 2))).toMatch(/up to 12 skills, and you picked 14\. Untick 2,/);
+  });
+
   it("logs a session for the session's Contact and their dog, and lists it back without ids", async () => {
     const seen = salesforce();
     const a = await member(e, CONTACT_A, "ann@example.org");

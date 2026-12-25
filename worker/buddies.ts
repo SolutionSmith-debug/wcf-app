@@ -51,7 +51,8 @@ export function cleanGroups(x: unknown, sample: boolean): string[][] | null {
   if (!Array.isArray(x) || !x.length || x.length > PEOPLE_MAX / 2) return null;
   const all = x as unknown[];
   if (!all.every((g): g is string[] => Array.isArray(g) && (g.length === 2 || g.length === 3) && g.every((id) => idIn(id, sample)))) return null;
-  const ids = all.flat().map((id) => id.slice(0, 15));
+  // Sample ids are not Salesforce's: their first 15 characters can be the same for two people.
+  const ids = all.flat().map((id) => (sample ? id : id.slice(0, 15)));
   return new Set(ids).size === ids.length ? all : null;
 }
 

@@ -164,6 +164,8 @@ function Writer({ book, slide, labelledBy }: { book: Book; slide: Slide | null; 
 /** Something they wrote, WCF's answer, and a way to change or remove it. */
 function Entry({ book, e, where = false, plain = false }: { book: Book; e: WorkbookEntry; where?: boolean; plain?: boolean }) {
   const [doing, setDoing] = useState<"edit" | "remove" | null>(null);
+  // An answer can't be changed once WCF took its question down: Salesforce refuses it.
+  const fixed = e.answered || (e.kind === "Answer" && !e.prompt);
   const at = `e-${e.ref}`, name = e.kind === "Thought" ? (e.topic ?? "Something else").replace("'", "’") : e.kind;
   return (
     <li className="book-entry">
@@ -185,7 +187,7 @@ function Entry({ book, e, where = false, plain = false }: { book: Book; e: Workb
       {e.kind === "Question" && !e.answered && <p className="hint">Not answered yet.</p>}
       {doing === null && (
         <p className="book-do">
-          {!e.answered && <button type="button" className="link-btn" disabled={book.busy} onClick={() => setDoing("edit")}>Change<span className="sr-only"> this {name.toLowerCase()}</span></button>}
+          {!fixed && <button type="button" className="link-btn" disabled={book.busy} onClick={() => setDoing("edit")}>Change<span className="sr-only"> this {name.toLowerCase()}</span></button>}
           <button type="button" className="link-btn" disabled={book.busy} onClick={() => setDoing("remove")}>Remove<span className="sr-only"> this {name.toLowerCase()}</span></button>
         </p>
       )}
