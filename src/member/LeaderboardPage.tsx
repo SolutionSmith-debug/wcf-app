@@ -137,7 +137,7 @@ const Place = ({ e, r }: { e: LeaderEvent; r: LeaderRow }) => (
   <li className={r.me ? "me" : undefined}>
     <b className="lead-place"><span className="sr-only">Place </span>{r.place}</b>
     <Avatar name={r.name} src={r.me ? MY_PHOTO_URL : r.photo && peerPhotoUrl(r.photo)} />
-    <span className="lead-who"><a href={resultsHref(r.who)} onClick={onLink}>{r.name}{r.me && " (you)"}</a><span className="row-meta">{fullDate(r.date)}{r.video && " · With video"}</span></span>
+    <span className="lead-who"><a className="plink" href={resultsHref(r.who)} onClick={onLink}>{r.name}{r.me && " (you)"}</a><span className="row-meta">{fullDate(r.date)}{r.video && " · With video"}</span></span>
     <b className="lead-mark">{markText(e, r.mark)}</b>
   </li>
 );

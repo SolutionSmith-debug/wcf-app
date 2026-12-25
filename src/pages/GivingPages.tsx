@@ -32,9 +32,9 @@ function Result({ msg, busy }: { msg: Msg; busy?: boolean }) {
 }
 
 const Sf = ({ href, children }: { href: string | null; children: ReactNode }) =>
-  href ? <a href={href} target="_blank" rel="noopener noreferrer">{children}<span className="sr-only"> (opens Salesforce)</span></a> : <>{children}</>;
+  href ? <a className="link-btn" href={href} target="_blank" rel="noopener noreferrer">{children}<span className="sr-only"> (opens Salesforce)</span></a> : <>{children}</>;
 const DonorLink = ({ id, name }: { id: string | null; name: string }) =>
-  id ? <a href={`/development/giving/${id}`} onClick={onLink}>{name}</a> : <>{name}</>;
+  id ? <a className="plink" href={`/development/giving/${id}`} onClick={onLink}>{name}</a> : <>{name}</>;
 
 // ── giving histories: every donor of a year ──────────────────────────────────
 
@@ -91,7 +91,7 @@ export function GivingListPage({ year }: { year: number | null }) {
                             <td data-label="Gifts">{x.gifts}{x.waiting > 0 && <span className="muted small"> · {x.waiting} to sort</span>}</td>
                             <td data-label="Given" className="fig">{money(x.total)}</td>
                             <td data-label="Giving history">{x.gifts > 0
-                              ? <a href={donorPdf(x.id, d.year)} download={historyFile(d.year)}>Download<span className="sr-only"> {d.year} for {x.name} (PDF)</span></a>
+                              ? <a className="link-btn" href={donorPdf(x.id, d.year)} download={historyFile(d.year)}>Download<span className="sr-only"> {d.year} for {x.name} (PDF)</span></a>
                               : <span className="muted">Nothing yet</span>}</td>
                           </tr>
                         ))}

@@ -84,7 +84,7 @@ function Hours({ waiting: w }: { waiting: Waiting }) {
                     <PersonLink id={r.personId} name={r.name ?? "Name not shared"} />
                     <span className="row-meta">
                       {[dueDate(r.day), r.eventId ? null : r.event, r.hours === null ? "no hours yet" : hoursText(r.hours), howText(r.method)].filter(Boolean).join(" · ")}
-                      {r.eventId && <> · <a href={`/check-in/${r.eventId}`} onClick={onLink}>{r.event ?? "Event"}</a></>}
+                      {r.eventId && <> · <a className="link-btn" href={`/check-in/${r.eventId}`} onClick={onLink}>{r.event ?? "Event"}</a></>}
                     </span>
                   </li>
                 ))}

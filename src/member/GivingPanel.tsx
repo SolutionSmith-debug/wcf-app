@@ -25,7 +25,7 @@ export function GivingPanel({ onEnd }: { onEnd: (why: string) => void }) {
         <ul className="give-links">
           <li><a className="go" href="/member/sponsor" onClick={onLink}>Sponsor a dog, a program, an event or something WCF needs</a></li>
           <li><a className="go" href="/member/impact" onClick={onLink}>See where the money goes</a></li>
-          <li><a href="/member/giving" onClick={onLink}>See your gifts to WCF</a>, with a PDF of each year for your taxes</li>
+          <li><a className="go" href="/member/giving" onClick={onLink}>See your gifts to WCF, with a PDF for your taxes</a></li>
         </ul>
       </section>
     </>

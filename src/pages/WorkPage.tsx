@@ -77,7 +77,7 @@ function TodoPage({ track }: { track: TodoTrack | null }) {
       )}
       {shopWait && <p className="fresh" role="status">Checking the website&rsquo;s shop orders…</p>}
       {clear.length > 0 && <p className="todo-clear"><strong>Nothing waiting in:</strong> {clear.map((a) => TODO_AREAS[a].label).join(", ")}.</p>}
-      {d && !d.failed.includes("followups") && <p className="todo-clear"><a href="/work?filter=all" onClick={onLink}>All open follow-ups</a>, including the ones other staff are on.</p>}
+      {d && !d.failed.includes("followups") && <p className="todo-clear"><a className="go" href="/work?filter=all" onClick={onLink}>All open follow-ups, other staff&rsquo;s too</a></p>}
     </>
   );
 }

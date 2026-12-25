@@ -32,7 +32,7 @@ export function LargeEventsPage() {
   const rows = (l: (LargeHead & { events: number })[]) => (
     <FirstRows rows={l} what="large events">{(some) => (
       <ul className="rows">
-        {some.map((x) => <li key={x.id}><a className="plink" href={`/large-events/${x.id}`} onClick={onLink}>{x.name}</a><span className="row-meta">{[fullDays(x.start, x.end), x.place, events(x.events)].filter(Boolean).join(" · ")}</span></li>)}
+        {some.map((x) => <li key={x.id}><a className="go" href={`/large-events/${x.id}`} onClick={onLink}>{x.name}</a><span className="row-meta">{[fullDays(x.start, x.end), x.place, events(x.events)].filter(Boolean).join(" · ")}</span></li>)}
       </ul>
     )}</FirstRows>
   );
@@ -174,12 +174,12 @@ function Part({ b, x }: { b: Big; x: LargePart }) {
   return (
     <li className="ep-row">
       <div>
-        <a className="plink" href={`/event-signups/${event.id}`} onClick={onLink}>{event.name}</a>
+        <a className="go" href={`/event-signups/${event.id}`} onClick={onLink}>{event.name}</a>
         <span className="row-meta">{[x.time, x.place, event.end && event.end !== event.start && `until ${fullDay(event.end)}`, EVENT_KIND_WORDS[event.kind]].filter(Boolean).join(" · ")}</span>
         <span className="row-meta">{[`${x.signedUp} signed up`, (past || x.came > 0) && `${x.came} came`, x.tables > 0 && `${x.tables} ${x.tables === 1 ? "table" : "tables"}, ${x.seated} seated`].filter(Boolean).join(" · ")}</span>
       </div>
       <div className="ep-acts">
-        <a href={`/large-events/${b.id}/tables?event=${event.id}`} onClick={onLink}>Tables<span className="sr-only"> for {event.name}</span></a>
+        <a className="link-btn" href={`/large-events/${b.id}/tables?event=${event.id}`} onClick={onLink}>Tables<span className="sr-only"> for {event.name}</span></a>
         <Sure busy={b.busy} label="Take out" yes="Yes, take it out" what={event.name} onYes={() => b.tap({ what: "event", eventId: event.id, add: false }, `${event.name} is on its own now. Its sign-ups and costs stay with it, and guests can't see its tables.`)} />
       </div>
     </li>
@@ -253,7 +253,7 @@ function CostsTab({ b }: { b: Big }) {
               const e = d.events.find((p) => p.event.id === x.eventId);
               return (
                 <tr key={x.eventId ?? "all"}>
-                  <th scope="row" data-label="Event">{x.eventId ? <a href={`/events/${x.eventId}/costs`} onClick={onLink}>{x.name}</a> : x.name}</th>
+                  <th scope="row" data-label="Event">{x.eventId ? <a className="go" href={`/events/${x.eventId}/costs`} onClick={onLink}>{x.name}</a> : x.name}</th>
                   <td data-label="Signed up">{e?.signedUp ?? "–"}</td><td data-label="Came">{e?.came ?? "–"}</td><td data-label="Cost">{money(x.cost)}</td>
                   {x.came !== null && <><td data-label="Came in">{money(x.came)}</td><td data-label="Left over">{money(Math.round((x.came - x.cost) * 100) / 100)}</td></>}
                 </tr>

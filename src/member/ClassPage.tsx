@@ -141,7 +141,7 @@ function CohortParts({ k, workbook, book, buddy, onEnd }: { k: Cohort; workbook:
         <section className="panel" aria-labelledby="book-h">
           <div className="panel-head"><h2 id="book-h">Workbook</h2></div>
           <p>Have your workbook handy for each session.</p>
-          <p><OutLink href={workbook} what="PDF, opens in a new tab">Download the workbook</OutLink></p>
+          <p><OutLink className="go" href={workbook} what="PDF, opens in a new tab">Download the workbook</OutLink></p>
         </section>
       )}
     </>

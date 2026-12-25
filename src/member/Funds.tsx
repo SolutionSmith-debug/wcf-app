@@ -8,8 +8,8 @@ import { onLink } from "../lib/router";
 const KIND: Record<Sponsorship["kind"], string> = { Dog: "Dog", Program: "Program", Event: "Event", Item: "Something WCF needs" };
 
 /** A link to one listing: on the Sponsor page it only moves down the page. */
-const Named = ({ l, home, children }: { l: Sponsorship; home: boolean; children: string }) =>
-  home ? <a href={`/member/sponsor#${cardId(l.code)}`} onClick={onLink}>{children}</a> : <a href={`#${cardId(l.code)}`}>{children}</a>;
+const Named = ({ l, home, className, children }: { l: Sponsorship; home: boolean; className?: string; children: string }) =>
+  home ? <a className={className} href={`/member/sponsor#${cardId(l.code)}`} onClick={onLink}>{children}</a> : <a className={className} href={`#${cardId(l.code)}`}>{children}</a>;
 
 /** Each fund and how close it is to its goal, one line each. home: shown on Home, away from the listings themselves. */
 export function FundList({ list, home = false }: { list: Sponsorship[]; home?: boolean }) {
@@ -17,7 +17,7 @@ export function FundList({ list, home = false }: { list: Sponsorship[]; home?: b
     <ul className="fund-list">
       {list.map((l) => (
         <li key={l.code}>
-          <div className="fund-row"><b><Named l={l} home={home}>{l.title}</Named></b><span>{l.goal ? goalWords(l) : l.raised > 0 ? `${money(l.raised)} given so far` : "No gifts yet"}</span></div>
+          <div className="fund-row"><Named className="go" l={l} home={home}>{l.title}</Named><span>{l.goal ? goalWords(l) : l.raised > 0 ? `${money(l.raised)} given so far` : "No gifts yet"}</span></div>
           <GoalBar l={l} />
           <p className="fund-what">{KIND[l.kind]}{l.purpose && `: ${l.purpose}`}</p>
         </li>
@@ -43,7 +43,7 @@ function Monthly({ g, l, home }: { g: MonthlyGift; l: Sponsorship | null; home: 
     <>
       <p className="monthly-top"><b>{money(g.amount)}</b> a month {l ? <>goes to <Named l={l} home={home}>{l.title}</Named></> : g.code ? <>goes to sponsorship {g.code}</> : "goes where WCF needs it"}</p>
       <p className="monthly-dates">You&rsquo;ve given {money(g.given)} since {day(g.since)}. Last gift: {day(g.last)}.</p>
-      {!g.code && <p>It isn&rsquo;t set to one dog, program or event, so WCF uses it across its work. <a href="/member/impact" onClick={onLink}>See where the money goes</a></p>}
+      {!g.code && <p>It isn&rsquo;t set to one dog, program or event, so WCF uses it across its work. <a className="go" href="/member/impact" onClick={onLink}>See where the money goes</a></p>}
       {l && l.state === "open" && (
         <>
           {l.purpose && <p>It pays for: {l.purpose}</p>}

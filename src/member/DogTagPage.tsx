@@ -140,7 +140,7 @@ function OneDog({ dog, firstName, onTags }: { dog: TagDog; firstName: string | n
         <div className="tag-preview" role="group" aria-labelledby="tag-see-h">
           <h2 id="tag-see-h">What a stranger sees</h2>
           {isUseful(seen) ? <TagCard t={seen} photo={seen.photo ? memberDogPhoto(dog.ref) : null} preview /> : <p>Tick and fill in &ldquo;What to do with your dog&rdquo; or &ldquo;Who to call&rdquo; first. Without one of them the page can&rsquo;t help anyone.</p>}
-          {shows.includes("photo") && !dog.photo && <p className="hint">{dog.name} has no photo yet. <a href="/member/dog" onClick={onLink}>Add one on My dog</a>.</p>}
+          {shows.includes("photo") && !dog.photo && <p className="hint">{dog.name} has no photo yet. <a className="link-btn" href="/member/dog" onClick={onLink}>Add one on My dog</a></p>}
         </div>
         {!up && (
           <>

@@ -54,7 +54,7 @@ export function SponsorPage({ onEnd }: { onEnd: (why: string) => void }) {
           <li>Sponsoring a dog helps pay for its care and training. It doesn&rsquo;t make the dog yours, and it has no part in who the dog goes to. To protect people&rsquo;s privacy, we don&rsquo;t share who that is.</li>
           <li>WCF doesn&rsquo;t give goods or services in return for a sponsorship.</li>
           <li>You pay on WCF&rsquo;s donation form, not in this app. A new gift can take a day to show here.</li>
-          <li><a href="/member/impact" onClick={onLink}>See where the money goes</a> across all of WCF.</li>
+          <li><a className="go" href="/member/impact" onClick={onLink}>See where the money goes across all of WCF</a></li>
         </ul>
         <p className="hint">Questions? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
         <p className="fine">

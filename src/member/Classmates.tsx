@@ -36,7 +36,7 @@ export function Classmates({ team, finished, onEnd }: { team: string | null; fin
           </ul>
         </>
       )}
-      <p className="hint after">Your classmates see your first name, last initial, team and photo, just as you see theirs. Please keep who&rsquo;s in your class between you. <a href="/member/photo" onClick={onLink}>Your photo</a></p>
+      <p className="hint after">Your classmates see your first name, last initial, team and photo, just as you see theirs. Please keep who&rsquo;s in your class between you. <a className="link-btn" href="/member/photo" onClick={onLink}>Your photo</a></p>
       {finished && <p><a className="go" href="/member/alumni" onClick={onLink}>See everyone who has finished the course</a></p>}
     </section>
   );

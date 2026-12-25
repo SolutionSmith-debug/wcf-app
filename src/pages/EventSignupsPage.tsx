@@ -52,7 +52,7 @@ function EventTable({ events, past }: { events: EventCounts[]; past?: boolean })
       <tbody>
         {events.map((e) => (
           <tr key={e.id}>
-            <th scope="row" data-label="Event"><a href={`/event-signups/${e.id}`} onClick={onLink}>{e.name}</a><span className="muted small"> · {KIND[e.kind]}{partOf.has(e.id) && ` · Part of ${partOf.get(e.id)!.name}`}</span></th>
+            <th scope="row" data-label="Event"><a className="go" href={`/event-signups/${e.id}`} onClick={onLink}>{e.name}</a><span className="muted small"> {KIND[e.kind]}{partOf.has(e.id) && ` · Part of ${partOf.get(e.id)!.name}`}</span></th>
             <td data-label="Date">{fullDays(e.start, e.end)}</td>
             <td data-label="Signed up">{e.signedUp}</td>
             {past && <><td data-label="Came">{e.came}{e.noShow > 0 && <span className="muted small"> · {e.noShow} didn&rsquo;t</span>}</td><td data-label="Hours">{e.hours || "None"}</td></>}
@@ -106,8 +106,8 @@ export function EventSignupsEventPage({ id }: { id: string }) {
         <div className="ev-stat"><span className="ev-n">{n("no_show")}</span><span className="ev-l">didn&rsquo;t come</span></div>
         <div className="ev-stat"><span className="ev-n">{n("canceled")}</span><span className="ev-l">canceled</span></div>
       </div>
-      {e.kind === "volunteer" && <p><a href={`/check-in/${e.id}`} onClick={onLink}>Open this event&rsquo;s check-in list</a> to check people in or change hours.</p>}
-      {!over && <p><a href="/volunteers" onClick={onLink}>Find people to ask first</a>, by what staff noted they&rsquo;re good for.</p>}
+      {e.kind === "volunteer" && <p><a className="go" href={`/check-in/${e.id}`} onClick={onLink}>Check people in or change hours</a></p>}
+      {!over && <p><a className="go" href="/volunteers" onClick={onLink}>Find people to ask first</a></p>}
       {e.kind === "volunteer" && going.length > 0 && (
         <p>{agreed === 0 ? "None" : agreed} of the {going.length} {d.more ? "shown" : "who signed up"} {agreed === 1 ? "has" : "have"} agreed to WCF&rsquo;s volunteer policies and waiver in the app{agreed > 0 && ", with the date by their name"}.
           {agreed < going.length && " The website’s form asks people to agree too, but doesn’t save it on their record."}</p>
@@ -191,7 +191,7 @@ export function EventSignupsPersonPage({ id }: { id: string }) {
           <ul className="rows">
             {p.events.map((e) => (
               <li key={e.id} className="es-row">
-                <a className="plink" href={`/event-signups/${e.id}`} onClick={onLink}>{e.name}</a>
+                <a className="go" href={`/event-signups/${e.id}`} onClick={onLink}>{e.name}</a>
                 <span className="row-meta">{[fullDay(e.start), STATE_WORDS[e.state], e.hours !== null && e.hours > 0 && hoursWords(e.hours)].filter(Boolean).join(" · ")}</span>
               </li>
             ))}

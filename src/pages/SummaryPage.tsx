@@ -151,7 +151,7 @@ function CohortTable({ rows, empty }: { rows: SumCohort[]; empty: string }) {
     <Table head={["Cohort", "Status", "Dates", "Seats", "High-risk open", "High-risk closed", "Check-ins outstanding"]}>
       {rows.map((c) => (
         <tr key={c.id}>
-          <td data-label="Cohort"><a className="plink" href={`/resiliency?cohort=${c.id}`} onClick={onLink}>{c.name}</a></td>
+          <td data-label="Cohort"><a className="go" href={`/resiliency?cohort=${c.id}`} onClick={onLink}>{c.name}</a></td>
           <td data-label="Status">{join(c.status, c.type)}</td>
           <td data-label="Dates">{[shortDate(c.start), shortDate(c.end)].filter(Boolean).join(" to ") || "Not set"}</td>
           <td data-label="Seats">{c.capacity ? `${c.enrolled} of ${c.capacity}` : c.enrolled}</td>

@@ -37,7 +37,7 @@ type Show = "all" | "waiting" | "here";
 function DoorView({ t }: { t: Tools }) {
   const [find, setFind] = useState(""), [show, setShow] = useState<Show>("all"), id = useId();
   const { p } = t, tables = new Map(p.tables.map((x) => [x.id, x.name]));
-  if (p.event.kind === "volunteer") return <p className="notice-plain">This is a volunteer event. <a href={`/check-in/${t.id}`} onClick={onLink}>Open its check-in list</a>, which keeps hours too.</p>;
+  if (p.event.kind === "volunteer") return <p className="notice-plain">This is a volunteer event. Its check-in list keeps hours too. <a className="go" href={`/check-in/${t.id}`} onClick={onLink}>Open its check-in list</a></p>;
   const day = (n: number) => { const d = new Date(`${n < 0 ? p.event.start : p.event.end ?? p.event.start}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const open = p.today >= day(-1) && p.today <= day(1);
   const all: (PlanGuest | PlanPerson)[] = [...p.guests, ...p.people].filter((g) => g.state !== "canceled" && g.state !== "invited").sort((a, b) => a.name.localeCompare(b.name));

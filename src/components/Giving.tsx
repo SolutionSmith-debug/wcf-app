@@ -11,7 +11,7 @@ import { NO_CAMPAIGN, type DevelopmentOverview, type DonorsBlock, type GiftsBloc
 
 /** A name that opens its Salesforce record, or just the name when there is no link. */
 export const Out = ({ href, children }: { href: string | null; children: string }) =>
-  href ? <a href={href} target="_blank" rel="noopener noreferrer">{children}<span className="sr-only"> (opens Salesforce)</span></a> : <>{children}</>;
+  href ? <a className="link-btn" href={href} target="_blank" rel="noopener noreferrer">{children}<span className="sr-only"> (opens Salesforce)</span></a> : <>{children}</>;
 
 const FIRST = 8;
 

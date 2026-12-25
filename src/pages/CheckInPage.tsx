@@ -42,7 +42,7 @@ export function CheckInListPage() {
     <ul className="rows">
       {xs.map((e) => (
         <li key={e.id}>
-          <a href={`/check-in/${e.id}`} onClick={onLink} className="plink">{e.name}</a>
+          <a href={`/check-in/${e.id}`} onClick={onLink} className="go">{e.name}</a>
           <span className="row-meta">{eventDay(e.start, e.end)} · {counts(e)}</span>
         </li>
       ))}

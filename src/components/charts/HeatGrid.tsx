@@ -31,7 +31,7 @@ export function HeatGrid(props: {
   /** More to say beside the key. */
   children?: ReactNode;
 }) {
-  const label = (h: HeatHead) => (h.onPick ? <button type="button" aria-pressed={h.picked ?? false} onClick={h.onPick}>{h.name}</button> : <span className="hg-label">{h.name}</span>);
+  const label = (h: HeatHead) => (h.onPick ? <button type="button" className="chip" aria-pressed={h.picked ?? false} onClick={h.onPick}>{h.name}</button> : <span className="hg-label">{h.name}</span>);
   return (
     <div className="hg">
       <div className="hg-scroll" role="region" aria-label={props.caption} tabIndex={0}>

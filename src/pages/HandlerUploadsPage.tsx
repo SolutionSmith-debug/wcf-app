@@ -83,7 +83,7 @@ function DueItem({ r }: { r: StaffDue["items"][number] }) {
     <li className={r.days < 0 ? "past" : undefined}>
       <strong>{r.dogName}: {r.what}</strong>
       <span><PersonLink id={r.handlerId} name={r.handlerName} /> · {when}{r.date && <> · record dated {shortDate(r.date)}</>}
-        {r.fileUrl && <> · <a href={r.fileUrl} target="_blank" rel="noopener noreferrer">Open in Salesforce<span className="sr-only"> ({r.dogName}: {r.what}, opens in a new tab)</span></a></>}
+        {r.fileUrl && <> · <a className="link-btn" href={r.fileUrl} target="_blank" rel="noopener noreferrer">Open in Salesforce<span className="sr-only"> ({r.dogName}: {r.what}, opens in a new tab)</span></a></>}
       </span>
     </li>
   );

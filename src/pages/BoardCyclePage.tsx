@@ -273,7 +273,7 @@ function Item({ cy, i, take }: { cy: BoardCycle; i: BoardItem; take: (a: BoardAn
         {i.recommendation && <div><dt>Recommendation</dt><dd className="details-text">{i.recommendation}</dd></div>}
         {i.alternatives && <div><dt>Alternatives</dt><dd className="details-text">{i.alternatives}</dd></div>}
         {i.impact && <div><dt>Cost, risk and impact</dt><dd className="details-text">{i.impact}</dd></div>}
-        {i.evidenceUrl && <div><dt>Supporting documents</dt><dd><a href={i.evidenceUrl} target="_blank" rel="noopener noreferrer">Open</a></dd></div>}
+        {i.evidenceUrl && <div><dt>Supporting documents</dt><dd><a className="link-btn" href={i.evidenceUrl} target="_blank" rel="noopener noreferrer">Open</a></dd></div>}
       </dl>
       <h4 className="sub-h">Wording{current ? ` (version ${current.version})` : ""}</h4>
       {current ? <p className="details-text wording">{current.text}</p> : <p className="empty">No wording yet.</p>}
@@ -407,7 +407,7 @@ function Outcome({ cy, i, formal, decidable, take }: { cy: BoardCycle; i: BoardI
           <div><dt>Recorded</dt><dd>{i.disposition}{i.dispositionBy ? `, by ${i.dispositionBy}` : ""}{i.dispositionOn ? ` ${shortDate(i.dispositionOn)}` : ""}{i.dispositionRevision ? ` (wording v${i.dispositionRevision})` : ""}</dd></div>
           {i.actionPath && i.actionPath !== "Not requested" && <div><dt>How</dt><dd>{i.actionPath}</dd></div>}
           {i.verifiedBy && <div><dt>Verified</dt><dd>{i.verifiedBy}, {shortDate(i.verifiedOn)}{i.basis ? `: ${i.basis}` : ""}</dd></div>}
-          {i.recordUrl && <div><dt>Formal record</dt><dd><a href={i.recordUrl} target="_blank" rel="noopener noreferrer">Open</a></dd></div>}
+          {i.recordUrl && <div><dt>Formal record</dt><dd><a className="link-btn" href={i.recordUrl} target="_blank" rel="noopener noreferrer">Open</a></dd></div>}
           {i.meetingSummary && <div><dt>Meeting</dt><dd>{i.meetingSummary}</dd></div>}
           {i.effectiveAt && <div><dt>Effective</dt><dd>{etTime(i.effectiveAt)}</dd></div>}
           {i.recusals && <div><dt>Recusals</dt><dd>{i.recusals}</dd></div>}

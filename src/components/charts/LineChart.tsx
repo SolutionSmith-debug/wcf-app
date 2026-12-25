@@ -149,7 +149,7 @@ export function LineChart(props: {
             const words = <><i className="wide">{p.short}</i><i className="tight">{p.tiny ?? p.short}</i></>;
             const style = { left: `${(i / last) * 100}%` };
             return can(i)
-              ? <button key={p.key} type="button" style={style} aria-pressed={i === picked} onClick={() => onPick!(i)}>{words}{props.pickLabel && <span className="sr-only">, {p.long}, {props.pickLabel}</span>}</button>
+              ? <button key={p.key} type="button" className="chip" style={style} aria-pressed={i === picked} onClick={() => onPick!(i)}>{words}{props.pickLabel && <span className="sr-only">, {p.long}, {props.pickLabel}</span>}</button>
               : <span key={p.key} style={style}>{words}</span>;
           })}
         </div>

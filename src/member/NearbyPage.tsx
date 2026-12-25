@@ -126,8 +126,8 @@ function Place({ p }: { p: NearbyPlace }) {
       {p.address && <p className="place-addr">{p.address.street}<br />{p.address.city}, {p.address.state} {p.address.zip}</p>}
       <p className="place-links">
         {p.phone && <a href={`tel:+1${p.phone.replace(/ x\d+$/, "").replace(/\D/g, "")}`}>Call {p.phone}</a>}
-        {where && <OutLink href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(where)}`} what="Google Maps, opens in a new tab">Directions</OutLink>}
-        {p.website && <OutLink href={p.website} what="VA.gov, opens in a new tab">Hours and services</OutLink>}
+        {where && <OutLink className="link-btn" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(where)}`} what="Google Maps, opens in a new tab">Directions</OutLink>}
+        {p.website && <OutLink className="link-btn" href={p.website} what="VA.gov, opens in a new tab">Hours and services</OutLink>}
       </p>
     </li>
   );

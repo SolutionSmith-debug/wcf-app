@@ -136,7 +136,7 @@ const RECEIPT = "image/jpeg,image/png,image/heic,image/heif,application/pdf,.pdf
 export function CostRow({ t, x, where }: { t: Holder; x: PlanCost; where?: string }) {
   const [edit, setEdit] = useState(false);
   const file = (f: PlanFile) => (
-    <span key={f.id} className="ep-acts"><a href={t.fileUrl(f.id)} target="_blank" rel="noopener">{f.name}<span className="sr-only"> (opens in a new tab)</span></a><Remove t={t} what="file" id={f.id} name={f.name} said={`${f.name} is deleted.`} /></span>
+    <span key={f.id} className="ep-acts"><a className="link-btn" href={t.fileUrl(f.id)} target="_blank" rel="noopener">{f.name}<span className="sr-only"> (opens in a new tab)</span></a><Remove t={t} what="file" id={f.id} name={f.name} said={`${f.name} is deleted.`} /></span>
   );
   return (
     <li className="ep-row">

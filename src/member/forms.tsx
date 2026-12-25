@@ -94,7 +94,7 @@ export function SignIn({ ended, onIn }: { ended: string | null; onIn: () => Prom
       <div className="panel">
         <h2>New here?</h2>
         <p>If WCF sent you an email with a code, <a href="/join" onClick={onLink}>create your account</a>.</p>
-        {open && <p>Want to volunteer, give, or hear about WCF events? You don&rsquo;t need a code. <a href="/signup" onClick={onLink}>Create a volunteer or donor account</a>.</p>}
+        {open && <p>Want to volunteer, give, or hear about WCF events? You don&rsquo;t need a code. <a className="go" href="/signup" onClick={onLink}>Create a volunteer or donor account</a></p>}
       </div>
       <details className="tip">
         <summary>Put WCF on your phone&rsquo;s home screen</summary>

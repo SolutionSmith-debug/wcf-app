@@ -127,7 +127,7 @@ function Row({ e, gaps, onEdit, onSaved, onError }: { e: AppEvent; gaps: string;
         <p className="ev-meta">{[KIND[e.kind], e.time, e.place].filter(Boolean).join(" · ")}</p>
         <p className="ev-meta">
           {e.link && <>Button &ldquo;{e.button}&rdquo; opens a link. </>}
-          {(e.kind === "volunteer" || !e.link) && (e.signUps === null ? "Sign-ups can't be counted right now." : <a href={`/event-signups/${e.id}`} onClick={onLink}>{e.signUps} signed up<span className="sr-only"> for {e.title}</span></a>)}
+          {(e.kind === "volunteer" || !e.link) && (e.signUps === null ? "Sign-ups can't be counted right now." : <a className="link-btn" href={`/event-signups/${e.id}`} onClick={onLink}>{e.signUps} signed up<span className="sr-only"> for {e.title}</span></a>)}
           {e.name !== e.title && <> · Campaign: {e.name}</>}
         </p>
         {gaps && <p className="ev-meta">Could still use {gaps}.</p>}

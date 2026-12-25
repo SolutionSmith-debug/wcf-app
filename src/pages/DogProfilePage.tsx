@@ -235,7 +235,7 @@ function Paper({ p }: { p: StaffPaper }) {
       <p className="sent-head"><strong>{title}</strong>{p.date && ` · ${shortDate(p.date)}`}</p>
       <p className="sent-meta">
         {p.handlerName && `Sent by ${p.handlerName}`}{p.dueOn && ` · ${p.dueOn < todayEt() ? "was due" : "next due"} ${shortDate(p.dueOn)}`}
-        {p.fileUrl && <> · <a href={p.fileUrl} target="_blank" rel="noopener noreferrer">Open in Salesforce<span className="sr-only"> ({title}, opens in a new tab)</span></a></>}
+        {p.fileUrl && <> · <a className="link-btn" href={p.fileUrl} target="_blank" rel="noopener noreferrer">Open in Salesforce<span className="sr-only"> ({title}, opens in a new tab)</span></a></>}
       </p>
       {p.note && <p className="sent-note">{p.note}</p>}
       {p.category === "Lab result" && <Tests tests={p.tests} />}

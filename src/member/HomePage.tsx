@@ -124,7 +124,7 @@ function WhereYouAre({ tracks, training }: { tracks: Track[]; training: Training
     <section className="panel" aria-labelledby="where-h">
       <div className="panel-head"><h2 id="where-h">Where you are</h2></div>
       {all.map(({ t, j }) => (j && j.now === null ? (
-        <p key={t.key} className="track-done"><strong>{t.label}:</strong> every step is done. {j.link && <a href={j.link.href} onClick={onLink}>{j.link.text}</a>}</p>
+        <p key={t.key} className="track-done"><strong>{t.label}:</strong> every step is done. {j.link && <a className="go" href={j.link.href} onClick={onLink}>{j.link.text}</a>}</p>
       ) : (
         <div key={t.key} className="track">
           <h3>{t.label}</h3>

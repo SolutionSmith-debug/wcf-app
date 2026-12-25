@@ -114,7 +114,7 @@ function FileLink({ f }: { f: ReviewFile }) {
   const about = [f.type, f.size ? size(f.size) : null].filter(Boolean).join(", ");
   return (
     <>
-      {f.url ? <a href={f.url} target="_blank" rel="noopener noreferrer">{f.title}<span className="sr-only"> (new tab)</span></a> : <span>{f.title}</span>}
+      {f.url ? <a className="link-btn" href={f.url} target="_blank" rel="noopener noreferrer">{f.title}<span className="sr-only"> (new tab)</span></a> : <span>{f.title}</span>}
       {about && <span className="muted small"> {about}</span>}
     </>
   );

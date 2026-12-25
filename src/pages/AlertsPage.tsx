@@ -89,7 +89,7 @@ export function AlertsPage({ area: start }: { area: string | null }) {
   return (
     <>
       {head}
-      {feed.superAdmin && <p><a href="/alerts/settings" onClick={onLink}>Alerts and reports settings</a> (who gets which alerts and report emails)</p>}
+      {feed.superAdmin && <p><a className="go" href="/alerts/settings" onClick={onLink}>Choose who gets which alerts and reports</a></p>}
 
       {areas.length > 1 && (
         <Filter label="About">

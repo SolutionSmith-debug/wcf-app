@@ -72,9 +72,7 @@
 .fund-list, .monthly { list-style: none; margin: 8px 0 0; padding: 0; }
 .fund-list > li { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .fund-list > li:last-child { border-bottom: 0; }
-.fund-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 16px; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
-.fund-row b { font-size: 17px; overflow-wrap: anywhere; }
-.fund-row a { display: inline-block; padding: 3px 0; }
+.fund-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
 .fund-what { margin: 6px 0 0; font-size: 15px; color: var(--soft); }
 .fund-near { margin: 20px 0 0; }
 .monthly > li + li { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }

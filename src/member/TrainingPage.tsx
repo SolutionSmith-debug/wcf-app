@@ -277,9 +277,9 @@ function Reading({ d, n }: { d: TrainingModule; n: number }) {
             {d.files.map((f) => (
               <li key={f.f}>
                 {f.kind === "PDF" ? (
-                  <a href={`/api/member/training/${n}/file/${f.f}`} download>{f.name}<span className="sr-only">, PDF, downloads</span></a>
+                  <a className="go" href={`/api/member/training/${n}/file/${f.f}`} download>{f.name}<span className="sr-only">, PDF, downloads</span></a>
                 ) : (
-                  <a href={`/api/member/training/${n}/file/${f.f}`} target="_blank" rel="noopener">{f.name}<span className="sr-only">, picture, opens in a new tab</span></a>
+                  <a className="go" href={`/api/member/training/${n}/file/${f.f}`} target="_blank" rel="noopener">{f.name}<span className="sr-only">, picture, opens in a new tab</span></a>
                 )}
                 <span className="row-meta">{f.kind}, {size(f.bytes)}</span>
               </li>

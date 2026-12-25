@@ -36,7 +36,7 @@ function TodoRow({ item: i }: { item: TodoItem }) {
   return (
     <li className="todo-row">
       <div className="work-main">
-        <a className="work-name" href={i.href} onClick={onLink}>{i.title}</a>
+        <a className="go" href={i.href} onClick={onLink}>{i.title}</a>
         {i.detail && <span className="work-meta">{i.detail}</span>}
       </div>
       <div className="todo-when">

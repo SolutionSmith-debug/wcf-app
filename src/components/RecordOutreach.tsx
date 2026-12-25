@@ -59,7 +59,7 @@ export function TimeAfterOutreach({ outreachId }: { outreachId: string }) {
     }
   };
   if (state === "skipped") return null;
-  if (msg?.ok) return <p className="ok" role="status">{msg.text} <a href="/time" onClick={onLink}>My time</a></p>;
+  if (msg?.ok) return <p className="ok" role="status">{msg.text} <a className="link-btn" href="/time" onClick={onLink}>My time</a></p>;
   return (
     <div className="time-ask" role="group" aria-labelledby={`${id}-q`}>
       <span id={`${id}-q`}>How long did that take?</span>

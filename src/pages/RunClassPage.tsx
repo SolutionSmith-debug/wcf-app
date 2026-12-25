@@ -86,7 +86,7 @@ function Tonight({ d, id, night, now }: { d: RunClass; id: string; night: ClassN
           : open ? "Opens the meeting with you as the host. If Zoom asks you to sign in instead, use WCF's class host account or call the office."
           : `Opens at ${easternTime(night.opens)}${tonight ? "" : ` on ${longDay(night.date)}`}, two hours before class.`}
       </p>
-      {link && <p role="status">Your browser blocked the new window. <a href={link} target="_blank" rel="noreferrer">Open the meeting here</a>.</p>}
+      {link && <p role="status">Your browser blocked the new window. <a className="go" href={link} target="_blank" rel="noreferrer">Open the meeting here</a></p>}
       {err && <p className="error" role="alert">{err}</p>}
     </section>
   );
