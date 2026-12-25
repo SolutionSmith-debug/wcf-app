@@ -237,19 +237,23 @@ const ANSWER: Record<"asked" | "yes" | "no", (name: string) => string> = {
 function VideoOn({ p, act }: { p: StaffPost; act: Act }) {
   const [ask, setAsk] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   const drop = async () => {
     setBusy(true);
-    await act(async () => { await dropPostVideo(p.id); return `The video is off ${p.ref}. Its first picture stays on the post.`; });
+    setErr(null);
+    const problem = await act(async () => { await dropPostVideo(p.id); return `The video is off ${p.ref}. Its first picture stays on the post.`; });
     setBusy(false);
-    setAsk(false);
+    // When it didn't work the video is still on the post, so say so and leave the question open.
+    if (problem) setErr(problem); else setAsk(false);
   };
   return (
     <div className="forum-video">
       <MediaTile m={{ key: p.id, kind: "video", caption: p.alt ?? "Video", on: null, picture: staffPostPhotoUrl(p.id), video: staffPostVideoUrl(p.id) }} />
+      {err && <p className="error" role="alert">{err}</p>}
       {ask ? (
         <div className="search-row">
           <button type="button" className="btn-stop" disabled={busy} onClick={() => void drop()}>{busy ? "Taking it off…" : "Yes, delete the video"}</button>
-          <button type="button" className="link-btn" onClick={() => setAsk(false)}>Keep it</button>
+          <button type="button" className="link-btn" onClick={() => { setAsk(false); setErr(null); }}>Keep it</button>
         </div>
       ) : <button type="button" className="link-btn" onClick={() => setAsk(true)}>Delete the video<span className="sr-only"> on {p.ref}</span></button>}
     </div>
