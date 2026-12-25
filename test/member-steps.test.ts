@@ -41,6 +41,14 @@ describe("the To do list on My steps", () => {
     expect(memberSteps({ nights: [makeup(1, null), makeup(3, "not a time")] }, TODAY)).toMatchObject([{ due: null, week: 1 }, { due: null, week: 3 }]);
   });
 
+  it("has the battle buddy call once a week, by Sunday, until they have talked", () => {
+    const buddy = { people: [{ name: "Alex P.", photo: null, phone: null }, { name: "Casey N.", photo: null, phone: null }], week: "2026-12-21", talked: false, byMe: false, due: true, lesson: 2, phone: null };
+    expect(memberSteps({ buddy, rate: { week: 2, title: null } }, TODAY)).toMatchObject([{ kind: "buddy", due: "2026-12-27", who: "Alex P. and Casey N." }, { kind: "rate" }]);
+    expect(kinds({ buddy: { ...buddy, talked: true } })).toEqual([]);
+    expect(kinds({ buddy: { ...buddy, due: false } })).toEqual([]);
+    expect(kinds({ buddy: null })).toEqual([]);
+  });
+
   it("lists only what is open", () => {
     expect(kinds({
       nights: [makeup(1, null, "done"), makeup(2, null, "coming"), makeup(3, null, "closed"), { week: 4, makeup: null }],

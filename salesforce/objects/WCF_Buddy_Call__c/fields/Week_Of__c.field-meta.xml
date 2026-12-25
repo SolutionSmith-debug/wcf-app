@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Week_Of__c</fullName>
+    <description>The Monday that week began, Eastern time.</description>
+    <label>Week Of</label>
+    <required>true</required>
+    <type>Date</type>
+</CustomField>

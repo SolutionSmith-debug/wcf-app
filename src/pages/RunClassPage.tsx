@@ -8,6 +8,7 @@ import { navigate, onLink } from "../lib/router";
 import { canStart, easternTime, meetingNumber, nextNight, type ClassNight, type RunClass, type ZoomNeed } from "../lib/run-class";
 import { runApi, runErrorText } from "../lib/run-class-api";
 import { useData } from "../lib/useData";
+import { BattleBuddies } from "../components/BattleBuddies";
 import { Said } from "../components/Said";
 import { Section } from "../components/Section";
 import { SlideShowButton } from "../components/SlideShowButton";
@@ -15,11 +16,12 @@ import { SlideShowButton } from "../components/SlideShowButton";
 const NEEDS: Record<ZoomNeed, string> = {
   dates: "all seven class dates", weekday: "the seven dates on the same weekday", time: "a start time", length: "how long each class lasts",
 };
+const briefHref = (cohort: string, week: number) => `/resiliency/brief?cohort=${encodeURIComponent(cohort)}&week=${week}`;
 const slidesHref = (week: number) => `/resiliency/slides?week=${week}`;
 
 /**
  * Run a class (Seth, Dec 23 2026: the instructor who holds the meetings "can quickly and easily set up the Zoom, edit
- * their uploaded slides for each week, all that"). Tonight on top, then Zoom, then the seven weeks.
+ * their uploaded slides for each week, all that"). Tonight on top, then Zoom, battle buddies and the seven weeks.
  */
 export function RunClassPage({ cohort }: { cohort: string | null }) {
   const { data: d, err, reload } = useData(() => runApi.board(cohort), cohort ?? "", { keep: true, text: runErrorText });
@@ -30,7 +32,7 @@ export function RunClassPage({ cohort }: { cohort: string | null }) {
     <>
       <div className="page-head">
         <h1>Run a class</h1>
-        <p className="fresh">Zoom, the slides for each week, and what&rsquo;s left to do after class.</p>
+        <p className="fresh">Zoom, battle buddies, the slides for each week, and what&rsquo;s left to do after class.</p>
       </div>
       {err && <p className="error" role="alert">{err}</p>}
       {!d && !err && <p className="empty">Loading…</p>}
@@ -42,6 +44,7 @@ export function RunClassPage({ cohort }: { cohort: string | null }) {
       {d && !c && <div className="panel"><p className="empty">No class is planned or running right now. The slides for each week are below, ready for the next one.</p></div>}
       {d && c && <Tonight key={`t${c.id}`} d={d} id={c.id} night={next} now={now} />}
       {d && c && <Zoom key={`z${c.id}`} d={d} id={c.id} reload={reload} />}
+      {d && c && <BattleBuddies key={`b${c.id}`} cohort={c.id} />}
       {d && <Weeks key={`w${c?.id}`} d={d} next={next} />}
     </>
   );
@@ -75,6 +78,7 @@ function Tonight({ d, id, night, now }: { d: RunClass; id: string; night: ClassN
       <p className="form-actions">
         <button type="button" className="btn-red" disabled={!open || !d.zoom.meeting || busy} aria-describedby="rc-start-h" onClick={() => void start()}>{busy ? "Opening Zoom…" : "Start the class on Zoom"}</button>
         {deck.slides > 0 ? <SlideShowButton week={night.week} label={`Present the Week ${night.week} slides`} /> : <a className="btn-line" href={slidesHref(night.week)} onClick={onLink}>Add the Week {night.week} slides</a>}
+        <a className="btn-line" href={briefHref(id, night.week)} onClick={onLink}>Time the Mission Brief</a>
       </p>
       <p className="hint" id="rc-start-h">
         {!d.zoom.meeting ? "Zoom isn't set up for this class yet. See the next section."
@@ -169,6 +173,7 @@ function Weeks({ d, next }: { d: RunClass; next: ClassNight | null }) {
               <span className="run-acts">
                 <a className="btn-line" href={slidesHref(n.week)} onClick={onLink}>{deck.slides ? "Edit slides" : "Add slides"}<span className="sr-only"> for week {n.week}</span></a>
                 {deck.slides > 0 && <SlideShowButton week={n.week} />}
+                {id && <a className="btn-line" href={briefHref(id, n.week)} onClick={onLink}>Mission Brief<span className="sr-only"> for week {n.week}</span></a>}
               </span>
             </li>
           );

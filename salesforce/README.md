@@ -1031,6 +1031,15 @@ One place for whoever holds the weekly Resiliency class: start it on Zoom, set i
 - Deploy order: the two objects, `WCF_AppRunClass`, the permission set `WCF_Class_Staff`, the track group, then `WCF_AppRunClassTest` and `WCF_AppTracksWorkTest`.
 - Check live once: that the host link opens the meeting as host without asking for a Zoom sign-in.
 
+## Battle buddies (Seth and A.J., Dec 24 2026)
+Two classmates, or three when the number is odd, talk for about five minutes once a week, in every week of a Resiliency class.
+- `Program_Enrollment__c.Buddy_Group__c`: people in one class with the same value are buddies. The value starts with the class's Id, so it means nothing after someone moves to another class.
+  `Buddy_Phone__c` is the number a member chose to show, `Buddy_Phone_Group__c` the group they agreed to show it to. No permission set opens the two phone fields.
+- `objects/WCF_Buddy_Call__c`: "We talked this week", one for each group and week (`Key__c`), under the enrollment of whoever pressed. No permission set opens it.
+- `classes/WCF_Buddies.cls` has the rules both sides share (not a REST class). `WCF_AppBuddies` (`/wcfapp/v1/buddies/*`, class access in `WCF_Class_Staff`) pairs and splits.
+  `WCF_MemberBuddies` (`/wcfmemberbuddies/v1/*`, class access in `WCF_Member_Service`) answers for the signed-in member. `WCF_BuddiesTest` covers all three.
+- Deploy order: the object and the three fields, the classes, the permission sets, the track group, then `WCF_BuddiesTest` and `WCF_AppTracksWorkTest`. Before the Worker: My steps asks for it.
+
 ## Staff time and Spending
 Seth, Dec 21 2026: staff log the time they spend (outreach or any other task) so WCF can see what its work
 costs; super admins see that cost over 6, 12 or 18 months. Cost tracking only: no payroll rules, no weekly

@@ -46,7 +46,7 @@ export const memberMark = (page: string): MarkName | undefined => MEMBER[page];
 const STAFF: Record<string, MarkName> = {
   home: "home", work: "clipboard", alerts: "bell", alertSettings: "bell", summary: "page", time: "clock",
   people: "people", person: "person", mergePair: "people", merge: "people",
-  resiliency: "peak", teams: "peak", nextClass: "peak", classNotes: "peak", formTime: "clock", runClass: "peak", classSlides: "peak", dropoff: "bars", progress: "bars", weeklyChecks: "clipboard", workbook: "chat",
+  resiliency: "peak", teams: "peak", nextClass: "peak", classNotes: "peak", formTime: "clock", runClass: "peak", missionBrief: "clock", classSlides: "peak", dropoff: "bars", progress: "bars", weeklyChecks: "clipboard", workbook: "chat",
   fitness: "dumbbell", k9: "malinois", dogReview: "malinois", handlerUploads: "malinois", handlerPractice: "malinois", training: "malinois", trainingSessions: "malinois", trainingSession: "malinois", dogLessons: "malinois", dogs: "malinois", dog: "malinois",
   forum: "chat", volunteers: "heart", largeEvents: "calendar", largeEvent: "calendar", eventSignups: "calendar", eventSignupsEvent: "calendar", eventSignupsPerson: "calendar",
   eventPlan: "calendar", checkin: "clipboard", checkinEvent: "clipboard", checkinScan: "clipboard", appEvents: "calendar", websiteEvents: "calendar", marketing: "bars",
