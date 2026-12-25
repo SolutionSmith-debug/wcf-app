@@ -291,6 +291,45 @@ private class WCF_AppBoardTest {
         System.assertEquals(403, director);
     }
 
+    /** How many of a review's own records Salesforce itself shares with this user: the cycle, then its items. */
+    static List<Integer> shared(Id cid, Id user) {
+        Set<Id> items = new Map<Id, WCF_Board_Item__c>([SELECT Id FROM WCF_Board_Item__c WHERE Cycle__c = :cid]).keySet();
+        return new List<Integer>{ [SELECT COUNT() FROM WCF_Board_Cycle__Share WHERE ParentId = :cid AND UserOrGroupId = :user AND RowCause = 'Manual'],
+            [SELECT COUNT() FROM WCF_Board_Item__Share WHERE ParentId IN :items AND UserOrGroupId = :user AND RowCause = 'Manual'] };
+    }
+
+    @IsTest
+    static void takingADirectorsAccessAwayTakesTheirSharesToo() {
+        Map<String, Id> ids = ready('Board');
+        Id cid = ids.get('cycle'), one = ids.get('seatOne'), two = ids.get('seatTwo'), director = u('Director').Id;
+        // The same person holds a second seat, checked the same way.
+        System.runAs(u('Secretary')) { update new WCF_Board_Seat__c(Id = two, User__c = director); }
+        WCF_Board.accessChecked = true;
+        update new WCF_Board_Seat__c(Id = two, Access_Verified_On__c = System.now());
+        WCF_Board.accessChecked = false;
+        Test.startTest();
+        issue(cid, null);
+        // Issued: Salesforce itself lets the verified director read the review and its three items.
+        System.assertEquals(new List<Integer>{ 1, 3 }, shared(cid, director));
+        // One seat's access taken away: the other still stands, so nothing is taken.
+        call('Secretary', 'POST', 'seat-revoke', new Map<String, Object>{ 'id' => String.valueOf(one) });
+        System.assertEquals(new List<Integer>{ 1, 3 }, shared(cid, director));
+        // Both taken away. The app kept them out before; Salesforce went on showing them every past review.
+        call('Secretary', 'POST', 'seat-revoke', new Map<String, Object>{ 'id' => String.valueOf(two) });
+        System.assertEquals(new List<Integer>{ 0, 0 }, shared(cid, director));
+        // Checked again (the stand-in for the access check, then what WCF_BoardShare.verifyAccess does next), it comes back.
+        WCF_Board.accessChecked = true;
+        update new WCF_Board_Seat__c(Id = one, Access_Verified_On__c = System.now());
+        WCF_Board.accessChecked = false;
+        WCF_BoardShare.shareCycles(new Set<Id>{ cid });
+        System.assertEquals(new List<Integer>{ 1, 3 }, shared(cid, director));
+        // A seat that goes to someone else loses its check, and its old user their shares.
+        System.runAs(u('Secretary')) { update new WCF_Board_Seat__c(Id = one, User__c = u('Outsider').Id); }
+        System.assertEquals(null, [SELECT Access_Verified_On__c FROM WCF_Board_Seat__c WHERE Id = :one].Access_Verified_On__c);
+        System.assertEquals(new List<Integer>{ 0, 0 }, shared(cid, director));
+        Test.stopTest();
+    }
+
     @IsTest
     static void aDirectorSignsInOnlyAfterTheAccessCheck() {
         Test.startTest();
