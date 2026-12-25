@@ -72,6 +72,25 @@ object (`scripts/letterfix-changes.mjs`). A save Salesforce hasn't finished afte
 Password checking needs more processor time than Cloudflare's free plan allows, so the WCF account
 must be on Workers Paid.
 
+## Floods of traffic
+Cloudflare absorbs large network attacks for every site on it. The app adds its own counts for floods of ordinary-looking requests
+(`worker/flood.ts`), checked before the database or Salesforce is asked anything. They are Cloudflare rate limiting bindings
+(`ratelimits` in `wrangler.jsonc`; a `wrangler.local.jsonc` needs the same block), for each Cloudflare location, each minute:
+
+| Count | Limit | What it is for |
+|---|---|---|
+| `NET_LIMIT` | 3,000 | One network, pages and data counted apart. A class of 60 opening My steps together is about 1,100. |
+| `DOOR_LIMIT` | 600 | One network, not signed in, for each area (sign-in, emergency page, hours links, agents) |
+| `DOOR_ALL_LIMIT` | 9,000 | Everyone not signed in, for each area. Over it that area closes for a minute; people signed in carry on. |
+| `PERSON_LIMIT` | 600 | One signed-in person. After 10,000 requests in a day a member's account slows to a few a minute. |
+
+- **Salesforce's daily calls** (`worker/sf-room.ts`), looked at every 5 minutes: from 90% used, members' pages stop reading for the moment. Staff, safety notices and anything sent or saved keep going.
+- **Told about it**: the hourly check on Systems & Governance has "Unusual traffic" and "Salesforce calls for today", and emails `STAFF_ALERT_TO`.
+- **Cost**: Cloudflare > Billing > Spend Management has an email alert, and a spending limit that switches the app off when it is reached.
+- **At go-live**, on WCF's own web address: turn on Cloudflare's rate limiting rule for `/api/` and `/auth/`, Bot Fight Mode and the managed rules, know where
+  "Under Attack" mode is, and set `workers_dev` to false, or the old address stays a way around all of them. Those rules don't exist for a workers.dev address.
+- Never test this against the live site, Salesforce or Cloudflare: `test/flood.test.ts` floods a private copy.
+
 ## Member accounts
 1. **Invitation.** Staff send one from the person's page, or a new Resiliency interest form does it
    (`INTEREST_INVITES="1"`, checked every minute). It is bound to the exact Contact. Forms that match

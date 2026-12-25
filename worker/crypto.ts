@@ -69,12 +69,22 @@ export async function mac(keyB64: string, label: string, value: string): Promise
   let k = macCache.get(keyB64);
   if (!k) {
     const raw = b64ToBytes(keyB64);
-    if (raw.length !== 32) throw new Error("MEMBER_KEY must be 32 bytes (base64)");
+    if (raw.length !== 32) throw new Error("the key must be 32 bytes (base64)");
     k = crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
     macCache.set(keyB64, k);
   }
   const d = new Uint8Array(await crypto.subtle.sign("HMAC", await k, enc.encode(`${label}\n${value}`)));
   return [...d].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** A random id with our own mark on it, so a made-up one is refused without asking the database. */
+export async function signedToken(keyB64: string, label: string): Promise<string> {
+  const raw = randomToken();
+  return `${raw}.${(await mac(keyB64, label, raw)).slice(0, 32)}`;
+}
+export async function isSignedToken(keyB64: string, label: string, token: string | undefined): Promise<boolean> {
+  const m = /^([\w-]{43})\.([0-9a-f]{32})$/.exec(token ?? "");
+  return m !== null && sameHex((await mac(keyB64, label, m[1])).slice(0, 32), m[2]);
 }
 
 /** An unbiased random 6-digit code, leading zeros kept. */

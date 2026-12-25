@@ -8,6 +8,7 @@
 //  - strict security headers on every response (run_worker_first)
 //  - server-side sessions, 30-minute idle + 12-hour absolute limit
 //  - state-changing requests need the X-WCF-App header + same-origin Origin (CSRF)
+//  - a flood of requests is turned away before the database or Salesforce is asked anything (flood.ts, sf-room.ts)
 //  - all input bounds-checked; Salesforce responses re-shaped field by field
 //  - audit log of sign-ins and changes, never storing notes or scores; every look at a person's scores is logged
 //  - safety roles (Salesforce's WCF_AppSafety decides): high-risk flags for responders only, scores for the one
@@ -48,6 +49,7 @@ import { signup } from "./signup";
 import { forum } from "./forum";
 import { forumNewsHourly } from "./forum-news";
 import { forumStaff } from "./forum-staff";
+import { floodGate } from "./flood";
 import { forumVideo } from "./forum-video";
 import { fitness } from "./fitness";
 import { workbook } from "./workbook";
@@ -61,6 +63,7 @@ import { nearby } from "./nearby";
 import { access } from "./member-access";
 import { photo } from "./photo";
 import { sweepProofs } from "./proof-store";
+import { lookAtRoom } from "./sf-room";
 import { settleUnsure } from "./storage-unsure";
 import { storageDaily } from "./storage-budget";
 import { dueRemindersDaily } from "./reminders";
@@ -175,6 +178,9 @@ app.use("*", async (c, next) => {
   }
   c.res = new Response(c.res.body, { status: c.res.status, statusText: c.res.statusText, headers: h });
 });
+
+// After the headers, before everything else.
+app.use("*", floodGate);
 
 app.onError((err, c) => {
   console.error("worker_unhandled", err instanceof Error ? err.message : String(err));
@@ -345,14 +351,9 @@ app.get("/api/scores/:id", requireSession, async (c) => {
 app.post("/api/outreach/:id", requireSession, requireAppWrite, async (c) => {
   const id = c.req.param("id");
   if (!validId(c, id)) return c.json({ error: "bad_request" }, 400);
-  let body: unknown;
-  try {
-    body = await c.req.json();
-  } catch {
-    return c.json({ error: "bad_request" }, 400);
-  }
-  if (!body || typeof body !== "object" || Array.isArray(body)) return c.json({ error: "bad_request" }, 400);
-  const { status, note } = body as Record<string, unknown>;
+  const body = await jsonObject(c);
+  if (!body) return c.json({ error: "bad_request" }, 400);
+  const { status, note } = body;
   if (typeof status !== "string" || !(OUTREACH_STATUSES as readonly string[]).includes(status)) {
     return c.json({ error: "bad_status" }, 400);
   }
@@ -699,12 +700,15 @@ export default {
       await step("mark", () => markDaily(env));
       await step("books", () => booksDaily(env));
     } else if (ctl.cron === HOURLY) {
+      await step("prune", () => prune(env));
       await step("watch", () => runWatch(env));
       await step("news", async () => { await forumNewsHourly(env); });
     } else {
       // Urgent follow-ups first: they matter most if the run is cut short.
       await step("urgent", () => pollUrgent(env));
       await step("interest", () => pollInterest(env));
+      // How much of Salesforce's calls for the day are used, every 5 minutes.
+      if (new Date(ctl.scheduledTime).getUTCMinutes() % 5 === 0) await step("room", () => lookAtRoom(env));
       // Paid applications whose browser never came back, every 10 minutes.
       if (new Date(ctl.scheduledTime).getUTCMinutes() % 10 === 0) await step("payments", () => settlePayments(env));
     }

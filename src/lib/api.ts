@@ -263,6 +263,7 @@ export function errorText(e: unknown): string {
       case "own_record": return "This is your own participant record. Staff accounts can't open their own record, flags or scores. If something on it needs changing, ask another staff member.";
       case "forbidden": return "Your Salesforce access doesn't include this. Ask an admin to add the WCF App permission set.";
       case "not_found": return "That record wasn't found, or you don't have access to it in Salesforce.";
+      case "busy": return "The app is getting far more requests than usual. Wait a minute, then try again.";
       case "salesforce_unavailable": return e.unsure
         ? "Salesforce didn't answer, so this may or may not have saved. Look for it before you try again."
         : "Salesforce didn't answer. Try again in a minute.";

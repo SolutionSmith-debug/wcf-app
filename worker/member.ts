@@ -14,9 +14,10 @@ import { open } from "./crypto";
 import { useMock } from "./data";
 import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
 import { sendMail, type MailKind } from "./mail";
+import { under } from "./counter";
 import {
-  CODE_LIMIT, MAIL_ALL_LIMIT, MAIL_LIMIT, MEMBER_ABSOLUTE_S, MEMBER_IDLE_S, NETWORK_LIMIT, PASSWORD_ALL_LIMIT, PASSWORD_LIMIT,
-  alreadyJoined, checkCode, checkInvite, cleanEmail, clearSlowDown, createMemberSession, dropCookie, emailMac, endEverywhere, endMemberSession,
+  CODE_LIMIT, DAY_MAX, MAIL_ALL_LIMIT, MAIL_LIMIT, MEMBER_ABSOLUTE_S, MEMBER_IDLE_S, NETWORK_LIMIT, PASSWORD_ALL_LIMIT, PASSWORD_LIMIT,
+  alreadyJoined, checkCode, checkInvite, cleanEmail, clearSlowDown, countDay, createMemberSession, dropCookie, emailMac, endEverywhere, endMemberSession,
   keepCode, keepInvite, knownDevice, loadMember, memberKey, openAccount, pendingCode, rememberDevice, renewInvite, slowDown,
   labelOf, startCode, uncount, useCode, type MC,
 } from "./member-store";
@@ -62,6 +63,10 @@ export const requireMember = createMiddleware<{ Bindings: Env; Variables: Member
     dropCookie(c, "member");
     return c.json({ error: m === "none" ? "unauthenticated" : m }, 401);
   }
+  // One account asking for far too much (flood.ts). After a very large day each request weighs more, so it slows and never stops.
+  const heavy = m.today >= DAY_MAX && !isShared(c.env, m.contactId);
+  if (!(await under(c.env.PERSON_LIMIT, `member ${m.memberId}`, heavy ? 100 : 1))) return wait(c, 60);
+  c.executionCtx.waitUntil(countDay(c.env, m.countKey).catch(() => undefined));
   c.set("member", m);
   await next();
 });

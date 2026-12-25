@@ -3,7 +3,7 @@
 
 import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import { mac, randomToken, sameHex, seal, sha256Hex, sixDigits } from "./crypto";
+import { isSignedToken, mac, randomToken, sameHex, seal, sha256Hex, signedToken, sixDigits } from "./crypto";
 import { readAgain } from "./d1-read";
 import { now } from "./session";
 import type { Env, MemberSession, MemberVars } from "./types";
@@ -55,6 +55,11 @@ async function cookieHash(c: MC, k: CookieKind): Promise<string | null> {
   return raw && raw.length <= 128 ? sha256Hex(raw) : null;
 }
 
+const COOKIE_MARK = "member-cookie";
+/** The browser sent a member cookie this app made. Says nothing about whether it still works. */
+export const hasMemberCookie = async (c: MC): Promise<boolean> =>
+  Boolean(c.env.MEMBER_KEY) && isSignedToken(memberKey(c.env), COOKIE_MARK, getCookie(c, cookieName(c, "member")));
+
 // ── sessions ─────────────────────────────────────────────────────────────────
 
 /**
@@ -74,7 +79,7 @@ export const labelOf = (c: MC) => deviceLabel(c.req.header("User-Agent"));
 
 /** deviceHash: the remembered device this sign-in came from (or was just remembered as), so "sign out this device" ends it too. */
 export async function createMemberSession(c: MC, memberId: string, deviceHash: string | null): Promise<void> {
-  const raw = randomToken(), t = now(), old = await cookieHash(c, "member");
+  const raw = await signedToken(memberKey(c.env), COOKIE_MARK), t = now(), old = await cookieHash(c, "member");
   await c.env.DB.batch([
     // Whoever was signed in on this browser before is signed out for good, not just replaced.
     c.env.DB.prepare("DELETE FROM member_sessions WHERE id_hash = ?").bind(old ?? ""),
@@ -87,11 +92,12 @@ export async function createMemberSession(c: MC, memberId: string, deviceHash: s
 
 /** The session and the one Contact it belongs to, or why there isn't one. Fails closed. */
 export async function loadMember(c: MC): Promise<MemberSession | "none" | "idle" | "expired"> {
-  const hash = await cookieHash(c, "member");
+  const hash = (await hasMemberCookie(c)) ? await cookieHash(c, "member") : null;
   if (!hash) return "none";
   const row = await readAgain(() => c.env.DB.prepare(
-    "SELECT s.member_id, s.created_at, s.last_seen_at, m.contact_id, m.notice_version FROM member_sessions s JOIN members m ON m.id = s.member_id WHERE s.id_hash = ?",
-  ).bind(hash).first<{ member_id: string; created_at: number; last_seen_at: number; contact_id: string; notice_version: string }>());
+    `SELECT s.member_id, s.created_at, s.last_seen_at, m.contact_id, m.notice_version, m.email_mac, d.tries AS today FROM member_sessions s
+     JOIN members m ON m.id = s.member_id LEFT JOIN throttle d ON d.key = ?2 || m.email_mac WHERE s.id_hash = ?1`,
+  ).bind(hash, dayPrefix(now())).first<{ member_id: string; created_at: number; last_seen_at: number; contact_id: string; notice_version: string; email_mac: string; today: number | null }>());
   if (!row) return "none";
   const t = now();
   const over = t - row.created_at > MEMBER_ABSOLUTE_S || t < row.created_at ? "expired" : t - row.last_seen_at > MEMBER_IDLE_S ? "idle" : null;
@@ -102,7 +108,19 @@ export async function loadMember(c: MC): Promise<MemberSession | "none" | "idle"
   if (t - row.last_seen_at >= TOUCH_EVERY_S) {
     await c.env.DB.prepare("UPDATE member_sessions SET last_seen_at = ? WHERE id_hash = ?").bind(t, hash).run();
   }
-  return { idHash: hash, memberId: row.member_id, contactId: row.contact_id, createdAt: row.created_at, noticeVersion: row.notice_version };
+  return { idHash: hash, memberId: row.member_id, contactId: row.contact_id, createdAt: row.created_at, noticeVersion: row.notice_version, countKey: row.email_mac, today: row.today ?? 0 };
+}
+
+/** One account's day. Far beyond what a person does by hand; after it the account slows to a few requests a minute, never locked out. */
+export const DAY_MAX = 10_000;
+/** One request in this many is written down, standing for all of them, so the count costs almost nothing. */
+const DAY_SAMPLE = 20;
+const dayPrefix = (t: number) => `day ${Math.floor(t / 86400)} `;
+export async function countDay(env: Env, countKey: string, dice = Math.random()): Promise<void> {
+  if (dice >= 1 / DAY_SAMPLE) return;
+  const t = now();
+  await env.DB.prepare("INSERT INTO throttle (key, tries, next_at, updated_at) VALUES (?1, ?2, ?3, ?3) ON CONFLICT (key) DO UPDATE SET tries = tries + ?2, updated_at = ?3")
+    .bind(dayPrefix(t) + countKey, DAY_SAMPLE, t).run();
 }
 
 export async function endMemberSession(env: Env, idHash: string): Promise<void> {

@@ -281,6 +281,7 @@ export function memberError(e: unknown): string {
     case "bad_invite": return "That email address and code don't match, or the code has run out. Check the email from WCF, or choose \"Send the code again\".";
     case "already_joined": return "There is already an account for you. Try signing in instead.";
     case "slow_down": return `That's a lot of tries. For your safety, wait ${waitText(e.body.seconds)} and try again. You are not locked out.`;
+    case "busy": return "The app is very busy right now. Wait a minute, then try again. You are not locked out.";
     case "shared_account": return "This is a shared test account, so that is switched off here.";
     case "bad_email": return "Type your full email address, like name@example.com.";
     case "password_spaces": return "Passwords can't have spaces. Take the spaces out and try again.";
