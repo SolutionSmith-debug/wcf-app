@@ -350,6 +350,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   of text staff type (`PLAN_HELP`), and an exercise in them opens the exercise page with that name or one of its other names. Reps and weight are the
   member's only: never shown to staff, even when the log is shared. A video loads from YouTube only once someone presses play, and the notices say so.
   Programs staff bring stay in Salesforce, never in this repo; the ones in `worker/lifting-starter.ts` were written for it.
+- Targets (Seth, Dec 24 2026: "auto-filled so people can see what weight they could be or should be targeting"; `src/lib/lift-targets.ts`): the gray weight on a program's line comes only from
+  what that member lifted earlier in that program and what the program says: its percentages, or a step with "every rep" and "add 5 pounds". Never a guessed first weight, never one for a
+  test of someone's best. Gray is never saved by itself: they type it, fill it in, or say yes when a set has reps and no weight.
+- "Your weeks" on My log open (Seth, Dec 24 2026; `src/lib/lift-weeks.ts`, `src/member/FitnessWeeks.tsx`): each day's workouts, sets and how each lift changed. Weight there is what they
+  lifted, never what they weigh. The member's own page only.
 - "email wcf-admin if you want your specific workout uploaded" (Seth, Dec 23 2026): the Programs page says so. The address is the var `WORKOUT_MAIL`, never in this repo.
 - WCF's programs and workouts among a member's own (Seth, Dec 25 2026: "click a button to move it to your workouts, and then it's tracked under that tab"): one press adds
   it on suggested weekdays, and My workouts opens on "Your week", each one's days and how far along they are (`src/lib/my-plans.ts`, `src/member/MyPlans.tsx`). Salesforce keeps
