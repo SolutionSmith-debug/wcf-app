@@ -18,7 +18,7 @@ import { under } from "./counter";
 import {
   CODE_LIMIT, DAY_MAX, MAIL_ALL_LIMIT, MAIL_LIMIT, MEMBER_ABSOLUTE_S, MEMBER_IDLE_S, NETWORK_LIMIT, PASSWORD_ALL_LIMIT, PASSWORD_LIMIT,
   alreadyJoined, checkCode, checkInvite, cleanEmail, clearSlowDown, countDay, createMemberSession, dropCookie, emailMac, endEverywhere, endMemberSession,
-  keepCode, keepInvite, knownDevice, loadMember, memberKey, openAccount, pendingCode, rememberDevice, renewInvite, slowDown,
+  keepCode, keepInvite, knownDevice, loadMember, memberKey, openAccount, pendingCode, rememberDevice, renewInvite, seenNow, slowDown,
   labelOf, startCode, uncount, useCode, type MC,
 } from "./member-store";
 import {
@@ -360,7 +360,17 @@ member.get("/sample/supporter", sampleSignIn("sample-supporter", "003SAMPLE00000
 
 // ── signed in ────────────────────────────────────────────────────────────────
 
-member.get("/session", requireMember, noInput, (c) =>
+/**
+ * The page counts its own 30 quiet minutes from this answer, and offers "Stay signed in" until they end. So this call notes
+ * the time to the second. With the once-a-minute note every other call gets, the sign-in could end here up to a minute
+ * before the page's count did, and "Stay signed in" pressed in that last minute signed the member out instead.
+ */
+const toTheSecond = createMiddleware<{ Bindings: Env; Variables: MemberVars }>(async (c, next) => {
+  await seenNow(c.env, c.get("member").idHash);
+  await next();
+});
+
+member.get("/session", requireMember, noInput, toTheSecond, (c) =>
   c.json({
     idleSeconds: MEMBER_IDLE_S, expiresAt: c.get("member").createdAt + MEMBER_ABSOLUTE_S, sampleData: useMock(c.env, c.req.url),
     noticesChanged: c.get("member").noticeVersion !== NOTICE_VERSION, applyOpen: applyOpen(c.env, c.req.url),

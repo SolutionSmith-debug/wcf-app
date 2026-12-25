@@ -401,6 +401,20 @@ describe("sessions", () => {
     expect(await (await c2.go("/api/member/session")).json()).toEqual({ error: "expired" });
   });
 
+  it("count the quiet minutes from when the page last asked, so \"Stay signed in\" works for as long as the page offers it", async () => {
+    const b = await joined();
+    // The page asks whether the sign-in is still on, and starts its own 30 minutes from the answer. Here it asks
+    // 50 seconds after another call, which is too soon for the time to be noted again in the ordinary way.
+    await env.DB.exec("UPDATE member_sessions SET last_seen_at = last_seen_at - 50");
+    expect((await b.go("/api/member/session")).status).toBe(200);
+    // 29 and a half minutes later the page still says there is a minute left, and the member presses "Stay signed in".
+    await env.DB.exec("UPDATE member_sessions SET last_seen_at = last_seen_at - 1770");
+    expect((await b.go("/api/member/session")).status).toBe(200);
+    // And from that press there are 30 minutes again.
+    await env.DB.exec("UPDATE member_sessions SET last_seen_at = last_seen_at - 1795");
+    expect((await b.go("/api/member/session")).status).toBe(200);
+  });
+
   it("signing out everywhere ends every browser and forgets every device", async () => {
     const a = await joined();
     const b = new Browser(e);

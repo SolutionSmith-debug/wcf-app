@@ -123,6 +123,11 @@ export async function countDay(env: Env, countKey: string, dice = Math.random())
     .bind(dayPrefix(t) + countKey, DAY_SAMPLE, t).run();
 }
 
+/** Notes that a sign-in was used this very second, where the once-a-minute note above isn't close enough. */
+export async function seenNow(env: Env, idHash: string): Promise<void> {
+  await env.DB.prepare("UPDATE member_sessions SET last_seen_at = ? WHERE id_hash = ?").bind(now(), idHash).run();
+}
+
 export async function endMemberSession(env: Env, idHash: string): Promise<void> {
   await env.DB.prepare("DELETE FROM member_sessions WHERE id_hash = ?").bind(idHash).run();
 }
