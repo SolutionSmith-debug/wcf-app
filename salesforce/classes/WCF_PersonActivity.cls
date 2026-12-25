@@ -24,6 +24,8 @@ public with sharing class WCF_PersonActivity {
             return new Map<Id, Campaign>([SELECT Id FROM Campaign WHERE Id IN :campaigns AND App_Listing__c = :PRIVATE_EVENT WITH SYSTEM_MODE]).keySet();
         }
     }
+    /** The same answer for another staff list that leaves a Private event out whole (Summaries). Null ids are taken out of the set given. */
+    public static Set<Id> privateAmong(Set<Id> campaigns) { return new Marks().hiddenAmong(campaigns); }
 
     /** Events they signed up for: the day they signed up, and the event itself while it is still to come. And the ones WCF invited them to. */
     public static void events(Id cid, List<WCF_AppTools.Entry> out) {
