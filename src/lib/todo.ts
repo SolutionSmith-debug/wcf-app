@@ -79,6 +79,8 @@ export interface TodoData {
   work: WorkItem[];
   /** Follow-ups other staff are on, by track. */
   withOthers: Partial<Record<TodoTrack, number>>;
+  /** Follow-ups the list left out because it is so long (at least that many). */
+  more: number;
   items: TodoItem[];
   /** Areas that couldn't be checked just now. */
   failed: TodoArea[];
@@ -87,6 +89,9 @@ export interface TodoData {
   /** This person follows shop orders: ask for them separately, because the website can be slow. */
   shop: boolean;
 }
+/** What a list says when it left some follow-ups out, or null. */
+export const moreText = (n: number): string | null => (n > 0
+  ? `This list is too long to show whole: at least ${n} more follow-up${n === 1 ? " isn’t" : "s aren’t"} here. High-risk results come first, then the rest by how urgent they are.` : null);
 export interface TodoShop { ok: boolean; items: TodoItem[] }
 
 export interface TodoGroup {

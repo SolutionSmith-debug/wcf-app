@@ -17,7 +17,7 @@ const T: Trying = { state: "emailing", why: null, since: "2026-12-20T12:00:00Z",
 const row = (n: number, trying: Trying | null, over: Record<string, unknown> = {}): WorkItem => ({
   ...cleanItem({ id: `a0XWK00000${n}TRYINGA`, ref: `OUT-${n}`, reason: "New Interest", track: "resiliency", status: "Unable to Reach", priority: 2, personName: `P${n}`, personId: `003WK00000${n}TRYINGA`, ...over }), trying,
 });
-const list = (work: WorkItem[]): TodoData => ({ asOf: "x", tracks: [], areas: [], work, withOthers: {}, items: [], failed: [], listFailed: false, shop: false });
+const list = (work: WorkItem[]): TodoData => ({ asOf: "x", tracks: [], areas: [], work, withOthers: {}, more: 0, items: [], failed: [], listFailed: false, shop: false });
 
 describe("what Salesforce says about them", () => {
   it("is kept field by field, and anything odd reads as not in the group", () => {
@@ -54,7 +54,7 @@ describe("where they show", () => {
     expect(firstRows({ work: long, items: [] }, 10).work.at(-1)?.reason).toBe("High-Risk Result");
   });
   it("agents never get a high-risk one", () => {
-    expect(agentWork({ asOf: "x", items: work }).items.map((w) => w.ref)).toEqual(["OUT-3", "OUT-4", "OUT-5", "OUT-6"]);
+    expect(agentWork({ asOf: "x", items: work, more: 0 }).items.map((w) => w.ref)).toEqual(["OUT-3", "OUT-4", "OUT-5", "OUT-6"]);
     const s = cleanSummary({ unreached: { available: true, count: 2, rows: [{ outreachId: "a", reason: "High-Risk Result", trying: T }, { outreachId: "b", reason: "New Interest", trying: T }] } }, "community", 1, "https://x") as SummaryData;
     expect(s.unreached.rows).toHaveLength(2);
     expect(agentSummary(s).unreached).toMatchObject({ count: 1, rows: [{ reason: "New Interest" }] });

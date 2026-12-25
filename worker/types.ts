@@ -9,7 +9,7 @@ export interface Env {
   SF_LOGIN_URL: string;
   /** Human label for the org the app is pointed at, shown in the header. */
   SF_ORG_LABEL: string;
-  /** Optional 15- or 18-char org id. When set, sign-ins from any other org are refused. */
+  /** WCF's 15- or 18-char org id: staff from any other org are refused. Blank = SF_MEMBER_URL's address decides. With neither, nobody signs in. */
   SF_ORG_ID?: string;
   /** External Client App consumer key/secret. Secrets, never committed. */
   SF_CLIENT_ID: string;
@@ -399,6 +399,8 @@ export interface HomeData {
 export interface WorkData {
   asOf: string;
   items: WorkItem[];
+  /** How many the list left out because it is so long (at least that many). */
+  more: number;
 }
 
 export interface TrackStep {

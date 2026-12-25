@@ -47,7 +47,7 @@ describe("staff add and take off photos and videos", () => {
   let seen: Seen[];
   beforeEach(async () => {
     e = makeEnv();
-    await env.DB.batch(["sessions", "audit_log", "media_objects", "media_reserved", "media_ops"].map((x) => env.DB.prepare(`DELETE FROM ${x}`)));
+    await env.DB.batch(["sessions", "audit_log", "media_objects", "media_reserved", "media_ops", "app_state"].map((x) => env.DB.prepare(`DELETE FROM ${x}`)));
     const left = await e.MEDIA!.list();
     if (left.objects.length) await e.MEDIA!.delete(left.objects.map((o) => o.key));
     answer = (p) => (p === "media/room" ? json({ room: true }) : p === "media/video" ? json({ key: KEY, type: "video/mp4" }) : p === "media/remove" ? json({ listing: sfListing(), key: KEY })
@@ -126,6 +126,14 @@ describe("staff add and take off photos and videos", () => {
       answer = () => json({ error }, status);
       expect(await post("/video/start", { listing: L1, caption: "x", type: "video/mp4", size: 100 })).toEqual({ status, body: { error } });
     }
+  });
+
+  it("when the answer from Salesforce is lost, the video stays, because its record may be there", async () => {
+    answer = (p) => (p === "media/room" ? json({ room: true }) : json({ error: "server_error" }, 500));
+    expect((await send(testMp4())).status).toBe(502);
+    const [key] = await kept();
+    expect(key).toMatch(/^sponsor\//);
+    expect((await env.DB.prepare("SELECT key FROM app_state WHERE key LIKE 'media_unsure:%'").all<{ key: string }>()).results).toEqual([{ key: `media_unsure:${key}` }]);
   });
 
   it("stopping throws the pieces away", async () => {

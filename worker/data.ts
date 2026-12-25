@@ -9,6 +9,7 @@ import { apex, SalesforceError } from "./salesforce";
 import { isTrackKey, type TrackKey } from "../src/lib/tracks";
 import { TRYING_WHY, type Trying } from "../src/lib/trying";
 import { mockAssign, mockFollowUp, mockHome, mockIntake, mockK9, mockPerson, mockResiliency, mockScores, mockSearch, mockStaff, mockSummary, mockSystems, mockUpdateOutreach, mockWork } from "./mock";
+import { sampleOnce } from "./save-key";
 import type {
   Block, CheckinRow, Cohort, DogApp, Env, HomeData, IntakeData, K9Data, OutreachEntry, OutreachStatus, PersonData, PersonRow,
   PersonTrack, ResiliencyData, RiskRow, SafetyInfo, ScoreRow, ScoresData, ScoreValue, SearchData, SearchRow, StaffData, StaffMember, StaffSession, SumCheckin, SumChange, SumCohort,
@@ -22,7 +23,7 @@ export interface DataSource {
   home(): Promise<HomeData>;
   work(filter: WorkFilter): Promise<WorkData>;
   person(contactId: string): Promise<PersonData>;
-  updateOutreach(outreachId: string, status: OutreachStatus, note: string): Promise<WorkItem>;
+  updateOutreach(outreachId: string, status: OutreachStatus, note: string, key?: string | null): Promise<WorkItem>;
   staff(): Promise<StaffData>;
   /** userId null = unassign. */
   assign(outreachId: string, userId: string | null): Promise<WorkItem>;
@@ -60,8 +61,8 @@ export function salesforceSource(env: Env, s: StaffSession): DataSource {
     async person(contactId) {
       return cleanPerson(await apex<unknown>(env, s, "GET", "/person", { id: contactId }), s.instanceUrl);
     },
-    async updateOutreach(outreachId, status, note) {
-      const r = await apex<unknown>(env, s, "POST", "/outreach", undefined, { id: outreachId, status, note });
+    async updateOutreach(outreachId, status, note, key = null) {
+      const r = await apex<unknown>(env, s, "POST", "/outreach", undefined, { id: outreachId, status, note, key });
       return cleanItem(obj(r).item);
     },
     async staff() {
@@ -104,7 +105,7 @@ export function mockSource(track: TrackKey | null = null): DataSource {
     home: async () => mockHome(track),
     work: async (f) => mockWork(f, track),
     person: async (id) => mockPerson(id, track),
-    updateOutreach: async (id, st, note) => mockUpdateOutreach(id, st, note),
+    updateOutreach: async (id, st, note, key = null) => sampleOnce(`outreach:${id}`, key, () => mockUpdateOutreach(id, st, note)),
     staff: async () => mockStaff(),
     assign: async (id, userId) => mockAssign(id, userId),
     followUp: async (id, date) => mockFollowUp(id, date),
@@ -251,7 +252,8 @@ export function cleanScores(x: unknown, askedFor: string): ScoresData {
 
 export function cleanWork(x: unknown): WorkData {
   const o = obj(x);
-  return { asOf: str(o.asOf, 40), items: arr(o.items).slice(0, 500).map(cleanItem) };
+  const rows = arr(o.items), items = rows.slice(0, 500).map(cleanItem);
+  return { asOf: str(o.asOf, 40), items, more: count(o.more) + rows.length - items.length };
 }
 
 function cleanStep(x: unknown): TrackStep {

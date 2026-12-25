@@ -6,6 +6,7 @@ import type { TrainingOverview, TrainingTryDetail } from "./training-types";
 import type { DogLessons } from "./dog-lessons";
 import type { DogList, DogProfile } from "./dog-health";
 import type { StaffDue, StaffUploads } from "./handler";
+import { saveOnce } from "./save-once";
 import type { ApprovalAsk, ApprovalQueue, ApprovalRequest } from "./approvals-types";
 import type { MergeAsk, MergeOne, MergePair, MergePerson } from "./merge-types";
 import type { AccessCheck, BoardCycle, BoardOverview, BoardRoles, Register, Roster } from "./board-types";
@@ -76,16 +77,19 @@ export const api = {
   work: (f: WorkFilter) => req<WorkData>(`/api/work?filter=${encodeURIComponent(f)}`),
   person: (id: string) => req<PersonData>(`/api/person/${encodeURIComponent(id)}`),
   updateOutreach: (id: string, status: string, note: string) =>
-    req<{ item: WorkItem }>(`/api/outreach/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ status, note }) }),
+    saveOnce(`outreach:${id}`, { status, note }, (key) =>
+      req<{ item: WorkItem }>(`/api/outreach/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ status, note }), headers: { "X-WCF-Save": key } })),
   /** Messaging someone, or logging a call that didn't get through, from a follow-up. */
   reachWays: (id: string) => req<ReachWays>(`/api/outreach/${encodeURIComponent(id)}/ways`),
-  reachMessage: (id: string, way: ReachWay, text: string, key: string) =>
-    req<ReachSent>(`/api/outreach/${encodeURIComponent(id)}/message`, { method: "POST", body: JSON.stringify({ way, text, key }) }),
+  reachMessage: (id: string, way: ReachWay, text: string) =>
+    saveOnce(`message:${id}`, { way, text }, (key) =>
+      req<ReachSent>(`/api/outreach/${encodeURIComponent(id)}/message`, { method: "POST", body: JSON.stringify({ way, text, key }) })),
   /** Stop the automatic emails to someone staff couldn't reach, or start them again. */
   reachEmails: (id: string, what: "stop" | "start") =>
     req<{ item: WorkItem }>(`/api/outreach/${encodeURIComponent(id)}/emails`, { method: "POST", body: JSON.stringify({ do: what }) }),
   reachCall: (id: string, result: CallResult, note: string) =>
-    req<{ item: WorkItem }>(`/api/outreach/${encodeURIComponent(id)}/call`, { method: "POST", body: JSON.stringify({ result, note }) }),
+    saveOnce(`call:${id}`, { result, note }, (key) =>
+      req<{ item: WorkItem }>(`/api/outreach/${encodeURIComponent(id)}/call`, { method: "POST", body: JSON.stringify({ result, note }), headers: { "X-WCF-Save": key } })),
   staff: () => req<{ staff: StaffMember[] }>("/api/staff"),
   assign: (id: string, userId: string | null) =>
     req<{ item: WorkItem }>(`/api/assign/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ userId }) }),

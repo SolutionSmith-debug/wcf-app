@@ -28,6 +28,7 @@ import { sampleArrives } from "./member-from-wcf";
 import { cleanEmail } from "./member-store";
 import { mockEmails, mockReach, mockTried } from "./mock";
 import { SalesforceError, apex } from "./salesforce";
+import { sampleOnce, saveKey } from "./save-key";
 import { audit } from "./session";
 import type { Env, Vars, WorkItem } from "./types";
 
@@ -177,8 +178,9 @@ reach.post("/:id/call", requireAppWrite, async (c) => {
   const said = typed(raw), result = b.result;
   if (said.length > CALL_NOTE_MAX) return c.json({ error: "call_note_too_long" }, 400);
   try {
-    const item = mock(c) ? mockTried(id, `${result === "voicemail" ? "Called, left a voicemail" : "Called, no answer"}${said && `: ${said.replace(/\s+/g, " ")}`}`)
-      : cleanItem(obj(await apex<unknown>(c.env, c.get("session"), "POST", "/call", undefined, { id, result, note: said || null }, BASE)).item);
+    const key = saveKey(c);
+    const item = mock(c) ? sampleOnce(`call:${id}`, key, () => mockTried(id, `${result === "voicemail" ? "Called, left a voicemail" : "Called, no answer"}${said && `: ${said.replace(/\s+/g, " ")}`}`))
+      : cleanItem(obj(await apex<unknown>(c.env, c.get("session"), "POST", "/call", undefined, { id, result, note: said || null, key }, BASE)).item);
     await note(c, "outreach.call", id, "ok", result);
     return c.json({ item });
   } catch (e) {

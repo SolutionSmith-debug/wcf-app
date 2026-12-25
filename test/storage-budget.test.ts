@@ -53,16 +53,16 @@ beforeEach(async () => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("counting", () => {
-  it("counts every storage call: a two-piece video is 4 writes and 1 read, each play 2 reads", async () => {
+  it("counts every storage call: a two-piece video is 4 writes and up to 2 reads, each play 2 reads", async () => {
     salesforce();
     const a = await member(e, CONTACT_A, "ann@example.org");
     const video = MP4(PART + 1000);
     const ref = await sendVideo(a, video);
-    expect(await ops()).toEqual({ a: 4, b: 1 });
+    expect(await ops()).toEqual({ a: 4, b: 2 });
     expect(await rows("media_objects")).toEqual([{ key: fake.uploads[0].storageKey, bytes: video.length }]);
     expect(await rows("media_reserved")).toEqual([]);
     expect((await a.go(`/api/member/handler/uploads/${ref}/file`, { headers: { Range: "bytes=0-11" } })).status).toBe(206);
-    expect(await ops()).toEqual({ a: 4, b: 3 });
+    expect(await ops()).toEqual({ a: 4, b: 4 });
   });
 
   it("taking a video back, stopping one, or a fake one gives the room back", async () => {

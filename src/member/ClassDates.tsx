@@ -5,6 +5,7 @@ import { missWords } from "../lib/class-plan";
 import { ApiError } from "../lib/api";
 import { fullDays, longDay, todayEt } from "../lib/format";
 import { CONTACT_EMAIL } from "../legal/links";
+import { useAtHash } from "../lib/useAtHash";
 import { memberApi, memberError } from "./api";
 import { Message, useMemberRead } from "./parts";
 
@@ -19,6 +20,7 @@ export function ClassDatesPanel({ onEnd, onMoved }: { onEnd: (why: string) => vo
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => setD(r.data), [r.data]);
+  useAtHash(d !== null && location.hash === "#dates-h");
   const run = useCallback(async (work: () => Promise<ClassDates>, done: string, moved = false) => {
     setBusy(true);
     setMsg(null);

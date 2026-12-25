@@ -21,7 +21,8 @@ export interface Tile { key: string; label: string; count: number; hint: string;
 /** Safety roles (Salesforce decides): names of the lead and deputy; whether this user sees high-risk flags, and scores. */
 export interface SafetyInfo { lead: string | null; deputy: string | null; flags: boolean; scores: boolean }
 export interface HomeData { asOf: string; tiles: Tile[]; work: WorkItem[]; safety: SafetyInfo }
-export interface WorkData { asOf: string; items: WorkItem[] }
+/** more: how many the list left out because it is so long (at least that many). The most urgent are always on it. */
+export interface WorkData { asOf: string; items: WorkItem[]; more: number }
 export interface TrackStep { label: string; done: boolean; date: string | null; note: string }
 export interface PersonTrack { key: Track; label: string; current: string; steps: TrackStep[] }
 export interface OutreachEntry {

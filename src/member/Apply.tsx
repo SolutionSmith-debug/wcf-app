@@ -359,7 +359,17 @@ function Review({ form, answers, left, canPay, hasDraft, go, save, discard, onCh
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const [sure, setSure] = useState(false);
-  const waived = typeof answers.waiverCode === "string" && answers.waiverCode.trim() !== "";
+  const code = typeof answers.waiverCode === "string" ? answers.waiverCode.trim() : "", waived = code !== "";
+  const codePart = form.sections.findIndex((s) => s.items.some((x) => "key" in x && x.key === "waiverCode")) + 1;
+  // A code WCF doesn't take must not read as "nothing to pay". If it can't be checked now, sending checks it.
+  const [checked, setChecked] = useState<string | null>(null);
+  useEffect(() => {
+    if (!code) return;
+    let live = true;
+    memberApi.checkWaiver(code).then((r) => { if (live) setChecked(r.waiver); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [code]);
+  const refused = waived && checked !== null && checked !== "valid" && checked !== "limit";
   const total = form.fee.cents + (answers.coverFee === true ? form.fee.coverCents : 0);
   const parts = form.sections.map((s, i) => ({ n: i + 1, title: s.title, left: left.filter((p) => p.section === s.key).length, asks: s.items.some((x) => x.type === "group" || isQuestion(x)) })).filter((p) => p.asks);
 
@@ -399,13 +409,15 @@ function Review({ form, answers, left, canPay, hasDraft, go, save, discard, onCh
       </ul>
       <section aria-labelledby="fee-h">
         <h2 id="fee-h">The fee</h2>
-        <p>{waived ? "You entered a waiver code, so there is nothing to pay. We check the code when you send." : `${dollars(total)} by card${answers.coverFee === true ? ", including the card processing fee" : ""}. You pay on Stripe's secure page, and your application goes in as soon as you've paid.`}</p>
+        {refused && <p className="notice-plain" role="alert">{WAIVER[checked] ?? WAIVER.invalid}</p>}
+        {refused && <p><button type="button" className="btn-line" onClick={() => go(codePart)}>Change or clear the code</button></p>}
+        {!refused && <p>{waived ? checked === "valid" ? WAIVER.valid : "You entered a waiver code. We check it when you send, and if it's accepted there is nothing to pay." : `${dollars(total)} by card${answers.coverFee === true ? ", including the card processing fee" : ""}. You pay on Stripe's secure page, and your application goes in as soon as you've paid.`}</p>}
         {!waived && !canPay && <p className="notice-plain">Card payments aren&rsquo;t switched on here yet.</p>}
       </section>
       {said && <p className="error" role="alert">{said}</p>}
       {left.length > 0
         ? <p className="notice-plain">{count(left.length, "answer needs", "answers need")} finishing before you can send this. Everything you&rsquo;ve done is saved.</p>
-        : <button type="button" className="btn-red" disabled={busy || (!waived && !canPay)} onClick={() => void submit()}>{waived ? "Send my application" : `Pay ${dollars(total)} and send`}</button>}
+        : <button type="button" className="btn-red" disabled={busy || refused || (!waived && !canPay)} onClick={() => void submit()}>{waived ? "Send my application" : `Pay ${dollars(total)} and send`}</button>}
       {hasDraft && (
         <section className="discard" aria-labelledby="discard-h">
           <h2 id="discard-h">Start over</h2>

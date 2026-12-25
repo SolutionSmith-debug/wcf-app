@@ -84,19 +84,17 @@ function Compose({ to, ways, onSent }: { to: ReachTo; ways: ReachWays; onSent: (
   const [text, setText] = useState(REACH_STARTER);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  // One key for each message, kept when a send is tried again, so it can never go out twice.
-  const key = useRef(crypto.randomUUID());
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { box.current?.focus({ preventScroll: true }); }, []);
   const hidden = way === "email" && ways.sensitive ? privateWords(text) : [];
-  const change = (work: () => void) => { work(); setErr(null); key.current = crypto.randomUUID(); };
+  const change = (work: () => void) => { work(); setErr(null); };
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busy || !text.trim() || hidden.length > 0) return;
     setBusy(true);
     setErr(null);
     try {
-      onSent(await api.reachMessage(to.id, way, text, key.current));
+      onSent(await api.reachMessage(to.id, way, text));
     } catch (x) {
       setErr(x instanceof ApiError && x.code === "email_failed" ? "The email didn't go out, and nothing was logged. Check the address and try again." : errorText(x));
       setBusy(false);

@@ -61,6 +61,23 @@ beforeEach(async () => {
 });
 afterEach(() => vi.restoreAllMocks());
 
+describe("a save sent again after its answer was lost", () => {
+  it("carries the key of the press to Salesforce, for a call and for what happened, and drops an odd one", async () => {
+    const cookie = await signIn(quiet);
+    for (const key of [PRESS, "odd key!"])
+      await call(quiet, `${BASE}/api/outreach/${ITEM}/call`, { method: "POST", cookie, write: true, headers: { "X-WCF-Save": key }, body: JSON.stringify({ result: "voicemail", note: "" }) });
+    expect(posts.map((p) => p.body.key)).toEqual([PRESS, null]);
+  });
+  it("with sample data, is there once", async () => {
+    const e = makeEnv({ DEV_MOCK: "1" }), L = "http://localhost:5173", cookie = cookieFrom(await call(e, `${L}/auth/login`));
+    const { items } = await (await call(e, `${L}/api/work?filter=all`, { cookie })).json<{ items: { id: string; personId: string }[] }>();
+    const go = async () => (await call(e, `${L}/api/outreach/${items[0].id}`, { method: "POST", cookie, write: true, headers: { "X-WCF-Save": PRESS }, body: JSON.stringify({ status: "Contacted", note: "Once only" }) })).status;
+    expect([await go(), await go()]).toEqual([200, 200]);
+    expect((await (await call(e, `${L}/api/person/${items[0].personId}`, { cookie })).text()).split("Once only")).toHaveLength(2);
+    resetMock();
+  });
+});
+
 describe("which ways are open", () => {
   const get = async () => (await call(quiet, `${BASE}/api/outreach/${ITEM}/ways`, { cookie: await signIn(quiet) })).json<Record<string, unknown>>();
   it("gives the number, the address and what stands in the way, and nothing else Salesforce sent", async () => {
@@ -171,7 +188,7 @@ describe("a call that didn't get through", () => {
   it("is logged with its note", async () => {
     expect((await send(quiet, { result: "voicemail", note: " asked for a call back " }, { path: "call" })).body).toMatchObject({ item: { id: ITEM, status: "Pending Outreach" } });
     expect((await send(quiet, { result: "no_answer", note: "" }, { path: "call" })).status).toBe(200);
-    expect(posts.map((p) => p.body)).toEqual([{ id: ITEM, result: "voicemail", note: "asked for a call back" }, { id: ITEM, result: "no_answer", note: null }]);
+    expect(posts.map((p) => p.body)).toEqual([{ id: ITEM, result: "voicemail", note: "asked for a call back", key: null }, { id: ITEM, result: "no_answer", note: null, key: null }]);
   });
   it("can't say someone was reached: that has its own form", async () => {
     for (const bad of [{ result: "reached" }, { result: "Contacted" }, {}, { result: "voicemail", status: "Closed" }, { result: "voicemail", note: 4 }]) expect((await send(quiet, bad, { path: "call" })).status).toBe(400);
