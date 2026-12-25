@@ -101,6 +101,30 @@ private class WCF_AppApiTest {
         System.assertEquals(1, [SELECT Log__c FROM WCF_Outreach__c WHERE Id = :o.Id].Log__c.countMatches('ZZ once'));
     }
 
+    @IsTest static void couldntReachIsRefusedOnceAColleagueReachedThem() {
+        // A page that was open while a colleague saved still offers the form.
+        WCF_Outreach__c o = [SELECT Id FROM WCF_Outreach__c WHERE Reason__c = 'New Interest' AND Status__c = 'Pending Outreach' LIMIT 1];
+        String reached = body(new Map<String, Object>{ 'id' => o.Id, 'status' => 'Contacted', 'note' => 'ZZ reached', 'key' => '00000000-0000-4000-8000-00000000000a' });
+        System.assertEquals(200, call('POST', 'outreach', null, reached).get('_status'));
+        Map<String, Object> late = call('POST', 'outreach', null, body(new Map<String, Object>{ 'id' => o.Id, 'status' => 'Unable to Reach', 'note' => 'ZZ late', 'key' => '00000000-0000-4000-8000-00000000000b' }));
+        System.assertEquals(new List<Object>{ 409, 'closed' }, new List<Object>{ late.get('_status'), late.get('error') }, 'someone already reached them');
+        WCF_Outreach__c after = [SELECT Status__c, Log__c, Retry_State__c FROM WCF_Outreach__c WHERE Id = :o.Id];
+        System.assertEquals('Contacted', after.Status__c, 'it stays as the colleague left it');
+        System.assertEquals(null, after.Retry_State__c, 'so no emails start');
+        System.assert(!after.Log__c.contains('ZZ late'), after.Log__c);
+        System.assertEquals(200, call('POST', 'outreach', null, reached).get('_status'), 'the press that closed it, sent again, is still answered');
+        // A second note that they were reached is kept, and starts nothing.
+        System.assertEquals(200, call('POST', 'outreach', null, body(new Map<String, Object>{ 'id' => o.Id, 'status' => 'Contacted', 'note' => 'ZZ also spoke' })).get('_status'));
+        after = [SELECT Status__c, Log__c, Retry_State__c FROM WCF_Outreach__c WHERE Id = :o.Id];
+        System.assert(after.Log__c.contains('ZZ reached') && after.Log__c.contains('ZZ also spoke'), after.Log__c);
+        System.assertEquals(null, after.Retry_State__c);
+        // Someone staff couldn't reach is still open work, so the next try is taken, and so is reaching them.
+        WCF_Outreach__c risk = [SELECT Id FROM WCF_Outreach__c WHERE Reason__c = 'High-Risk Result' LIMIT 1];
+        for (String s : new List<String>{ 'Unable to Reach', 'Unable to Reach', 'Contacted', 'Unable to Reach', 'Follow-up Complete' })
+            System.assertEquals(200, call('POST', 'outreach', null, body(new Map<String, Object>{ 'id' => risk.Id, 'status' => s })).get('_status'), s);
+        System.assertEquals(409, call('POST', 'outreach', null, body(new Map<String, Object>{ 'id' => risk.Id, 'status' => 'Unable to Reach' })).get('_status'), 'finished');
+    }
+
     @IsTest static void rejectsBadWrites() {
         WCF_Outreach__c o = [SELECT Id FROM WCF_Outreach__c LIMIT 1];
         System.assertEquals(400, call('POST', 'outreach', null, JSON.serialize(new Map<String, Object>{ 'id' => o.Id, 'status' => 'Pending Outreach' })).get('_status'));

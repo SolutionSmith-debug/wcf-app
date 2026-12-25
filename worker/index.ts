@@ -368,8 +368,10 @@ app.post("/api/outreach/:id", requireSession, requireAppWrite, async (c) => {
     await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "outreach.update", recordId: id, outcome: "ok", detail: status });
     return c.json({ item });
   } catch (e) {
-    await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "outreach.update", recordId: id, outcome: "error", detail: e instanceof SalesforceError ? e.code : "error" });
-    return handleSfError(c, e);
+    // "Couldn't reach them" from a page that was open while a colleague closed the follow-up: Salesforce saves nothing.
+    const closed = e instanceof SalesforceError && e.apexCode === "closed";
+    await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "outreach.update", recordId: id, outcome: closed ? "denied" : "error", detail: closed ? "closed" : e instanceof SalesforceError ? e.code : "error" });
+    return closed ? c.json({ error: "closed" }, 409) : handleSfError(c, e);
   }
 });
 
