@@ -52,14 +52,20 @@ export const REACH_STARTER = "I'm reaching out from Warriors Choice Foundation a
  * stopped while one is in it. A plain list can't catch everything, so the page also says what to leave out.
  */
 const PRIVATE: [RegExp, string][] = [
-  [/\bhigh[\s-]*risk\b/i, "high-risk"], [/\b(?:at|your) risk\b/i, "risk"], [/\bscor(?:e|es|ed|ing)\b/i, "score"], [/\bassessments?\b/i, "assessment"],
+  [/\bhigh[\s-]*risk\b/i, "high-risk"], [/\b(?:at|your)[\s-]+risk\b/i, "risk"], [/\bscor(?:e|es|ed|ing)\b/i, "score"], [/\bassessments?\b/i, "assessment"],
   [/\bcheck[\s-]*ins?\b/i, "check-in"], [/\bflagged\b/i, "flagged"], [/\bPTSD\b/i, "PTSD"], [/\bPCL(?:-?5)?\b/i, "PCL-5"], [/\bPHQ(?:-?9)?\b/i, "PHQ-9"], [/\bGAD(?:-?7)?\b/i, "GAD-7"],
   [/\bsuicid\w*/i, "suicide"], [/\bself[\s-]*harm\w*/i, "self-harm"], [/\bdepress\w*/i, "depression"], [/\banxiety\b/i, "anxiety"], [/\btrauma\w*/i, "trauma"], [/\bmental\b/i, "mental health"],
   [/\bdiagnos\w*/i, "diagnosis"], [/\bdisabilit\w*/i, "disability"], [/\btherap(?:y|ist|ists)\b/i, "therapy"], [/\bcounsel\w*/i, "counseling"], [/\bmedications?\b/i, "medication"],
   [/\bresilien\w*/i, "Resiliency"], [/\bservice[\s-]*dogs?\b/i, "service dog"], [/\bcohorts?\b/i, "cohort"], [/\bintake\b/i, "intake"], [/\bprograms?\b/i, "program"], [/\bC-?BARQ\b/i, "C-BARQ"],
 ];
-/** The private words in a message, each once, as staff would know them. */
-export const privateWords = (text: string): string[] => PRIVATE.filter(([r]) => r.test(text)).map(([, w]) => w);
+/**
+ * The private words in a message, each once, as staff would know them. Read as the person will see it: a dash of any kind
+ * (pasted from a document) counts as a hyphen, and marks that don't print (a soft hyphen inside a pasted word) are left out.
+ */
+export const privateWords = (text: string): string[] => {
+  const seen = text.replace(/[\u00AD\u200B-\u200D\u2060\uFEFF]/g, "").replace(/[\u2010-\u2015\u2212]/g, "-");
+  return PRIVATE.filter(([r]) => r.test(seen)).map(([, w]) => w);
+};
 
 /** One message from WCF, as the person reads it. Never who wrote it. */
 export interface WcfMessage { on: string; text: string; seen: boolean }
