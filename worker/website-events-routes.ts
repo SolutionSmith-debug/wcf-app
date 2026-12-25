@@ -237,6 +237,13 @@ async function syncCampaign(sf: Signups, campaignId: string | null, active: bool
   if (now.active !== active) await sf.setActive(campaignId, active);
 }
 
+/**
+ * Whether an event's sign-up campaign should be open: the event is on the upcoming list, or another event still on it
+ * links to the same campaign (the same event listed twice, say). That one's sign-ups must not shut with this one.
+ */
+const openFor = (l: Loaded, site: string, campaignId: string | null, eventId: string | undefined, upcoming: boolean): boolean =>
+  upcoming || (campaignId !== null && l.events.upcoming.some((e) => e.id !== eventId && forStaff(e, site).campaignId === campaignId));
+
 // ── routes ───────────────────────────────────────────────────────────────────
 
 websiteEvents.get("/", async (c) => {
@@ -291,7 +298,7 @@ websiteEvents.post("/save", requireAppWrite, async (c) => {
           if (!old || forStaff(old.event, s.site).campaignId !== camp.id) return c.json({ error: "bad_campaign" }, 400);
           campaignId = camp.id;
         }
-        await syncCampaign(sf, campaignId, list === "upcoming");
+        await syncCampaign(sf, campaignId, openFor(l, s.site, campaignId, old?.event.id, list === "upcoming"));
       } else {
         const description = `${v.date}, ${v.time}, ${v.place}`.slice(0, 1000);
         campaignId = (await sf.create(camp.name || campaignNameFor(v.title, v.date), v.date, description, list === "upcoming")).id;
@@ -340,7 +347,7 @@ websiteEvents.post("/move", requireAppWrite, async (c) => {
     if (l.events[to].length >= (to === "past" ? EVENT_LIMITS.pastEvents : EVENT_LIMITS.events)) return c.json({ error: "too_many" }, 400);
 
     const campaignId = forStaff(found.event, s.site).campaignId;
-    await syncCampaign(sf, campaignId, to === "upcoming");
+    await syncCampaign(sf, campaignId, openFor(l, s.site, campaignId, found.event.id, to === "upcoming"));
 
     // Add to the new list first, then take it off the old one: if the second step fails, the first is undone,
     // so an event is never lost between lists.
@@ -349,7 +356,7 @@ websiteEvents.post("/move", requireAppWrite, async (c) => {
       added = await save(s, l, to, [...l.events[to], found.event]);
     } catch (e) {
       // Nothing moved, so the sign-up campaign goes back too: an event still on the website keeps its sign-ups open.
-      await syncCampaign(sf, campaignId, from === "upcoming").catch(() => undefined);
+      await syncCampaign(sf, campaignId, openFor(l, s.site, campaignId, found.event.id, from === "upcoming")).catch(() => undefined);
       await log(c, "site-events.move", "error", `${from} to ${to}`, found.event.id);
       throw e;
     }
@@ -357,7 +364,7 @@ websiteEvents.post("/move", requireAppWrite, async (c) => {
       await save(s, l, from, l.events[from].filter((e) => e.id !== found.event.id));
     } catch (e) {
       await s.write(to, added, l.raws[to]).catch(() => undefined);
-      await syncCampaign(sf, campaignId, from === "upcoming").catch(() => undefined);
+      await syncCampaign(sf, campaignId, openFor(l, s.site, campaignId, found.event.id, from === "upcoming")).catch(() => undefined);
       await log(c, "site-events.move", "error", `${from} to ${to}`, found.event.id);
       throw e;
     }

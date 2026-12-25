@@ -613,6 +613,34 @@ describe("Website events page", () => {
     expect((await call(e, `${BASE}/api/website-events`, { cookie: ck })).status).toBe(200);
   });
 
+  it("keeps a sign-up campaign open while another event on the website still uses it", async () => {
+    setUp();
+    const ck = await signIn();
+    let d = await page(ck);
+    const pantry = d.lists.upcoming[0];
+    expect(pantry.campaignId).toBe("701WK00000PANTRAAA");
+    // The same event listed a second time (a post that seemed to fail and was made again), with the same campaign.
+    let res = await post(ck, "save", { version: d.version, list: "upcoming", event: newEvent({ title: "Sample Pantry again", campaign: { kind: "existing", id: "701WK00000PANTRAAA" } }) });
+    expect(res.status).toBe(200);
+    d = await res.json<WebsiteEventsData>();
+    const twin = d.lists.upcoming.find((x) => x.title === "Sample Pantry again")!;
+    expect(twin.campaignId).toBe("701WK00000PANTRAAA");
+    // Taking the second one down must not shut sign-ups for the one still on the website.
+    res = await post(ck, "move", { version: d.version, id: twin.id, to: "held" });
+    expect(res.status).toBe(200);
+    expect(fake.campaigns["701WK00000PANTRAAA"].active).toBe(true);
+    d = await res.json<WebsiteEventsData>();
+    // Nor must an event saved without posting that names the same campaign.
+    res = await post(ck, "save", { version: d.version, list: "held", event: newEvent({ title: "Sample not posted", campaign: { kind: "existing", id: "701WK00000PANTRAAA" } }) });
+    expect(res.status).toBe(200);
+    expect(fake.campaigns["701WK00000PANTRAAA"].active).toBe(true);
+    d = await res.json<WebsiteEventsData>();
+    // When the last event that uses it leaves the upcoming list, it closes as before.
+    res = await post(ck, "move", { version: d.version, id: pantry.id, to: "held" });
+    expect(res.status).toBe(200);
+    expect(fake.campaigns["701WK00000PANTRAAA"].active).toBe(false);
+  });
+
   it("makes no sign-up campaign for a new event when its list is already full", async () => {
     setUp();
     const many = Array.from({ length: 100 }, (_, n) => ({ wcfId: `eheld${String(n).padStart(4, "0")}`, date: day(60), title: `Sample held ${n}` }));
