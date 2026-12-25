@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { CONTACT_EMAIL } from "../legal/links";
-import { COMMON_TESTS, TESTS_MAX, TEST_TEXT_MAX, type DogTest, type MemberDogHealth, type MemberHeat, type MemberPaper } from "../lib/dog-health";
+import { COMMON_TESTS, TESTS_MAX, TEST_TEXT_MAX, heatKeys, paperKeys, type DogTest, type MemberDogHealth, type MemberHeat, type MemberPaper } from "../lib/dog-health";
 import type { HandlerInfo } from "../lib/handler";
 import { shortDate, todayEt } from "../lib/format";
 import { onLink } from "../lib/router";
@@ -68,7 +68,7 @@ const FileLink = ({ p }: { p: MemberPaper }) => <OutLink className="link-btn" hr
 
 function Heat({ dog, busy, change }: { dog: Dog; busy: boolean; change: Change }) {
   const [open, setOpen] = useState(false);
-  const days = dog.heats.map((h) => h.on), why = heatWhy(days);
+  const days = dog.heats.map((h) => h.on), why = heatWhy(days), keys = heatKeys(dog.heats);
   return (
     <section className="panel" aria-labelledby="heat-h">
       <div className="panel-head"><h2 id="heat-h">{dog.name}&rsquo;s heats</h2></div>
@@ -82,7 +82,7 @@ function Heat({ dog, busy, change }: { dog: Dog; busy: boolean; change: Change }
         <FirstRows rows={dog.heats} what="heats" first={6}>
           {(shown) => (
             <ul className="sent">
-              {shown.map((h) => <HeatRow key={h.ref} h={h} dog={dog.name} busy={busy} change={change} />)}
+              {shown.map((h, i) => <HeatRow key={keys[i]} h={h} dog={dog.name} busy={busy} change={change} />)}
             </ul>
           )}
         </FirstRows>
@@ -123,7 +123,9 @@ function HeatRow({ h, dog, busy, change }: { h: MemberHeat; dog: string; busy: b
 // ── lab results ──────────────────────────────────────────────────────────────
 
 function Labs({ papers, busy, change }: { papers: MemberPaper[]; busy: boolean; change: Change }) {
+  // Which lab result's tests are being typed, by the row's name: its ref is new every time the page is read again.
   const [open, setOpen] = useState<string | null>(null);
+  const keys = paperKeys(papers);
   return (
     <section className="panel" aria-labelledby="labs-h">
       <div className="panel-head"><h2 id="labs-h">Lab results</h2></div>
@@ -132,12 +134,12 @@ function Labs({ papers, busy, change }: { papers: MemberPaper[]; busy: boolean; 
         <FirstRows rows={papers} what="lab results">
           {(shown) => (
             <ul className="sent">
-              {shown.map((p) => {
+              {shown.map((p, i) => {
                 const day = p.date ? shortDate(p.date) : p.fileName;
                 return (
-                  <li key={p.fileName + p.date}>
+                  <li key={keys[i]}>
                     <p className="sent-head"><strong>{day}</strong> · <FileLink p={p} /></p>
-                    {open === p.ref ? (
+                    {open === keys[i] ? (
                       <TestsForm tests={p.tests} day={day} busy={busy} onCancel={() => setOpen(null)} onSave={(tests) => change(() => memberApi.labTests(p.ref, tests), "Saved.", () => setOpen(null))} />
                     ) : (
                       <>
@@ -148,7 +150,7 @@ function Labs({ papers, busy, change }: { papers: MemberPaper[]; busy: boolean; 
                             <tbody>{p.tests.map((t, i) => <tr key={`${t.test}-${i}`}><td data-label="Tested for">{t.test}</td><td data-label="Result on the paper">{t.result ?? "Not filled in"}</td></tr>)}</tbody>
                           </table>
                         )}
-                        <button type="button" className="link-btn" onClick={() => setOpen(p.ref)}>{p.tests.length ? "Change what was tested" : "Add what was tested"}<span className="sr-only">, {day}</span></button>
+                        <button type="button" className="link-btn" onClick={() => setOpen(keys[i])}>{p.tests.length ? "Change what was tested" : "Add what was tested"}<span className="sr-only">, {day}</span></button>
                       </>
                     )}
                   </li>

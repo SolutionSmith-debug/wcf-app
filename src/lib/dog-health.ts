@@ -93,6 +93,25 @@ export interface MemberHeat { ref: string; on: string; mine: boolean; signs: str
 export interface MemberPaper { ref: string; category: PaperKind; date: string | null; dueOn: string | null; dueFor: string | null; fileName: string; tests: DogTest[] }
 export interface MemberDogHealth { dogs: { ref: string; name: string; male: boolean; heats: MemberHeat[]; papers: MemberPaper[] }[] }
 
+/**
+ * What names each heat's row and each lab result's row on Health and travel: the same every time the page is read again. The
+ * ref can't be it. It is sealed again on each read, and every save answers with the page read again, so an open "Change it"
+ * form, or an open list of what a lab result was tested for, closed and lost what was typed when anything else on the page
+ * was saved. A heat is named by its day (a dog has one in six weeks) and a paper by what its row shows; rows that nothing
+ * sets apart are told apart by their place.
+ */
+function sameEachRead(names: string[]): string[] {
+  const had = new Map<string, number>();
+  return names.map((k) => {
+    const n = had.get(k) ?? 0;
+    had.set(k, n + 1);
+    return n ? `${k}${n}` : k;
+  });
+}
+export const heatKeys = (heats: Pick<MemberHeat, "on">[]): string[] => sameEachRead(heats.map((h) => JSON.stringify([h.on])));
+export const paperKeys = (papers: Omit<MemberPaper, "ref" | "tests">[]): string[] =>
+  sameEachRead(papers.map((p) => JSON.stringify([p.category, p.fileName, p.date, p.dueOn, p.dueFor])));
+
 // ── what staff see (GET /api/dogs, /api/dogs/<id>) ───────────────────────────
 
 export interface DogFacts { id: string; name: string; sex: "Male" | "Female" | null; status: string | null; breed: string | null; bornOn: string | null }

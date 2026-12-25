@@ -5,7 +5,7 @@ import { call, cookieFrom, makeEnv } from "./helpers";
 import { json, outside } from "./member-helpers";
 import { heatFrom, testsIn } from "../worker/dog-health";
 import { shapeDog, shapeDogs } from "../worker/dogs";
-import { USUAL_GAP, dogAge, heatNow, nextHeat, plusDays, type DogList, type DogProfile, type MemberDogHealth } from "../src/lib/dog-health";
+import { USUAL_GAP, dogAge, heatKeys, heatNow, nextHeat, paperKeys, plusDays, type DogList, type DogProfile, type MemberDogHealth } from "../src/lib/dog-health";
 
 const APP = "https://app.warriorschoice.org", LOCAL = "http://localhost:5173";
 const ORG = "00DWK000000TEST1AA", STAFF = "005WK000000TEST1AA", SF = "https://example--sandbox.sandbox.my.salesforce.com";
@@ -198,6 +198,25 @@ describe("sample dogs, on localhost", () => {
     expect(await (await send(`${by.Luna.id}/parents`, { sire: by.Cooper.id, dam: null })).json()).toEqual({ error: "own_family" });
     expect((await send(`${by.Scout.id}/parents`, { sire: by.Atlas.id, dam: by.Willow.id })).status).toBe(200);
     expect((await get<DogProfile>(`/${by.Atlas.id}`)).family.puppies.map((p) => p.name)).toContain("Scout");
+  });
+
+  it("each heat and lab result keeps its name when the page is read again, so an open form stays open", async () => {
+    const e = makeEnv({ DEV_MOCK: "1" });
+    const set = (await call(e, `${LOCAL}/api/member/sample`)).headers as unknown as { getSetCookie(): string[] };
+    const cookie = set.getSetCookie().map((x) => x.split(";")[0]).join("; ");
+    const read = async () => (await (await call(e, `${LOCAL}/api/member/dog-health`, { cookie })).json<MemberDogHealth>()).dogs[0];
+    // Every save on Health and travel answers with the page read again, as these two reads are.
+    const a = await read(), b = await read();
+    const labs = (d: typeof a) => d.papers.filter((p) => p.category === "Lab result");
+    expect([a.heats.length > 1, labs(a).length > 0]).toEqual([true, true]);
+    // The ref is sealed again each time, which is why it can't name a row.
+    expect(b.heats.map((h) => h.ref)).not.toEqual(a.heats.map((h) => h.ref));
+    expect(heatKeys(b.heats)).toEqual(heatKeys(a.heats));
+    expect(paperKeys(labs(b))).toEqual(paperKeys(labs(a)));
+    expect([new Set(heatKeys(a.heats)).size, new Set(paperKeys(a.papers)).size]).toEqual([a.heats.length, a.papers.length]);
+    // Two rows nothing sets apart are still two rows.
+    expect(new Set(heatKeys([a.heats[0], a.heats[0]])).size).toBe(2);
+    expect(new Set(paperKeys([a.papers[0], a.papers[0]])).size).toBe(2);
   });
 
   it("and the sample handler marks a heat, puts it right, takes it off, and says what a lab result tested", async () => {
