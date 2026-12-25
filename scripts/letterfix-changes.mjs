@@ -27,11 +27,24 @@ const wanted = files.map((f) => (isExtra(f) ? [objectOf(f), nameOf(f)] : [object
 // Merging two people goes through every kind of record that hangs on a Contact, without naming it.
 if (files.some((f) => added.has(f) && /<referenceTo>Contact</.test(readFileSync(f, "utf8")))) wanted.push(["WCF_PersonMergeTest"]);
 const has = (text, name) => new RegExp(`\\b${name.replace(/[^\w]/g, "\\$&")}\\b`, "i").test(text);
-const dir = "salesforce/classes", tests = readdirSync(dir).filter((f) => f.endsWith(".cls")).filter((f) => {
-  const text = readFileSync(`${dir}/${f}`, "utf8");
-  return /@isTest\b/i.test(text) && /\btestMethod\b|@isTest\s+(\(.*?\)\s*)?(private |public )?static/i.test(text)
-    && wanted.some((names) => names.every((n) => has(text, n)));
-}).map((f) => f.slice(0, -4));
+const dir = "salesforce/classes", classes = readdirSync(dir).filter((f) => f.endsWith(".cls")).map((f) => {
+  const text = readFileSync(`${dir}/${f}`, "utf8"), forTests = /@isTest\b/i.test(text);
+  return { name: f.slice(0, -4), text, forTests, runs: forTests && /\btestMethod\b|@isTest\s+(\(.*?\)\s*)?(private |public )?static/i.test(text) };
+});
+// Salesforce refuses a class its tests hardly run (under 75%). One that no test names is run through its own test class, which
+// has its name and "Test", or else through the classes and triggers that use it, so it brings those tests. A trigger runs when
+// its object is saved, so it brings the tests that name the object.
+const triggers = readdirSync("salesforce/triggers").filter((f) => f.endsWith(".trigger")).map((f) => {
+  const text = readFileSync(`salesforce/triggers/${f}`, "utf8");
+  return { file: `salesforce/triggers/${f}`, text, name: /\btrigger\s+\w+\s+on\s+(\w+)/i.exec(text)?.[1] ?? f.split(".")[0] };
+});
+wanted.push(...triggers.filter((t) => files.includes(t.file)).map((t) => [t.name]));
+for (const c of classes.filter(({ name, forTests }) => !forTests && files.includes(`${dir}/${name}.cls`))) {
+  if (classes.some((t) => t.runs && has(t.text, c.name))) continue;
+  const own = classes.find((t) => t.runs && t.name === `${c.name}Test`);
+  wanted.push(...(own ? [own] : [...classes.filter((u) => !u.forTests && u !== c), ...triggers].filter((u) => has(u.text, c.name))).map((t) => [t.name]));
+}
+const tests = classes.filter((t) => t.runs && wanted.some((names) => names.every((n) => has(t.text, n)))).map((t) => t.name);
 
 const args = files.length ? [...files.flatMap((f) => ["--source-dir", f]), "--test-level", tests.length ? "RunSpecifiedTests" : "NoTestRun", ...tests.flatMap((t) => ["--tests", t])] : [];
 writeFileSync("letterfix-args.txt", args.map((a) => `${a}\n`).join(""));

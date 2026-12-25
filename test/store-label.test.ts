@@ -37,6 +37,8 @@ describe("shipping labels", () => {
       { rate_id: "se-r1", carrier_friendly_name: "USPS", service_type: "USPS Ground Advantage", package_type: "package", trackable: true, validation_status: "valid", shipping_amount: usd(5.12), insurance_amount: usd(0), delivery_days: 4 },
       { rate_id: "se-flat", carrier_friendly_name: "USPS", service_type: "Priority", package_type: "small_flat_rate_box", trackable: true, validation_status: "valid", shipping_amount: usd(1) },
       { rate_id: "se-bad", carrier_friendly_name: "USPS", service_type: "Bad", trackable: true, validation_status: "invalid", shipping_amount: usd(1) },
+      ...[["USPS Media Mail", "usps_media_mail"], ["USPS First Class Mail", "usps_first_class_mail"], ["USPS Parcel Select Ground", "usps_parcel_select"], ["FedEx 2Day® One Rate", "fedex_2day"]].map(([service_type, service_code], i) => (
+        { rate_id: `se-no${i}`, carrier_friendly_name: "X", service_type, service_code, trackable: true, validation_status: "valid", shipping_amount: usd(1) })),
       { rate_id: "se-cad", carrier_friendly_name: "X", service_type: "Canada", trackable: true, validation_status: "valid", shipping_amount: { currency: "cad", amount: 1 } },
     ];
     seen = outside((u, init) => {
@@ -90,7 +92,7 @@ describe("shipping labels", () => {
     expect(JSON.parse(t)).toEqual({ state: "ready", box: { ounces: 16, length: 8, width: 6, height: 4 }, asked: "Standard" });
     labels = [label()];
     const l = await (await post("")).text();
-    expect(JSON.parse(l)).toMatchObject({ state: "bought", label: { carrier: "USPS", number: "9400111", cents: 512 } });
+    expect(JSON.parse(l)).toMatchObject({ state: "bought", label: { carrier: "USPS", service: "USPS Ground Advantage", number: "9400111", cents: 512 } });
     for (const x of [t, l]) expect(x).not.toMatch(/Secret|8135550100|pat@|se-|ship-secret|download/);
   });
 
@@ -117,6 +119,37 @@ describe("shipping labels", () => {
     expect((await post("/prices", { ...BOX, ounces: 16 })).status).toBe(200);
     expect(seen.some((s) => s.method === "PUT")).toBe(false);
     for (const bad of [{ ...BOX, ounces: 0 }, { ...BOX, ounces: "20" }, { ...BOX, height: null }, { ...BOX, length: 200 }, { ounces: 5 }, { ...BOX, to: "x" }]) expect((await post("/prices", bad)).status).toBe(400);
+  });
+
+  it("insures an order for what was paid when ShipStation insures it without saying for how much", async () => {
+    const [s] = shipments, put = () => JSON.parse(seen.find((x) => x.method === "PUT")!.body!) as { insurance_provider: string; packages: { insured_value?: unknown }[] };
+    const same = { ...BOX, ounces: 16 }, insured = { ...s, insurance_provider: "parcelguard", amount_paid: usd(38.21) };
+    const [pack] = s.packages as Record<string, unknown>[];
+    for (const [ship, value, by] of [
+      [insured, usd(38.21), "parcelguard"],
+      [{ ...insured, packages: [{ ...pack, insured_value: usd(0) }] }, usd(38.21), "parcelguard"],
+      [{ ...insured, amount_paid: undefined, items: [{ quantity: 2, unit_price: 15 }], shipping_paid: usd(6.78) }, usd(36.78), "parcelguard"],
+      [{ ...insured, amount_paid: usd(0), items: [] }, undefined, "none"],
+    ] as const) {
+      shipments = [ship]; seen.length = 0;
+      expect((await post("/prices", same)).status).toBe(200);
+      expect([put().packages[0].insured_value, put().insurance_provider]).toEqual([value, by]);
+    }
+    for (const ship of [{ ...s, insurance_provider: "none" }, { ...insured, packages: [{ ...pack, insured_value: usd(20) }] }]) {
+      shipments = [ship]; seen.length = 0;
+      expect((await post("/prices", same)).status).toBe(200);
+      expect(seen.some((x) => x.method === "PUT")).toBe(false);
+    }
+    shipments = [{ ...insured, amount_paid: undefined }]; seen.length = 0;
+    expect(await code(await post("/prices", same))).toBe("label_refused");
+    expect(seen.some((x) => x.url.endsWith("/v2/rates"))).toBe(false);
+  });
+
+  it("counts insurance in the price and in what the label cost", async () => {
+    rates = [{ ...rates[1], insurance_amount: usd(1.09) }];
+    expect((await priced()).prices[0]).toMatchObject({ cents: 621, insurance: 109 });
+    labels = [label({ insurance_cost: usd(1.09) })];
+    expect(await (await post("")).json()).toMatchObject({ label: { cents: 621 } });
   });
 
   it("buys once at the price shown, and logs the order number only", async () => {
@@ -179,10 +212,12 @@ describe("shipping labels", () => {
 
   it("a plain no buys nothing, repeats no address, and can be tried again", async () => {
     const { prices } = await priced();
-    for (const [message, want] of [["Insufficient funds", "label_no_funds"], ["1 Secret St is not a valid address", "label_address"], ["No", "label_refused"]]) {
+    for (const [message, want] of [
+      ["Insufficient funds", { error: "label_no_funds" }], ["1 secret st (pat@example.com, 813-555-0100) is not a valid address", { error: "label_address", said: "… … …) is not a valid address" }],
+      ["Shipment se-1 can't ship on this day", { error: "label_refused", said: "Shipment … can't ship on this day" }], ["", { error: "label_refused" }],
+    ] as const) {
       onBuy = () => json({ errors: [{ message }] }, 400);
-      const t = await (await post("/buy", { ref: prices[0].ref })).text();
-      expect(JSON.parse(t)).toEqual({ error: want });
+      expect(await (await post("/buy", { ref: prices[0].ref })).json()).toEqual(want);
     }
     onBuy = () => json({}, 401);
     expect(await code(await post("/buy", { ref: prices[0].ref }))).toBe("label_key");
