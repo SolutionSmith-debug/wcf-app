@@ -51,5 +51,6 @@ export function tagFake(u: URL, init?: RequestInit): Response | undefined {
     else if (route === "insurance") Object.assign(r, { insurer: b.insurer, policy: b.policy, insurerPhone: b.phone, policyEnds: b.ends });
     else return json({ error: "not_found" }, 404);
   }
-  return json({ contactId: tf.lie ?? contact, fullName: "Ann Sample", lastName: "Leakson", dogs, pages: tf.rows.filter((x) => x.contact === contact).map((x) => ({ ...x, staffNote: "staff leak" })) });
+  // The dogs as WCF_MemberHandler.dogList sends them, and something the Worker must drop.
+  return json({ contactId: tf.lie ?? contact, fullName: "Ann Sample", lastName: "Leakson", dogs: dogs.map((d) => ({ ...d, photo: !!fake.photos[d.id], microchip: "leak" })), pages: tf.rows.filter((x) => x.contact === contact).map((x) => ({ ...x, staffNote: "staff leak" })) });
 }
