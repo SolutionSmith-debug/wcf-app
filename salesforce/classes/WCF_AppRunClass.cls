@@ -151,7 +151,7 @@ global with sharing class WCF_AppRunClass {
         if (new Jobs().zoomUnderWay()) throw no(409, 'busy');
         // And for two presses in the same instant: Salesforce refuses a second job with this name while the first still waits.
         AsyncOptions once = new AsyncOptions();
-        once.DuplicateSignature = new QueueableDuplicateSignature.Builder().addString('WCF_AppRunClass.zoom').build();
+        once.DuplicateSignature = QueueableDuplicateSignature.Builder().addString('WCF_AppRunClass.zoom').build();
         try { System.enqueueJob(new WCF_ZoomCohortProvisioner(cid), once); } catch (DuplicateMessageException e) { throw no(409, 'busy'); }
     }
 
