@@ -4,7 +4,7 @@ import { FirstRows } from "../components/FirstRows";
 import { DevelopmentHead } from "./DevelopmentPage";
 import { Section } from "../components/Section";
 import { money, plural } from "../lib/development-api";
-import { fullDay, shortDate, timeOfDay } from "../lib/format";
+import { fullDay, shortDate, timeOfDay, typedAmount } from "../lib/format";
 import {
   RULE_MAX, SKIP_REASONS, THANKS_KINDS, THANKS_KIND_TEXT, THANKS_WHENS, TOKEN_ITEM, exact, givingYear, givingYears, historyFile, ruleWhen, yearOf,
   type DonorData, type DonorsData, type GiftAnswer, type GiftRecord, type RuleInput, type RulesData, type SkipReason, type ThanksData, type ThanksKind,
@@ -164,7 +164,7 @@ function GiftRow({ r, who, onSaved }: { r: GiftRecord; who?: boolean; onSaved: (
   };
   const savePart = (e: FormEvent) => {
     e.preventDefault();
-    const n = Number(value.replace(/[$,\s]/g, ""));
+    const n = typedAmount(value);
     if (!Number.isFinite(n) || n <= 0) return setErr("Type what the donor got in return was worth, more than $0.");
     void say("Part gift", n);
   };
@@ -492,7 +492,7 @@ function Rules() {
   );
 }
 
-const dollars = (s: string): number | null => (s.trim() === "" ? null : Number(s.replace(/[$,\s]/g, "")));
+const dollars = (s: string): number | null => (s.trim() === "" ? null : typedAmount(s));
 
 function RuleForm({ start, year, onSaved, onCancel }: { start: RuleInput; year: number; onSaved: (d: RulesData, text: string) => void; onCancel: () => void }) {
   const [r, setR] = useState({ ...start, item: start.item ?? "", message: start.message ?? "", minimum: start.minimum ? String(start.minimum) : "", itemCost: start.itemCost === null ? "" : String(start.itemCost) });

@@ -30,6 +30,7 @@ import { checkin } from "./checkin";
 import { classDates } from "./class-dates";
 import { classNotes } from "./class-notes";
 import { governance } from "./governance";
+import { saveKey } from "./save-key";
 import { staffAccess } from "./staff-access";
 import { handler } from "./handler";
 import { handlerStaff } from "./handler-staff";
@@ -59,6 +60,7 @@ import { nearby } from "./nearby";
 import { access } from "./member-access";
 import { photo } from "./photo";
 import { sweepProofs } from "./proof-store";
+import { settleUnsure } from "./storage-unsure";
 import { storageDaily } from "./storage-budget";
 import { dueRemindersDaily } from "./reminders";
 import { trainingSessions } from "./training-sessions";
@@ -112,7 +114,7 @@ import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
   ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
 } from "./session";
-import { OWN_RECORD, SalesforceError, authorizeUrl, exchangeCode, fetchIdentity, revoke, sameOrg } from "./salesforce";
+import { OWN_RECORD, SalesforceError, authorizeUrl, exchangeCode, fetchIdentity, orgKnown, ourOrg, revoke } from "./salesforce";
 import {
   OUTREACH_STATUSES, SUMMARY_PROGRAMS, WORK_FILTERS, type Env, type OutreachStatus, type SummaryProgram, type Vars, type WorkFilter,
 } from "./types";
@@ -184,11 +186,15 @@ function redirectUri(c: C): string {
   return new URL("/auth/callback", c.req.url).toString();
 }
 
-/** Only same-site relative paths: "/x" yes, "//evil" and "/\\evil" no. */
+/** Only a page of this app: it starts with one "/", has no spaces, control characters or backslashes, and still points here once a browser reads it. */
 function safeReturn(p: string | undefined | null): string {
-  if (!p || typeof p !== "string" || p.length > 300) return "/";
-  if (!p.startsWith("/") || p.startsWith("//") || p.startsWith("/\\")) return "/";
-  return p;
+  if (!p || typeof p !== "string" || p.length > 300 || !p.startsWith("/") || /[\u0000-\u0020\u007f\\]/.test(p)) return "/";
+  const here = "https://app.invalid";
+  try {
+    return new URL(p, here).origin === here ? p : "/";
+  } catch {
+    return "/";
+  }
 }
 
 // ── Sign-in ──────────────────────────────────────────────────────────────────
@@ -206,7 +212,7 @@ app.get("/auth/login", async (c) => {
     return c.redirect(returnTo, 302);
   }
 
-  if (!c.env.SF_CLIENT_ID || !c.env.SF_CLIENT_SECRET) return c.text("Sign-in is not configured yet.", 503);
+  if (!c.env.SF_CLIENT_ID || !c.env.SF_CLIENT_SECRET || !orgKnown(c.env)) return c.text("Sign-in is not configured yet.", 503);
   const state = randomToken();
   const verifier = randomToken() + randomToken(); // 86 chars, inside PKCE's 43–128
   await c.env.DB.prepare("INSERT INTO oauth_states (state_hash, verifier_enc, return_to, created_at) VALUES (?, ?, ?, ?)")
@@ -232,7 +238,7 @@ app.get("/auth/callback", async (c) => {
     const verifier = await open(c.env.TOKEN_ENC_KEY, row.verifier_enc);
     const tokens = await exchangeCode(c.env, code, redirectUri(c), verifier);
     const who = await fetchIdentity(tokens);
-    if (!who.active || (c.env.SF_ORG_ID && !sameOrg(who.orgId, c.env.SF_ORG_ID))) {
+    if (!who.active || !ourOrg(c.env, who.orgId, tokens.instanceUrl)) {
       await revoke(c.env, tokens.accessToken);
       await audit(c.env, { sfUserId: who.userId, actorName: who.displayName, action: "login", outcome: "denied", detail: !who.active ? "inactive" : "wrong_org" });
       return fail("org");
@@ -354,7 +360,7 @@ app.post("/api/outreach/:id", requireSession, requireAppWrite, async (c) => {
 
   const s = c.get("session");
   try {
-    const item = await source(c).updateOutreach(id, status as OutreachStatus, cleanNote);
+    const item = await source(c).updateOutreach(id, status as OutreachStatus, cleanNote, saveKey(c));
     await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "outreach.update", recordId: id, outcome: "ok", detail: status });
     return c.json({ item });
   } catch (e) {
@@ -679,6 +685,7 @@ export default {
       await step("agents", () => pruneAgents(env));
       await step("storage", () => storageDaily(env));
       await step("proofs", () => sweepProofs(env));
+      await step("unsure", () => settleUnsure(env));
       await step("reminders", async () => { await dueRemindersDaily(env); });
       await step("chat", () => chatDaily(env));
       await step("mark", () => markDaily(env));

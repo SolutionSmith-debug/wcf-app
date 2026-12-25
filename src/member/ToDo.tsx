@@ -49,6 +49,11 @@ function Item({ s, rate }: { s: Step; rate?: Session }) {
         <Go href="/member/from-wcf" about="from WCF">Read</Go>
       </Row>
     );
+    case "place": return (
+      <Row title="A class has a place held for you" detail={`Starts ${longDay(s.start)}${s.dayTime ? `, ${s.dayTime}` : ""}. Tell us if you can make it.`}>
+        <Go href="/member/class#dates-h" about="the place held for you">Answer</Go>
+      </Row>
+    );
     case "about": return (
       <Row title={s.count === 1 ? "Read what WCF would like to post about you" : `Read ${s.count} posts WCF would like to share about you`} detail="Nobody in the community sees it unless you say yes.">
         <Go href="/member/community" about="what WCF wrote about you">Read</Go>

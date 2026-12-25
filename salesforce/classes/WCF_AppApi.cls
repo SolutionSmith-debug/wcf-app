@@ -55,7 +55,11 @@ global with sharing class WCF_AppApi {
                 String f = req.params.get('filter');
                 if (String.isBlank(f)) f = 'all';
                 if (!FILTERS.contains(f)) { send(400, err('bad_filter')); return; }
-                send(200, new Map<String, Object>{ 'asOf' => nowIso(), 'items' => items(openOutreach(), f, 500) });
+                // The most urgent come first, so what a very long list leaves out is never a high-risk result. The page says how many were left out.
+                List<Map<String, Object>> found = items(openOutreach(), f, readRows * 2);
+                List<Map<String, Object>> shown = new List<Map<String, Object>>();
+                for (Integer k = 0; k < Math.min(WORK_ROWS, found.size()); k++) shown.add(found[k]);
+                send(200, new Map<String, Object>{ 'asOf' => nowIso(), 'items' => shown, 'more' => Math.max(found.size() - shown.size(), notAllRead ? 1 : 0) });
                 return;
             }
             // Someone on a track opens their own track's pages only, whatever else their Salesforce access would show.
@@ -132,8 +136,14 @@ global with sharing class WCF_AppApi {
                 Contact__c, Contact__r.Name, Assessment_Result__c, Assigned_To__c, Assigned_To__r.Name, Follow_Up_On__c
                 FROM WCF_Outreach__c WHERE Id = :oid LIMIT 1];
             if (refused(o)) return;
-            WCF_Outreach__c updated = WCF_Outreach.setStatus(o, status, UserInfo.getName(), note);
-            if (updated == null) { send(400, err('bad_request')); return; }
+            String key = WCF_SaveOnce.key(body.get('key'), UserInfo.getUserId());
+            WCF_Outreach__c kept = new WCF_Outreach__c(Id = oid);
+            // The same press again, because its answer was lost, is already on the record.
+            if (key == null || !WCF_SaveOnce.seen(key, [SELECT Last_Try_Key__c FROM WCF_Outreach__c WHERE Id = :oid FOR UPDATE], kept)) {
+                WCF_Outreach__c updated = WCF_Outreach.setStatus(o, status, UserInfo.getName(), note);
+                if (updated == null) { send(400, err('bad_request')); return; }
+                if (key != null) update kept;
+            }
             send(200, new Map<String, Object>{ 'ok' => true, 'item' => item(loadAsUser(oid)) });   // read again: recording Unable to Reach also moves it to its group
         } catch (System.DmlException e) {
             send(400, err('rejected'));
@@ -241,13 +251,30 @@ global with sharing class WCF_AppApi {
             'flags' => WCF_AppSafety.canSeeFlags() };
     }
 
+    /** How many follow-ups one list carries, and how many of each kind are read. A test reads fewer. */
+    static final Integer WORK_ROWS = 500;
+    @TestVisible static Integer readRows = 1000;
+    /** There were more open follow-ups than readRows of a kind, so the list can't be the whole of it. */
+    static Boolean notAllRead = false;
+
+    /**
+     * Open follow-ups. High-risk results and people who asked for a call are read on their own, so a long line of older inquiries can
+     * never push a new one off the list (it did past 500, when one query took the oldest first).
+     */
     static List<WCF_Outreach__c> openOutreach() {
-        return Database.query(OFIELDS + 'WHERE ' + WCF_OutreachRetry.WORK_WHERE + ' ORDER BY Opened_On__c ASC LIMIT 500', AccessLevel.USER_MODE);
+        List<String> urgent = new List<String>{ WCF_Outreach.REASON_RISK, REASON_CALL };
+        // The list never shows the log, and a thousand of them would be heavy to load.
+        String q = OFIELDS.remove('Log__c, ') + 'WHERE ' + WCF_OutreachRetry.WORK_WHERE, last = ' ORDER BY Opened_On__c ASC LIMIT :readRows';
+        List<WCF_Outreach__c> out = Database.query(q + ' AND Reason__c IN :urgent' + last, AccessLevel.USER_MODE);
+        List<WCF_Outreach__c> rest = Database.query(q + ' AND (Reason__c = null OR Reason__c NOT IN :urgent)' + last, AccessLevel.USER_MODE);
+        notAllRead = out.size() == readRows || rest.size() == readRows;
+        out.addAll(rest);
+        return out;
     }
 
     static Map<String, Object> home() {
         List<WCF_Outreach__c> open = openOutreach();
-        List<Map<String, Object>> all = items(open, 'all', 500);
+        List<Map<String, Object>> all = items(open, 'all', open.size());
         Integer risk = 0, overdue = 0, interest = 0, k9 = 0, community = 0, mine = 0, calls = 0, unreached = 0;
         for (Map<String, Object> i : all) {
             String r = (String) i.get('reason');

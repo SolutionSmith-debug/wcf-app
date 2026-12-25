@@ -150,14 +150,14 @@ private class WCF_MemberHandlerTest {
         Contact a = person('Handler A');
         Map<String, String> p = new Map<String, String>{
             'contact' => a.Id, 'kind' => 'Training video', 'dog' => dog('ZZTEST Ranger').Id, 'date' => String.valueOf(Date.today()),
-            'note' => 'Settle', 'name' => 'settle.mp4', 'type' => 'video/mp4', 'size' => '12345678', 'key' => 'handler/0f8fad5b-d9cb-469f-a165-70867728950e'
+            'note' => 'Settle', 'name' => 'settle.mp4', 'type' => 'video/mp4', 'size' => '12345678', 'key' => 'handler/00000000-0000-4000-8000-000000000001'
         };
         Map<String, Object> r = call('POST', 'upload', p, Blob.valueOf(''));
         System.assertEquals(200, r.get('_status'), r);
-        System.assertEquals('handler/0f8fad5b-d9cb-469f-a165-70867728950e', ((Map<String, Object>) r.get('upload')).get('storageKey'));
+        System.assertEquals('handler/00000000-0000-4000-8000-000000000001', ((Map<String, Object>) r.get('upload')).get('storageKey'));
         p.put('key', '../other');
         System.assertEquals(400, call('POST', 'upload', p, Blob.valueOf('')).get('_status'));
-        p.put('key', 'handler/0f8fad5b-d9cb-469f-a165-70867728950e');
+        p.put('key', 'handler/00000000-0000-4000-8000-000000000001');
         p.put('type', 'image/jpeg');
         System.assertEquals(400, call('POST', 'upload', p, Blob.valueOf('')).get('_status'), 'a video must be a video');
     }
@@ -318,6 +318,44 @@ private class WCF_MemberHandlerTest {
         System.assertEquals(404, post('practice/remove', new Map<String, Object>{ 'contact' => b.Id, 'session' => id }).get('_status'), 'not someone else\'s');
         System.assertEquals(true, post('practice/remove', new Map<String, Object>{ 'contact' => a.Id, 'session' => id }).get('removed'));
         System.assertEquals(0, [SELECT COUNT() FROM WCF_Practice_Session__c]);
+    }
+
+    static final String KEY = '00000000-0000-4000-8000-000000000001';
+
+    @IsTest
+    static void sendingAgainAfterALostAnswerSavesOnce() {
+        Contact a = person('Handler A'), b = person('Handler B');
+        Map<String, Object> s = session(a.Id, dog('ZZTEST Ranger').Id, 25, new List<Object>{ WCF_MemberHandler.skillList()[0] });
+        s.put('saveKey', KEY);
+        Object first = ((Map<String, Object>) post('practice', s).get('session')).get('id');
+        System.assertEquals(first, ((Map<String, Object>) post('practice', s).get('session')).get('id'), 'the one saved the first time');
+        System.assertEquals(1, [SELECT COUNT() FROM WCF_Practice_Session__c]);
+        // Someone else's key is their own, even when it reads the same.
+        Map<String, Object> other = session(b.Id, dog('ZZTEST Scout').Id, 25, new List<Object>{ WCF_MemberHandler.skillList()[0] });
+        other.put('saveKey', KEY);
+        System.assertNotEquals(first, ((Map<String, Object>) post('practice', other).get('session')).get('id'));
+        s.remove('saveKey');
+        post('practice', s);
+        System.assertEquals(3, [SELECT COUNT() FROM WCF_Practice_Session__c], 'without a key each one counts, as before');
+
+        Map<String, String> r = receipt(a.Id, dog('ZZTEST Ranger').Id);
+        r.put('saveKey', KEY);
+        for (Integer i = 0; i < 2; i++) System.assertEquals(200, call('POST', 'upload', r, Blob.valueOf('%PDF-1.7 x')).get('_status'));
+        System.assertEquals(1, [SELECT COUNT() FROM WCF_Handler_Upload__c]);
+
+        // A video's place in the app's storage is a key of its own.
+        Map<String, String> v = new Map<String, String>{
+            'contact' => a.Id, 'kind' => 'Training video', 'dog' => dog('ZZTEST Ranger').Id, 'date' => String.valueOf(Date.today()),
+            'name' => 'settle.mp4', 'type' => 'video/mp4', 'size' => '100', 'key' => 'handler/' + KEY
+        };
+        for (Integer i = 0; i < 2; i++) System.assertEquals(200, call('POST', 'upload', v, Blob.valueOf('')).get('_status'));
+        System.assertEquals(2, [SELECT COUNT() FROM WCF_Handler_Upload__c]);
+        for (String k : new List<String>{ 'handler/' + KEY, 'handler/1' + KEY.substring(1) }) {
+            Map<String, Object> said = call('GET', 'stored', new Map<String, String>{ 'key' => k }, null);
+            System.assertEquals(k, said.get('key'));
+            System.assertEquals(k == 'handler/' + KEY, said.get('named'));
+        }
+        System.assertEquals(400, call('GET', 'stored', new Map<String, String>{ 'key' => 'x' }, null).get('_status'));
     }
 
     @IsTest

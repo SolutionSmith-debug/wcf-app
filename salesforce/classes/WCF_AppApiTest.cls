@@ -55,6 +55,25 @@ private class WCF_AppApiTest {
         System.assertEquals(404, call('GET', 'nothing', null, null).get('_status'));
     }
 
+    @IsTest static void olderInquiriesNeverPushAHighRiskResultOff() {
+        Contact c = [SELECT Id FROM Contact WHERE LastName = 'AppApiTest'];
+        // Newer than every inquiry: taking the oldest first left it out.
+        insert new WCF_Outreach__c(Contact__c = c.Id, Reason__c = 'High-Risk Result', Status__c = 'Pending Outreach', Opened_On__c = System.now());
+        List<WCF_Outreach__c> many = new List<WCF_Outreach__c>();
+        for (Integer i = 0; i < 5; i++) many.add(new WCF_Outreach__c(Contact__c = c.Id, Reason__c = 'Website Inquiry', Status__c = 'Pending Outreach', Opened_On__c = System.now().addDays(-30)));
+        insert many;
+        Map<String, Object> whole = call('GET', 'work', null, null);
+        System.assertEquals(9, ((List<Object>) whole.get('items')).size());
+        System.assertEquals(0, whole.get('more'));
+
+        WCF_AppApi.readRows = 3;
+        Map<String, Object> r = call('GET', 'work', null, null);
+        Integer risk = 0;
+        for (Object o : (List<Object>) r.get('items')) if (((Map<String, Object>) o).get('reason') == 'High-Risk Result') risk++;
+        System.assertEquals(2, risk, 'both high-risk results, the new one included');
+        System.assertEquals(1, r.get('more'), 'and the page is told there are others');
+    }
+
     @IsTest static void personPage() {
         Contact c = [SELECT Id FROM Contact WHERE LastName = 'AppApiTest' LIMIT 1];
         Map<String, Object> r = call('GET', 'person', new Map<String, String>{ 'id' => c.Id }, null);
@@ -73,6 +92,13 @@ private class WCF_AppApiTest {
         System.assertEquals('Contacted', after.Status__c);
         System.assert(after.Log__c.contains('Spoke by phone'));
         System.assertEquals(UserInfo.getName().left(80), after.Last_Update_By__c, 'written as the signed-in staff user');
+    }
+
+    @IsTest static void theSamePressSentAgainIsRecordedOnce() {
+        WCF_Outreach__c o = [SELECT Id FROM WCF_Outreach__c WHERE Reason__c = 'High-Risk Result' LIMIT 1];
+        String b = JSON.serialize(new Map<String, Object>{ 'id' => o.Id, 'status' => 'Contacted', 'note' => 'ZZ once', 'key' => '00000000-0000-4000-8000-000000000001' });
+        for (Integer i = 0; i < 2; i++) System.assertEquals(200, call('POST', 'outreach', null, b).get('_status'));
+        System.assertEquals(1, [SELECT Log__c FROM WCF_Outreach__c WHERE Id = :o.Id].Log__c.countMatches('ZZ once'));
     }
 
     @IsTest static void rejectsBadWrites() {

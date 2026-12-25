@@ -3,7 +3,7 @@
 // Salesforce applies their own profile, permission sets and sharing: the app never sees
 // more than that person could see in Salesforce itself.
 
-import { currentAccessToken, updateTokens } from "./session";
+import { REFRESH_LEASE, currentAccessToken, now, updateTokens } from "./session";
 import type { Env, StaffSession } from "./types";
 
 export const API_VERSION = "v62.0";
@@ -38,6 +38,9 @@ function apexCodeIn(b: unknown): string | null {
   const e = b && typeof b === "object" && !Array.isArray(b) ? (b as Record<string, unknown>).error : null;
   return typeof e === "string" && /^[a-z_]{1,40}$/.test(e) ? e : null;
 }
+
+/** Salesforce's own refusal once an org has used up its API calls for the day, or has too many running at once. */
+const overLimit = (b: unknown): boolean => Array.isArray(b) && b.some((x) => (x as { errorCode?: unknown } | null)?.errorCode === "REQUEST_LIMIT_EXCEEDED");
 
 /** Only real Salesforce hosts may receive a token (guards a forged instance_url). */
 export function isSalesforceHost(url: string): boolean {
@@ -141,19 +144,76 @@ export function sameOrg(a: string, b: string): boolean {
   return a.slice(0, 15) === b.slice(0, 15);
 }
 
+const hostOf = (url: string | undefined): string | null => (url && isSalesforceHost(url) ? new URL(url).hostname : null);
+
+/** The app has been told which Salesforce org is WCF's. Without that nobody can sign in. */
+export const orgKnown = (env: Env): boolean => Boolean(env.SF_ORG_ID) || hostOf(env.SF_MEMBER_URL) !== null;
+
+/** Only WCF's own org may sign staff in: by its id when SF_ORG_ID is set, else by the address the member side uses. */
+export function ourOrg(env: Env, orgId: string, instanceUrl: string): boolean {
+  if (env.SF_ORG_ID) return sameOrg(orgId, env.SF_ORG_ID);
+  const ours = hostOf(env.SF_MEMBER_URL);
+  return ours !== null && hostOf(instanceUrl) === ours;
+}
+
+/** How long one renewal may take before another request may start its own, and how long the others wait for it. */
+const LEASE_S = 20;
+const WAIT_MS = 16_000;
+const LOOK_EVERY_MS = 200;
+const leaseKey = (s: StaffSession) => `${REFRESH_LEASE}${s.idHash}`;
+
+/** The stored access token, when another request has replaced the one this request started with. */
+async function renewed(env: Env, s: StaffSession): Promise<string | null> {
+  const stored = await currentAccessToken(env, s);
+  return stored && stored !== s.accessToken ? stored : null;
+}
+
+/**
+ * A new access token, or null when Salesforce no longer accepts this sign-in.
+ *
+ * A page makes several calls at once, and they all find out together that the token ended. Each refresh token works once, so only
+ * one request may use it: the others wait for what it saves. Trouble that passes (Salesforce slow or busy) is "upstream", never
+ * null, because null signs the person out.
+ */
 async function refresh(env: Env, s: StaffSession): Promise<string | null> {
   if (!s.refreshToken) return null;
+  const t = now();
+  const mine = await env.DB.prepare(
+    "INSERT INTO app_state (key, value, updated_at) VALUES (?1, '', ?2) ON CONFLICT (key) DO UPDATE SET updated_at = ?2 WHERE updated_at < ?3 RETURNING key",
+  ).bind(leaseKey(s), t, t - LEASE_S).first();
+  if (!mine) return waitForRenewal(env, s);
+  try {
+    // Someone may have finished just before this request took its turn.
+    return (await renewed(env, s)) ?? (await renew(env, s, s.refreshToken));
+  } finally {
+    await env.DB.prepare("DELETE FROM app_state WHERE key = ?").bind(leaseKey(s)).run().catch(() => undefined);   // else it ends by itself
+  }
+}
+
+async function waitForRenewal(env: Env, s: StaffSession): Promise<string> {
+  for (const until = Date.now() + WAIT_MS; Date.now() < until;) {
+    const going = await env.DB.prepare("SELECT key FROM app_state WHERE key = ?").bind(leaseKey(s)).first();
+    // Looked at after the turn, because the new token is saved before the turn is given up.
+    const fresh = await renewed(env, s);
+    if (fresh) return fresh;
+    if (!going) break;
+    await new Promise((r) => setTimeout(r, LOOK_EVERY_MS));
+  }
+  // The request that had the turn answers for the sign-in. This one only says to try again.
+  throw new SalesforceError("upstream", "token renewal did not finish");
+}
+
+async function renew(env: Env, s: StaffSession, refreshToken: string): Promise<string | null> {
   const res = await post(new URL("/services/oauth2/token", env.SF_LOGIN_URL).toString(), {
     grant_type: "refresh_token",
-    refresh_token: s.refreshToken,
+    refresh_token: refreshToken,
     client_id: env.SF_CLIENT_ID,
     client_secret: env.SF_CLIENT_SECRET,
   });
   if (!res.ok) {
-    // Another request in the same session may have refreshed first and rotated the refresh
-    // token. If the stored access token has changed since this request started, use it.
-    const now = await currentAccessToken(env, s);
-    return now && now !== s.accessToken ? now : null;
+    const why = apexCodeIn(await bodyOf(res)) ?? "";
+    if (res.status >= 500 || res.status === 429 || /unavailable|server_error|limit|rate_/.test(why)) throw new SalesforceError("upstream", `token renewal ${res.status}`);
+    return renewed(env, s);
   }
   const j = (await res.json()) as Record<string, unknown>;
   const tok = typeof j.access_token === "string" ? j.access_token : null;
@@ -224,7 +284,9 @@ async function staffCall(
   if (res.status === 401) throw new SalesforceError("auth", "unauthorized");
   if (res.status === 403) {
     // A staff member opening their own participant record is told so (WCF_AppSafety); any other refusal is just "no access".
-    const why = await res.json().catch(() => null) as { error?: unknown } | null;
+    const why = await bodyOf(res) as { error?: unknown } | null;
+    // The org is out of Salesforce calls for now. That is trouble to wait out, not a missing permission.
+    if (overLimit(why)) throw new SalesforceError("upstream", "salesforce call limit");
     throw new SalesforceError("forbidden", why?.error === OWN_RECORD ? OWN_RECORD : "no access", apexCodeIn(why));
   }
   if (res.status === 404) throw new SalesforceError("not_found", "not found");

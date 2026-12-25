@@ -49,6 +49,14 @@ describe("the To do list on My steps", () => {
     expect(kinds({ buddy: null })).toEqual([]);
   });
 
+  it("asks for an answer about a place held in a class, before anything due", () => {
+    const held = { state: "offered" as const, start: "2027-01-12", dayTime: "Tuesdays at 7 PM" };
+    expect(memberSteps({ dates: held, checkins: [{ label: "Intake", due: "2026-12-20", state: "open" }] }, TODAY))
+      .toMatchObject([{ kind: "place", start: "2027-01-12", dayTime: "Tuesdays at 7 PM" }, { kind: "checkin" }]);
+    expect(kinds({ dates: { ...held, state: "booked" } })).toEqual([]);
+    expect(kinds({ dates: { state: "waiting", start: null, dayTime: null } })).toEqual([]);
+  });
+
   it("lists only what is open", () => {
     expect(kinds({
       nights: [makeup(1, null, "done"), makeup(2, null, "coming"), makeup(3, null, "closed"), { week: 4, makeup: null }],

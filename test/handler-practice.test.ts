@@ -137,7 +137,7 @@ describe("practice log", () => {
     expect(Object.keys(s).sort()).toEqual(["canRemove", "date", "dog", "loggedAt", "minutes", "note", "ref", "skills"]);
     expect(s).toMatchObject({ dog: "Ranger", date: today(), minutes: 25, skills: ["Sit", "Recall"], note: "Good focus", canRemove: true });
     const sent = JSON.parse(seen.find((x) => x.url.endsWith("/wcfmemberhandler/v1/practice") && x.method === "POST")!.body!);
-    expect(sent).toEqual({ contact: CONTACT_A, dog: DOG_A, date: today(), minutes: 25, skills: ["Sit", "Recall"], note: "Good focus" });
+    expect(sent).toEqual({ contact: CONTACT_A, dog: DOG_A, date: today(), minutes: 25, skills: ["Sit", "Recall"], note: "Good focus", saveKey: null });
     const log = await (await a.go("/api/member/handler/practice")).json<{ skills: string[]; sessions: unknown[] }>();
     expect(log.skills).toEqual(SKILLS);
     expect(log.sessions).toHaveLength(1);

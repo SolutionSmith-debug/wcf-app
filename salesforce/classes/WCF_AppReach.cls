@@ -111,7 +111,7 @@ global with sharing class WCF_AppReach {
             WIDE.save(new WCF_Staff_Message__c(Id = m.Id, State__c = state, Sent_On__c = state == FAILED ? null : System.now()));
             if (state != FAILED) {
                 String what = m.Way__c == 'App' ? 'Sent a message in the WCF app' : (state == HELD ? 'Wrote an email (not delivered: real email is off here)' : 'Sent an email');
-                tried(o, what + ': ' + m.Body__c);
+                tried(o, what + ': ' + m.Body__c, null);
             }
         }
         WCF_AppApi.send(200, new Map<String, Object>{ 'ok' => true, 'item' => WCF_AppApi.item(WCF_AppApi.loadAsUser(o.Id)) });
@@ -123,7 +123,7 @@ global with sharing class WCF_AppReach {
         WCF_Outreach__c o = mine(str(b.get('id')));
         if (o == null) return;
         if (!isOpen(o)) { no(409, 'closed'); return; }
-        tried(o, (result == 'voicemail' ? 'Called, left a voicemail' : 'Called, no answer') + (String.isBlank(note) ? '' : ': ' + note));
+        tried(o, (result == 'voicemail' ? 'Called, left a voicemail' : 'Called, no answer') + (String.isBlank(note) ? '' : ': ' + note), WCF_SaveOnce.key(b.get('key'), UserInfo.getUserId()));
         WCF_AppApi.send(200, new Map<String, Object>{ 'ok' => true, 'item' => WCF_AppApi.item(WCF_AppApi.loadAsUser(o.Id)) });
     }
 
@@ -142,12 +142,13 @@ global with sharing class WCF_AppReach {
         WCF_AppApi.send(200, new Map<String, Object>{ 'ok' => true, 'item' => WCF_AppApi.item(WCF_AppApi.loadAsUser(o.Id)) });
     }
 
-    /** One line of history: when, who, what. The status is never touched, so the follow-up stays open. */
-    static void tried(WCF_Outreach__c o, String what) {
+    /** One line of history: when, who, what. The status is never touched, so the follow-up stays open. The same press (key) adds one line only. */
+    static void tried(WCF_Outreach__c o, String what, String key) {
         String line = WCF_Outreach.stamp(System.now()) + ' | ' + UserInfo.getName().left(80) + ' | ' + what.replaceAll('\\s+', ' ').trim();
         // Locked while the line is added, so two people logging at once both keep theirs.
-        WCF_Outreach__c now = [SELECT Id, Log__c FROM WCF_Outreach__c WHERE Id = :o.Id FOR UPDATE];
-        update new WCF_Outreach__c(Id = o.Id, Log__c = WCF_AppApi.withLine(now.Log__c, line), Last_Update_On__c = System.now(), Last_Update_By__c = UserInfo.getName().left(80));
+        WCF_Outreach__c now = [SELECT Id, Log__c, Last_Try_Key__c FROM WCF_Outreach__c WHERE Id = :o.Id FOR UPDATE];
+        WCF_Outreach__c add = new WCF_Outreach__c(Id = o.Id, Log__c = WCF_AppApi.withLine(now.Log__c, line), Last_Update_On__c = System.now(), Last_Update_By__c = UserInfo.getName().left(80));
+        if (!WCF_SaveOnce.seen(key, now, add)) update add;
     }
 
     /** The follow-up, if the signed-in person may work it. Null = already answered. */

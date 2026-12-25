@@ -9,6 +9,7 @@ import { open, seal } from "./crypto";
 import { MemberServiceOff, isRecordId, serviceCall } from "./member-data";
 import { isSampleSupporter } from "./member-me";
 import { SalesforceError } from "./salesforce";
+import { sampleOnce } from "./save-key";
 import { now } from "./session";
 import type { Env } from "./types";
 import {
@@ -106,7 +107,7 @@ export function own(raw: unknown, contactId: string): Record<string, unknown> {
   const o = obj(raw);
   if (!isRecordId(o.contactId) || o.contactId !== contactId) {
     console.error("member_record_mismatch");
-    throw new SalesforceError("upstream", "answer was for a different record");
+    throw new SalesforceError("upstream", "answer was for a different record", "wrong_record");   // a code of its own: nothing is kept on the word of it
   }
   return o;
 }
@@ -327,12 +328,12 @@ function fieldParams(f: { category: string | null; date: string | null; amount: 
  * which Salesforce keeps as a File on the record and on the Contact. A photo or video stays in app
  * storage under storageKey.
  */
-export async function createUpload(env: Env, contactId: string, f: UploadFields, file: Uint8Array | null, storageKey: string | null, mock: boolean): Promise<HandlerUpload> {
+export async function createUpload(env: Env, contactId: string, f: UploadFields, file: Uint8Array | null, storageKey: string | null, mock: boolean, saveKey: string | null = null): Promise<HandlerUpload> {
   const raw = mock
-    ? mockCreate(contactId, f, storageKey, file)
+    ? sampleOnce(`upload:${contactId}`, saveKey ?? storageKey, () => mockCreate(contactId, f, storageKey, file))
     : own(await call(env, "/upload", {
       contact: contactId, kind: SF_KIND[f.kind], dog: f.dogId, ...fieldParams(f),
-      name: f.fileName, type: f.fileType, size: String(f.size), key: storageKey ?? "", autofilled: f.autofilled ? "1" : "0",
+      name: f.fileName, type: f.fileType, size: String(f.size), key: storageKey ?? "", autofilled: f.autofilled ? "1" : "0", saveKey: saveKey ?? "",
     }, { type: "application/octet-stream", data: file ?? new Uint8Array(0) }), contactId);
   const shaped = await shapeUpload(env, contactId, obj(raw.upload), new Map(list(raw.dogs).map((d) => [String(d.id), String(d.name)])), mock);
   if (!shaped) throw new SalesforceError("upstream", "bad upload answer");
@@ -461,10 +462,10 @@ export async function practiceLog(env: Env, contactId: string, mock: boolean, dr
 /** The fields of one practice session, already checked by the Worker. */
 export interface PracticeFields { dogId: string; date: string; minutes: number; skills: string[]; note: string | null }
 
-export async function addPractice(env: Env, contactId: string, f: PracticeFields, mock: boolean): Promise<PracticeSession> {
+export async function addPractice(env: Env, contactId: string, f: PracticeFields, mock: boolean, saveKey: string | null = null): Promise<PracticeSession> {
   const raw = mock
-    ? mockAddPractice(contactId, f)
-    : own(await call(env, "/practice", {}, { type: "application/json", data: JSON.stringify({ contact: contactId, dog: f.dogId, date: f.date, minutes: f.minutes, skills: f.skills, note: f.note }) }), contactId);
+    ? sampleOnce(`practice:${contactId}`, saveKey, () => mockAddPractice(contactId, f))
+    : own(await call(env, "/practice", {}, { type: "application/json", data: JSON.stringify({ contact: contactId, dog: f.dogId, date: f.date, minutes: f.minutes, skills: f.skills, note: f.note, saveKey }) }), contactId);
   const names = new Map(list(raw.dogs).map((d) => [String(d.id), String(d.name).slice(0, 80)]));
   const shaped = await shapeSession(env, contactId, obj(raw.session), names, mock);
   if (!shaped) throw new SalesforceError("upstream", "bad practice answer");
