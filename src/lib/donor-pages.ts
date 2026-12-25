@@ -5,6 +5,8 @@
 // specific dogs or events or things." Donors only ever read figures someone published with a note of who approved them, and
 // only listings that can be sponsored today, or that they gave to themselves.
 
+import { typedAmount } from "./format";
+
 // ── where the money goes ─────────────────────────────────────────────────────
 
 /** The three ways a charity's spending is counted on its tax return, as Salesforce names them. */
@@ -268,9 +270,8 @@ export function isLink(x: string): boolean {
 
 /** "$330,858" or "12.50" as typed; null when it isn't an amount. Empty is null too: say so where it matters. */
 export function readMoney(typed: string): number | null {
-  const s = typed.replace(/[$,\s]/g, "");
-  if (!/^\d{1,8}(\.\d{1,2})?$/.test(s)) return null;
-  const n = Number(s);
+  const n = typedAmount(typed);
+  if (Number.isNaN(n)) return null;
   return isMoney(n) ? n : null;
 }
 
@@ -278,7 +279,8 @@ export function readMoney(typed: string): number | null {
 export function reportProblems(r: ReportInput): string[] {
   const out: string[] = [];
   if (!r.period || r.period.length > FUND_MAX.period) out.push("Name the period, like 2025.");
-  if (!isDay(r.starts) || !isDay(r.ends) || r.ends < r.starts) out.push("Give the first and last day the figures cover.");
+  if (!isDay(r.starts) || !isDay(r.ends)) out.push("Give the first and last day the figures cover.");
+  else if (r.ends < r.starts) out.push("The last day is before the first day.");
   if (!r.source || r.source.length > FUND_MAX.source) out.push("Say where the figures come from.");
   if (r.link !== null && !isLink(r.link)) out.push("The link must be a full web address starting with https://.");
   for (const part of PARTS) {

@@ -101,6 +101,12 @@ export function etTime(iso: string | null): string {
   return `${new Date(t).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })} ET`;
 }
 
+/** An amount as typed: "45", "$1,250.00". NaN when it isn't one: "12,50" is a slip, never 1,250. */
+export function typedAmount(s: string): number {
+  const t = s.replace(/\s/g, "").replace(/^\$/, "");
+  return /^(\d+|\d{1,3}(,\d{3})+)?(\.\d*)?$/.test(t) && /\d/.test(t) ? Number(t.replace(/,/g, "")) : NaN;
+}
+
 /** Dollars, with cents only when there are any. */
 export function money(n: number | null): string {
   if (n === null) return "";

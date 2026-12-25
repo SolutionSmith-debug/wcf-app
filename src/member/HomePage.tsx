@@ -46,6 +46,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
   const wrote = useMemberRead(memberApi.fromWcf, onEnd);
   const news = useMemberRead(community ? memberApi.forumNew : noNews, onEnd);
   const asked = useMemberRead(book ? memberApi.workbook : noWorkbook, onEnd);
+  const dates = useMemberRead(memberApi.classDates, onEnd);
   const buddies = useMemberRead(memberApi.buddies, onEnd);
   const training = useMemberRead(dog?.handler ? memberApi.training : noTraining, onEnd);
   const oneOnOne = useMemberRead(dog?.handler ? memberApi.trainingSessions : noSessions, onEnd);
@@ -54,9 +55,11 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
   const data = home.data, k = mine.data?.cohort ?? null;
 
   const sessions = k?.sessions ?? [];
-  const rate = att.data || att.problem ? sessions.filter((s) => s.rating === null && askRating(s, nightOf(att.data, s))).at(-1) : undefined;
+  // Someone who missed a session isn't asked about it, so this waits until attendance has been read.
+  const rate = att.data || att.problem === "off" ? sessions.filter((s) => s.rating === null && askRating(s, nightOf(att.data, s))).at(-1) : undefined;
   const steps = memberSteps({
     unread: wrote.data?.unread,
+    dates: dates.data ?? undefined,
     aboutYou: news.data?.asks,
     workbook: asked.data?.places,
     buddy: buddies.data?.buddy,
@@ -71,7 +74,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
     rate,
     needsPhoto: photo.data?.photo === false,
   }, todayEt());
-  const reads = [mine, att, checks, photo, training, oneOnOne, wrote, news, asked, buddies];
+  const reads = [mine, att, checks, photo, training, oneOnOne, wrote, news, asked, dates, buddies];
   // The day someone finishes, the menu folds Resiliency for them, once (Seth, Dec 23 2026). Only when Salesforce says where they are.
   const stage = data?.tracks.find((t) => t.key === "resiliency")?.stage;
   useEffect(() => { if (stage) memberMenu.change((m) => foldOnce(m, "resiliency", stage === "finished")); }, [stage]);

@@ -95,6 +95,7 @@ export const REFUSALS: Record<string, string> = {
   signed_date_required: "Give the date it was signed.",
   pledge_minimum: "The event fundraising pledge is below the minimum in the Board Member Agreement.",
   already_exists: "That already exists.",
+  packet_id_used: "Another review already has that packet ID. Use the next number.",
   bad_packet_id: "Use the packet ID pattern YYYY-Q#-XX## (for example 2027-Q1-BR01).",
   bad_code: "Use a code like D01, S01 or P-1.",
   bad_email: "That email address doesn't look right.",

@@ -331,7 +331,7 @@ function Rules({ d }: { d: ApprovalQueue }) {
               <td data-label="Request">{r.label}{r.days ? <span className="row-meta"> (approval lasts {r.days} days)</span> : null}</td>
               <td data-label="Approver">{r.anyAdmin ? "Any admin" : <>{r.approver ?? "Not named yet"}{r.alternate ? <span className="row-meta"> (alternate: {r.alternate})</span> : null}</>}</td>
               <td data-label="Second person">{r.secondReview === "Always" ? r.secondApprover ?? "Always (not named yet)" : r.secondReview === "If clinical data" ? `If clinical data: ${r.secondApprover ?? "not named yet"}` : "No"}</td>
-              <td data-label="Limit">{r.maxAmount !== null ? `Up to ${money(r.maxAmount)}` : ""}</td>
+              <td data-label="Limit">{r.maxAmount !== null ? `Up to ${money(r.maxAmount)}` : "None"}</td>
               <td data-label="Status">{!r.open ? "Not turned on" : r.status ?? ""}</td>
             </tr>
           ))}

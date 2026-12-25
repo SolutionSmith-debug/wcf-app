@@ -4,7 +4,7 @@ import { api, errorText } from "../lib/api";
 import { reasonWords, statusWords } from "../lib/followups";
 import { ago, timeOfDay, titleClass } from "../lib/format";
 import { onLink } from "../lib/router";
-import { TODO_AREAS, firstRows, needsToday, peopleIn, restByTrack, stillTrying, type TodoData, type TodoShop } from "../lib/todo";
+import { TODO_AREAS, firstRows, moreText, needsToday, peopleIn, restByTrack, stillTrying, type TodoData, type TodoShop } from "../lib/todo";
 import type { HomeData, SafetyInfo, WorkItem } from "../lib/types";
 import { UNREACHED } from "../lib/trying";
 import { useTodo } from "../lib/useTodo";
@@ -69,7 +69,7 @@ export function HomePage({ name, org }: { name: string; org: string }) {
         </section>
       )}
       <Today d={d} missing={missing} items={today} waiting={!todo.err} safety={data?.safety ?? null} />
-      {d && <StillTrying items={stillTrying(d)} />}
+      {d && <StillTrying items={stillTrying(d)} today={peopleIn(today.filter((w) => w.trying !== null))} />}
       {d && <Rest d={d} shop={todo.shop} shopWait={todo.shopWait} />}
       <SinceLastVisit />
     </>
@@ -94,7 +94,8 @@ function Today({ d, missing, items, waiting, safety }: { d: TodoData | null; mis
         <a href="/work?filter=all" onClick={onLink} className="go see-all">All open follow-ups</a>
       </div>
       {!d && waiting && <p className="empty">Loading…</p>}
-      {missing && <p className="error" role="alert">Couldn&rsquo;t check follow-ups just now. Refresh to try again.</p>}
+      {(missing || (!d && !waiting)) && <p className="error" role="alert">Couldn&rsquo;t check follow-ups just now. Refresh to try again.</p>}
+      {d && d.more > 0 && <p className="error" role="alert">{moreText(d.more)}</p>}
       {d && !missing && items.length === 0 && <p className="empty">Nobody is waiting on a call from you. High-risk results, people who ask for a call and anything late show here.</p>}
       {items.length > 0 && (
         <ul className="today" aria-label="People to reach today, most urgent first">
@@ -125,7 +126,7 @@ function TodayRow({ i: item }: { i: WorkItem }) {
 /**
  * People staff couldn't reach: their own list, high-risk first (Seth, Dec 24 2026). Every high-risk one always shows; a long list folds the rest.
  */
-function StillTrying({ items }: { items: WorkItem[] }) {
+function StillTrying({ items, today }: { items: WorkItem[]; today: number }) {
   const [all, setAll] = useState(false);
   if (items.length === 0) return null;
   const few = firstRows({ work: items, items: [] }, 10).work, shown = all ? items : few, n = peopleIn(items);
@@ -135,7 +136,7 @@ function StillTrying({ items }: { items: WorkItem[] }) {
         <h2 id="trying-h">{UNREACHED} <span className="head-count">({n})</span></h2>
         <a href="/work?filter=unreached" onClick={onLink} className="see-all go">Everyone we couldn&rsquo;t reach</a>
       </div>
-      <p className="hint">They stay here until someone reaches them or marks it done.</p>
+      <p className="hint">They stay here until someone reaches them or marks it done.{today > 0 && ` ${today} more ${today === 1 ? "is" : "are"} under Needs you today.`}</p>
       <ul className="today" aria-label="People staff couldn't reach, most urgent first">
         {shown.map((i) => <TodayRow key={i.id} i={i} />)}
       </ul>

@@ -222,7 +222,7 @@ function ModulePage({ n, view, book, onEnd }: { n: number; view?: ModuleView; bo
               {quizOpen && <div hidden={on !== "quiz"}>
                 {result && <ResultBox t={result} onSign={signs && !d.ackSignedOn ? () => goTo(n, "sign") : undefined} />}
                 {d.canTry && d.quiz ? (
-                  <Quiz n={n} m={m} last={d.tries[0]} questions={d.quiz} onDone={(t) => { setResult(t); r.retry(); }} />
+                  <Quiz n={n} m={m} last={d.tries[0]} tries={d.tries.length} questions={d.quiz} onDone={(t) => { setResult(t); r.retry(); }} />
                 ) : (
                   !result && <QuizStatus m={m} last={d.tries[0]} />
                 )}
@@ -339,7 +339,7 @@ function QuizStatus({ m, last }: { m: TrainingCard; last?: TrainingTry }) {
   );
 }
 
-function Quiz({ n, m, last, questions, onDone }: { n: number; m: TrainingCard; last?: TrainingTry; questions: QuizQuestion[]; onDone: (t: TrainingTry) => void }) {
+function Quiz({ n, m, last, tries, questions, onDone }: { n: number; m: TrainingCard; last?: TrainingTry; tries: number; questions: QuizQuestion[]; onDone: (t: TrainingTry) => void }) {
   const [answers, setAnswers] = useState<QuizAnswers>({});
   const [missing, setMissing] = useState<number[]>([]);
   const [started, setStarted] = useState(false);
@@ -361,8 +361,14 @@ function Quiz({ n, m, last, questions, onDone }: { n: number; m: TrainingCard; l
       return;
     }
     void a.run(async () => {
-      const r = await memberApi.submitQuiz(n, answers);
-      onDone(r.try);
+      try {
+        onDone((await memberApi.submitQuiz(n, answers)).try);
+      } catch (e) {
+        // The answers may have been saved and only the reply lost. If a new try is there, that is their result.
+        const now = await memberApi.trainingModule(n).catch(() => null), saved = now?.tries.at(0);
+        if (!now || !saved || now.tries.length <= tries) throw e;
+        onDone(saved);
+      }
     });
   };
   return (

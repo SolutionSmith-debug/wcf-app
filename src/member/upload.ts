@@ -3,6 +3,7 @@
 
 import { ApiError } from "../lib/api";
 import type { HandlerUpload } from "../lib/handler";
+import { saveOnce } from "../lib/save-once";
 
 const JSON_HEADERS = { Accept: "application/json", "X-WCF-App": "1" };
 
@@ -79,8 +80,9 @@ function putPart(url: string, token: string, body: Blob, onBytes: (n: number) =>
 /**
  * Send a file in pieces to `at`, which has /start, /part/:n, /finish and /abort. Each piece is tried up to three times;
  * stopping throws the pieces away. first and last: what goes with /start and /finish. Gives back /finish's answer.
+ * finishAgain: only where finishing the same file twice is one record.
  */
-export async function sendInPieces<T>(at: string, file: Blob, first: Record<string, unknown>, last: Record<string, unknown>, onProgress: (sent: number, total: number) => void, signal: AbortSignal): Promise<T> {
+export async function sendInPieces<T>(at: string, file: Blob, first: Record<string, unknown>, last: Record<string, unknown>, onProgress: (sent: number, total: number) => void, signal: AbortSignal, finishAgain = false): Promise<T> {
   const start = await answer<{ token: string; partSize: number }>(await fetch(`${at}/start`, {
     method: "POST", credentials: "same-origin", headers: { ...JSON_HEADERS, "Content-Type": "application/json" },
     body: JSON.stringify({ ...first, size: file.size }), signal,
@@ -106,9 +108,18 @@ export async function sendInPieces<T>(at: string, file: Blob, first: Record<stri
       }
     }
     onProgress(file.size, file.size);
-    return await answer<T>(await fetch(`${at}/finish`, {
-      method: "POST", credentials: "same-origin", headers: { ...JSON_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ ...last, token: start.token, parts }),
-    }));
+    for (let tries = 1; ; tries++) {
+      try {
+        return await answer<T>(await fetch(`${at}/finish`, {
+          method: "POST", credentials: "same-origin", headers: { ...JSON_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ ...last, token: start.token, parts }),
+        }));
+      } catch (e) {
+        // fetch throws a TypeError when the connection drops, which is when the answer is most often the only thing lost.
+        const again = finishAgain && (e instanceof TypeError || (e instanceof ApiError && e.status >= 500 && e.status !== 507)) && tries < 3;
+        if (!again) throw e;
+        await new Promise((r) => setTimeout(r, 1500 * tries));
+      }
+    }
   } catch (e) {
     void abort();
     throw e;
@@ -117,13 +128,16 @@ export async function sendInPieces<T>(at: string, file: Blob, first: Record<stri
 
 /** A dog handler's training photo or video. */
 export const sendMedia = async (file: Blob, type: string, meta: MediaMeta, onProgress: (sent: number, total: number) => void, signal: AbortSignal): Promise<HandlerUpload> =>
-  (await sendInPieces<{ upload: HandlerUpload }>("/api/member/handler/media", file, { ...meta, type }, {}, onProgress, signal)).upload;
+  (await sendInPieces<{ upload: HandlerUpload }>("/api/member/handler/media", file, { ...meta, type }, {}, onProgress, signal, true)).upload;
 
 /** A receipt or dog record, whole, with its details. */
 export async function sendFile(fields: Record<string, string>, file: Blob, name: string): Promise<HandlerUpload> {
   const form = new FormData();
   for (const [k, v] of Object.entries(fields)) form.set(k, v);
   form.set("file", file, name);
-  const res = await fetch("/api/member/handler/file", { method: "POST", credentials: "same-origin", headers: JSON_HEADERS, body: form });
-  return (await answer<{ upload: HandlerUpload }>(res)).upload;
+  // Sent again after a lost answer, it is still one receipt or record.
+  return saveOnce("file", { ...fields, name, size: file.size }, async (key) => {
+    const res = await fetch("/api/member/handler/file", { method: "POST", credentials: "same-origin", headers: { ...JSON_HEADERS, "X-WCF-Save": key }, body: form });
+    return (await answer<{ upload: HandlerUpload }>(res)).upload;
+  });
 }

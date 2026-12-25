@@ -123,6 +123,7 @@ private class WCF_AppBoardTest {
         System.assertEquals('no_board_role', call('Outsider', 'GET', 'overview', null).get('error'));
         System.assertEquals(403, call('Chair', 'POST', 'cycle', new Map<String, Object>{ 'packetId' => '2027-Q1-BR02' }).get('_status'));
         System.assertEquals('bad_packet_id', call('Secretary', 'POST', 'cycle', new Map<String, Object>{ 'packetId' => 'January packet' }).get('error'));
+        System.assertEquals('packet_id_used', call('Secretary', 'POST', 'cycle', new Map<String, Object>{ 'packetId' => '2027-Q1-BR01' }).get('error'));
         System.assertEquals('release_check_incomplete', call('Secretary', 'POST', 'issue', packet(cid)).get('error'));
         call('Secretary', 'POST', 'check', new Map<String, Object>{ 'id' => cid, 'check' => 'legible', 'done' => true });
         Map<String, Object> stale = packet(cid);

@@ -138,7 +138,7 @@ export function mockWork(filter: WorkFilter, track: TrackKey | null = null): Wor
     community: (i) => i.track === "community",
     unreached: (i) => i.trying !== null,
   };
-  return { asOf: new Date().toISOString(), items: sorted(open.filter(pick[filter])) };
+  return { asOf: new Date().toISOString(), items: sorted(open.filter(pick[filter])), more: 0 };
 }
 
 export function mockHome(track: TrackKey | null = null): HomeData {

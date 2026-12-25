@@ -69,6 +69,10 @@ public without sharing class WCF_Board {
                 for (AggregateResult a : [SELECT Cycle__c c, COUNT(Id) n FROM WCF_Board_Recipient__c WHERE Cycle__c IN :issuing GROUP BY Cycle__c]) recipients.put((Id) a.get('c'), (Integer) a.get('n'));
             }
         }
+        // Other reviews with the packet ID a new or renamed one asks for.
+        Set<String> asked = new Set<String>();
+        for (WCF_Board_Cycle__c c : rows) if (c.Name != null && (old == null || old.get(c.Id).Name != c.Name)) asked.add(c.Name);
+        List<WCF_Board_Cycle__c> sameName = asked.isEmpty() ? new List<WCF_Board_Cycle__c>() : [SELECT Id, Name FROM WCF_Board_Cycle__c WHERE Name IN :asked LIMIT 200];
         for (WCF_Board_Cycle__c c : rows) {
             WCF_Board_Cycle__c o = old == null ? null : old.get(c.Id);
             if (o == null) {
@@ -79,6 +83,7 @@ public without sharing class WCF_Board {
                 for (String f : new List<String>{ 'Chair_Release_OK__c', 'Check_Version__c', 'Check_Title__c', 'Check_Permissions__c', 'Check_Links__c', 'Check_Legible__c' }) c.put(f, false);
                 for (String f : new List<String>{ 'Packet_Fingerprint__c', 'Packet_File__c', 'Issued_At__c', 'Issued_By__c', 'Closed_At__c', 'Dates_Confirmed_By__c', 'Dates_Confirmed_On__c' }) c.put(f, null);
                 String e = cycleShape(c);
+                if (e == null && taken(c, sameName)) e = 'packet_id_used';
                 if (e != null) c.addError(e);
                 continue;
             }
@@ -95,8 +100,15 @@ public without sharing class WCF_Board {
             if (!other) continue;
             if (!sec) { c.addError('secretary_only'); continue; }
             String e = cycleChange(c, o, items.get(c.Id), unready.get(c.Id), recipients.get(c.Id));
+            if (e == null && c.Name != o.Name && taken(c, sameName)) e = 'packet_id_used';
             if (e != null) c.addError(e);
         }
+    }
+
+    /** A packet ID names one review: the register and the packets are found by it. */
+    static Boolean taken(WCF_Board_Cycle__c c, List<WCF_Board_Cycle__c> others) {
+        for (WCF_Board_Cycle__c x : others) if (x.Name == c.Name && x.Id != c.Id) return true;
+        return false;
     }
 
     static String cycleShape(WCF_Board_Cycle__c c) {

@@ -4,7 +4,7 @@ import { api, errorText } from "../lib/api";
 import { timeOfDay } from "../lib/format";
 import { useMyTrack } from "../lib/my-track";
 import { navigate, onLink } from "../lib/router";
-import { TODO_AREAS, TODO_TRACKS, clearAreas, todoSections, type TodoTrack } from "../lib/todo";
+import { TODO_AREAS, TODO_TRACKS, clearAreas, moreText, todoSections, type TodoTrack } from "../lib/todo";
 import { TRACK_LABEL, workFilter } from "../lib/tracks";
 import { useTodo } from "../lib/useTodo";
 import { UNREACHED } from "../lib/trying";
@@ -55,6 +55,7 @@ function TodoPage({ track }: { track: TodoTrack | null }) {
       )}
       {err && <p className="error" role="alert">{err}</p>}
       {d?.listFailed && <p className="error" role="alert">Only follow-ups, dog records and app accounts could be checked just now. Refresh to try the rest again.</p>}
+      {d && d.more > 0 && <p className="error" role="alert">{moreText(d.more)}</p>}
       {failed.length > 0 && <p className="error" role="alert">Couldn&rsquo;t check just now: {failed.join(", ")}. Everything else is up to date.</p>}
       {!d && !err && <section className="panel" aria-busy="true"><p className="empty">Loading…</p></section>}
       {sections.map((s) => (
@@ -127,6 +128,7 @@ function FollowUps({ filter }: { filter: string }) {
         ))}
       </Filter>
       {err && <p className="error" role="alert">{err}</p>}
+      {data && data.more > 0 && <p className="error" role="alert">{moreText(data.more)}</p>}
       <section className="panel" aria-busy={!data && !err}>
         {data ? <WorkList items={data.items.filter((i) => f === "unreached" || i.trying === null)} empty={f === "unreached" ? "Nobody is on this list." : "Nothing open in this view."} /> : !err && <p className="empty">Loading…</p>}
         {data && <p className="count">{data.items.length - apart.length} open item{data.items.length - apart.length === 1 ? "" : "s"}</p>}

@@ -89,6 +89,12 @@ beforeEach(async () => { await env.DB.prepare("DELETE FROM member_invites").run(
 afterEach(() => vi.restoreAllMocks());
 
 describe("everything waiting on one person", () => {
+  it("says how many follow-ups Salesforce left out of a very long list", async () => {
+    const { d } = await load(org({ work: () => json({ asOf: "x", items: [follow(1)], more: 3 }) }));
+    expect([d.work.length, d.more]).toEqual([1, 3]);
+    expect((await load(org())).d.more).toBe(0);
+  });
+
   it("joins the lists, links each row to where it is done, and passes on only fields it knows", async () => {
     const { status, d, raw } = await load(org());
     expect(status).toBe(200);
@@ -274,7 +280,7 @@ describe("who may ask", () => {
 
 describe("grouping by track", () => {
   const base = (over: Partial<TodoData> = {}): TodoData => ({
-    asOf: "x", tracks: [], areas: ["followups", "binders", "uploads", "approvals", "recordings", "weeklyChecks"], work: [], withOthers: {}, failed: [], listFailed: false, shop: false,
+    asOf: "x", tracks: [], areas: ["followups", "binders", "uploads", "approvals", "recordings", "weeklyChecks"], work: [], withOthers: {}, more: 0, failed: [], listFailed: false, shop: false,
     items: [...cleanTodo(lists()).items], ...over,
   });
   const wi = (n: number, over: Record<string, unknown>) => follow(n, { lastUpdateOn: null, lastUpdateBy: null, assignedToName: null, followUpOn: null, trying: null, ...over }) as unknown as TodoData["work"][number];

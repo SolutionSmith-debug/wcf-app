@@ -53,7 +53,7 @@ describe("the figures", () => {
     expect(reportProblems(REPORT)).toEqual([]);
     const programs = (over: object) => ({ ...REPORT, parts: [{ ...REPORT.parts[0], ...over }, ...REPORT.parts.slice(1)] });
     expect(reportProblems({ ...REPORT, period: "", source: "" })).toHaveLength(2);
-    expect(reportProblems({ ...REPORT, ends: "2024-12-31" })).toEqual(["Give the first and last day the figures cover."]);
+    expect(reportProblems({ ...REPORT, ends: "2024-12-31" })).toEqual(["The last day is before the first day."]);
     expect(reportProblems({ ...REPORT, starts: "2025-02-30" })).toHaveLength(1);
     expect(reportProblems(programs({ amount: 299 }))).toEqual(["The lines under Programs add up to more than its total."]);
     expect(reportProblems(programs({ lines: [{ label: "", amount: 1 }] }))).toHaveLength(1);
