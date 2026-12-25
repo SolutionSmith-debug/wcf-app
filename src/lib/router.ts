@@ -240,8 +240,9 @@ export function parse(loc: Location): Route {
   const bc = /^\/board\/cycle\/([A-Za-z0-9]{15,18})$/.exec(p);
   if (bc) return { name: "boardCycle", id: bc[1] };
   if (p === "/time") {
-    const w = q.get("week");
-    return { name: "time", week: w && /^\d{4}-\d{2}-\d{2}$/.test(w) ? w : null };
+    // A real day only. One that doesn't exist (2026-13-45) broke the page, so it shows this week instead.
+    const w = q.get("week"), t = w && /^\d{4}-\d{2}-\d{2}$/.test(w) ? Date.parse(`${w}T12:00:00Z`) : NaN;
+    return { name: "time", week: w && !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === w ? w : null };
   }
   if (p === "/finance" || p === "/finance/use" || p === "/finance/spending" || p === "/finance/stripe" || p === "/finance/staff-time") {
     const m = q.get("months"), period = q.get("period");
