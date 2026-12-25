@@ -209,6 +209,15 @@ export const standing = (l: Pick<StaffListing, "status" | "stopped">): string =>
   l.status === "Draft" ? "Draft" : l.status === "Closed" ? "Closed" : !l.stopped ? "Open to donors" : l.stopped === "funded" ? "Fully sponsored" : "Stopped";
 
 /**
+ * What staff read on a listing's Save button and after a save. A closed listing is no draft: Salesforce still sends it, whole, to
+ * everyone who gave to it (WCF_MemberDonorPages.visible), so they see a change at once.
+ */
+export const saveWords = (status: StaffListing["status"] | undefined): { button: string; done: string } =>
+  status === "Open" ? { button: "Save changes", done: "Saved. Donors see the change now." }
+    : status === "Closed" ? { button: "Save changes", done: "Saved. The people who gave to it see the change now." }
+    : { button: "Save draft", done: "Saved. Donors don't see it until you open it." };
+
+/**
  * A listing as the donors who still see it get it, for the staff page's "See it as donors do". One that is closed, or open but stopped
  * by anything except reaching its goal, is the closed card: no goal, no last day, and nothing on where the dog is, as Salesforce
  * sends it to them (WCF_MemberDonorPages.visible). A draft shows as it will look once it is open.

@@ -10,7 +10,7 @@ import { TOOLS } from "../worker/agent-tools";
 import { giveLink, formsReady, shapeReport } from "../worker/donor-data";
 import { cleanListing, cleanReport, shapeFunds, shapeSponsors } from "../worker/donor-pages";
 import {
-  asDonorsSee, dogLine, isLink, listingProblems, openUntil, percentOf, readMoney, reportProblems, restOf, sponsorTotals, standing, totalOf,
+  asDonorsSee, dogLine, isLink, listingProblems, openUntil, percentOf, readMoney, reportProblems, restOf, saveWords, sponsorTotals, standing, totalOf,
   type ListingInput, type ReportInput, type StaffFunds, type StaffListing, type StaffReport, type StaffSponsors,
 } from "../src/lib/donor-pages";
 import { roleInfo } from "../src/lib/staff-access";
@@ -114,6 +114,14 @@ describe("a listing", () => {
     // Reaching its goal doesn't close it, and a draft shows as it will look once it is open.
     for (const [status, stopped] of [["Open", "funded"], ["Open", null], ["Draft", "ended"]] as const) expect(see(status, stopped), `${status} ${stopped}`).toEqual({ closed: false, l: { status, stopped, dog } });
     expect(asDonorsSee({ status: "Open", stopped: "ended", dog: null })).toEqual({ closed: true, l: { status: "Open", stopped: "ended", dog: null } });
+  });
+
+  it("tells staff that a change to a closed listing shows at once to the people who gave", () => {
+    expect(saveWords("Open")).toEqual({ button: "Save changes", done: "Saved. Donors see the change now." });
+    // A closed listing is no draft: the people who gave to it still read it, with whatever was just saved.
+    expect(saveWords("Closed")).toEqual({ button: "Save changes", done: "Saved. The people who gave to it see the change now." });
+    expect(saveWords("Draft")).toEqual({ button: "Save draft", done: "Saved. Donors don't see it until you open it." });
+    expect(saveWords(undefined)).toEqual(saveWords("Draft"));
   });
 
   it("describes a dog without its record: sex, breed and age only", () => {

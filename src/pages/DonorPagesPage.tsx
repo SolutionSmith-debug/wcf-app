@@ -6,7 +6,7 @@ import { Section } from "../components/Section";
 import { SponsorCard } from "../components/SponsorCard";
 import { SponsorMedia } from "../components/SponsorMedia";
 import {
-  FUND_MAX, KINDS, LISTING_MAX, PARTS, PART_MEANS, PART_NAME, STOPPED, asDonorsSee, listingProblems, oneLine, percentOf, prose, readMoney, reportProblems, totalOf,
+  FUND_MAX, KINDS, LISTING_MAX, PARTS, PART_MEANS, PART_NAME, STOPPED, asDonorsSee, listingProblems, oneLine, percentOf, prose, readMoney, reportProblems, saveWords, totalOf,
   type FundReport, type Kind, type ListingInput, type Part, type ReportInput, type StaffListing, type StaffReport, type StaffSponsors,
 } from "../lib/donor-pages";
 import {
@@ -329,7 +329,7 @@ function Sponsors() {
   const editing = d.listings.find((l) => l.id === edit) ?? null, form = edit === NEW || editing !== null;
   const by = (s: StaffListing["status"]) => d.listings.filter((l) => l.status === s);
   const save = async (l: StaffListing | null, v: ListingInput) => {
-    const bad = await change.run(() => saveListing(l, v), l?.status === "Open" ? "Saved. Donors see the change now." : "Saved. Donors don't see it until you open it.");
+    const bad = await change.run(() => saveListing(l, v), saveWords(l?.status).done);
     if (!bad) setEdit(null);
     return bad;
   };
@@ -532,7 +532,7 @@ function ListingForm({ l, d, onSave, onCancel }: { l: StaffListing | null; d: St
         <span className="hint" id={f("other-h")}>Gifts for this that didn&rsquo;t come through the website. Website gifts are added by themselves.</span>
       </div>
       <div className="row-actions">
-        <button type="submit" className="btn-red" disabled={busy}>{busy ? "Saving…" : l?.status === "Open" ? "Save changes" : "Save draft"}</button>
+        <button type="submit" className="btn-red" disabled={busy}>{busy ? "Saving…" : saveWords(l?.status).button}</button>
         <button type="button" className="btn-line" disabled={busy} onClick={onCancel}>Cancel</button>
       </div>
     </form>
