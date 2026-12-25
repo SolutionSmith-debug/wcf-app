@@ -78,7 +78,8 @@ global with sharing class WCF_AppDogReview {
             'asOf' => WCF_AppApi.nowIso(), 'id' => p.Id, 'ref' => p.Name, 'personId' => p.Contact__c,
             'name' => p.Contact__r == null ? 'Unknown person' : p.Contact__r.Name,
             'stage' => String.isBlank(p.Service_Dog_Stage__c) ? '(no stage)' : p.Service_Dog_Stage__c,
-            'submittedOn' => sub == null ? null : ymd(sub.date()),
+            // The day in Florida, as on the Service Dog board: sub.date() would be the day in the reader's own time zone.
+            'submittedOn' => sub == null ? null : ymd(WCF_AppReports.dayEt(sub)),
             'feePaid' => p.Application_Fee_Paid__c != null && p.Application_Fee_Paid__c > 0, 'feeWaived' => p.Fee_Waived__c == true,
             'sections' => sections(p, false), 'dogs' => dogs(p.Id),
             'healthAvailable' => canSeeHealth(),
