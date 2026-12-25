@@ -54,7 +54,7 @@ describe("the certificate PDF", () => {
     expect(printed("Smith\u2010Jones")).toBe("Smith-Jones");
     // What already worked stays as it was.
     expect(printed("Jos\u00E9 N\u00FA\u00F1ez")).toBe("Jos\u00E9 N\u00FA\u00F1ez");
-    expect(printed("\u0141ukasz Wa\u0142\u0119sa")).toBe("Lukasz Walesa");
+    expect(printed("\u0141ucja Ma\u0142\u0119k")).toBe("Lucja Malek");
   });
 
   it("never starts a line of the certificate with the full stop that follows the class name", () => {

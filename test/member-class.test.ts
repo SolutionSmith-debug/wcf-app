@@ -125,7 +125,7 @@ describe("other members", () => {
     // They are on their classmates' list and the alumni list like everyone else.
     expect(shapeClassmates({ classmates: [{ first: "De\u2019Andre", initial: "W", team: "Alpha" }, { first: "Sam", initial: "R", team: null }] }).classmates.map((c) => c.name))
       .toEqual(["De'Andre W.", "Sam R."]);
-    expect(shapeGraduates({ graduate: true, graduates: [{ first: "Ja\u2019Marr", initial: "C", classOf: "2026-11" }] }).graduates.map((g) => g.name)).toEqual(["Ja'Marr C."]);
+    expect(shapeGraduates({ graduate: true, graduates: [{ first: "D\u2019Arcy", initial: "M", classOf: "2026-11" }] }).graduates.map((g) => g.name)).toEqual(["D'Arcy M."]);
     // Still nothing that could be a link, markup or a number.
     for (const bad of ["\u2019<b>", "x\u2019 555", "\u201Cquoted\u201D"]) expect(memberName({ first: bad, initial: "R" }), bad).toBeNull();
   });
