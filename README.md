@@ -197,6 +197,7 @@ Only "shipped" emails the customer. An order waiting for payment, a cancellation
 and void, from WCF's own ShipStation account (its API V2). Setup: ShipStation > Settings > Account > API Settings, make a V2 key, and add it
 to Cloudflare as the secret `SHIPSTATION_KEY`. **The key spends real postage wherever it is set, the dev site included.** ShipStation has no
 practice mode for a shop order's label: test with a made-up order and void the label. Without the key the page sends staff to ShipStation.
+WCF's ShipStation insures shop packages (ParcelGuard) for what the customer paid; the app sends that value and the price shown includes it.
 
 ## Shop products and the members' shop
 Built Dec 23 2026 (Seth: "a store that only our app users can access", with "the regular website and this website shop

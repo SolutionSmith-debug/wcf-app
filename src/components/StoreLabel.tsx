@@ -87,7 +87,7 @@ function Buy({ o, look, onBought }: { o: StoreOrder; look: Extract<LabelLook, { 
             <div className="radios">
               {got.prices.map((p) => (
                 <label key={p.ref}><input type="radio" name={`${id}-p`} checked={pick === p.ref} disabled={busy !== ""} onChange={() => setPick(p.ref)} />{" "}
-                  <span><strong>{dollars(p.cents)}</strong> {p.service}{p.days && <span className="muted"> · about {p.days} {p.days === 1 ? "day" : "days"}</span>}</span></label>
+                  <span><strong>{dollars(p.cents)}</strong> {p.service}{p.days && <span className="muted"> · about {p.days} {p.days === 1 ? "day" : "days"}</span>}{p.insurance > 0 && <span className="muted"> · {dollars(p.insurance)} of it insurance</span>}</span></label>
               ))}
             </div>
           </fieldset>
