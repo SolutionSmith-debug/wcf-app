@@ -378,6 +378,28 @@ private class WCF_ForumTest {
         System.runAs(mod) { System.assertEquals(1, ((List<Object>) overview().get('queue')).size(), 'still in front of a moderator'); }
     }
 
+    /** A reply keeps showing under a post that no longer does (here its writer took it back), so it can still be reported. */
+    @IsTest static void aReplyUnderAPostThatWentAwayCanStillBeReported() {
+        User mod = open(false, true, 1);
+        Id ann = who('ForumOne');
+        Id bo = who('ForumTwo');
+        Map<String, Object> a = say(ann, 'class', cohort('Forum Class A'), 'Mine to take back');
+        Map<String, Object> r = member('reply', new Map<String, Object>{ 'contact' => bo, 'post' => idOf(a), 'text' => 'Unkind words' });
+        System.assertEquals(200, member('remove', new Map<String, Object>{ 'contact' => ann, 'post' => idOf(a) }).get('_status'));
+        Test.startTest();
+        Map<String, Object> stub = at(posts(feed(ann), 'class'), 0);
+        System.assertEquals('gone', stub.get('state'));
+        System.assertEquals(1, ((List<Object>) stub.get('replies')).size(), 'the reply still shows under it');
+        System.assertEquals(200, member('report', new Map<String, Object>{ 'contact' => ann, 'post' => idOf(r), 'reason' => 'unkind' }).get('_status'));
+        System.assertEquals('Waiting', [SELECT Status__c FROM WCF_Community_Post__c WHERE Id = :idOf(r)].Status__c);
+        System.runAs(mod) {
+            Map<String, Object> row = at((List<Object>) overview().get('queue'), 0);
+            System.assertEquals(idOf(r), (Id) row.get('id'), 'in front of a moderator');
+            System.assertEquals('reported', row.get('heldFor'));
+        }
+        Test.stopTest();
+    }
+
     @IsTest static void hidingNeedsAReasonAndOnlyTheWriterIsTold() {
         User mod = open(false, true, 1);
         Id ann = who('ForumOne');
