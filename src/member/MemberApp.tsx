@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../lib/api";
 import { CantCheck } from "../components/PageGuard";
 import { navigate, type MemberPage, type ModuleView } from "../lib/router";
@@ -68,12 +68,30 @@ export default function MemberApp({ page: at, n, event, tab, lift, mine, view, c
   }, [refresh]);
   useEffect(check, [check]);
 
+  // "Sign out" ends the sign-in for every tab of this browser, but only the tab it was pressed in knew. Another tab kept its
+  // page on the screen, for anyone at that computer to read, until someone touched it or its own 30 minutes ran out. So the
+  // tabs tell each other: a signed-in tab that hears it asks the server, and shows the sign-in page if the sign-in is over.
+  // Nothing is kept: the tabs only say "someone signed out", in this browser.
+  const signedIn = useRef(false), tabs = useRef<BroadcastChannel | null>(null);
+  signedIn.current = state.kind === "in";
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    const t = new BroadcastChannel("wcf-member-signed-out");
+    t.onmessage = () => {
+      if (!signedIn.current) return;
+      memberApi.session().catch((e: unknown) => { if (e instanceof ApiError && e.status === 401) setState({ kind: "out", ended: null }); });
+    };
+    tabs.current = t;
+    return () => { tabs.current = null; t.close(); };
+  }, []);
+
   const onIn = useCallback(async () => {
     await refresh();
     // Signing in on the application page carries on with the application.
     if (page !== "apply") navigate("/member");
   }, [refresh, page]);
   const end = useCallback((why: string) => {
+    if (why === "out" || why === "everywhere") tabs.current?.postMessage("out");
     setState({ kind: "out", ended: why === "unauthenticated" ? null : why });
     navigate("/member/signin");
   }, []);
