@@ -202,6 +202,26 @@ describe("one timeline per person", () => {
     await env.DB.prepare("DELETE FROM members WHERE id = 'm-tl'").run();
   });
 
+  it("takes the short id that Salesforce reports print, as the rest of the person's page does", async () => {
+    const SHORT = PERSON.slice(0, 15);
+    // Salesforce answers with the long id whichever form it was asked with.
+    fake((u) => (u.pathname.endsWith("/tools/timeline") && u.searchParams.get("id") === SHORT
+      ? json({ asOf: "x", today: "2026-12-22", person: { id: PERSON, name: "Ann Example" }, current: [{ label: "Resiliency", value: "Waitlist" }], events: [{ at: "2026-12-01", kind: "class", title: "Placed in Cohort 9" }], hidden: [] })
+      : null));
+    const t = Math.floor(Date.parse("2026-12-21T20:30:00Z") / 1000);
+    await env.DB.prepare("INSERT INTO members (id, contact_id, email_mac, pw_hash, adult_at, notice_version, created_at, pw_changed_at, last_signin_at) VALUES ('m-tl15', ?, 'mac-tl15', 'x', 0, 'v', ?, ?, ?)")
+      .bind(PERSON, t, t, t + 3600).run();
+    const ck = await signIn();
+    const r = await call(e, `${BASE}/api/tools/timeline/${SHORT}`, { cookie: ck });
+    expect(r.status).toBe(200);
+    const d = await r.json<{ person: unknown; current: unknown[]; events: { title: string }[] }>();
+    expect(d.person).toEqual({ id: PERSON, name: "Ann Example" });
+    expect(d.current).toEqual([{ label: "Resiliency", value: "Waitlist" }]);
+    // The app account is kept under the long id, so it is looked up by the one Salesforce answered with.
+    expect(d.events.map((x) => x.title)).toEqual(["Last signed in to the WCF app", "Made an account in the WCF app", "Placed in Cohort 9"]);
+    await env.DB.prepare("DELETE FROM members WHERE id = 'm-tl15'").run();
+  });
+
   it("refuses an answer about someone else, and logs a look at one's own record", async () => {
     fake(answer());
     const ck = await signIn();
