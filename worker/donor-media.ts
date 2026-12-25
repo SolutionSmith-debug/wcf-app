@@ -26,6 +26,7 @@ import { checkPhoto } from "./photo-data";
 import { SalesforceError, apex } from "./salesforce";
 import { now } from "./session";
 import { checkStorageAlert, released, reserve, stored, takeOps, unreserve } from "./storage-budget";
+import { askLater, maybeSaved } from "./storage-unsure";
 import type { Env, Vars } from "./types";
 import { isClean } from "./video-check";
 import { MEDIA_MAX, SPONSOR_VIDEO_BYTES, type MediaKind } from "../src/lib/donor-pages";
@@ -166,7 +167,7 @@ donorMedia.post("/video/finish", requireAppWrite, async (c) => {
     await released(c.env, t.k);
   };
   // One write to put the pieces together; the reads are the ones isClean can make.
-  if (!(await takeOps(c.env, 1, TOP_MAX + 2))) {
+  if (!(await takeOps(c.env, 1, TOP_MAX + 3))) {
     await drop();
     return full(c);
   }
@@ -176,7 +177,9 @@ donorMedia.post("/video/finish", requireAppWrite, async (c) => {
     await stored(c.env, t.k, o.size);
     type = o.size === t.s ? await isClean(bucket, t.k, o.size) : null;
   } catch (e) {
-    await drop();
+    // Finished before, by a try whose answer was lost: that file may have its record.
+    if (await bucket.head(t.k).catch(() => null)) await askLater(c.env, t.k);
+    else await drop();
     return storageTrouble(c, "finish", e);
   }
   if (!type) {
@@ -189,7 +192,9 @@ donorMedia.post("/video/finish", requireAppWrite, async (c) => {
     await checkStorageAlert(c.env);
     return c.json(l);
   } catch (e) {
-    await drop();
+    // Salesforce may have saved it and only the answer was lost: then the file has to stay.
+    if (maybeSaved(e)) await askLater(c.env, t.k);
+    else await drop();
     await log(c, "donorpages.media", t.l, "add video", e);
     return trouble(c, e);
   }

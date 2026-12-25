@@ -105,6 +105,16 @@ private class WCF_AppReachTest {
         System.assertEquals(400, call(responder(), 'POST', 'call', null, new Map<String, Object>{ 'id' => oid, 'result' => 'spoke' }).get('_status'));
     }
 
+    @IsTest static void theSameCallSentAgainIsLoggedOnce() {
+        Id oid = risk().Id;
+        Map<String, Object> b = new Map<String, Object>{ 'id' => oid, 'result' => 'voicemail', 'note' => 'ZZ once', 'key' => '00000000-0000-4000-8000-000000000001' };
+        for (Integer i = 0; i < 2; i++) System.assertEquals(200, call(responder(), 'POST', 'call', null, b).get('_status'));
+        System.assertEquals(1, risk().Log__c.countMatches('ZZ once'));
+        b.put('key', '00000000-0000-4000-8000-000000000002');
+        call(responder(), 'POST', 'call', null, b);
+        System.assertEquals(2, risk().Log__c.countMatches('ZZ once'), 'another call is another line');
+    }
+
     @IsTest static void inTheAppOnlyTheyReadItAndNeverWhoWrote() {
         WCF_Outreach__c o = risk();
         Id other = [SELECT Id FROM Contact WHERE LastName = 'ReachTwo'].Id;

@@ -1,4 +1,5 @@
 import { ApiError, send } from "../lib/api";
+import { saveOnce } from "../lib/save-once";
 import type { Answers, Problem } from "../lib/form";
 import type { CheckinSave, MemberCheckin } from "../lib/checkin";
 import type { DogLessons } from "../lib/dog-lessons";
@@ -32,6 +33,9 @@ import type { MemberTrainingSessions, SessionAsk } from "../lib/training-session
 import type { FormTimeSend } from "../lib/form-time";
 
 const post = <T,>(path: string, body: Record<string, unknown> = {}) => send<T>(`/api/member${path}`, { method: "POST", body: JSON.stringify(body) });
+/** For something that must not be there twice: the same content sent again after a lost answer is one record. */
+const postOnce = <T,>(path: string, body: Record<string, unknown>) =>
+  saveOnce(path, body, (key) => send<T>(`/api/member${path}`, { method: "POST", body: JSON.stringify(body), headers: { "X-WCF-Save": key } }));
 
 /** The member's remaining class dates as a calendar file (a plain download, signed in by cookie). */
 export const CALENDAR_URL = "/api/member/class.ics";
@@ -179,14 +183,14 @@ export const memberApi = {
   amendUpload: (ref: string, v: Record<string, unknown>) => post<{ upload: HandlerUpload }>(`/handler/uploads/${encodeURIComponent(ref)}/amend`, v),
   removeUpload: (ref: string) => post<{ ok: true }>(`/handler/uploads/${encodeURIComponent(ref)}/remove`),
   practice: () => send<PracticeLog>("/api/member/handler/practice"),
-  logPractice: (v: { dog: string; date: string; minutes: number; skills: string[]; note: string }) => post<{ session: PracticeSession }>("/handler/practice", { ...v }),
+  logPractice: (v: { dog: string; date: string; minutes: number; skills: string[]; note: string }) => postOnce<{ session: PracticeSession }>("/handler/practice", { ...v }),
   setLevel: (v: { dog: string; skill: string; percent: number }) => post<{ level: CommandLevel }>("/handler/practice/level", { ...v }),
   commandLesson: (skill: string) => send<{ lesson: Lesson | null }>(`/api/member/handler/practice/lesson/${encodeURIComponent(skill)}`),
   removePractice: (ref: string) => post<{ ok: true }>(`/handler/practice/${encodeURIComponent(ref)}/remove`),
   /** The workbook in the lessons: refs come from the page it answered with. */
   workbook: () => send<MemberWorkbook>("/api/member/workbook"),
   workbookPage: (side: Side, n: number) => send<WorkbookPage>(`/api/member/workbook/${side}/${n}`),
-  workbookSave: (v: EntryInput) => post<EntrySaved>("/workbook/save", { ...v }),
+  workbookSave: (v: EntryInput) => (v.entry ? post : postOnce)<EntrySaved>("/workbook/save", { ...v }),
   workbookRemove: (entry: string) => post<{ ok: true }>("/workbook/remove", { entry }),
   workbookSeen: (side: Side, n: number) => post<{ ok: true }>("/workbook/seen", { side, n }),
   /** Their battle buddy. Every step answers with the panel as it stands after it. */
@@ -196,7 +200,7 @@ export const memberApi = {
   buddyPhone: (phone: string | null) => post<MemberBuddies>("/buddies/phone", { phone }),
   /** Fitness: refs come from the member's own page. */
   fitness: () => send<MemberFitness>("/api/member/fitness"),
-  logWorkout: (v: WorkoutInput) => post<{ entry: LoggedWorkout }>("/fitness/log", { ...v }),
+  logWorkout: (v: WorkoutInput) => postOnce<{ entry: LoggedWorkout }>("/fitness/log", { ...v }),
   removeWorkout: (entry: string) => post<{ ok: true }>("/fitness/log/remove", { entry }),
   lifting: () => send<MemberLifting>("/api/member/fitness/programs"),
   saveLift: (v: LiftInput) => post<{ ok: true }>("/fitness/lift", { ...v }),

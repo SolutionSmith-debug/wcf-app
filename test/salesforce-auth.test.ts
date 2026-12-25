@@ -175,6 +175,72 @@ describe("Log in with Salesforce", () => {
     expect(row!.refresh_enc).not.toContain("refresh-");
   });
 
+  /** Salesforce where access-1 has ended. renew() answers for the token renewal. */
+  function ended(renew: () => Response) {
+    let renewals = 0;
+    stubFetch((url, init) => {
+      if (url.endsWith("/services/oauth2/token")) {
+        renewals++;
+        return renew();
+      }
+      if (new Headers(init?.headers).get("Authorization") !== "Bearer access-2") return json([{ errorCode: "INVALID_SESSION_ID" }], 401);
+      return json({ asOf: "x", tiles: [], work: [] });
+    });
+    return () => renewals;
+  }
+
+  it("a page whose calls all find the token ended renews it once, and nobody is signed out", async () => {
+    salesforce();
+    const ck = await fullSignIn();
+    vi.restoreAllMocks();
+    // Each refresh token works once: a second try is refused, as Salesforce does.
+    let used = false;
+    const renewals = ended(() => {
+      if (used) return json({ error: "invalid_grant" }, 400);
+      used = true;
+      return json({ access_token: "access-2", refresh_token: "refresh-2" });
+    });
+    const all = await Promise.all(Array.from({ length: 12 }, () => call(e, `${BASE}/api/home`, { cookie: ck })));
+    expect(all.map((r) => r.status)).toEqual(Array(12).fill(200));
+    expect(renewals()).toBe(1);
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM app_state WHERE key LIKE 'refresh:%'").first<{ n: number }>())!.n).toBe(0);
+  });
+
+  it("trouble that passes says so and keeps the sign-in; a refusal ends it", async () => {
+    salesforce();
+    const ck = await fullSignIn();
+    for (const busy of [json({ error: "server_error" }, 503), json({ error: "temporarily_unavailable" }, 400)]) {
+      vi.restoreAllMocks();
+      ended(() => busy);
+      const r = await call(e, `${BASE}/api/home`, { cookie: ck });
+      expect([r.status, await r.json()]).toEqual([502, { error: "salesforce_unavailable" }]);
+    }
+    vi.restoreAllMocks();
+    ended(() => json({ error: "invalid_grant" }, 400));
+    expect((await call(e, `${BASE}/api/home`, { cookie: ck })).status).toBe(401);
+    vi.restoreAllMocks();
+    salesforce();
+    expect((await call(e, `${BASE}/api/home`, { cookie: ck })).status).toBe(401);
+  });
+
+  it("Salesforce out of calls for the day is trouble, not a missing permission", async () => {
+    salesforce();
+    const ck = await fullSignIn();
+    vi.restoreAllMocks();
+    stubFetch(() => json([{ errorCode: "REQUEST_LIMIT_EXCEEDED", message: "TotalRequests Limit exceeded." }], 403));
+    const r = await call(e, `${BASE}/api/home`, { cookie: ck });
+    expect([r.status, await r.json()]).toEqual([502, { error: "salesforce_unavailable" }]);
+  });
+
+  it("a sign-in that can't be read just now isn't ended", async () => {
+    salesforce();
+    const ck = await fullSignIn();
+    const broken = { ...e, DB: { ...env.DB, prepare: () => { throw new Error("D1 down"); } } as unknown as D1Database };
+    const r = await call(broken, `${BASE}/api/home`, { cookie: ck });
+    expect([r.status, r.headers.get("set-cookie")]).toEqual([503, null]);
+    expect((await call(e, `${BASE}/api/home`, { cookie: ck })).status).toBe(200);
+  });
+
   it("maps Salesforce 403 to forbidden without ending the session", async () => {
     salesforce({ apexStatus: [403] });
     const ck = await fullSignIn();

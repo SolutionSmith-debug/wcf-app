@@ -144,9 +144,9 @@ todo.get("/", async (c) => {
   if (c.req.url.includes("?")) return c.json({ error: "bad_request" }, 400);
   const mock = useMock(c.env, c.req.url), s = c.get("session");
   // Follow-ups first and alone: if the Salesforce sign-in needs renewing, that happens once, before the rest go out together.
-  let work: WorkItem[] | null = null, trouble: unknown = null;
+  let work: WorkItem[] | null = null, more = 0, trouble: unknown = null;
   try {
-    work = (await source(c).work("all")).items;
+    ({ items: work, more } = await source(c).work("all"));
   } catch (e) {
     if (e instanceof SalesforceError && e.code === "auth") return handleSfError(c, e);
     trouble = e;
@@ -162,7 +162,7 @@ todo.get("/", async (c) => {
 
   const got = sf.status === "fulfilled" ? cleanTodo(sf.value, mock) : { tracks: [], areas: [], items: [], failed: [], store: false };
   const out: TodoData = {
-    asOf: new Date().toISOString(), tracks: got.tracks, areas: got.areas, work: [], withOthers: {}, items: got.items, failed: got.failed,
+    asOf: new Date().toISOString(), tracks: got.tracks, areas: got.areas, work: [], withOthers: {}, more, items: got.items, failed: got.failed,
     listFailed: sf.status === "rejected", shop: got.store && (mock || shopConfigured(c.env)),
   };
   if (work) {

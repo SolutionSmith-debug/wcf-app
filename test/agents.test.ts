@@ -492,7 +492,7 @@ describe("changes through an agent", () => {
     const ok = await (await rpc(rw.access_token, "tools/call", { name: "record_outreach", arguments: { outreachId: OPEN_ITEM, status: "Contacted", note: "Left a message\u0007" } })).json<ToolResult>();
     expect(ok.result.isError).toBe(false);
     const post = sf.seen.find((s) => s.url === `${SF}/outreach`)!;
-    expect(JSON.parse(post.body!)).toEqual({ id: OPEN_ITEM, status: "Contacted", note: "Left a message" });
+    expect(JSON.parse(post.body!)).toEqual({ id: OPEN_ITEM, status: "Contacted", note: "Left a message", key: null });
     const log = (await auditRows("agent.record_outreach")).at(-1)!;
     expect(log).toMatchObject({ record_id: OPEN_ITEM, outcome: "ok", detail: "Test Agent: Contacted" });
     expect(JSON.stringify(log)).not.toContain("Left a message");

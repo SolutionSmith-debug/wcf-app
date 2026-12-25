@@ -30,6 +30,7 @@ import { checkin } from "./checkin";
 import { classDates } from "./class-dates";
 import { classNotes } from "./class-notes";
 import { governance } from "./governance";
+import { saveKey } from "./save-key";
 import { staffAccess } from "./staff-access";
 import { handler } from "./handler";
 import { handlerStaff } from "./handler-staff";
@@ -59,6 +60,7 @@ import { nearby } from "./nearby";
 import { access } from "./member-access";
 import { photo } from "./photo";
 import { sweepProofs } from "./proof-store";
+import { settleUnsure } from "./storage-unsure";
 import { storageDaily } from "./storage-budget";
 import { dueRemindersDaily } from "./reminders";
 import { trainingSessions } from "./training-sessions";
@@ -354,7 +356,7 @@ app.post("/api/outreach/:id", requireSession, requireAppWrite, async (c) => {
 
   const s = c.get("session");
   try {
-    const item = await source(c).updateOutreach(id, status as OutreachStatus, cleanNote);
+    const item = await source(c).updateOutreach(id, status as OutreachStatus, cleanNote, saveKey(c));
     await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "outreach.update", recordId: id, outcome: "ok", detail: status });
     return c.json({ item });
   } catch (e) {
@@ -679,6 +681,7 @@ export default {
       await step("agents", () => pruneAgents(env));
       await step("storage", () => storageDaily(env));
       await step("proofs", () => sweepProofs(env));
+      await step("unsure", () => settleUnsure(env));
       await step("reminders", async () => { await dueRemindersDaily(env); });
       await step("chat", () => chatDaily(env));
       await step("mark", () => markDaily(env));
