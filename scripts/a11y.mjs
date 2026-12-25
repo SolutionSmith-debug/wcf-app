@@ -1200,7 +1200,7 @@ const memberSteps = (t) => [
   }],
   ["/member/community (a post about them, and From WCF)", async () => {
     await t.go("/member/community");
-    await t.page.waitForSelector(".about-you");
+    await t.page.waitForSelector(".posts-about-you");
     await t.page.locator(".vtabs button", { hasText: "From WCF" }).click();
     await t.page.waitForSelector(".forum-thread.is-feature");
   }],
