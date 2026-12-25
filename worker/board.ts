@@ -333,7 +333,8 @@ export function readOp(op: string, b: Record<string, unknown> | null): Record<st
         out[k] = v.trim();
         break;
       case "n":
-        if (typeof v !== "number" || !Number.isFinite(v) || v < f.min || v > f.max || Math.round(v * 100) !== v * 100) return "bad_number";
+        // At most two decimal places, checked as written: a computer holds 2500.55 x 100 as 250055.00000000003, so multiplying refused real amounts.
+        if (typeof v !== "number" || !Number.isFinite(v) || v < f.min || v > f.max || Number(v.toFixed(2)) !== v) return "bad_number";
         out[k] = v;
         break;
       case "enum":

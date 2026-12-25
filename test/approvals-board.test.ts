@@ -87,6 +87,12 @@ describe("board operations: what the app accepts", () => {
     expect(readOp("nothing", {})).toBe("bad_request");
   });
 
+  it("takes a pledge in dollars and cents, and nothing finer than a cent", () => {
+    // The same arithmetic as an approval's amount: 2500.55 x 100 is held as 250055.00000000003, so multiplying refused it as out of range.
+    for (const pledge of [2500.55, 131072.02, 150000, 0]) expect(readOp("execution", { id: ITEM, pledge })).toEqual({ id: ITEM, pledge });
+    expect(readOp("execution", { id: ITEM, pledge: 2500.555 })).toBe("bad_number");
+  });
+
   it("keeps directors out until director sign-in is opened", () => {
     expect(shapeRoles({ director: true, seatId: ITEM, seatName: "Seat" }, false)).toMatchObject({ director: false, seatId: null, directorsOpen: false });
     expect(shapeRoles({ director: true, seatId: ITEM, seatName: "Seat" }, true)).toMatchObject({ director: true, seatId: ITEM, directorsOpen: true });
