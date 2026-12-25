@@ -18,6 +18,7 @@ import type { MinePlace } from "../lib/member-workouts";
 import { memberApi, memberError } from "./api";
 import { LeaderboardPage } from "./LeaderboardPage";
 import { LiftingPage, type LiftDone } from "./LiftingPage";
+import { AddPlan, type Added } from "./MyPlans";
 import { MyWorkoutsPage } from "./MyWorkoutsPage";
 import { Message, fullDate, longDay, useAction, useMemberRead } from "./parts";
 
@@ -48,6 +49,10 @@ export function FitnessPage({ tab, athlete, lift, mine, community, onEnd }: { ta
   // A WCF workout they chose "I did this" on, or a program they did a day of: the form on the first tab starts from it.
   const [doing, setDoing] = useState<LiftDone | null>(null);
   const did = (i: LiftDone) => { setDoing(i); navigate("/member/fitness"); };
+  // One of WCF's they just added to their own: My workouts says so, until they go somewhere else.
+  const [added, setAdded] = useState<Added | null>(null);
+  useEffect(() => { if (tab !== "mine") setAdded(null); }, [tab]);
+  const planned = useCallback((ref: string, days: number[] | null) => change((d) => ({ ...d, items: d.items.map((i) => (i.ref === ref ? { ...i, days } : i)) })), [change]);
   const of = (kind: FitnessKind) => data?.items.filter((i) => i.kind === kind) ?? [];
   const top = (
     <>
@@ -57,9 +62,9 @@ export function FitnessPage({ tab, athlete, lift, mine, community, onEnd }: { ta
   );
   // Programs go deep, so they have their own page, their own data, and their own title below the first page.
   if (tab === "leaderboard") return <LeaderboardPage tabs={top} who={athlete} onEnd={onEnd} />;
-  if (tab === "stretch") return <LiftingPage place={undefined} stretch tabs={top} onDid={did} onEnd={onEnd} />;
-  if (tab === "programs") return <LiftingPage place={lift} tabs={top} onDid={did} onEnd={onEnd} />;
-  if (tab === "mine") return <MyWorkoutsPage place={mine ?? {}} tabs={top} community={community} onDid={did} onEnd={onEnd} />;
+  if (tab === "stretch") return <LiftingPage place={undefined} stretch tabs={top} onDid={did} onAdded={setAdded} onEnd={onEnd} />;
+  if (tab === "programs") return <LiftingPage place={lift} tabs={top} onDid={did} onAdded={setAdded} onEnd={onEnd} />;
+  if (tab === "mine") return <MyWorkoutsPage place={mine ?? {}} tabs={top} community={community} fit={data} fitProblem={r.problem} fitRetry={r.retry} added={added} onPlanned={planned} onDid={did} onEnd={onEnd} />;
   return (
     <>
       {top}
@@ -68,7 +73,7 @@ export function FitnessPage({ tab, athlete, lift, mine, community, onEnd }: { ta
         <p className="error" role="alert">We can&rsquo;t show this right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>
       ))}
       {data && tab === "" && <MyLog data={data} change={change} doing={doing} onDone={() => setDoing(null)} />}
-      {data && tab === "workouts" && <Workouts list={of("Workout")} onDid={did} />}
+      {data && tab === "workouts" && <Workouts list={of("Workout")} onDid={did} onAdded={(a, ref) => { planned(ref, a.days); setAdded(a); }} />}
       {data && tab === "challenges" && <Challenges list={of("Challenge")} log={data.log} change={change} />}
       {data && tab === "recipes" && <Recipes list={of("Recipe")} />}
     </>
@@ -254,16 +259,21 @@ function Share({ share, onChanged }: { share: FitnessShare; onChanged: (s: Fitne
 
 // ── what WCF shows ───────────────────────────────────────────────────────────
 
-function Workouts({ list, onDid }: { list: FitnessItem[]; onDid: (i: FitnessItem) => void }) {
+function Workouts({ list, onDid, onAdded }: { list: FitnessItem[]; onDid: (i: FitnessItem) => void; onAdded: (a: Added, ref: string) => void }) {
   const { shown, more } = useFirst(list, "workouts");
   return (
     <>
-      <p className="lede-sub">Workouts from WCF. Pick one, do it your way, and add it to your log.</p>
+      <p className="lede-sub">Workouts from WCF. Do one your way and log it, or add it to your workouts to do it each week.</p>
       {list.length === 0 && <p className="notice-plain">Nothing here yet. You can still log any workout of your own in <a href="/member/fitness" onClick={onLink}>My log</a>.</p>}
       <ul className="fit-list">
         {shown.map((i) => (
           <li key={i.ref}>
-            <FitnessCard item={i}><div className="row-actions"><button type="button" className="btn-line" onClick={() => onDid(i)}><Icon name="dumbbell" />I did this<span className="sr-only">: {i.title}</span></button></div></FitnessCard>
+            <FitnessCard item={i} tag={i.days ? "In your workouts" : undefined}>
+              <div className="row-actions">
+                <AddPlan item={i} weeks={null} onAdded={onAdded} />
+                <button type="button" className="btn-line" onClick={() => onDid(i)}>I did this<span className="sr-only">: {i.title}</span></button>
+              </div>
+            </FitnessCard>
           </li>
         ))}
       </ul>

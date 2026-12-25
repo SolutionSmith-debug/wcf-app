@@ -8,6 +8,7 @@
 //   GET  /programs     the lifting programs and exercise pages WCF shows, and the sets they logged
 //   POST /lift         {program: ref, week, day, slot, exercise, date, sets}     one line of a program's table; no sets = take it back
 //   POST /lift/restart {program: ref}                                            the tables start empty, their history stays
+//   POST /plan         {item: ref, days: [1, 3, 5]}   adds a WCF workout or program to their own workouts, on those weekdays; no days = take it off
 //   POST /share        {on: true, version} or {on: false}    version = the words they just read (SHARE_TERMS)
 //
 // OFF unless MEMBER_FITNESS is "1". For everyone with an account (Seth, Dec 24 2026; people in a program only before that).
@@ -39,6 +40,7 @@ import type { Env, MemberVars } from "./types";
 import { CONTACT_EMAIL } from "../src/legal/links";
 import { isDay, prose } from "../src/lib/donor-pages";
 import { EFFORTS, MINUTES_MAX, NOTE_MAX, SHARE_TERMS, areaOf, type FitnessItem, type FitnessShare, type LoggedWorkout, type MemberFitness } from "../src/lib/fitness";
+import { cleanDays, packDays, unpackDays } from "../src/lib/my-plans";
 import { LIFT_MAX, PLAN_MAX, packSets, unpackSets, type ExercisePage, type Lift, type MemberLifting, type ProgramText } from "../src/lib/lifting";
 
 export const FITNESS_BASE = "/services/apexrest/wcfmemberfitness/v1";
@@ -52,7 +54,7 @@ async function entry(env: Env, contactId: string, raw: unknown): Promise<LoggedW
 }
 async function item(env: Env, contactId: string, raw: unknown): Promise<FitnessItem | null> {
   const o = obj(raw), i = shapeItem(o);
-  return i && isId(o.id) ? { ...i, ref: await refTo(env, contactId, "fititem", o.id), joined: i.kind === "Challenge" && o.joined === true } : null;
+  return i && isId(o.id) ? { ...i, ref: await refTo(env, contactId, "fititem", o.id), joined: i.kind === "Challenge" && o.joined === true, days: i.kind === "Workout" ? unpackDays(o.days) : null } : null;
 }
 /** On only if they agreed to the words as they are today: staff see nobody who agreed to older ones. */
 function share(raw: Record<string, unknown>): FitnessShare {
@@ -84,7 +86,7 @@ export async function shapeLifting(env: Env, contactId: string, raw: Record<stri
     if (i.kind !== "Program" || !i.plan) continue;
     const ref = await refTo(env, contactId, "fititem", o.id);
     refs.set(o.id, ref);
-    programs.push({ ref, title, about, activity, minutes, level, needs, steps, plan: i.plan });
+    programs.push({ ref, title, about, activity, minutes, level, needs, steps, plan: i.plan, days: unpackDays(o.days) });
   }
   const lifts = list(raw.lifts, 2000).flatMap((o): Lift[] => {
     const week = wholeIn(o.week, PLAN_MAX.weeks), day = wholeIn(o.day, PLAN_MAX.days), slot = wholeIn(o.slot, PLAN_MAX.rows), exercise = words(o.exercise, LIFT_MAX.name), sets = unpackSets(o.sets);
@@ -255,6 +257,25 @@ fitness.post("/lift/restart", requireAppWrite, async (c) => {
     return c.json({ ok: true });
   } catch (e) {
     return trouble(c, "restart", e);
+  }
+});
+
+fitness.post("/plan", requireAppWrite, async (c) => {
+  const b = await jsonObject(c), m = c.get("member");
+  if (!only(b, ["item", "days"])) return c.json({ error: "bad_request" }, 400);
+  const days = cleanDays(b.days);
+  if (!days) return c.json({ error: "bad_details" }, 400);
+  const item = await idIn(c.env, m.contactId, "fititem", b.item);
+  if (!item) return c.json({ error: "not_found" }, 404);
+  const w = await slow(c);
+  if (w) return wait(c, w);
+  try {
+    const want = days.length ? packDays(days) : null;
+    if (((await ask(c.env, mock(c), "/plan", m.contactId, { item, days: want })).days ?? null) !== want) throw unreadable("the answer");
+    await log(c, "member.fitness", m.contactId, "ok", want ? "WCF workout added or its days changed" : "WCF workout taken off their own"); // never which one, or the days
+    return c.json({ days: want ? days : null });
+  } catch (e) {
+    return trouble(c, "plan", e);
   }
 });
 

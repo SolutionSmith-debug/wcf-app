@@ -73,8 +73,8 @@ export interface FitnessWords {
 export const NO_WORDS: Omit<FitnessWords, "kind" | "title" | "about"> = {
   activity: null, minutes: null, level: null, needs: [], steps: [], serves: null, goalType: null, goal: null, starts: null, ends: null, plan: null, watch: [], swap: null, video: null, also: [],
 };
-/** As a member gets it. ref is an opaque handle for this member only. */
-export interface FitnessItem extends FitnessWords { ref: string; joined: boolean }
+/** As a member gets it. ref is an opaque handle for this member only. days: the weekdays they do a workout on, once they added it to their own (my-plans.ts). */
+export interface FitnessItem extends FitnessWords { ref: string; joined: boolean; days: number[] | null }
 export interface LoggedWorkout { ref: string; date: string; activity: string; minutes: number; effort: Effort | null; note: string | null; workout: string | null }
 export interface FitnessShare { on: boolean; since: string | null }
 /** GET /api/member/fitness */

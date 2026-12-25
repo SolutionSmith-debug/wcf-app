@@ -4120,6 +4120,7 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
     if (route === "log") return json({ contactId, entry: { ...row(own, String(b.note)), minutes: b.minutes } });
     if (route === "log/remove") return b.entry === own ? json({ contactId, removed: true }) : json({ error: "not_found" }, 404);
     if (route === "challenge") return json({ contactId, joined: b.join });
+    if (route === "plan") return json({ contactId, days: b.days, item: b.item });
     shares[contact] = b.on ? { shares: true, since: today, version: String(b.version) } : { shares: false, since: null, version: null };
     return json({ contactId, ...shares[contact] });
   };
@@ -4135,7 +4136,7 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
     expect((await (await a.go("/api/member/session")).json<{ fitnessOpen: boolean }>()).fitnessOpen).toBe(false);
     expect((await a.go(F)).status).toBe(503);
     expect((await a.go(`${F}/programs`)).status).toBe(503);
-    for (const p of ["log", "log/remove", "challenge", "share", "lift", "lift/restart"]) expect((await a.post(`${F}/${p}`, good)).status, p).toBe(503);
+    for (const p of ["log", "log/remove", "challenge", "share", "lift", "lift/restart", "plan"]) expect((await a.post(`${F}/${p}`, good)).status, p).toBe(503);
     expect((await new Browser(ef).go(F)).status).toBe(401);
     part[CONTACT_B] = { ...part[CONTACT_B], program: false };
     const b = await join(CONTACT_B, "bo@example.org", ef);
@@ -4174,6 +4175,26 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
     expect(calls).toEqual([]);
     expect((await a.post(`${F}/log/remove`, { entry: pa.log[0].ref })).status).toBe(200);
     expect(calls).toEqual([{ route: "log/remove", contact: CONTACT_A, body: { contact: CONTACT_A, entry: LOG_A } }]);
+  });
+
+  it("puts a WCF workout or program among their own only, on weekdays that make sense", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
+    type Lifts = { programs: { ref: string; days: number[] | null }[] };
+    const pa = await (await a.go(`${F}/programs`)).json<Lifts>(), pb = await (await b.go(`${F}/programs`)).json<Lifts>(), item = pa.programs[0].ref;
+    expect(pa.programs[0].days).toBeNull();
+    calls = [];
+    for (const no of [pb.programs[0].ref, PROGRAM, null, 7]) expect((await a.post(`${F}/plan`, { item: no, days: [1] })).status).toBe(404);
+    for (const extra of [{ contact: CONTACT_B }, { member: CONTACT_B }, { id: PROGRAM }]) expect((await a.post(`${F}/plan`, { item, days: [1], ...extra })).status).toBe(400);
+    for (const days of [null, "135", [0], [8], [1, 1], [1.5], ["1"]]) expect((await a.post(`${F}/plan`, { item, days })).status, JSON.stringify(days)).toBe(400);
+    expect(calls).toEqual([]);
+    expect(await a.post(`${F}/plan`, { item, days: [5, 1, 3] })).toEqual({ status: 200, body: { days: [1, 3, 5] } });
+    expect(await a.post(`${F}/plan`, { item, days: [] })).toEqual({ status: 200, body: { days: null } });
+    expect(calls.map((x) => x.body)).toEqual([{ contact: CONTACT_A, item: PROGRAM, days: "135" }, { contact: CONTACT_A, item: PROGRAM, days: null }]);
+    const rows = (await env.DB.prepare("SELECT detail FROM audit_log WHERE action = 'member.fitness'").all<{ detail: string }>()).results;
+    expect(rows.map((x) => x.detail)).toEqual(["WCF workout added or its days changed", "WCF workout taken off their own"]);
+    answerFor = CONTACT_B;
+    expect((await a.post(`${F}/plan`, { item, days: [1] })).status).toBe(502);
   });
 
   it("refuses an answer that is about someone else", async () => {

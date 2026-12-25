@@ -115,3 +115,16 @@
 @media (max-width: 460px) { .build-three { grid-template-columns: 5em minmax(0, 1fr); } .build-three > :last-child { grid-column: 1 / -1; } }
 .shared-workout { margin: 12px 0; padding: 12px 14px; border: 1px solid var(--edge); border-left: var(--bar) solid #DB0000; border-radius: var(--r2); }
 .shared-workout > p:first-child { margin: 0 0 8px; overflow-wrap: anywhere; }
+
+/* My workouts: the week, and the days someone picked */
+.my-week { list-style: none; margin: 0 0 14px; padding: 0; }
+.my-week > li { padding: 14px 0 14px 14px; border-left: var(--bar) solid var(--edge); }
+.my-week > li + li { margin-top: 10px; }
+.my-week > li.now { border-left-color: #DB0000; }
+.my-week h3 { margin: 0 0 4px; font-size: 18px; }
+.my-session p { margin: 2px 0 6px; overflow-wrap: anywhere; }
+.my-session + .my-session { margin-top: 14px; }
+.my-done { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+.my-days { margin: 12px 0 0; padding: 0; border: 0; min-width: 0; }
+.my-days legend { margin-bottom: 8px; padding: 0; font-weight: 700; }
+.my-wcf { margin: 28px 0 36px; }

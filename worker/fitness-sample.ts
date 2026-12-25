@@ -76,6 +76,8 @@ const lifts: LiftRow[] = (() => {
 })();
 
 const joined = new Map<string, Set<string>>([[JORDAN, new Set([TWELVE.id, FALL.id])]]);
+/** WCF workouts and programs on someone's own list, and on which weekdays. The sample member has a program and a workout. */
+const plans = new Map<string, Map<string, string>>([[JORDAN, new Map([[items.find((i) => i.kind === "Program")!.id, "135"], [TWENTY.id, "26"]])]]);
 const shares = new Map<string, string>();   // who shares, and since when
 
 const words = (i: Item) => ({ id: i.id, ...Object.fromEntries((["kind", "title", "about", "activity", "minutes", "level", "needs", "steps", "serves", "goalType", "goal", "starts", "ends", "plan", "watch", "swap", "video", "also"] as const).map((k) => [k, i[k]])) });
@@ -85,19 +87,19 @@ const row = (e: Entry) => ({ ...e, workout: items.find((i) => i.id === e.workout
 const sharing = (m: string) => ({ shares: shares.has(m), since: shares.get(m) ?? null, version: shares.has(m) ? SHARE_TERMS.version : null });
 
 export function sampleMemberFitness(path: string, me: string, b: Record<string, unknown>): Record<string, unknown> {
-  const mine = joined.get(me) ?? new Set<string>(), item = (id: unknown, ...kinds: string[]) => {
+  const plan = plans.get(me) ?? new Map<string, string>(), mine = joined.get(me) ?? new Set<string>(), item = (id: unknown, ...kinds: string[]) => {
     const i = items.find((x) => x.id === id && kinds.includes(x.kind) && live(x));
     if (!i) throw new SampleStop(404, "not_found");
     return i;
   };
   if (path === "/mine") {
     return {
-      contactId: me, activities: ACTIVITIES, ...sharing(me), items: items.filter((i) => live(i) && !LIFTING.includes(i.kind)).map((i) => ({ ...words(i), joined: mine.has(i.id) })),
+      contactId: me, activities: ACTIVITIES, ...sharing(me), items: items.filter((i) => live(i) && !LIFTING.includes(i.kind)).map((i) => ({ ...words(i), joined: mine.has(i.id), days: plan.get(i.id) ?? null })),
       log: entries.filter((e) => e.member === me && e.date >= day(91)).sort((x, y) => y.date.localeCompare(x.date) || y.id.localeCompare(x.id)).map(row),
     };
   }
   if (path === "/programs") {
-    return { contactId: me, items: items.filter((i) => live(i) && LIFTING.includes(i.kind)).map(words), lifts: lifts.filter((l) => l.member === me).sort((x, y) => y.date.localeCompare(x.date)) };
+    return { contactId: me, items: items.filter((i) => live(i) && LIFTING.includes(i.kind)).map((i) => ({ ...words(i), days: plan.get(i.id) ?? null })), lifts: lifts.filter((l) => l.member === me).sort((x, y) => y.date.localeCompare(x.date)) };
   }
   if (path === "/lift") {
     const p = item(b.program, "Program"), same = (l: LiftRow) => l.member === me && l.program === p.id && !l.past && l.week === b.week && l.day === b.day && l.slot === b.slot && l.exercise === b.exercise;
@@ -134,6 +136,13 @@ export function sampleMemberFitness(path: string, me: string, b: Record<string, 
     joined.set(me, mine);
     return { contactId: me, joined: b.join };
   }
+  if (path === "/plan") {
+    const i = item(b.item, "Workout", "Program");
+    if (typeof b.days === "string") plan.set(i.id, b.days);
+    else plan.delete(i.id);
+    plans.set(me, plan);
+    return { contactId: me, days: b.days };
+  }
   if (b.on) shares.set(me, shares.get(me) ?? day(0));
   else shares.delete(me);
   return { contactId: me, ...sharing(me) };
@@ -141,7 +150,7 @@ export function sampleMemberFitness(path: string, me: string, b: Record<string, 
 
 // ── staff ────────────────────────────────────────────────────────────────────
 
-const used = (i: Item) => [...joined.values()].some((s) => s.has(i.id)) || entries.some((e) => e.workout === i.id) || lifts.some((l) => l.program === i.id);
+const used = (i: Item) => [...plans.values()].some((p) => p.has(i.id)) || [...joined.values()].some((s) => s.has(i.id)) || entries.some((e) => e.workout === i.id) || lifts.some((l) => l.program === i.id);
 const version = (i: Item) => `sample${i.id.slice(9)}v${i.edits}`;
 const view = (i: Item) => ({ ...words(i), version: version(i), shown: i.shown, shownOn: i.shownOn, shownBy: i.shownBy, used: used(i) });
 export const sampleStaffItems = () => ({ activities: ACTIVITIES, items: items.map(view) });

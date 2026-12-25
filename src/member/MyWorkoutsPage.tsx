@@ -1,9 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useFirst } from "../components/FirstRows";
+import type { MemberFitness } from "../lib/fitness";
 import { Careful, DayTable, HowTo } from "../components/LiftViews";
 import { Icon } from "../components/Icon";
 import { titleClass, todayEt } from "../lib/format";
-import { LIFT_MAX, PLAN_MAX, findExercise, liftsOf, sameName, setsText, slugOf, timed, type LiftSet, type MemberLifting } from "../lib/lifting";
+import { LIFT_MAX, PLAN_MAX, findExercise, liftsOf, readPlan, sameName, setsText, slugOf, timed, type LiftSet, type MemberLifting } from "../lib/lifting";
 import {
   BUILD_HREF, BUILT_MAX, MINE_HREF, asDay, builtHref, builtLiftOn, cleanWorkout, editHref, type BuiltLift, type BuiltRow, type MinePlace, type MyWorkout, type MyWorkouts,
 } from "../lib/member-workouts";
@@ -11,6 +12,7 @@ import { navigate, onLink, onLinkUp } from "../lib/router";
 import { memberApi } from "./api";
 import { Sure } from "./forum-parts";
 import { History, Private, SetForm, type LiftDone } from "./LiftingPage";
+import { MyPlans, type Added } from "./MyPlans";
 import { Message, longDay, useAction, useMemberRead } from "./parts";
 import { ShareWorkout } from "./ShareWorkout";
 import { workoutError } from "./workout-error";
@@ -20,27 +22,36 @@ type Change = (f: (d: MyWorkouts) => MyWorkouts) => void;
 /**
  * Workouts a member builds (Seth, Dec 23 2026: "a workout builder for each person where they can share it with other
  * users or in posts"). The list, one workout, one exercise in it (reps and weight, as in WCF's programs), and the
- * builder, each with its own address. A workout is only theirs until they share it, one post or message at a time.
+ * builder, each with its own address. The list opens on WCF's workouts and programs they added (MyPlans.tsx). A workout is only theirs until they share it, one post or message at a time.
  */
-export function MyWorkoutsPage({ place, tabs, community, onDid, onEnd }: { place: MinePlace; tabs: ReactNode; community: boolean; onDid: (p: LiftDone) => void; onEnd: (why: string) => void }) {
+export function MyWorkoutsPage({ place, tabs, community, fit, fitProblem, fitRetry, added, onPlanned, onDid, onEnd }: {
+  place: MinePlace; tabs: ReactNode; community: boolean; fit: MemberFitness | null; fitProblem: "off" | "down" | null; fitRetry: () => void; added: Added | null;
+  onPlanned: (ref: string, days: number[] | null) => void; onDid: (p: LiftDone) => void; onEnd: (why: string) => void;
+}) {
   const r = useMemberRead(memberApi.workouts, onEnd), l = useMemberRead(memberApi.lifting, onEnd);
   const [data, setData] = useState<MyWorkouts | null>(null);
   useEffect(() => { if (r.data) setData(r.data); }, [r.data]);
   const change: Change = (f) => setData((d) => d && f(d));
-  const problem = r.problem || l.problem;
-  if (!data || !l.data) {
+  const [days, setDays] = useState<Record<string, number[] | null>>({});
+  const programs = useMemo(() => (l.data?.programs ?? []).map((p) => ({ ...p, days: p.ref in days ? days[p.ref]! : p.days, weeks: readPlan(p.plan).weeks })), [l.data?.programs, days]);
+  const planned = (ref: string, d: number[] | null) => {
+    setDays((all) => ({ ...all, [ref]: d }));
+    onPlanned(ref, d);
+  };
+  const problem = r.problem || l.problem || fitProblem;
+  if (!data || !l.data || !fit) {
     return (
       <>
         {tabs}
         {!problem ? <p className="empty">Loading…</p> : problem === "off" ? <p className="notice-plain">This page isn&rsquo;t open yet.</p>
-          : <p className="error" role="alert">We can&rsquo;t show this right now. <button type="button" className="link-btn" onClick={() => { r.retry(); l.retry(); }}>Try again</button></p>}
+          : <p className="error" role="alert">We can&rsquo;t show this right now. <button type="button" className="link-btn" onClick={() => { r.retry(); l.retry(); fitRetry(); }}>Try again</button></p>}
       </>
     );
   }
   const w = place.workout ? data.workouts.find((x) => slugOf(x.title) === place.workout) : undefined;
   if (place.workout && !w) return <Gone />;
   if (place.build) return <Builder key={w?.ref ?? "new"} w={w} others={data.workouts.filter((x) => x !== w)} world={l.data} change={change} />;
-  if (!w) return <>{tabs}<List list={data.workouts} /></>;
+  if (!w) return <>{tabs}<List list={data.workouts}><MyPlans programs={programs} lifts={l.data.lifts} fit={fit} added={added} onDid={onDid} onDays={planned} /></List></>;
   const row = place.slot ? w.rows[place.slot - 1] : undefined;
   if (place.slot && !row) return <Gone />;
   return row ? <OneExercise key={`${w.ref}-${place.slot}`} w={w} row={row} slot={place.slot!} lifts={data.lifts} had={r.data?.lifts ?? data.lifts} world={l.data} change={change} />
@@ -54,11 +65,14 @@ const Gone = () => (
   </>
 );
 
-function List({ list }: { list: MyWorkout[] }) {
+function List({ list, children }: { list: MyWorkout[]; children: ReactNode }) {
   const { shown, more } = useFirst(list, "workouts");
   return (
     <>
-      <p className="lede-sub">Build a workout of your own, log what you lift, and share it if you want to. Only you see it until you share it.</p>
+      <p className="lede-sub">What you do and when: WCF&rsquo;s programs and workouts you added, and workouts you build.</p>
+      {children}
+      <h2 id="built-h">Workouts you built</h2>
+      <p>Build a workout of your own, log what you lift, and share it if you want to. Only you see it until you share it.</p>
       <p><a className="btn-red" href={BUILD_HREF} onClick={onLink}><Icon name="dumbbell" />Build a workout</a></p>
       {list.length === 0 && <p className="notice-plain">Nothing here yet. Build one, or save a copy of one another member shares.</p>}
       <ul className="fit-list">
@@ -67,7 +81,7 @@ function List({ list }: { list: MyWorkout[] }) {
             <article className="fit-card">
               <header className="fit-face">
                 <p className="fit-num"><b>{w.rows.length}</b> {w.rows.length === 1 ? "exercise" : "exercises"}</p>
-                <div className="fit-name"><h2 className="fit-title">{w.title}</h2></div>
+                <div className="fit-name"><h3 className="fit-title">{w.title}</h3></div>
                 <span className="fit-mark"><Icon name="dumbbell" size={44} /></span>
               </header>
               <div className="fit-body">
