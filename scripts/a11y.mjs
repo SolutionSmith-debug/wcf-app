@@ -287,6 +287,23 @@ const memberSteps = (t) => [
     await t.page.locator("button", { hasText: "Publish to donors" }).click();
     await t.page.waitForSelector(".dp-list [role=alert]");
   }],
+  ["/store (a label's prices)", async () => {
+    await t.go("/store");
+    await t.page.getByRole("button", { name: /^Shipping label.*order 9005/ }).click();
+    await t.page.getByRole("button", { name: "See prices" }).click();
+    await t.page.waitForSelector(".store-prices");
+  }],
+  ["/store (a label already bought, about to void)", async () => {
+    await t.go("/store");
+    await t.page.getByRole("button", { name: /^Shipping label.*order 8998/ }).click();
+    await t.page.getByRole("button", { name: "Void label" }).click();
+  }],
+  ["/store (marking shipped, with a problem)", async () => {
+    await t.go("/store");
+    await t.page.getByRole("button", { name: /^Mark shipped.*order 9005/ }).click();
+    await t.page.locator(".store-panel button[type=submit]").click();
+    await t.page.waitForSelector(".store-panel .error");
+  }],
   ["/store/products (adding a product, with problems)", async () => {
     await t.go("/store/products");
     await t.page.click("button:has-text('Add a product')");

@@ -95,6 +95,7 @@ import { mcp } from "./mcp";
 import { attendanceStaff } from "./attendance";
 import { memberShop, shopStaff } from "./shop-control";
 import { store } from "./store";
+import { storeLabel } from "./store-label";
 import { path } from "./path";
 import { progress } from "./progress";
 import { reach } from "./reach";
@@ -602,8 +603,9 @@ app.route("/api/progress", progress);
 app.route("/api/path", path);
 // One service dog application: answers, files, and the contact log for its references (dog-review.ts).
 app.route("/api/dog-review", dogReview);
-// Store orders: the website shop's orders, printed and shipped (store.ts).
+// Store orders: the website shop's orders, printed and shipped (store.ts), and their shipping labels (store-label.ts).
 app.route("/api/store", store);
+app.route("/api/store", storeLabel);
 // Products on the website and in the members' shop: prices, stock, pictures and where each one shows (shop-control.ts).
 app.route("/api/shop", shopStaff);
 // The member community for staff: moderators' waiting list, spaces, settings (forum-staff.ts).

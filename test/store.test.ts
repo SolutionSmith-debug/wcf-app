@@ -44,6 +44,12 @@ describe("store orders: re-shaping the shop's answer", () => {
     for (const status of ["failed", "cancelled", "refunded", "pending", "wc-processing", null]) expect(one({ status })).toBeUndefined();
   });
 
+  it("tells an order staff put on hold from one that isn't paid, and changes and labels are off unless said", () => {
+    expect(one({ status: "on-hold", heldAt: "2026-12-22T14:00:00Z" }).step).toBe("held");
+    expect(cleanStore(answer([]), null)).toMatchObject({ changes: false, labels: false });
+    expect(cleanStore({ ...answer([]), changes: true }, null).changes).toBe(true);
+  });
+
   it("flags late orders and ones ShipStation never got, at the shop email's limits", () => {
     expect(one({ placedAt: "2026-12-19T17:00:00Z" })).toMatchObject({ days: 3, late: true });
     expect(one({ placedAt: "2026-12-19T17:00:01Z" })).toMatchObject({ days: 2, late: false });
@@ -180,6 +186,41 @@ describe("store orders: routes", () => {
     expect(await (await mark("3801", { printed: true })).json()).toEqual({ error: "order_not_found" });
   });
 
+  const go = (id: string, body: unknown) => call(E(), `${APP}/api/store/orders/${id}/status`, { method: "POST", write: true, cookie, body: JSON.stringify(body) });
+  it("moves an order along, logs the move and never the tracking number", async () => {
+    const asked: unknown[] = [];
+    const after: Record<string, Record<string, unknown>> = {
+      packed: { packedAt: "2026-12-22T16:00:00Z", printedAt: "2026-12-22T15:00:00Z" }, unpacked: {}, hold: { status: "on-hold", heldAt: "2026-12-22T16:00:00Z" }, unhold: {},
+      shipped: { status: "completed", tracking: [{ carrier: "USPS", number: "9400123" }] }, reopen: {},
+    };
+    shop = (path, body) => { asked.push([path, body]); return json({ order: order(after[String(body.to)]) }); };
+    await world();
+    for (const to of Object.keys(after)) {
+      expect((await go("3801", to === "shipped" ? { to, carrier: "USPS", number: "9400123" } : { to })).status).toBe(200);
+      expect(await lastLog()).toEqual({ action: `store.${to}`, outcome: "ok", detail: "order 3801" });
+    }
+    expect(asked[4]).toEqual(["/wp-json/wcf/v1/app-orders/status", { order: 3801, to: "shipped", carrier: "USPS", number: "9400123" }]);
+  });
+
+  it("never reports a move the shop didn't make, and says why it wouldn't", async () => {
+    await world();
+    for (const to of ["packed", "hold", "shipped"]) { shop = () => json({ order: order() }); expect((await go("3801", { to })).status).toBe(502); }
+    shop = () => json({ error: "changes_off" }, 409);
+    expect(await (await go("3801", { to: "packed" })).json()).toEqual({ error: "store_changes_off" });
+    shop = () => json({ error: "moved" }, 409);
+    expect(await (await go("3801", { to: "packed" })).json()).toEqual({ error: "order_moved" });
+    allowed = false; keys = [];
+    expect((await go("3801", { to: "packed" })).status).toBe(403);
+    expect(keys).toEqual([]);
+  });
+
+  it("takes only the known moves", async () => {
+    await world();
+    for (const body of [{}, { to: "refunded" }, { to: "cancelled" }, { to: "packed", carrier: "USPS", number: "9400" }, { to: "shipped", carrier: "USPS" }, { to: "shipped", number: "9400" },
+      { to: "shipped", carrier: "Pony", number: "9400" }, { to: "shipped", carrier: "USPS", number: "<b>9400" }, { to: "packed", price: 1 }]) expect([body, (await go("3801", body)).status]).toEqual([body, 400]);
+    expect(keys).toEqual([]);
+  });
+
   it("takes only an order number and one true or false, from the app itself", async () => {
     await world();
     for (const id of ["0", "-1", "3801x", "3801%2F..", "9".repeat(20)]) expect((await mark(id, { printed: true })).status).toBeGreaterThanOrEqual(400);
@@ -196,7 +237,7 @@ describe("store orders: sample data", () => {
     const cookie = cookieFrom(await call(e, `${LOCAL}/auth/login?return=/`));
     const read = async () => (await call(e, `${LOCAL}/api/store/orders`, { cookie })).json<StoreData>();
     const d = await read();
-    expect(new Set(d.orders.map((o) => o.step))).toEqual(new Set(["print", "ship", "payment", "shipped"]));
+    expect(new Set(d.orders.map((o) => o.step))).toEqual(new Set(["print", "ship", "held", "payment", "shipped"]));
     const first = d.orders.find((o) => o.step === "print")!;
     const send = (printed: boolean) => call(e, `${LOCAL}/api/store/orders/${first.id}/printed`, { method: "POST", write: true, cookie, body: JSON.stringify({ printed }) });
     expect((await send(true)).status).toBe(200);

@@ -143,13 +143,13 @@ is empty: without it the page says the 3D dog isn't there. `worker/dog-lessons.t
 
 ## Store orders
 Staff with the Salesforce permission set `WCF_Store_Orders` follow the website shop's orders on **Store orders**: paid,
-to print, ready to ship, shipped. Orders stay in WooCommerce. "Printed" is the mark the shop's print-ticket email sets,
+to print, ready to ship, on hold, shipped. Orders stay in WooCommerce. "Printed" is the mark the shop's print-ticket email sets,
 and "shipped" is what ShipStation tells WooCommerce, so the emails, the website and the app agree. The Development page's
 shop totals come through the same add-on and key.
 
 The app reads the shop through a small add-on on the website (`website/app-orders.php`, a WPCode PHP snippet), not
-with a WooCommerce key. The add-on has three routes: list orders, set or undo the printed mark, and shop totals with no
-names. It never sends an email address, phone number, street address or payment detail. All three are POST, because the
+with a WooCommerce key. The add-on has four routes: list orders, set or undo the printed mark, move an order along, and shop totals
+with no names. It never sends an email address, phone number, street address or payment detail. All four are POST, because the
 website's host keeps copies of GET answers. Check it with `php website/app-orders.test.php`.
 
 Setup (WCF does the steps with the key):
@@ -157,6 +157,15 @@ Setup (WCF does the steps with the key):
 2. Cloudflare: add it as the secret `SHOP_ORDERS_KEY` (`wrangler secret put SHOP_ORDERS_KEY`, or the Worker's
    Settings > Variables and Secrets). Set `WC_URL`, the shop site's address, in `wrangler.local.jsonc`.
 3. To stop it, press **Switch off** on the same page.
+
+**Moving orders along** (Seth, Dec 24 2026: "manage our full shop workflow from the backend"): packed, on hold, shipped (with or
+without a tracking number) and not shipped. Off until an administrator ticks the box on WCF App Link, and hidden in the app until then.
+Only "shipped" emails the customer. An order waiting for payment, a cancellation and a refund stay in WooCommerce.
+
+**Shipping labels** (`worker/store-label.ts`, `worker/shipstation.ts`): staff type the packed weight, see each service's price, buy, print
+and void, from WCF's own ShipStation account (its API V2). Setup: ShipStation > Settings > Account > API Settings, make a V2 key, and add it
+to Cloudflare as the secret `SHIPSTATION_KEY`. **The key spends real postage wherever it is set, the dev site included.** ShipStation has no
+practice mode for a shop order's label: test with a made-up order and void the label. Without the key the page sends staff to ShipStation.
 
 ## Shop products and the members' shop
 Built Dec 23 2026 (Seth: "a store that only our app users can access", with "the regular website and this website shop

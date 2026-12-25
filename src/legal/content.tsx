@@ -68,7 +68,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             something donors can sponsor (which one, never the words or amounts), add, change, show, hide or delete a workout, challenge,
             recipe, lifting program or exercise for members (which one, never the words), open the workout logs members share (never whose, or the numbers), open the proof or the video a member sent for the leaderboard, approve it, send it back or take it off (which one, never the event, the number or the reason), add a picture to the website, add or change a
             shop product (which one and which details, never the words or prices), mark a shop order
-            printed or undo that, say whether a payment was a gift, add, finish, skip or put back a donor&rsquo;s thank-you, change
+            printed, packed, on hold or shipped or undo that, buy, open or void its shipping label (which order, never the buyer or the price), say whether a payment was a gift, add, finish, skip or put back a donor&rsquo;s thank-you, change
             when thank-yous are made (never the donor&rsquo;s name, an amount or the message), make a donor&rsquo;s giving history as
             a PDF (which year), show or take down a post
             in the member community (and the reason you picked, never the post), see who wrote a post on the community&rsquo;s No names board (never the name), see, leave or take down a private message a
@@ -242,7 +242,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <ul>
           <li><strong>Salesforce</strong>: WCF's system of record and the sign-in provider.</li>
           <li><strong>Cloudflare</strong>: hosts the app and its store of sessions, member sign-in records and the activity log, and stores dog handlers' training photos and videos, the videos on sponsorships and on community posts from WCF, leaderboard proof until someone decides on it, and the videos members choose to show with a result.</li>
-          <li><strong>WooCommerce</strong> (WCF&rsquo;s website shop): shop totals on the Development page, orders and their printed mark on the Store orders page, and products on the Shop products page.</li>
+          <li><strong>WooCommerce</strong> (WCF&rsquo;s website shop): shop totals on the Development page, orders and where each one stands on the Store orders page, and products on the Shop products page.</li>
+          <li><strong>ShipStation</strong>: WCF&rsquo;s shipping account, for the labels on the Store orders page. The buyer&rsquo;s address is on the label and isn&rsquo;t kept in the app.</li>
           <li><strong>Mailchimp</strong> (WCF&rsquo;s newsletter): sign-up counts, read through Salesforce.</li>
           <li>
             <strong>USPS</strong>: when you press "Check address with USPS" on a binder ready to mail, the street, apartment,

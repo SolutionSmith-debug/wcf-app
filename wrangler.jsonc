@@ -22,6 +22,8 @@
   //   SHOP_ORDERS_KEY                  the website shop's key for this app (Store orders and the Development page).
   //                                    WCF's admin makes it on the website: WooCommerce > WCF App Link. Not a
   //                                    WooCommerce key.
+  //   SHIPSTATION_KEY                  WCF's ShipStation API V2 key, for shipping labels on Store orders. It spends real
+  //                                    postage. Without it staff make labels in ShipStation.
   //   SHOP_PRODUCTS_KEY                a second key from the website, for products and the members' shop. WCF's admin makes
   //                                    it on the website: WooCommerce > WCF App Shop. Not a WooCommerce key.
   //   QBO_CLIENT_ID, QBO_CLIENT_SECRET WCF's own Intuit app, for the Spending page (read only; README "Spending from
