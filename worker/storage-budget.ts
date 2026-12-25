@@ -67,6 +67,25 @@ export async function released(env: Env, key: string): Promise<void> {
   ]);
 }
 
+const DROP = "media_drop:";
+/**
+ * Delete a file whose record is already gone. It is written down first, so one that won't go now is tried again by the daily
+ * run and never sits in storage with nothing pointing at it. False when that is still to come.
+ */
+export async function dropFile(env: Env, key: string): Promise<boolean> {
+  await env.DB.prepare("INSERT OR REPLACE INTO app_state (key, value, updated_at) VALUES (?, '1', ?)").bind(DROP + key, now()).run();
+  try {
+    if (!env.MEDIA) return false;
+    await env.MEDIA.delete(key);
+    await released(env, key);
+    await env.DB.prepare("DELETE FROM app_state WHERE key = ?").bind(DROP + key).run();
+    return true;
+  } catch (e) {
+    console.error("storage_delete_failed", e instanceof Error ? e.message.slice(0, 120) : "unknown");
+    return false;
+  }
+}
+
 /**
  * Count storage operations before making them. False, with nothing counted, when they would pass this month's
  * stop line. moreWrites: writes that must still fit afterwards (the rest of an upload).
@@ -150,7 +169,7 @@ export function alertMail(u: StorageUse): { subject: string; lead: string; after
         : `The app stops taking new photos and videos at ${gb(u.stopBytes)} GB, so the card on file isn't charged.`,
       `This month the app has made ${count(u.writes)} storage writes (it stops at ${count(u.stopWrites)}) and ${count(u.reads)} reads (it stops at ${count(u.stopReads)}).`,
       "Receipts and dog records aren't affected: they're kept in Salesforce.",
-      "To make room or raise the limit, ask whoever looks after the WCF app. The numbers are also on the Handler uploads page.",
+      "To make room, delete videos you no longer need on the Handler uploads page: choose Photos and videos, and the largest come first. The numbers are there too.",
     ],
   };
 }
@@ -170,6 +189,8 @@ async function countWrites(env: Env, writes: number): Promise<void> {
 export async function storageDaily(env: Env): Promise<void> {
   const bucket = env.MEDIA;
   if (bucket) {
+    const due = (await env.DB.prepare("SELECT key FROM app_state WHERE key LIKE 'media_drop:%' LIMIT 200").all<{ key: string }>()).results;
+    for (const { key } of due) await dropFile(env, key.slice(DROP.length));
     const started = now();
     const listed = new Map<string, number>();
     let cursor: string | undefined;

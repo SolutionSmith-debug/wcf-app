@@ -12,7 +12,7 @@ import { DogPhotoNo, mockDogPhoto, mockHasPhoto, mockSaveDogPhoto, saveStaffDogP
 import { picture } from "./photo-data";
 import { SF_KIND, etToday, isStorageKey } from "./handler-data";
 import { serveStored } from "./media";
-import { checkStorageAlert, storageUse, takeOps } from "./storage-budget";
+import { checkStorageAlert, dropFile, storageUse, takeOps } from "./storage-budget";
 import { apex } from "./salesforce";
 import { audit, now } from "./session";
 import type { Env, StaffSession, Vars } from "./types";
@@ -181,7 +181,7 @@ function mockStaffUploads(): StaffUploads {
     items: [
       {
         id: "a0XSAMPLE0000301", kind: "video", handlerId: "003SAMPLE0000001", handlerName: "Sample Member", dogName: "Ranger", category: null, date: `${y}-01-12`,
-        amount: null, vendor: null, note: "Practicing settle at the hardware store", dueOn: null, dueFor: null, fileName: "settle.mp4", fileType: "video/mp4", size: 0, sentAt: `${y}-01-12T20:00:00.000Z`,
+        amount: null, vendor: null, note: "Practicing settle at the hardware store", dueOn: null, dueFor: null, fileName: "settle.mp4", fileType: "video/mp4", size: 48_000_000, sentAt: `${y}-01-12T20:00:00.000Z`,
         seen: false, autofilled: false, changed: false, fileUrl: null,
       },
       {
@@ -201,11 +201,11 @@ const okId = (c: C, id: string) => isSfId(id) || (useMock(c.env, c.req.url) && S
 
 handlerStaff.get("/", async (c) => {
   const show = c.req.query("show") ?? "new";
-  if (show !== "new" && show !== "all") return c.json({ error: "bad_request" }, 400);
+  if (show !== "new" && show !== "all" && show !== "media") return c.json({ error: "bad_request" }, 400);
   const storage = c.env.MEDIA ? await storageUse(c.env) : null;
   if (useMock(c.env, c.req.url)) {
     const d = mockStaffUploads();
-    return c.json({ ...(show === "new" ? { ...d, items: d.items.filter((i) => !i.seen) } : d), storage });
+    return c.json({ ...(show === "new" ? { ...d, items: d.items.filter((i) => !i.seen) } : show === "media" ? { ...d, items: d.items.filter((i) => i.kind === "photo" || i.kind === "video") } : d), storage });
   }
   const s = c.get("session");
   try {
@@ -305,6 +305,29 @@ handlerStaff.post("/:id/seen", requireAppWrite, async (c) => {
   try {
     await apexHandler(c.env, s, "POST", "/seen", undefined, { id });
     await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "handler_upload.seen", recordId: id, outcome: "ok" });
+    return c.json({ ok: true });
+  } catch (e) {
+    return handleSfError(c, e);
+  }
+});
+
+/**
+ * Delete one photo or video for good, to make room or because it shouldn't be kept. Salesforce decides who may, deletes its record
+ * first and says where the file is. Receipts and dog records are never deleted here.
+ */
+handlerStaff.post("/:id/remove", requireAppWrite, async (c) => {
+  const id = c.req.param("id");
+  if (!okId(c, id)) return c.json({ error: "bad_request" }, 400);
+  if (useMock(c.env, c.req.url)) return c.json({ ok: true });
+  if (!c.env.MEDIA) return c.json({ error: "not_connected" }, 503);
+  const s = c.get("session");
+  try {
+    const r = obj(await apexHandler(c.env, s, "POST", "/remove", undefined, { id }));
+    if (isStorageKey(r.storageKey)) {
+      await dropFile(c.env, r.storageKey);
+      await checkStorageAlert(c.env);
+    } else console.error("handler_remove_no_key", id);
+    await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "handler_upload.remove", recordId: id, outcome: "ok" });
     return c.json({ ok: true });
   } catch (e) {
     return handleSfError(c, e);

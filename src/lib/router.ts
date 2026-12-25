@@ -97,7 +97,7 @@ export type Route =
   /** Every dog, or the heat calendar; and one dog with its family. */
   | { name: "dogs"; tab: "list" | "heat" }
   | { name: "dog"; id: string }
-  | { name: "handlerUploads"; show: "new" | "all" }
+  | { name: "handlerUploads"; show: "new" | "all" | "media" }
   | { name: "handlerPractice"; weeks: PracticeSpan }
   | { name: "summary"; program: SummaryProgram; days: SummaryDays }
   | { name: "systems" }
@@ -206,7 +206,7 @@ export function parse(loc: Location): Route {
   if (p === "/service-dog/dogs") return { name: "dogs", tab: q.get("tab") === "heat" ? "heat" : "list" };
   const od = /^\/service-dog\/dogs\/([A-Za-z0-9]{15,18})$/.exec(p);
   if (od) return { name: "dog", id: od[1] };
-  if (p === "/service-dog/uploads") return { name: "handlerUploads", show: q.get("show") === "all" ? "all" : "new" };
+  if (p === "/service-dog/uploads") return { name: "handlerUploads", show: q.get("show") === "all" ? "all" : q.get("show") === "media" ? "media" : "new" };
   if (p === "/service-dog/practice") return { name: "handlerPractice", weeks: PRACTICE_SPANS.find((w) => String(w) === q.get("weeks")) ?? 8 };
   const sum = /^\/summary(?:\/(resiliency|service-dog|community))?$/.exec(p);
   if (sum) return { name: "summary", program: (sum[1] ?? "resiliency") as SummaryProgram, days: q.get("days") === "7" ? 7 : 1 };

@@ -32,9 +32,9 @@ Sandbox (LetterFix) first; Production only after sign-off.
     `expenses` gives every receipt dated in a year or quarter for the handler's own tax report; it needs no open
     Placement, and says `more` instead of sending a short list. Deploy it before the Worker that asks for it.
   - `classes/WCF_AppHandler.cls` + `WCF_AppHandlerTest.cls` — `/services/apexrest/wcfapphandler/v1/*` for the
-    staff "Handler uploads" page (`with sharing`, USER_MODE; only the "seen" mark is made past sharing, because uploads
-    are Private and staff own none).
-  - `permissionsets/WCF_Handler_Uploads` — read the uploads and mark them seen. Assign to staff who work with
+    staff "Handler uploads" page (`with sharing`, USER_MODE; only the "seen" mark and deleting a photo
+    or video (`POST remove`, the same role) are made past sharing, because uploads are Private and staff own none).
+  - `permissionsets/WCF_Handler_Uploads` — read the uploads, mark them seen, and delete a photo or video in the app. Assign to staff who work with
     handlers (with `WCF_App_User`).
   - Deploy order: the object and its fields, `WCF_MemberHandler`, `WCF_AppHandler`, the tests, then the
     permission sets. Cloudflare: create the bucket once (`wrangler r2 bucket create wcf-app-handler-media`)
