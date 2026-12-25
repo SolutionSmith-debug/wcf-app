@@ -6,8 +6,8 @@
 .fin-parts button { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 44px; gap: 10px; align-items: center; width: 100%; min-height: 48px; padding: 8px 6px; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; font-variant-numeric: tabular-nums; }
 .fin-parts button:hover { background: var(--chip); }
 .fin-parts button[aria-pressed="true"] { background: var(--chip); box-shadow: inset var(--bar) 0 0 #DB0000; padding-left: 14px; }
-.fin-name { text-decoration: underline; text-decoration-color: var(--edge); text-decoration-thickness: 1px; text-underline-offset: 4px; }
-.fin-parts button[aria-pressed="true"] .fin-name { font-weight: 700; text-decoration: none; }
+.fin-name { justify-self: start; padding: 4px 8px; }
+.fin-parts button[aria-pressed="true"] .fin-name { --face: var(--ink); --frame: var(--ink); color: var(--paper); }
 .fin-parts b { font-size: 18px; }
 .fin-line-note { margin: 0; padding: 0 6px 10px 34px; font-size: 14px; color: var(--muted); }
 .fin-share { font-size: 14px; color: var(--muted); text-align: right; }

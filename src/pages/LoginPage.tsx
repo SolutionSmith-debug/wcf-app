@@ -24,10 +24,10 @@ export function LoginPage({ reason, returnTo }: { reason: string | null; returnT
         {msg && <p className="notice" role="status">{msg}</p>}
         {/* A plain link (full navigation), not fetch: the sign-in happens on Salesforce's own page. */}
         <a className="btn-red block" href={href}>Log in with Salesforce</a>
-        <p className="fine">Type your password only on Salesforce&rsquo;s page. Its address ends in <strong>.salesforce.com</strong>. If it doesn&rsquo;t, close it. <a href="/is-it-wcf">Is it really WCF?</a></p>
+        <p className="fine">Type your password only on Salesforce&rsquo;s page. Its address ends in <strong>.salesforce.com</strong>. If it doesn&rsquo;t, close it. <a className="link-btn" href="/is-it-wcf">Is it really WCF?</a></p>
         <p className="fine">Trouble signing in? Ask a WCF Salesforce admin to check that your user is active and has the WCF App permission set.</p>
         <p className="fine">For authorized WCF staff and volunteers. Signing in means you agree to the <a href="/terms">terms of use</a>. See how the app handles data in the <a href="/privacy">privacy notice</a>.</p>
-        <p className="fine">In a WCF program, or a volunteer or donor with an account? Go to <a href="/member/signin">member sign-in</a>.</p>
+        <p className="fine">In a WCF program, or a volunteer or donor with an account? <a className="link-btn" href="/member/signin">Go to member sign-in</a></p>
         <LegalFooter dark />
       </div>
     </main>

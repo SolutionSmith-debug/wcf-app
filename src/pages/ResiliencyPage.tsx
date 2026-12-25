@@ -62,7 +62,7 @@ export function ResiliencyPage({ cohort }: { cohort: string | null }) {
           <tbody>
             {d.cohorts.map((c) => (
               <tr key={c.id}>
-                <td data-label="Cohort"><a href={`/resiliency?cohort=${c.id}`} onClick={(e) => { e.preventDefault(); navigate(`/resiliency?cohort=${c.id}`); }}>{c.name}</a></td>
+                <td data-label="Cohort"><a className="go" href={`/resiliency?cohort=${c.id}`} onClick={(e) => { e.preventDefault(); navigate(`/resiliency?cohort=${c.id}`); }}>{c.name}</a></td>
                 <td data-label="Status">{c.status}</td>
                 <td data-label="Dates">{dates(c)}</td>
                 <td data-label="Seats">{seats(c)}</td>

@@ -173,7 +173,7 @@ function Display({ d, ...route }: { d: ProgressData; group: string | null; area:
               const c = cell(g.id, area.key, point);
               return (
                 <li key={g.id} data-picked={g.id === who.id || undefined}>
-                  <h3><button type="button" aria-pressed={g.id === who.id} onClick={() => go({ group: g.id === who.id ? ALL : g.id })}>{g.name}</button></h3>
+                  <h3><button type="button" className="link-btn" aria-pressed={g.id === who.id} onClick={() => go({ group: g.id === who.id ? ALL : g.id })}>{g.name}</button></h3>
                   <p className="prog-small-n"><b>{shown(c) ? gainText(area, gain(area, c)) : c ? "Under 5 people" : "Not there yet"}</b>{shown(c) && <span className="muted"> {score(area, c.start)} {"\u2192"} {score(area, c.now)}, {people(c.n)}</span>}</p>
                   <Trend area={area} name={g.name} at={at(g.id)} behind={{ name: "Everyone", at: at(ALL) }} points={points} domain={domain} picked={point} size="small"
                     summary={trendSummary(area.label, g.name, points.map((x) => ({ label: x.label, c: cell(g.id, area.key, x.key) })), area.key)} />

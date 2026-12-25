@@ -16,6 +16,5 @@
 .os-picks legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
 .os-notes + .os-notes { border-top: 1px solid var(--line); }
 .details-text + .hint { margin-top: 8px; }
-.os-notes summary { cursor: pointer; padding: 14px 0; font-weight: 700; overflow-wrap: anywhere; }
 .os-new { flex: none; white-space: nowrap; margin-left: 10px; padding: 2px 8px; background: #DB0000; color: #fff; font-size: 14px; font-weight: 700; }
 .coming .os-change { border-top: 1px solid #555; margin-top: 16px; padding-top: 4px; }

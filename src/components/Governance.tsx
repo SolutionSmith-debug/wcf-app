@@ -111,7 +111,7 @@ function Grant({ g }: { g: AccessGrant }) {
       <p className="grant-meta">
         <span className="muted small">{KIND[g.kind]}{g.name && g.name !== g.label ? ` · ${g.name}` : ""}</span>
         {g.sensitive.map((r) => <span key={r} className="tag">{REASONS[r]}</span>)}
-        {g.url && <a href={g.url} target="_blank" rel="noopener noreferrer" className="small">Open in Salesforce<span className="sr-only"> (opens a new tab)</span></a>}
+        {g.url && <a href={g.url} target="_blank" rel="noopener noreferrer" className="link-btn">Open in Salesforce<span className="sr-only"> (opens a new tab)</span></a>}
       </p>
       <table className="dtable">
         <thead><tr><th scope="col">Person</th><th scope="col">Profile</th><th scope="col">Last sign-in</th><th scope="col">Check</th></tr></thead>
@@ -119,7 +119,7 @@ function Grant({ g }: { g: AccessGrant }) {
           {g.holders.map((h) => (
             <tr key={h.userId}>
               <td data-label="Person">
-                {h.url ? <a href={h.url} target="_blank" rel="noopener noreferrer">{h.name}<span className="sr-only"> in Salesforce (opens a new tab)</span></a> : h.name}
+                {h.url ? <a className="link-btn plink" href={h.url} target="_blank" rel="noopener noreferrer">{h.name}<span className="sr-only"> in Salesforce (opens a new tab)</span></a> : h.name}
                 {h.type && <span className="muted small"> · {h.type}</span>}
               </td>
               <td data-label="Profile">{h.profile ?? "–"}</td>

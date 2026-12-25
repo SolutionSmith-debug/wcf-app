@@ -67,8 +67,8 @@ export function DoctorPanel({ personId, offer }: { personId: string; offer: bool
           <p className="doc-who"><strong>{d.name ?? d.clinic}</strong>{d.name && d.clinic && <span>{d.clinic}</span>}</p>
           <div className="reach-line">
             {/* Tapping the number starts the call on their phone, so the question about it is ready when they come back. */}
-            {d.phone && <a href={`tel:${d.phone.split("x")[0].replace(/[^\d+]/g, "")}`} onClick={() => { setSaid(null); setStep("call"); }}><span className="sr-only">Call the doctor, </span>{d.phone}</a>}
-            {d.email && <a href={`mailto:${d.email}`} onClick={(e) => { e.preventDefault(); setSaid(null); setStep("email"); }}><span className="sr-only">Write to the doctor, </span>{d.email}</a>}
+            {d.phone && <a className="link-btn" href={`tel:${d.phone.split("x")[0].replace(/[^\d+]/g, "")}`} onClick={() => { setSaid(null); setStep("call"); }}><span className="sr-only">Call the doctor, </span>{d.phone}</a>}
+            {d.email && <a className="link-btn" href={`mailto:${d.email}`} onClick={(e) => { e.preventDefault(); setSaid(null); setStep("email"); }}><span className="sr-only">Write to the doctor, </span>{d.email}</a>}
           </div>
           <p className="row-meta">{d.permission ? `Signed permission on file${d.permissionOn ? `, ticked ${shortDate(d.permissionOn)}` : ""}` : "Signed permission not ticked yet"}</p>
           <div className="reach-do">

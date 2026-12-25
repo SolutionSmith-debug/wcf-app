@@ -18,7 +18,7 @@ export function EventTabs({ id, kind, at }: { id: string; kind: EventKind; at: E
   ];
   return (
     <>
-      {large && <p className="le-part">Part of <a href={`/large-events/${large.id}`} onClick={onLink}>{large.name}</a>, with its plan and tables.</p>}
+      {large && <p className="le-part">Part of <a className="link-btn" href={`/large-events/${large.id}`} onClick={onLink}>{large.name}</a>, with its plan and tables.</p>}
       <nav className="vtabs" aria-label="This event">
         {tabs.map(([k, label, href]) => <a key={k} href={href} onClick={onLink} aria-current={k === at ? "page" : undefined}>{label}</a>)}
       </nav>

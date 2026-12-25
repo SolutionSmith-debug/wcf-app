@@ -87,7 +87,7 @@ function MyLog({ data, change, doing, onDone }: { data: MemberFitness; change: C
   const now = data.items.filter((i) => i.kind === "Challenge" && i.joined && challengeState(i, today) === "now");
   return (
     <>
-      <p className="lede-sub">Log what you do and see your weeks add up. Your log is yours: only you see it, unless you <a href="#share">choose to share it</a>.</p>
+      <p className="lede-sub">Log what you do and see your weeks add up. Your log is yours: only you see it, unless you choose to share it. <a className="link-btn" href="#share">Sharing your log</a></p>
       <LogForm key={doing ? `${doing.ref}${doing.title}` : ""} activities={data.activities} doing={doing} onDone={onDone}
         onAdded={(w) => change((d) => ({ ...d, log: [w, ...d.log].sort((x, y) => y.date.localeCompare(x.date)) }))} />
       {now.length > 0 && (
@@ -264,7 +264,7 @@ function Workouts({ list, onDid, onAdded }: { list: FitnessItem[]; onDid: (i: Fi
   return (
     <>
       <p className="lede-sub">Workouts from WCF. Do one your way and log it, or add it to your workouts to do it each week.</p>
-      {list.length === 0 && <p className="notice-plain">Nothing here yet. You can still log any workout of your own in <a href="/member/fitness" onClick={onLink}>My log</a>.</p>}
+      {list.length === 0 && <p className="notice-plain">Nothing here yet. You can still log any workout of your own. <a className="go" href="/member/fitness" onClick={onLink}>Open My log</a></p>}
       <ul className="fit-list">
         {shown.map((i) => (
           <li key={i.ref}>

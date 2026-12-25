@@ -153,7 +153,7 @@ function Display({ d, period, source }: { d: Received; period: Period; source: s
               <li key={p.key}>
                 <button type="button" aria-pressed={p.key === picked?.key} onClick={() => go({ source: p.key === picked?.key ? null : p.key })}>
                   <PartMark tone={p.tone} picked={p.key === picked?.key} />
-                  <span className="fin-name">{p.name}</span>
+                  <span className="fin-name link-btn">{p.name}</span>
                   <b>{money(p.amount)}</b>
                   <span className="fin-share">{share(p.amount)}</span>
                 </button>

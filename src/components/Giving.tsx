@@ -11,7 +11,7 @@ import { NO_CAMPAIGN, type DevelopmentOverview, type DonorsBlock, type GiftsBloc
 
 /** A name that opens its Salesforce record, or just the name when there is no link. */
 export const Out = ({ href, children }: { href: string | null; children: string }) =>
-  href ? <a href={href} target="_blank" rel="noopener noreferrer">{children}<span className="sr-only"> (opens Salesforce)</span></a> : <>{children}</>;
+  href ? <a className="link-btn" href={href} target="_blank" rel="noopener noreferrer">{children}<span className="sr-only"> (opens Salesforce)</span></a> : <>{children}</>;
 
 const FIRST = 8;
 
@@ -113,7 +113,7 @@ function Campaigns({ g, p }: { g: GiftsBlock; p: DonorsBlock }) {
   return (
     <Section id="dev-campaigns" title="By campaign"
       fold={none && none.amount > 0 ? <>{pct(none.amount, p.amount)} of the money ({money(none.amount)}) isn&rsquo;t on a campaign.</> : named.length > 0 ? <>{named[0].campaign} raised the most, {money(named[0].amount)}.</> : "No campaigns yet."}>
-      <p className="hint">The last 12 months, the campaigns that raised the most. The gift part only: every payment for a campaign is on <a href="/finance" onClick={onLink}>Finances</a>.</p>
+      <p className="hint">The last 12 months, the campaigns that raised the most. The gift part only. Finances has every payment for a campaign. <a className="link-btn" href="/finance" onClick={onLink}>Open Finances</a></p>
       {named.length > 0
         ? <Meters rows={named.map((t) => ({ key: t.campaign, name: t.campaign, share: t.amount / (named[0].amount || 1), figure: money(t.amount), note: plural(t.donors, "donor") }))} />
         : <p className="empty">Gifts put on a campaign in Salesforce show here.</p>}

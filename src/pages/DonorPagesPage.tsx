@@ -489,7 +489,7 @@ function ListingForm({ l, d, onSave, onCancel }: { l: StaffListing | null; d: St
               <option value="">Not one event in particular</option>
               {events.map((x) => <option key={x.id} value={x.id}>{x.name}{x.start && `, ${shortDate(x.start)}`}</option>)}
             </select>
-            <span className="hint" id={f("event-h")}>Upcoming events the app shows. Change those on <a href="/app-events" onClick={onLink}>App events</a>.</span>
+            <span className="hint" id={f("event-h")}>Upcoming events the app shows. <a className="link-btn" href="/app-events" onClick={onLink}>Change those</a></span>
           </div>
         )}
         <div className="field">

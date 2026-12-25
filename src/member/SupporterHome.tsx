@@ -32,8 +32,8 @@ export function SupporterHome({ firstName, onEnd, applyOpen }: { firstName: stri
       <GivingPanel onEnd={onEnd} />
       <section className="panel" aria-labelledby="programs-h">
         <div className="panel-head"><h2 id="programs-h">WCF&rsquo;s programs</h2></div>
-        <p>Are you a veteran or first responder? WCF&rsquo;s programs start with the seven-week Resiliency Program. <OutLink href={RESILIENCY}>Read about it on WCF&rsquo;s website</OutLink></p>
-        {applyOpen && <p>Applying for a service dog? <a href="/member/apply" onClick={onLink}>Start or continue your application</a></p>}
+        <p>Are you a veteran or first responder? WCF&rsquo;s programs start with the seven-week Resiliency Program. <OutLink className="go" href={RESILIENCY}>Read about it on WCF&rsquo;s website</OutLink></p>
+        {applyOpen && <p>Applying for a service dog? <a className="go" href="/member/apply" onClick={onLink}>Start or continue your application</a></p>}
       </section>
       <p className="hint">Questions? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
     </>
@@ -59,7 +59,7 @@ function Next({ e, page }: { e: MemberEvent; page: string }) {
       <div className="coming-event">
         <DateTile e={e} />
         <div>
-          <p className="coming-what"><a href={page} onClick={onLink}>{e.name}</a></p>
+          <p className="coming-what"><a className="go" href={page} onClick={onLink}>{e.name}</a></p>
           <p>{when(e)}{e.place && <><br />{e.place}</>}</p>
         </div>
       </div>
@@ -88,8 +88,8 @@ function Helping({ onEnd }: { onEnd: (why: string) => void }) {
     <section className="panel" aria-labelledby="help-h">
       <div className="panel-head"><h2 id="help-h">Volunteer</h2></div>
       {v && v.hours > 0 && <p>You&rsquo;ve given <strong>{sayHours(v.hours)}</strong>. Thank you.</p>}
-      {v?.offered ? <p>You&rsquo;ve offered to help, and WCF has your skills. <a href="/member/volunteer" onClick={onLink}>See or change them</a></p>
-        : <p>Tell WCF what you&rsquo;re good at, and the volunteer team will be in touch. <a href="/member/volunteer" onClick={onLink}>Offer to help</a></p>}
+      {v?.offered ? <p>You&rsquo;ve offered to help, and WCF has your skills. <a className="go" href="/member/volunteer" onClick={onLink}>See or change them</a></p>
+        : <p>Tell WCF what you&rsquo;re good at, and the volunteer team will be in touch. <a className="go" href="/member/volunteer" onClick={onLink}>Offer to help</a></p>}
     </section>
   );
 }

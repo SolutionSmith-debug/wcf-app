@@ -39,9 +39,7 @@
 @keyframes lc-wipe { from { transform: scaleX(0); } }
 .lc-axis { position: relative; height: 44px; }
 .lc-axis > * { position: absolute; top: 2px; display: flex; align-items: center; justify-content: center; min-height: 36px; transform: translateX(-50%); min-width: 28px; padding: 6px 8px; border: 0; border-radius: var(--r2); background: none; color: var(--muted); font: 400 14px/1.2 var(--font); text-align: center; white-space: nowrap; }
-.lc-axis > button { color: var(--ink); cursor: pointer; text-decoration: underline; text-decoration-color: var(--edge); text-decoration-thickness: 1px; text-underline-offset: 4px; }
-.lc-axis > button:hover { background: var(--chip); }
-.lc-axis > button[aria-pressed="true"] { background: var(--ink); color: var(--paper); text-decoration: none; }
+.lc-axis > .chip { --cut: 6px; color: var(--ink); font-weight: 700; }
 .lc-axis i { font-style: normal; }
 .lc { container-type: inline-size; }
 .lc-axis .tight { display: none; }
@@ -70,11 +68,9 @@
 .hg thead th:first-child { text-align: left; }
 .hg tbody th { min-width: 128px; }
 .hg tr > th:first-child { position: sticky; left: 0; z-index: 1; background: var(--paper); box-shadow: -3px 0 0 var(--paper), 3px 0 0 var(--paper); }
-@media (max-width: 560px) { .hg tbody th { min-width: 108px; max-width: 124px; } .hg td { min-width: 52px; } .hg thead th button { padding: 4px 2px; } }
-.hg th button { min-height: 36px; padding: 4px 6px; margin-left: -6px; border: 0; border-radius: var(--r2); background: none; color: var(--ink); text-align: left; text-decoration: underline; text-decoration-color: var(--edge); text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: pointer; }
-.hg thead th button { width: 100%; min-width: 44px; margin: 0; text-align: center; font-size: 14px; }
-.hg th button:hover { background: var(--chip); }
-.hg th button[aria-pressed="true"] { font-weight: 700; text-decoration-color: #DB0000; text-decoration-thickness: 3px; }
+@media (max-width: 560px) { .hg tbody th { min-width: 108px; max-width: 124px; } .hg td { min-width: 52px; } .hg thead th .chip { padding: 4px 2px; } }
+.hg th .chip { min-height: 36px; padding: 4px 10px; font-size: 14px; line-height: 1.2; text-align: left; }
+.hg thead th .chip { width: 100%; min-width: 44px; padding: 4px 6px; justify-content: center; text-align: center; }
 .hg-label { font-weight: 700; }
 .hg-note { display: block; font-size: 13px; color: var(--muted); }
 .hg td { min-width: 58px; height: 48px; padding: 4px 6px; text-align: center; border-radius: var(--r1); line-height: 1.15; }

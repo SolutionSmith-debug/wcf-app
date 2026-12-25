@@ -107,7 +107,7 @@ function Orders({ d, acts }: { d: StoreData; acts: Acts }) {
           {STORE_STEPS.map((s) => (
             <li key={s} className={s === "shipped" ? "closed" : undefined}>
               <span className="stage-count">{at(s).length}</span>
-              <a className="stage-name" href={`#store-${s}`}>{STEP[s].title}</a>
+              <a className="link-btn" href={`#store-${s}`}>{STEP[s].title}</a>
               {s === "shipped" && <span className="small muted">last {d.shippedDays} days</span>}
             </li>
           ))}
@@ -233,7 +233,7 @@ function Track({ o }: { o: StoreOrder }) {
         <p className="small">
           {o.tracking.length === 0 ? "No tracking number recorded." : o.tracking.map((t, i) => (
             <span key={t.number}>{i > 0 && ", "}{t.carrier}{" "}
-              {t.url ? <a href={t.url} target="_blank" rel="noopener noreferrer">{t.number}<span className="sr-only"> (tracking, new tab)</span></a> : t.number}
+              {t.url ? <a className="link-btn" href={t.url} target="_blank" rel="noopener noreferrer">{t.number}<span className="sr-only"> (tracking, new tab)</span></a> : t.number}
             </span>
           ))}
         </p>

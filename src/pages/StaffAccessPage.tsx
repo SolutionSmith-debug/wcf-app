@@ -185,7 +185,7 @@ export function StaffAccessPage() {
       <Section id="sa-log" title="Changes, latest 50" count={d.changes.length} hint="Kept in Salesforce. Changes made directly in Salesforce Setup aren't listed here: they are in Salesforce's own Setup Audit Trail.">
         {d.changes.length === 0 ? <p className="empty">No changes yet.</p> : <Changes rows={d.changes} />}
       </Section>
-      <p className="hint">Salesforce admins can still change these roles in Salesforce Setup. The quarterly access review on <a href="/systems" onClick={onLink}>Systems &amp; Governance</a> lists everything everyone holds.</p>
+      <p className="hint">Salesforce admins can still change these roles in Salesforce Setup. The quarterly access review lists everything everyone holds. <a className="link-btn" href="/systems" onClick={onLink}>Open the access review</a></p>
     </>
   );
 }

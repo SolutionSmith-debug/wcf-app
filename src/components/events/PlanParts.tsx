@@ -61,7 +61,7 @@ export function Call({ t, r, where }: { t: Holder; r: PlanRole; where?: string }
   return (
     <li>
       <p><strong>{r.job}</strong>{r.name && <> · {r.name}</>}</p>
-      {r.phone && <p><a className="ep-tel" href={tel(r.phone)}>{r.phone}</a></p>}
+      {r.phone && <p><a className="link-btn ep-tel" href={tel(r.phone)}>{r.phone}</a></p>}
       {(where || r.note) && <p className="row-meta">{[where, r.note].filter(Boolean).join(" · ")}</p>}
       <div className="ep-acts"><button type="button" className="link-btn" aria-expanded={edit} onClick={() => setEdit(!edit)}>Change<span className="sr-only"> {r.job}</span></button><Remove t={t} what="role" id={r.id} name={r.job} said={`${r.job} is off the list.`} /></div>
       {edit && <div className="ep-edit"><RoleForm t={t} kind={r.kind} row={r} close={() => setEdit(false)} /></div>}
@@ -75,7 +75,7 @@ export function RoleRow({ t, r, where }: { t: Holder; r: PlanRole; where?: strin
     <li className="ep-row">
       <div>
         <strong>{r.job}</strong>{r.name && <>: {r.name}</>}
-        <span className="row-meta">{r.phone && <a href={tel(r.phone)}>{r.phone}</a>}{r.phone && (where || r.note) && " · "}{[where, r.note].filter(Boolean).join(" · ")}</span>
+        <span className="row-meta">{r.phone && <a className="link-btn" href={tel(r.phone)}>{r.phone}</a>}{r.phone && (where || r.note) && " · "}{[where, r.note].filter(Boolean).join(" · ")}</span>
       </div>
       <div className="ep-acts"><button type="button" className="link-btn" aria-expanded={edit} onClick={() => setEdit(!edit)}>Change<span className="sr-only"> {r.job}</span></button><Remove t={t} what="role" id={r.id} name={r.job} said={`${r.job} is off the list.`} /></div>
       {edit && <div className="ep-edit"><RoleForm t={t} kind={r.kind} row={r} close={() => setEdit(false)} /></div>}
@@ -136,7 +136,7 @@ const RECEIPT = "image/jpeg,image/png,image/heic,image/heif,application/pdf,.pdf
 export function CostRow({ t, x, where }: { t: Holder; x: PlanCost; where?: string }) {
   const [edit, setEdit] = useState(false);
   const file = (f: PlanFile) => (
-    <span key={f.id} className="ep-acts"><a href={t.fileUrl(f.id)} target="_blank" rel="noopener">{f.name}<span className="sr-only"> (opens in a new tab)</span></a><Remove t={t} what="file" id={f.id} name={f.name} said={`${f.name} is deleted.`} /></span>
+    <span key={f.id} className="ep-acts"><a className="link-btn" href={t.fileUrl(f.id)} target="_blank" rel="noopener">{f.name}<span className="sr-only"> (opens in a new tab)</span></a><Remove t={t} what="file" id={f.id} name={f.name} said={`${f.name} is deleted.`} /></span>
   );
   return (
     <li className="ep-row">

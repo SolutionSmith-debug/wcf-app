@@ -115,7 +115,7 @@ function Standing({ d }: { d: ForumOverview }) {
           {none
             ? <><strong>Nobody moderates.</strong> Nobody holds the Community moderator role, so the community can&rsquo;t be opened and members can&rsquo;t post.</>
             : <><strong>Moderators ({d.moderators.length}):</strong> {d.moderators.join(", ")}.</>}{" "}
-          A super admin gives and takes away the role on <a href="/staff-access" onClick={onLink}>Staff access</a>.
+          A super admin gives and takes away the role. <a className="link-btn" href="/staff-access" onClick={onLink}>Open Staff access</a>
         </li>
         {s.open && <li>{s.posting && !none ? "Members can post and reply." : "Members can read but not post."}</li>}
         {s.open && s.board && <li>Members can post without their name on the No names board. Moderators can see who wrote a post there.</li>}

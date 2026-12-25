@@ -190,7 +190,7 @@ function Country({ d, place }: { d: GeographyData; place: MapPlace }) {
         {d.rows.length === 0 ? <p className="empty">No {n.many} to show.</p> : (
           <Areas rows={d.rows} level={d.level} show={d.show} whole={withState(d)} name={(r) => {
             const to = hrefOf(r.code);
-            return to ? <a className="plink" href={to} onClick={onLink}>{nameOf(r)}</a> : nameOf(r);
+            return to ? <a className="plink link-btn" href={to} onClick={onLink}>{nameOf(r)}</a> : nameOf(r);
           }} />
         )}
         {SOURCE}

@@ -94,7 +94,7 @@ function Display({ d, period, picked: asked }: { d: Books; period: Period; picke
     <li key={a.name}>
       <button type="button" aria-pressed={a === picked} onClick={() => go({ account: a === picked ? null : a.name })}>
         <PartMark tone={toneOf(all, a)} picked={a === picked} />
-        <span className="fin-name">{a.name}</span>
+        <span className="fin-name link-btn">{a.name}</span>
         <b>{money(a.amount)}</b>
         <span className="fin-share">{share(a.amount)}</span>
       </button>
@@ -165,8 +165,8 @@ function Display({ d, period, picked: asked }: { d: Books; period: Period; picke
           <li>These come from QuickBooks&rsquo; Profit and Loss report{d.basis === "cash" ? ", on a cash basis: money counts on the day it was paid" : d.basis === "accrual" ? ", on an accrual basis: a bill counts on its own date, paid or not" : ""}.</li>
           <li>The newest months are often unfinished. Spending shows here once it has been entered and sorted in QuickBooks, so {[...low, monthLabel(thisMonth, true)].join(" and ")} may look low.</li>
           <li>QuickBooks isn&rsquo;t split by program, so nothing here says what a program costs.</li>
-          <li>&ldquo;Came in&rdquo; is what QuickBooks holds. <a href="/finance" onClick={onLink}>Money received</a> counts from Salesforce and the website shop, so the two can differ.</li>
-          <li><a href="/finance/staff-time" onClick={onLink}>Staff time</a> isn&rsquo;t added here. QuickBooks already counts what staff are paid.</li>
+          <li>&ldquo;Came in&rdquo; is what QuickBooks holds. Money received counts from Salesforce and the website shop, so the two can differ. <a className="link-btn" href="/finance" onClick={onLink}>Open Money received</a></li>
+          <li>Staff time isn&rsquo;t added here. QuickBooks already counts what staff are paid. <a className="link-btn" href="/finance/staff-time" onClick={onLink}>Open Staff time</a></li>
           {back && <li>An account with more money back than spent in a month shows no bar for that month. The table has the figure.</li>}
         </ul>
       </Section>

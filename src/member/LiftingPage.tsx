@@ -379,7 +379,7 @@ function Stretch({ w, onDid }: { w: World; onDid: (p: LiftDone) => void }) {
       </section>
       <section className="panel" aria-labelledby={`${id}-done`}>
         <div className="panel-head"><h2 id={`${id}-done`}>When you&rsquo;re done</h2></div>
-        <p>Add it to your log, so it counts in your weeks. You can also <a href="/member/fitness/build" onClick={onLink}>build a workout</a> with the ones you use most.</p>
+        <p>Add it to your log, so it counts in your weeks. You can also build a workout with the ones you use most. <a className="go" href="/member/fitness/build" onClick={onLink}>Build a workout</a></p>
         <button type="button" className="btn-red" onClick={() => onDid({ ref: "", title: area === "Bands" ? "Band work" : area, activity: area === "Bands" ? "Strength" : "Stretching or yoga", minutes: 15 })}><Icon name="dumbbell" />Add it to my log</button>
       </section>
       <p className="hint">This is general exercise, not physical therapy or medical advice. If a doctor or therapist gave you exercises, do theirs. Stop for sharp pain, numbness or new weakness, and ask them about it.</p>

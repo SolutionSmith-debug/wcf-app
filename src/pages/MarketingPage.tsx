@@ -84,7 +84,7 @@ function Results({ d, onRetry }: { d: MarketingData; onRetry: () => void }) {
 
 function State({ s, state }: { s: SourceKey; state: Block<object>["state"] }): ReactNode {
   const a = ABOUT[s];
-  if (state === "ok") return <>connected. <a href={a.href} target="_blank" rel="noopener">Open {a.site}<span className="sr-only"> (opens in a new tab)</span></a></>;
+  if (state === "ok") return <>connected. <a className="link-btn" href={a.href} target="_blank" rel="noopener">Open {a.site}<span className="sr-only"> (opens in a new tab)</span></a></>;
   if (state === "off") return <>not connected yet. It will show {a.shows}.</>;
   if (state === "refused") return <span className="error">it didn&rsquo;t let the app in. Someone who manages the account has to check the app&rsquo;s access.</span>;
   return <span className="error">it didn&rsquo;t answer just now, so its figures are missing.</span>;

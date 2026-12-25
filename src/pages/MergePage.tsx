@@ -90,7 +90,7 @@ function One({ m, onDone }: { m: MergeOne; onDone: (m: MergeOne, said: string) =
   return (
     <>
       <Section id="where" title="Where it stands">
-        {m.state === "waiting" && <p>Nothing has been merged. {m.stuck ? <>Nobody else can approve merges yet, so it waits until someone can.</> : <>It is waiting for {m.anyAdmin ? "an admin" : m.decider ?? "the approver"} to decide in <a href="/approvals" onClick={onLink}>Approvals</a>.</>}</p>}
+        {m.state === "waiting" && <p>Nothing has been merged. {m.stuck ? <>Nobody else can approve merges yet, so it waits until someone can.</> : <>It is waiting for {m.anyAdmin ? "an admin" : m.decider ?? "the approver"} to decide. <a className="go" href="/approvals" onClick={onLink}>Open Approvals</a></>}</p>}
         {m.state === "board" && <p>Nothing has been merged. The approver sent this to the board, so it waits for the board&rsquo;s recorded action.</p>}
         {m.state === "expired" && <p>It was approved, but the approval ran out before the merge was done. Nothing was merged.</p>}
         {m.state === "declined" && <p>It wasn&rsquo;t approved, so nothing was merged.</p>}
@@ -311,7 +311,7 @@ function PickRow({ r, pick, onPick }: { r: MergeRow; pick: Side; onPick?: (k: Pi
     if (!onPick || !v) return <td data-label={label}>{v ? <span className={pick === side ? "merge-kept" : "merge-left"}>{v}{pick === side && !r.same && r.keep && r.gone ? <span className="sr-only"> (picked)</span> : null}</span> : <Nothing />}</td>;
     return (
       <td data-label={label} className="pick-cell">
-        <label className={`choice${pick === side ? " on" : ""}`}>
+        <label className={`answer${pick === side ? " on" : ""}`}>
           <input type="radio" name={id} checked={pick === side} onChange={() => onPick(r.key, side)} aria-label={`${PICK_LABEL[r.key]}: ${v}`} />
           <span>{v}</span>
         </label>
@@ -352,7 +352,7 @@ function AskForm({ c, picks, rule }: { c: Compare; picks: Partial<Record<PickKey
     void go(() => api.askMerge({ keep: c.keep.id, gone: c.gone.id, picks, reason: reason.trim(), seen: c.seen }), (m) => navigate(`/merge/${m.id}`));
   };
   if (!rule.open) return (
-    <Section id="ask" title="Ask for the merge"><p>Leadership hasn&rsquo;t turned record merges on in <a href="/approvals" onClick={onLink}>Approvals</a> yet, so this can&rsquo;t be sent.</p></Section>
+    <Section id="ask" title="Ask for the merge"><p>Leadership hasn&rsquo;t turned record merges on yet, so this can&rsquo;t be sent. <a className="go" href="/approvals" onClick={onLink}>Open Approvals</a></p></Section>
   );
   return (
     <form className="panel stack" onSubmit={submit} noValidate aria-labelledby={`${id}-h`}>

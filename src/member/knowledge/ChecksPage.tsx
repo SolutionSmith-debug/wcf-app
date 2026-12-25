@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { CONTACT_EMAIL } from "../../legal/links";
-import { onLink } from "../../lib/router";
+import { onLink, onLinkUp } from "../../lib/router";
 import type { CheckAnswers, CheckChoiceKey, CheckQuestion, CheckReview, CheckSent, CheckTry, CheckWeek, MemberChecks } from "../../lib/knowledge-types";
 import type { QuizQuestion } from "../../lib/training-types";
 import { ApiError } from "../../lib/api";
@@ -129,7 +129,7 @@ function WeekPage({ week, onEnd }: { week: number; onEnd: (why: string) => void 
               {d.week.open && d.quiz.length > 0 && (
                 <p><button type="button" className="btn-line" onClick={() => setAgain(true)}>Take this check again</button></p>
               )}
-              <p><a href="/member/checks" onClick={onLink}>Back to all weeks</a></p>
+              <p><a className="go" href="/member/checks" onClick={onLinkUp}>See all weeks</a></p>
             </>
           )}
         </>

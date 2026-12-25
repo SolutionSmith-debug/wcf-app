@@ -71,7 +71,7 @@ function Questions({ picked, onRole }: { picked: number | null; onRole: (editor:
       {err && <LoadError err={err} retry={retry} />}
       <div className="wc-weeks" role="group" aria-label="Choose a week">
         {weeks.map((x) => (
-          <button key={x.week} type="button" aria-pressed={x.week === w.week} onClick={() => navigate(`/weekly-checks?week=${x.week}`)}>
+          <button key={x.week} type="button" className="chip" aria-pressed={x.week === w.week} onClick={() => navigate(`/weekly-checks?week=${x.week}`)}>
             <strong>Week {x.week}</strong>
             <span>{weekState(x)}</span>
           </button>

@@ -41,7 +41,7 @@ function Shifts({ onEnd }: { onEnd: (why: string) => void }) {
       <Message msg={ev.msg} />
       <EventsState ev={ev} none="No volunteer events are open right now. New ones will show on the Events page." />
       {ev.events && ev.events.length > 0 && mine.length === 0 && (
-        <p>You haven&rsquo;t signed up to help at an event yet. {open > 0 ? <a href="/member/events" onClick={onLink}>See what&rsquo;s coming up</a> : "New ones will show on the Events page."}</p>
+        <p>You haven&rsquo;t signed up to help at an event yet. {open > 0 ? <a className="go" href="/member/events" onClick={onLink}>See what&rsquo;s coming up</a> : "New ones will show on the Events page."}</p>
       )}
       {mine.length > 0 && <MyEvents events={mine} ev={ev} />}
       <p>At the event, show your pass and staff scan it to check you in. <a className="go" href="/member/pass" onClick={onLink}>Open your volunteer pass</a></p>
@@ -111,7 +111,7 @@ function Offer({ v, onSaved }: { v: MemberVolunteering; onSaved: (v: MemberVolun
           </p>
         </form>
       )}
-      {v.agreedOn && <p className="hint">You agreed to WCF&rsquo;s volunteer policies on {fullDate(v.agreedOn)}. <OutLink href={VOLUNTEER_TERMS.url}>Read them again</OutLink></p>}
+      {v.agreedOn && <p className="hint">You agreed to WCF&rsquo;s volunteer policies on {fullDate(v.agreedOn)}. <OutLink className="link-btn" href={VOLUNTEER_TERMS.url}>Read them again</OutLink></p>}
       <Message msg={act.msg} />
     </section>
   );

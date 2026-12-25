@@ -34,7 +34,7 @@ export default function RealWcfPage({ signedIn }: { signedIn: boolean }) {
         <ul>
           <li>Add a passkey on your Account page. It works only on WCF&rsquo;s real website, so a fake page can&rsquo;t take it.</li>
           <li>An address in someone&rsquo;s post or message isn&rsquo;t checked by WCF. If one looks wrong, use Report.</li>
-          <li>If you typed your password on a page you&rsquo;re not sure about, <a href="/member/reset">choose a new one</a> now. That signs out every device. Then email {mail}.</li>
+          <li>If you typed your password on a page you&rsquo;re not sure about, choose a new one now. That signs out every device. Then email {mail}. <a className="link-btn" href="/member/reset">Choose a new password</a></li>
         </ul>
         <h2>For staff</h2>
         <ul>

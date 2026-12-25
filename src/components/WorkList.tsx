@@ -23,11 +23,11 @@ function Row({ item }: { item: WorkItem }) {
       <span className={`pri p${i.priority}`}>{PRI_LABEL[i.priority]}</span>
       <div className="work-main">
         {i.personId ? (
-          <a className="work-name" href={`/person/${i.personId}#follow-up-${i.id}`} onClick={onLink}>{i.personName}</a>
+          <a className="link-btn work-name" href={`/person/${i.personId}#follow-up-${i.id}`} onClick={onLink}>{i.personName}</a>
         ) : (
           // Website and partner inquiries have no person page; they are worked on the community summary.
           i.track === "community"
-            ? <a className="work-name" href="/summary/community" onClick={onLink}>{i.personName}</a>
+            ? <a className="link-btn work-name" href="/summary/community" onClick={onLink}>{i.personName}</a>
             : <span className="work-name">{i.personName}</span>
         )}
         <span className="work-meta">

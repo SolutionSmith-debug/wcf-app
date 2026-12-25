@@ -30,7 +30,7 @@ export function DogsPage({ tab }: { tab: "list" | "heat" }) {
   );
 }
 
-const DogLink = ({ d }: { d: { id: string; name: string } }) => <a href={`/service-dog/dogs/${d.id}`} onClick={onLink}>{d.name}</a>;
+const DogLink = ({ d }: { d: { id: string; name: string } }) => <a className="go" href={`/service-dog/dogs/${d.id}`} onClick={onLink}>{d.name}</a>;
 
 function All({ dogs }: { dogs: DogRow[] }) {
   const [text, setText] = useState("");

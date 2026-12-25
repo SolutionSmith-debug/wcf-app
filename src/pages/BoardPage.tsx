@@ -60,7 +60,7 @@ export function BoardPage() {
           <ul className="rows">
             {d.cycles.map((c) => (
               <li key={c.id}>
-                <a href={`/board/cycle/${c.id}`} onClick={onLink} className="work-name">{c.packetId}</a>
+                <a href={`/board/cycle/${c.id}`} onClick={onLink} className="go">{c.packetId}</a>
                 <span className="row-meta">{c.kind === "Committee" ? `${c.committee ?? "Committee"} (committee)` : "Board"} · version {c.version} · opens {etTime(c.opensAt) || "not set"} · closes {etTime(c.closesAt) || "not set"}</span>
                 <span className={`status${c.status === "Issued" ? " is-open" : ""}`}>{c.status === "Issued" ? "Open for review" : c.status}</span>
               </li>
@@ -119,10 +119,10 @@ function DecisionItem({ x, canComplete, onChanged }: { x: DecisionRow; canComple
     <li>
       <span className="work-name">{x.code ? `${x.code}: ` : ""}{x.topic}</span>
       <span className="row-meta">
-        {x.cycleId ? <a href={`/board/cycle/${x.cycleId}`} onClick={onLink}>{x.packetId}</a> : x.packetId}
+        {x.cycleId ? <a className="link-btn" href={`/board/cycle/${x.cycleId}`} onClick={onLink}>{x.packetId}</a> : x.packetId}
         {x.actionPath && x.actionPath !== "Not requested" ? ` · ${x.actionPath}` : ""}{x.verifiedOn ? `, verified ${shortDate(x.verifiedOn)}` : ""}
         {x.effectiveAt ? ` · effective ${etTime(x.effectiveAt)}` : ""}
-        {x.recordUrl && <> · <a href={x.recordUrl} target="_blank" rel="noopener noreferrer">formal record</a></>}
+        {x.recordUrl && <> · <a className="link-btn" href={x.recordUrl} target="_blank" rel="noopener noreferrer">Formal record</a></>}
       </span>
       <span className="status">{x.disposition}</span>
       {followUp && (
