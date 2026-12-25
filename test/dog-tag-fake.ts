@@ -2,6 +2,7 @@
 import { json } from "./member-helpers";
 import { fake } from "./handler-fake";
 import { testJpeg } from "./photo-fake";
+import { ownBlocks } from "../src/lib/about-you";
 import type { TagText } from "../src/lib/dog-tag";
 
 export const TAG_BASE = "/services/apexrest/wcfmemberdogtag/v1/";
@@ -22,7 +23,8 @@ export function tagFake(u: URL, init?: RequestInit): Response | undefined {
     r.times++;
     const on = (k: string, v: unknown) => (r.shows.includes(k) ? v : null);
     return json({ code: tf.codeLie ?? r.code, dogName: on("name", "Ranger"), photo: r.shows.includes("photo"), care: on("care", r.care), health: on("health", r.health), kinName: on("kin", r.kinName), kinRelation: on("kin", r.kinRelation),
-      kinPhone: on("kin", r.kinPhone), vetName: on("vet", r.vetName), vetPhone: on("vet", r.vetPhone), owner: on("owner", "Ann"),
+      kinPhone: on("kin", r.kinPhone), vetName: on("vet", r.vetName), vetPhone: on("vet", r.vetPhone), person: on("person", "Ann Sample"),
+      own: { ...Object.fromEntries(ownBlocks.filter((x) => r.shows.includes(x.key)).flatMap((x) => x.fields.map((f) => [f.key, (r.own as Record<string, string> | undefined)?.[f.key] ?? null]))), leaked: "leak" },
       lastName: "Leakson", contactId: r.contact, dogId: r.dogId, insurer: "Leak Mutual", policy: "LEAK-1", shows: r.shows, times: r.times });
   }
   const contact = (u.searchParams.get("contact") ?? b.contact) as string, dogId = (u.searchParams.get("dog") ?? b.dog) as string | undefined;
@@ -42,12 +44,12 @@ export function tagFake(u: URL, init?: RequestInit): Response | undefined {
     if (!r) tf.rows.push(r = { contact, dogId: dogId!, code: null, up: false, shows: [], times: 0, care: null, health: null, kinName: null, kinRelation: null, kinPhone: null, vetName: null, vetPhone: null });
     if (route === "save") Object.assign(r, { ...b, dog: undefined });
     else if (route === "start") {
-      if (!(r.shows.includes("care") && r.care) && !(r.shows.includes("kin") && r.kinPhone)) return json({ error: "nothing_shown" }, 400);
+      if (!(r.shows.includes("care") && r.care) && !(r.shows.includes("kin") && r.kinPhone) && !r.shows.includes("seizure")) return json({ error: "nothing_shown" }, 400);
       Object.assign(r, { up: true, code: r.code ?? code(), agreed: b.terms });
     } else if (route === "stop") r.up = false;
     else if (route === "lost") Object.assign(r, { up: false, code: code(), times: 0 });
     else if (route === "insurance") Object.assign(r, { insurer: b.insurer, policy: b.policy, insurerPhone: b.phone, policyEnds: b.ends });
     else return json({ error: "not_found" }, 404);
   }
-  return json({ contactId: tf.lie ?? contact, firstName: "Ann", lastName: "Leakson", dogs, pages: tf.rows.filter((x) => x.contact === contact).map((x) => ({ ...x, staffNote: "staff leak" })) });
+  return json({ contactId: tf.lie ?? contact, fullName: "Ann Sample", lastName: "Leakson", dogs, pages: tf.rows.filter((x) => x.contact === contact).map((x) => ({ ...x, staffNote: "staff leak" })) });
 }

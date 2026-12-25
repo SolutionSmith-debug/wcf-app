@@ -2074,7 +2074,7 @@ describe("the 3D dog lessons are for handlers, decided by the session's own Cont
 
 describe("a dog's emergency page, insurance and training record belong to its handler", () => {
   const P = "/api/member/dog-emergency", on = { ...e, DOG_EMERGENCY: "1" } as Env;
-  const text = { care: "Keep the leash on.", health: null, kinName: null, kinRelation: null, kinPhone: null, vetName: null, vetPhone: null };
+  const text = { care: "Keep the leash on.", health: null, kinName: null, kinRelation: null, kinPhone: null, vetName: null, vetPhone: null, own: {} };
   const mine = async (b: Browser) => (await b.go(P)).json<MemberTags>();
 
   it("someone else's dog can't be read, changed, put up or taken down", async () => {
