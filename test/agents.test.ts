@@ -66,10 +66,29 @@ function salesforce(over: Partial<Fake> = {}): Fake {
       });
     }
     if (url === `${SF}/outreach` && init?.method === "POST") return json({ ok: true, item: { ...item(OPEN_ITEM, "New Interest"), status: "Contacted" } });
+    if (url.startsWith(`${SF}/summary?`)) return json(summary());
     if (url === "https://agent.example.com/client.json") return json(f.cimd);
     throw new Error("unexpected fetch " + url);
   });
   return f;
+}
+
+/** A summary as Salesforce sends it, with one made-up person on every list that names people. One answer serves all three programs. */
+function summary() {
+  const who = { personId: PERSON, name: "Lia Listed", phone: "(555) 010-0188", email: "listed@example.org", label: "New", on: "2026-12-20", days: 3 };
+  const followUp = { ...who, outreachId: OPEN_ITEM, ref: "OUT-2", reason: "New Interest", open: true };
+  const dog = { id: "a0YWK000001DOGCAAA", dog: "Sample Dog", personId: PERSON, name: "Lia Listed", phone: "(555) 010-0188", email: "listed@example.org", checkIn: "3-Month", on: "2026-12-20", reminders: 1 };
+  const signup = { id: "a0ZWK000001SIGNAAA", event: "Sample event", personId: PERSON, name: "Lia Listed", phone: "(555) 010-0188", email: "listed@example.org", status: "Confirmed", on: "2026-12-20" };
+  const list = (row: unknown) => ({ available: true, rows: [row] });
+  const none = { available: true, rows: [] };
+  return {
+    asOf: "x", since: "2026-12-17", updated: list(followUp), earlier: list(followUp), unreached: list(followUp), formErrors: none, orphanFiles: 0,
+    risk: none, notContacted: list(followUp), newInterest: list(who), newIntake: list(who), invited: list(who), awaiting: list(who),
+    current: none, past: none, checkins: none, changes: none, newlyLapsed: 0,
+    newApps: none, waiting: list(followUp), open: none, stages: [],
+    dogDone: list(dog), dogWaiting: list(dog), dogOverdue: list(dog), dogNotSent: list(dog), dogUpcoming: list(dog), dogReminderMax: 3,
+    received: list(followUp), signups: list(signup), events: none, skills: null,
+  };
 }
 
 function cookieNamed(res: Response, name: string): string {
@@ -329,6 +348,20 @@ describe("connecting an agent", () => {
     // The agent's key opens /mcp only, never the page's own address.
     for (const p of ["/api/todo", "/api/todo/shop"])
       expect((await call(e, `${BASE}${p}`, { headers: { authorization: `Bearer ${t.access_token}` } })).status).toBe(401);
+  });
+
+  it("a summary's lists carry no way to reach the people on them either", async () => {
+    salesforce();
+    const t = await keys(await connect());
+    // How many lists name people in each program's summary.
+    for (const [program, lists] of [["resiliency", 8], ["service-dog", 9], ["community", 6]] as const) {
+      const r = await (await rpc(t.access_token, "tools/call", { name: "program_summary", arguments: { program, days: 7 } })).json<ToolResult>();
+      expect(r.result.isError, program).toBe(false);
+      const text = r.result.content[0].text;
+      // The people are still on every list, by name: get_person has the phone and email, for one person.
+      expect(text.split("Lia Listed").length - 1, program).toBe(lists);
+      expect(text, program).not.toMatch(/010-0188|listed@example|"phone"|"email"/);
+    }
   });
 
   it("only a staff member Salesforce allows can connect one", async () => {
