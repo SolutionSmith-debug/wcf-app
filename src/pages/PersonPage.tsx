@@ -9,6 +9,7 @@ import { useData } from "../lib/useData";
 import { FLAG_REASONS, type OutreachEntry, type PersonData, type PersonTrack, type StaffMember } from "../lib/types";
 import { AfterCoursePanel } from "../components/AfterCourse";
 import { AppAccount } from "../components/AppAccount";
+import { DoctorPanel } from "../components/DoctorPanel";
 import { Duplicates } from "../components/Duplicates";
 import { EventNotesPanel } from "../components/EventNotes";
 import { ScoresPanel } from "../components/ScoresPanel";
@@ -79,6 +80,8 @@ export function PersonPage({ id }: { id: string }) {
       {approve && account}
 
       <Standing tracks={tracks} facts={timeline.data || timeline.err ? standing(timeline.data, tracks) : null} />
+
+      <DoctorPanel key={`doctor-${p.id}`} personId={p.id} offer={tracks.some((t) => t.key === "resiliency")} />
 
       <Timeline key={p.id} data={timeline.data} err={timeline.err} reload={timeline.reload} />
 

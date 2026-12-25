@@ -85,6 +85,8 @@ private class WCF_PersonMergeTest {
         // Volunteer work outside an event, waiting for WCF.
         WCF_VolunteerHours.log(g.Id, WCF_VolunteerHours.read(new Map<String, Object>{ 'day' => String.valueOf(WCF_AppApi.todayEt()), 'hours' => 2, 'kind' => 'Something else', 'place' => 'In the community', 'details' => 'Helped out' }, 365));
         insert new WCF_Class_Note__c(Contact__c = g.Id, Took_Part__c = 'Took part');
+        insert new WCF_Doctor__c(Contact__c = g.Id, Doctor_Name__c = 'Dr. Zz');
+        insert new WCF_Doctor_Contact__c(Contact__c = g.Id, Way__c = 'Call', State__c = 'Voicemail');
         insert new WCF_Training_Session__c(Handler__c = g.Id, Status__c = 'Asked', Ask__c = 'Help with heel');
         insert new WCF_Form_Time__c(Contact__c = g.Id, Form__c = 'Baseline', Seconds__c = 300);
         WCF_CohortSeats.systemOffer = true; // a seat offer without a class: the seat rules aren't what is tested here
@@ -125,21 +127,21 @@ private class WCF_PersonMergeTest {
         // Two queries for everything that hangs on the person (one may name 20 kinds of record at most), so the 100 a test may use go to the merge.
         Contact them = [SELECT (SELECT Id FROM Tasks), (SELECT Id FROM Assessment_Results__r), (SELECT Id FROM WCF_Programs__r), (SELECT Id FROM Program_Enrollments__r),
             (SELECT Id FROM WCF_Time_Entries__r), (SELECT Id FROM WCF_Volunteer_Agreements__r), (SELECT Id FROM WCF_Event_Notes__r), (SELECT Id FROM WCF_Event_Seats__r), (SELECT Id FROM npsp__Opportunities__r),
-            (SELECT Id FROM GW_Volunteers__Volunteer_Hours__r WHERE Work_Details__c = 'Helped out'), (SELECT Id FROM Notes), (SELECT Id FROM Attachments), (SELECT Id FROM WCF_Training_Sessions__r), (SELECT Id FROM WCF_Dog_Emergency_Pages__r), (SELECT Id FROM WCF_Dog_Heats__r), (SELECT Id FROM WCF_Workbook_Entries__r),
+            (SELECT Id FROM GW_Volunteers__Volunteer_Hours__r WHERE Work_Details__c = 'Helped out'), (SELECT Id FROM Notes), (SELECT Id FROM Attachments), (SELECT Id FROM WCF_Training_Sessions__r), (SELECT Id FROM WCF_Dog_Emergency_Pages__r), (SELECT Id FROM WCF_Dog_Heats__r), (SELECT Id FROM WCF_Workbook_Entries__r), (SELECT Id FROM WCF_Doctors__r),
             (SELECT Id, CampaignId FROM CampaignMembers), (SELECT Id FROM npe4__Relationships__r WHERE npe4__RelatedContact__c = :x.get('kin')) FROM Contact WHERE Id = :person];
         Contact more = [SELECT (SELECT Id FROM WCF_Community_Posts__r), (SELECT Id FROM WCF_Community_Posts_About__r), (SELECT Id FROM WCF_Community_Memberships__r), (SELECT Id FROM WCF_Community_Choices__r), (SELECT Id FROM WCF_Conversations_A__r),
             (SELECT Id FROM WCF_Conversations_B__r), (SELECT Id FROM WCF_Community_Messages__r), (SELECT Id FROM WCF_Community_Blocks__r), (SELECT Id FROM WCF_Community_Blocked__r),
             (SELECT Id FROM WCF_Class_Notes__r), (SELECT Id FROM WCF_Form_Times__r), (SELECT Id FROM Seat_Offers__r),
-            (SELECT Id FROM WCF_Workout_Logs__r), (SELECT Id FROM WCF_Challenge_Entries__r), (SELECT Id FROM WCF_Lift_Logs__r), (SELECT Id FROM WCF_Fitness_Choices__r), (SELECT Id FROM WCF_Leader_Results__r), (SELECT Id FROM WCF_Member_Workouts__r), (SELECT Id FROM WCF_Staff_Messages__r) FROM Contact WHERE Id = :person];
+            (SELECT Id FROM WCF_Workout_Logs__r), (SELECT Id FROM WCF_Challenge_Entries__r), (SELECT Id FROM WCF_Lift_Logs__r), (SELECT Id FROM WCF_Fitness_Choices__r), (SELECT Id FROM WCF_Leader_Results__r), (SELECT Id FROM WCF_Member_Workouts__r), (SELECT Id FROM WCF_Staff_Messages__r), (SELECT Id FROM WCF_Doctor_Contacts__r) FROM Contact WHERE Id = :person];
         Map<String, String> same = new Map<String, String>{ 'task' => 'Tasks', 'check' => 'Assessment_Results__r', 'program' => 'WCF_Programs__r', 'class' => 'Program_Enrollments__r',
             'time' => 'WCF_Time_Entries__r', 'agreed' => 'WCF_Volunteer_Agreements__r', 'said' => 'WCF_Event_Notes__r', 'seat' => 'WCF_Event_Seats__r', 'gift' => 'npsp__Opportunities__r' };
         for (String what : same.keySet()) System.assert(new Map<Id, SObject>(kids(them, same.get(what))).containsKey(x.get(what)), stage + ' ' + what);
-        for (String what : new List<String>{ 'GW_Volunteers__Volunteer_Hours__r', 'Notes', 'Attachments', 'npe4__Relationships__r', 'WCF_Training_Sessions__r', 'WCF_Dog_Emergency_Pages__r', 'WCF_Dog_Heats__r', 'WCF_Workbook_Entries__r' })
+        for (String what : new List<String>{ 'GW_Volunteers__Volunteer_Hours__r', 'Notes', 'Attachments', 'npe4__Relationships__r', 'WCF_Training_Sessions__r', 'WCF_Dog_Emergency_Pages__r', 'WCF_Dog_Heats__r', 'WCF_Workbook_Entries__r', 'WCF_Doctors__r' })
             System.assertEquals(1, kids(them, what).size(), stage + ' ' + what);
         for (String what : new List<String>{ 'WCF_Community_Posts__r', 'WCF_Community_Memberships__r', 'WCF_Community_Choices__r', 'WCF_Conversations_A__r',
                 'WCF_Conversations_B__r', 'WCF_Community_Messages__r', 'WCF_Community_Blocks__r', 'WCF_Community_Blocked__r',
                 'WCF_Class_Notes__r', 'WCF_Form_Times__r', 'Seat_Offers__r',
-                'WCF_Workout_Logs__r', 'WCF_Challenge_Entries__r', 'WCF_Lift_Logs__r', 'WCF_Fitness_Choices__r', 'WCF_Leader_Results__r', 'WCF_Member_Workouts__r', 'WCF_Staff_Messages__r' })
+                'WCF_Workout_Logs__r', 'WCF_Challenge_Entries__r', 'WCF_Lift_Logs__r', 'WCF_Fitness_Choices__r', 'WCF_Leader_Results__r', 'WCF_Member_Workouts__r', 'WCF_Staff_Messages__r', 'WCF_Doctor_Contacts__r' })
             System.assertEquals(1, kids(more, what).size(), stage + ' ' + what);
         for (String which : new List<String>{ 'only', 'both' }) {
             Integer signUps = 0;

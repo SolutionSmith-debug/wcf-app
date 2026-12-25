@@ -483,6 +483,13 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - Order: the object, then the classes (`WCF_AppApi` with `WCF_AppReach`), then the two permission sets. Tests: `WCF_AppReachTest`, and the
   lines added to `WCF_PersonMergeTest` and `WCF_AppTracksWorkTest`.
 
+## A participant's primary care doctor (Seth, Dec 24 2026)
+- `WCF_AppDoctor` (`/wcfapp/v1/doctor/*`, in `WCF_App_User`): `of`, `save`, `remove`, `start` and `done` (an email, kept before it goes), `call`. Answers only the Resiliency
+  track and leadership who can read program enrollments (`WCF_AppTracks.opens`), about someone they can open, never themselves.
+- `WCF_Doctor__c` (the details; the newest one counts) and `WCF_Doctor_Contact__c` (each email and call) have no permission set access: only this class reads them.
+  Both follow the person through a merge and an undo, and go when the person's record is deleted.
+- Order: the two objects, the class, then `WCF_App_User`. Tests: `WCF_AppDoctorTest`, and the lines added to `WCF_PersonMergeTest`.
+
 ## People staff couldn't reach (Seth, Dec 24 2026)
 - A follow-up recorded as Unable to Reach joins a group of its own: `WCF_OutreachRetryTrigger` sets `Retry_State__c` and five more fields on
   `WCF_Outreach__c`, and clears them when the status changes. So it is the same from the app, the one-tap page and Salesforce. One

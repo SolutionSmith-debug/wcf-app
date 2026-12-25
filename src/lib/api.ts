@@ -6,6 +6,7 @@ import type { TrainingOverview, TrainingTryDetail } from "./training-types";
 import type { DogLessons } from "./dog-lessons";
 import type { DogList, DogProfile } from "./dog-health";
 import type { StaffDue, StaffUploads } from "./handler";
+import type { DoctorCall, DoctorInput, DoctorPanelData, DoctorSent } from "./doctor";
 import { saveOnce } from "./save-once";
 import type { ApprovalAsk, ApprovalQueue, ApprovalRequest } from "./approvals-types";
 import type { MergeAsk, MergeOne, MergePair, MergePerson } from "./merge-types";
@@ -90,6 +91,15 @@ export const api = {
   reachCall: (id: string, result: CallResult, note: string) =>
     saveOnce(`call:${id}`, { result, note }, (key) =>
       req<{ item: WorkItem }>(`/api/outreach/${encodeURIComponent(id)}/call`, { method: "POST", body: JSON.stringify({ result, note }), headers: { "X-WCF-Save": key } })),
+  /** Someone's primary care doctor: the details, and an email or a call to them. */
+  doctor: (person: string) => req<DoctorPanelData>(`/api/doctor/${encodeURIComponent(person)}`),
+  saveDoctor: (person: string, d: DoctorInput) => req<DoctorPanelData>(`/api/doctor/${encodeURIComponent(person)}`, { method: "POST", body: JSON.stringify(d) }),
+  removeDoctor: (person: string) => req<DoctorPanelData>(`/api/doctor/${encodeURIComponent(person)}/remove`, { method: "POST", body: "{}" }),
+  emailDoctor: (person: string, text: string) =>
+    saveOnce(`doctor-email:${person}`, { text }, (key) => req<DoctorSent>(`/api/doctor/${encodeURIComponent(person)}/email`, { method: "POST", body: JSON.stringify({ text, key }) })),
+  callDoctor: (person: string, result: DoctorCall, note: string) =>
+    saveOnce(`doctor-call:${person}`, { result, note }, (key) =>
+      req<DoctorPanelData>(`/api/doctor/${encodeURIComponent(person)}/call`, { method: "POST", body: JSON.stringify({ result, note }), headers: { "X-WCF-Save": key } })),
   staff: () => req<{ staff: StaffMember[] }>("/api/staff"),
   assign: (id: string, userId: string | null) =>
     req<{ item: WorkItem }>(`/api/assign/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ userId }) }),

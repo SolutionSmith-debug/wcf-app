@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Permission_On_File__c</fullName>
+    <description>Staff ticked that WCF has the signed permission to talk with this doctor. The signing happens outside the app.</description>
+    <label>Permission On File</label>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+</CustomField>

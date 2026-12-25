@@ -97,6 +97,7 @@ import { memberShop, shopStaff } from "./shop-control";
 import { store } from "./store";
 import { path } from "./path";
 import { progress } from "./progress";
+import { doctor } from "./doctor";
 import { reach } from "./reach";
 import { dogReview } from "./dog-review";
 import { alerts } from "./alerts";
@@ -548,6 +549,7 @@ member.route("/", access);
 app.route("/api/member", member);
 // Messaging someone, or logging a call, from a follow-up.
 app.route("/api/outreach", reach);
+app.route("/api/doctor", doctor);
 app.route("/api/handler-uploads", handlerStaff);
 // Every dog, its heats, papers and family (dogs.ts).
 app.route("/api/dogs", dogs);
