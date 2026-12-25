@@ -121,7 +121,8 @@ export function readAsk(b: Record<string, unknown> | null): ApprovalAsk | "bad_r
     ask.touches = b.touches;
   }
   if (b.amount !== undefined && b.amount !== null) {
-    if (typeof b.amount !== "number" || !(b.amount > 0) || b.amount > 10_000_000 || Math.round(b.amount * 100) !== b.amount * 100) return "bad_request";
+    // Dollars and whole cents. Checked as written to two places: a computer holds 19.99 x 100 as 1998.9999999999998, so multiplying refused real amounts.
+    if (typeof b.amount !== "number" || !(b.amount > 0) || b.amount > 10_000_000 || Number(b.amount.toFixed(2)) !== b.amount) return "bad_request";
     ask.amount = b.amount;
   }
   if (b.clinical !== undefined && typeof b.clinical !== "boolean") return "bad_request";

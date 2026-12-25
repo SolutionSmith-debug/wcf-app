@@ -40,6 +40,16 @@ describe("approval requests: what the app accepts", () => {
     expect(readAsk(null)).toBe("bad_request");
   });
 
+  it("takes every amount in dollars and cents, and nothing finer than a cent", () => {
+    // A computer holds 19.99 x 100 as 1998.9999999999998, so checking the cents by multiplying refused about one real amount in eleven.
+    const cost = { type: "k9cost", title: "Vet", reason: "Care" };
+    for (const amount of [19.99, 64.1, 0.07, 1100.1, 2500.55]) expect(readAsk({ ...cost, amount })).toMatchObject({ amount });
+    const refused: number[] = [];
+    for (let c = 1; c <= 100_000; c++) if (readAsk({ ...cost, amount: c / 100 }) === "bad_request") refused.push(c / 100);
+    expect([refused.length, refused.slice(0, 5)]).toEqual([0, []]);
+    for (const amount of [0.001, 19.999, 64.105]) expect(readAsk({ ...cost, amount })).toBe("bad_request");
+  });
+
   it("reshapes Salesforce's answer field by field", () => {
     const q = shapeQueue({
       asOf: "2026-12-21T15:00:00.000+0000", me: STAFF,
