@@ -11,7 +11,7 @@ import { resetBoardMock } from "../worker/board-mock";
 import { etTime, packetPdf } from "../worker/board-pdf";
 import { wrapText } from "../worker/pdf-pages";
 import { STANDARD_REGISTER } from "../worker/board-register";
-import { recipientBody } from "../src/lib/board";
+import { recipientBody, signing } from "../src/lib/board";
 import type { ApprovalQueue, ApprovalRequest } from "../worker/approvals-types";
 import type { BoardCycle, BoardOverview, Register, Roster } from "../worker/board-types";
 
@@ -229,6 +229,29 @@ describe("sample data (localhost only)", () => {
     // New words there still replace the old ones, and an empty access problem still clears that one.
     const second = await (await post("/api/board/recipient", recipientBody({ id: who, channel: "Email and a mailed copy", accessIssue: null }))).json<{ cycle: BoardCycle }>();
     expect(row(second.cycle)).toEqual([null, "Email and a mailed copy"]);
+  });
+
+  it("board: a new revision of a signed document can be issued to the seats that signed the last one", async () => {
+    const o = await (await call(m, `${LOCAL}/api/board`, { cookie })).json<BoardOverview>();
+    const adopted = { adoptedByItemId: o.decisions.find((x) => x.disposition === "Approved")!.id, adoptedOn: "2026-11-01", effectiveOn: "2026-11-01" };
+    const seats = (await (await call(m, `${LOCAL}/api/board/roster`, { cookie })).json<Roster>()).seats;
+    const op = async (name: string, body: unknown) => (await (await post(`/api/board/${name}`, body)).json<{ register: Register }>()).register;
+    let reg = await op("doc", { code: "P-1", title: "Records policy (sample)", kind: "Policy", appliesTo: "All seats", revision: "2026", status: "Approved", ...adopted });
+    const doc = reg.docs.find((d) => d.code === "P-1")!;
+    reg = await op("doc-issue", { docId: doc.id, seatIds: [seats[0].id] });
+    reg = await op("execution", { id: reg.executions[0].id, signature: "Signed", signedOn: "2026-11-15" });
+    const first = signing(doc.id, reg.executions, reg.seats);
+    expect([first.signed, first.current, first.notYet.some((s) => s.id === seats[0].id)]).toEqual([1, 1, false]);
+    // Next year's text: a new revision goes back to Draft and is adopted again. The signature above was for the old one.
+    await op("doc", { id: doc.id, revision: "2027" });
+    reg = await op("doc", { id: doc.id, status: "Approved", ...adopted });
+    expect(reg.executions.map((e) => e.stale)).toEqual([true]);
+    const next = signing(doc.id, reg.executions, reg.seats);
+    expect([next.signed, next.current, next.rows.length, next.notYet.some((s) => s.id === seats[0].id)]).toEqual([0, 0, 1, true]);
+    // And issuing the new revision to that seat is what the rules expect: one row a seat for each revision.
+    reg = await op("doc-issue", { docId: doc.id, seatIds: [seats[0].id] });
+    const again = signing(doc.id, reg.executions, reg.seats);
+    expect([again.signed, again.current, again.rows.length, again.notYet.some((s) => s.id === seats[0].id)]).toEqual([0, 1, 2, false]);
   });
 
   it("board: roster, register, and the standard forms loaded as drafts", async () => {
