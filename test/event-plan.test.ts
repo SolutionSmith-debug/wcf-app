@@ -8,7 +8,7 @@ import { testJpeg } from "./photo-fake";
 import { TOOLS } from "../worker/agent-tools";
 import { shapePlan } from "../worker/event-plan";
 import { shapeLarge } from "../worker/large-event";
-import { bottomLine, largeBottom, largeSplit, type EventPlan, type LargeEvent } from "../src/lib/event-plan";
+import { addedCost, bottomLine, largeBottom, largeSplit, type EventPlan, type LargeEvent, type PlanCost } from "../src/lib/event-plan";
 import { HEARD_ABOUT } from "../src/lib/member-events";
 import heard from "../salesforce/objects/CampaignMember/fields/Heard_About_WCF__c.field-meta.xml?raw";
 import volunteerStaff from "../salesforce/permissionsets/WCF_Volunteer_Staff.permissionset-meta.xml?raw";
@@ -163,6 +163,25 @@ describe("Event planning for staff", () => {
     expect(bottomLine({ ...p, today: "2027-01-09" }), "still going: by who signed up").toMatchObject({ people: 2, byCame: false });
     expect(bottomLine({ ...p, counts: { ...p.counts, came: 0 } })).toMatchObject({ costEach: 600.25, people: 2 });
     expect(bottomLine({ ...p, money: null }), "staff who don't see Finances").toBeNull();
+  });
+
+  it("puts a new cost's receipt on that cost, not on one someone else added meanwhile", () => {
+    const c = (id: string, what: string, amount: number, on: string): PlanCost => ({ id, category: "Food", what, vendor: null, amount, on, by: null, files: [] });
+    const had = [c(COST, "Room", 1200.5, "2027-01-02")];
+    const mine = c("a6CWK0000000003AAA", "Ice", 42.5, "2027-01-09"), theirs = c("a6CWK0000000002AAA", "Flowers", 310, "2027-01-08");
+    const typed = { category: "Food", item: " Ice ", vendor: null, amount: 42.5, on: "2027-01-09" };
+    // The usual case: one new cost since the page was read.
+    expect(addedCost(had, [had[0], mine], typed)?.id).toBe(mine.id);
+    // Salesforce lists costs by the day they were paid, so a cost someone else added meanwhile, paid a day earlier, comes first.
+    expect(addedCost(had, [had[0], theirs, mine], typed)?.id, "not the other person's cost").toBe(mine.id);
+    // Two that say the same, from two people: the later one is the one just saved.
+    const twin = c("a6CWK0000000004AAA", "Ice", 42.5, "2027-01-09");
+    expect(addedCost(had, [had[0], twin, mine], typed)?.id).toBe(mine.id);
+    // Salesforce tidied the words: the amount and the day still say which.
+    expect(addedCost(had, [had[0], theirs, { ...mine, what: "Ice (bags)" }], typed)?.id).toBe(mine.id);
+    // Nothing new says what was typed: the receipt goes nowhere rather than on someone else's cost.
+    expect(addedCost(had, [had[0], theirs, twin], { item: "Tent", amount: 99, on: "2027-01-07" })).toBeNull();
+    expect(addedCost(had, had, typed)).toBeNull();
   });
 
   it("is no agent's tool, and Salesforce's lists and roles match the app's", () => {
