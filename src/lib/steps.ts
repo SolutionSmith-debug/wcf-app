@@ -2,6 +2,7 @@
 // What is on the list is worked out here; the page says it in words and gives each its button.
 // No browser or Worker globals here.
 
+import { buddyNames, sundayOf, type MemberBuddies } from "./buddies";
 import type { DueReminder } from "./handler";
 import { newNotes, sessionOver, type MemberTrainingSession } from "./training-sessions";
 import { canDoNow, nextModule, signLeft } from "./training-next";
@@ -19,6 +20,8 @@ export type Step =
   | { kind: "record"; due: string; record: DueReminder; place: number }
   | { kind: "makeup"; due: string | null; week: number; until: string | null; required: boolean; watchedEnough: boolean }
   | { kind: "checkin"; due: string | null; label: string }
+  /** Their battle buddy, once a week while the class runs. Due that Sunday, so it is never late. */
+  | { kind: "buddy"; due: string; who: string }
   | { kind: "zoom"; due: null }
   | { kind: "quiz"; due: null; week: number; more: number; needed: boolean }
   | { kind: "rate"; due: null; week: number; title: string | null }
@@ -36,6 +39,8 @@ export interface StepsFrom {
   aboutYou?: number;
   /** Where they wrote in their workbook, with answers they haven't opened. */
   workbook?: WorkbookPlace[];
+  /** Their battle buddy, and whether they have talked this week. */
+  buddy?: MemberBuddies["buddy"];
   /** Dog records due again within 30 days, or past due. */
   reminders?: DueReminder[];
   nights?: { week: number; makeup: { state: string; due: string | null; required: boolean; watchedEnough: boolean } | null }[];
@@ -68,6 +73,7 @@ export function memberSteps(from: StepsFrom, today: string): Step[] {
     if (m?.state === "open") steps.push({ kind: "makeup", due: dayEt(m.due), week, until: m.due, required: m.required, watchedEnough: m.watchedEnough });
   }
   for (const c of from.checkins ?? []) if (c.state === "open") steps.push({ kind: "checkin", due: c.due, label: c.label });
+  if (from.buddy?.due && !from.buddy.talked) steps.push({ kind: "buddy", due: sundayOf(from.buddy.week), who: buddyNames(from.buddy.people) });
   for (const s of from.sessions ?? []) if (s.state === "set" && s.startsAt && !sessionOver(s)) steps.push({ kind: "session", due: dayEt(s.startsAt)!, at: s.startsAt, dog: s.dog });
   for (const s of newNotes(from.sessions ?? [])) steps.push({ kind: "notes", due: null, dog: s.dog, at: s.startsAt });
   if (from.needsZoom) steps.push({ kind: "zoom", due: null });

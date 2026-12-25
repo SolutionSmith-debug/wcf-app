@@ -87,6 +87,7 @@ export type Route =
   /** Running a class: Zoom and the seven weeks; one week's slides; and the two windows of a slide show. */
   | { name: "runClass"; cohort: string | null }
   | { name: "classSlides"; week: number }
+  | { name: "missionBrief"; cohort: string; week: number }
   | { name: "present" | "slideshow"; week: number }
   /** How many people get from each step to the next, and how long it takes. */
   | { name: "dropoff"; since: WindowKey }
@@ -188,6 +189,7 @@ export function parse(loc: Location): Route {
   if (p === "/resiliency/time") return { name: "formTime" };
   if (p === "/resiliency/run") return { name: "runClass", cohort: tc && /^[A-Za-z0-9]{15,18}$/.test(tc) ? tc : null };
   const sw = /^[1-7]$/.test(q.get("week") ?? "") ? Number(q.get("week")) : 1;
+  if (p === "/resiliency/brief" && tc && /^[A-Za-z0-9]{15,18}$/.test(tc)) return { name: "missionBrief", cohort: tc, week: sw };
   if (p === "/resiliency/slides") return { name: "classSlides", week: sw };
   if (p === "/resiliency/present" || p === "/resiliency/slideshow") return { name: p === "/resiliency/present" ? "present" : "slideshow", week: sw };
   if (p === "/drop-off") return { name: "dropoff", since: WINDOWS.find((w) => w.key === q.get("since"))?.key ?? "all" };

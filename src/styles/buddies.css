@@ -1,0 +1,20 @@
+/* Battle buddies (staff and member) and the timed Mission Brief. */
+.rows.bud-groups li, .rows.bud-offers li { align-items: center; padding: 12px 0; }
+.bud-who { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.bud-who strong, .bud-who .row-meta { display: block; }
+.bud-who .tag { margin-left: 8px; }
+.bud-groups .run-ask { flex: 1 0 100%; box-sizing: border-box; }
+.bud-plan { margin: 0 0 14px; padding-left: 1.2em; }
+.bud-plan li { margin: 4px 0; overflow-wrap: anywhere; }
+.field.bud-free { margin-top: 18px; }
+.bud-picks { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 16px; }
+.bud-picks .check { display: flex; align-items: center; gap: 10px; min-height: 44px; overflow-wrap: anywhere; }
+.bud-offers strong { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+.bud-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.bud-clock { margin: 12px 0 0; font-size: clamp(64px, 18vw, 120px); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.bud-clock.over { color: var(--muted); }
+.bud-over { min-height: 1.5em; margin: 4px 0 12px; font-weight: 700; }
+.bud-phone { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.bud-phone h3 { margin: 0 0 4px; font-size: 17px; }
+.bud-mates .names { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); margin-bottom: 14px; }
+.bud-mates .names a { display: inline-block; padding: 4px 0; white-space: nowrap; }

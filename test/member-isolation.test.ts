@@ -15,6 +15,7 @@ import { DOG_A, JPEG, MP4, PDF, cookie, dogHealthFake, fake, handlerFake, putPar
 import { PHOTO_PATH, pf, photoDoc, photoFake, resetPhotos, testJpeg } from "./photo-fake";
 import { CLASS_A, CLASS_B, FORUM_PATH, choicesOf, ff, fileId, forumFake, group, resetForum, seed } from "./forum-fake";
 import { FITNESS_BASE, shapeLifting } from "../worker/fitness";
+import { BUDDIES_BASE } from "../worker/member-buddies";
 import { WORKBOOK_BASE } from "../worker/workbook";
 import { LEADER_BASE, leaderFake, leaderId, lf, resetLeaders } from "./leader-fake";
 import { resetTags, tagFake, tf } from "./dog-tag-fake";
@@ -390,6 +391,8 @@ function salesforce() {
     if (u.pathname.startsWith(MESSAGES_PATH)) return messagesFake(u, init);
     // The Fitness page (WCF_MemberFitness).
     if (u.pathname.startsWith(`${FITNESS_BASE}/`)) return fitnessFake(u, init);
+    // Battle buddies in a class (WCF_MemberBuddies).
+    if (u.pathname.startsWith(`${BUDDIES_BASE}/`)) return buddiesFake(u, init);
     // The workbook in the lessons (WCF_MemberWorkbook).
     if (u.pathname.startsWith(`${WORKBOOK_BASE}/`)) return workbookFake(u, init);
     // The graduates' leaderboard (WCF_MemberLeaderboard).
@@ -410,6 +413,7 @@ function salesforce() {
   });
 }
 let fitnessFake: (u: URL, init?: RequestInit) => Response = () => json({ error: "not_found" }, 404);
+let buddiesFake: (u: URL, init?: RequestInit) => Response = () => json({ error: "not_found" }, 404);
 let workbookFake: (u: URL, init?: RequestInit) => Response = () => json({ error: "not_found" }, 404);
 let staffItems: unknown[] = [];
 let staffDue: unknown[] = [], staffHandlers: unknown[] = [], staffSessions: unknown[] = [];
@@ -4510,5 +4514,79 @@ describe("Volunteer hours outside an event: the member's own, waiting until WCF 
     const out = new Browser(e);
     for (const p of ["/hours", "/hours/certificate/all.pdf"]) expect((await out.go(`/api/member${p}`)).status, p).toBe(401);
     for (const p of ["/hours", "/hours/undo"]) expect((await out.post(`/api/member${p}`, ENTRY)).status, p).toBe(401);
+  });
+});
+
+describe("battle buddies: a member sees only their own buddy, and what that person chose to show", () => {
+  const B = "/api/member/buddies", PATHS = ["talked", "undo", "phone"], PHOTO_ID = "069WK0000000B01AAA";
+  let calls: { route: string; body: Record<string, unknown> }[] = [], answerFor: string | null = null, refuse = false, none = false, contacts: string[] = [];
+  const fake = (u: URL, init?: RequestInit): Response => {
+    const get = (init?.method ?? "GET") === "GET", b = get ? {} : (JSON.parse(String(init?.body)) as Record<string, unknown>), contact = get ? u.searchParams.get("contact") ?? "" : String(b.contact);
+    const route = u.pathname.slice(BUDDIES_BASE.length + 1);
+    contacts.push(contact);
+    if (!get) calls.push({ route, body: b });
+    if (refuse) return json({ error: "changed" }, 409);
+    const contactId = answerFor ?? contact;
+    if (none) return json({ contactId, buddy: null });
+    return json({ contactId, buddy: {
+      people: [{ first: contact === CONTACT_A ? "Cal" : "Dee", initial: "Q", last: "Quimby", id: CONTACT_B, email: "cal@example.org", photo: PHOTO_ID, phone: "3525550100", recordPhone: "3525559999" }, { first: "", initial: "Z" }],
+      week: "2026-12-21", talked: route === "talked", byMe: route === "talked", due: true, lesson: 9, phone: b.phone ?? null, group: "SECRET-GROUP", pressedBy: "Cal Quimby",
+    } });
+  };
+  const world = () => { buddiesFake = fake; salesforce(); };
+  beforeEach(() => { calls = []; contacts = []; answerFor = null; refuse = none = false; part[CONTACT_A] = { ...part[CONTACT_A], program: true }; part[CONTACT_B] = { ...part[CONTACT_B], program: true }; });
+
+  it("needs a sign-in, and a volunteer or donor never reaches it", async () => {
+    world();
+    expect((await new Browser(e).go(B)).status).toBe(401);
+    part[CONTACT_B] = { ...part[CONTACT_B], program: false };
+    const b = await join(CONTACT_B, "bo@example.org");
+    expect((await b.go(B)).status).toBe(404);
+    for (const p of PATHS) expect((await b.post(`${B}/${p}`, p === "phone" ? { phone: null } : {})).status, p).toBe(404);
+    expect(contacts).toEqual([]);
+  });
+
+  it("shows first name, last initial, a sealed photo and a number that was shared, and nothing else", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org"), d = await (await a.go(B)).json<{ buddy: { people: Record<string, unknown>[]; lesson: number } }>();
+    expect(d.buddy).toMatchObject({ week: "2026-12-21", talked: false, byMe: false, due: true, lesson: 1, phone: null });
+    expect(d.buddy.people).toEqual([{ name: "Cal Q.", photo: expect.any(String) as string, phone: "3525550100" }]);
+    expect(JSON.stringify(d)).not.toMatch(/Quimby|example\.org|5559999|SECRET|003WK|069WK/);
+    expect(contacts).toEqual([CONTACT_A]);
+    none = true;
+    expect(await (await a.go(B)).json()).toEqual({ buddy: null });
+  });
+
+  it("takes nothing that names a person or a group, and asks only for whoever is signed in", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org");
+    expect((await a.go(`${B}?contact=${CONTACT_B}`)).status).toBe(400);
+    for (const extra of [{ contact: CONTACT_B }, { contactId: CONTACT_B }, { group: "x" }, { week: "2026-12-14" }])
+      for (const p of PATHS) expect((await a.post(`${B}/${p}`, { ...(p === "phone" ? { phone: "3525550111" } : {}), ...extra })).status, p).toBe(400);
+    for (const phone of ["", "12345", "1234567890", "352555011", 3525550111, "352-555-0111<b>"]) expect((await a.post(`${B}/phone`, { phone })).status, String(phone)).toBe(400);
+    expect(calls).toEqual([]);
+    expect((await a.post(`${B}/talked`, {})).body.buddy).toMatchObject({ talked: true, byMe: true });
+    expect((await a.post(`${B}/undo`, {})).status).toBe(200);
+    expect((await a.post(`${B}/phone`, { phone: "+1 (352) 555-0111" })).status).toBe(200);
+    expect((await a.post(`${B}/phone`, { phone: null })).status).toBe(200);
+    expect(calls).toEqual([
+      { route: "talked", body: { contact: CONTACT_A } }, { route: "undo", body: { contact: CONTACT_A } },
+      { route: "phone", body: { contact: CONTACT_A, phone: "3525550111" } }, { route: "phone", body: { contact: CONTACT_A, phone: null } },
+    ]);
+    const rows = (await env.DB.prepare("SELECT * FROM audit_log WHERE action = 'member.buddy' ORDER BY id").all<{ detail: string }>()).results;
+    expect(rows.map((x) => x.detail)).toEqual(["talked this week", "talked taken back", "number shown", "number hidden"]);
+    expect(JSON.stringify(rows)).not.toMatch(/555|Cal|SECRET/);
+  });
+
+  it("refuses an answer that is about someone else, and says when the buddy changed first", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org");
+    answerFor = CONTACT_B;
+    expect((await a.go(B)).status).toBe(502);
+    expect((await a.post(`${B}/talked`, {})).status).toBe(502);
+    answerFor = null;
+    refuse = true;
+    const r = await a.post(`${B}/talked`, {});
+    expect([r.status, r.body.error]).toEqual([409, "buddy_changed"]);
   });
 });

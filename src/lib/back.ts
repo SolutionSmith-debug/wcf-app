@@ -19,6 +19,7 @@ export function staffParent(r: Route): Parent | null {
     case "person": case "mergePair": case "merge": return { href: "/people", label: "People" };
     case "teams": case "classNotes": return { href: `/resiliency?cohort=${encodeURIComponent(r.cohort)}`, label: "the class" };
     case "runClass": return { href: `/resiliency${r.cohort ? `?cohort=${encodeURIComponent(r.cohort)}` : ""}`, label: "Resiliency" };
+    case "missionBrief": return { href: `/resiliency/run?cohort=${encodeURIComponent(r.cohort)}`, label: "Run a class" };
     case "classSlides": return { href: "/resiliency/run", label: "Run a class" };
     case "present": case "slideshow": return null;
     case "nextClass": case "formTime": return { href: "/resiliency", label: "Resiliency" };

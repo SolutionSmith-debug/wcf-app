@@ -76,6 +76,8 @@ import { board } from "./board";
 import { teams } from "./teams";
 import { donorMedia } from "./donor-media";
 import { nextClass } from "./next-class";
+import { buddies } from "./buddies";
+import { memberBuddies } from "./member-buddies";
 import { runClass } from "./run-class";
 import { formTimeMember, formTimeStaff } from "./form-time";
 import { donorPages } from "./donor-pages";
@@ -521,6 +523,8 @@ member.route("/messages", messages);
 member.route("/fitness", fitness);
 // Notes, questions and thoughts in the class and dog lessons (workbook.ts). Off unless MEMBER_WORKBOOK is "1".
 member.route("/workbook", workbook);
+// Their battle buddy in a Resiliency class, and "We talked this week" (member-buddies.ts).
+member.route("/buddies", memberBuddies);
 // The leaderboard on the Fitness page (leaderboard.ts). Off with it.
 member.route("/leaderboard", leaderboard);
 // Workouts they build themselves (workouts.ts), behind the same switch.
@@ -574,6 +578,8 @@ app.route("/api/teams", teams);
 // The next class: who is expected, swaps, missed sessions (next-class.ts), facilitators' notes (class-notes.ts), time on forms (form-time.ts).
 app.route("/api/next-class", nextClass);
 app.route("/api/run-class", runClass);
+// Battle buddies: who in a class calls whom once a week (buddies.ts).
+app.route("/api/buddies", buddies);
 app.route("/api/class-notes", classNotes);
 app.route("/api/form-time", formTimeStaff);
 // Quick search key, "since you were last here", one timeline per person, service dog stage moves, USPS check (staff-tools.ts).

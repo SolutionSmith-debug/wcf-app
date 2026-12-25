@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Buddy_Phone__c</fullName>
+    <description>The number this person chose to show their battle buddy in the web app. Ten digits. Cleared when they stop sharing it or their group changes.</description>
+    <label>Battle Buddy Phone</label>
+    <length>10</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

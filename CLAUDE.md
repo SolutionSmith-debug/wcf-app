@@ -389,6 +389,15 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - A PowerPoint is read in the browser (`src/lib/pptx.ts`) and never uploaded. The window shared on Zoom never gets the speaker notes.
 - Never an agent tool, nothing for members. The audit log gets the class or week and the step: never the words or the link.
 
+## Battle buddies and the Mission Brief (Seth and A.J., Dec 24 2026; Seth: "integrated through all of the modules not just module six")
+- Both run in every week of a Resiliency class. Buddies are two classmates (three when the number is odd) who talk for five minutes once a week; three weeks out of four is the goal. Staff pair them on
+  `/resiliency/run` (`src/components/BattleBuddies.tsx`, `worker/buddies.ts`, Apex `WCF_AppBuddies`, the `WCF_Class_Staff` role), never themselves. Shared rules: `WCF_Buddies`, `src/lib/buddies.ts`.
+- Members: `#buddy-h` on My class (`src/member/Buddies.tsx`, `worker/member-buddies.ts`, Apex `WCF_MemberBuddies`) and a line under To do each week the class runs. One press counts for the group; only who pressed can take it back.
+- A buddy shows like any classmate. A phone number shows only when its owner types it for that buddy: never from their record, never to staff in the app, and a new pairing forgets it (the member privacy notice says so).
+- Staff see that a pair talked: never who pressed or what was said. "Check in with them" is a reason to say hello, never a sign of how someone is, and makes no follow-up.
+- The Mission Brief (`/resiliency/brief`) is a clock and a running order, first names and last initials because it may be on the shared screen. Nothing in it is saved. The questions for both are in the workbook only.
+- Never an agent tool. The audit log gets the class or record and the step: never who is with whom, or a number.
+
 ## One person, one record (Seth, Dec 23 2026)
 - Merging duplicates (`/merge/*`, `worker/merge.ts`, Apex `WCF_AppMerge` → `WCF_PersonMerge`): one pair at a time, never in bulk,
   only with a "Record merge" request another admin approved (any admin; Seth, Dec 23 2026), never one's own record. A shared name alone is never enough when either record
