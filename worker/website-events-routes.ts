@@ -334,7 +334,15 @@ websiteEvents.post("/move", requireAppWrite, async (c) => {
 
     // Add to the new list first, then take it off the old one: if the second step fails, the first is undone,
     // so an event is never lost between lists.
-    const added = await save(s, l, to, [...l.events[to], found.event]);
+    let added: string;
+    try {
+      added = await save(s, l, to, [...l.events[to], found.event]);
+    } catch (e) {
+      // Nothing moved, so the sign-up campaign goes back too: an event still on the website keeps its sign-ups open.
+      await syncCampaign(sf, campaignId, from === "upcoming").catch(() => undefined);
+      await log(c, "site-events.move", "error", `${from} to ${to}`, found.event.id);
+      throw e;
+    }
     try {
       await save(s, l, from, l.events[from].filter((e) => e.id !== found.event.id));
     } catch (e) {

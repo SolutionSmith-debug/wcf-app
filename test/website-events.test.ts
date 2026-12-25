@@ -561,6 +561,22 @@ describe("Website events page", () => {
     expect(fake.campaigns["701WK00000PANTRAAA"].active).toBe(true);
   });
 
+  it("opens the sign-up campaign again when a take-down fails before anything moved", async () => {
+    setUp();
+    const ck = await signIn();
+    const d = await page(ck);
+    const before = { up: fake.blocks[101].raw, held: fake.blocks[103].raw };
+    fake.failWrite = 103;
+    const res = await post(ck, "move", { version: d.version, id: d.lists.upcoming[0].id, to: "held" });
+    expect(res.status).toBe(502);
+    // The event is still on the website, so people must still be able to sign up for it.
+    expect(fake.blocks[101].raw).toBe(before.up);
+    expect(fake.blocks[103].raw).toBe(before.held);
+    expect(fake.campaigns["701WK00000PANTRAAA"].active).toBe(true);
+    const log = await env.DB.prepare("SELECT outcome, detail FROM audit_log WHERE sf_user_id = ? AND action = 'site-events.move' ORDER BY id DESC LIMIT 1").bind(USER).first();
+    expect(log).toEqual({ outcome: "error", detail: "upcoming to held" });
+  });
+
   it("needs the app's header and a session for every change", async () => {
     setUp();
     const ck = await signIn();
