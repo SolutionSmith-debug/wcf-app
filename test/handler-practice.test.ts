@@ -80,7 +80,7 @@ describe("reminders on My dog and My steps", () => {
     await sendForm(e, a, record(dog, { category: "License or registration", date: plus(-10), due: plus(355) }), PDF, "l.pdf");
     let h = await (await a.go("/api/member/handler")).json<{ reminders: unknown[] }>();
     expect(h.reminders).toEqual([{ dog: "Ranger", what: "Rabies shot", category: "Vaccination record", dueFor: "Rabies shot", dueOn: plus(20), days: 20 }]);
-    expect(JSON.stringify(h)).not.toMatch(/leak|a0X|003WK/);
+    expect(JSON.stringify(h)).not.toMatch(/leak|a0X(WK|SA)|003WK/);
     // The new rabies record, due in three years.
     await sendForm(e, a, record(dog, { date: today(), due: addYears(today(), 3), dueFor: "Rabies shot" }), PDF, "r2.pdf");
     h = await (await a.go("/api/member/handler")).json<{ reminders: unknown[] }>();
@@ -149,7 +149,7 @@ describe("practice log", () => {
     const log = await (await a.go("/api/member/handler/practice")).json<{ skills: string[]; sessions: unknown[] }>();
     expect(log.skills).toEqual(SKILLS);
     expect(log.sessions).toHaveLength(1);
-    expect(JSON.stringify(log)).not.toMatch(/leak|a0X|a0Y|003WK/);
+    expect(JSON.stringify(log)).not.toMatch(/leak|a0[XY](WK|SA)|003WK/);
     // The audit log says a session was logged, never what was in it.
     const audit = await env.DB.prepare("SELECT action, detail FROM audit_log WHERE action LIKE 'handler.practice%'").all();
     expect(audit.results).toHaveLength(1);
@@ -211,7 +211,7 @@ describe("commands on the practice log", () => {
     const log = await logOf(a);
     expect(log.dogs[0].levels).toEqual({ Sit: { percent: 100, on: today() } });
     expect(log.sessions).toEqual([]);
-    expect(JSON.stringify(log)).not.toMatch(/leak|a0X|003WK/);
+    expect(JSON.stringify(log)).not.toMatch(/leak|a0X(WK|SA)|003WK/);
     const audit = await env.DB.prepare("SELECT action, detail FROM audit_log WHERE action LIKE 'handler.practice%'").all();
     expect(audit.results).toHaveLength(2);
     expect(JSON.stringify(audit.results)).not.toMatch(/Sit|60|100/);

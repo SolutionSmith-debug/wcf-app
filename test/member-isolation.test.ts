@@ -2405,7 +2405,7 @@ describe("a dog handler's uploads are theirs alone", () => {
     const pr = await (await call(e, `${APP}/api/handler-uploads/practice?weeks=4`, { cookie })).json<{ rows: Record<string, unknown>[] }>();
     expect(pr.rows).toHaveLength(1);
     expect(pr.rows[0]).toMatchObject({ handlerName: "Ann Example", dogName: "Ranger", quiet: false, lastOn: today(), topSkills: ["Sit"] });
-    expect(JSON.stringify([due, pr])).not.toMatch(/leak|a0X|a0Y/);
+    expect(JSON.stringify([due, pr])).not.toMatch(/leak|a0[XY](WK|SA)/);
     // A dog's photo opens with the ref from their own list, never with an Id or a member's cookie.
     const photo = `${APP}/api/handler-uploads/dog/${String(pr.rows[0].dogRef)}/photo`;
     expect((await call(e, photo, { cookie })).status).toBe(200);

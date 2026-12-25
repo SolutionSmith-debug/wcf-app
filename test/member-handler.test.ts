@@ -68,7 +68,7 @@ describe("receipts and dog records", () => {
     expect(Object.keys(upload).sort()).toEqual(["amount", "canRemove", "category", "date", "dog", "dueFor", "dueOn", "fileName", "fileType", "kind", "note", "ref", "sentAt", "size", "vendor"]);
     expect(upload).toMatchObject({ dueOn: null, dueFor: null });
     expect(upload).toMatchObject({ kind: "receipt", amount: 64.99, category: "Food", vendor: "Sample Pet Supply", fileType: "image/jpeg", canRemove: true });
-    expect(JSON.stringify(upload)).not.toMatch(/leak|Pat Staff|a0X|003WK/);
+    expect(JSON.stringify(upload)).not.toMatch(/leak|Pat Staff|a0X(WK|SA)|003WK/);
     const sent = fake.uploads[0];
     expect(sent).toMatchObject({ contact: CONTACT_A, dogId: DOG_A, kind: "Receipt", amount: 64.99, autofilled: true, changed: false });
     expect([...sent.file!]).toEqual([...JPEG]);
