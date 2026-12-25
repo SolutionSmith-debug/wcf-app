@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type FormEvent, type ReactNode } from "reac
 import { memberDogPhoto } from "../components/DogPhoto";
 import { Section } from "../components/Section";
 import { TagCard } from "../components/TagCard";
+import { ApiError } from "../lib/api";
 import {
   INSURER_MAX, NO_TEXT, POLICY_MAX, TAG_LIMITS, TAG_PARTS, TAG_TERMS, isUseful, shownTag, tagUrl, type DogInsurance, type MemberTags, type TagDog, type TagPart, type TagText,
 } from "../lib/dog-tag";
@@ -63,7 +64,20 @@ function OneDog({ dog, firstName, onTags }: { dog: TagDog; firstName: string | n
   const put = (k: keyof TagText) => (v: string) => setText((t) => ({ ...t, [k]: v || null }));
   const tick = (k: TagPart) => (on: boolean) => setShows((s) => TAG_PARTS.map((x) => x.key).filter((x) => (x === k ? on : s.includes(x))));
   const save = () => memberApi.saveDogTag(dog.ref, shows, text);
-  const change = (what: "stop" | "lost", done: string) => void status.run(async () => { onTags(await memberApi.changeDogTag(what, dog.ref)); setLosing(false); setAgree(false); }, done);
+  const change = (what: "stop" | "lost", done: string) => void status.run(async () => {
+    const tags = await memberApi.changeDogTag(what, dog.ref).catch(async (e: unknown) => {
+      if (e instanceof ApiError && e.status === 401) throw e;
+      // The answer can be lost on the way after the page came down, so look before saying it didn't work.
+      const now = await memberApi.dogTags().catch(() => { throw e; });
+      onTags(now);
+      const page = now.dogs.find((x) => x.name === dog.name)?.page;
+      if (what === "stop" ? page?.up : page?.code === p?.code) throw e;
+      return now;
+    });
+    onTags(tags);
+    setLosing(false);
+    setAgree(false);
+  }, done);
   const send = (e: FormEvent) => {
     e.preventDefault();
     void form.run(async () => {

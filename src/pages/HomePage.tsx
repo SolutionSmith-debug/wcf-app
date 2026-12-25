@@ -69,7 +69,7 @@ export function HomePage({ name, org }: { name: string; org: string }) {
         </section>
       )}
       <Today d={d} missing={missing} items={today} waiting={!todo.err} safety={data?.safety ?? null} />
-      {d && <StillTrying items={stillTrying(d)} />}
+      {d && <StillTrying items={stillTrying(d)} today={peopleIn(today.filter((w) => w.trying !== null))} />}
       {d && <Rest d={d} shop={todo.shop} shopWait={todo.shopWait} />}
       <SinceLastVisit />
     </>
@@ -125,7 +125,7 @@ function TodayRow({ i: item }: { i: WorkItem }) {
 /**
  * People staff couldn't reach: their own list, high-risk first (Seth, Dec 24 2026). Every high-risk one always shows; a long list folds the rest.
  */
-function StillTrying({ items }: { items: WorkItem[] }) {
+function StillTrying({ items, today }: { items: WorkItem[]; today: number }) {
   const [all, setAll] = useState(false);
   if (items.length === 0) return null;
   const few = firstRows({ work: items, items: [] }, 10).work, shown = all ? items : few, n = peopleIn(items);
@@ -135,7 +135,7 @@ function StillTrying({ items }: { items: WorkItem[] }) {
         <h2 id="trying-h">{UNREACHED} <span className="head-count">({n})</span></h2>
         <a href="/work?filter=unreached" onClick={onLink} className="see-all go">Everyone we couldn&rsquo;t reach</a>
       </div>
-      <p className="hint">They stay here until someone reaches them or marks it done.</p>
+      <p className="hint">They stay here until someone reaches them or marks it done.{today > 0 && ` ${today} more ${today === 1 ? "is" : "are"} under Needs you today.`}</p>
       <ul className="today" aria-label="People staff couldn't reach, most urgent first">
         {shown.map((i) => <TodayRow key={i.id} i={i} />)}
       </ul>

@@ -224,6 +224,7 @@ export function mockBoardPost(op: string, b: Raw): unknown {
       pick(b, { packetId: "packetId", kind: "kind", committee: "committee", authorityBasis: "authorityBasis", opensAt: "opensAt", questionsDue: "questionsDue",
         answersDue: "answersDue", closesAt: "closesAt", chairSummary: "chairSummary", responderId: "responderId" }, row);
       if (!/^\d{4}-Q[1-4]-[A-Z]{2}\d{2}$/.test(String(row.packetId))) refuse("bad_packet_id");
+      if (cycles.some((x) => x.id !== row.id && x.packetId === row.packetId)) refuse("packet_id_used");
       if (row.kind === "Committee" && (!row.committee || !row.authorityBasis)) refuse("committee_authority_required");
       if (c) { row.chairOk = false; row.datesConfirmedOn = null; row.datesConfirmedBy = null; } else cycles.unshift(row);
       return cycleRaw(row);

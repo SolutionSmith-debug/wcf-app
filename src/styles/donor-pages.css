@@ -81,8 +81,7 @@
 .monthly-top { margin: 0; font-size: 19px; }
 .monthly-top b { font-size: 26px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .monthly-dates { margin: 2px 0 8px; color: var(--soft); }
-.give-links { margin: 12px 0 0; padding: 0; list-style: none; }
-.give-links a { display: inline-block; padding: 8px 0; }
+.give-links { margin: 16px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 @media (max-width: 560px) { .sp-card img { flex-basis: 100%; width: 100%; } .sp-list .sp-card { padding: 16px; } }
 
 /* the staff page */

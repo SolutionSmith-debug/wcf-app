@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ApiError, api, timeErrorText } from "../lib/api";
-import { dueDate, timeOfDay, todayEt } from "../lib/format";
+import { dueDate, timeOfDay, todayEt, typedAmount } from "../lib/format";
 import { navigate } from "../lib/router";
 import {
   FUNCTIONS, FUNCTION_HINT, MAX_HOURLY, PROGRAM_LABEL, SPENDING_MONTHS, addDays, dollars, hours, monthlyPace, shares, shownMonths, total,
@@ -203,8 +203,8 @@ function RateItem({ r, onChange }: { r: RateRow; onChange: () => void }) {
   };
   const save = (e: React.FormEvent) => {
     e.preventDefault();
-    const n = Number(amount.replace(/[$,\s]/g, ""));
-    if (!/^\$?\s*\d{1,4}(,\d{3})*(\.\d{1,2})?$/.test(amount.trim()) || !Number.isFinite(n) || n > MAX_HOURLY) {
+    const n = typedAmount(amount);
+    if (!/^[^.]*(\.\d{1,2})?$/.test(amount.trim()) || !Number.isFinite(n) || n > MAX_HOURLY) {
       setMsg({ ok: false, text: "Enter an hourly cost from $0 to $1,000, in dollars and cents." });
       return;
     }

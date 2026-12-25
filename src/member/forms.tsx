@@ -53,7 +53,7 @@ export function SignIn({ ended, onIn }: { ended: string | null; onIn: () => Prom
 
   if (step === "code") {
     return (
-      <MemberFrame title="Sign in" narrow>
+      <MemberFrame title="Sign in" narrow back={false}>
         <StepHeading move>Check your email</StepHeading>
         <p>This device is new to us, so we sent a 6-digit code to <strong className="wrap">{email.trim()}</strong>. It works for 15 minutes.</p>
         <form className="stack" onSubmit={finish}>
@@ -71,7 +71,7 @@ export function SignIn({ ended, onIn }: { ended: string | null; onIn: () => Prom
     );
   }
   return (
-    <MemberFrame title="Sign in" narrow>
+    <MemberFrame title="Sign in" narrow back={false}>
       <h1>Member sign-in</h1>
       {ended && ENDED[ended] && !a.msg && <p className="notice-plain" role="status">{ENDED[ended]}</p>}
       <form className="stack" onSubmit={signIn}>
