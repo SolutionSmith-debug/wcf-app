@@ -183,6 +183,11 @@ with a WooCommerce key. The add-on has four routes: list orders, set or undo the
 with no names. It never sends an email address, phone number, street address or payment detail. All four are POST, because the
 website's host keeps copies of GET answers. Check it with `php website/app-orders.test.php`.
 
+A shipped order sends the customer one email, WooCommerce's "on its way", with the tracking number and a button (Seth, Dec 25 2026).
+`website/shop-one-email.php`, a WPCode snippet of its own, puts them there and holds back WooCommerce's "a note has been added" email for a
+tracking note; ShipStation's own shipment email is switched off in ShipStation. If the number wasn't in the first email, the note still
+goes out. To undo it, switch ShipStation's email back on first, then the snippet off. Check it with `php website/shop-one-email.test.php`.
+
 Setup (WCF does the steps with the key):
 1. On the website, WooCommerce > WCF App Link > **Make the key**. It is shown once; only its hash is kept there.
 2. Cloudflare: add it as the secret `SHOP_ORDERS_KEY` (`wrangler secret put SHOP_ORDERS_KEY`, or the Worker's
