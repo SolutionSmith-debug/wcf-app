@@ -18,7 +18,8 @@
  *
  * Reads run as the signed-in user. The writes go through WCF_VolunteerHours once the person and the entry are checked,
  * because they hang on a campaign that belongs to nobody. person sends an email address to the app's server only, which
- * uses it to send the volunteer their link and never passes it on. Contract mirrored in worker/hours-staff.ts.
+ * uses it to send the volunteer their link and never passes it on. Someone who opted out of email or is marked do not
+ * contact comes without an address and with noMail "asked"; someone marked deceased with "record" (Seth, Dec 27 2026). Contract mirrored in worker/hours-staff.ts.
  */
 @RestResource(urlMapping='/wcfhours/v1/*')
 global with sharing class WCF_AppHours {
@@ -44,7 +45,8 @@ global with sharing class WCF_AppHours {
             if (c == null) { send(404, err('not_found')); return; }
             if (WCF_AppSafety.isOwn(c.Id)) { send(403, err('own_record')); return; }
             Map<String, Object> out = WCF_VolunteerHours.approvedFor(c.Id);
-            out.putAll(new Map<String, Object>{ 'personId' => c.Id, 'name' => c.Name, 'email' => c.Email });
+            String noMail = new Mailbox().refusal(c.Id);
+            out.putAll(new Map<String, Object>{ 'personId' => c.Id, 'name' => c.Name, 'email' => noMail == null ? c.Email : null, 'noMail' => noMail });
             send(200, out);
         } catch (System.QueryException e) {
             send(403, err('forbidden'));
@@ -143,6 +145,14 @@ global with sharing class WCF_AppHours {
         Id p = raw instanceof String ? WCF_MemberEvents.contactId((String) raw) : null;
         List<Contact> cs = p == null ? new List<Contact>() : [SELECT Id, Name, Email FROM Contact WHERE Id = :p WITH USER_MODE LIMIT 1];
         return cs.isEmpty() ? null : cs[0];
+    }
+
+    /** Why WCF may not email this person, or null when it may. More than a track's own access shows, so it is read here alone. */
+    without sharing class Mailbox {
+        String refusal(Id person) {
+            Contact c = [SELECT HasOptedOutOfEmail, npsp__Do_Not_Contact__c, npsp__Deceased__c FROM Contact WHERE Id = :person];
+            return c.npsp__Deceased__c == true ? 'record' : c.HasOptedOutOfEmail == true || c.npsp__Do_Not_Contact__c == true ? 'asked' : null;
+        }
     }
 
     static String route(String uri) {

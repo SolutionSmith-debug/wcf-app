@@ -1,6 +1,6 @@
 // Volunteer hours outside an event: the staff page's calls. Same sign-in and error handling as src/lib/api.ts.
 import { ApiError, SIGNED_OUT_EVENT, errorText, send } from "./api";
-import { ENTRY_TEXT, type EntryProblem, type HoursToApprove, type VolunteerHoursPerson, type WorkEntry } from "./volunteer-hours";
+import { ENTRY_TEXT, NO_MAIL_TEXT, type EntryProblem, type HoursToApprove, type NoMail, type VolunteerHoursPerson, type WorkEntry } from "./volunteer-hours";
 
 async function req<T>(path: string, body?: unknown): Promise<T> {
   try {
@@ -12,7 +12,7 @@ async function req<T>(path: string, body?: unknown): Promise<T> {
 }
 
 /** How emailing the volunteer went; null when it wasn't asked for. */
-export type Told = "sent" | "outbox" | "failed" | "no_email" | null;
+export type Told = "sent" | "outbox" | "failed" | "no_email" | NoMail | null;
 export type HoursChanged = HoursToApprove & { told: Told };
 
 export const hoursApi = {
@@ -36,6 +36,7 @@ export const toldText = (t: Told): string => {
     case "outbox": return "The email is held in this app's outbox, because real email is off here.";
     case "failed": return "The email didn't go. Copy their link instead: on the Hours tab, find them and pick Send their link.";
     case "no_email": return "They have no email address on record, so nothing was emailed. Copy their link instead: on the Hours tab, find them and pick Send their link.";
+    case "asked": case "record": return `${NO_MAIL_TEXT[t]} Nothing was emailed. To give them their link another way, on the Hours tab, find them and pick Send their link.`;
     case null: return "";
   }
 };

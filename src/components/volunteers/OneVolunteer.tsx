@@ -4,7 +4,7 @@ import { eventErrorText, eventsApi } from "../../lib/events-api";
 import { hoursWentIn, type HoursLog } from "../../lib/events-types";
 import { addDays, fullDay, shortDate, todayEt } from "../../lib/format";
 import { SIGN_TEXT, hoursApi, hoursErrorText, toldText, type HoursChanged } from "../../lib/hours-api";
-import { ENTRY_TEXT, STAFF_BACK_DAYS, cleanSignature, sayHours, type EntryProblem, type VolunteerHoursPerson } from "../../lib/volunteer-hours";
+import { ENTRY_TEXT, NO_MAIL_TEXT, STAFF_BACK_DAYS, cleanSignature, sayHours, type EntryProblem, type VolunteerHoursPerson } from "../../lib/volunteer-hours";
 import { HoursForm, hoursText } from "../../pages/CheckInPage";
 import { Section } from "../Section";
 import { CertificatePicker } from "./CertificatePicker";
@@ -259,7 +259,7 @@ function TheirLink({ p }: { p: VolunteerHoursPerson }) {
         {p.hasEmail && <button type="button" className="btn-red" disabled={busy} onClick={() => void run(async () => toldText((await hoursApi.emailLink(p.personId)).told))}>Email it to them</button>}
         <button type="button" className="btn-line" disabled={busy} onClick={() => void copy()}>Copy the link</button>
       </div>
-      {!p.hasEmail && <p className="hint">There&rsquo;s no email address on their record.</p>}
+      {!p.hasEmail && <p className="hint">{p.noMail ? NO_MAIL_TEXT[p.noMail] : <>There&rsquo;s no email address on their record.</>}</p>}
       {link && <div className="field work-link"><label htmlFor="work-link">Works until {fullDay(link.until)}</label><input id="work-link" readOnly value={link.url} onFocus={(e) => e.target.select()} /></div>}
       <div role="status" aria-live="polite">{said && <p className="ok">{said}</p>}</div>
       {err && <p className="error" role="alert">{err}</p>}

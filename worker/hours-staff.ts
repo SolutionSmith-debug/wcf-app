@@ -15,7 +15,8 @@
 // theirs in; community relations share one, so whoever is using it types theirs. Salesforce keeps the account as well.
 //
 // tell = email the volunteer that hours were approved, with a link to their hours and certificate. An email address comes
-// from Salesforce, is used here and never goes to the browser. The activity log gets whose record and the step, never
+// from Salesforce, is used here and never goes to the browser. Nobody who opted out of email, is marked do not contact or
+// has died is emailed: Salesforce then sends no address and says why (noMail). The activity log gets whose record and the step, never
 // the hours, the day, what was done or the name signed.
 
 import { Hono } from "hono";
@@ -34,7 +35,7 @@ import { audit } from "./session";
 import type { Env, Vars } from "./types";
 import { CONTACT_EMAIL } from "../src/legal/links";
 import { isTrackKey } from "../src/lib/tracks";
-import { LINK_DAYS, STAFF_BACK_DAYS, checkEntry, cleanSignature, periodDays, totalHours, type HoursToApprove, type SignedHours, type VolunteerHoursPerson, type WorkEntry } from "../src/lib/volunteer-hours";
+import { LINK_DAYS, NO_MAIL_TEXT, STAFF_BACK_DAYS, checkEntry, cleanSignature, periodDays, totalHours, type HoursToApprove, type NoMail, type SignedHours, type VolunteerHoursPerson, type WorkEntry } from "../src/lib/volunteer-hours";
 
 const BASE = "/services/apexrest/wcfhours/v1";
 const mock = (c: C) => useMock(c.env, c.req.url);
@@ -64,19 +65,22 @@ interface Person { view: VolunteerHoursPerson; approved: SignedHours[]; email: s
 async function person(c: C, id: string): Promise<Person> {
   const r = obj(mock(c) ? mockHoursPerson(id) : await sf(c, "GET", "/person", { id }));
   if (!isPerson(r.personId) || r.personId.slice(0, 15) !== id.slice(0, 15)) throw new SalesforceError(mock(c) ? "not_found" : "upstream", "hours person did not match");
-  const email = cleanEmail(r.email), name = line(r.name, 120), approved = shapeApproved(r.approved), unsigned = approved.filter((h) => !h.signedBy);
-  return { email, approved, view: { personId: r.personId, name: name || "Name not shared", hasEmail: email !== null, approved: forPage(approved), unsigned: { entries: unsigned.length, hours: totalHours(unsigned) }, more: r.more === true } };
+  const noMail = typeof r.noMail === "string" && Object.hasOwn(NO_MAIL_TEXT, r.noMail) ? (r.noMail as NoMail) : null;
+  const email = noMail ? null : cleanEmail(r.email), name = line(r.name, 120), approved = shapeApproved(r.approved), unsigned = approved.filter((h) => !h.signedBy);
+  return { email, approved, view: { personId: r.personId, name: name || "Name not shared", hasEmail: email !== null, noMail, approved: forPage(approved), unsigned: { entries: unsigned.length, hours: totalHours(unsigned) }, more: r.more === true } };
 }
 
 /** Reasons WCF_AppHours gives for saying no that staff can act on. */
 const REASONS = ["not_waiting", "duplicate", "bad_day", "bad_hours", "bad_kind", "bad_place", "bad_details", "bad_signature"];
 
-type Told = "sent" | "outbox" | "failed" | "no_email" | null;
-/** Emails the volunteer a link of their own. Says nothing about the hours, a program or an event. */
+type Told = "sent" | "outbox" | "failed" | "no_email" | NoMail | null;
+/** What the activity log says about an email that wasn't sent. Null = it went, or was held. */
+const notSent = (t: Told): string | null => (t === "no_email" ? "no email address" : t === "asked" || t === "record" ? "not to be emailed" : null);
+/** Emails the volunteer a link of their own, unless they asked not to be emailed (Seth, Dec 27 2026). Says nothing about the hours, a program or an event. */
 async function email(c: C, id: string, kind: "approved" | "link"): Promise<Told> {
   try {
     const p = await person(c, id);
-    if (!p.email) return "no_email";
+    if (!p.email) return p.view.noMail ?? "no_email";
     const { url } = await makeHoursLink(c.env, origin(c), id);
     const after = [`The link is yours alone and works for ${LINK_DAYS} days, so please don't pass it on.`, `Questions? Email ${CONTACT_EMAIL}.`];
     return await deliver(c.env, "hours", p.email, kind === "approved"
@@ -102,7 +106,7 @@ async function change(c: C, step: string, recordId: string, tell: boolean, write
     if (!isPerson(who)) throw new SalesforceError("upstream", "hours answer without a person");
     await log(c, "volunteer.work", who, "ok", step);
     const told = tell ? await email(c, who, "approved") : null;
-    if (told) await log(c, "volunteer.link", who, told === "failed" ? "error" : "ok", told === "no_email" ? "no email address" : "approved, emailed");
+    if (told) await log(c, "volunteer.link", who, told === "failed" ? "error" : "ok", notSent(told) ?? "approved, emailed");
     return c.json({ ...(await waiting(c)), told });
   } catch (e) {
     const code = e instanceof SalesforceError ? e.apexCode ?? (e.message === "own_record" ? "own_record" : e.code) : "error";
@@ -166,7 +170,7 @@ hoursStaff.post("/link", requireAppWrite, async (c) => {
     const p = await person(c, b.contactId);
     if (b.email) {
       const told = await email(c, p.view.personId, "link");
-      await log(c, "volunteer.link", p.view.personId, told === "failed" ? "error" : "ok", told === "no_email" ? "no email address" : "emailed");
+      await log(c, "volunteer.link", p.view.personId, told === "failed" ? "error" : "ok", notSent(told) ?? "emailed");
       return c.json({ told });
     }
     const { url, until } = await makeHoursLink(c.env, origin(c), p.view.personId);

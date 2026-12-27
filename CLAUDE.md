@@ -247,7 +247,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   leave out or add them, never their own. On `/volunteers`, "To approve" is its own tab, and staff find a volunteer
   once for everything they do for them (`src/components/volunteers/OneVolunteer.tsx`). Nothing counts or reaches a certificate before that. The volunteer is told only that hours weren't
   counted, never why or by whom. The link (`/hours#…`, 90 days) opens those hours and nothing else, and never signs anyone in; its token
-  stays after the # and in request bodies. The log gets whose record and the step only. Never an agent tool.
+  stays after the # and in request bodies. The log gets whose record and the step only. Never an agent tool. Its emails never go to someone who opted out of
+  email, is marked do not contact or has died: staff read "They asked not to be emailed" and can copy the link (Seth, Dec 27 2026).
 - Signing for hours (Seth, Dec 24 2026: "anyone who has access to the community relations permission set can log, sign for, and approve"): whoever approves
   or adds hours signs by typed name (`Signature.tsx`), and "Sign for these hours" covers approved hours with no signature, such as an event's. A person's own
   sign-in fills in their name; the community relations track shares one sign-in, so it starts empty (`WCF_AppHours.signer`). The certificate shows who

@@ -9,6 +9,20 @@ private class WCF_AppHoursTest {
         insert cs;
         for (Contact c : cs) WCF_VolunteerHours.log(c.Id, WCF_VolunteerHours.read(work('Answered phones'), 365));
     }
+    @IsTest static void whoeverMayNotBeEmailedComesWithoutAnAddressAndSaysWhy() {
+        Id p = who('ZZTEST StaffHours');
+        User cr = WCF_AppTestRoles.onTrack('hrsmail', COMMUNITY);
+        for (Contact c : new List<Contact>{ new Contact(HasOptedOutOfEmail = true), new Contact(npsp__Do_Not_Contact__c = true), new Contact(npsp__Deceased__c = true), new Contact() }) {
+            String why = c.npsp__Deceased__c == true ? 'record' : c.HasOptedOutOfEmail == true || c.npsp__Do_Not_Contact__c == true ? 'asked' : null;
+            update new Contact(Id = p, HasOptedOutOfEmail = c.HasOptedOutOfEmail == true, npsp__Do_Not_Contact__c = c.npsp__Do_Not_Contact__c == true, npsp__Deceased__c = c.npsp__Deceased__c == true);
+            System.runAs(cr) {
+                Map<String, Object> one = call('GET', 'person', new Map<String, String>{ 'id' => p }, null, 200);
+                System.assertEquals(why, one.get('noMail'));
+                System.assertEquals(why == null ? 'zz.staff.hours@example.org' : null, one.get('email'), String.valueOf(why));
+            }
+        }
+    }
+
     static Map<String, Object> work(String details) {
         return new Map<String, Object>{ 'day' => String.valueOf(WCF_AppApi.todayEt().addDays(-2)), 'hours' => 4, 'kind' => 'Office and admin work', 'place' => 'My workplace', 'details' => details, 'signature' => 'Robin Sample' };
     }

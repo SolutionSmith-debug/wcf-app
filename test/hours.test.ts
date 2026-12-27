@@ -14,7 +14,7 @@ import { now } from "../worker/session";
 import { TOOLS } from "../worker/agent-tools";
 import type { HoursLog } from "../src/lib/events-types";
 import { VOLUNTEER_TERMS } from "../src/lib/member-events";
-import { LINK_DAYS, STAFF_BACK_DAYS, WORK_KINDS, WORK_PLACES, checkEntry, cleanSignature, hoursIn, hoursWereSent, linkToken, periodDays, type ApprovedHours, type HoursToApprove, type MyHours, type VolunteerHoursPerson, type WorkEntry } from "../src/lib/volunteer-hours";
+import { LINK_DAYS, NO_MAIL_TEXT, STAFF_BACK_DAYS, WORK_KINDS, WORK_PLACES, checkEntry, cleanSignature, hoursIn, hoursWereSent, linkToken, periodDays, type ApprovedHours, type HoursToApprove, type MyHours, type VolunteerHoursPerson, type WorkEntry } from "../src/lib/volunteer-hours";
 import kindField from "../salesforce/objects/GW_Volunteers__Volunteer_Hours__c/fields/Work_Kind__c.field-meta.xml?raw";
 import placeField from "../salesforce/objects/GW_Volunteers__Volunteer_Hours__c/fields/Work_Place__c.field-meta.xml?raw";
 
@@ -199,6 +199,16 @@ describe("staff approving hours (sample data)", () => {
     expect(p, "never the address").not.toContain("@");
   });
 
+  it("someone who asked not to be emailed isn't, and staff read that instead of a missing address", async () => {
+    const who = "003SAMPLE0000106";
+    expect(await (await get(`/person/${who}`)).json()).toMatchObject({ hasEmail: false, noMail: "asked" });
+    expect((await post("/link", { contactId: who, email: true })).body).toEqual({ told: "asked" });
+    expect((await post("/add", { contactId: who, ...ENTRY, tell: true, signature: SIGN })).body).toMatchObject({ told: "asked" });
+    expect((await post("/link", { contactId: who, email: false })).body.url, "staff can still copy the link").toContain("/hours#WCFH1.");
+    expect((await logged()).map((l) => l.detail)).toEqual(["not to be emailed", "added", "not to be emailed", "made"]);
+    expect(NO_MAIL_TEXT.asked).toBe("They asked not to be emailed.");
+  });
+
   it("refuses anything it doesn't know", async () => {
     const id = (await (await get()).json<HoursToApprove>()).waiting[0].id;
     for (const [p, b] of [[`/${id}/approve`, { ...ENTRY }], [`/${id}/approve`, { ...ENTRY, tell: true, signature: SIGN, status: "Completed" }], [`/${id}/decline`, { why: "x" }], ["/nope/approve", { ...ENTRY, tell: false, signature: SIGN }],
@@ -259,6 +269,11 @@ describe("staff approving hours (Salesforce)", () => {
     const usual = answer;
     answer = (p, b) => (p === "person" ? json({ error: "server_error" }, 500) : usual(p, b));
     expect(await (await approve(true)).json()).toMatchObject({ told: "failed" });
+    // Salesforce's reason wins, even beside an address.
+    for (const [noMail, told] of [["asked", "asked"], ["record", "record"], ["constructor", "outbox"]]) {
+      answer = (p, b) => (p === "person" ? json({ personId: CONTACT_A, name: "Ann Example", email: "ann@example.org", noMail, approved: [], more: false }) : usual(p, b));
+      expect(await (await approve(true)).json(), noMail).toMatchObject({ told });
+    }
   });
 
   it("is never something an agent can use", () => {
