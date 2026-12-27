@@ -1,8 +1,8 @@
 // A guest's own table at a WCF event, and the card the others at that table may see: /api/member/table (Seth and A.J., Dec 23
 // 2026). Data from the Apex class WCF_MemberTable, run by the member service user:
 //   GET  /             their tables, at events whose staff have opened seating to guests
-//   POST /card         {event: ref, headline, bio, share, photo}: their own words, and whether the table sees them
-//   GET  /photo/:ref   the photo of someone at their table who chose to show it
+//   POST /card         {event: ref, headline, bio, share}: their own words, and whether the table sees them, with their photo
+//   GET  /photo/:ref   the photo of someone at their table who chose to show their card
 //
 // The member side's rules hold: whose table it is comes only from the session, the event and each photo are named by sealed
 // refs made for this member alone, and Salesforce checks both again. The others are first name and last initial, and only
@@ -45,7 +45,7 @@ async function shape(env: Env, contactId: string, t: Record<string, unknown>): P
   return {
     ref: await refFor(env, contactId, event), name, start: ymd(t.start), time: line(t.time, 80) || null, place: line(t.place, 120) || null, table,
     seat: typeof t.seat === "number" && Number.isInteger(t.seat) && t.seat > 0 && t.seat <= MAX.seats ? t.seat : null,
-    headline: line(t.headline, MAX.headline) || null, bio: details(t.bio, MAX.bio), sharing: t.sharing === "share" || t.sharing === "private" ? t.sharing : "asked", sharePhoto: t.sharePhoto === true,
+    headline: line(t.headline, MAX.headline) || null, bio: details(t.bio, MAX.bio), sharing: t.sharing === "share" || t.sharing === "private" ? t.sharing : "asked",
     people: await Promise.all(list(t.people).slice(0, 100).map(async (p) => ({
       name: line(p.name, 60) || "Guest", headline: line(p.headline, MAX.headline) || null, bio: details(p.bio, MAX.bio), photo: isPhotoId(p.photo) ? await refFor(env, contactId, event, p.photo) : null,
     }))),
@@ -58,11 +58,11 @@ async function answer(res: Response, contactId: string): Promise<Record<string, 
   return mustBeFor(await res.json(), contactId);
 }
 
-/** Their own card: up to MAX of each, and two yes-or-no answers. Anything else is refused. */
+/** Their own card: up to MAX of each, and one yes or no. Anything else is refused, a separate answer about the photo included: a page left open from before it became part of the card promised something else. */
 export function cleanCard(b: Record<string, unknown> | null): MyCard | null {
-  if (!b || Object.keys(b).some((k) => !["event", "headline", "bio", "share", "photo"].includes(k)) || typeof b.share !== "boolean" || typeof b.photo !== "boolean") return null;
+  if (!b || Object.keys(b).some((k) => !["event", "headline", "bio", "share"].includes(k)) || typeof b.share !== "boolean") return null;
   if (typeof b.headline !== "string" || b.headline.trim().length > MAX.headline || typeof b.bio !== "string" || b.bio.trim().length > MAX.bio) return null;
-  return { headline: line(b.headline, MAX.headline), bio: details(b.bio, MAX.bio) ?? "", share: b.share, photo: b.share && b.photo };
+  return { headline: line(b.headline, MAX.headline), bio: details(b.bio, MAX.bio) ?? "", share: b.share };
 }
 
 export const memberTable = new Hono<{ Bindings: Env; Variables: MemberVars }>();

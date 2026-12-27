@@ -10,7 +10,7 @@ import { mf, resetMessages, talk } from "./messages-fake";
 import { testJpeg } from "./photo-fake";
 import { checkDecision, checkGroup, checkMessageDecision, cleanOverview, cleanStaffMessage, cleanStaffPost } from "../worker/forum-staff";
 import { resetForumSample } from "../worker/forum-sample";
-import { cleanLine, cleanPhrase, cleanPostText, cleanSettings, messageOrder, queueOrder, type ForumOverview, type ForumSettings, type MemberForum, type StaffGroup, type ForumThread, type StaffPost, type StaffSpaceData } from "../src/lib/forum";
+import { byNobody, cleanLine, cleanPhrase, cleanPostText, cleanSettings, messageOrder, queueOrder, type ForumOverview, type ForumSettings, type MemberForum, type StaffGroup, type ForumThread, type StaffPost, type StaffSpaceData } from "../src/lib/forum";
 import type { MemberMessages } from "../src/lib/messages";
 import { TOOLS } from "../worker/agent-tools";
 
@@ -57,6 +57,9 @@ describe("shaping and checking", () => {
     // Their own post as a participant: the words, and nothing about how it was handled.
     expect(cleanStaffPost({ ...raw, own: true })).toMatchObject({ own: true, heldFor: null, watch: false, reports: [], decided: null });
     for (const bad of [null, { ...raw, id: "x" }, { ...raw, kind: "staff" }, { ...raw, status: "Flagged" }, { ...raw, text: "" }, { ...raw, at: "soon" }, { ...raw, cohort: "x" }, { ...raw, group: CLASS_A }, { ...raw, kind: "group" }]) expect(cleanStaffPost(bad)).toBeNull();
+    // Written by a member whose record was deleted since: never WCF's words.
+    expect(byNobody(cleanStaffPost({ ...raw, author: null, postedBy: null })!)).toBe("A member whose record was deleted");
+    expect(byNobody(cleanStaffPost({ ...raw, author: null, postedBy: "Mo Moderator" })!)).toBe("Warriors Choice Foundation");
     // A photo's description comes only with a photo.
     expect(cleanStaffPost({ ...raw, picture: "yes", alt: "A dog" })).toMatchObject({ picture: false, alt: null });
     expect(cleanStaffPost({ ...raw, picture: true, alt: " A\ndog " })).toMatchObject({ picture: true, alt: "A dog" });

@@ -1,6 +1,7 @@
 import { env } from "cloudflare:test";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
+import { forgetMyTrack } from "../worker/my-track";
 import { now } from "../worker/session";
 
 const BASE = "https://app.warriorschoice.org";
@@ -20,7 +21,7 @@ function stubFetch(route: Route) {
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
 
 const usedRefresh = new Set<number>();
-function salesforce(opts: { org?: string; apexStatus?: number[]; admin?: boolean } = {}) {
+function salesforce(opts: { org?: string; apexStatus?: number[]; admin?: boolean; roles?: string[] } = {}) {
   usedRefresh.clear();
   const apexStatuses = [...(opts.apexStatus ?? [200])];
   const seen: { url: string; auth: string | null; body?: string }[] = [];
@@ -46,6 +47,9 @@ function salesforce(opts: { org?: string; apexStatus?: number[]; admin?: boolean
       const st = apexStatuses.length > 1 ? apexStatuses.shift()! : apexStatuses[0];
       if (st !== 200) return json([{ errorCode: "X" }], st);
       return json({ asOf: "2026-12-20T00:00:00Z", tiles: [{ key: "risk", label: "High-risk", count: 3, hint: "h", filter: "risk", secret: "leak" }], work: [], extra: "leak" });
+    }
+    if (url === "https://example--sandbox.sandbox.my.salesforce.com/services/apexrest/wcfapp/v1/me") {
+      return opts.roles ? json({ track: null, roles: opts.roles, flags: false }) : json([{ errorCode: "X" }], 500);
     }
     if (url === "https://example--sandbox.sandbox.my.salesforce.com/services/apexrest/wcfapp/v1/systems") {
       return json({ asOf: "2026-12-21T00:00:00Z", admin: opts.admin === true, formErrors: { available: true, rows: [{ id: "a0WWK000000TEST1AA", ref: "FERR-1", rawBody: "leak" }] },
@@ -337,6 +341,29 @@ describe("Log in with Salesforce", () => {
     expect(admin.appLog.length).toBeGreaterThan(0);
     expect(admin.appLog.some((r) => r.action === "forged")).toBe(false);
     expect(admin.appLog.some((r) => r.action === "login")).toBe(true);
+  });
+
+  it("keeps who reported a post or message in the log, and shows it to community moderators only", async () => {
+    const REPORTER = "003WK00000REPRTAAA", OTHER = "003WK00000OTHERAAA";
+    const add = (action: string, detail: string, record: string) => env.DB.prepare("INSERT INTO audit_log (at, sf_user_id, actor_name, action, record_id, outcome, detail) VALUES (?, 'member', 'Member', ?, ?, 'ok', ?)").bind(now(), action, record, detail).run();
+    await add("member.forum", "report", REPORTER);
+    await add("member.messages", "report", REPORTER);
+    await add("member.forum", "post", OTHER);
+    const look = async (roles?: string[]) => {
+      forgetMyTrack(USER);
+      salesforce({ admin: true, roles });
+      const r = await (await call(e, `${BASE}/api/systems`, { cookie: await fullSignIn() })).json<{ appLog: { action: string; detail: string; recordId: string | null }[] }>();
+      vi.restoreAllMocks();
+      return r.appLog.filter((x) => x.action.startsWith("member.")).map((x) => `${x.action} ${x.detail} ${x.recordId}`).sort();
+    };
+    const without = ["member.forum post " + OTHER, "member.forum report null", "member.messages report null"];
+    // A Salesforce admin, a super admin and someone Salesforce can't answer for read that there was a report, not whose.
+    expect(await look([])).toEqual(without);
+    expect(await look(["WCF_Super_Admin", "WCF_Spending_Admin"])).toEqual(without);
+    expect(await look()).toEqual(without);
+    expect(await look(["WCF_Community_Moderator"])).toEqual(["member.forum post " + OTHER, `member.forum report ${REPORTER}`, `member.messages report ${REPORTER}`]);
+    // It stays in the log either way.
+    expect((await env.DB.prepare("SELECT record_id FROM audit_log WHERE detail = 'report'").all<{ record_id: string }>()).results.map((x) => x.record_id)).toEqual([REPORTER, REPORTER]);
   });
 
   it("asks Salesforce for one summary as the user and re-shapes it", async () => {

@@ -4,12 +4,13 @@
  *
  *   GET  /services/apexrest/wcfmembertable/v1/tables?contact=<Contact Id>                   their tables at events from yesterday on
  *   GET  /services/apexrest/wcfmembertable/v1/photo?contact=<Id>&event=<Id>&photo=<File Id>  a photo from one of those tables
- *   POST /services/apexrest/wcfmembertable/v1/card   {"contact","event","headline","bio","share","photo"}
- *        Their own card in their own words, and whether the others at the table see it, with or without their photo.
+ *   POST /services/apexrest/wcfmembertable/v1/card   {"contact","event","headline","bio","share"}
+ *        Their own card in their own words, and whether the others at the table see it. Their profile photo is part of the
+ *        card (Seth, Dec 27 2026): there is no separate yes for it, and a save that still sends one is refused.
  *
  * Nothing shows until staff turn "Guests see their table" on for the event. Then a guest sees their own table, seat and
  * card, and only the people at that same table who chose to share: first name and last initial, the line about them, their
- * bio, and their photo when they said so. Never how many others there are, or that someone chose not to share. Someone who
+ * bio, and their photo. Never how many others there are, or that someone chose not to share. Someone who
  * cancelled, a guest WCF has only a name for, and an event marked Private never show.
  *
  * Called only by the "WCF App Member Service" user (permission set WCF_Member_Service), so it runs without sharing on
@@ -53,15 +54,15 @@ global without sharing class WCF_MemberTable {
             if (route(req.requestURI) != 'card' || !req.params.isEmpty()) { send(404, 'not_found'); return; }
             Map<String, Object> b;
             try { b = (Map<String, Object>) JSON.deserializeUntyped(req.requestBody.toString()); } catch (Exception e) { b = null; }
-            if (b == null || !new Set<String>{ 'contact', 'event', 'headline', 'bio', 'share', 'photo' }.containsAll(b.keySet())
-                || !(b.get('share') instanceof Boolean) || !(b.get('photo') instanceof Boolean) || !textOk(b.get('headline'), 80) || !textOk(b.get('bio'), 600)) { send(400, 'bad_request'); return; }
+            if (b == null || !new Set<String>{ 'contact', 'event', 'headline', 'bio', 'share' }.containsAll(b.keySet())
+                || !(b.get('share') instanceof Boolean) || !textOk(b.get('headline'), 80) || !textOk(b.get('bio'), 600)) { send(400, 'bad_request'); return; }
             Id cid = WCF_MemberEvents.contactId((String) (b.get('contact') instanceof String ? b.get('contact') : null));
             Id eid = WCF_MemberEvents.campaignId((String) (b.get('event') instanceof String ? b.get('event') : null));
             if (cid == null || eid == null) { send(400, 'bad_request'); return; }
             List<WCF_Event_Guest__c> gs = mine(cid, eid);
             if (gs.isEmpty()) { send(404, 'not_found'); return; }
             WCF_Event_Guest__c g = new WCF_Event_Guest__c(Id = gs[0].Id, Headline__c = WCF_AppEventSignups.clean((String) b.get('headline'), 80), Bio__c = WCF_MemberEvents.text((String) b.get('bio'), 600));
-            WCF_AppEventPlan.answer(g, (Boolean) b.get('share') ? SHARE : NO_SHARE, (Boolean) b.get('photo'), 'App');
+            WCF_AppEventPlan.answer(g, (Boolean) b.get('share') ? SHARE : NO_SHARE, 'App');
             update g;
             WCF_MemberEvents.send(200, new Map<String, Object>{ 'contactId' => cid, 'table' => shape(mine(cid, eid)[0]) });
         } catch (Exception e) {
@@ -73,7 +74,7 @@ global without sharing class WCF_MemberTable {
     /** This person's places at events whose tables staff have opened to guests. eid = just that event. */
     static List<WCF_Event_Guest__c> mine(Id cid, Id eid) {
         Date since = WCF_AppApi.todayEt().addDays(-1);
-        List<WCF_Event_Guest__c> gs = Database.query('SELECT Id, Contact__c, Table__c, Table__r.Name, Seat__c, Headline__c, Bio__c, Sharing__c, Share_Photo__c, Event_Plan__r.Campaign__c, '
+        List<WCF_Event_Guest__c> gs = Database.query('SELECT Id, Contact__c, Table__c, Table__r.Name, Seat__c, Headline__c, Bio__c, Sharing__c, Event_Plan__r.Campaign__c, '
             + 'Event_Plan__r.Campaign__r.Name, Event_Plan__r.Campaign__r.App_Title__c, Event_Plan__r.Campaign__r.StartDate, Event_Plan__r.Campaign__r.App_Time__c, Event_Plan__r.Campaign__r.App_Place__c '
             + 'FROM WCF_Event_Guest__c WHERE Contact__c = :cid AND Event_Plan__r.Tables_Shown__c = true AND Table__c != null '
             + 'AND (Event_Plan__r.Campaign__r.App_Listing__c = null OR Event_Plan__r.Campaign__r.App_Listing__c != \'Private\') '
@@ -90,7 +91,7 @@ global without sharing class WCF_MemberTable {
 
     /** The others at their table who said yes to showing their card, and haven't cancelled. */
     static List<WCF_Event_Guest__c> mates(WCF_Event_Guest__c g) {
-        List<WCF_Event_Guest__c> all = [SELECT Contact__c, Contact__r.FirstName, Contact__r.LastName, Headline__c, Bio__c, Share_Photo__c FROM WCF_Event_Guest__c
+        List<WCF_Event_Guest__c> all = [SELECT Contact__c, Contact__r.FirstName, Contact__r.LastName, Headline__c, Bio__c FROM WCF_Event_Guest__c
             WHERE Table__c = :g.Table__c AND Sharing__c = :SHARE AND Contact__c != null AND Contact__c != :g.Contact__c ORDER BY Seat__c NULLS LAST, CreatedDate LIMIT 100];
         Set<Id> who = new Set<Id>(), off = new Set<Id>();
         for (WCF_Event_Guest__c x : all) who.add(x.Contact__c);
@@ -99,10 +100,10 @@ global without sharing class WCF_MemberTable {
         for (WCF_Event_Guest__c x : all) if (!off.contains(x.Contact__c)) out.add(x);
         return out;
     }
-    /** person -> their photo File, only for those who said the photo may show. */
+    /** person -> their photo File. Only ever asked for people from mates(): those who said yes to showing their card. */
     static Map<Id, Id> photosOf(List<WCF_Event_Guest__c> people) {
         Set<Id> who = new Set<Id>();
-        for (WCF_Event_Guest__c x : people) if (x.Share_Photo__c) who.add(x.Contact__c);
+        for (WCF_Event_Guest__c x : people) who.add(x.Contact__c);
         return WCF_MemberPhoto.photosFor(who);
     }
 
@@ -115,7 +116,7 @@ global without sharing class WCF_MemberTable {
         return new Map<String, Object>{
             'event' => g.Event_Plan__r.Campaign__c, 'name' => WCF_MemberEvents.nameOf(c), 'start' => WCF_MemberEvents.day(c.StartDate), 'time' => c.App_Time__c, 'place' => c.App_Place__c,
             'table' => g.Table__r.Name, 'seat' => g.Seat__c, 'headline' => g.Headline__c, 'bio' => g.Bio__c, 'sharing' => g.Sharing__c == SHARE ? 'share' : g.Sharing__c == NO_SHARE ? 'private' : 'asked',
-            'sharePhoto' => g.Share_Photo__c, 'people' => people
+            'people' => people
         };
     }
     /** "Ava R.", as everywhere members see each other. */

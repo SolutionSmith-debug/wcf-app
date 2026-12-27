@@ -192,9 +192,12 @@ global without sharing class WCF_MemberMessages {
             'version' => me == null ? null : me.Agreed_Version__c, 'talks' => talks, 'people' => people, 'blocked' => blocked };
         if (member && WCF_Forum.config().open) {
             Set<Id> b = WCF_Forum.blockedBy(cid);
-            if (!b.isEmpty()) for (Contact c : [SELECT Id, FirstName, LastName FROM Contact WHERE Id IN :b ORDER BY FirstName, LastName]) {
-                Map<String, Object> v = card(c, new Map<Id, Id>());
-                if (v != null) blocked.add(v);
+            if (!b.isEmpty()) {
+                Map<Id, Id> faces = WCF_MemberPhoto.photosFor(b);
+                for (Contact c : [SELECT Id, FirstName, LastName FROM Contact WHERE Id IN :b ORDER BY FirstName, LastName]) {
+                    Map<String, Object> v = card(c, faces);
+                    if (v != null) blocked.add(v);
+                }
             }
         }
         if (!live || !taking) return out;

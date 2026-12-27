@@ -36,7 +36,7 @@ export interface StaffMember { id: string; name: string; me: boolean; responder:
 export const FLAG_REASONS = new Set(["High-Risk Result", "Check-in Follow-up"]);
 export interface PersonData {
   asOf: string;
-  person: { id: string; name: string; email: string | null; phone: string | null; city: string | null; state: string | null };
+  person: { id: string; name: string; email: string | null; phone: string | null; city: string | null; state: string | null; photo: boolean };
   tracks: PersonTrack[];
   outreach: OutreachEntry[];
   salesforceUrl: string;

@@ -188,7 +188,7 @@ export function Words({ title = null, text, picture, alt, card }: { title?: stri
   const about = card && { ...card, title, who: card.about };
   return (
     <>
-      {about && <PostTitle p={about} />}
+      {about && <PostTitle p={about} face={card.about && <Avatar name={card.about} src={card.aboutMe ? MY_PHOTO_URL : card.aboutPhoto && peerPhotoUrl(card.aboutPhoto)} />} />}
       <p className="forum-text">{text}</p>
       <PostGift gift={card?.gift ?? null} />
       {picture && card?.video ? <div className="forum-video"><MediaTile m={{ key: picture, kind: "video", caption: alt ?? "Video", on: null, picture: postPhotoUrl(picture), video: postVideoUrl(card.video) }} /></div>

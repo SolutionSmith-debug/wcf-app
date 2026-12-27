@@ -137,6 +137,8 @@ function view(p: Post, viewer: string): Record<string, unknown> {
     photo: gone || mine || wcf ? null : a?.photo ?? null, text: gone ? null : p.text, at: p.at, shownOn: p.shownOn && state === "shown" ? new Date(p.shownOn).toISOString() : null,
     topic: gone || p.kind !== "graduates" ? null : ff.groups.find((g) => g.id === p.group)?.name ?? null, picture: !gone && p.picture !== null, alt: gone ? null : p.alt, workout: gone ? null : p.workout,
     to: p.to, title: gone ? "LEAK title" : p.title, feature: p.card?.feature ?? (wcf ? null : "reward"), month: p.card?.month ?? null, about: p.card?.about ? { first: ff.people.get(p.card.about)!.first, initial: ff.people.get(p.card.about)!.last.slice(0, 1), id: p.card.about } : null,
+    // Sent to the person themself too, to prove the app drops it there.
+    aboutPhoto: p.card?.about ? ff.people.get(p.card.about)!.photo : "069WK0000000LEAKAA",
     aboutMe: p.card?.about === viewer, dog: p.card?.dog ?? null, gift: p.card?.gift ?? null, video: Boolean(p.card?.video), answer: p.card?.answer,
     // On the board Salesforce sends no name, photo, person or time. All of it is sent here, to prove the app drops it.
     nameless: p.kind === "board" && !p.parent && !wcf && !gone, fresh: p.kind === "board" && !mine && !gone,

@@ -24,7 +24,7 @@ global without sharing class WCF_MemberApplication {
     static final String FORM = 'WCF_DogApplicationForm', MARK = 'wcf-app:';
 
     /** Upload slots and the file title staff see. The application PDF matches files by these titles. */
-    static final Map<String, String> SLOTS = new Map<String, String>{
+    public static final Map<String, String> SLOTS = new Map<String, String>{
         'dd214' => 'DD-214 or Proof of Service', 'vaLetter' => 'VA Benefits and Service Summary Letter', 'photo' => 'High-Resolution Photo',
         'providerForm' => 'Provider\'s Letter', 'essay' => 'Essay', 'ref1Letter' => 'Reference 1 letter', 'ref2Letter' => 'Reference 2 letter',
         'ref3Letter' => 'Reference 3 letter', 'certificationsFile' => 'Working dog certifications'

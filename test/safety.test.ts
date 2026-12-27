@@ -3,6 +3,7 @@
 // fields it knows, logs every look at someone's scores without the scores, and never offers an export form.
 import { env } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { SAMPLE_JPEG } from "../worker/photo-data";
 import { call, cookieFrom, makeEnv } from "./helpers";
 
 const BASE = "https://app.warriorschoice.org";
@@ -44,7 +45,14 @@ function salesforce(scoresStatus: "ok" | "forbidden" | "own" | "wrong" = "ok") {
     if (url.startsWith(`${SF}/person?`)) {
       const id = new URL(url).searchParams.get("id")!;
       if (id === SELF) return json({ error: "own_record" }, 403);
-      return json({ asOf: "x", person: { id, name: "Ann Example" }, tracks: [], outreach: [], canViewScores: true });
+      return json({ asOf: "x", person: { id, name: "Ann Example", photo: id === PERSON }, tracks: [], outreach: [], canViewScores: true });
+    }
+    if (url.startsWith(`${SF}/photo?`)) {
+      const id = new URL(url).searchParams.get("id")!;
+      if (id === SELF) return json({ error: "own_record" }, 403);
+      if (id === PERSON) return new Response(SAMPLE_JPEG(), { headers: { "Content-Type": "image/jpeg", "X-WCF-Contact": PERSON } });
+      if (id === OTHER) return json({ error: "not_found" }, 404);
+      return new Response(SAMPLE_JPEG(), { headers: { "Content-Type": "image/jpeg", "X-WCF-Contact": PERSON } });
     }
     if (url === `${SF}/home`) {
       return json({ asOf: "x", tiles: [], work: [], safety: { lead: "Lee Lead", deputy: null, flags: true, scores: "yes", email: "leak@example.org" } });
@@ -144,6 +152,22 @@ describe("no self-access and safety roles", () => {
     // Anyone else's page works, and says whether this user may open scores.
     const other = await call(e, `${BASE}/api/person/${PERSON}`, { cookie: ck });
     expect((await other.json<{ canViewScores: boolean }>()).canViewScores).toBe(true);
+  });
+
+  it("a person's page has their photo, by the same access rule as the page", async () => {
+    salesforce();
+    const ck = await signIn();
+    expect((await (await call(e, `${BASE}/api/person/${PERSON}`, { cookie: ck })).json<{ person: { photo: boolean } }>()).person.photo).toBe(true);
+    expect((await (await call(e, `${BASE}/api/person/${OTHER}`, { cookie: ck })).json<{ person: { photo: boolean } }>()).person.photo).toBe(false);
+    const face = (id: string, cookie = ck) => call(e, `${BASE}/api/person/${id}/photo`, { cookie });
+    const got = await face(PERSON);
+    expect([got.status, got.headers.get("content-type")]).toEqual([200, "image/jpeg"]);
+    expect(new Uint8Array(await got.arrayBuffer())).toEqual(SAMPLE_JPEG());
+    expect((await face(OTHER)).status).toBe(404);
+    expect((await face(SELF)).status).toBe(403);
+    expect((await face("003WK0000000ZZZAAA")).status, "a photo that is somebody else's").toBe(502);
+    expect((await face("nope")).status).toBe(400);
+    expect((await call(e, `${BASE}/api/person/${PERSON}/photo`)).status, "signed in only").toBe(401);
   });
 
   it("Home's safety roles: names and yes/no only, anything unclear reads as no", async () => {

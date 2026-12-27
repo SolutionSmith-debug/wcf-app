@@ -204,7 +204,9 @@ Sandbox (LetterFix) first; Production only after sign-off.
   purpose: Salesforce refuses to deploy any class a scheduled job depends on.
 - `classes/WCF_AppDogReview.cls` + `WCF_AppDogReviewTest.cls` — `/wcfapp/v1/dog-review/*`, the app's application review
   page (Seth, Dec 23 2026). `one` gives the answers without health, the references with their contact log, and the files;
-  `health` gives the health answers to people who can read those fields; `POST contact` adds one entry to a reference's
+  `health` gives the health answers to people who can read those fields, with the provider's letter and the VA letter
+  (`WCF_AppDogReview.HEALTH_FILES`, by the title the form gives them; `one` only counts those two, and `health-file` checks again
+  before the app opens one). Salesforce's own sharing still decides who can open a file there. `POST contact` adds one entry to a reference's
   log. Runs as the staff member, and nobody opens their own application. `WCF_AppViews` counts contacted references for the board.
 - `objects/WCF_Reference_Contact__c` — one call, email or text with a reference. `WCF_ReferenceContactTrigger` +
   `WCF_ReferenceLog` copy the newest entry to `Contact_Status__c` and `Contact_Status_On__c` on the reference.
@@ -494,6 +496,8 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - A follow-up recorded as Unable to Reach joins a group of its own: `WCF_OutreachRetryTrigger` sets `Retry_State__c` and five more fields on
   `WCF_Outreach__c`, and clears them when the status changes. So it is the same from the app, the one-tap page and Salesforce. One
   closed that way before this was built has no state: it stays closed and gets no email.
+- Stop holds for the person until staff press Start (Seth, Dec 27 2026). The hold is `Retry_Why__c` = `staff`: it stays on a follow-up that
+  leaves the group, and the next one of theirs joins the group stopped.
 - `WCF_OutreachRetry` sends the emails, once a day (`WCF_OutreachRetryScheduler`), needs none of the web app's classes (nor does its own test), and is the only place that says who
   is in the group (`WORK_WHERE`, `inGroup`). Its header says what ends the emails. `WCF_AppReach` `emails` lets staff stop or start them.
 - The rule is the custom setting `WCF_Retry_Rule__c` (Setup, Custom Settings, Manage): On, Really Send, Days Between Emails (2), Most Emails (5).
@@ -879,7 +883,8 @@ Anyone can have an account, not only people in a program, and people in a progra
   it. A cost or income taken off is marked `Removed__c`, never deleted. Receipts and pictures are Salesforce Files. The kinds of cost come from the
   `Category__c` picklist, so WCF can change them in Setup.
 - `classes/WCF_MemberTable.cls` — `/services/apexrest/wcfmembertable/v1/*`, for the member service user: a guest's own table once staff show tables,
-  their card, and the cards and photos of people at that table who said yes. Checked again on every photo.
+  their card, and the cards, each with its person's profile photo, of people at that table who said yes. Checked again on every photo.
+  `WCF_Event_Guest__c.Share_Photo__c` is no longer read or set (Seth, Dec 27 2026: the photo is part of the card).
 - `CampaignMember.Heard_About_WCF__c` and `Home_State__c` — two questions the app asks once after a sign-up (`POST about` in `WCF_MemberEvents`). The website's
   own sign-up form doesn't ask them yet. The first is a restricted picklist: its values are also `HEARD_ABOUT` in `src/lib/member-events.ts`.
 - Event planning goes in as one deployment: its objects and fields, the classes above with `WCF_Giving` and `WCF_AppEventSignups`, then the permission sets `WCF_Volunteer_Staff`,
@@ -1120,7 +1125,8 @@ Salesforce (V4S, namespace `GW_Volunteers`), which WCF already has.
   everyone who signed up for an event in the last two years in one list, with their events and what staff notes add up to
   (`WCF_AppEventSignups` counts both; inactive people by name only). The Volunteers page asks `people`; `volunteers` and
   `wcfeventsignups/v1/people` can go once no live site uses them. Deploy both classes and their tests together. Sends names,
-  sign-up status, times and hours only: never an email, phone number or note. A staff member can't check themselves
+  sign-up status, times, hours and whether a volunteer agreement is saved (any version; needs `WCF_AppEventSignups`): never an
+  email, phone number or note. A staff member can't check themselves
   in or give themselves hours (`WCF_AppSafety.isOwn`). Walk-ins match an existing Contact only when the email (or
   mobile) AND last name agree; an address someone else uses sends staff back to search.
 - Skills map: `map` sends one row per active volunteer (skills, skill groups, rough place) with no name or Id, and

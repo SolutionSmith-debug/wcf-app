@@ -265,11 +265,16 @@ private class WCF_MessagesTest {
         ready(true);
         turn('Ann', true); turn('Bo', true);
         Map<String, Object> a = write('Ann', 'Bo', 'Hello');
+        ContentVersion v = new ContentVersion(Title = WCF_MemberPhoto.TITLE, PathOnClient = 'p.jpg', VersionData = EncodingUtil.base64Decode('/9j/4AAQSkZJRg=='));
+        insert v;
+        Id doc = [SELECT ContentDocumentId FROM ContentVersion WHERE Id = :v.Id].ContentDocumentId;
+        insert new ContentDocumentLink(ContentDocumentId = doc, LinkedEntityId = who('Ann'), ShareType = 'I');
         call('Bo', 'block', new Map<String, Object>{ 'person' => who('Ann'), 'on' => true });
         Test.startTest();
         Map<String, Object> l = lists('Bo');
         System.assertEquals(0, rows(l, 'talks').size());
         System.assertEquals(1, rows(l, 'blocked').size());
+        System.assertEquals(String.valueOf(doc), String.valueOf(at(rows(l, 'blocked'), 0).get('photo')), 'their photo goes with their name');
         System.assertEquals(0, unread('Bo'));
         System.assertEquals(404, call('Bo', 'open', new Map<String, Object>{ 'talk' => a.get('talk') }).get('_status'));
         System.assertEquals(200, call('Bo', 'block', new Map<String, Object>{ 'person' => who('Ann'), 'on' => false }).get('_status'));

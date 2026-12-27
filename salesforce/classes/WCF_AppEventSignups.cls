@@ -339,7 +339,7 @@ global with sharing class WCF_AppEventSignups {
     }
 
     /** The last time each person agreed to the volunteer policies and waiver. */
-    static Map<Id, WCF_Volunteer_Agreement__c> agreements(Set<Id> who) {
+    public static Map<Id, WCF_Volunteer_Agreement__c> agreements(Set<Id> who) {
         Map<Id, WCF_Volunteer_Agreement__c> out = new Map<Id, WCF_Volunteer_Agreement__c>();
         for (WCF_Volunteer_Agreement__c a : [SELECT Contact__c, Agreed_On__c, Version__c FROM WCF_Volunteer_Agreement__c WHERE Contact__c IN :who
             WITH USER_MODE ORDER BY Agreed_On__c ASC, Name ASC LIMIT 5000]) out.put(a.Contact__c, a);

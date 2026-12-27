@@ -66,7 +66,7 @@ const FIELDS: Record<PlanSave["what"], Record<string, Field>> = {
   cost: { category: text(80, true), item: text(MAX.item, true), vendor: text(MAX.vendor), amount: money, on: day },
   income: { item: text(MAX.item, true), amount: money, on: day },
   seat: { seat: whole(MAX.seats) },
-  card: { headline: text(MAX.headline), bio: long(MAX.bio), told: yes, photo: yes },
+  card: { headline: text(MAX.headline), bio: long(MAX.bio), told: yes },
   here: { here: yes },
 };
 const HAS_ID = ["table", "role", "cost", "income"], GUEST = ["seat", "card", "here"];
@@ -157,7 +157,7 @@ export function shapePlan(raw: unknown, asked: string): EventPlan {
       const id = rid(g.id);
       return id ? {
         id, personId: rid(g.personId, "003"), name: line(g.name, 120) || "Name not shared", tableId: rid(g.tableId), seat: seatNo(g.seat), state: state(g.state), headline: say(g.headline, MAX.headline), bio: details(g.bio, MAX.bio),
-        sharing: SHARING.find((s) => s === g.sharing) ?? "Not answered", sharePhoto: g.sharePhoto === true, answeredOn: ymd(g.answeredOn), answeredIn: g.answeredIn === "App" || g.answeredIn === "Told staff" ? g.answeredIn : null,
+        sharing: SHARING.find((s) => s === g.sharing) ?? "Not answered", answeredOn: ymd(g.answeredOn), answeredIn: g.answeredIn === "App" || g.answeredIn === "Told staff" ? g.answeredIn : null,
       } : null;
     })),
     people: only(list(o.people).slice(0, 1000).map((p) => { const id = rid(p.personId, "003"); return id ? { personId: id, name: line(p.name, 120) || "Name not shared", state: state(p.state) } : null; })),

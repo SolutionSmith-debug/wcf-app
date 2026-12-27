@@ -7,11 +7,11 @@ import { MINE_HREF } from "../lib/member-workouts";
 import { onLink } from "../lib/router";
 import { FirstRows } from "../components/FirstRows";
 import { featureLabel } from "../components/PostFeature";
-import { memberApi, postPhotoUrl } from "./api";
+import { MY_PHOTO_URL, memberApi, peerPhotoUrl, postPhotoUrl } from "./api";
 import { OpenPost, Words } from "./ForumPost";
 import { SupportNote, Sure, WHO, Write, forumError, spaceTitle, useActs, when, whichDay } from "./forum-parts";
 import { OpenContacts } from "./OpenContacts";
-import { Check, Message, useMemberRead } from "./parts";
+import { Avatar, Check, Message, useMemberRead } from "./parts";
 import { wholeJpeg } from "./photo-crop";
 import "../styles/donor-pages.css";
 import "../styles/forum.css";
@@ -184,7 +184,7 @@ function Community({ d, post, reload, onEnd, fitness }: { d: MemberForum; post?:
       {view.tab === "people" && <OpenContacts onEnd={onEnd} />}
       {view.tab !== "people" && (view.tab !== "groups" || group) && (
         // One Space for every topic, so half-written words stay in the box when the topic is changed.
-        <Space key={view.tab === "graduates" ? "graduates" : key} space={space} to={all ?? space} d={d} fitness={fitness} since={since} words={words.current} topic={topic} group={group} onEnd={onEnd}
+        <Space key={view.tab === "graduates" ? "graduates" : key} space={space} to={all ?? space} d={d} fitness={fitness} since={since} words={words.current} myPhoto={myPhoto} topic={topic} group={group} onEnd={onEnd}
           pickTopic={(name) => setView({ tab: "graduates", topic: name })} left={() => { setView({ tab: "groups", group: null }); reload(); }} change={change} />
       )}
       {open && !space && (down
@@ -285,12 +285,12 @@ interface SpaceProps {
   /** Missing while a topic or a group is being read: its name, and the choice of topic, still show. */
   space: ForumSpace | undefined;
   /** Where a new post goes: known in the graduates' space even while a topic is being read. */
-  to: ForumSpace | undefined; d: MemberForum; fitness: boolean; since: string | null; words: Map<string, string>; topic?: ForumTopic; group?: ForumGroup; onEnd: (why: string) => void;
+  to: ForumSpace | undefined; d: MemberForum; fitness: boolean; since: string | null; words: Map<string, string>; myPhoto: boolean; topic?: ForumTopic; group?: ForumGroup; onEnd: (why: string) => void;
   pickTopic: (name: string | null) => void; left: () => void;
   /** same = nothing was written or taken back: only more of this view was read. */
   change: (next: (s: ForumSpace) => ForumSpace, same?: boolean) => void;
 }
-function Space({ space, to, d, fitness, since, words, topic, group, onEnd, pickTopic, left, change }: SpaceProps) {
+function Space({ space, to, d, fitness, since, words, myPhoto, topic, group, onEnd, pickTopic, left, change }: SpaceProps) {
   const { busy, msg, act } = useActs(forumError, onEnd);
   const [support, setSupport] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -347,7 +347,7 @@ function Space({ space, to, d, fitness, since, words, topic, group, onEnd, pickT
           {!d.posting && !readOnly && <p className="notice-plain">New posts aren&rsquo;t being taken right now. You can still read what&rsquo;s here.</p>}
           {space.posts.length === 0 && <p className="empty">Nothing here yet.{d.posting && !readOnly ? " You can be the first to say hello." : ""}</p>}
           <ol className="forum-threads">
-            {space.posts.map((t) => <li key={t.ref}><Row p={t} topicShown={!topic} board={board} readOnly={readOnly} since={since} /></li>)}
+            {space.posts.map((t) => <li key={t.ref}><Row p={t} topicShown={!topic} board={board} readOnly={readOnly} since={since} myPhoto={myPhoto} /></li>)}
           </ol>
           {space.more && <p><button type="button" className="btn-line" disabled={busy} onClick={() => void older()}>Show older posts</button></p>}
         </>
@@ -462,8 +462,8 @@ function Compose({ space, topics, topic, photos, fitness, busy, hold, onSend, ke
 
 const postHref = (ref: string) => `/member/community/post/${ref}`;
 
-/** One post in a list: its subject, who and when, how it begins, and how many have answered. Opening it shows the rest. */
-function Row({ p, topicShown, board, readOnly, since }: { p: ForumPost; topicShown: boolean; board: boolean; readOnly: boolean; since: string | null }) {
+/** One post in a list: its subject, who (with their photo, except on the No names board) and when, how it begins, and how many have answered. Opening it shows the rest. */
+function Row({ p, topicShown, board, readOnly, since, myPhoto }: { p: ForumPost; topicShown: boolean; board: boolean; readOnly: boolean; since: string | null; myPhoto: boolean }) {
   const by = p.mine ? "You" : p.wcf ? "Warriors Choice Foundation" : p.nameless ? null : p.name, gone = p.state === "gone";
   const facts = [by, board ? whichDay(p.at) : when(p.at), p.nameless && p.mine && "Others don’t see your name", topicShown && p.topic, p.card?.video && "Video", p.workout && "Workout"].filter(Boolean);
   return (
@@ -471,7 +471,7 @@ function Row({ p, topicShown, board, readOnly, since }: { p: ForumPost; topicSho
       <div className="forum-row-words">
         {p.card?.feature && <p className="feature-label">{featureLabel(p.card.feature, p.card.month)}</p>}
         <h3><a className="post-row" id={`post-${p.ref}`} href={postHref(p.ref)} onClick={onLink}><span className="go">{subjectOf(p)}</span></a></h3>
-        {!gone && <p className="row-meta">{facts.join(" · ")}</p>}
+        {!gone && <p className="row-meta">{!p.wcf && !p.nameless && !board && <Avatar name={p.name ?? "You"} src={p.mine ? (myPhoto ? MY_PHOTO_URL : null) : p.photo && peerPhotoUrl(p.photo)} />}{facts.join(" · ")}</p>}
         {p.title && <p className="forum-start">{startOf(p.text, 180)}</p>}
         <p className="forum-row-foot">
           {!readOnly && <span>{p.count === 0 ? "No replies yet" : p.count === 1 ? "1 reply" : `${p.count.toLocaleString("en-US")} replies`}</span>}
@@ -518,7 +518,7 @@ function AboutYou({ asks, onChanged, onEnd }: { asks: ForumPost[]; onChanged: ()
     <section className="panel" aria-labelledby="about-h">
       <div className="panel-head"><h2 id="about-h">{left.length > 0 ? "WCF would like to post about you" : "Your answer"}</h2></div>
       <Message msg={msg} />
-      {left.length > 0 && <p>If you say yes, everyone in a class and all alumni can see it, with your first name and last initial. If you say no, nobody in the community does. Either is fine, and it changes nothing about your place in a program.</p>}
+      {left.length > 0 && <p>If you say yes, everyone in a class and all alumni can see it, with your first name, last initial and profile photo. If you say no, nobody in the community does. Either is fine, and it changes nothing about your place in a program.</p>}
       <ul className="posts-about-you">
         {left.map((p) => (
           <li key={p.ref}>

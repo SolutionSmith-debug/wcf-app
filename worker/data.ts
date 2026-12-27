@@ -5,10 +5,11 @@
 // contract (types.ts), so an extra or renamed Salesforce field can never leak through
 // to the browser by accident.
 
-import { apex, SalesforceError } from "./salesforce";
+import { pictureFrom } from "./photo-data";
+import { APEX_BASE, apex, apexFile, SalesforceError } from "./salesforce";
 import { isTrackKey, type TrackKey } from "../src/lib/tracks";
 import { TRYING_WHY, type Trying } from "../src/lib/trying";
-import { mockAssign, mockFollowUp, mockHome, mockIntake, mockK9, mockPerson, mockResiliency, mockScores, mockSearch, mockStaff, mockSummary, mockSystems, mockUpdateOutreach, mockWork } from "./mock";
+import { mockAssign, mockFollowUp, mockHome, mockIntake, mockK9, mockPerson, mockPersonPhoto, mockResiliency, mockScores, mockSearch, mockStaff, mockSummary, mockSystems, mockUpdateOutreach, mockWork } from "./mock";
 import { sampleOnce } from "./save-key";
 import type {
   Block, CheckinRow, Cohort, DogApp, Env, HomeData, IntakeData, K9Data, OutreachEntry, OutreachStatus, PersonData, PersonRow,
@@ -23,6 +24,8 @@ export interface DataSource {
   home(): Promise<HomeData>;
   work(filter: WorkFilter): Promise<WorkData>;
   person(contactId: string): Promise<PersonData>;
+  /** Their profile photo, for whoever may open their page. Null when there is none. */
+  personPhoto(contactId: string): Promise<Uint8Array | null>;
   updateOutreach(outreachId: string, status: OutreachStatus, note: string, key?: string | null): Promise<WorkItem>;
   staff(): Promise<StaffData>;
   /** userId null = unassign. */
@@ -60,6 +63,14 @@ export function salesforceSource(env: Env, s: StaffSession): DataSource {
     },
     async person(contactId) {
       return cleanPerson(await apex<unknown>(env, s, "GET", "/person", { id: contactId }), s.instanceUrl);
+    },
+    async personPhoto(contactId) {
+      try {
+        return await pictureFrom(await apexFile(env, s, "GET", "/photo", { id: contactId }, APEX_BASE), contactId);
+      } catch (e) {
+        if (e instanceof SalesforceError && e.code === "not_found") return null;
+        throw e;
+      }
     },
     async updateOutreach(outreachId, status, note, key = null) {
       const r = await apex<unknown>(env, s, "POST", "/outreach", undefined, { id: outreachId, status, note, key });
@@ -105,6 +116,7 @@ export function mockSource(track: TrackKey | null = null): DataSource {
     home: async () => mockHome(track),
     work: async (f) => mockWork(f, track),
     person: async (id) => mockPerson(id, track),
+    personPhoto: async (id) => mockPersonPhoto(id),
     updateOutreach: async (id, st, note, key = null) => sampleOnce(`outreach:${id}`, key, () => mockUpdateOutreach(id, st, note)),
     staff: async () => mockStaff(),
     assign: async (id, userId) => mockAssign(id, userId),
@@ -298,6 +310,7 @@ export function cleanPerson(x: unknown, instanceUrl: string): PersonData {
       phone: strOrNull(p.phone, 40),
       city: strOrNull(p.city, 80),
       state: strOrNull(p.state, 40),
+      photo: p.photo === true,
     },
     tracks: arr(o.tracks).slice(0, 4).map(cleanTrack),
     outreach: arr(o.outreach).slice(0, 50).map(cleanOutreach),

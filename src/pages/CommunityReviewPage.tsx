@@ -7,7 +7,7 @@ import {
   ABOUT_MAX, GROUP_NAME_MAX, HIDE_REASONS, PHRASES_MAX, REPLY_MAX, REPORTS_TO_HIDE_MAX, SPACE_NAMES, cleanPhrase, isOnlyOne, isWcfOnly, reportLabel, type Coach, type SETTING_FLAGS,
   type ForumOverview, type ForumSettings, type HideReason, type SpaceKey, type StaffCursor, type StaffGroup, type StaffMessage, type StaffMessageLine, type StaffPost, type StaffSpace, type StaffSpaceData,
   type StaffThread,
-  branches, type Branch,
+  branches, byNobody, type Branch,
 } from "../lib/forum";
 import { asDay, type BuiltWorkout } from "../lib/member-workouts";
 import { REPORT_CONTEXT } from "../lib/messages";
@@ -173,7 +173,7 @@ function PostView({ p, act, context = true, children }: { p: StaffPost; act: Act
         {first && <span className="forum-flag">Read first</span>}
       </p>
       <p className="forum-by">
-        {p.nameless ? <Writer p={p} /> : <strong>{p.author ? <PersonLink id={p.author.personId} name={p.author.name} /> : "Warriors Choice Foundation"}</strong>}
+        {p.nameless ? <Writer p={p} /> : <strong>{p.author ? <PersonLink id={p.author.personId} name={p.author.name} /> : byNobody(p)}</strong>}
         {p.postedBy && <span className="muted"> (posted by {p.postedBy})</span>}
         {p.replyTo && <span className="muted"> replied</span>}
       </p>

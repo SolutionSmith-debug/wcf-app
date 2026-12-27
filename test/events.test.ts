@@ -8,7 +8,7 @@ import { resetMock } from "../worker/mock";
 import { resetEventsMock } from "../worker/events-mock";
 import { makePass, readPass } from "../worker/event-pass";
 import { seal } from "../worker/crypto";
-import { hoursWentIn, type EventDetail, type EventsList, type HoursLog, type PeopleAsk, type VolunteerMap, type VolunteerMatches } from "../src/lib/events-types";
+import { checkedInText, hoursWentIn, needsAgreement, type EventDetail, type EventPerson, type EventsList, type HoursLog, type PeopleAsk, type VolunteerMap, type VolunteerMatches } from "../src/lib/events-types";
 import { FLORIDA_AREAS, isAreaId } from "../src/lib/volunteer-areas";
 import { countAreas, placedIn } from "../worker/volunteer-map";
 
@@ -67,11 +67,27 @@ describe("event check-in (sample data)", () => {
     expect(list.events.find((e) => e.id === LATER_EV)?.open).toBe(false);
     const d = await (await get(ck, `/api/events/${TODAY_EV}`)).json<EventDetail>();
     expect(d.people.map((p) => p.name)).toEqual(["Blake Example", "Finley Placeholder", "Avery Sample", "Casey Testperson"]);
-    expect(Object.keys(d.people[0]).sort()).toEqual(["came", "checkedInAt", "checkedOutAt", "contactId", "hours", "method", "name", "own", "signup"]);
+    expect(Object.keys(d.people[0]).sort()).toEqual(["agreed", "came", "checkedInAt", "checkedOutAt", "contactId", "hours", "method", "name", "own", "signup"]);
     expect((await get(ck, "/api/events?id=x")).status).toBe(400);
     expect((await get(ck, `/api/events/${TODAY_EV}?contact=${AVERY}`)).status).toBe(400);
     expect((await get(ck, "/api/events/not-an-id")).status).toBe(400);
     expect((await get(ck, "/api/events/701SAMPLE000099AAA")).status).toBe(404);
+  });
+
+  it("says who has no volunteer agreement yet, and checks them in all the same", async () => {
+    const ck = await signIn();
+    let d = await (await get(ck, `/api/events/${TODAY_EV}`)).json<EventDetail>();
+    const casey = d.people.find((p) => p.name === "Casey Testperson")!;
+    expect(d.people.filter(needsAgreement).map((p) => p.name)).toEqual(["Casey Testperson"]);
+    expect(checkedInText(d.people.find((p) => p.name === "Avery Sample")!, "Avery Sample is checked in.")).toBe("Avery Sample is checked in.");
+    d = await (await post(ck, `/api/events/${TODAY_EV}/checkin`, { contactId: casey.contactId })).json<EventDetail>();
+    expect(d.last).toMatchObject({ came: true, agreed: false });
+    expect(checkedInText(d.last!, "Casey Testperson is checked in.")).toBe("Casey Testperson is checked in. No agreement yet: hand them the app or a paper form.");
+    await post(ck, `/api/events/${TODAY_EV}/undo`, { contactId: casey.contactId });
+    // Nobody is counted who isn't coming, or when Salesforce didn't say.
+    const who = (more: Partial<EventPerson>): EventPerson => ({ ...casey, ...more });
+    expect([who({}), who({ signup: null, came: true })].map(needsAgreement)).toEqual([true, true]);
+    for (const not of [who({ agreed: null }), who({ agreed: true }), who({ signup: "Canceled" }), who({ signup: "Sent" }), who({ signup: "Prospect" }), who({ signup: null })]) expect(needsAgreement(not)).toBe(false);
   });
 
   it("checks in by tap, checks out with hours, changes hours, and undoes", async () => {
@@ -306,8 +322,8 @@ const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { sta
 const detail = (contactId = VOL) => ({
   asOf: "2026-12-22T15:00:00Z", today: "2026-12-22", Email: "leak@example.org",
   event: { id: EV, name: "Pantry Day", start: "2026-12-22", end: "2026-12-22", active: true, open: true, signedUp: 2, checkedIn: 1, hours: 0, hoursToFill: 1, about: "Noon to 3", skills: ["Event Planning"], shiftHours: 3, OwnerId: "005leak" },
-  people: [{ contactId, name: "Val Example", signup: "Completed", came: true, checkedInAt: "2026-12-22T15:00:00Z", checkedOutAt: null, hours: null, method: "Scan", own: false, email: "leak@example.org", phone: "5550100", notes: "leak note" }],
-  last: { contactId, name: "Val Example", signup: "Completed", came: true, checkedInAt: "2026-12-22T15:00:00Z", checkedOutAt: null, hours: null, method: "Teleport", own: false, email: "leak@example.org" },
+  people: [{ contactId, name: "Val Example", signup: "Completed", came: true, checkedInAt: "2026-12-22T15:00:00Z", checkedOutAt: null, hours: null, method: "Scan", own: false, agreed: false, agreedOn: "2026-01-01", email: "leak@example.org", phone: "5550100", notes: "leak note" }],
+  last: { contactId, name: "Val Example", signup: "Completed", came: true, checkedInAt: "2026-12-22T15:00:00Z", checkedOutAt: null, hours: null, method: "Teleport", own: false, agreed: "no", email: "leak@example.org" },
 });
 
 function salesforce(answer: (path: string, body: Record<string, unknown> | null) => Response) {
@@ -342,6 +358,7 @@ describe("event check-in against Salesforce", () => {
     const d = await r.json<EventDetail & Record<string, unknown>>();
     expect(JSON.stringify(d)).not.toMatch(/leak|5550100|OwnerId|Teleport/);
     expect(d.last?.method).toBeNull();
+    expect([d.people[0].agreed, d.last?.agreed]).toEqual([false, null]);
     expect(seen).toEqual([{ path: "/checkin", body: { eventId: EV, contactId: VOL, method: "Scan" } }]);
   });
 

@@ -19,8 +19,8 @@
  *
  * Events are the ones WCF_AppEventSignups shows: one marked Private is never here. Who came is counted the same way too.
  *
- * A guest's card (headline, bio, photo) shows to the others at their table only when that person said so, in the app or to
- * a staff member who records it. Staff changing the words puts the question back to the person, and staff can't say yes for
+ * A guest's card (headline, bio, and their photo with it) shows to the others at their table only when that person said so,
+ * in the app or to a staff member who records it. Staff changing the words puts the question back to the person, and staff can't say yes for
  * someone who said no in the app. What guests see is WCF_MemberTable.
  *
  * Money in: only for the Development or Spending role, as totals by kind (WCF_Giving), never whose. What staff type in by
@@ -149,13 +149,13 @@ global with sharing class WCF_AppEventPlan {
             tables.add(new Map<String, Object>{ 'id' => t.Id, 'name' => t.Name, 'seats' => t.Seats__c });
         Integer unnamedHere = 0;
         Set<Id> seated = new Set<Id>();
-        for (WCF_Event_Guest__c g : [SELECT Id, Contact__c, Contact__r.Name, Guest_Name__c, Table__c, Seat__c, Headline__c, Bio__c, Sharing__c, Share_Photo__c, Answered_On__c, Answered_In__c, Arrived_At__c
+        for (WCF_Event_Guest__c g : [SELECT Id, Contact__c, Contact__r.Name, Guest_Name__c, Table__c, Seat__c, Headline__c, Bio__c, Sharing__c, Answered_On__c, Answered_In__c, Arrived_At__c
                 FROM WCF_Event_Guest__c WHERE Event_Plan__c = :pid WITH USER_MODE ORDER BY CreatedDate LIMIT :MAX_ROWS]) {
             if (g.Contact__c != null) seated.add(g.Contact__c);
             else if (g.Arrived_At__c != null) unnamedHere++;
             String s = g.Contact__c == null ? (g.Arrived_At__c == null ? 'signed_up' : 'came') : state.get(g.Contact__c);
             guests.add(new Map<String, Object>{ 'id' => g.Id, 'personId' => g.Contact__c, 'name' => g.Contact__c == null ? g.Guest_Name__c : g.Contact__r.Name, 'tableId' => g.Table__c, 'seat' => g.Seat__c,
-                'headline' => g.Headline__c, 'bio' => g.Bio__c, 'sharing' => g.Sharing__c, 'sharePhoto' => g.Share_Photo__c, 'answeredOn' => WCF_AppEventSignups.dayEt(g.Answered_On__c),
+                'headline' => g.Headline__c, 'bio' => g.Bio__c, 'sharing' => g.Sharing__c, 'answeredOn' => WCF_AppEventSignups.dayEt(g.Answered_On__c),
                 'answeredIn' => g.Answered_In__c, 'state' => s == null ? 'signed_up' : s });
         }
         // People on the event's list who have no place yet.
@@ -256,7 +256,7 @@ global with sharing class WCF_AppEventPlan {
     }
 
     // =========================== guests ===========================
-    static final String GUEST = 'SELECT Id, Contact__c, Table__c, Seat__c, Headline__c, Bio__c, Sharing__c, Share_Photo__c, Answered_In__c FROM WCF_Event_Guest__c WHERE Event_Plan__c = :pid AND ';
+    static final String GUEST = 'SELECT Id, Contact__c, Table__c, Seat__c, Headline__c, Bio__c, Sharing__c, Answered_In__c FROM WCF_Event_Guest__c WHERE Event_Plan__c = :pid AND ';
 
     /** The guest the form named: by their place, by who they are (put on the event's list too), or a new name. */
     static WCF_Event_Guest__c guest(Campaign c, WCF_Event_Plan__c p, Map<String, Object> b) {
@@ -300,20 +300,19 @@ global with sharing class WCF_AppEventPlan {
         store(g);
     }
 
-    /** The words on a guest's card. told = the person said they are happy for these words (and their photo, when photo) to show. */
+    /** The words on a guest's card. told = the person said they are happy for these words, with their photo, to show. */
     static void card(Campaign c, WCF_Event_Plan__c p, Map<String, Object> b) {
-        only(b, new Set<String>{ 'id', 'personId', 'headline', 'bio', 'told', 'photo' });
+        only(b, new Set<String>{ 'id', 'personId', 'headline', 'bio', 'told' });
         WCF_Event_Guest__c g = guest(c, p, b);
         if (g.Contact__c == null) throw fail(400, 'no_card'); // a name WCF only heard: nothing about them is ever shown
         String headline = line(b, 'headline', 80), bio = words(b, 'bio', 600);
-        Boolean told = yes(b, 'told'), photo = yes(b, 'photo'), changed = !same(headline, g.Headline__c) || !same(bio, g.Bio__c);
+        Boolean told = yes(b, 'told'), changed = !same(headline, g.Headline__c) || !same(bio, g.Bio__c);
         if (told && g.Sharing__c == NO_SHARE && g.Answered_In__c == IN_APP) throw fail(409, 'they_said_no');
         g.Headline__c = headline;
         g.Bio__c = bio;
-        if (told) answer(g, SHARE, photo, BY_STAFF);
+        if (told) answer(g, SHARE, BY_STAFF);
         else if (g.Sharing__c == SHARE && (changed || g.Answered_In__c == BY_STAFF)) {
             g.Sharing__c = ASKED;
-            g.Share_Photo__c = false;
             g.Answered_On__c = null;
             g.Answered_In__c = null;
         }
@@ -321,9 +320,8 @@ global with sharing class WCF_AppEventPlan {
     }
     /** Letter for letter: Apex's == ignores capitals. */
     static Boolean same(String a, String b) { return a == null ? b == null : a.equals(b); }
-    public static void answer(WCF_Event_Guest__c g, String sharing, Boolean photo, String how) {
+    public static void answer(WCF_Event_Guest__c g, String sharing, String how) {
         g.Sharing__c = sharing;
-        g.Share_Photo__c = sharing == SHARE && photo;
         g.Answered_On__c = System.now();
         g.Answered_In__c = how;
     }

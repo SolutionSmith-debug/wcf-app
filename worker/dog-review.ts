@@ -1,7 +1,8 @@
 // Reviewing one service dog application. /api/dog-review/*.
 //
 //   GET  /:id                        the answers (never health), the references with their contact log, and the files
-//   GET  /:id/health                 the health and disability answers, only when the reviewer asks for them
+//   GET  /:id/health                 the health and disability answers and the two health files, only when the reviewer asks for them
+//   GET  /:id/health-file/:file      on to one of those files in Salesforce, once Salesforce says they may, each time logged
 //   POST /references/:id/contacts    {on, method, outcome, note}  record one contact with a reference
 //
 // Runs as the signed-in staff user through the Apex class WCF_AppDogReview, so their permission sets decide what comes
@@ -52,7 +53,7 @@ function cleanFile(f: Record<string, unknown>, instanceUrl: string | null): Revi
   return {
     id, title: line(f.title, 200) ?? "File", type: line(f.type, 10)?.toUpperCase() ?? null,
     size: typeof f.size === "number" && f.size > 0 ? Math.round(f.size) : 0,
-    url: instanceUrl ? new URL(`/lightning/r/ContentDocument/${id}/view`, instanceUrl).href : null,
+    url: instanceUrl ? fileUrl(id, instanceUrl) : null,
   };
 }
 
@@ -83,10 +84,17 @@ export function cleanReview(x: unknown, instanceUrl: string | null): DogReview {
     })),
     healthAvailable: o.healthAvailable === true, referencesAvailable: o.referencesAvailable === true, references, logAvailable,
     canLog: logAvailable && o.canLog === true, files,
+    healthFiles: typeof o.healthFiles === "number" && o.healthFiles > 0 ? Math.min(100, Math.floor(o.healthFiles)) : 0,
   };
 }
 
-export const cleanHealth = (x: unknown): DogHealth => ({ id: idOf(obj(x).id) ?? "", sections: cleanSections(obj(x).sections) });
+/** The files link to the app, never to Salesforce, so that opening one is logged. */
+export function cleanHealth(x: unknown): DogHealth {
+  const o = obj(x), id = idOf(o.id) ?? "";
+  const files = list(o.files).slice(0, 20).flatMap((f) => cleanFile(f, null) ?? []);
+  return { id, sections: cleanSections(o.sections), files: files.map((f) => ({ ...f, url: `/api/dog-review/${id}/health-file/${f.id}` })) };
+}
+const fileUrl = (id: string, instanceUrl: string) => new URL(`/lightning/r/ContentDocument/${id}/view`, instanceUrl).href;
 
 // ── routes ───────────────────────────────────────────────────────────────────
 
@@ -101,6 +109,12 @@ const logger = (c: C, action: string, recordId: string) => {
 async function refused(c: C, e: unknown, log: ReturnType<typeof logger>) {
   if (e instanceof SalesforceError) await log(e.code === "forbidden" ? "denied" : "error", e.message === OWN_RECORD ? OWN_RECORD : e.code);
   return handleSfError(c, e);
+}
+/** Health answers and files: refused for anyone without that role, and the try is logged. */
+async function noHealth(c: C, e: unknown, log: ReturnType<typeof logger>) {
+  if (!(e instanceof SalesforceError && e.code === "forbidden" && e.message !== OWN_RECORD)) return refused(c, e, log);
+  await log("denied", "no_health_access");
+  return c.json({ error: "no_health_access" }, 403);
 }
 /** Salesforce must answer for the application that was asked for. */
 function same(a: string, b: string): void {
@@ -141,11 +155,24 @@ dogReview.get("/:id/health", async (c) => {
     await log("ok");
     return c.json(d);
   } catch (e) {
-    if (e instanceof SalesforceError && e.code === "forbidden" && e.message !== OWN_RECORD) {
-      await log("denied", "no_health_access");
-      return c.json({ error: "no_health_access" }, 403);
-    }
-    return refused(c, e, log);
+    return noHealth(c, e, log);
+  }
+});
+
+dogReview.get("/:id/health-file/:file", async (c) => {
+  const id = c.req.param("id"), file = c.req.param("file");
+  if (!validId(c, id) || !DOC_ID.test(file)) return c.json({ error: "bad_request" }, 400);
+  const log = logger(c, "k9.health", id);
+  if (useMock(c.env, c.req.url)) return c.json({ error: "not_found" }, 404); // the sample files are only names
+  const s = c.get("session");
+  try {
+    const o = obj(await apex<unknown>(c.env, s, "GET", "/dog-review/health-file", { id, file }));
+    same(idOf(o.id) ?? "", id);
+    same(idOf(o.file) ?? "", file);
+    await log("ok", "file"); // never which one
+    return c.redirect(fileUrl(file, s.instanceUrl), 302);
+  } catch (e) {
+    return noHealth(c, e, log);
   }
 });
 

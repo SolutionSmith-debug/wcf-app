@@ -103,7 +103,8 @@ public without sharing class WCF_ForumNews {
         if (followers.isEmpty()) return out;
         Set<Id> threads = followers.keySet();
         List<WCF_Community_Post__c> fresh = [SELECT Id, Parent__c, Author__c, Space__c, Cohort__c, Group__c, Shown_On__c FROM WCF_Community_Post__c
-            WHERE Parent__c IN :threads AND Status__c = :WCF_Forum.SHOWN AND Shown_On__c > :oldest ORDER BY Shown_On__c DESC LIMIT 2000];
+            WHERE Parent__c IN :threads AND Status__c = :WCF_Forum.SHOWN AND Shown_On__c > :oldest
+            AND (Author__c != null OR Staff_Author__c != null OR Space__c = :WCF_Forum.BOARD) ORDER BY Shown_On__c DESC LIMIT 2000];
         // Who is still on each space's list: one question a space, about everyone it matters for.
         Map<String, Set<Id>> ask = new Map<String, Set<Id>>();
         Map<String, WCF_Community_Post__c> sample = new Map<String, WCF_Community_Post__c>();

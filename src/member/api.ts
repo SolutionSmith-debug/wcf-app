@@ -53,7 +53,7 @@ export const peerPhotoUrl = (ref: string) => `/api/member/photo/of/${encodeURICo
 export const postPhotoUrl = (ref: string) => `/api/member/forum/photo/${encodeURIComponent(ref)}`;
 export const postVideoUrl = (ref: string) => `/api/member/forum/video/${encodeURIComponent(ref)}`;
 
-/** The photo of someone at their table who chose to show it. */
+/** The photo of someone at their table who chose to show their card. */
 export const tablePhotoUrl = (ref: string) => `/api/member/table/photo/${encodeURIComponent(ref)}`;
 
 /** A sponsor listing's photos and videos, by the refs its list came with. */

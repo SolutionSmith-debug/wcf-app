@@ -63,7 +63,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   `WCF_DogApplicationForm` static resource are in that org. Answers to the form's health part live in `WCF_Application_Health__c` and never go in emails or summaries.
 - **Application review** (`/service-dog/application/:id`, `worker/dog-review.ts`, Apex `WCF_AppDogReview`): staff read an application and log
   each contact with its references. The reviewer role may read the health answers (Seth, Dec 23 2026); they load only when asked for and each
-  look is logged. Answers, reference names, notes and outcomes never go in the audit log. Agents never get the review page or its counts.
+  look is logged. The provider's letter and the VA letter are health files (Seth, Dec 27 2026): with the health answers, and each opening is logged too. Everyone else reads only
+  that they are there. Answers, reference names, notes and outcomes never go in the audit log. Agents never get the review page or its counts.
 - Handler training lessons (`/member/training/<n>`, `src/member/Lesson.tsx`, `worker/training-lesson.ts`; Seth, Dec 23 2026: "The quizzes are
   only to check the knowledge that they learned"): slides in order, each with its written part, then the files, then the quiz. The text is WCF's
   licensed material: only in Salesforce (`Lesson__c`), never in this repo (the sample lesson is invented). A passage the October 2026
@@ -150,7 +151,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   saved before the account opens. Members change it but don't remove it; staff take one down in Salesforce. A member
   without one (an older account, or taken down) is never locked out: a reminder stays on My steps. A Salesforce File on the Contact (`WCF_MemberPhoto`), not R2. Whoever sees a
   member's name sees their photo; another member's photo is reached only by a sealed ref made for the viewer, and
-  Salesforce re-checks `WCF_MemberApi.canSee`. Every JPEG is taken apart again in the Worker (`worker/jpeg.ts`).
+  Salesforce re-checks `WCF_MemberApi.canSee`. It shows wherever a name does except under No names posts (Seth, Dec 27 2026). Staff see it on
+  `/person/:id`, by the page's own access rule, and on an event's pages; other staff lists are names only. Every JPEG is taken apart again in the Worker (`worker/jpeg.ts`).
 - A web page in a browser only: not installable, no push.
 - Account security (Dec 22 2026): Turnstile on join and new password (off until `TURNSTILE_SITE_KEY` +
   `TURNSTILE_SECRET` are set; fails closed), optional passkeys (`worker/webauthn.ts`, no attestation, user
@@ -240,12 +242,14 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Volunteering needs an agreement to WCF's volunteer policies and waiver, saved on the person's record ("Yes, we should save it to their
   record"): a `WCF_Volunteer_Agreement__c` with the day, version and words, never edited. The words and version are `VOLUNTEER_TERMS`
   (`src/lib/member-events.ts`), never the browser's: when WCF changes the policies page, change the version and everyone is asked again.
+  Check-in marks someone with none saved "No agreement yet" and counts them (Seth, Dec 27 2026); it is a reminder, and never stops a check-in.
 - Hours outside an event (`worker/hours.ts`, `hours-link.ts`, `hours-staff.ts`, `hours-pdf.ts`, Apex `WCF_VolunteerHours`, `WCF_MemberHours`, `WCF_AppHours`; Seth
   and A.J., Dec 23 2026): a volunteer logs them in the app or from their own link; only super admins and community relations approve, change,
   leave out or add them, never their own. On `/volunteers`, "To approve" is its own tab, and staff find a volunteer
   once for everything they do for them (`src/components/volunteers/OneVolunteer.tsx`). Nothing counts or reaches a certificate before that. The volunteer is told only that hours weren't
   counted, never why or by whom. The link (`/hours#…`, 90 days) opens those hours and nothing else, and never signs anyone in; its token
-  stays after the # and in request bodies. The log gets whose record and the step only. Never an agent tool.
+  stays after the # and in request bodies. The log gets whose record and the step only. Never an agent tool. Its emails never go to someone who opted out of
+  email, is marked do not contact or has died: staff read "They asked not to be emailed" and can copy the link (Seth, Dec 27 2026).
 - Signing for hours (Seth, Dec 24 2026: "anyone who has access to the community relations permission set can log, sign for, and approve"): whoever approves
   or adds hours signs by typed name (`Signature.tsx`), and "Sign for these hours" covers approved hours with no signature, such as an event's. A person's own
   sign-in fills in their name; the community relations track shares one sign-in, so it starts empty (`WCF_AppHours.signer`). The certificate shows who
@@ -263,8 +267,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   results for all of it. Each event keeps its own sign-ups, tables and costs; a row for the whole hangs on the large event.
 - Both: permission set `WCF_Volunteer_Staff`. A Private event never shows. What came in is totals only, for the Development or Spending role, by
   `WCF_Giving`; nothing goes to QuickBooks. Never an agent tool. The audit log gets the event and which part changed: never names, words or amounts.
-- A guest's card (`/api/member/table`, `worker/member-table.ts`, Apex `WCF_MemberTable`): the others at a table see someone's words only when
-  that person said yes, and the photo only with its own yes. A yes is for one event, and new words from staff need a new one. A no given in the app
+- A guest's card (`/api/member/table`, `worker/member-table.ts`, Apex `WCF_MemberTable`): the others at a table see someone's card only when
+  that person said yes, and their photo is part of it: no separate yes (Seth, Dec 27 2026). A yes is for one event, and new words from staff need a new one. A no given in the app
   can't be changed by staff. Never say how many are at a table, or that someone chose not to share.
 - A new event can go on the website in the same step, from the App events form. Until go-live that is the private test list.
 
@@ -295,7 +299,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   admin opens it in its settings. Posts live in Salesforce (`WCF_Community_Post__c`), never D1.
 - A space is a list the member is already on: their class, graduates once they finish, and groups a graduate joined. Salesforce decides the spaces
   from the session's Contact every time; the browser gets sealed refs, never an Id. Names as everywhere else: first name
-  and last initial. A writer who is no longer on the list stops showing.
+  and last initial. A writer who is no longer on the list stops showing, and so does one whose record was deleted: a post is WCF's only when
+  staff wrote it as WCF (Seth, Dec 27 2026). On the No names board both stay.
 - Who moderates and how a worrying post is handled were open with A.J. when this was built: both are settings, not code.
   Moderators are whoever holds `WCF_Community_Moderator` (never a name here); nobody can post while no one holds it. The
   switches (read every post first, hold watch-phrase posts, support note, reports before a post waits) and the watch
@@ -324,7 +329,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   waiting. A member is never told why a post was held or taken down, or who reported what. WCF's posts read "Warriors
   Choice Foundation", never a staff name.
 - A moderator never decides on a post they wrote as a participant. Agents never get community posts. The audit log gets
-  post, reply, report, show, hide and its picked reason: never the words, the watch phrases, who reported or who wrote to whom.
+  post, reply, report, show, hide and its picked reason: never the words, the watch phrases or who wrote to whom. It keeps who sent a report (Seth, Dec 27 2026:
+  "let's keep it, but only visible to the appropriate staff"): Systems leaves that off unless the person looking is a community moderator.
 
 - "Alumni" is what members and staff read for people who finished (A.J. and Seth, Dec 24 2026); the code, the routes to the Worker and Salesforce still say graduates.
 - Open to contact (Seth and A.J., Dec 24 2026; `src/lib/contacts.ts`, `src/member/OpenContacts.tsx`, Apex `WCF_ForumContacts`): coaches and alumni who chose it, on Alumni and in Community. Starts off;
@@ -524,7 +530,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - A follow-up recorded as "Couldn't reach them" is still open work, high-risk included: Home, `/work?filter=unreached`, the person page and Summaries all show the
   group (`src/lib/trying.ts`, `src/components/TryingLine.tsx`, Apex `WCF_OutreachRetry`). `WCF_OutreachRetry.GROUP_WHERE` alone says who is in it. Older ones closed before this never rejoin by themselves.
 - The emails: one every 2 days, 5 at most, then staff decide. They stop when someone reaches the person, on do not contact or an email opt-out, or when
-  staff press Stop. Days and number are a setting (`WCF_Retry_Rule__c`), never code; with nothing saved there, no email goes out. One email a person, however many follow-ups.
+  staff press Stop, which holds for the person, new follow-ups too, until someone presses Start (Seth, Dec 27 2026). Days and number are a setting (`WCF_Retry_Rule__c`), never code; with nothing saved there, no email goes out. One email a person, however many follow-ups.
 - The email never says why, names no program, score, flag or staff member, and shows the crisis lines. The app can't see a reply to info@: staff record it.
 - Agents get none of the high-risk ones. The audit log gets the follow-up and whether the emails were stopped or started, nothing else.
 
@@ -533,7 +539,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   permission set only. An agent acts as its staff member with its own Salesforce keys, for 12 hours at most.
 - The page that allows one starts with writing off, and Allow needs "I started connecting this agent myself" ticked; the Worker refuses without it.
 - Agents never get scores, high-risk or check-in follow-ups, safety roles, Systems, member accounts, community posts or the outbox, even
-  when the staff member holds those roles. A new tool filters its answer field by field and gets a test in
+  when the staff member holds those roles. A list or a search never has a phone, an email or a flag on it (Seth, Dec 27 2026): `get_person`
+  has one person's contact details. A new tool filters its answer field by field and gets a test in
   `test/agents.test.ts`. Writes only with the `dashboard.write` scope, and only on open work the staff member can see.
 - The notices say staff may use AI agents without naming a company; keep them true if what agents get changes.
 

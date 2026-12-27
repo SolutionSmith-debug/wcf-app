@@ -47,8 +47,24 @@ public without sharing class WCF_ForumFeatures {
         return p.About__c == cid || !WCF_Forum.blockedBy(cid).contains(p.About__c);
     }
 
-    /** What a post carries, as a member sees it. "aboutMe" is the only thing that says it is about the reader; nobody else's Id is ever sent. */
-    public static void add(Map<String, Object> v, WCF_Community_Post__c p, Id cid) {
+    /**
+     * Whether a post about `other` shows to `viewer` today, for WCF_MemberApi.canSee: their photo goes wherever their name does
+     * (Seth, Dec 27 2026). The caller has checked that `other` is still in the program.
+     */
+    public static Boolean seen(Id viewer, Id other) {
+        if (!WCF_Forum.config().open || WCF_Forum.spacesFor(viewer).isEmpty() || WCF_Forum.blockedBy(viewer).contains(other)) return false;
+        return [SELECT COUNT() FROM WCF_Community_Post__c WHERE About__c = :other AND About_Answer__c = :YES AND Status__c = :WCF_Forum.SHOWN AND Space__c = :WCF_Forum.WCF_SPACE] > 0;
+    }
+
+    /** Profile photos for a list of posts: their listed writers', and those of the people WCF's posts are about. */
+    public static Map<Id, Id> faces(Set<Id> listed, List<WCF_Community_Post__c> posts) {
+        Set<Id> who = new Set<Id>(listed);
+        for (WCF_Community_Post__c p : posts) if (p.About__c != null) who.add(p.About__c);
+        return WCF_MemberPhoto.photosFor(who);
+    }
+
+    /** What a post carries, as a member sees it. "aboutMe" is the only thing that says it is about the reader; nobody else's Id is ever sent, only their photo's File Id, which the app seals. */
+    public static void add(Map<String, Object> v, WCF_Community_Post__c p, Id cid, Map<Id, Id> photos) {
         Boolean gone = v.get('state') == 'gone';
         Map<String, Object> who = gone || p.About__c == null ? null : WCF_Forum.person(p.About__r);
         v.put('title', gone ? null : p.Title__c);
@@ -56,6 +72,7 @@ public without sharing class WCF_ForumFeatures {
         v.put('month', gone || p.Feature_Month__c == null ? null : String.valueOf(p.Feature_Month__c).left(7));
         v.put('about', who);
         v.put('aboutMe', !gone && p.About__c != null && p.About__c == cid);
+        v.put('aboutPhoto', who == null || p.About__c == cid ? null : photos.get(p.About__c));
         v.put('dog', gone ? null : p.About_Name__c);
         v.put('gift', gone ? null : p.Gift__c);
         v.put('video', !gone && p.Video__c != null);

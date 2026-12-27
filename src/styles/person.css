@@ -1,4 +1,8 @@
 /* One person, and the People list. */
+.person-head { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; }
+.person-head > :not(.person-face) { grid-column: 2; }
+.person-face { grid-row: 1 / span 2; width: 96px; height: 96px; font-size: 30px; }
+@media (max-width: 599px) { .person-face { width: 64px; height: 64px; font-size: 20px; } .person-head { column-gap: 12px; } }
 .person-head .contact { align-items: baseline; }
 .sf-open { font-size: 14px; }
 .ref { font-size: 12px; color: var(--muted); font-weight: 400; white-space: nowrap; }

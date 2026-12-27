@@ -29,7 +29,7 @@ import { SHARE_TERMS } from "../src/lib/fitness";
 import { MESSAGES_PATH, messagesFake, mf, resetMessages, talk } from "./messages-fake";
 import { HOURS_PATH, ENTRY, WAIT_A, WAIT_B, hf, hoursFake, resetHours } from "./hours-fake";
 import { CLIP, CLIP_KEY, OLD_SHOT, SHOT, DOG, DONOR_PATH, OLD, TABLE, df, donorFake, resetDonor, sfReport } from "./donor-fake";
-import { seal } from "../worker/crypto";
+import { open, seal } from "../worker/crypto";
 import { now } from "../worker/session";
 import worker from "../worker/index";
 import { toAnsi } from "../worker/certificate-pdf";
@@ -180,23 +180,24 @@ function eventsFake(u: URL, init?: RequestInit): Response {
 }
 /** WCF_MemberTable per Contact: Ann and Bo sit together at EV2. Bo shares a card and photo; the rest is what must never leave. */
 const TABLES = "/services/apexrest/wcfmembertable/v1";
-let cards: Record<string, { headline: string; bio: string; share: boolean; photo: boolean }> = {};
+let cards: Record<string, Record<string, unknown>> = {};
 let atTable = new Set<string>();
 const TABLE_PHOTO = "069WK0000000BOPAAA";
 function tableFake(u: URL, init?: RequestInit): Response {
   const post = init?.method === "POST", b = post ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {}, id = post ? String(b.contact) : u.searchParams.get("contact") ?? "";
   if (u.pathname.endsWith("/photo")) {
-    if (!atTable.has(id) || u.searchParams.get("event") !== EV2 || u.searchParams.get("photo") !== TABLE_PHOTO || !cards[CONTACT_B]?.photo) return json({ error: "not_found" }, 404);
+    if (!atTable.has(id) || u.searchParams.get("event") !== EV2 || u.searchParams.get("photo") !== TABLE_PHOTO || !cards[CONTACT_B]?.share) return json({ error: "not_found" }, 404);
     return new Response(testJpeg(480, 480), { headers: { "Content-Type": "image/jpeg", "X-WCF-Contact": id } });
   }
   if (post) {
     if (!atTable.has(id) || b.event !== EV2) return json({ error: "not_found" }, 404);
-    cards[id] = { headline: String(b.headline), bio: String(b.bio), share: b.share === true, photo: b.photo === true };
+    const { contact: _c, event: _e, ...card } = b;
+    cards[id] = card;
   }
   const mine = cards[id], table = {
     event: EV2, name: "Benefit Dinner", start: "2027-01-09", time: "6 PM", place: "Sample Hall", table: "Table 1", seat: 4, headline: mine?.headline ?? null, bio: mine?.bio ?? null,
-    sharing: !mine ? "asked" : mine.share ? "share" : "private", sharePhoto: mine?.photo === true, guests: 8, notShared: ["Cal Leak"], notes: "staff leak",
-    people: Object.entries(cards).filter(([k, c]) => k !== id && c.share).map(([k, c]) => ({ name: "Bo E.", headline: c.headline, bio: c.bio, photo: c.photo ? TABLE_PHOTO : null, contactId: k, email: "leak@example.org" })),
+    sharing: !mine ? "asked" : mine.share ? "share" : "private", guests: 8, notShared: ["Cal Leak"], notes: "staff leak",
+    people: Object.entries(cards).filter(([k, c]) => k !== id && c.share).map(([k, c]) => ({ name: "Bo E.", headline: c.headline, bio: c.bio, photo: TABLE_PHOTO, contactId: k, email: "leak@example.org" })),
   };
   return json({ contactId: id, ...(post ? { table } : { tables: atTable.has(id) ? [table, { ...table, event: "not-an-id" }] : [] }) });
 }
@@ -3408,11 +3409,12 @@ describe("the member community: a member reaches only their own spaces, and noth
     const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
     const KEY = "community/0123abcd-0123-4abc-8def-0123456789ab";
     const p = seed({ kind: "wcf", text: "Thirty days", status: "waiting", heldFor: "Yes", shownOn: null, picture: testJpeg(300, 200), alt: "Ann at the gym", card: { feature: "reward", gift: "A cooler", about: CONTACT_A, answer: "asked", video: KEY }, title: "Every day" });
-    type Card = { about: string | null; aboutMe: boolean; video: string | null };
+    type Card = { about: string | null; aboutPhoto: string | null; aboutMe: boolean; video: string | null };
+    ff.people.get(CONTACT_A)!.photo = "069WK0000000ANNPAA";
     type WithAsks = Feed & { asks: { ref: string; text: string; card: Card }[] };
     const read = async (who: Browser) => (await who.go(F)).json<WithAsks>();
     const raw = await (await a.go(F)).text(), mine = JSON.parse(raw) as WithAsks;
-    expect(mine.asks).toMatchObject([{ state: "waiting", wcf: true, text: "Thirty days", title: "Every day", card: { feature: "reward", about: "Ann E.", aboutMe: true, gift: "A cooler", dog: null, month: null } }]);
+    expect(mine.asks).toMatchObject([{ state: "waiting", wcf: true, text: "Thirty days", title: "Every day", card: { feature: "reward", about: "Ann E.", aboutPhoto: null, aboutMe: true, gift: "A cooler", dog: null, month: null } }]);
     expect(raw).not.toMatch(LEAKS);
     expect(raw).not.toContain(KEY);
     expect(await (await a.go(`${F}/new`)).json()).toMatchObject({ asks: 1 });
@@ -3428,7 +3430,9 @@ describe("the member community: a member reaches only their own spaces, and noth
     expect(await a.post(`${F}/about`, { post: ref, yes: true })).toEqual({ status: 200, body: { yes: true } });
     // Everyone sees it now, by first name and last initial. Nobody can post, reply to it as a report, or take back someone else's yes.
     const shown = (await read(b)).spaces.find((s) => s.kind === "wcf")!;
-    expect(shown.posts[0]).toMatchObject({ text: "Thirty days", wcf: true, name: null, card: { about: "Ann E.", aboutMe: false }, title: "Every day" });
+    expect(shown.posts[0]).toMatchObject({ text: "Thirty days", wcf: true, name: null, card: { about: "Ann E.", aboutPhoto: expect.stringMatching(/^[A-Za-z0-9_-]{40,}$/), aboutMe: false }, title: "Every day" });
+    // Whoever reads the name sees the photo, by a ref of their own.
+    expect(JSON.parse(await open(e.TOKEN_ENC_KEY, (shown.posts[0].card as Card).aboutPhoto!))).toMatchObject({ p: "photo", c: CONTACT_B, i: "069WK0000000ANNPAA" });
     expect((await b.post(`${F}/post`, { space: shown.ref, title: "A subject", text: "Hi" })).status).toBe(404);
     expect((await b.post(`${F}/about`, { post: shown.posts[0].ref, yes: false })).status).toBe(404);
     // The video plays from the app's storage, in the pieces a player asks for.
@@ -3640,11 +3644,12 @@ describe("the member community: a member reaches only their own spaces, and noth
       const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
       on(CONTACT_A, CONTACT_B);
       talk(CONTACT_A, CONTACT_B, [[true, "Hi"], [false, "Go away"]]);
+      ff.people.get(CONTACT_B)!.photo = "069WK0000000BOPAAA";
       seed({ kind: "graduates", author: CONTACT_B, text: "Bo's post" });
       const t = (await list(a)).talks[0], bos = (await list(b)).talks[0];
       expect(await a.post(`${M}/block`, { person: t.person.ref, on: true })).toEqual({ status: 200, body: { ok: true } });
       expect([...ff.blocks]).toEqual([`${CONTACT_A}>${CONTACT_B}`]);
-      expect(await list(a)).toMatchObject({ talks: [], people: [], blocked: [{ name: "Bo E." }] });
+      expect(await list(a)).toMatchObject({ talks: [], people: [], blocked: [{ name: "Bo E.", photo: expect.stringMatching(/^[A-Za-z0-9_-]{40,}$/) }] });
       expect(await list(b)).toMatchObject({ takes: true, talks: [], people: [], blocked: [] });
       expect((await feed(a)).spaces.find((s) => s.kind === "graduates")!.posts).toEqual([]);
       const said = await b.post(`${M}/send`, { talk: bos.talk, text: "Hello?" });
@@ -3919,7 +3924,7 @@ describe("my giving: a member sees their own gifts and nobody else's", () => {
 });
 
 describe("Their table at an event: their own seat and card, and only the people who chose to share", () => {
-  const cardOf = (event: string, over: Record<string, unknown> = {}) => ({ event, headline: "Owner, Sample Knives", bio: "I make knives.", share: true, photo: true, ...over });
+  const cardOf = (event: string, over: Record<string, unknown> = {}) => ({ event, headline: "Owner, Sample Knives", bio: "I make knives.", share: true, ...over });
   type Tables = { tables: { ref: string; people: { name: string; photo: string | null }[] }[] };
   const tables = async (b: Browser) => (await (await b.go("/api/member/table")).json<Tables>()).tables;
   beforeEach(() => { cards = {}; atTable = new Set([CONTACT_A, CONTACT_B]); });
@@ -3929,7 +3934,7 @@ describe("Their table at an event: their own seat and card, and only the people 
     const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org"), s = await join(CONTACT_S, "sam@example.org");
     const [{ ref, ...mine }, ...rest] = await tables(a);
     expect(rest).toEqual([]);
-    expect(mine).toEqual({ name: "Benefit Dinner", start: "2027-01-09", time: "6 PM", place: "Sample Hall", table: "Table 1", seat: 4, headline: null, bio: null, sharing: "asked", sharePhoto: false, people: [] });
+    expect(mine).toEqual({ name: "Benefit Dinner", start: "2027-01-09", time: "6 PM", place: "Sample Hall", table: "Table 1", seat: 4, headline: null, bio: null, sharing: "asked", people: [] });
     expect(await tables(s), "no table").toEqual([]);
     expect((await b.post("/api/member/table/card", cardOf((await tables(b))[0].ref))).status).toBe(200);
     const raw = await (await a.go("/api/member/table")).text(), mate = (JSON.parse(raw) as Tables).tables[0].people[0];
@@ -3941,7 +3946,7 @@ describe("Their table at an event: their own seat and card, and only the people 
     expect((await s.go(`/api/member/table/photo/${mate.photo!}`)).status).toBe(404);
     expect((await a.go(`/api/member/table/photo/${ref}`)).status, "a table's ref is not a photo's").toBe(404);
     expect((await a.go(`/api/member/table/photo/${TABLE_PHOTO}`)).status).toBe(404);
-    expect((await b.post("/api/member/table/card", cardOf((await tables(b))[0].ref, { share: false }))).body.table).toMatchObject({ sharing: "private", sharePhoto: false });
+    expect((await b.post("/api/member/table/card", cardOf((await tables(b))[0].ref, { share: false }))).body.table).toMatchObject({ sharing: "private" });
     expect((await tables(a))[0].people).toEqual([]);
     expect((await a.go(`/api/member/table/photo/${mate.photo!}`)).status).toBe(404);
     expect(seen.filter((x) => x.url.includes(`${TABLES}/tables`)).map((x) => new URL(x.url).searchParams.get("contact"))).toEqual([CONTACT_A, CONTACT_S, CONTACT_B, CONTACT_A, CONTACT_B, CONTACT_A]);
@@ -3955,16 +3960,18 @@ describe("Their table at an event: their own seat and card, and only the people 
     const sealed = (c: string, i: string, x = now() + 600, p = "table") => seal(e.TOKEN_ENC_KEY, JSON.stringify({ p, c, i, x }));
     for (const [who, event] of [[b, ref], [a, EV2], [a, await sealed(CONTACT_B, EV2)], [a, await sealed(CONTACT_A, EV2, now() - 1)], [a, await sealed(CONTACT_A, EV2, now() + 600, "event")]] as const)
       expect((await who.go(card, { method: "POST", body: cardOf(event) })).status).toBe(404);
-    for (const bad of [{ contact: CONTACT_B }, { contactId: CONTACT_B }, { share: "yes" }, { photo: undefined }, { headline: null }, { headline: "x".repeat(81) }, { bio: "x".repeat(601) }, { table: "Table 2" }, { seat: 1 }])
+    for (const bad of [{ contact: CONTACT_B }, { contactId: CONTACT_B }, { share: "yes" }, { share: undefined }, { headline: null }, { headline: "x".repeat(81) }, { bio: "x".repeat(601) }, { table: "Table 2" }, { seat: 1 }])
       expect((await a.go(card, { method: "POST", body: cardOf(ref, bad) })).status, JSON.stringify(bad)).toBe(400);
     expect((await a.go(`${card}?contact=${CONTACT_B}`, { method: "POST", body: cardOf(ref) })).status).toBe(400);
     expect((await a.go(card, { method: "POST", body: cardOf(ref), write: false })).status).toBe(403);
     for (const [path, method] of [["", "GET"], ["/card", "POST"], [`/photo/${ref}`, "GET"]] as const) expect((await new Browser(e).go(`/api/member/table${path}`, method === "POST" ? { method, body: cardOf(ref) } : {})).status, path).toBe(401);
     expect(seen.some((x) => x.url.includes(`${TABLES}/card`))).toBe(false);
     expect(cards).toEqual({});
-    // A photo they'd show only with a card they show.
+    // The photo is part of the card. A page left open from when it had a yes of its own is refused: its "no photo" could no longer be kept.
+    for (const photo of [false, true]) expect((await a.go(card, { method: "POST", body: cardOf(ref, { photo }) })).status).toBe(400);
+    expect(cards).toEqual({});
     expect((await a.post(card, cardOf(ref, { share: false }))).status).toBe(200);
-    expect(cards).toEqual({ [CONTACT_A]: { headline: "Owner, Sample Knives", bio: "I make knives.", share: false, photo: false } });
+    expect(cards).toEqual({ [CONTACT_A]: { headline: "Owner, Sample Knives", bio: "I make knives.", share: false } });
     // An answer for someone else, or about another event, is refused.
     for (const bad of [{ contactId: CONTACT_B, tables: [] }, { tables: [] }]) {
       vi.restoreAllMocks();

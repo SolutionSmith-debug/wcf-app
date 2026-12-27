@@ -82,7 +82,9 @@ export function mockAddWork(contactId: string, e: WorkEntry, signature: string):
   return { personId: contactId };
 }
 export const mockSignFor = (contactId: string, signature: string): void => mockSignHours(contactId, signature);
+/** The sample volunteer who opted out of email. */
+const ASKED = "003SAMPLE0000106";
 export function mockHoursPerson(contactId: string): Record<string, unknown> | null {
   const name = mockName(contactId);
-  return name ? { personId: contactId, name, email: `${name.toLowerCase().replace(/[^a-z]+/g, ".")}@example.org`, approved: approvedOf(contactId), more: false } : null;
+  return name ? { personId: contactId, name, noMail: contactId === ASKED ? "asked" : null, email: contactId === ASKED ? null : `${name.toLowerCase().replace(/[^a-z]+/g, ".")}@example.org`, approved: approvedOf(contactId), more: false } : null;
 }

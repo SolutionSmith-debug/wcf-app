@@ -260,7 +260,7 @@ function view(s: Store, p: Post, contactId: string): Row {
   }
   const about = who(p.about);
   const card = state === "gone" ? {} : {
-    feature: p.feature, month: p.month, about: about ? { first: about.first, initial: about.last.slice(0, 1) } : null, aboutMe: p.about === contactId, dog: p.dog, gift: p.gift, video: p.video !== null,
+    feature: p.feature, month: p.month, about: about ? { first: about.first, initial: about.last.slice(0, 1) } : null, aboutPhoto: p.about === contactId ? null : about?.photo ?? null, aboutMe: p.about === contactId, dog: p.dog, gift: p.gift, video: p.video !== null,
   };
   const a = who(p.author), gone = state === "gone", other = !gone && !mine && !wcf;
   return {
@@ -530,7 +530,7 @@ export function sampleMessages(path: string, me: string, b: Row): Row {
         ...card(who(other(t, me))!), talk: t.id, at: new Date(at).toISOString(), last: last?.text.replace(/\s+/g, " ").slice(0, 90) ?? null, mine: last?.from === me, unread,
       })) : [],
       people: show ? PEOPLE.filter((p) => reachable(s, me, p.id)).sort((x, y) => x.first.localeCompare(y.first)).map(card) : [],
-      blocked: mayWrite ? PEOPLE.filter((p) => blocked(s, me, p.id)).map((p) => ({ ...card(p), photo: null })) : [],
+      blocked: mayWrite ? PEOPLE.filter((p) => blocked(s, me, p.id)).map(card) : [],
     };
   }
   if (path === "/contacts") {

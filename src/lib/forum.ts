@@ -164,9 +164,9 @@ export interface ForumReply {
   nameless?: boolean;
   fresh?: boolean;
 }
-/** What a post from WCF carries, as members see it. about = the person's first name and last initial; aboutMe = it is about the reader. */
+/** What a post from WCF carries, as members see it. about = the person's first name and last initial, aboutPhoto = a ref to their photo; aboutMe = it is about the reader. */
 export interface PostCard {
-  feature: Feature | null; month: string | null; about: string | null; aboutMe: boolean; dog: string | null; gift: string | null;
+  feature: Feature | null; month: string | null; about: string | null; aboutPhoto: string | null; aboutMe: boolean; dog: string | null; gift: string | null;
   /** A handle for its video, or null. The post's photo is the picture shown before it plays. */
   video: string | null;
 }
@@ -334,6 +334,9 @@ export interface StaffPost {
   /** The signed-in moderator wrote it as a participant: they can read it, and another moderator decides. */
   own: boolean;
 }
+
+/** Who a post is from when there is no member to name: WCF's own, or a member's whose record was deleted since (it no longer shows to members). */
+export const byNobody = (p: Pick<StaffPost, "postedBy">): string => (p.postedBy ? "Warriors Choice Foundation" : "A member whose record was deleted");
 
 /** One line of a private conversation, as a moderator sees it. */
 export interface StaffMessageLine { from: { personId: string; name: string } | null; text: string; workout: BuiltWorkout | null; at: string; status: StaffPostStatus }

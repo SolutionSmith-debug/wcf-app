@@ -2,7 +2,9 @@
  * WCF_AppDogReview: staff in the WCF web app read one service dog application and record each contact with its references.
  *
  *   GET  .../wcfapp/v1/dog-review/one?id=<WCF_Program__c Id>       the answers (never health), references, contact log, files
- *   GET  .../wcfapp/v1/dog-review/health?id=<WCF_Program__c Id>    the health and disability answers, asked for on purpose
+ *                                                                  (healthFiles = how many more are with the health answers)
+ *   GET  .../wcfapp/v1/dog-review/health?id=<WCF_Program__c Id>    the health and disability answers and the two health files, asked for on purpose
+ *   GET  .../wcfapp/v1/dog-review/health-file?id=<..>&file=<ContentDocument Id>   may this person open that one, before the app sends them to it
  *   POST .../wcfapp/v1/dog-review/contact                          {referenceId, on, method, outcome, note}: adds one entry to
  *                                                                  that reference's log, then answers like "one"
  *
@@ -18,6 +20,8 @@ global with sharing class WCF_AppDogReview {
     static final String CONCERN = 'Concern to discuss';
     /** Shown with the health answers, although they are kept on the application or the person. */
     static final Set<String> ALSO_HEALTH = new Set<String>{ 'conditions', 'conditionsOther', 'tasks', 'tasksOther', 'providerCare', 'vaRating', 'height', 'weight' };
+    /** The files that are health information too, by the title the form gives them (Seth, Dec 27 2026). */
+    static final Set<String> HEALTH_FILES = new Set<String>{ WCF_MemberApplication.SLOTS.get('providerForm').toLowerCase(), WCF_MemberApplication.SLOTS.get('vaLetter').toLowerCase() };
     /** Never shown here: the waiver code itself, and whether they added the card fee. */
     static final Set<String> SKIP = new Set<String>{ 'waiverCode', 'coverFee' };
     static final Map<String, String> MORE_CONTACT = new Map<String, String>{
@@ -31,9 +35,9 @@ global with sharing class WCF_AppDogReview {
     global static void doGet() {
         try {
             String r = route();
-            WCF_Program__c p = r == 'one' || r == 'health' ? application(RestContext.request.params.get('id')) : null;
+            WCF_Program__c p = r == 'one' || r == 'health' || r == 'health-file' ? application(RestContext.request.params.get('id')) : null;
             if (p == null) throw stop(404, 'not_found');
-            send(200, r == 'one' ? one(p) : health(p));
+            send(200, r == 'one' ? one(p) : r == 'health' ? health(p) : healthFile(p, RestContext.request.params.get('file')));
         } catch (Exception e) { fail(e); }
     }
 
@@ -86,13 +90,19 @@ global with sharing class WCF_AppDogReview {
             'referencesAvailable' => Schema.sObjectType.WCF_Reference__c.isAccessible(),
             'references' => references(p.Id, logAccess), 'logAvailable' => logAccess,
             'canLog' => canLog(),
-            'files' => files(p.Id)
+            'files' => files(p.Id, false), 'healthFiles' => files(p.Id, true).size()
         };
     }
 
     static Map<String, Object> health(WCF_Program__c p) {
         if (!canSeeHealth()) throw stop(403, 'no_health_access');
-        return new Map<String, Object>{ 'id' => p.Id, 'sections' => sections(p, true) };
+        return new Map<String, Object>{ 'id' => p.Id, 'sections' => sections(p, true), 'files' => files(p.Id, true) };
+    }
+    static Map<String, Object> healthFile(WCF_Program__c p, String file) {
+        if (!canSeeHealth()) throw stop(403, 'no_health_access');
+        Id fid = toId(file, ContentDocument.SObjectType);
+        for (Object o : files(p.Id, true)) if (fid != null && ((Map<String, Object>) o).get('id') == fid) return new Map<String, Object>{ 'id' => p.Id, 'file' => fid };
+        throw stop(404, 'not_found');
     }
 
     /** The form's questions, in its order and words, with this person's answers. Blank answers are left out. */
@@ -242,12 +252,20 @@ global with sharing class WCF_AppDogReview {
 
     // =========================== files ===========================
 
-    static List<Object> files(Id pid) {
+    /** The files on an application: the health ones, or all the others. */
+    static List<Object> files(Id pid, Boolean health) {
         List<Object> out = new List<Object>();
         for (ContentDocumentLink l : [SELECT ContentDocumentId, ContentDocument.Title, ContentDocument.FileExtension, ContentDocument.ContentSize
                 FROM ContentDocumentLink WHERE LinkedEntityId = :pid ORDER BY ContentDocument.CreatedDate, ContentDocumentId LIMIT 100])
-            out.add(new Map<String, Object>{ 'id' => l.ContentDocumentId, 'title' => l.ContentDocument.Title, 'type' => l.ContentDocument.FileExtension, 'size' => l.ContentDocument.ContentSize });
+            if (isHealthFile(l.ContentDocument.Title) == health)
+                out.add(new Map<String, Object>{ 'id' => l.ContentDocumentId, 'title' => l.ContentDocument.Title, 'type' => l.ContentDocument.FileExtension, 'size' => l.ContentDocument.ContentSize });
         return out;
+    }
+    /** A copy with something after the title ("Provider's Letter 2"), or a curly apostrophe, is still that letter. */
+    @TestVisible static Boolean isHealthFile(String title) {
+        String t = title == null ? '' : title.replace('\u2019', '\'').normalizeSpace().toLowerCase();
+        for (String h : HEALTH_FILES) if (t.startsWith(h)) return true;
+        return false;
     }
 
     // =========================== helpers ===========================

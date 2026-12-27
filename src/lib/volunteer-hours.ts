@@ -111,7 +111,12 @@ export interface EntryToApprove extends WorkEntry { id: string; personId: string
 /** signer: the name to fill in the signature with. null on the shared community relations sign-in, where the person using it types theirs. */
 export interface HoursToApprove { today: string; signer: string | null; waiting: EntryToApprove[]; more: boolean }
 /** One volunteer, for their link and certificate. Whether there is an email address, never the address. unsigned: approved hours nobody has signed for. */
-export interface VolunteerHoursPerson { personId: string; name: string; hasEmail: boolean; approved: ApprovedHours[]; unsigned: { entries: number; hours: number }; more: boolean }
+/** Why WCF doesn't email someone who may well have an address: they asked (opted out, or do not contact), or their record says so. */
+export const NO_MAIL_TEXT = { asked: "They asked not to be emailed.", record: "Their record says not to email them." } as const;
+export type NoMail = keyof typeof NO_MAIL_TEXT;
+
+/** hasEmail: WCF may email them. noMail: why not, when it isn't a missing address. */
+export interface VolunteerHoursPerson { personId: string; name: string; hasEmail: boolean; noMail: NoMail | null; approved: ApprovedHours[]; unsigned: { entries: number; hours: number }; more: boolean }
 
 // ── the certificate ──────────────────────────────────────────────────────────
 

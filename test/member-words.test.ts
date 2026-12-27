@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import notices from "../src/legal/content.tsx?raw";
+import callMe from "../src/member/CallMe.tsx?raw";
 import trainingPage from "../src/member/TrainingPage.tsx?raw";
 
 // The page's own files are checked with the browser's types, not the Worker's, so they are loaded by name here.
@@ -21,6 +23,12 @@ describe("what a member reads when an answer is refused", () => {
     expect(memberError(new ApiError(400, "incomplete"))).toBe("Some answers still need finishing.");
     // The page's two forms, the acknowledgment and the quiz, both read their answers this way.
     expect(trainingPage.match(/useAction\(\w+\)/g)).toEqual(["useAction(trainingError)", "useAction(trainingError)"]);
+  });
+
+  it("after asking for a call, promises what the privacy notice does: business hours, never a number of days", () => {
+    expect(callMe).toContain('"Someone from WCF will call you during business hours."');
+    expect(callMe).not.toMatch(/\bdays?\b[^\n]*"|within \d/i);
+    expect(notices.replace(/\s+/g, " ")).toContain("call you back during business hours");
   });
 
   it("after the sign-in has ended, says so, instead of blaming WCF's side and saying to try again in a minute", async () => {

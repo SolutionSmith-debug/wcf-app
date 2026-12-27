@@ -92,6 +92,38 @@ public class WCF_OutreachRetryTest {
         System.assertEquals(1, get('RetryOne', 'Volunteer Application').Retry_Count__c);
     }
 
+    @IsTest static void stopHoldsForThePersonUntilSomeoneStartsThemAgain() {
+        missed(one());
+        WCF_OutreachRetry.stop(one().Id);
+        missed(get('RetryOne', 'New Interest'));
+        WCF_Outreach__c next = get('RetryOne', 'New Interest');
+        System.assertEquals(new List<String>{ 'stopped', 'staff' }, new List<String>{ next.Retry_State__c, next.Retry_Why__c }, 'a new one joins stopped');
+        System.assertEquals(null, next.Retry_Next_On__c);
+        // Reaching them closes both, and the hold outlasts that: the same follow-up and a new one both come back stopped.
+        said(one(), 'Contacted');
+        said(next, 'Contacted');
+        System.assertEquals(null, WCF_OutreachRetry.trying(one()), 'out of the group');
+        missed(one());
+        insert row(one().Contact__c, 'Volunteer Application');
+        missed(get('RetryOne', 'Volunteer Application'));
+        System.assertEquals('stopped', one().Retry_State__c);
+        System.assertEquals('stopped', get('RetryOne', 'Volunteer Application').Retry_State__c);
+        missed(get('RetryTwo', 'Service Dog Application'));
+        Test.startTest();
+        System.assertEquals(1, morning(1), 'only the other person');
+        // Start is for the person too, and ends the hold.
+        WCF_OutreachRetry.start(get('RetryOne', 'Volunteer Application').Id);
+        for (WCF_Outreach__c o : new List<WCF_Outreach__c>{ one(), get('RetryOne', 'Volunteer Application') }) {
+            System.assertEquals('emailing', o.Retry_State__c);
+            System.assert(o.Log__c.contains('Started the automatic emails again'), o.Log__c);
+        }
+        System.assertEquals(null, get('RetryOne', 'New Interest').Retry_Why__c);
+        missed(get('RetryOne', 'New Interest'));
+        System.assertEquals('emailing', get('RetryOne', 'New Interest').Retry_State__c);
+        System.assertEquals(1, morning(1), 'one email, however many follow-ups');
+        Test.stopTest();
+    }
+
     @IsTest static void theEmailSaysNothingAboutWhy() {
         for (Boolean last : new List<Boolean>{ false, true }) for (String body : new List<String>{ WCF_OutreachRetry.html('Zz <b>', last), WCF_OutreachRetry.text('Zz', last) }) {
             for (String word : new List<String>{ 'resilien', 'service dog', 'assessment', 'score', 'risk', 'program', 'check-in', 'application', 'ptsd', UserInfo.getLastName().toLowerCase() })

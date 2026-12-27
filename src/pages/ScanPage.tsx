@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { eventErrorText, eventsApi } from "../lib/events-api";
-import { MAX_PASS, PASS_PREFIX, type EventDetail } from "../lib/events-types";
+import { MAX_PASS, PASS_PREFIX, checkedInText, type EventDetail } from "../lib/events-types";
 import { timeOfDay } from "../lib/format";
 import { Face, useEventPhotos } from "../components/events/EventTabs";
 import { eventDay } from "./CheckInPage";
@@ -97,7 +97,7 @@ export default function ScanPage({ id }: { id: string }) {
         setD(x);
         const p = x.last;
         const before = p?.checkedInAt ? Date.parse(p.checkedInAt) < now - 60_000 : false;
-        setSaid({ ok: true, text: p ? (before ? `${p.name} was already checked in at ${timeOfDay(p.checkedInAt!)}.` : `${p.name} is checked in.`) : "Checked in.", at: Date.now(), who: p ? { id: p.contactId, name: p.name } : undefined });
+        setSaid({ ok: true, text: p ? checkedInText(p, before ? `${p.name} was already checked in at ${timeOfDay(p.checkedInAt!)}.` : `${p.name} is checked in.`) : "Checked in.", at: Date.now(), who: p ? { id: p.contactId, name: p.name } : undefined });
         navigator.vibrate?.(80);
       } catch (e) {
         if (!stopped) setSaid({ ok: false, text: eventErrorText(e), at: Date.now() });

@@ -25,7 +25,7 @@ const CATEGORIES = ["Venue", "Food and drinks", "Entertainment", "Printing and s
 
 const none = (): Plan => ({ large: null, notes: null, shown: false, tables: [], guests: [], roles: [], costs: [], income: [], files: [], came: new Set(), added: [] });
 const guest = (who: string | null, name: string | null, tableId: string | null, seat: number | null, more: Partial<Guest> = {}): Guest =>
-  ({ id: newId("a6G"), personId: who, name, tableId, seat, headline: null, bio: null, sharing: "Not answered", sharePhoto: false, answeredOn: null, answeredIn: null, here: false, ...more });
+  ({ id: newId("a6G"), personId: who, name, tableId, seat, headline: null, bio: null, sharing: "Not answered", answeredOn: null, answeredIn: null, here: false, ...more });
 
 const plans = new Map<string, Plan>();
 function planOf(event: string): Plan {
@@ -38,12 +38,12 @@ function planOf(event: string): Plan {
     p.shown = true;
     p.tables = [{ id: t1, name: "Table 1", seats: 6 }, { id: t2, name: "Table 2", seats: 6 }];
     p.guests = [
-      guest(person("101"), null, t1, 1, { ...said, headline: "Volunteer lead, Sample Bakery owner", bio: "Runs a small bakery and has helped at the pantry for three years. Ask about sourdough.", sharePhoto: true }),
-      guest(person("104"), null, t1, 2, { ...said, answeredIn: "Told staff", headline: "Owner, Sample Outdoor Gear", bio: "Makes backpacks by hand and gives gear to our hikes.", sharePhoto: true }),
+      guest(person("101"), null, t1, 1, { ...said, headline: "Volunteer lead, Sample Bakery owner", bio: "Runs a small bakery and has helped at the pantry for three years. Ask about sourdough." }),
+      guest(person("104"), null, t1, 2, { ...said, answeredIn: "Told staff", headline: "Owner, Sample Outdoor Gear", bio: "Makes backpacks by hand and gives gear to our hikes." }),
       guest(person("102"), null, t1, 3, { headline: "Retired firefighter", bio: "Twenty years with a sample fire department." }),
       guest(null, "Guest of Avery", t1, 4),
       guest(person("107"), null, t2, 1, { ...said, sharing: "Keep private" }),
-      guest(person("108"), null, t2, 2, { ...said, headline: "Teacher", bio: "Teaches science and brings the best stories.", sharePhoto: false }),
+      guest(person("108"), null, t2, 2, { ...said, headline: "Teacher", bio: "Teaches science and brings the best stories." }),
     ];
     p.roles = [
       { id: "a6RSAMPLE000002", kind: "In charge", job: "Door and check-in", name: "Blake Example", phone: null, note: "Starts at 5:30 PM" },
@@ -137,8 +137,8 @@ function change(p: Plan, s: PlanSave, event: string | null): void {
     if (s.told && g.sharing === "Keep private" && g.answeredIn === "App") throw new PlanStop("they_said_no");
     const changed = g.headline !== s.headline || g.bio !== s.bio;
     Object.assign(g, { headline: s.headline, bio: s.bio });
-    if (s.told) Object.assign(g, { sharing: "Share", sharePhoto: s.photo, answeredOn: sampleDay(0), answeredIn: "Told staff" });
-    else if (g.sharing === "Share" && (changed || g.answeredIn === "Told staff")) Object.assign(g, { sharing: "Not answered", sharePhoto: false, answeredOn: null, answeredIn: null });
+    if (s.told) Object.assign(g, { sharing: "Share", answeredOn: sampleDay(0), answeredIn: "Told staff" });
+    else if (g.sharing === "Share" && (changed || g.answeredIn === "Told staff")) Object.assign(g, { sharing: "Not answered", answeredOn: null, answeredIn: null });
   } else {
     const e = SAMPLE_EVENTS.find((x) => x.id === event)!;
     if (e.kind === "volunteer") throw new PlanStop("use_checkin");
@@ -250,9 +250,9 @@ export function sampleTables(contactId: string): unknown {
   const c = cards.get(contactId), t = planOf(GALA);
   if (!t.shown) return { contactId, tables: [] };
   const people = t.guests.filter((g) => g.tableId === "a6TSAMPLE000001" && g.personId && g.sharing === "Share")
-    .map((g) => { const [first, last] = nameOf(g.personId!).split(" "); return { name: `${first} ${last[0]}.`, headline: g.headline, bio: g.bio, photo: g.sharePhoto ? "069SAMPLE000001AAA" : null }; });
+    .map((g) => { const [first, last] = nameOf(g.personId!).split(" "); return { name: `${first} ${last[0]}.`, headline: g.headline, bio: g.bio, photo: WITH_PHOTO.includes(g.personId!) ? "069SAMPLE000001AAA" : null }; });
   return { contactId, tables: [{ event: GALA, name: "Sample Gala Dinner", start: dayOf(GALA), time: "6 to 10 PM", place: "Sample Harbor Hotel, Jupiter", table: "Table 1", seat: 5,
-    headline: c?.headline ?? null, bio: c?.bio ?? null, sharing: !c ? "asked" : c.share ? "share" : "private", sharePhoto: c?.photo === true && c.share, people }] };
+    headline: c?.headline ?? null, bio: c?.bio ?? null, sharing: !c ? "asked" : c.share ? "share" : "private", people }] };
 }
 export function sampleCard(contactId: string, event: string, card: MyCard): unknown {
   if (event !== GALA) throw new PlanStop("not_found");

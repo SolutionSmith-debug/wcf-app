@@ -44,7 +44,18 @@ export interface EventPerson {
   method: CheckInMethod | null;
   /** This is the signed-in staff member's own record: they can't check themselves in. */
   own: boolean;
+  /** An agreement to WCF's volunteer policies and waiver is saved on their record. Null when Salesforce can't say. */
+  agreed: boolean | null;
 }
+
+/** On the event's list without having signed up for it. */
+const NOT_COMING = new Set(["Canceled", "Sent", "Prospect"]);
+
+/** Signed up or here, with no volunteer agreement saved. A reminder for the door, never a stop (Seth, Dec 27 2026). */
+export const needsAgreement = (p: EventPerson): boolean => p.agreed === false && (p.came || (p.signup !== null && !NOT_COMING.has(p.signup)));
+
+/** What staff read after checking someone in: what happened, and what to hand them if there's no agreement yet. */
+export const checkedInText = (p: EventPerson, what: string): string => (needsAgreement(p) ? `${what} No agreement yet: hand them the app or a paper form.` : what);
 
 export interface EventInfo extends EventSummary {
   /** What the event says about itself (date, time, place). */
