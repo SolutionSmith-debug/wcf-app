@@ -58,7 +58,7 @@ const keyOf = (g: PlanGuest | PlanPerson) => (isGuest(g) ? { id: g.id } : { pers
 
 function cardState(g: PlanGuest): string {
   const how = g.answeredIn === "App" ? "in the app" : "told staff";
-  if (g.sharing === "Share") return `Shares ${g.sharePhoto ? "their card and photo" : "their card, no photo"} (${how})`;
+  if (g.sharing === "Share") return `Shares their card and photo (${how})`;
   if (g.sharing === "Keep private") return `Keeps their card private (${how})`;
   return g.headline || g.bio ? "Hasn't said if others may see this" : "";
 }
@@ -89,14 +89,13 @@ function Guest({ t, g }: { t: Tools; g: PlanGuest | PlanPerson }) {
       {open === "card" && (
         <div className="ep-edit">
           {card?.sharing === "Keep private" && card.answeredIn === "App" && <p className="notice-plain">They chose to keep this private in the app. Only they can change that.</p>}
-          <OpForm submit="Save card" text={planErrorText} onDone={() => setOpen(null)} initial={{ headline: card?.headline, bio: card?.bio, told: card?.sharing === "Share" && card.answeredIn === "Told staff", photo: card?.sharePhoto }}
+          <OpForm submit="Save card" text={planErrorText} onDone={() => setOpen(null)} initial={{ headline: card?.headline, bio: card?.bio, told: card?.sharing === "Share" && card.answeredIn === "Told staff" }}
             fields={[
-              { name: "headline", label: "Who they are, in a line", kind: "text", max: MAX.headline, hint: "Owner, Sample Outdoor Gear.", unticks: ["told", "photo"] },
-              { name: "bio", label: "A few words about them", kind: "area", max: MAX.bio, rows: 4, hint: "What they do and what to talk about. Nothing about health, service history they didn't share, or being in a program.", unticks: ["told", "photo"] },
-              { name: "told", label: "They told us the others at their table may see this", kind: "check", hint: "Without this it stays with staff. New words need a new yes, so changing them clears this. They can also answer in the app." },
-              { name: "photo", label: "And their profile photo", kind: "check" },
+              { name: "headline", label: "Who they are, in a line", kind: "text", max: MAX.headline, hint: "Owner, Sample Outdoor Gear.", unticks: ["told"] },
+              { name: "bio", label: "A few words about them", kind: "area", max: MAX.bio, rows: 4, hint: "What they do and what to talk about. Nothing about health, service history they didn't share, or being in a program.", unticks: ["told"] },
+              { name: "told", label: "They told us the others at their table may see this, with their profile photo", kind: "check", hint: "Without this it stays with staff. New words need a new yes, so changing them clears this. They can also answer in the app." },
             ]}
-            run={(b) => t.save({ what: "card", ...keyOf(g), headline: b.headline, bio: b.bio, told: b.told, photo: b.told === true && b.photo === true } as PlanSave).then(() => undefined)} />
+            run={(b) => t.save({ what: "card", ...keyOf(g), headline: b.headline, bio: b.bio, told: b.told } as PlanSave).then(() => undefined)} />
         </div>
       )}
     </li>

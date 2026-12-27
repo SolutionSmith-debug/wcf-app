@@ -23,7 +23,7 @@ const LEAK = { email: "ann@example.org", phoneNumber: "555-010-0000", donor: "LE
 const plan = (over: Record<string, unknown> = {}) => ({
   today: "2027-01-09", event: { id: EV, kind: "fundraiser", name: "Benefit Dinner", start: "2027-01-09", end: null, ...LEAK }, notes: "Doors at 6.\r\nDinner at 7.\u0007", shown: true,
   tables: [{ id: T1, name: "Table 1", seats: 8, ...LEAK }, { id: "x", name: "bad" }],
-  guests: [{ id: G1, personId: ANN, name: "Ann Example", tableId: T1, seat: 2, state: "signed_up", headline: "Owner", bio: "Words", sharing: "Share", sharePhoto: true, answeredOn: "2027-01-02", answeredIn: "App", ...LEAK }, { id: "nope" }],
+  guests: [{ id: G1, personId: ANN, name: "Ann Example", tableId: T1, seat: 2, state: "signed_up", headline: "Owner", bio: "Words", sharing: "Share", answeredOn: "2027-01-02", answeredIn: "App", ...LEAK }, { id: "nope" }],
   people: [{ personId: "003WK00000000BOAAA", name: "Bo Example", state: "came", ...LEAK }],
   roles: [{ id: "a6RWK0000000001AAA", kind: "Emergency", job: "Hospital", name: null, phone: "javascript:1", note: null }, { id: "a6RWK0000000002AAA", kind: "Boss", job: "x" }],
   costs: [{ id: COST, category: "Venue", what: "Room", vendor: "Sample Hall", amount: 1200.5, on: "2027-01-02", by: "Pat Staff", files: [{ id: DOC, name: "Receipt", type: "pdf", url: "LEAK" }, { id: DOC, type: "exe" }], ...LEAK }],
@@ -102,7 +102,7 @@ describe("Event planning for staff", () => {
     const good = [
       { what: "notes", notes: "Doors at 6." }, { what: "shown", shown: true }, { what: "table", name: " Table 2 ", seats: null },
       { what: "role", kind: "Emergency", job: "Hospital", name: null, phone: "(555) 010-0199", note: null }, { what: "cost", id: COST, category: "Venue", item: "Room", vendor: null, amount: 0.29, on: "2027-01-02" },
-      { what: "seat", personId: ANN, tableId: T1, seat: 3 }, { what: "seat", name: "Guest of Ann", tableId: null, seat: null }, { what: "card", id: G1, headline: "Owner", bio: null, told: true, photo: false }, { what: "here", id: G1, personId: ANN, here: true },
+      { what: "seat", personId: ANN, tableId: T1, seat: 3 }, { what: "seat", name: "Guest of Ann", tableId: null, seat: null }, { what: "card", id: G1, headline: "Owner", bio: null, told: true }, { what: "here", id: G1, personId: ANN, here: true },
     ];
     for (const b of good) expect((await post(cookie, "/save", b)).status, JSON.stringify(b)).toBe(200);
     const sent = seen.filter((s) => s.url.includes(`${BASE}/save`)).map((s) => JSON.parse(s.body!) as Record<string, unknown>);
@@ -113,7 +113,7 @@ describe("Event planning for staff", () => {
     const cost = { what: "cost", category: "Venue", item: "Room", vendor: null, amount: 10, on: "2027-01-02" }, before = seen.length;
     for (const [b, error] of [[{ ...cost, amount: 0 }, "bad_amount"], [{ ...cost, amount: "10" }, "bad_amount"], [{ ...cost, amount: 1.234 }, "bad_amount"], [{ ...cost, on: "2027-02-30" }, "bad_on"], [{ ...cost, item: " " }, "bad_item"], [{ ...cost, id: "x" }, "bad_request"],
       [{ ...cost, quickbooks: true }, "bad_request"], [{ what: "role", kind: "Contact", job: "Caterer" }, "bad_phone"], [{ what: "role", kind: "Contact", job: "Caterer", phone: "call me" }, "bad_phone"], [{ what: "seat", personId: EV, tableId: T1, seat: "1" }, "bad_seat"],
-      [{ what: "seat", tableId: T1, seat: 1 }, "bad_request"], [{ what: "seat", personId: ANN, name: "Ann", tableId: T1, seat: 1 }, "bad_request"], [{ what: "seat", personId: ANN, tableId: null, seat: 1 }, "bad_seat"], [{ what: "card", id: G1, told: "yes", photo: false }, "bad_told"],
+      [{ what: "seat", tableId: T1, seat: 1 }, "bad_request"], [{ what: "seat", personId: ANN, name: "Ann", tableId: T1, seat: 1 }, "bad_request"], [{ what: "seat", personId: ANN, tableId: null, seat: 1 }, "bad_seat"], [{ what: "card", id: G1, told: "yes" }, "bad_told"], [{ what: "card", id: G1, headline: "Owner", bio: null, told: true, photo: false }, "bad_request"],
       [{ what: "constructor" }, "bad_request"], [{}, "bad_request"], [[], "bad_request"]] as const) {
       const r = await post(cookie, "/save", b);
       expect([r.status, await r.json()], JSON.stringify(b)).toEqual([400, { error }]);

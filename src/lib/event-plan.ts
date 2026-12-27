@@ -17,7 +17,7 @@ export interface PlanTable { id: string; name: string; seats: number | null }
 /** personId null = a guest WCF has only a name for. answeredIn: "App" when they said it themselves, "Told staff" when staff recorded it. */
 export interface PlanGuest {
   id: string; personId: string | null; name: string; tableId: string | null; seat: number | null; state: SignupState;
-  headline: string | null; bio: string | null; sharing: Sharing; sharePhoto: boolean; answeredOn: string | null; answeredIn: "App" | "Told staff" | null;
+  headline: string | null; bio: string | null; sharing: Sharing; answeredOn: string | null; answeredIn: "App" | "Told staff" | null;
 }
 export interface PlanPerson { personId: string; name: string; state: SignupState }
 export interface PlanRole { id: string; kind: RoleKind; job: string; name: string | null; phone: string | null; note: string | null }
@@ -49,7 +49,7 @@ export type PlanSave =
   | { what: "cost"; id?: string; category: string; item: string; vendor: string | null; amount: number; on: string }
   | { what: "income"; id?: string; item: string; amount: number; on: string }
   | ({ what: "seat"; tableId: string | null; seat: number | null } & GuestKey)
-  | ({ what: "card"; headline: string | null; bio: string | null; told: boolean; photo: boolean } & GuestKey)
+  | ({ what: "card"; headline: string | null; bio: string | null; told: boolean } & GuestKey)
   | ({ what: "here"; here: boolean } & GuestKey);
 /** A guest: by their place on the plan, by their record, or a new name. */
 export interface GuestKey { id?: string; personId?: string; name?: string }
@@ -78,13 +78,13 @@ export type LargeRemove = (typeof LARGE_PARTS)[number];
 
 // ── a guest's own table (member side) ────────────────────────────────────────
 
-/** Someone at their table who chose to share: first name and last initial, and a ref to their photo if they share that too. */
+/** Someone at their table who chose to share: first name and last initial, and a ref to their photo (null when they have none). */
 export interface TableMate { name: string; headline: string | null; bio: string | null; photo: string | null }
 export interface MyTable {
   ref: string; name: string; start: string | null; time: string | null; place: string | null; table: string; seat: number | null;
-  headline: string | null; bio: string | null; sharing: "asked" | "share" | "private"; sharePhoto: boolean; people: TableMate[];
+  headline: string | null; bio: string | null; sharing: "asked" | "share" | "private"; people: TableMate[];
 }
-export interface MyCard { headline: string; bio: string; share: boolean; photo: boolean }
+export interface MyCard { headline: string; bio: string; share: boolean }
 
 // ── adding it up ─────────────────────────────────────────────────────────────
 

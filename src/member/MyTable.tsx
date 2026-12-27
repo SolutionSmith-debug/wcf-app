@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { PLAN_MAX as MAX, type MyTable } from "../lib/event-plan";
+import { PLAN_MAX as MAX, type MyCard, type MyTable } from "../lib/event-plan";
 import type { MemberEvent } from "../lib/member-events";
 import { memberApi, memberError, tablePhotoUrl } from "./api";
 import { Avatar, Check, Message, longDay, useAction, useMemberRead } from "./parts";
@@ -23,7 +23,7 @@ export function MyTables({ onEnd, only }: { onEnd: (why: string) => void; only?:
 function TablePanel({ t, onSaved }: { t: MyTable; onSaved: (t: MyTable) => void }) {
   const [edit, setEdit] = useState(false);
   const act = useAction(memberError), id = useId();
-  const state = t.sharing === "share" ? `The people at your table can see your card${t.sharePhoto ? " and your photo" : ""}.` : t.sharing === "private" ? "Your card is private. Only WCF staff can see it." : "";
+  const state = t.sharing === "share" ? "The people at your table can see your card, with your profile photo." : t.sharing === "private" ? "Your card is private. Only WCF staff can see it." : "";
   return (
     <section className="panel" aria-labelledby={`${id}-h`}>
       <div className="panel-head"><h2 id={`${id}-h`}>Your table</h2></div>
@@ -53,10 +53,10 @@ function TablePanel({ t, onSaved }: { t: MyTable; onSaved: (t: MyTable) => void 
   );
 }
 
-function CardForm({ t, busy, onSave, onCancel }: { t: MyTable; busy: boolean; onSave: (c: { headline: string; bio: string; share: boolean; photo: boolean }) => void; onCancel: () => void }) {
+function CardForm({ t, busy, onSave, onCancel }: { t: MyTable; busy: boolean; onSave: (c: MyCard) => void; onCancel: () => void }) {
   const [headline, setHeadline] = useState(t.headline ?? ""), [bio, setBio] = useState(t.bio ?? "");
-  const [share, setShare] = useState(t.sharing === "share"), [photo, setPhoto] = useState(t.sharePhoto), id = useId();
-  const send = (e: FormEvent) => { e.preventDefault(); onSave({ headline, bio, share, photo: share && photo }); };
+  const [share, setShare] = useState(t.sharing === "share"), id = useId();
+  const send = (e: FormEvent) => { e.preventDefault(); onSave({ headline, bio, share }); };
   return (
     <form className="ep-card" onSubmit={send}>
       <div className="field">
@@ -68,8 +68,7 @@ function CardForm({ t, busy, onSave, onCancel }: { t: MyTable; busy: boolean; on
         <textarea id={`${id}-bio`} rows={4} value={bio} maxLength={MAX.bio} aria-describedby={`${id}-bio-h`} onChange={(e) => setBio(e.target.value)} />
         <span className="hint" id={`${id}-bio-h`}>Your work, your interests, what you&rsquo;d like to talk about. Share only what you&rsquo;re happy for the table to know.</span>
       </div>
-      <Check checked={share} onChange={(v) => { setShare(v); if (!v) setPhoto(false); }}>Show my card to the people at my table, with my first name and last initial</Check>
-      {share && <Check checked={photo} onChange={setPhoto}>Show them my profile photo too</Check>}
+      <Check checked={share} onChange={setShare}>Show my card to the people at my table, with my first name, last initial and profile photo</Check>
       <p className="hint">WCF staff can read your card either way. You can change this any time.</p>
       <p className="event-do"><button type="submit" className="btn-red" disabled={busy}>{busy ? "Saving…" : "Save"}</button><button type="button" className="link-btn" onClick={onCancel}>Cancel</button></p>
     </form>

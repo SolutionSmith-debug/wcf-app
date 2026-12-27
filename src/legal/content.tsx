@@ -177,8 +177,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>
             The Large events and event pages keep their plans in Salesforce: who does what and who to call, tables and seats, a few words
             about each guest, costs with their receipts, and pictures. Staff with that role see all of it, with guests&rsquo; profile
-            photos. Other guests see someone&rsquo;s words or photo only after that person says yes, so tick that box only when they told
-            you. What came in shows only to staff with the Development or Spending role, as totals. AI agents get none of it.
+            photos. Other guests see someone&rsquo;s card, their photo with it, only after that person says yes, so tick that box only when
+            they told you. What came in shows only to staff with the Development or Spending role, as totals. AI agents get none of it.
           </li>
         </ul>
         <h2>Donors, the shop and the newsletter</h2>
@@ -596,9 +596,9 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>
             <strong>Your table at an event</strong>: for some events WCF gives each guest a table, and you can see yours here. You can write
             a few words about yourself. They are saved in Salesforce, and WCF staff who run events can read them, see your profile
-            photo and mark that you arrived. The other people at your table see your words, first name and last initial only if you
-            say yes, and your photo only if you say yes to that too. If you tell WCF staff yes instead, they record it for you. You can
-            change your answer here at any time. WCF may also keep pictures from its events in its own records.
+            photo and mark that you arrived. The other people at your table see your card only if you say yes:
+            your words, first name, last initial and profile photo together. If you tell WCF staff yes instead, they record it for you.
+            You can change your answer here at any time. WCF may also keep pictures from its events in its own records.
           </li>
           <li>
             <strong>Offering to volunteer</strong>: the skills you pick are
@@ -662,14 +662,16 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <ul>
           <li>Your phone or computer makes it square and smaller before it&rsquo;s sent, which also leaves out where it was taken. This website checks it again and removes any hidden details a picture can carry.</li>
           <li>It is saved as a file on your record in WCF&rsquo;s Salesforce, where WCF staff who have access to your record can see it. This website doesn&rsquo;t keep a copy.</li>
-          <li>If you&rsquo;re in a program, other members see it next to your first name and last initial, as described below. If you aren&rsquo;t, only WCF staff see it, unless you have a result on the leaderboard: then everyone with a WCF account sees your photo beside it.</li>
+          <li>If you&rsquo;re in a program, other members see it next to your first name and last initial, as described below. If you aren&rsquo;t, only WCF staff see it, with two exceptions. If you have a result on the leaderboard, everyone with a WCF account sees your photo beside it. If you share your card with your table at a WCF event, the people at that table see your photo on it.</li>
           <li>You can change it from your Account page at any time. The old photo is deleted from Salesforce. To have your photo taken down, email <Mail />. WCF staff can also take down a photo that doesn&rsquo;t suit the program. Either way, your first page then asks you for a new one.</li>
         </ul>
         <h2>What other members see</h2>
         <p>
-          Volunteers and donors who aren't in a program don't see other members, and other members don't see
-          them, except on the leaderboard (see below), where everyone with a WCF account sees the people who chose
-          to send a result. It doesn&rsquo;t say who is in a program. In a program, members can't turn the rest of this off. The people in your class see your first name, the first
+          Wherever these pages show your name to another member, they show your photo beside it. The one place that shows
+          neither is a post on the No names board (see below). Volunteers and donors who aren't in a program don't see other members,
+          and other members don't see them, with two exceptions: the leaderboard (see below), where everyone with a WCF
+          account sees the people who chose to send a result, and your table at a WCF event, where the others there see
+          your card if you say yes. Neither says who is in a program. In a program, members can't turn the rest of this off. The people in your class see your first name, the first
           letter of your last name, your team and your photo, and you see theirs. Once
           your class finishes, everyone else who has finished the course sees your first name, last
           initial, photo and the month your class started, and you see theirs. No member ever sees your

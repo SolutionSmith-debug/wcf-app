@@ -263,8 +263,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   results for all of it. Each event keeps its own sign-ups, tables and costs; a row for the whole hangs on the large event.
 - Both: permission set `WCF_Volunteer_Staff`. A Private event never shows. What came in is totals only, for the Development or Spending role, by
   `WCF_Giving`; nothing goes to QuickBooks. Never an agent tool. The audit log gets the event and which part changed: never names, words or amounts.
-- A guest's card (`/api/member/table`, `worker/member-table.ts`, Apex `WCF_MemberTable`): the others at a table see someone's words only when
-  that person said yes, and the photo only with its own yes. A yes is for one event, and new words from staff need a new one. A no given in the app
+- A guest's card (`/api/member/table`, `worker/member-table.ts`, Apex `WCF_MemberTable`): the others at a table see someone's card only when
+  that person said yes, and their photo is part of it: no separate yes (Seth, Dec 27 2026). A yes is for one event, and new words from staff need a new one. A no given in the app
   can't be changed by staff. Never say how many are at a table, or that someone chose not to share.
 - A new event can go on the website in the same step, from the App events form. Until go-live that is the private test list.
 

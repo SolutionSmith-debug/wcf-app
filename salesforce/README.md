@@ -879,7 +879,8 @@ Anyone can have an account, not only people in a program, and people in a progra
   it. A cost or income taken off is marked `Removed__c`, never deleted. Receipts and pictures are Salesforce Files. The kinds of cost come from the
   `Category__c` picklist, so WCF can change them in Setup.
 - `classes/WCF_MemberTable.cls` — `/services/apexrest/wcfmembertable/v1/*`, for the member service user: a guest's own table once staff show tables,
-  their card, and the cards and photos of people at that table who said yes. Checked again on every photo.
+  their card, and the cards, each with its person's profile photo, of people at that table who said yes. Checked again on every photo.
+  `WCF_Event_Guest__c.Share_Photo__c` is no longer read or set (Seth, Dec 27 2026: the photo is part of the card).
 - `CampaignMember.Heard_About_WCF__c` and `Home_State__c` — two questions the app asks once after a sign-up (`POST about` in `WCF_MemberEvents`). The website's
   own sign-up form doesn't ask them yet. The first is a restricted picklist: its values are also `HEARD_ABOUT` in `src/lib/member-events.ts`.
 - Event planning goes in as one deployment: its objects and fields, the classes above with `WCF_Giving` and `WCF_AppEventSignups`, then the permission sets `WCF_Volunteer_Staff`,
