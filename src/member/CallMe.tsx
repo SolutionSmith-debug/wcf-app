@@ -17,8 +17,8 @@ const WHEN: { key: CallWhen; label: string }[] = [
   { key: "any", label: "Any time" },
 ];
 
-/** What WCF promises back. It matches the two-day rule staff work to for open outreach. */
-const PROMISE = "Someone from WCF will call you, usually within 2 business days.";
+/** What WCF promises back, in the member privacy notice's words: no number of days (Seth, Dec 27 2026). */
+const PROMISE = "Someone from WCF will call you during business hours.";
 
 /**
  * "Ask WCF to call me": opens a call request in staff My Work. Two fixed choices and nothing typed, on purpose: this is not crisis
