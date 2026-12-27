@@ -102,7 +102,7 @@ private class WCF_AppApiTest {
         RestContext.response = new RestResponse();
         System.runAs(responder()) { WCF_AppApi.doGet(); }
         System.assertEquals(200, RestContext.response.statusCode);
-        System.assertEquals(jpeg, RestContext.response.responseBody);
+        System.assertEquals(EncodingUtil.base64Encode(jpeg), EncodingUtil.base64Encode(RestContext.response.responseBody));
         System.assertEquals(String.valueOf(c.Id), RestContext.response.headers.get('X-WCF-Contact'));
         User plain = WCF_AppTestRoles.account('noapp', WCF_AppTestRoles.minimumAccess(), new List<String>());
         RestContext.response = new RestResponse();

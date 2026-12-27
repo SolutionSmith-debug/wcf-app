@@ -18,7 +18,7 @@ private class WCF_AppHoursTest {
             System.runAs(cr) {
                 Map<String, Object> one = call('GET', 'person', new Map<String, String>{ 'id' => p }, null, 200);
                 System.assertEquals(why, one.get('noMail'));
-                System.assertEquals(why == null ? 'zz.staff.hours@example.org' : null, one.get('email'), String.valueOf(why));
+                System.assertEquals(why == null ? 'zz.staff.hours@example.org' : null, one.get('email'), 'why: ' + why);
             }
         }
     }

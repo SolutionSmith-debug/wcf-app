@@ -18,7 +18,7 @@ private class WCF_AppDogReviewTest {
     static User reviewer(Boolean health) {
         User u = WCF_AppTestRoles.staff('dogreview' + (health ? 'h' : 'n'), new List<String>{ WCF_AppTestRoles.APP });
         System.runAs(new User(Id = UserInfo.getUserId())) {
-            PermissionSet ps = new PermissionSet(Name = 'ZZ_Dog_Review_' + (health ? 'H' : 'N'), Label = 'ZZ dog review test');
+            PermissionSet ps = new PermissionSet(Name = 'ZZ_Dog_Review_' + (health ? 'H' : 'N'), Label = 'ZZ dog review test ' + (health ? 'H' : 'N'));
             insert ps;
             List<SObject> give = new List<SObject>{ obj(ps.Id, 'WCF_Program__c', false), obj(ps.Id, 'Contact', false) };
             insert give;
