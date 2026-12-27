@@ -262,7 +262,7 @@ global with sharing class WCF_AppDogReview {
         return out;
     }
     /** A copy with something after the title ("Provider's Letter 2"), or a curly apostrophe, is still that letter. */
-    static Boolean isHealthFile(String title) {
+    @TestVisible static Boolean isHealthFile(String title) {
         String t = title == null ? '' : title.replace('\u2019', '\'').normalizeSpace().toLowerCase();
         for (String h : HEALTH_FILES) if (t.startsWith(h)) return true;
         return false;
