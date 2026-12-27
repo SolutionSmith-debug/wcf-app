@@ -186,6 +186,8 @@ function CheckinForm({ c, onEnd, onDone, onGone }: { c: Open; onEnd: (why: strin
     }
   };
 
+  /** The blanks they were reminded about on this page. None once they answer them, so the reminder goes and the button is "Next" again. */
+  const left = page.kind === "section" && reminded === step ? blanks(answers, page.section.key) : [];
   const title = page.kind === "consent" ? consent!.title : page.kind === "about" ? "About you" : page.kind === "section" ? page.section.title : "Hand it in";
   const isLast = page.kind === "review";
   return (
@@ -201,11 +203,11 @@ function CheckinForm({ c, onEnd, onDone, onGone }: { c: Open; onEnd: (why: strin
         {page.kind === "section" && <SectionPage s={page.section} values={answers[page.section.key]} pick={(i, v) => answer(page.section.key, i, v)} />}
         {page.kind === "review" && <Review c={c} answers={answers} pages={pages} jump={(i) => void go(i)} />}
       </div>
-      {reminded === step && page.kind === "section" && <BlankNote numbers={blanks(answers, page.section.key)} />}
+      {left.length > 0 && <BlankNote numbers={left} />}
       <div className="ck-nav">
         {isLast
           ? <button type="button" className="btn-red" disabled={busy} onClick={() => void handIn()}>{busy ? "Handing in…" : "Hand in my check-in"}</button>
-          : <button type="button" className="btn-red" disabled={busy} onClick={next}>{reminded === step ? "Go on anyway" : "Next"}</button>}
+          : <button type="button" className="btn-red" disabled={busy} onClick={next}>{left.length ? "Go on anyway" : "Next"}</button>}
         {step > 0 && <button type="button" className="btn-back quiet" disabled={busy} onClick={() => void go(step - 1)}>Back</button>}
         {!isLast && <button type="button" className="link-btn" disabled={busy} onClick={() => void later()}>Save and finish later</button>}
       </div>
