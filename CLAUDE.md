@@ -536,7 +536,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   permission set only. An agent acts as its staff member with its own Salesforce keys, for 12 hours at most.
 - The page that allows one starts with writing off, and Allow needs "I started connecting this agent myself" ticked; the Worker refuses without it.
 - Agents never get scores, high-risk or check-in follow-ups, safety roles, Systems, member accounts, community posts or the outbox, even
-  when the staff member holds those roles. A new tool filters its answer field by field and gets a test in
+  when the staff member holds those roles. A list or a search never has a phone, an email or a flag on it (Seth, Dec 27 2026): `get_person`
+  has one person's contact details. A new tool filters its answer field by field and gets a test in
   `test/agents.test.ts`. Writes only with the `dashboard.write` scope, and only on open work the staff member can see.
 - The notices say staff may use AI agents without naming a company; keep them true if what agents get changes.
 

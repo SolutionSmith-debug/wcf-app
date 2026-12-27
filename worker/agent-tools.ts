@@ -12,7 +12,7 @@ import { SalesforceError, OWN_RECORD } from "./salesforce";
 import {
   OUTREACH_STATUSES, SUMMARY_PROGRAMS, WORK_FILTERS,
   type Block, type Cohort, type HomeData, type K9Data, type OutreachEntry, type OutreachStatus, type PersonData, type ResiliencyData, type StaffData,
-  type SummaryData, type SummaryProgram, type WorkData, type WorkFilter, type WorkItem,
+  type SumDogApp, type SumDogCheckin, type SummaryData, type SummaryProgram, type WorkData, type WorkFilter, type WorkItem,
 } from "./types";
 import { SCOPE_READ, SCOPE_WRITE } from "./agent-store";
 
@@ -63,7 +63,7 @@ export const TOOLS: ToolDef[] = [
     "One person's page: name, contact details, where they are in each program (steps and dates), and their outreach history with its log lines. Use an id from another tool.",
     { type: "object", additionalProperties: false, required: ["personId"], properties: { personId: idProp("Salesforce Contact Id") } }),
   read("find_people", "Find people",
-    "Search people by the start of a first or last name, an email address or a phone number (2 to 80 characters).",
+    "Search people by the start of a first or last name, an email address or a phone number (2 to 80 characters). Answers with name, place and status only: get_person has one person's contact details.",
     { type: "object", additionalProperties: false, required: ["query"], properties: { query: { type: "string", minLength: 2, maxLength: 80 } } }),
   read("intake_overview", "People and intake",
     "Where new people are between the interest form and a cohort: new interest, invited to intake, awaiting a cohort, new intakes in the last 14 days."),
@@ -127,6 +127,13 @@ export function agentItem({ phone: _p, email: _e, ...rest }: WorkItem) { return 
 /** The same for a list in a summary: its rows keep the name and the person's id, never the phone number or address. */
 function listed<T extends { phone: string | null; email: string | null }>(b: Block<T>) {
   return { ...b, rows: b.rows.map(({ phone: _p, email: _e, ...rest }) => rest) };
+}
+
+/** Service dog rows without what marks them for staff to look at: an application's flag count, and a check-in's flagged answer. */
+const noDogFlags = (b: Block<SumDogApp>) => ({ ...b, rows: b.rows.map(({ flags: _f, ...rest }) => rest) });
+function dogCheckins(b: Block<SumDogCheckin>) {
+  const l = listed(b);
+  return { ...l, rows: l.rows.map(({ flagged: _f, ...rest }) => rest) };
 }
 
 /**
@@ -197,8 +204,8 @@ export function agentSummary(s: SummaryData) {
   }
   if (s.program === "service-dog") {
     return {
-      ...base, newApps: s.newApps, waiting: listed(noFlags(s.waiting)), open: s.open, stages: s.stages, dogDone: listed(s.dogDone),
-      dogWaiting: listed(s.dogWaiting), dogOverdue: listed(s.dogOverdue), dogNotSent: listed(s.dogNotSent), dogUpcoming: listed(s.dogUpcoming),
+      ...base, newApps: noDogFlags(s.newApps), waiting: listed(noFlags(s.waiting)), open: noDogFlags(s.open), stages: s.stages, dogDone: dogCheckins(s.dogDone),
+      dogWaiting: dogCheckins(s.dogWaiting), dogOverdue: dogCheckins(s.dogOverdue), dogNotSent: dogCheckins(s.dogNotSent), dogUpcoming: dogCheckins(s.dogUpcoming),
     };
   }
   return { ...base, received: listed(noFlags(s.received)), waiting: listed(noFlags(s.waiting)), signups: listed(s.signups), events: s.events, skills: s.skills };
@@ -282,7 +289,7 @@ export async function runTool(src: DataSource, name: string, rawArgs: unknown, m
       if (q.length < 2 || q.length > 80 || extra(["query"])) return fail("query must be 2 to 80 characters.");
       try {
         const f = await src.search(q);
-        return ok({ asOf: f.asOf, query: f.query, people: f.people.map(({ id, name: who, email, place, status }) => ({ id, name: who, email, place, status })) });
+        return ok({ asOf: f.asOf, query: f.query, people: f.people.map(({ id, name: who, place, status }) => ({ id, name: who, place, status })) });
       } catch (e) { return sfFail(e, null); }
     }
     case "intake_overview": {

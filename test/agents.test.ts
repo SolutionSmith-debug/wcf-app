@@ -67,17 +67,40 @@ function salesforce(over: Partial<Fake> = {}): Fake {
     }
     if (url === `${SF}/outreach` && init?.method === "POST") return json({ ok: true, item: { ...item(OPEN_ITEM, "New Interest"), status: "Contacted" } });
     if (url.startsWith(`${SF}/summary?`)) return json(summary());
+    if (url === `${SF}/people` && init?.method === "POST") return json(OVERVIEWS.find_people);
+    for (const [path, tool] of [["intake", "intake_overview"], ["resiliency", "resiliency_overview"], ["k9", "service_dog_overview"], ["staff", "list_staff"]] as const)
+      if (url === `${SF}/${path}`) return json(OVERVIEWS[tool]);
     if (url === "https://agent.example.com/client.json") return json(f.cimd);
     throw new Error("unexpected fetch " + url);
   });
   return f;
 }
 
+/** What Salesforce sends for the tools that list people, with contact details, flags and scores no agent may have. */
+const LEAK = { phone: "(555) 010-0199", email: "leak@example.org", flags: 3, flagged: true, score: 41, notes: "leak note" };
+const PERSON_ROW = { personId: PERSON, name: "Lia Listed", status: "Intake Invited", date: "2026-12-20", days: 3, ...LEAK };
+const block = (row: unknown) => ({ available: true, count: 1, rows: [row] });
+const OVERVIEWS: Record<string, unknown> = {
+  find_people: { asOf: "x", query: "lia", people: [{ id: PERSON, name: "Lia Listed", place: "Jupiter, FL", status: "Awaiting Cohort", by: "email", ...LEAK }] },
+  intake_overview: { asOf: "x", recentDays: 14, newInterest: block(PERSON_ROW), invited: block(PERSON_ROW), awaitingCohort: block(PERSON_ROW), newIntake: block(PERSON_ROW), ...LEAK },
+  resiliency_overview: {
+    asOf: "x", available: true, rosters: true, checkins: true, riskAvailable: true, ratingsAvailable: true, riskNoCohort: [{ outreachId: RISK_ITEM, ref: "OUT-1", personId: PERSON, name: "Rae Risky", ...LEAK }],
+    cohorts: [{ id: "a0YWK000001COHTAAA", name: "Sample Cohort", status: "Active", type: "Resiliency", start: "2026-12-01", end: null, capacity: 12, finished: false, enrolled: 1, lapsed: 0,
+      people: [{ personId: PERSON, name: "Lia Listed", ...LEAK }], checkins: [], ratings: [], risk: [{ outreachId: RISK_ITEM, ref: "OUT-1", personId: PERSON, name: "Rae Risky" }], openRisk: 1, closedRisk: 1, ...LEAK }],
+  },
+  service_dog_overview: {
+    asOf: "x", available: true, outreachAvailable: true, total: 1, stages: [{ stage: "Under review", count: 1, closed: false }],
+    open: [{ id: "a0XWK000001K9APAAA", ref: "K9-1", personId: PERSON, name: "Lia Listed", stage: "Under review", submittedOn: "2026-12-01", daysWaiting: 19, feePaid: true, feeWaived: false, outreachStatus: null, owner: null, references: { total: 2, tried: 1, confirmed: 0, concern: 1 }, ...LEAK }],
+  },
+  list_staff: { staff: [{ id: USER, name: "Sam Staff", me: true, responder: true, role: "lead", track: "k9", ...LEAK }] },
+};
+
 /** A summary as Salesforce sends it, with one made-up person on every list that names people. One answer serves all three programs. */
 function summary() {
   const who = { personId: PERSON, name: "Lia Listed", phone: "(555) 010-0188", email: "listed@example.org", label: "New", on: "2026-12-20", days: 3 };
   const followUp = { ...who, outreachId: OPEN_ITEM, ref: "OUT-2", reason: "New Interest", open: true };
-  const dog = { id: "a0YWK000001DOGCAAA", dog: "Sample Dog", personId: PERSON, name: "Lia Listed", phone: "(555) 010-0188", email: "listed@example.org", checkIn: "3-Month", on: "2026-12-20", reminders: 1 };
+  const dog = { id: "a0YWK000001DOGCAAA", dog: "Sample Dog", personId: PERSON, name: "Lia Listed", phone: "(555) 010-0188", email: "listed@example.org", checkIn: "3-Month", on: "2026-12-20", reminders: 1, flagged: true };
+  const app = { id: "a0XWK000001K9APAAA", ref: "K9-1", personId: PERSON, name: "Lia Listed", stage: "Under review", submittedOn: "2026-12-01", days: 19, fee: "Paid", flags: 2, resiliency: "Completed", resiliencyDone: true, cohort: null };
   const signup = { id: "a0ZWK000001SIGNAAA", event: "Sample event", personId: PERSON, name: "Lia Listed", phone: "(555) 010-0188", email: "listed@example.org", status: "Confirmed", on: "2026-12-20" };
   const list = (row: unknown) => ({ available: true, rows: [row] });
   const none = { available: true, rows: [] };
@@ -85,7 +108,7 @@ function summary() {
     asOf: "x", since: "2026-12-17", updated: list(followUp), earlier: list(followUp), unreached: list(followUp), formErrors: none, orphanFiles: 0,
     risk: none, notContacted: list(followUp), newInterest: list(who), newIntake: list(who), invited: list(who), awaiting: list(who),
     current: none, past: none, checkins: none, changes: none, newlyLapsed: 0,
-    newApps: none, waiting: list(followUp), open: none, stages: [],
+    newApps: list(app), waiting: list(followUp), open: list(app), stages: [],
     dogDone: list(dog), dogWaiting: list(dog), dogOverdue: list(dog), dogNotSent: list(dog), dogUpcoming: list(dog), dogReminderMax: 3,
     received: list(followUp), signups: list(signup), events: none, skills: null,
   };
@@ -354,14 +377,37 @@ describe("connecting an agent", () => {
     salesforce();
     const t = await keys(await connect());
     // How many lists name people in each program's summary.
-    for (const [program, lists] of [["resiliency", 8], ["service-dog", 9], ["community", 6]] as const) {
+    for (const [program, lists] of [["resiliency", 8], ["service-dog", 11], ["community", 6]] as const) {
       const r = await (await rpc(t.access_token, "tools/call", { name: "program_summary", arguments: { program, days: 7 } })).json<ToolResult>();
       expect(r.result.isError, program).toBe(false);
       const text = r.result.content[0].text;
       // The people are still on every list, by name: get_person has the phone and email, for one person.
       expect(text.split("Lia Listed").length - 1, program).toBe(lists);
       expect(text, program).not.toMatch(/010-0188|listed@example|"phone"|"email"/);
+      // Nor what marks a service dog application or a check-in for staff to look at.
+      expect(text, program).not.toMatch(/"flags"|"flagged"/);
     }
+  });
+
+  it("each list tool answers with names and where people stand: no contact details, flags, risk, references or safety roles", async () => {
+    const sf = salesforce();
+    const t = await keys(await connect());
+    const ask = async (name: string, args = {}) => (await (await rpc(t.access_token, "tools/call", { name, arguments: args })).json<ToolResult>()).result;
+    const row = { personId: PERSON, name: "Lia Listed", status: "Intake Invited", date: "2026-12-20", days: 3 };
+    const seen: Record<string, unknown> = {};
+    for (const [name, args] of [["find_people", { query: "leak@example.org" }], ["intake_overview"], ["resiliency_overview"], ["service_dog_overview"], ["list_staff"]] as const) {
+      const r = await ask(name, args);
+      expect(r.isError, name).toBe(false);
+      expect(r.content[0].text, name).not.toMatch(/010-0199|leak|"(email|phone|flags|flagged|score|risk|openRisk|closedRisk|riskNoCohort|references|responder|role|track|by)"|Rae Risky/);
+      seen[name] = r.structuredContent;
+    }
+    // A search by email still finds the person; the answer just doesn't repeat it.
+    expect(JSON.parse(sf.seen.find((s) => s.url === `${SF}/people`)!.body!)).toEqual({ q: "leak@example.org" });
+    expect(seen.find_people).toMatchObject({ people: [{ id: PERSON, name: "Lia Listed", place: "Jupiter, FL", status: "Awaiting Cohort" }] });
+    expect((seen.intake_overview as { invited: { rows: unknown[] } }).invited.rows).toEqual([row]);
+    expect(Object.keys((seen.resiliency_overview as { cohorts: object[] }).cohorts[0]).sort()).toEqual(["capacity", "checkins", "end", "enrolled", "finished", "id", "lapsed", "name", "people", "ratings", "start", "status", "type"]);
+    expect(Object.keys((seen.service_dog_overview as { open: object[] }).open[0]).sort()).toEqual(["daysWaiting", "feePaid", "feeWaived", "id", "name", "outreachStatus", "owner", "personId", "ref", "stage", "submittedOn"]);
+    expect(seen.list_staff).toEqual({ staff: [{ id: USER, name: "Sam Staff", me: true }] });
   });
 
   it("only a staff member Salesforce allows can connect one", async () => {
