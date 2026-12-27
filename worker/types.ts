@@ -481,6 +481,8 @@ export interface PersonData {
     phone: string | null;
     city: string | null;
     state: string | null;
+    /** Whether they have a profile photo (GET /api/person/:id/photo). */
+    photo: boolean;
   };
   tracks: PersonTrack[];
   outreach: OutreachEntry[];

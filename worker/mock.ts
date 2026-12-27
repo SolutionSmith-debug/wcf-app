@@ -1,6 +1,7 @@
 // Built-in SAMPLE data for local development only (DEV_MOCK=1 on localhost).
 // Every person here is fictional. Nothing in this file is ever served from a real host.
 
+import { SAMPLE_JPEG } from "./photo-data";
 import { SalesforceError } from "./salesforce";
 import { phoneDigits } from "../src/lib/phone-digits";
 import { mayTake, type TrackKey } from "../src/lib/tracks";
@@ -162,6 +163,10 @@ export function mockHome(track: TrackKey | null = null): HomeData {
   };
 }
 
+/** Sample people with a profile photo, so the page is seen with one and without. */
+const PHOTOS = new Set(["003SAMPLE0000001", "003SAMPLE0000004"]);
+export const mockPersonPhoto = (id: string): Uint8Array | null => (PHOTOS.has(id) ? SAMPLE_JPEG() : null);
+
 export function mockPerson(id: string, track: TrackKey | null = null): PersonData {
   const p = PEOPLE[id];
   if (!p) throw new SalesforceError("not_found", "not found");
@@ -205,7 +210,7 @@ export function mockPerson(id: string, track: TrackKey | null = null): PersonDat
   }
   return {
     asOf: new Date().toISOString(),
-    person: { id, name: p.name, email: p.email, phone: p.phone, city: p.city, state: p.state },
+    person: { id, name: p.name, email: p.email, phone: p.phone, city: p.city, state: p.state, photo: PHOTOS.has(id) },
     tracks: id === "003SAMPLE0000006" ? [] : tracks.filter((t) => !track || t.key === track),
     outreach: mine.map((o) => ({
       id: o.id, ref: o.ref, reason: o.reason, status: o.status, openedOn: iso(o.openedDaysAgo),

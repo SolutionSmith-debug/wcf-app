@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { api, errorText } from "../lib/api";
 import { HIGH_RISK, isLate, lastDate, mostUrgentFirst, reasonWords, statusWords } from "../lib/followups";
 import { ago, dueDate, shortDate, todayEt } from "../lib/format";
+import { initials } from "../lib/photo";
 import { classWords, standing, stepsLine, type Fact } from "../lib/standing";
 import { mayTake } from "../lib/tracks";
 import { LoadError } from "../components/LoadError";
@@ -61,6 +62,7 @@ export function PersonPage({ id }: { id: string }) {
   return (
     <>
       <div className="page-head person-head">
+        <PersonFace key={p.id} id={p.id} name={p.name} has={p.photo} />
         <h1 className="as-written">{p.name}</h1>
         <p className="contact">
           {p.phone && <a className="link-btn" href={`tel:${p.phone.replace(/[^\d+]/g, "")}`}>{p.phone}</a>}
@@ -112,6 +114,13 @@ export function PersonPage({ id }: { id: string }) {
       {!approve && account}
     </>
   );
+}
+
+/** Their profile photo, or their initials. Empty alt text: the name is right beside it. */
+function PersonFace({ id, name, has }: { id: string; name: string; has: boolean }) {
+  const [broken, setBroken] = useState(false);
+  if (!has || broken) return <span className="avatar avatar-none person-face" aria-hidden="true">{initials(name)}</span>;
+  return <img className="avatar person-face" src={`/api/person/${encodeURIComponent(id)}/photo`} alt="" width={96} height={96} decoding="async" onError={() => setBroken(true)} />;
 }
 
 /** Where they stand, one line for each program with its steps folded behind it. Nothing at all when nothing is on file. */

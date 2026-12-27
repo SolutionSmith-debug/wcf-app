@@ -150,7 +150,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   saved before the account opens. Members change it but don't remove it; staff take one down in Salesforce. A member
   without one (an older account, or taken down) is never locked out: a reminder stays on My steps. A Salesforce File on the Contact (`WCF_MemberPhoto`), not R2. Whoever sees a
   member's name sees their photo; another member's photo is reached only by a sealed ref made for the viewer, and
-  Salesforce re-checks `WCF_MemberApi.canSee`. Every JPEG is taken apart again in the Worker (`worker/jpeg.ts`).
+  Salesforce re-checks `WCF_MemberApi.canSee`. It shows wherever a name does except under No names posts (Seth, Dec 27 2026). Staff see it on
+  `/person/:id`, by the page's own access rule, and on an event's pages; other staff lists are names only. Every JPEG is taken apart again in the Worker (`worker/jpeg.ts`).
 - A web page in a browser only: not installable, no push.
 - Account security (Dec 22 2026): Turnstile on join and new password (off until `TURNSTILE_SITE_KEY` +
   `TURNSTILE_SECRET` are set; fails closed), optional passkeys (`worker/webauthn.ts`, no attestation, user

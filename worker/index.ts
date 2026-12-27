@@ -62,6 +62,7 @@ import { messages } from "./messages";
 import { nearby } from "./nearby";
 import { access } from "./member-access";
 import { photo } from "./photo";
+import { picture } from "./photo-data";
 import { sweepProofs } from "./proof-store";
 import { lookAtRoom } from "./sf-room";
 import { settleUnsure } from "./storage-unsure";
@@ -323,6 +324,18 @@ app.get("/api/person/:id", requireSession, async (c) => {
       const s = c.get("session");
       await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "person.view", recordId: id, outcome: "denied", detail: OWN_RECORD });
     }
+    return handleSfError(c, e);
+  }
+});
+
+// Their profile photo, for whoever may open their page: Salesforce asks the same question again.
+app.get("/api/person/:id/photo", requireSession, async (c) => {
+  const id = c.req.param("id");
+  if (!validId(c, id)) return c.json({ error: "bad_request" }, 400);
+  try {
+    const bytes = await source(c).personPhoto(id);
+    return bytes ? picture(bytes) : c.json({ error: "not_found" }, 404);
+  } catch (e) {
     return handleSfError(c, e);
   }
 });

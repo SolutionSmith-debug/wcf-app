@@ -152,8 +152,9 @@ export function agentWork(w: WorkData) {
   return { asOf: w.asOf, items: w.items.filter((i) => !flagged(i.reason)).map(agentItem) };
 }
 export function agentPerson(p: PersonData) {
+  const { id, name, email, phone, city, state } = p.person;
   return {
-    asOf: p.asOf, person: p.person, tracks: p.tracks, salesforceUrl: p.salesforceUrl,
+    asOf: p.asOf, person: { id, name, email, phone, city, state }, tracks: p.tracks, salesforceUrl: p.salesforceUrl,
     outreach: p.outreach.filter((o: OutreachEntry) => !flagged(o.reason)),
   };
 }

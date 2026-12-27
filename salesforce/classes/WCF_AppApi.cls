@@ -6,6 +6,7 @@
  *   GET  /services/apexrest/wcfapp/v1/home
  *   GET  /services/apexrest/wcfapp/v1/work?filter=all|overdue|risk|interest|k9|community
  *   GET  /services/apexrest/wcfapp/v1/person?id=<Contact Id>
+ *   GET  /services/apexrest/wcfapp/v1/photo?id=<Contact Id>     that person's own profile photo, as the picture itself, for whoever may open the page
  *   GET  /services/apexrest/wcfapp/v1/work?filter=mine|unassigned|calls|unreached   (also)
  *   GET  /services/apexrest/wcfapp/v1/staff                     people who can be assigned (WCF_App_User holders)
  *   GET  /services/apexrest/wcfapp/v1/scores?id=<Contact Id>    one person's score totals: the score viewer only (WCF_AppSafety)
@@ -85,16 +86,24 @@ global with sharing class WCF_AppApi {
                 send((Integer) a.get('status'), a.get('body'));
                 return;
             }
-            if (route == 'person') {
+            if (route == 'person' || route == 'photo') {
                 Id cid = toId(req.params.get('id'), Contact.SObjectType);
                 if (cid == null) { send(400, err('bad_id')); return; }
                 if (WCF_AppSafety.isOwn(cid)) { send(403, err('own_record')); return; }
+                if (route == 'photo') {
+                    // WCF_MemberPhoto reads in system mode, so whether this user may see the person is asked first.
+                    if (Database.query('SELECT Id FROM Contact WHERE Id = :cid LIMIT 1', AccessLevel.USER_MODE).isEmpty()) { send(404, err('not_found')); return; }
+                    WCF_MemberPhoto.sendPicture(cid, photoOf(cid));
+                    return;
+                }
                 Map<String, Object> p = person(cid);
                 if (p == null) { send(404, err('not_found')); return; }
                 send(200, p);
                 return;
             }
             send(404, err('not_found'));
+        } catch (WCF_MemberPhoto.StopException e) {
+            send(e.status, err(e.code));        // no photo, or one the app can't show
         } catch (System.QueryException e) {
             send(403, err('forbidden'));        // USER_MODE: an object or field the user can't read
         } catch (System.NoAccessException e) {
@@ -507,13 +516,16 @@ global with sharing class WCF_AppApi {
             'person' => new Map<String, Object>{
                 'id' => c.Id, 'name' => c.Name, 'email' => c.Email,
                 'phone' => String.isNotBlank(c.MobilePhone) ? c.MobilePhone : c.Phone,
-                'city' => c.MailingCity, 'state' => c.MailingState
+                'city' => c.MailingCity, 'state' => c.MailingState, 'photo' => photoOf(cid) != null
             },
             'tracks' => tracks,
             'outreach' => outs,
             'canViewScores' => WCF_AppSafety.canSeeScores()
         };
     }
+
+    /** Their current profile photo, or null (WCF_MemberPhoto: the File on the Contact). */
+    static Id photoOf(Id cid) { return WCF_MemberPhoto.photosFor(new Set<Id>{ cid }).get(cid); }
 
     static Map<String, Object> trackOut(String key, String label, String current, List<WCF_TrackChecklist.Step> steps) {
         List<Object> out = new List<Object>();

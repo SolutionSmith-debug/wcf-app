@@ -84,6 +84,32 @@ private class WCF_AppApiTest {
         System.assertEquals(400, call('GET', 'person', new Map<String, String>{ 'id' => outId }, null).get('_status'), 'wrong object type');
     }
 
+    @IsTest static void theirPhotoOnThePersonPage() {
+        Contact c = [SELECT Id FROM Contact WHERE LastName = 'AppApiTest' LIMIT 1];
+        Map<String, String> q = new Map<String, String>{ 'id' => c.Id };
+        System.assertEquals(false, ((Map<String, Object>) call('GET', 'person', q, null).get('person')).get('photo'));
+        System.assertEquals(404, call('GET', 'photo', q, null).get('_status'), 'none yet');
+        System.assertEquals(400, call('GET', 'photo', new Map<String, String>{ 'id' => 'bad' }, null).get('_status'));
+        Blob jpeg = EncodingUtil.base64Decode('/9j/4AAQSkZJRgABAQAAAQABAAD/2Q==');
+        ContentVersion v = new ContentVersion(Title = WCF_MemberPhoto.TITLE, PathOnClient = 'photo.jpg', VersionData = jpeg);
+        insert v;
+        insert new ContentDocumentLink(LinkedEntityId = c.Id, ShareType = 'V', ContentDocumentId = [SELECT ContentDocumentId FROM ContentVersion WHERE Id = :v.Id].ContentDocumentId);
+        System.assertEquals(true, ((Map<String, Object>) call('GET', 'person', q, null).get('person')).get('photo'));
+        RestRequest req = new RestRequest();
+        req.requestURI = '/services/apexrest/wcfapp/v1/photo';
+        req.params.putAll(q);
+        RestContext.request = req;
+        RestContext.response = new RestResponse();
+        System.runAs(responder()) { WCF_AppApi.doGet(); }
+        System.assertEquals(200, RestContext.response.statusCode);
+        System.assertEquals(jpeg, RestContext.response.responseBody);
+        System.assertEquals(String.valueOf(c.Id), RestContext.response.headers.get('X-WCF-Contact'));
+        User plain = WCF_AppTestRoles.account('noapp', WCF_AppTestRoles.minimumAccess(), new List<String>());
+        RestContext.response = new RestResponse();
+        System.runAs(plain) { WCF_AppApi.doGet(); }
+        System.assert(RestContext.response.statusCode == 403 || RestContext.response.statusCode == 404, 'someone who may not see the person gets no picture');
+    }
+
     @IsTest static void recordOutreach() {
         WCF_Outreach__c o = [SELECT Id FROM WCF_Outreach__c WHERE Reason__c = 'High-Risk Result' LIMIT 1];
         Map<String, Object> r = call('POST', 'outreach', null, JSON.serialize(new Map<String, Object>{ 'id' => o.Id, 'status' => 'Contacted', 'note' => 'Spoke by phone' }));
