@@ -32,7 +32,7 @@ describe("what Salesforce says about them", () => {
     expect(tryingWords({ ...T, sent: 5 }, day)).toContain("comes back to you 2026-12-25");
     expect(tryingWords({ ...T, on: false }, day)).toBe("Automatic emails are switched off, so none go out.");
     expect(tryingWords({ ...T, state: "decide", why: "no_email", sent: 0 }, day)).toMatch(/no email address on file/);
-    expect(tryingWords({ ...T, state: "stopped", why: "staff" }, day)).toContain("Someone on staff stopped");
+    expect(tryingWords({ ...T, state: "stopped", why: "staff" }, day)).toBe("2 of 5 automatic emails sent. Emails stopped by staff. They stay stopped until someone starts them again.");
   });
 });
 
@@ -75,6 +75,16 @@ describe("stopping and starting the emails", () => {
     expect((await post(ck, `${ID}/emails`, { do: "start" })).body.item?.trying).toMatchObject({ state: "emailing", sent: 0 });
     const log = (await env.DB.prepare("SELECT record_id, detail FROM audit_log WHERE action = 'outreach.emails' ORDER BY id").all()).results;
     expect(log).toEqual([{ record_id: ID, detail: "stop" }, { record_id: ID, detail: "start" }]);
+  });
+  it("Stop holds for the person: the next one they couldn't be reached about joins stopped, until someone presses Start", async () => {
+    const ck = await signIn(), risk = "a0XSAMPLE000001", interest = "a0XSAMPLE000013";   // both Jordan's
+    await post(ck, `${interest}/emails`, { do: "stop" });
+    const joined = (await post(ck, risk, { status: "Unable to Reach" })).body.item!.trying!;
+    expect(joined).toMatchObject({ state: "stopped", why: "staff", nextOn: null });
+    expect(tryingWords(joined, day)).toBe("Emails stopped by staff. They stay stopped until someone starts them again.");
+    await post(ck, `${risk}/emails`, { do: "start" });
+    const items = (await (await call(mockEnv, `${LOCAL}/api/work?filter=unreached`, { cookie: ck })).json<{ items: WorkItem[] }>()).items;
+    expect(items.filter((i) => [risk, interest].includes(i.id)).map((i) => i.trying?.state)).toEqual(["emailing", "emailing"]);
   });
   it("refuses anything else, someone who isn't in the group, and a request from another site", async () => {
     const ck = await signIn();

@@ -7,6 +7,8 @@
  *   emailing   an email goes out every few days (WCF_Retry_Rule__c: 2 days apart, 5 at most, unless changed)
  *   stopped    a staff member stopped the emails
  *   decide     the emails ended by themselves (Retry_Why__c), and staff decide what to do next
+ * Stop is for the person and holds until staff press Start (Seth, Dec 27 2026): the next follow-up of theirs that staff couldn't
+ * reach them about joins the group stopped. Retry_Why__c = staff is that hold, so it stays on a follow-up that leaves the group.
  * It leaves the group when its status changes. A follow-up closed as Unable to Reach before this was built has no state, so
  * it never comes back by itself and never gets an email.
  *
@@ -23,6 +25,8 @@
  */
 public without sharing class WCF_OutreachRetry implements Callable {
     public static final String EMAILING = 'emailing', STOPPED = 'stopped', DECIDE = 'decide';
+    /** Retry_Why__c when staff pressed Stop. */
+    static final String BY_STAFF = 'staff';
     public static final String GROUP_WHERE = '(Status__c = \'Unable to Reach\' AND Retry_State__c != null)';
     /** Everything staff still have to work: what was always open, and the group. */
     public static final String WORK_WHERE = '(' + WCF_Outreach.OPEN_WHERE + ' OR ' + GROUP_WHERE + ')';
@@ -84,7 +88,9 @@ public without sharing class WCF_OutreachRetry implements Callable {
         if (joins.isEmpty()) return;
         // Someone already being emailed about another follow-up carries on from there: two follow-ups never mean twice the emails.
         Map<Id, WCF_Outreach__c> had = new Map<Id, WCF_Outreach__c>();
+        Set<Id> held = new Set<Id>();
         for (WCF_Outreach__c x : others(joins)) {
+            if (isHeld(x)) held.add(key(x));
             if (!inGroup(x) || key(x) == null) continue;
             WCF_Outreach__c best = had.get(key(x));
             if (best == null || count(x) > count(best)) had.put(key(x), x);
@@ -92,16 +98,20 @@ public without sharing class WCF_OutreachRetry implements Callable {
         Date day = todayEt();
         for (WCF_Outreach__c o : joins) {
             WCF_Outreach__c x = key(o) == null ? null : had.get(key(o));
-            o.Retry_State__c = EMAILING;
-            o.Retry_Why__c = null;
+            Boolean stay = isHeld(o) || (key(o) != null && held.contains(key(o)));
+            o.Retry_State__c = stay ? STOPPED : EMAILING;
+            o.Retry_Why__c = stay ? BY_STAFF : null;
             o.Retry_Since__c = System.now();
             o.Retry_Count__c = x == null ? 0 : count(x);
             o.Retry_Last_On__c = x == null ? null : x.Retry_Last_On__c;
-            o.Retry_Next_On__c = nextDay(o.Retry_Last_On__c, day);
+            o.Retry_Next_On__c = stay ? null : nextDay(o.Retry_Last_On__c, day);
         }
     }
+    /** Staff stopped this person's emails and nobody has started them again, whatever became of this follow-up since. */
+    static Boolean isHeld(WCF_Outreach__c o) { return o.Retry_Why__c == BY_STAFF; }
     static void clear(WCF_Outreach__c o) {
-        o.Retry_State__c = null; o.Retry_Why__c = null; o.Retry_Since__c = null;
+        if (!isHeld(o)) o.Retry_Why__c = null;
+        o.Retry_State__c = null; o.Retry_Since__c = null;
         o.Retry_Count__c = null; o.Retry_Last_On__c = null; o.Retry_Next_On__c = null;
     }
     /** Tomorrow at the soonest, so there is time to put a mistaken press right. */
@@ -116,7 +126,7 @@ public without sharing class WCF_OutreachRetry implements Callable {
     static List<WCF_Outreach__c> others(List<WCF_Outreach__c> rows) {
         Set<Id> ids = new Set<Id>(), contacts = new Set<Id>(), leads = new Set<Id>();
         for (WCF_Outreach__c o : rows) { ids.add(o.Id); if (o.Contact__c != null) contacts.add(o.Contact__c); else if (o.Lead__c != null) leads.add(o.Lead__c); }
-        return [SELECT Id, Contact__c, Lead__c, Status__c, Opened_On__c, Last_Update_On__c, Retry_State__c, Retry_Count__c, Retry_Last_On__c, Retry_Next_On__c
+        return [SELECT Id, Contact__c, Lead__c, Status__c, Opened_On__c, Last_Update_On__c, Retry_State__c, Retry_Why__c, Retry_Count__c, Retry_Last_On__c, Retry_Next_On__c
             FROM WCF_Outreach__c WHERE Id NOT IN :ids AND ((Contact__c != null AND Contact__c IN :contacts) OR (Contact__c = null AND Lead__c != null AND Lead__c IN :leads))];
     }
 
@@ -129,17 +139,25 @@ public without sharing class WCF_OutreachRetry implements Callable {
         for (WCF_Outreach__c x : others(new List<WCF_Outreach__c>{ o })) if (inGroup(x) && x.Retry_State__c == EMAILING) ids.add(x.Id);
         List<WCF_Outreach__c> ups = new List<WCF_Outreach__c>();
         for (WCF_Outreach__c x : [SELECT Id, Log__c, Status__c, Retry_State__c FROM WCF_Outreach__c WHERE Id IN :ids FOR UPDATE])
-            if (inGroup(x) && x.Retry_State__c == EMAILING) ups.add(new WCF_Outreach__c(Id = x.Id, Retry_State__c = STOPPED, Retry_Why__c = 'staff', Retry_Next_On__c = null,
+            if (inGroup(x) && x.Retry_State__c == EMAILING) ups.add(new WCF_Outreach__c(Id = x.Id, Retry_State__c = STOPPED, Retry_Why__c = BY_STAFF, Retry_Next_On__c = null,
                 Log__c = withLine(x.Log__c, line(UserInfo.getName(), 'Stopped the automatic emails'))));
         update ups;
     }
 
-    /** A staff member starts them again from the first one. */
+    /** A staff member starts them again from the first one, for every follow-up of this person's that staff had stopped. */
     public static void start(Id oid) {
-        WCF_Outreach__c o = [SELECT Id, Log__c, Status__c, Retry_State__c, Retry_Last_On__c FROM WCF_Outreach__c WHERE Id = :oid FOR UPDATE];
-        if (!inGroup(o) || o.Retry_State__c == EMAILING) return;
-        update new WCF_Outreach__c(Id = oid, Retry_State__c = EMAILING, Retry_Why__c = null, Retry_Since__c = System.now(), Retry_Count__c = 0,
-            Retry_Next_On__c = nextDay(o.Retry_Last_On__c, todayEt()), Log__c = withLine(o.Log__c, line(UserInfo.getName(), 'Started the automatic emails again')));
+        WCF_Outreach__c asked = [SELECT Id, Contact__c, Lead__c, Status__c, Retry_State__c FROM WCF_Outreach__c WHERE Id = :oid];
+        if (!inGroup(asked) || asked.Retry_State__c == EMAILING) return;
+        List<Id> ids = new List<Id>{ oid };
+        for (WCF_Outreach__c x : others(new List<WCF_Outreach__c>{ asked })) if (isHeld(x)) ids.add(x.Id);
+        List<WCF_Outreach__c> ups = new List<WCF_Outreach__c>();
+        for (WCF_Outreach__c x : [SELECT Id, Log__c, Status__c, Retry_State__c, Retry_Last_On__c FROM WCF_Outreach__c WHERE Id IN :ids FOR UPDATE]) {
+            if (!inGroup(x)) { ups.add(new WCF_Outreach__c(Id = x.Id, Retry_Why__c = null)); continue; }   // out of the group: only the hold goes
+            if (x.Retry_State__c == EMAILING) continue;
+            ups.add(new WCF_Outreach__c(Id = x.Id, Retry_State__c = EMAILING, Retry_Why__c = null, Retry_Since__c = System.now(), Retry_Count__c = 0,
+                Retry_Next_On__c = nextDay(x.Retry_Last_On__c, todayEt()), Log__c = withLine(x.Log__c, line(UserInfo.getName(), 'Started the automatic emails again'))));
+        }
+        update ups;
     }
 
     // Its own small helpers: this class also runs in an org without the web app's classes.

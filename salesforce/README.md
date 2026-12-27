@@ -494,6 +494,8 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - A follow-up recorded as Unable to Reach joins a group of its own: `WCF_OutreachRetryTrigger` sets `Retry_State__c` and five more fields on
   `WCF_Outreach__c`, and clears them when the status changes. So it is the same from the app, the one-tap page and Salesforce. One
   closed that way before this was built has no state: it stays closed and gets no email.
+- Stop holds for the person until staff press Start (Seth, Dec 27 2026). The hold is `Retry_Why__c` = `staff`: it stays on a follow-up that
+  leaves the group, and the next one of theirs joins the group stopped.
 - `WCF_OutreachRetry` sends the emails, once a day (`WCF_OutreachRetryScheduler`), needs none of the web app's classes (nor does its own test), and is the only place that says who
   is in the group (`WORK_WHERE`, `inGroup`). Its header says what ends the emails. `WCF_AppReach` `emails` lets staff stop or start them.
 - The rule is the custom setting `WCF_Retry_Rule__c` (Setup, Custom Settings, Manage): On, Really Send, Days Between Emails (2), Most Emails (5).

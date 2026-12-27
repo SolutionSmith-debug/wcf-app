@@ -78,6 +78,7 @@ function seed(): MockOutreach[] {
 let store: MockOutreach[] = seed();
 /** Test hook: restore the sample set. */
 export function resetMock(): void {
+  held.clear();
   store = seed();
   sampleStages.clear();
 }
@@ -229,7 +230,8 @@ export function mockUpdateOutreach(id: string, status: OutreachStatus, note: str
   // As Salesforce does: someone a colleague already reached isn't moved to the couldn't-reach group by an out-of-date page.
   if (status === "Unable to Reach" && !OPEN(o)) throw new SalesforceError("upstream", "salesforce 409", "closed");
   const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
-  if (status !== "Unable to Reach") o.trying = null; else o.trying ??= trying(0, 0);
+  if (status !== "Unable to Reach") o.trying = null;
+  else o.trying ??= o.personId !== null && held.has(o.personId) ? { ...trying(0, 0), state: "stopped", why: "staff", nextOn: null } : trying(0, 0);
   o.status = status;
   o.lastUpdateDaysAgo = 0;
   o.lastUpdateBy = "Sample Staff";
@@ -263,12 +265,17 @@ export function mockTried(id: string, what: string): WorkItem {
   return toItem(o);
 }
 
+/** People whose automatic emails staff stopped: it holds until someone starts them again. */
+const held = new Set<string>();
 /** Stops the automatic emails to someone in the group, or starts them again from the first. */
 export function mockEmails(id: string, what: "stop" | "start"): WorkItem {
   const o = store.find((x) => x.id === id);
   if (!o) throw new SalesforceError("not_found", "not found");
   if (!o.trying) throw new SalesforceError("upstream", "salesforce 409", "closed");
-  o.trying = what === "stop" ? { ...o.trying, state: "stopped", why: "staff", nextOn: null } : trying(0, 0);
+  // Stop and Start are for the person, so for every follow-up of theirs in the group.
+  if (o.personId) what === "stop" ? held.add(o.personId) : held.delete(o.personId);
+  for (const x of store) if (x === o || (o.personId !== null && x.personId === o.personId && x.trying && x.trying.state === (what === "stop" ? "emailing" : "stopped")))
+    x.trying = what === "stop" ? { ...x.trying!, state: "stopped", why: "staff", nextOn: null } : trying(0, 0);
   logLine(o, what === "stop" ? "Stopped the automatic emails" : "Started the automatic emails again");
   return toItem(o);
 }

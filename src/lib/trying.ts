@@ -31,7 +31,7 @@ const ENDED: Record<TryingWhy, string> = {
   opted_out: "They asked not to get email from WCF, so no automatic emails go out. Decide what to do next.",
   do_not_contact: "They\u2019re marked do not contact, so no automatic emails go out. Record it as done.",
   failed: "The last automatic email didn\u2019t go out. Check the address, then start the emails again or try another way.",
-  staff: "Someone on staff stopped the automatic emails.",
+  staff: "Emails stopped by staff. They stay stopped until someone starts them again.",
 };
 const some = (n: number, most: number) => (n === 0 ? "No automatic email yet" : `${n} of ${most} automatic emails sent`);
 

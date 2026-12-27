@@ -527,7 +527,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - A follow-up recorded as "Couldn't reach them" is still open work, high-risk included: Home, `/work?filter=unreached`, the person page and Summaries all show the
   group (`src/lib/trying.ts`, `src/components/TryingLine.tsx`, Apex `WCF_OutreachRetry`). `WCF_OutreachRetry.GROUP_WHERE` alone says who is in it. Older ones closed before this never rejoin by themselves.
 - The emails: one every 2 days, 5 at most, then staff decide. They stop when someone reaches the person, on do not contact or an email opt-out, or when
-  staff press Stop. Days and number are a setting (`WCF_Retry_Rule__c`), never code; with nothing saved there, no email goes out. One email a person, however many follow-ups.
+  staff press Stop, which holds for the person, new follow-ups too, until someone presses Start (Seth, Dec 27 2026). Days and number are a setting (`WCF_Retry_Rule__c`), never code; with nothing saved there, no email goes out. One email a person, however many follow-ups.
 - The email never says why, names no program, score, flag or staff member, and shows the crisis lines. The app can't see a reply to info@: staff record it.
 - Agents get none of the high-risk ones. The audit log gets the follow-up and whether the emails were stopped or started, nothing else.
 
