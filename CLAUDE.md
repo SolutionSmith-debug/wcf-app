@@ -241,6 +241,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Volunteering needs an agreement to WCF's volunteer policies and waiver, saved on the person's record ("Yes, we should save it to their
   record"): a `WCF_Volunteer_Agreement__c` with the day, version and words, never edited. The words and version are `VOLUNTEER_TERMS`
   (`src/lib/member-events.ts`), never the browser's: when WCF changes the policies page, change the version and everyone is asked again.
+  Check-in marks someone with none saved "No agreement yet" and counts them (Seth, Dec 27 2026); it is a reminder, and never stops a check-in.
 - Hours outside an event (`worker/hours.ts`, `hours-link.ts`, `hours-staff.ts`, `hours-pdf.ts`, Apex `WCF_VolunteerHours`, `WCF_MemberHours`, `WCF_AppHours`; Seth
   and A.J., Dec 23 2026): a volunteer logs them in the app or from their own link; only super admins and community relations approve, change,
   leave out or add them, never their own. On `/volunteers`, "To approve" is its own tab, and staff find a volunteer

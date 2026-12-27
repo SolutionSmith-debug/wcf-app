@@ -150,6 +150,9 @@ export function mockEvents(): EventsList {
   return { asOf: new Date().toISOString(), today: t, events: evs.map(summary) };
 }
 
+/** The sample volunteers with an agreement saved: the same ones as on Event sign-ups (worker/event-signups.ts). */
+const AGREED = new Set(["003SAMPLE0000101", "003SAMPLE0000102", "003SAMPLE0000104", "003SAMPLE0000004"]);
+
 function row(e: Ev, contactId: string): EventPerson {
   const p = personOf(contactId);
   const s = signups.find((x) => x.eventId === e.id && x.contactId === contactId) ?? null;
@@ -157,6 +160,7 @@ function row(e: Ev, contactId: string): EventPerson {
   return {
     contactId, name: p ? nameOf(p) : "Unknown", signup: s?.status ?? null, came: !!h,
     checkedInAt: h?.inAt ?? null, checkedOutAt: h?.outAt ?? null, hours: h?.hours ?? null, method: h?.method ?? null, own: false,
+    agreed: AGREED.has(contactId),
   };
 }
 

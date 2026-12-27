@@ -110,6 +110,19 @@ private class WCF_AppEventsTest {
         System.assert(WCF_AppEvents.NOT_GOING.containsAll(WCF_AppEvents.INVITED));
     }
 
+    @IsTest static void saysWhoHasNoAgreementYetAndStillChecksThemIn() {
+        Id e = ev('ZZTEST Pantry Today'), ava = who('ZZTESTVolOne'), ben = who('ZZTESTVolTwo');
+        insert new WCF_Volunteer_Agreement__c(Contact__c = ava, Agreed_On__c = System.now().addDays(-400), Version__c = '2025-01-01', Wording__c = 'I agree.', Source__c = 'WCF app');
+        System.runAs(staff()) {
+            Map<String, Object> d = call('GET', 'event', new Map<String, String>{ 'id' => e }, null, 200);
+            System.assertEquals(true, person(d, ava).get('agreed'), 'any version counts');
+            System.assertEquals(false, person(d, ben).get('agreed'));
+            d = call('POST', 'checkin', null, new Map<String, Object>{ 'eventId' => e, 'contactId' => ben, 'method' => 'Tap' }, 200);
+            Map<String, Object> last = (Map<String, Object>) d.get('last');
+            System.assertEquals(new List<Object>{ true, false }, new List<Object>{ last.get('came'), last.get('agreed') }, 'checked in all the same');
+        }
+    }
+
     @IsTest static void checkInCheckOutAndUndo() {
         Id e = ev('ZZTEST Pantry Today'), ava = who('ZZTESTVolOne'), ben = who('ZZTESTVolTwo');
         System.runAs(staff()) {

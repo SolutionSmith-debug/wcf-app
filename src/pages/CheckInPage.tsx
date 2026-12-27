@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { eventErrorText, eventsApi, type WalkIn } from "../lib/events-api";
-import type { EventDetail, EventPerson, EventSummary } from "../lib/events-types";
+import { checkedInText, needsAgreement, type EventDetail, type EventPerson, type EventSummary } from "../lib/events-types";
 import { dueDate, timeOfDay, todayEt } from "../lib/format";
 import { onLink } from "../lib/router";
 import { EventTabs, Face, useEventPhotos } from "../components/events/EventTabs";
@@ -125,9 +125,10 @@ export function CheckInEventPage({ id }: { id: string }) {
   const e = d.event;
   const t = find.trim().toLowerCase();
   const people = d.people.filter((p) => (show === "all" || (show === "here") === p.came) && (!t || p.name.toLowerCase().includes(t)));
+  const noAgreement = d.people.filter(needsAgreement).length;
   const name = (x: EventDetail, fallback: string) => x.last?.name ?? fallback;
 
-  const checkIn = (p: EventPerson) => act(p.contactId, () => eventsApi.checkIn(id, p.contactId), (x) => ({ text: `${name(x, p.name)} is checked in.`, undo: x.last ?? undefined }));
+  const checkIn = (p: EventPerson) => act(p.contactId, () => eventsApi.checkIn(id, p.contactId), (x) => ({ text: checkedInText(x.last ?? p, `${name(x, p.name)} is checked in.`), undo: x.last ?? undefined }));
   const undo = (p: EventPerson) => act(p.contactId, () => eventsApi.undo(id, p.contactId), (x) => ({ text: `Check-in undone for ${name(x, p.name)}.` }));
   const checkOut = (p: EventPerson) => act(p.contactId, () => eventsApi.checkOut(id, p.contactId), (x) => ({ text: `${name(x, p.name)} is checked out${x.last?.hours ? ` with ${hoursText(x.last.hours)}` : ""}.` }));
   const setHours = (p: EventPerson, h: number) => act(p.contactId, () => eventsApi.setHours(id, p.contactId, h), (x) => ({ text: `${hoursText(h)} saved for ${name(x, p.name)}.` }));
@@ -160,7 +161,9 @@ export function CheckInEventPage({ id }: { id: string }) {
         <Stat n={e.checkedIn} label="checked in" />
         <Stat n={e.hours} label="hours given" hours />
         {e.hoursToFill > 0 && <Stat n={e.hoursToFill} label="without hours" />}
+        {noAgreement > 0 && <Stat n={noAgreement} label="no agreement yet" />}
       </div>
+      {noAgreement > 0 && <p className="hint">No agreement yet: they haven&rsquo;t agreed to WCF&rsquo;s volunteer policies and waiver. Hand them the app or a paper form. You can still check them in.</p>}
 
       {e.open ? (
         <div className="scan-cta">
@@ -196,6 +199,7 @@ export function CheckInEventPage({ id }: { id: string }) {
               <div className="vol-who">
                 {p.own ? <span className="vol-name">{p.name}</span> : <span className="vol-name"><PersonLink id={p.contactId} name={p.name} /></span>}
                 <span className="row-meta">{statusLine(p)}</span>
+                {needsAgreement(p) && <span className="tag">No agreement yet</span>}
               </div>
               <div className="vol-acts">
                 {p.own ? (
@@ -296,7 +300,10 @@ function WalkIns({ d, busy, act, children }: { d: EventDetail; busy: string | nu
 
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ok = await act("walkin", () => eventsApi.walkIn(id, w), (x) => ({ text: `${x.last?.name ?? `${w.firstName} ${w.lastName}`} is added and checked in.`, undo: x.last ?? undefined }));
+    const ok = await act("walkin", () => eventsApi.walkIn(id, w), (x) => {
+      const what = `${x.last?.name ?? `${w.firstName} ${w.lastName}`} is added and checked in.`;
+      return { text: x.last ? checkedInText(x.last, what) : what, undo: x.last ?? undefined };
+    });
     if (ok) setW({ firstName: "", lastName: "", email: "", phone: "" });
   };
   const field = (k: keyof WalkIn, label: string, type: string, auto: string, max: number) => (
@@ -319,7 +326,10 @@ function WalkIns({ d, busy, act, children }: { d: EventDetail; busy: string | nu
               {onList.has(p.id)
                 ? <span className="row-meta">Checked in</span>
                 : <button type="button" className="btn-red" disabled={busy !== null} aria-label={`Check in ${p.name}`}
-                    onClick={() => void act(p.id, () => eventsApi.checkIn(id, p.id, "Walk-in"), (x) => ({ text: `${x.last?.name ?? p.name} is checked in.`, undo: x.last ?? undefined }))}>Check in</button>}
+                    onClick={() => void act(p.id, () => eventsApi.checkIn(id, p.id, "Walk-in"), (x) => {
+                      const what = `${x.last?.name ?? p.name} is checked in.`;
+                      return { text: x.last ? checkedInText(x.last, what) : what, undo: x.last ?? undefined };
+                    })}>Check in</button>}
             </div>
           </>
         )}

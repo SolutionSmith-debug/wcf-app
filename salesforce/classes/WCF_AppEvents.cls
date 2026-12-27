@@ -239,6 +239,7 @@ global with sharing class WCF_AppEvents {
             byKey.put(k, p);
         }
         order.sort();
+        Set<Id> agreed = agreedOf(names.keySet());
         List<Object> people = new List<Object>();
         Integer came = 0, toFill = 0;
         Decimal given = 0;
@@ -247,6 +248,7 @@ global with sharing class WCF_AppEvents {
             Id p = byKey.get(k);
             GW_Volunteers__Volunteer_Hours__c h = hs.get(p);
             Map<String, Object> row = row(p, names.get(p), members.get(p), h);
+            row.put('agreed', agreed == null ? null : agreed.contains(p));
             people.add(row);
             if (isHere(h)) {
                 came++;
@@ -270,6 +272,14 @@ global with sharing class WCF_AppEvents {
     /** At the event: checked in (Confirmed with a check-in time, until hours are given) or Completed. */
     static Boolean isHere(GW_Volunteers__Volunteer_Hours__c h) {
         return h != null && (h.GW_Volunteers__Status__c == DONE || h.Checked_In_At__c != null);
+    }
+
+    /**
+     * Who has an agreement to WCF's volunteer policies and waiver saved, whichever version. Null when this user may not read
+     * them: the page then says nothing about agreements, and check-in works as before.
+     */
+    static Set<Id> agreedOf(Set<Id> who) {
+        return Schema.sObjectType.WCF_Volunteer_Agreement__c.isAccessible() ? WCF_AppEventSignups.agreements(who).keySet() : null;
     }
 
     static Map<String, Object> row(Id p, String name, CampaignMember m, GW_Volunteers__Volunteer_Hours__c h) {

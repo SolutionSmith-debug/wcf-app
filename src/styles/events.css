@@ -13,6 +13,7 @@
 .vol-list { margin-top: 8px; }
 .rows li.vol-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; }
 .vol-who { display: flex; flex-direction: column; min-width: 0; }
+.vol-who .tag { align-self: flex-start; margin-top: 4px; }
 .vol-name { font-weight: 700; font-size: 17px; overflow-wrap: anywhere; }
 .vol-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
 .vol-acts .btn-red { padding: 10px 16px; }

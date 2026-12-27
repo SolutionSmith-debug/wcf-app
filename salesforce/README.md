@@ -1121,7 +1121,8 @@ Salesforce (V4S, namespace `GW_Volunteers`), which WCF already has.
   everyone who signed up for an event in the last two years in one list, with their events and what staff notes add up to
   (`WCF_AppEventSignups` counts both; inactive people by name only). The Volunteers page asks `people`; `volunteers` and
   `wcfeventsignups/v1/people` can go once no live site uses them. Deploy both classes and their tests together. Sends names,
-  sign-up status, times and hours only: never an email, phone number or note. A staff member can't check themselves
+  sign-up status, times, hours and whether a volunteer agreement is saved (any version; needs `WCF_AppEventSignups`): never an
+  email, phone number or note. A staff member can't check themselves
   in or give themselves hours (`WCF_AppSafety.isOwn`). Walk-ins match an existing Contact only when the email (or
   mobile) AND last name agree; an address someone else uses sends staff back to search.
 - Skills map: `map` sends one row per active volunteer (skills, skill groups, rough place) with no name or Id, and

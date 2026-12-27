@@ -118,6 +118,7 @@ function shapePerson(p: Record<string, unknown> | null): EventPerson | null {
   return {
     contactId, name: str(p.name, 121) ?? "Unknown", signup: str(p.signup, 40), came: p.came === true,
     checkedInAt: iso(p.checkedInAt), checkedOutAt: iso(p.checkedOutAt), hours: num(p.hours, 24), method: method(p.method), own: p.own === true,
+    agreed: typeof p.agreed === "boolean" ? p.agreed : null,
   };
 }
 
