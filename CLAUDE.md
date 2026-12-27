@@ -327,7 +327,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   waiting. A member is never told why a post was held or taken down, or who reported what. WCF's posts read "Warriors
   Choice Foundation", never a staff name.
 - A moderator never decides on a post they wrote as a participant. Agents never get community posts. The audit log gets
-  post, reply, report, show, hide and its picked reason: never the words, the watch phrases, who reported or who wrote to whom.
+  post, reply, report, show, hide and its picked reason: never the words, the watch phrases or who wrote to whom. It keeps who sent a report (Seth, Dec 27 2026:
+  "let's keep it, but only visible to the appropriate staff"): Systems leaves that off unless the person looking is a community moderator.
 
 - "Alumni" is what members and staff read for people who finished (A.J. and Seth, Dec 24 2026); the code, the routes to the Worker and Salesforce still say graduates.
 - Open to contact (Seth and A.J., Dec 24 2026; `src/lib/contacts.ts`, `src/member/OpenContacts.tsx`, Apex `WCF_ForumContacts`): coaches and alumni who chose it, on Alumni and in Community. Starts off;

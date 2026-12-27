@@ -443,6 +443,9 @@ app.get("/api/summary/:program", requireSession, async (c) => {
   }
 });
 
+/** A member's report of a post (worker/forum.ts) or of a private message (worker/messages.ts): its record is who reported. */
+const isReport = (r: { action: string; detail: string | null }): boolean => (r.action === "member.forum" || r.action === "member.messages") && r.detail === "report";
+
 app.get("/api/systems", requireSession, async (c) => {
   try {
     const data = await source(c).systems();
@@ -450,8 +453,12 @@ app.get("/api/systems", requireSession, async (c) => {
       const rows = await c.env.DB.prepare(
         "SELECT at, actor_name, action, record_id, outcome, detail FROM audit_log ORDER BY at DESC, id DESC LIMIT 100",
       ).all<{ at: number; actor_name: string | null; action: string; record_id: string | null; outcome: string; detail: string | null }>();
+      // Who reported a community post or a private message is kept, for community moderators only (Seth, Dec 27 2026:
+      // "let's keep it, but only visible to the appropriate staff"). Asked only when there is one; no answer means no.
+      const reports = rows.results.some(isReport);
+      const showReporter = reports && !useMock(c.env, c.req.url) && (await myTrack(c)).roles.includes("WCF_Community_Moderator");
       data.appLog = rows.results.map((r) => ({
-        at: new Date(r.at * 1000).toISOString(), actor: r.actor_name, action: r.action, recordId: r.record_id, outcome: r.outcome, detail: r.detail,
+        at: new Date(r.at * 1000).toISOString(), actor: r.actor_name, action: r.action, recordId: isReport(r) && !showReporter ? null : r.record_id, outcome: r.outcome, detail: r.detail,
       }));
       data.outbox = c.env.MAIL_MODE === "send" && c.env.MAIL_ALLOW === "*" ? null : await readOutbox(c.env);
       // The hourly watchdog's last look (labels, states and times only) and whether Google Chat notices are set up.
