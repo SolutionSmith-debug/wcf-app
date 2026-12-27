@@ -212,8 +212,8 @@ private class WCF_ForumTest {
         System.assertEquals('F', v.get('initial'));
         System.assertEquals(false, v.get('mine'));
         System.assertEquals(new Set<String>{ 'id', 'state', 'mine', 'wcf', 'first', 'initial', 'photo', 'text', 'at', 'to', 'count', 'newest', 'person', 'topic', 'picture', 'alt', 'workout', 'shownOn', 'nameless',
-            'title', 'feature', 'month', 'about', 'aboutMe', 'dog', 'gift', 'video' }, v.keySet());
-        for (String k : new List<String>{ 'feature', 'month', 'about', 'dog', 'gift' }) System.assertEquals(null, v.get(k), 'only a post from WCF carries ' + k);
+            'title', 'feature', 'month', 'about', 'aboutMe', 'aboutPhoto', 'dog', 'gift', 'video' }, v.keySet());
+        for (String k : new List<String>{ 'feature', 'month', 'about', 'aboutPhoto', 'dog', 'gift' }) System.assertEquals(null, v.get(k), 'only a post from WCF carries ' + k);
         System.assertEquals('A subject', v.get('title'));
         System.assertNotEquals(null, v.get('person'), 'for the app only: Message and Block');
         System.assert(!JSON.serialize(f).contains('ForumOne'), 'never a last name');
@@ -1150,6 +1150,13 @@ private class WCF_ForumTest {
     static Map<String, Object> spotlight(Id about) {
         return new Map<String, Object>{ 'kind' => 'wcf', 'text' => 'A good month', 'title' => 'Spotlight', 'feature' => 'spotlight', 'month' => '2026-12', 'about' => about, 'dog' => 'Juniper' };
     }
+    static Id profilePhoto(Id contact) {
+        ContentVersion v = new ContentVersion(Title = WCF_MemberPhoto.TITLE, PathOnClient = 'p.jpg', VersionData = JPEG);
+        insert v;
+        Id doc = [SELECT ContentDocumentId FROM ContentVersion WHERE Id = :v.Id].ContentDocumentId;
+        insert new ContentDocumentLink(ContentDocumentId = doc, LinkedEntityId = contact, ShareType = 'I');
+        return doc;
+    }
     static Integer asks(Id cid) { return (Integer) send(false, 'GET', 'new', new Map<String, String>{ 'contact' => cid }, null).get('asks'); }
 
     @IsTest static void onlyWcfWritesInItsOwnSpaces() {
@@ -1211,6 +1218,24 @@ private class WCF_ForumTest {
         System.assertEquals(null, space(feed(di), 'wcf'));
         System.assertEquals(404, member('about', new Map<String, Object>{ 'contact' => ann, 'post' => post, 'yes' => true }).get('_status'));
         System.runAs(mod) { System.assertEquals('needs_yes', staff('decide', new Map<String, Object>{ 'post' => post, 'action' => 'show' }).get('error')); }
+        Test.stopTest();
+    }
+
+    @IsTest static void whoeverReadsThePostAboutThemSeesTheirPhoto() {
+        User mod = open(false, true, 1);
+        Id ann = who('ForumOne'), di = who('ForumGrad'), none = who('ForumNoClass'), doc = profilePhoto(ann);
+        WCF_Community_Post__c p = new WCF_Community_Post__c(Staff_Author__c = mod.Id, Space__c = 'WCF', Body__c = 'A good month', Title__c = 'Spotlight', Feature__c = 'Spotlight',
+            Feature_Month__c = Date.newInstance(2026, 12, 1), About__c = ann, About_Answer__c = 'Asked', Status__c = 'Waiting', Held_For__c = WCF_Forum.HELD_YES);
+        insert p;
+        System.assertEquals(false, WCF_MemberApi.canSee(di, ann), 'not before their yes');
+        System.assertEquals(200, member('about', new Map<String, Object>{ 'contact' => ann, 'post' => p.Id, 'yes' => true }).get('_status'));
+        Test.startTest();
+        System.assertEquals(String.valueOf(doc), String.valueOf(at(posts(feed(di), 'wcf'), 0).get('aboutPhoto')));
+        System.assertEquals(null, at(posts(feed(ann), 'wcf'), 0).get('aboutPhoto'), 'their own is already on their screen');
+        System.assertEquals(true, WCF_MemberApi.canSee(di, ann), 'whoever sees the name sees the photo');
+        System.assertEquals(false, WCF_MemberApi.canSee(none, ann), 'someone in no class reads none of it');
+        update new WCF_Community_Post__c(Id = p.Id, Status__c = 'Hidden');
+        System.assertEquals(false, WCF_MemberApi.canSee(di, ann));
         Test.stopTest();
     }
 

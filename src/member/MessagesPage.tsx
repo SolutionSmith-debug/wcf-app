@@ -176,7 +176,7 @@ function Choices({ d, onChanged, onEnd }: { d: MemberMessages; onChanged: () => 
           <h3 className="sub-h">Blocked</h3>
           <ul className="rows act-end">
             {d.blocked.map((p) => (
-              <li key={p.ref}><strong>{p.name}</strong><button type="button" className="btn-line rec" disabled={busy} onClick={() => void unblock(p)}>Unblock<span className="sr-only"> {p.name}</span></button></li>
+              <li key={p.ref} className="has-face"><Avatar name={p.name} src={p.photo && peerPhotoUrl(p.photo)} /><strong>{p.name}</strong><button type="button" className="btn-line rec" disabled={busy} onClick={() => void unblock(p)}>Unblock<span className="sr-only"> {p.name}</span></button></li>
             ))}
           </ul>
         </>

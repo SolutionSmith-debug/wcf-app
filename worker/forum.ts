@@ -80,7 +80,7 @@ const STATES: readonly PostState[] = ["shown", "waiting", "hidden", "gone"];
 
 /** A post with its Salesforce ids kept only until they're swapped for refs. */
 type RawReply = Omit<ForumReply, "ref" | "to" | "photo" | "person"> & { id: string; toId: string | null; photoId: string | null; personId: string | null };
-type RawPost = RawReply & { card: (Omit<PostCard, "video"> & { hasVideo: boolean }) | null; title: string | null; count: number; newest: string | null; newReply?: boolean; topic: string | null; hasPicture: boolean; alt: string | null; workout: BuiltWorkout | null };
+type RawPost = RawReply & { card: (Omit<PostCard, "video" | "aboutPhoto"> & { hasVideo: boolean; aboutPhotoId: string | null }) | null; title: string | null; count: number; newest: string | null; newReply?: boolean; topic: string | null; hasPicture: boolean; alt: string | null; workout: BuiltWorkout | null };
 
 const EASTERN_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
 /** Noon of the day (Eastern) something was written on the board: the exact time could be matched to a person. */
@@ -114,6 +114,7 @@ function shapeReply(raw: Record<string, unknown>, max: number, board = raw.namel
 function shapeCard(raw: Record<string, unknown>): RawPost["card"] {
   const c = {
     feature: FEATURES.find((f) => f === raw.feature) ?? null, month: isMonth(raw.month) ? raw.month : null, about: raw.about ? memberName(obj(raw.about)) : null,
+    aboutPhotoId: raw.about && raw.aboutMe !== true && isPhotoId(raw.aboutPhoto) ? raw.aboutPhoto : null,
     aboutMe: raw.aboutMe === true, dog: line(raw.dog, DOG_MAX), gift: line(raw.gift, GIFT_MAX), hasVideo: raw.video === true,
   };
   return Object.values(c).some(Boolean) ? c : null;
@@ -139,10 +140,10 @@ async function withReplyRefs(env: Env, contactId: string, r: RawReply, ref?: str
 }
 async function withPostRefs(env: Env, contactId: string, p: RawPost, ref?: string): Promise<ForumPost> {
   const { title, count: replies, newest, newReply, topic, hasPicture, alt, workout, card, ...top } = p;
-  const { hasVideo, ...words } = card ?? { hasVideo: false };
+  const { hasVideo, aboutPhotoId, ...words } = card ?? { hasVideo: false, aboutPhotoId: null };
   return {
     ...(await withReplyRefs(env, contactId, top, ref)), title, count: replies, newest, ...(newReply ? { newReply } : {}), topic, picture: hasPicture ? await refTo(env, contactId, "fpic", p.id) : null, alt, workout,
-    card: card && { ...(words as Omit<PostCard, "video">), video: hasVideo ? await refTo(env, contactId, "fvid", p.id) : null },
+    card: card && { ...(words as Omit<PostCard, "video" | "aboutPhoto">), aboutPhoto: aboutPhotoId ? await photoRef(env, contactId, aboutPhotoId) : null, video: hasVideo ? await refTo(env, contactId, "fvid", p.id) : null },
   };
 }
 

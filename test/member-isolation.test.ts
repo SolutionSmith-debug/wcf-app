@@ -29,7 +29,7 @@ import { SHARE_TERMS } from "../src/lib/fitness";
 import { MESSAGES_PATH, messagesFake, mf, resetMessages, talk } from "./messages-fake";
 import { HOURS_PATH, ENTRY, WAIT_A, WAIT_B, hf, hoursFake, resetHours } from "./hours-fake";
 import { CLIP, CLIP_KEY, OLD_SHOT, SHOT, DOG, DONOR_PATH, OLD, TABLE, df, donorFake, resetDonor, sfReport } from "./donor-fake";
-import { seal } from "../worker/crypto";
+import { open, seal } from "../worker/crypto";
 import { now } from "../worker/session";
 import worker from "../worker/index";
 import { toAnsi } from "../worker/certificate-pdf";
@@ -3409,11 +3409,12 @@ describe("the member community: a member reaches only their own spaces, and noth
     const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
     const KEY = "community/0123abcd-0123-4abc-8def-0123456789ab";
     const p = seed({ kind: "wcf", text: "Thirty days", status: "waiting", heldFor: "Yes", shownOn: null, picture: testJpeg(300, 200), alt: "Ann at the gym", card: { feature: "reward", gift: "A cooler", about: CONTACT_A, answer: "asked", video: KEY }, title: "Every day" });
-    type Card = { about: string | null; aboutMe: boolean; video: string | null };
+    type Card = { about: string | null; aboutPhoto: string | null; aboutMe: boolean; video: string | null };
+    ff.people.get(CONTACT_A)!.photo = "069WK0000000ANNPAA";
     type WithAsks = Feed & { asks: { ref: string; text: string; card: Card }[] };
     const read = async (who: Browser) => (await who.go(F)).json<WithAsks>();
     const raw = await (await a.go(F)).text(), mine = JSON.parse(raw) as WithAsks;
-    expect(mine.asks).toMatchObject([{ state: "waiting", wcf: true, text: "Thirty days", title: "Every day", card: { feature: "reward", about: "Ann E.", aboutMe: true, gift: "A cooler", dog: null, month: null } }]);
+    expect(mine.asks).toMatchObject([{ state: "waiting", wcf: true, text: "Thirty days", title: "Every day", card: { feature: "reward", about: "Ann E.", aboutPhoto: null, aboutMe: true, gift: "A cooler", dog: null, month: null } }]);
     expect(raw).not.toMatch(LEAKS);
     expect(raw).not.toContain(KEY);
     expect(await (await a.go(`${F}/new`)).json()).toMatchObject({ asks: 1 });
@@ -3429,7 +3430,9 @@ describe("the member community: a member reaches only their own spaces, and noth
     expect(await a.post(`${F}/about`, { post: ref, yes: true })).toEqual({ status: 200, body: { yes: true } });
     // Everyone sees it now, by first name and last initial. Nobody can post, reply to it as a report, or take back someone else's yes.
     const shown = (await read(b)).spaces.find((s) => s.kind === "wcf")!;
-    expect(shown.posts[0]).toMatchObject({ text: "Thirty days", wcf: true, name: null, card: { about: "Ann E.", aboutMe: false }, title: "Every day" });
+    expect(shown.posts[0]).toMatchObject({ text: "Thirty days", wcf: true, name: null, card: { about: "Ann E.", aboutPhoto: expect.stringMatching(/^[A-Za-z0-9_-]{40,}$/), aboutMe: false }, title: "Every day" });
+    // Whoever reads the name sees the photo, by a ref of their own.
+    expect(JSON.parse(await open(e.TOKEN_ENC_KEY, (shown.posts[0].card as Card).aboutPhoto!))).toMatchObject({ p: "photo", c: CONTACT_B, i: "069WK0000000ANNPAA" });
     expect((await b.post(`${F}/post`, { space: shown.ref, title: "A subject", text: "Hi" })).status).toBe(404);
     expect((await b.post(`${F}/about`, { post: shown.posts[0].ref, yes: false })).status).toBe(404);
     // The video plays from the app's storage, in the pieces a player asks for.
@@ -3641,11 +3644,12 @@ describe("the member community: a member reaches only their own spaces, and noth
       const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
       on(CONTACT_A, CONTACT_B);
       talk(CONTACT_A, CONTACT_B, [[true, "Hi"], [false, "Go away"]]);
+      ff.people.get(CONTACT_B)!.photo = "069WK0000000BOPAAA";
       seed({ kind: "graduates", author: CONTACT_B, text: "Bo's post" });
       const t = (await list(a)).talks[0], bos = (await list(b)).talks[0];
       expect(await a.post(`${M}/block`, { person: t.person.ref, on: true })).toEqual({ status: 200, body: { ok: true } });
       expect([...ff.blocks]).toEqual([`${CONTACT_A}>${CONTACT_B}`]);
-      expect(await list(a)).toMatchObject({ talks: [], people: [], blocked: [{ name: "Bo E." }] });
+      expect(await list(a)).toMatchObject({ talks: [], people: [], blocked: [{ name: "Bo E.", photo: expect.stringMatching(/^[A-Za-z0-9_-]{40,}$/) }] });
       expect(await list(b)).toMatchObject({ takes: true, talks: [], people: [], blocked: [] });
       expect((await feed(a)).spaces.find((s) => s.kind === "graduates")!.posts).toEqual([]);
       const said = await b.post(`${M}/send`, { talk: bos.talk, text: "Hello?" });

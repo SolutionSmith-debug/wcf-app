@@ -149,7 +149,7 @@ global without sharing class WCF_MemberForum {
         v.put('picture', p.Photo__c != null);
         v.put('alt', p.Photo_Alt__c);
         v.put('text', p.Body__c);
-        WCF_ForumFeatures.add(v, p, cid);
+        WCF_ForumFeatures.add(v, p, cid, new Map<Id, Id>());
         v.put('count', 0);
         return v;
     }
@@ -238,7 +238,7 @@ global without sharing class WCF_MemberForum {
         for (AggregateResult r : under) if (r.get('a') != null && r.get('a') != cid) writers.add((Id) r.get('a'));
         Set<Id> listed = WCF_Forum.showing(cid, s.kind, s.key, writers);
         Boolean board = s.kind == 'board';
-        Map<Id, Id> photos = board ? new Map<Id, Id>() : WCF_MemberPhoto.photosFor(listed);
+        Map<Id, Id> photos = board ? new Map<Id, Id>() : WCF_ForumFeatures.faces(listed, tops);
         DateTime seen = board ? seenOn(cid) : null;
 
         Map<Id, Integer> counts = new Map<Id, Integer>();
@@ -296,7 +296,7 @@ global without sharing class WCF_MemberForum {
         for (WCF_Community_Post__c r : under) if (r.Author__c != null && r.Author__c != cid) writers.add(r.Author__c);
         Set<Id> listed = WCF_Forum.showing(cid, s.kind, s.key, writers);
         Boolean board = s.kind == 'board', readable = false;
-        Map<Id, Id> photos = board ? new Map<Id, Id>() : WCF_MemberPhoto.photosFor(listed);
+        Map<Id, Id> photos = board ? new Map<Id, Id>() : WCF_ForumFeatures.faces(listed, tops);
         DateTime seen = board ? seenOn(cid) : null;
         List<Object> replies = new List<Object>();
         Integer have = 0;
@@ -348,7 +348,7 @@ global without sharing class WCF_MemberForum {
             'picture' => state != 'gone' && p.Photo__c != null, 'alt' => state == 'gone' || p.Photo__c == null ? null : p.Photo_Alt__c, 'workout' => state == 'gone' ? null : p.Workout__c,
             'text' => state == 'gone' ? null : p.Body__c, 'at' => board ? WCF_Forum.dayStamp(p.CreatedDate) : WCF_Forum.stamp(p.CreatedDate), 'shownOn' => state == 'gone' || board ? null : WCF_Forum.stamp(p.Shown_On__c)
         };
-        WCF_ForumFeatures.add(out, p, cid);
+        WCF_ForumFeatures.add(out, p, cid, photos);
         return out;
     }
 

@@ -164,9 +164,9 @@ export interface ForumReply {
   nameless?: boolean;
   fresh?: boolean;
 }
-/** What a post from WCF carries, as members see it. about = the person's first name and last initial; aboutMe = it is about the reader. */
+/** What a post from WCF carries, as members see it. about = the person's first name and last initial, aboutPhoto = a ref to their photo; aboutMe = it is about the reader. */
 export interface PostCard {
-  feature: Feature | null; month: string | null; about: string | null; aboutMe: boolean; dog: string | null; gift: string | null;
+  feature: Feature | null; month: string | null; about: string | null; aboutPhoto: string | null; aboutMe: boolean; dog: string | null; gift: string | null;
   /** A handle for its video, or null. The post's photo is the picture shown before it plays. */
   video: string | null;
 }
