@@ -374,8 +374,10 @@ public without sharing class WCF_Forum {
         return out;
     }
 
-    /** WCF's own words. On the board only a staff writer makes a post WCF's: one whose writer's record has since been deleted is still a member's. */
-    public static Boolean byWcf(WCF_Community_Post__c p) { return p.Author__c == null && (p.Space__c != BOARD || p.Staff_Author__c != null); }
+    /** WCF's own words: only what staff wrote as WCF. A post with neither writer is a member's whose record has since been deleted. */
+    public static Boolean byWcf(WCF_Community_Post__c p) { return p.Author__c == null && p.Staff_Author__c != null; }
+    /** Its writer's record was deleted. It stops showing, like any writer no longer on the list; on the board nothing changes, as when a writer leaves. */
+    public static Boolean orphan(WCF_Community_Post__c p) { return p.Author__c == null && p.Staff_Author__c == null && p.Space__c != BOARD; }
 
     /** First name and the first letter of the last name: all another member ever sees of a writer. */
     public static Map<String, Object> person(Contact c) {

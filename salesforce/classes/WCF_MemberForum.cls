@@ -177,7 +177,7 @@ global without sharing class WCF_MemberForum {
         if (joined.isEmpty() || me == null || me.Seen_On__c == null) return out;
         DateTime seen = me.Seen_On__c;
         for (AggregateResult a : [SELECT Group__c g FROM WCF_Community_Post__c WHERE Group__c IN :joined AND Space__c = :WCF_Forum.GROUP_SPACE AND Status__c = :WCF_Forum.SHOWN
-                AND Shown_On__c > :seen AND (Author__c = null OR (Author__c != :cid AND Author__c NOT IN :blocked)) GROUP BY Group__c]) out.add((Id) a.get('g'));
+                AND Shown_On__c > :seen AND ((Author__c = null AND Staff_Author__c != null) OR (Author__c != null AND Author__c != :cid AND Author__c NOT IN :blocked)) GROUP BY Group__c]) out.add((Id) a.get('g'));
         return out;
     }
 
@@ -231,7 +231,8 @@ global without sharing class WCF_MemberForum {
         Set<Id> topIds = new Map<Id, WCF_Community_Post__c>(tops).keySet();
         // Replies are only counted here, by thread and writer: their words are read when the post is opened (thread).
         List<AggregateResult> under = tops.isEmpty() ? new List<AggregateResult>() : [SELECT Parent__c p, Author__c a, COUNT(Id) n, MAX(Shown_On__c) t
-            FROM WCF_Community_Post__c WHERE Parent__c IN :topIds AND (Status__c = :shown OR (Author__c = :cid AND Status__c != :WCF_Forum.REMOVED)) GROUP BY Parent__c, Author__c LIMIT 2000];
+            FROM WCF_Community_Post__c WHERE Parent__c IN :topIds AND (Status__c = :shown OR (Author__c = :cid AND Status__c != :WCF_Forum.REMOVED))
+            AND (Author__c != null OR Staff_Author__c != null OR Space__c = :WCF_Forum.BOARD) GROUP BY Parent__c, Author__c LIMIT 2000];
 
         Set<Id> writers = new Set<Id>();
         for (WCF_Community_Post__c p : tops) if (p.Author__c != null && p.Author__c != cid) writers.add(p.Author__c);
@@ -453,7 +454,8 @@ global without sharing class WCF_MemberForum {
 
     /**
      * A post or reply that shows to this member right now: in one of their spaces, shown, and written by WCF or by
-     * someone still on that space's list (or by the member). On the board, whoever wrote it. Anything else is "not found".
+     * someone still on that space's list (or by the member). On the board, whoever wrote it. Anything else, such as one
+     * whose writer's record was deleted, is "not found".
      */
     static WCF_Community_Post__c shownTo(Id cid, Id postId) {
         if (postId == null) throw WCF_Forum.stop(400, 'bad_request');
@@ -462,7 +464,7 @@ global without sharing class WCF_MemberForum {
         WCF_Community_Post__c p = ps[0];
         String kind = WCF_Forum.kindOf(p.Space__c);
         Id key = WCF_Forum.keyOf(p);
-        if (WCF_Forum.spaceFor(cid, kind, key) == null) throw WCF_Forum.stop(404, 'not_found');
+        if (WCF_Forum.spaceFor(cid, kind, key) == null || WCF_Forum.orphan(p)) throw WCF_Forum.stop(404, 'not_found');
         if (p.Author__c != null && p.Author__c != cid && !WCF_Forum.showing(cid, kind, key, new Set<Id>{ p.Author__c }).contains(p.Author__c))
             throw WCF_Forum.stop(404, 'not_found');
         return p;

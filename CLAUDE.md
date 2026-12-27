@@ -298,7 +298,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   admin opens it in its settings. Posts live in Salesforce (`WCF_Community_Post__c`), never D1.
 - A space is a list the member is already on: their class, graduates once they finish, and groups a graduate joined. Salesforce decides the spaces
   from the session's Contact every time; the browser gets sealed refs, never an Id. Names as everywhere else: first name
-  and last initial. A writer who is no longer on the list stops showing.
+  and last initial. A writer who is no longer on the list stops showing, and so does one whose record was deleted: a post is WCF's only when
+  staff wrote it as WCF (Seth, Dec 27 2026). On the No names board both stay.
 - Who moderates and how a worrying post is handled were open with A.J. when this was built: both are settings, not code.
   Moderators are whoever holds `WCF_Community_Moderator` (never a name here); nobody can post while no one holds it. The
   switches (read every post first, hold watch-phrase posts, support note, reports before a post waits) and the watch

@@ -1128,10 +1128,50 @@ private class WCF_ForumTest {
         }
     }
 
+    /** What Salesforce does to a member's posts when their record is deleted: the writer goes blank. */
+    static void writerDeleted(Id postId) { update new WCF_Community_Post__c(Id = postId, Author__c = null); }
+
     @IsTest static void aPostWhoseWriterWasDeletedNeverReadsAsWcfs() {
-        System.assertEquals(false, WCF_Forum.byWcf(new WCF_Community_Post__c(Space__c = WCF_Forum.BOARD)));
-        System.assertEquals(true, WCF_Forum.byWcf(new WCF_Community_Post__c(Space__c = WCF_Forum.BOARD, Staff_Author__c = UserInfo.getUserId())));
-        System.assertEquals(true, WCF_Forum.byWcf(new WCF_Community_Post__c(Space__c = WCF_Forum.GRADUATES)));
+        for (String space : new List<String>{ WCF_Forum.BOARD, WCF_Forum.GRADUATES, WCF_Forum.GROUP_SPACE }) {
+            System.assertEquals(false, WCF_Forum.byWcf(new WCF_Community_Post__c(Space__c = space)), space);
+            System.assertEquals(true, WCF_Forum.byWcf(new WCF_Community_Post__c(Space__c = space, Staff_Author__c = UserInfo.getUserId())), space);
+        }
+    }
+
+    @IsTest static void aPostWhoseWriterWasDeletedStopsShowing() {
+        open(false, true, 1);
+        turnOn(false, false, true, true);
+        Id di = who('ForumGrad'), ed = who('ForumGradToo');
+        for (Id i : new List<Id>{ di, ed }) member('seen', new Map<String, Object>{ 'contact' => i });
+        lastHereYesterday(di);
+        Map<String, Object> alone = say(ed, 'graduates', null, 'Alone'), mine = say(di, 'graduates', null, 'A question');
+        Map<String, Object> answer = reply(ed, idOf(mine), 'An answer');
+        System.assertEquals(1, newReplies(di));
+        writerDeleted(idOf(alone));
+        writerDeleted(idOf(answer));
+        Test.startTest();
+        List<Object> seen = posts(feed(di), 'graduates');
+        System.assertEquals(1, seen.size(), 'theirs is gone, and leaves nothing behind');
+        System.assertEquals('A question', at(seen, 0).get('text'));
+        System.assertEquals(0, at(seen, 0).get('count'), 'a reply that went is not counted');
+        System.assertEquals(new List<String>{ 'gone' }, under(thread(di, idOf(mine))));
+        System.assertEquals(404, thread(di, idOf(alone)).get('_status'));
+        System.assertEquals(404, reply(di, idOf(alone), 'Hello?').get('_status'));
+        System.assertEquals(404, member('report', new Map<String, Object>{ 'contact' => di, 'post' => idOf(alone), 'reason' => 'other' }).get('_status'));
+        System.assertEquals(0, newReplies(di), 'nor is it news');
+        Test.stopTest();
+    }
+
+    @IsTest static void aBoardPostWhoseWriterWasDeletedStays() {
+        open(false, true, 1);
+        boardOn();
+        Id ann = who('ForumOne'), bo = who('ForumTwo');
+        Map<String, Object> a = say(ann, 'board', null, 'Nobody can tell');
+        writerDeleted(idOf(a));
+        Map<String, Object> v = at(posts(feed(bo), 'board'), 0);
+        // One that went away would say whose it was. It never reads as WCF's.
+        System.assertEquals(new List<Object>{ 'shown', false, true, 'Nobody can tell' }, new List<Object>{ v.get('state'), v.get('wcf'), v.get('nameless'), v.get('text') });
+        System.assertEquals(200, member('report', new Map<String, Object>{ 'contact' => bo, 'post' => idOf(a), 'reason' => 'other' }).get('_status'), 'and it can be reported');
     }
 
     // =========================== posts from WCF ===========================

@@ -335,6 +335,9 @@ export interface StaffPost {
   own: boolean;
 }
 
+/** Who a post is from when there is no member to name: WCF's own, or a member's whose record was deleted since (it no longer shows to members). */
+export const byNobody = (p: Pick<StaffPost, "postedBy">): string => (p.postedBy ? "Warriors Choice Foundation" : "A member whose record was deleted");
+
 /** One line of a private conversation, as a moderator sees it. */
 export interface StaffMessageLine { from: { personId: string; name: string } | null; text: string; workout: BuiltWorkout | null; at: string; status: StaffPostStatus }
 /**
