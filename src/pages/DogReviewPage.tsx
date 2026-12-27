@@ -2,7 +2,7 @@ import "../styles/dog-review.css";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api, ApiError, errorText } from "../lib/api";
 import {
-  CONTACT_DAYS_BACK, CONTACT_METHODS, CONTACT_NOTE_MAX, CONTACT_OUTCOMES, NEEDS_NOTE, OUTCOME_LIST, countReferences, referenceText,
+  CONTACT_DAYS_BACK, CONTACT_METHODS, CONTACT_NOTE_MAX, CONTACT_OUTCOMES, NEEDS_NOTE, OUTCOME_LIST, countReferences, healthFilesText, referenceText,
   type AnswerRow, type AnswerSection, type ContactMethod, type ContactOutcome, type DogHealth, type DogReview, type ReviewFile, type ReviewReference,
 } from "../lib/dog-review";
 import { addDays, shortDate, timeOfDay, todayEt } from "../lib/format";
@@ -69,9 +69,8 @@ export function DogReviewPage({ id }: { id: string }) {
       </Section>
 
       <Section id="files" title="Files" count={d.files.length} hint="Files open in Salesforce, in a new tab. They came from outside WCF: if one asks you to sign in, download something or turn something on, close it.">
-        {d.files.length === 0 ? <p className="empty">No files on this application.</p> : (
-          <ul className="dr-files">{d.files.map((f) => <li key={f.id}><FileLink f={f} /></li>)}</ul>
-        )}
+        {d.files.length === 0 ? <p className="empty">{d.healthFiles ? "No other files on this application." : "No files on this application."}</p> : <Files files={d.files} />}
+        {d.healthFiles > 0 && <p className="muted">{healthFilesText(d.healthFiles, d.healthAvailable)}</p>}
       </Section>
 
       <Section id="answers" title="Answers" hint="Questions they left blank, or weren't asked, aren't shown.">
@@ -113,6 +112,7 @@ function shown(r: AnswerRow): ReactNode {
   return r.value;
 }
 
+const Files = ({ files }: { files: ReviewFile[] }) => <ul className="dr-files">{files.map((f) => <li key={f.id}><FileLink f={f} /></li>)}</ul>;
 const size = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1000))} KB`);
 function FileLink({ f }: { f: ReviewFile }) {
   const about = [f.type, f.size ? size(f.size) : null].filter(Boolean).join(", ");
@@ -238,12 +238,19 @@ function Health({ id }: { id: string }) {
     try { setH(await api.dogHealth(id)); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
   };
   return (
-    <Section id="health" title="Health and disability answers" hint="Private to the people who review applications. Each time they are opened, the activity log keeps your name and the time.">
+    <Section id="health" title="Health and disability answers" hint="Private to the people who review applications. Each time they, or one of the files with them, are opened, the activity log keeps your name and the time.">
       {err && <p className="error" role="alert">{err}</p>}
       <button type="button" className="btn-line" disabled={busy} aria-expanded={h !== null} onClick={() => (h ? setH(null) : void open())}>
         {h ? "Hide health answers" : busy ? "Opening…" : "Show health answers"}
       </button>
       {h && (h.sections.length ? <Answers sections={h.sections} /> : <p className="empty" role="status">No health answers on this application.</p>)}
+      {h && h.files.length > 0 && (
+        <details className="dr-section" open>
+          <summary><h3>Files</h3></summary>
+          <p className="muted small">They open in Salesforce, in a new tab. If one asks you to sign in or download something, close it.</p>
+          <Files files={h.files} />
+        </details>
+      )}
     </Section>
   );
 }

@@ -6,7 +6,7 @@ import { json, outside } from "./member-helpers";
 import { cleanHealth, cleanReview } from "../worker/dog-review";
 import { cleanK9 } from "../worker/data";
 import { agentK9 } from "../worker/agent-tools";
-import { countReferences, referenceText } from "../src/lib/dog-review";
+import { countReferences, healthFilesText, referenceText, type DogHealth } from "../src/lib/dog-review";
 
 const APP = "https://app.warriorschoice.org", LOCAL = "http://localhost:5173";
 const ORG = "00DWK000000TEST1AA", STAFF = "005WK000000TEST1AA", SF = "https://example--sandbox.sandbox.my.salesforce.com";
@@ -25,7 +25,7 @@ const review = (over: Record<string, unknown> = {}) => ({
     log: n === 1 ? [{ id: `a1CWK00000TEST1AAA`, on: "2026-12-22", method: "Phone", outcome: "Confirmed", note: NOTE, by: "Pat Staff" }, { id: "bad", on: "x", method: "Fax", outcome: "Confirmed" }] : [],
   })),
   files: [1, 2, 3].map((n) => ({ id: DOC(n), title: `Reference ${n} letter`, type: "pdf", size: 1000 })),
-  health: SECRET, signatureIp: "203.0.113.7", ...over,
+  healthFiles: 2, health: SECRET, signatureIp: "203.0.113.7", ...over,
 });
 
 let sent: { url: string; body: unknown }[] = [];
@@ -113,6 +113,44 @@ describe("application review: routes", () => {
     const r = await get(ck, `${PROGRAM}/health`);
     expect((await r.json<ReturnType<typeof cleanHealth>>()).sections[0].rows[0].value).toBe(SECRET);
     expect(await logRows()).toEqual([{ action: "k9.health", record_id: PROGRAM, outcome: "ok", detail: null }]);
+  });
+
+  it("keeps the two health files with the health answers, and logs each time one is opened", async () => {
+    const LETTER = DOC(8), files = [{ id: LETTER, title: "Provider's Letter", type: "pdf", size: 72_000 }];
+    let may = true;
+    const ck = await signIn((p) => {
+      if (p.endsWith("/one")) return json(review());
+      if (!may) return json({ error: "no_health_access" }, 403);
+      return json(p.endsWith("/health-file") ? { id: PROGRAM, file: LETTER } : { id: PROGRAM, sections: [], files });
+    });
+    // The page says only that they are there.
+    expect(await (await get(ck, PROGRAM)).json()).toMatchObject({ healthFiles: 2, files: [{ title: "Reference 1 letter" }, { title: "Reference 2 letter" }, { title: "Reference 3 letter" }] });
+    // With the answers, their links go to the app and not straight to Salesforce, where nothing would be logged.
+    const h = await (await get(ck, `${PROGRAM}/health`)).json<DogHealth>();
+    expect(h.files).toEqual([{ id: LETTER, title: "Provider's Letter", type: "PDF", size: 72_000, url: `/api/dog-review/${PROGRAM}/health-file/${LETTER}` }]);
+    expect(JSON.stringify(h)).not.toContain("salesforce.com");
+    const r = await call(E(), `${APP}${h.files[0].url}`, { cookie: ck });
+    expect([r.status, r.headers.get("location")]).toEqual([302, `${SF}/lightning/r/ContentDocument/${LETTER}/view`]);
+    expect(sent.at(-1)!.url).toBe(`/services/apexrest/wcfapp/v1/dog-review/health-file?id=${PROGRAM}&file=${LETTER}`);
+    may = false;
+    const no = await get(ck, `${PROGRAM}/health-file/${LETTER}`);
+    expect([no.status, no.headers.get("location"), await no.json()]).toEqual([403, null, { error: "no_health_access" }]);
+    expect((await get(ck, `${PROGRAM}/health-file/${PROGRAM}`)).status).toBe(400);
+    // Which file, and its name, stay out of the log.
+    expect((await logRows()).map((x) => [x.action, x.record_id, x.outcome, x.detail])).toEqual([["k9.review", PROGRAM, "ok", null], ["k9.health", PROGRAM, "ok", null],
+      ["k9.health", PROGRAM, "ok", "file"], ["k9.health", PROGRAM, "denied", "no_health_access"]]);
+  });
+
+  it("refuses to send anyone on to a file Salesforce didn't answer for", async () => {
+    const ck = await signIn(() => json({ id: PROGRAM, file: DOC(9) }));
+    expect((await get(ck, `${PROGRAM}/health-file/${DOC(8)}`)).status).toBe(502);
+  });
+
+  it("says where the health files are, to a reviewer and to everyone else", () => {
+    expect(healthFilesText(0, true)).toBeNull();
+    expect(healthFilesText(2, true)).toBe("Two more files are with the health answers, at the end of this page.");
+    expect(healthFilesText(2, false)).toBe("Two more files are with the health answers, which only the people who review applications can open.");
+    expect(healthFilesText(1, false)).toBe("One more file is with the health answers, which only the people who review applications can open.");
   });
 
   it("says plainly when health answers aren't theirs to see, or the application is their own", async () => {

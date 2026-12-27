@@ -49,9 +49,20 @@ export interface DogReview {
   references: ReviewReference[];
   logAvailable: boolean;
   canLog: boolean;
+  /** Every file but the provider's letter and the VA letter: those come with the health answers. */
   files: ReviewFile[];
+  /** How many files are with the health answers. */
+  healthFiles: number;
 }
-export interface DogHealth { id: string; sections: AnswerSection[] }
+/** Opening one of these files goes through the app, which logs it like a look at the answers. */
+export interface DogHealth { id: string; sections: AnswerSection[]; files: ReviewFile[] }
+
+/** Under the other files: where the health ones are. Null when there are none. */
+export function healthFilesText(n: number, mine: boolean): string | null {
+  if (n < 1) return null;
+  const files = n === 1 ? "One more file is" : `${n === 2 ? "Two" : n} more files are`;
+  return `${files} with the health answers${mine ? ", at the end of this page" : ", which only the people who review applications can open"}.`;
+}
 
 export interface NewContact { on: string; method: ContactMethod; outcome: ContactOutcome; note: string }
 

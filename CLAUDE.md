@@ -63,7 +63,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   `WCF_DogApplicationForm` static resource are in that org. Answers to the form's health part live in `WCF_Application_Health__c` and never go in emails or summaries.
 - **Application review** (`/service-dog/application/:id`, `worker/dog-review.ts`, Apex `WCF_AppDogReview`): staff read an application and log
   each contact with its references. The reviewer role may read the health answers (Seth, Dec 23 2026); they load only when asked for and each
-  look is logged. Answers, reference names, notes and outcomes never go in the audit log. Agents never get the review page or its counts.
+  look is logged. The provider's letter and the VA letter are health files (Seth, Dec 27 2026): with the health answers, and each opening is logged too. Everyone else reads only
+  that they are there. Answers, reference names, notes and outcomes never go in the audit log. Agents never get the review page or its counts.
 - Handler training lessons (`/member/training/<n>`, `src/member/Lesson.tsx`, `worker/training-lesson.ts`; Seth, Dec 23 2026: "The quizzes are
   only to check the knowledge that they learned"): slides in order, each with its written part, then the files, then the quiz. The text is WCF's
   licensed material: only in Salesforce (`Lesson__c`), never in this repo (the sample lesson is invented). A passage the October 2026

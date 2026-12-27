@@ -204,7 +204,9 @@ Sandbox (LetterFix) first; Production only after sign-off.
   purpose: Salesforce refuses to deploy any class a scheduled job depends on.
 - `classes/WCF_AppDogReview.cls` + `WCF_AppDogReviewTest.cls` — `/wcfapp/v1/dog-review/*`, the app's application review
   page (Seth, Dec 23 2026). `one` gives the answers without health, the references with their contact log, and the files;
-  `health` gives the health answers to people who can read those fields; `POST contact` adds one entry to a reference's
+  `health` gives the health answers to people who can read those fields, with the provider's letter and the VA letter
+  (`WCF_AppDogReview.HEALTH_FILES`, by the title the form gives them; `one` only counts those two, and `health-file` checks again
+  before the app opens one). Salesforce's own sharing still decides who can open a file there. `POST contact` adds one entry to a reference's
   log. Runs as the staff member, and nobody opens their own application. `WCF_AppViews` counts contacted references for the board.
 - `objects/WCF_Reference_Contact__c` — one call, email or text with a reference. `WCF_ReferenceContactTrigger` +
   `WCF_ReferenceLog` copy the newest entry to `Contact_Status__c` and `Contact_Status_On__c` on the reference.

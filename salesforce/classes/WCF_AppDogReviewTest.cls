@@ -54,8 +54,10 @@ private class WCF_AppDogReviewTest {
         insert p;
         insert new WCF_Application_Health__c(WCF_Program__c = p.Id, Disability_Detail__c = SECRET);
         insert new List<WCF_Reference__c>{ new WCF_Reference__c(WCF_Program__c = p.Id, Name = 'Ref One', Phone__c = '555-010-0122'), new WCF_Reference__c(WCF_Program__c = p.Id, Name = 'Ref Two') };
-        ContentVersion v = new ContentVersion(Title = 'Reference 1 letter', PathOnClient = 'a.pdf', VersionData = Blob.valueOf('x'), FirstPublishLocationId = p.Id);
-        insert v;
+        List<ContentVersion> vs = new List<ContentVersion>();
+        for (String title : new List<String>{ 'Reference 1 letter', 'Provider\'s Letter', 'VA Benefits and Service Summary Letter' })
+            vs.add(new ContentVersion(Title = title, PathOnClient = 'a.pdf', VersionData = Blob.valueOf('x'), FirstPublishLocationId = p.Id));
+        insert vs;
         return p;
     }
 
@@ -120,6 +122,55 @@ private class WCF_AppDogReviewTest {
             System.assert(!((String) r.get('_text')).contains(SECRET));
             System.assertEquals(403, call('GET', 'health', p.Id, null).get('_status'));
         }
+    }
+
+    static List<String> titles(Map<String, Object> answer) {
+        List<String> out = new List<String>();
+        for (Object f : (List<Object>) answer.get('files')) out.add((String) ((Map<String, Object>) f).get('title'));
+        out.sort();
+        return out;
+    }
+    static Map<String, Object> openFile(Id pid, Id file) {
+        RestRequest req = new RestRequest();
+        req.requestURI = '/services/apexrest/wcfapp/v1/dog-review/health-file';
+        req.httpMethod = 'GET';
+        req.params.putAll(new Map<String, String>{ 'id' => pid, 'file' => file });
+        RestContext.request = req;
+        RestContext.response = new RestResponse();
+        WCF_AppDogReview.doGet();
+        Map<String, Object> m = (Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString());
+        m.put('_status', RestContext.response.statusCode);
+        return m;
+    }
+
+    @IsTest
+    static void theTwoHealthFilesAreWithTheHealthAnswers() {
+        WCF_Program__c p = application();
+        Id letter, reference;
+        for (ContentDocumentLink l : [SELECT ContentDocumentId, ContentDocument.Title FROM ContentDocumentLink WHERE LinkedEntityId = :p.Id]) if (l.ContentDocument.Title.startsWith('Provider')) letter = l.ContentDocumentId; else if (l.ContentDocument.Title.startsWith('Reference')) reference = l.ContentDocumentId;
+        User may = reviewer(true), mayNot = reviewer(false);
+        System.runAs(mayNot) {
+            Map<String, Object> r = call('GET', 'one', p.Id, null);
+            System.assertEquals(new List<String>{ 'Reference 1 letter' }, titles(r));
+            System.assertEquals(2, r.get('healthFiles'), 'only that they are there');
+            System.assert(!((String) r.get('_text')).contains(letter), 'not even the Id to open one with');
+            System.assertEquals(403, openFile(p.Id, letter).get('_status'));
+        }
+        System.runAs(may) {
+            Map<String, Object> r = call('GET', 'one', p.Id, null);
+            System.assertEquals(new List<String>{ 'Reference 1 letter' }, titles(r), 'asked for on purpose, like the answers');
+            System.assertEquals(new List<String>{ 'Provider\'s Letter', 'VA Benefits and Service Summary Letter' }, titles(call('GET', 'health', p.Id, null)));
+            Map<String, Object> f = openFile(p.Id, letter);
+            System.assertEquals(200, f.get('_status'), f);
+            System.assertEquals(letter, (Id) f.get('file'));
+            System.assertEquals(404, openFile(p.Id, reference).get('_status'), 'that one is with the other files');
+        }
+    }
+
+    @IsTest
+    static void aHealthFileIsKnownByItsTitle() {
+        for (String t : new List<String>{ 'Provider\'s Letter', 'Provider\u2019s letter', 'Provider\'s Letter 2', ' VA Benefits and Service Summary Letter.pdf' }) System.assert(WCF_AppDogReview.isHealthFile(t), t);
+        for (String t : new List<String>{ 'DD-214 or Proof of Service', 'Reference 1 letter', 'Essay', '', null }) System.assert(!WCF_AppDogReview.isHealthFile(t), t);
     }
 
     @IsTest
