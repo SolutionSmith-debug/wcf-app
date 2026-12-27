@@ -1313,6 +1313,11 @@ const memberSteps = (t) => [
     await t.page.check(".ck-questions input[type=radio] >> nth=0");
     await t.page.click(".ck-nav .btn-red");
     await t.page.waitForSelector(".notice-plain[role=alert]");
+    // Answering what was left takes the reminder away and brings Next back.
+    const left = await t.page.$$eval(".ck-questions fieldset", (qs) => qs.map((q) => q.querySelector("input").name));
+    for (const name of left) await t.page.check(`input[name="${name}"] >> nth=0`);
+    await t.page.waitForSelector(".notice-plain[role=alert]", { state: "detached" });
+    await t.page.waitForSelector(".ck-nav .btn-red:has-text('Next')");
   }],
   ["/member/checkin (last look)", async () => {
     for (let i = 0; i < 20 && !(await t.page.$(".ck-nav button:has-text('Hand in')")); i++) {
