@@ -9,7 +9,7 @@ import { CONTACT_EMAIL } from "../legal/links";
 import { memberApi, memberError, problemsIn } from "./api";
 import { isSignedOut } from "./keep-page";
 import { Field, FileField, GroupField, NoteBox, Rich } from "./fields";
-import { MemberFrame, NoticesChanged, StillThere } from "./parts";
+import { MemberFrame, Message, NoticesChanged, StillThere, useAction } from "./parts";
 import { DOG_FORM } from "../lib/form-time";
 import { useFormTime } from "./useFormTime";
 import { useStaySignedIn } from "./useStaySignedIn";
@@ -26,7 +26,8 @@ export function Apply({ session, onEnd, refresh }: { session: MemberSessionInfo;
   const [round, setRound] = useState(0);
   const [problem, setProblem] = useState<string | null>(null);
   const [news, setNews] = useState<string | null>(null);
-  const { minutesLeft, stay } = useStaySignedIn(session.idleSeconds, onEnd);
+  const out = useAction(memberError);
+  const { minutesLeft, cant, stay } = useStaySignedIn(session.idleSeconds, onEnd);
   // For the menu beside it. Without an answer nothing about a program shows there; the application itself never waits.
   const who = useMe(onEnd), place = usePlace(who.me?.program === true);
   // Saves whatever is on screen. Set by the editor.
@@ -46,28 +47,34 @@ export function Apply({ session, onEnd, refresh }: { session: MemberSessionInfo;
     setData((d) => (d ? { ...d, status: v.status, answers: v.answers, files: v.files, savedOn: v.savedOn, sentOn: v.sentOn } : d));
   }, []);
   const signOut = useCallback(() => {
-    void beforeOut.current().catch(() => undefined).then(() => memberApi.signOut()).catch(() => undefined).then(() => onEnd("out"));
-  }, [onEnd]);
+    void out.run(async () => {
+      await beforeOut.current().catch(() => undefined);
+      await memberApi.signOut();
+      onEnd("out");
+    });
+  }, [out, onEnd]);
 
   // The privacy notice covers health answers and uploads, so it comes before the form.
   if (session.noticesChanged) {
     return (
       <MemberFrame title="My application" onSignOut={signOut} sample={session.sampleData} shared={session.sharedAccount} menu="apply" program={who.me?.program === true} place={place}>
         <h1>Before you carry on</h1>
+        <Message msg={out.msg} />
         <NoticesChanged version={session.notices} refresh={refresh} />
-        {minutesLeft !== null && <StillThere minutes={minutesLeft} onStay={stay} onOut={signOut} />}
+        {minutesLeft !== null && <StillThere minutes={minutesLeft} cant={cant} msg={out.msg} onStay={stay} onOut={signOut} />}
       </MemberFrame>
     );
   }
   return (
     <MemberFrame title="My application" onSignOut={signOut} sample={session.sampleData} shared={session.sharedAccount} menu="apply" program={who.me?.program === true} place={place}>
+      <Message msg={out.msg} />
       {!data && !problem && <p className="empty" role="status">Loading…</p>}
       {problem === "off" && <><h1>Application</h1><p className="notice-plain">Applications aren&rsquo;t open here yet. Questions? Email <Mail />.</p></>}
       {problem === "down" && <><h1>Application</h1><p className="error" role="alert">We can&rsquo;t open your application right now. Anything you saved is safe. <button type="button" className="link-btn" onClick={load}>Try again</button></p></>}
       {data?.status === "submitted" && <Sent on={data.sentOn} />}
       {data?.status === "paying" && <Paying form={data.form} onChange={merge} onEnd={onEnd} />}
       {data && (data.status === "draft" || data.status === "none") && <Editor key={round} data={data} news={news} onChange={merge} beforeOut={beforeOut} reload={load} />}
-      {minutesLeft !== null && <StillThere minutes={minutesLeft} onStay={stay} onOut={signOut} />}
+      {minutesLeft !== null && <StillThere minutes={minutesLeft} cant={cant} msg={out.msg} onStay={stay} onOut={signOut} />}
     </MemberFrame>
   );
 }

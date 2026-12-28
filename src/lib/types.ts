@@ -73,6 +73,8 @@ export interface ReviewRow { id: string; personId: string; name: string | null; 
 export interface OutboxMail { id: number; at: string; to: string; subject: string; text: string }
 export interface SessionInfo {
   user: { name: string };
+  /** Whose page this is, so only they come back to it after a quiet sign-out. */
+  page: string;
   /** The track they are on, for their menu and filters. */
   mine: MyTrack;
   org: string;

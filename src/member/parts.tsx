@@ -331,7 +331,7 @@ export function useBoxes(errorText: (e: unknown) => string, boxes: readonly Box[
 export const BotAsks = ({ on }: { on: boolean }) => <p className={on ? "notice-plain" : "sr-only"} role="status">{on ? "One more step: finish the security check here to carry on." : ""}</p>;
 
 /** The warning before sign-out. */
-export function StillThere({ minutes, onStay, onOut }: { minutes: number; onStay: () => void; onOut: () => void }) {
+export function StillThere({ minutes, cant, msg, onStay, onOut }: { minutes: number; cant: boolean; msg: { ok: boolean; text: string } | null; onStay: () => void; onOut: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -342,6 +342,8 @@ export function StillThere({ minutes, onStay, onOut }: { minutes: number; onStay
     <dialog ref={ref} className="still" aria-labelledby="still-h" aria-describedby="still-p" onCancel={(e) => { e.preventDefault(); onStay(); }}>
       <h2 id="still-h">Are you still there?</h2>
       <p id="still-p">To keep your information private, you&rsquo;ll be signed out in about {minutes} minute{minutes === 1 ? "" : "s"}.</p>
+      {cant ? <p className="error" role="alert">We couldn&rsquo;t reach WCF, so that didn&rsquo;t work. Check your internet connection, then press Stay signed in again.</p>
+        : msg && !msg.ok && <p className="error" role="alert">{msg.text}</p>}
       <div className="search-row">
         <button type="button" className="btn-red" onClick={onStay}>Stay signed in</button>
         <button type="button" className="btn-line" onClick={onOut}>Sign out now</button>
