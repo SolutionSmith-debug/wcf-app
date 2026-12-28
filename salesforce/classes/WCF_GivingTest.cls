@@ -233,9 +233,9 @@ private class WCF_GivingTest {
     @IsTest static void onlyDevelopmentStaffAndOnlySuperAdminsForRules() {
         User plain = WCF_AppTestRoles.staff('plain', new List<String>{ 'WCF_App_User' });
         System.assertEquals(null, toCheck(plain));
-        for (String p : new List<String>{ 'donors', 'donor', 'thanks', 'rules' }) System.assertEquals(403, call(plain, 'GET', p, null, null).get('_status'), p);
-        for (String p : new List<String>{ 'answer', 'thanks', 'add', 'rule', 'sample' }) System.assertEquals('not_allowed', call(plain, 'POST', p, null, new Map<String, Object>()).get('error'), p);
-        for (String p : new List<String>{ 'rule', 'sample' }) System.assertEquals('super_admin_only', call(dev(), 'POST', p, null, new Map<String, Object>()).get('error'), p);
+        for (String p : new List<String>{ 'donors', 'donor', 'thanks', 'rules', 'saved' }) System.assertEquals(403, call(plain, 'GET', p, null, null).get('_status'), p);
+        for (String p : new List<String>{ 'answer', 'thanks', 'add', 'rule', 'sample', 'saved', 'note' }) System.assertEquals('not_allowed', call(plain, 'POST', p, null, new Map<String, Object>()).get('error'), p);
+        System.assertEquals('super_admin_only', call(dev(), 'POST', 'rule', null, new Map<String, Object>()).get('error'));
         System.assertEquals(false, call(dev(), 'GET', 'rules', null, null).get('canChange'));
         for (String y : new List<String>{ '1999', '20266', 'x' }) System.assertEquals(400, call(dev(), 'GET', 'donors', new Map<String, String>{ 'year' => y }, null).get('_status'), y);
         System.assertEquals(404, call(dev(), 'GET', 'everything', null, null).get('_status'));
@@ -365,6 +365,90 @@ private class WCF_GivingTest {
         System.assertEquals(0, WCF_Thanks.run());
         System.assertEquals(0, made().size());
         System.assertEquals(0, WCF_Thanks.testSent.size());
+    }
+
+    static Map<String, Object> letter(Id donor, Id thanks, String key) {
+        return new Map<String, Object>{ 'donor' => donor, 'thanks' => thanks, 'subject' => 'Your crates arrived', 'message' => 'They are <b>perfect</b>.\n\nThank you.', 'key' => key };
+    }
+
+    @IsTest static void staffWriteToOneDonor() {
+        List<Opportunity> os = new List<Opportunity>();
+        for (String last : new List<String>{ 'Giver', 'NoEmail', 'Gone', 'Quiet', 'OptOut', 'Imported' }) os.add(gift(last, last + ' Donation', 50, TODAY));
+        os.add(gift('Other', 'Bea Other Gala Ticket', 50, TODAY));
+        insert os;
+        Test.startTest();
+        Map<String, String> want = new Map<String, String>{ 'NoEmail' => 'no_email', 'Gone' => 'do_not_contact', 'Quiet' => 'do_not_contact', 'OptOut' => 'opted_out', 'Imported' => 'imported', 'Other' => 'no_gift' };
+        for (String last : want.keySet()) System.assertEquals(want.get(last), call(dev(), 'POST', 'note', null, letter(who(last).Id, null, null)).get('error'), last);
+        System.assertEquals('no_contact', call(dev(), 'POST', 'note', null, letter([SELECT Id FROM Account WHERE Name = 'Helping Company'].Id, null, null)).get('error'));
+        System.assertEquals(0, WCF_Thanks.testSent.size());
+        // It didn't go: nothing says it did, and the same press can be made again.
+        String key = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+        WCF_Thanks.testError = 'mailbox full';
+        System.assertEquals('not_sent', call(dev(), 'POST', 'note', null, letter(who('Giver').Id, null, key)).get('error'));
+        System.assertEquals(0, made().size());
+        WCF_Thanks.testError = null;
+        Map<String, Object> b = call(dev(), 'POST', 'note', null, letter(who('Giver').Id, null, key));
+        System.assertEquals(200, b.get('_status'));
+        System.assertEquals('Your crates arrived', m(l(b.get('settled'))[0]).get('subject'));
+        System.assertEquals(200, call(dev(), 'POST', 'note', null, letter(who('Giver').Id, null, key)).get('_status'));
+        Test.stopTest();
+        System.assertEquals(1, WCF_Thanks.testSent.size(), 'the same press never sends twice');
+        System.assertEquals(1, made().size());
+        Messaging.SingleEmailMessage mail = WCF_Thanks.testSent[0];
+        System.assertEquals(new List<String>{ 'ann.giver@example.org' }, mail.getToAddresses());
+        System.assertEquals('Your crates arrived', mail.getSubject());
+        System.assert(mail.getHtmlBody().contains('Dear Ann,') && mail.getHtmlBody().contains('&lt;b&gt;perfect'), 'their words are text, never markup');
+        for (String no : new List<String>{ '81-4094917', '$50.00' }) System.assert(!mail.getHtmlBody().contains(no) && !mail.getPlainTextBody().contains(no), 'never a second receipt: ' + no);
+        System.assertEquals('They are <b>perfect</b>.\n\nThank you.', [SELECT Message__c FROM WCF_Donor_Thanks__c].Message__c);
+    }
+
+    @IsTest static void writingSettlesTheLineOnTheList() {
+        Opportunity o = gift('Giver', 'Ann Giver Donation', 600, TODAY);
+        insert o;
+        insert rule('Personal thank-you', 'One gift', 500, null);
+        WCF_Thanks.run();
+        Id tid = made()[0].Id;
+        Test.startTest();
+        Map<String, Object> row = m(l(call(dev(), 'GET', 'thanks', null, null).get('toDo'))[0]);
+        System.assertEquals('Ann', row.get('firstName'));
+        System.assertEquals(null, row.get('cantEmail'));
+        System.assertEquals('bad_request', call(dev(), 'POST', 'note', null, letter(who('Other').Id, tid, null)).get('error'), 'someone else\'s line');
+        System.assertEquals(200, call(dev(), 'POST', 'note', null, letter(who('Giver').Id, tid, null)).get('_status'));
+        System.assertEquals('bad_state', call(dev(), 'POST', 'note', null, letter(who('Giver').Id, tid, null)).get('error'), 'already sent');
+        System.assertEquals(409, call(dev(), 'POST', 'thanks', null, new Map<String, Object>{ 'id' => tid, 'step' => 'undo' }).get('_status'), 'an email can\'t be taken back');
+        Test.stopTest();
+        System.assertEquals(1, WCF_Thanks.testSent.size());
+        System.assertEquals(1, made().size());
+        System.assertEquals(TODAY, [SELECT npsp__Acknowledgment_Date__c FROM Opportunity WHERE Id = :o.Id].npsp__Acknowledgment_Date__c);
+    }
+
+    @IsTest static void staffKeepTheirOwnThankYous() {
+        Map<String, Object> w = new Map<String, Object>{ 'name' => 'Dog gear', 'subject' => 'Your gift', 'message' => 'It fits.', 'key' => 'aaaaaaaa-bbbb-cccc-dddd-ffffffffffff' };
+        Test.startTest();
+        call(dev(), 'POST', 'saved', null, w);
+        Map<String, Object> b = call(dev(), 'POST', 'saved', null, w);
+        System.assertEquals(200, b.get('_status'));
+        System.assertEquals(1, l(b.get('saved')).size(), 'one press, one record');
+        Object id = m(l(b.get('saved'))[0]).get('id');
+        w = new Map<String, Object>{ 'id' => id, 'name' => 'Dog gear', 'subject' => 'Your crates', 'message' => 'They fit.' };
+        System.assertEquals(new List<Object>{ 'Your crates' }, pluck(call(dev(), 'POST', 'saved', null, w).get('saved'), 'subject'));
+        for (String k : new List<String>{ 'name', 'subject', 'message' }) {
+            Map<String, Object> t = w.clone();
+            t.put(k, ' ');
+            System.assertEquals(k + '_missing', call(dev(), 'POST', 'saved', null, t).get('error'));
+        }
+        System.assertEquals(0, l(call(dev(), 'POST', 'saved', null, new Map<String, Object>{ 'id' => id, 'removed' => true }).get('saved')).size());
+        System.assertEquals(1, l(call(dev(), 'POST', 'saved', null, new Map<String, Object>{ 'id' => id, 'removed' => false }).get('saved')).size());
+        // A rule's own subject, and the usual one when it has none.
+        insert rule('Email', 'One gift', 0, 'Thank you.');
+        update new WCF_Thanks_Rule__c(Id = [SELECT Id FROM WCF_Thanks_Rule__c].Id, Subject__c = 'You did that');
+        insert gift('Giver', 'Ann Giver Donation', 20, TODAY);
+        WCF_Thanks.run();
+        Test.stopTest();
+        System.assertEquals('You did that', WCF_Thanks.testSent[0].getSubject());
+        System.assertEquals(200, call(dev(), 'POST', 'sample', null, new Map<String, Object>{ 'subject' => '', 'message' => 'Hi.' }).get('_status'));
+        System.assertEquals(WCF_Thanks.SUBJECT, WCF_Thanks.testSent[1].getSubject());
+        System.assertEquals(new List<String>{ dev().Email }, WCF_Thanks.testSent[1].getToAddresses());
     }
 
     @IsTest static void staffWorkTheList() {

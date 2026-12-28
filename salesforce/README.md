@@ -413,10 +413,15 @@ first; Production only with Seth's go. Needs NPSP, `WCF_AppDevelopment`, `WCF_Ap
   altogether. Donors who opted out of email, have no address or came in with the October 2026 import, and organizations, are
   never emailed by it: they go on the list with the reason, for a person to decide.
   It never promises an item: a promised item lowers what the donor can deduct.
+- Staff's own words (Seth, Dec 28 2026: "can we create our own unique thank yous?"): anyone with `WCF_Development` can write one email to one
+  donor (`note`; the subject and words stay on the `WCF_Donor_Thanks__c`) and keep thank-yous to use again (`objects/WCF_Saved_Thanks__c`).
+  A note is their words only: no amount and no tax wording, so it is never a second receipt. It never goes to someone who opted out of email, is
+  marked do not contact, has died, came with the October 2026 import or has no gift WCF is sure of (`WCF_Thanks.cantEmail`). Picking a saved one for a
+  rule copies its words, so only a super admin ever changes what goes out by itself.
 - The tax paragraph and the Florida statement are the ones on `WCF_DonationReceipt`. They are also in the app
   (`src/lib/giving.ts`, on the yearly PDF); a test compares all three. The tax paragraph came from WCF's attorney.
 - `classes/WCF_GivingTest.cls` — tests (made-up donors).
-- Deploy order: the two objects and the two Opportunity fields, all the classes together, then `WCF_Development` and
+- Deploy order: the three objects and the two Opportunity fields, all the classes together, then `WCF_Development` and
   `WCF_Member_Service` (from the newest main: deploying it replaces its whole class list).
 - **Each org, after deploying:** `System.schedule('WCF Donor Thank-Yous', '0 0 10 * * ?', new WCF_ThanksScheduler());`
   as a user who may send from info@. The rules page says so when the job hasn't run for over a day.

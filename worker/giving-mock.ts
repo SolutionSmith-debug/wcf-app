@@ -3,6 +3,7 @@
 
 import { addDays } from "../src/lib/time";
 import { todayEt } from "./member-data";
+import { sampleOnce } from "./save-key";
 
 /** A refusal the way Salesforce would give it. */
 export class MockNo extends Error {
@@ -11,11 +12,12 @@ export class MockNo extends Error {
 
 type Row = Record<string, unknown>;
 const thisYear = () => Number(todayEt().slice(0, 4));
-const donors: Record<string, { name: string; org: boolean; address: string[] }> = {
-  "003SAMPLE0000001": { name: "Sample Member", org: false, address: ["100 Sample Ln", "Jupiter, FL 33458"] },
-  "003SAMPLE0000011": { name: "Jesse Example", org: false, address: ["12 Placeholder Ave", "Apt 4", "Tampa, FL 33602"] },
-  "003SAMPLE0000012": { name: "Robin Placeholder", org: false, address: [] },
-  "001SAMPLE0000013": { name: "Example Family Foundation", org: true, address: ["500 Sample Blvd", "Orlando, FL 32801"] },
+/** cant: why they can't be emailed. first: how an email would greet them. */
+const donors: Record<string, { name: string; org: boolean; address: string[]; first: string | null; cant: string | null }> = {
+  "003SAMPLE0000001": { name: "Sample Member", org: false, address: ["100 Sample Ln", "Jupiter, FL 33458"], first: "Sample", cant: null },
+  "003SAMPLE0000011": { name: "Jesse Example", org: false, address: ["12 Placeholder Ave", "Apt 4", "Tampa, FL 33602"], first: "Jesse", cant: null },
+  "003SAMPLE0000012": { name: "Robin Placeholder", org: false, address: [], first: "Robin", cant: "no_email" },
+  "001SAMPLE0000013": { name: "Example Family Foundation", org: true, address: ["500 Sample Blvd", "Orlando, FL 32801"], first: null, cant: "no_contact" },
 };
 
 function start() {
@@ -41,20 +43,25 @@ function start() {
   ];
   const thank = (k: number, donorId: string, extra: Row): Row => ({
     id: `a0XSAMPLE${String(k).padStart(7, "0")}`, kind: "Gift to mail", status: "To do", donorId, attention: null, item: "Sample challenge coin", reason: "One gift of $250.00",
-    byHand: false, problem: null, on: addDays(today, -3), giftOn: `${y}-01-01`, warning: false, doneOn: null, doneBy: null, tracking: null, skipReason: null, ...extra,
+    byHand: false, problem: null, on: addDays(today, -3), giftOn: `${y}-01-01`, warning: false, doneOn: null, doneBy: null, tracking: null, skipReason: null, subject: null, ...extra,
   });
   const thanks = [
     thank(301, "003SAMPLE0000001", {}),
     thank(302, "001SAMPLE0000013", { kind: "Personal thank-you", item: null, attention: "Riley Sample", reason: "One gift of $2,500.00", problem: "An organization gave this, so it is yours to thank in person." }),
+    thank(306, "003SAMPLE0000011", { kind: "Personal thank-you", item: null, reason: "One gift of $500.00", giftOn: `${y}-01-03` }),
     thank(303, "003SAMPLE0000012", { warning: true, reason: "One gift of $1,500.00" }),
     thank(304, "003SAMPLE0000011", { kind: "Email", item: null, status: "Done", reason: "First gift, $60.00", doneOn: addDays(today, -2) }),
     thank(305, "003SAMPLE0000011", { status: "Skipped", reason: "$500.00 in 2026", doneOn: addDays(today, -5), doneBy: "Sample Staff", skipReason: "Already thanked" }),
   ];
   const rules: Row[] = [
-    { id: "a0YSAMPLE0000401", name: "Coin for $250", kind: "Gift to mail", when: "One gift", minimum: 250, item: "Sample challenge coin", itemCost: 9.5, message: null, active: true, since: `${addDays(today, -10)}T15:00:00Z`, checkedAt: `${today}T10:00:00Z` },
-    { id: "a0YSAMPLE0000402", name: "First gift email", kind: "Email", when: "First gift", minimum: 0, item: null, itemCost: null, message: "Thank you for your first gift.\n\nIt helps a warrior take the next step.", active: false, since: null, checkedAt: null },
+    { id: "a0YSAMPLE0000401", name: "Coin for $250", kind: "Gift to mail", when: "One gift", minimum: 250, item: "Sample challenge coin", itemCost: 9.5, subject: null, message: null, active: true, since: `${addDays(today, -10)}T15:00:00Z`, checkedAt: `${today}T10:00:00Z` },
+    { id: "a0YSAMPLE0000402", name: "First gift email", kind: "Email", when: "First gift", minimum: 0, item: null, itemCost: null, subject: "Your first gift", message: "Thank you for your first gift.\n\nIt helps a warrior take the next step.", active: false, since: null, checkedAt: null },
   ];
-  return { gifts, thanks, rules, next: 500 };
+  const saved: Row[] = [
+    { id: "a0ZSAMPLE0000601", name: "Gear for the dogs", subject: "Your gift is already at work", message: "The gear you sent went straight to the kennel.\n\nThank you for looking after our dogs.", removed: false },
+    { id: "a0ZSAMPLE0000602", name: "After an event", subject: "It was good to have you with us", message: "Thank you for coming, and for giving.\n\nWe hope to see you at the next one.", removed: false },
+  ];
+  return { gifts, thanks, rules, saved, next: 500 };
 }
 let s = start();
 export function resetGivingMock(): void { s = start(); }
@@ -82,9 +89,15 @@ export const sampleWaiting = () => ({
   thanksToDo: s.thanks.filter((t) => t.status === "To do" || t.status === "Could not send").length,
 });
 
+/** On an organization's gift it is the person named on it. */
+const writeTo = (t: Row): Row => {
+  const d = donors[String(t.donorId)], named = d?.org && t.attention;
+  return { firstName: named ? String(t.attention).split(" ")[0] : d?.first ?? null, cantEmail: named ? null : d?.cant ?? null };
+};
+const savedData = (): Row => ({ saved: s.saved.filter((x) => !x.removed).sort((a, b) => String(a.name).localeCompare(String(b.name))) });
 const thanksData = (): Row => ({
   asOf: new Date().toISOString(), settledDays: 30,
-  toDo: s.thanks.filter((t) => t.status === "To do" || t.status === "Could not send").map((t) => ({ ...t, ...who(t.donorId), address: donors[String(t.donorId)]?.address ?? [] })),
+  toDo: s.thanks.filter((t) => t.status === "To do" || t.status === "Could not send").map((t) => ({ ...t, ...who(t.donorId), address: donors[String(t.donorId)]?.address ?? [], ...writeTo(t) })),
   settled: s.thanks.filter((t) => t.status === "Done" || t.status === "Skipped").map((t) => ({ ...t, ...who(t.donorId) })),
 });
 const rulesData = (): Row => ({ asOf: new Date().toISOString(), today: todayEt(), canChange: true, rules: s.rules });
@@ -103,10 +116,11 @@ export async function mockGiving(method: "GET" | "POST", path: string, q: Record
     const d = donors[q.id];
     if (!d) throw new MockNo(404, "not_found");
     const theirs = s.gifts.filter((g) => g.donorId === q.id).sort((x, y) => String(y.on).localeCompare(String(x.on)));
-    return { asOf: now, today, id: q.id, name: d.name, org: d.org, address: d.address, gifts: shown(q.id), records: theirs.map(full), truncated: false };
+    return { asOf: now, today, id: q.id, name: d.name, org: d.org, address: d.address, firstName: d.first, cantEmail: d.org ? "no_contact" : shown(q.id).length === 0 ? "no_gift" : d.cant, gifts: shown(q.id), records: theirs.map(full), truncated: false };
   }
   if (method === "GET" && path === "thanks") return thanksData();
   if (method === "GET" && path === "rules") return rulesData();
+  if (method === "GET" && path === "saved") return savedData();
   if (path === "answer") {
     const g = s.gifts.find((x) => x.id === b.id);
     if (!g) throw new MockNo(404, "not_found");
@@ -133,7 +147,7 @@ export async function mockGiving(method: "GET" | "POST", path: string, q: Record
     if (!donors[String(b.donor)]) throw new MockNo(404, "not_found");
     s.thanks.unshift({
       id: `a0XSAMPLE${String(++s.next).padStart(7, "0")}`, kind: b.kind, status: "To do", donorId: b.donor, attention: null, item: b.item ?? null, reason: "Added by staff", byHand: true,
-      problem: null, on: today, giftOn: null, warning: false, doneOn: null, doneBy: null, tracking: null, skipReason: null,
+      problem: null, on: today, giftOn: null, warning: false, doneOn: null, doneBy: null, tracking: null, skipReason: null, subject: null,
     });
     return { ok: true };
   }
@@ -144,6 +158,31 @@ export async function mockGiving(method: "GET" | "POST", path: string, q: Record
     const r = { ...b, id: old?.id ?? `a0YSAMPLE${String(++s.next).padStart(7, "0")}`, since, checkedAt: old?.active && b.active ? old.checkedAt : null };
     if (old) Object.assign(old, r); else s.rules.push(r);
     return rulesData();
+  }
+  if (path === "saved") {
+    const old = s.saved.find((x) => x.id === b.id);
+    if (b.id && !old) throw new MockNo(404, "not_found");
+    const { key, ...rest } = b;
+    if (old) Object.assign(old, rest);
+    else sampleOnce("thanks", key as string | null, () => s.saved.push({ ...rest, id: `a0ZSAMPLE${String(++s.next).padStart(7, "0")}`, removed: false }));
+    return savedData();
+  }
+  if (path === "note") {
+    const d = donors[String(b.donor)], t = b.thanks ? s.thanks.find((x) => x.id === b.thanks) : null;
+    if (!d || (b.thanks && !t)) throw new MockNo(404, "not_found");
+    sampleOnce("thanks", b.key as string | null, () => {
+      if (t && t.status !== "To do" && t.status !== "Could not send") throw new MockNo(409, "bad_state");
+      const no = t ? writeTo(t).cantEmail : d.cant;
+      if (no) throw new MockNo(400, String(no));
+      const sent = { kind: "Email", status: "Done", subject: b.subject, doneOn: today, doneBy: "Sample Staff" };
+      if (t) Object.assign(t, sent);
+      else s.thanks.unshift({
+        id: `a0XSAMPLE${String(++s.next).padStart(7, "0")}`, donorId: b.donor, attention: null, item: null, reason: "Written by staff", byHand: true, problem: null, on: today,
+        giftOn: null, warning: false, tracking: null, skipReason: null, ...sent,
+      });
+      return true;
+    });
+    return thanksData();
   }
   if (path === "sample") return { ok: true };
   throw new MockNo(404, "not_found");

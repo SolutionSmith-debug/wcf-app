@@ -26,3 +26,10 @@
 .inline-form input.money { width: 9em; }
 .rule-form { max-width: 640px; }
 .rule-form .btn-line { align-self: flex-start; }
+/* A thank-you in staff's own words: how it will read. */
+.note-look { font-size: 16px; margin: 0; }
+.note-preview { border: 1px solid var(--line); border-top: 4px solid var(--red); padding: 16px 18px; overflow-wrap: anywhere; }
+.note-preview p { margin: 0 0 12px; }
+.note-preview p:last-child { margin: 0; }
+.note-preview .note-subject { font-weight: 700; font-size: 17px; }
+.note-words { white-space: pre-line; margin: 4px 0 8px; overflow-wrap: anywhere; }
