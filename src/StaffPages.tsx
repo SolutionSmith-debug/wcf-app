@@ -3,6 +3,8 @@ import { navigate, type Route } from "./lib/router";
 import type { SessionInfo } from "./lib/types";
 import { Shell } from "./components/Shell";
 import { HomePage } from "./pages/HomePage";
+import { RegistrationPage } from "./pages/RegistrationPage";
+import { RegistrationsPage } from "./pages/RegistrationsPage";
 import { TeamChatPage } from "./pages/TeamChatPage";
 import { WorkPage } from "./pages/WorkPage";
 import { PersonPage } from "./pages/PersonPage";
@@ -106,6 +108,8 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "summary" && <SummaryPage program={route.program} days={route.days} />}
       {route.name === "systems" && <SystemsPage />}
       {route.name === "staffAccess" && <StaffAccessPage />}
+      {route.name === "registrations" && <RegistrationsPage kind={route.kind} />}
+      {route.name === "registration" && <RegistrationPage key={route.id} id={route.id} />}
       {route.name === "training" && <TrainingStaffPage />}
       {route.name === "trainingSessions" && <TrainingSessionsPage />}
       {route.name === "trainingSession" && <TrainingSessionPage key={route.id} id={route.id} />}

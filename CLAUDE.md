@@ -534,6 +534,15 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - It is not for urgent safety work: the page says nobody watches it, and the Google Chat notices stay apart. Private details about someone WCF serves belong on that person's page.
 - Never an agent tool, no export. The activity log gets the record and the step: never the words, or who wrote to whom.
 
+## State registrations (Seth and A.J., Dec 28 2026)
+- `/state-registrations` (`src/pages/RegistrationsPage.tsx`, `RegistrationPage.tsx`, `src/lib/registrations.ts`, `worker/registrations.ts`, Apex `WCF_AppRegistrations`): every place where WCF
+  registers to ask for gifts, and its corporate filings beside it: standing, due date, next step, fee, who signs, CPA review, and what was filed. Super admins only, which Salesforce decides.
+- It records what people did. Nothing here files, signs, pays or talks to a state: don't add that without Seth.
+- WCF's registration numbers, dates and answers are in Salesforce only, never in this repo (the samples are invented). There is no field for a user name or password, and text that holds one is refused.
+- A place waits on Home and `/work` (area `registrations`) from 60 days before its due date until someone records a filing or changes the date, and again when a filing has had no answer for 60 days.
+  `WCF_AppRegistrations` alone says when. "In good standing" after a filing needs the next due date, so the next reminder comes.
+- Never an agent tool, no export, no emails. The audit log gets the record and the step: never a number, a note or a place.
+
 ## Reaching someone from a follow-up (Seth, Dec 23 2026: "message the user directly and automatically log an outreach")
 - Every open follow-up, wherever it is listed, shows the phone and email with Message and Log a call (`src/components/ReachOut.tsx`, `worker/reach.ts`,
   Apex `WCF_AppReach`). Only someone who may work that follow-up gets them. Five messages a person a day.

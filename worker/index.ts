@@ -117,6 +117,7 @@ import { hoursStaff } from "./hours-staff";
 import { memberPass } from "./member-pass";
 import { todo } from "./todo";
 import { teamChat } from "./team-chat";
+import { registrations } from "./registrations";
 import { websiteEvents } from "./website-events-routes";
 import { mockMyTrack, myTrack } from "./my-track";
 import { appEvents } from "./app-events";
@@ -630,6 +631,8 @@ app.route("/api/tools", tools);
 app.route("/api/todo", todo);
 // Team chat: staff writing to each other, and asking a person or a responsibility for something (team-chat.ts).
 app.route("/api/team-chat", teamChat);
+// State registrations: what WCF filed where, and what is due next. Super admins only (registrations.ts).
+app.route("/api/registrations", registrations);
 // Class attendance and make-ups on the Resiliency page (attendance.ts).
 app.route("/api/attendance", attendanceStaff);
 // Staff time: My time for everyone, Spending for super admins (time.ts).

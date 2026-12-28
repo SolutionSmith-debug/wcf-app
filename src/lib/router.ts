@@ -15,6 +15,7 @@ import { FITNESS_TABS, type FitnessKind, type FitnessTab } from "./fitness";
 import { EVENT_KEY } from "./member-events";
 import { stageOf, type StageKey } from "./intake";
 import { TODO_TRACKS, type TodoTrack } from "./todo";
+import type { RegKind } from "./registrations";
 import { chatView, type ChatView } from "./team-chat";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
@@ -112,6 +113,9 @@ export type Route =
   | { name: "systems" }
   /** Super admins: who holds which of the app's roles. */
   | { name: "staffAccess" }
+  /** Super admins: where WCF is registered to ask for gifts or files a corporate report, and one place. */
+  | { name: "registrations"; kind: RegKind }
+  | { name: "registration"; id: string }
   | { name: "training" }
   /** One-on-one training: every session, and one of them. */
   | { name: "trainingSessions" }
@@ -226,6 +230,9 @@ export function parse(loc: Location): Route {
   if (sum) return { name: "summary", program: (sum[1] ?? "resiliency") as SummaryProgram, days: q.get("days") === "7" ? 7 : 1 };
   if (p === "/systems") return { name: "systems" };
   if (p === "/staff-access") return { name: "staffAccess" };
+  if (p === "/state-registrations") return { name: "registrations", kind: q.get("tab") === "corporate" ? "corporate" : "charity" };
+  const reg = /^\/state-registrations\/([A-Za-z0-9]{15,18})$/.exec(p);
+  if (reg) return { name: "registration", id: reg[1] };
   if (p === "/training") return { name: "training" };
   if (p === "/training/one-on-one") return { name: "trainingSessions" };
   const ts = /^\/training\/one-on-one\/([A-Za-z0-9]{15,18})$/.exec(p);

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Standing__c</fullName>
+    <description>good, waiting (filed, no answer yet), confirm, fix, none (not registered), decide or off (not needed).</description>
+    <label>Standing</label>
+    <externalId>false</externalId>
+    <length>10</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

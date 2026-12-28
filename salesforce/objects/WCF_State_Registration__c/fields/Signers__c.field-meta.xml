@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Signers__c</fullName>
+    <description>Who has to sign and how, by role.</description>
+    <label>Who Signs</label>
+    <externalId>false</externalId>
+    <length>160</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

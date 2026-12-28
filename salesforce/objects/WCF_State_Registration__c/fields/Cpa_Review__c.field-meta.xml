@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Cpa_Review__c</fullName>
+    <description>Whether the state wants a review or audit by an accountant: no, maybe, likely or yes. Empty when nobody has checked.</description>
+    <label>CPA Review</label>
+    <externalId>false</externalId>
+    <length>10</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>
