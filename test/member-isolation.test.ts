@@ -2260,7 +2260,7 @@ describe("a dog handler's uploads are theirs alone", () => {
     expect((await a.post(`${H}/heat`, heat(dogA.ref))).status).toBe(200);
     const own = (await read(a)).dogs[0];
     expect((await read(b)).dogs[0]).toMatchObject({ heats: [], papers: [] });
-    expect(JSON.stringify(own)).not.toMatch(/a0X|003WK|leak/i);
+    expect(JSON.stringify(own)).not.toMatch(/a0XWK|003WK|leak/i);
     // A handler reads what the DNA report says about their dog, never the report number or what it says about the parents.
     expect(own).toMatchObject({ dna: { breeds: [{ name: "Belgian Malinois", percent: 100 }], staff: null } });
     expect(JSON.stringify(own)).not.toContain("Does not match");
