@@ -101,7 +101,7 @@ export interface Env {
   MEMBER_WORKBOOK?: string;
   /** Where members email a workout they want added to Fitness: WCF Admin. Set in wrangler.local.jsonc, never committed. Unset = WCF's info address. */
   WORKOUT_MAIL?: string;
-  /** The Contact Id of the one made-up member whose sign-in is shared, on a sandbox only (worker/shared-account.ts). A secret, not a var. */
+  /** The Contact Ids of the made-up members whose sign-ins are shared, commas between them, on a sandbox only (worker/shared-account.ts). A secret, not a var. */
   SHARED_MEMBER?: string;
   /**
    * "1" = anyone can create a volunteer or donor account at /signup with a code emailed to them (worker/signup.ts; Seth, Dec 23

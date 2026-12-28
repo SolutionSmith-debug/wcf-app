@@ -158,7 +158,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   `TURNSTILE_SECRET` are set; fails closed), optional passkeys (`worker/webauthn.ts`, no attestation, user
   verification required; adding one asks for the password again), a devices list with "sign out this device"
   (rough labels only, never the browser string). A new password and "sign out on every device" remove passkeys.
-- Shared test account (Seth, Dec 23 2026): `SHARED_MEMBER` (a secret, one made-up Contact) signs in without the emailed code, only on a
+- Shared test accounts (Seth, Dec 23 2026): each made-up Contact in `SHARED_MEMBER` (a secret, commas between them, 20 at most) signs in without the emailed code, only on a
   sandbox with real email off (`worker/shared-account.ts`). Never in Production. A new route that changes the account itself or tells staff takes `notShared`.
 - Every member screen has text size and read-aloud (`src/member/ReadingHelp.tsx`); read-aloud uses on-device voices only.
   They open from the header's "Reading help" button and are hidden until a member opens them (Seth, Dec 23 2026); an open

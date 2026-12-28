@@ -110,10 +110,11 @@ Volunteers and donors can create an account without an invitation at `/signup`: 
 and photo. Off unless `SUPPORTER_SIGNUP="1"`; it also needs the member Salesforce connection and, once `MAIL_MODE="send"`, the
 bot check. Someone the app can't place safely waits under People > Accounts to approve, for any staff member.
 
-**Shared test account** (`worker/shared-account.ts`). The development site emails nobody, so one made-up member can be opened
-with the password alone: `wrangler secret put SHARED_MEMBER` with that person's Contact Id. It works only while the member side
-reads a sandbox and `MAIL_MODE` isn't `send`. The account shows a notice on every page and can't change its photo or passkeys, sign
-others out, ask for a call or send a check-in. To stop sharing, delete the secret (sign-ins still open end within 12 hours) or
+**Shared test accounts** (`worker/shared-account.ts`). The development site emails nobody, so made-up members can be opened
+with the password alone: `wrangler secret put SHARED_MEMBER` with that person's Contact Id, or up to 20 with commas between them,
+so each tester can have their own. The secret is replaced whole each time, so list everyone. It works only while the member side
+reads a sandbox and `MAIL_MODE` isn't `send`. Each account shows a notice on every page and can't change its photo or passkeys, sign
+others out, ask for a call or send a check-in. To stop sharing one, take it off the list (sign-ins still open end within 12 hours) or
 change its password at `/member/reset`, which ends them at once.
 
 Bot check (Cloudflare Turnstile, free) on creating an account and choosing a new password. Off until
