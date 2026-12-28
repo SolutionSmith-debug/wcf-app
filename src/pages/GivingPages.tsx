@@ -106,7 +106,7 @@ export function GivingListPage({ year }: { year: number | null }) {
                   )}
                 </FirstRows>
               )}
-              <Missing n={d.missing.donors} these={`These are the ${d.donors.length} who gave the most.`} kind="smaller" />
+              <Missing n={d.missing.donors} these={`These are the ${d.donors.length} who gave the most.`} kind="other" />
             </>
           )}
         </Section>
