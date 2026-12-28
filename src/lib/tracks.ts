@@ -28,7 +28,7 @@ export const REASON_TRACK: Record<string, TrackKey> = {
 export const mayTake = (track: TrackKey | null, reason: string): boolean => !track || REASON_TRACK[reason] === track;
 
 /** Pages everyone has, and the ones each track adds. By route name; a page left out here is simply not offered. */
-const EVERYONE = ["home", "work", "alerts", "summary", "people", "time", "approvals", "agents"];
+const EVERYONE = ["home", "teamChat", "work", "alerts", "summary", "people", "time", "approvals", "agents"];
 const PAGES: Record<TrackKey, string[]> = {
   resiliency: ["resiliency", "dropoff", "weeklyChecks", "workbook"],
   k9: ["k9", "dropoff", "dogs", "handlerUploads", "handlerPractice", "training", "trainingSessions", "trainingSession", "workbook", "dogLessons"],

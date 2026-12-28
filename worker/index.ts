@@ -113,6 +113,7 @@ import { hoursLink } from "./hours-link";
 import { hoursStaff } from "./hours-staff";
 import { memberPass } from "./member-pass";
 import { todo } from "./todo";
+import { teamChat } from "./team-chat";
 import { websiteEvents } from "./website-events-routes";
 import { mockMyTrack, myTrack } from "./my-track";
 import { appEvents } from "./app-events";
@@ -619,6 +620,8 @@ app.route("/api/form-time", formTimeStaff);
 app.route("/api/tools", tools);
 // My work: everything waiting on the signed-in staff member, by track (todo.ts).
 app.route("/api/todo", todo);
+// Team chat: staff writing to each other, and asking a person or a responsibility for something (team-chat.ts).
+app.route("/api/team-chat", teamChat);
 // Class attendance and make-ups on the Resiliency page (attendance.ts).
 app.route("/api/attendance", attendanceStaff);
 // Staff time: My time for everyone, Spending for super admins (time.ts).

@@ -21,7 +21,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
     body: (
       <>
         <p>
-          This notice covers the staff side of the WCF app (this website). {ORG} runs it for its own
+          This notice covers the Team Room, the staff side of the WCF app (this website). {ORG} runs it for its own
           staff and authorized volunteers. People in WCF's programs, volunteers and donors have
           their <a href="/member/privacy">own privacy notice</a>. Neither covers warriorschoice.org or
           WCF's forms, which have their own notices.
@@ -51,13 +51,20 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             user ID so the home page can show what changed since then. Deleted after 12 months without a visit.
           </li>
           <li>
+            <strong>Team chat</strong>: what you write to other staff, who it is to, when, and who marked something done are kept in
+            WCF&rsquo;s Salesforce, not in this app. Everyone it is to can read it. Leadership can also read what is written to any
+            responsibility, and a Salesforce administrator could read any of it in Salesforce. You can take back what you wrote. When
+            you ask someone to do something, they get an email that says only that something is waiting. Salesforce also keeps how
+            far you have read, so the app can count what is new.
+          </li>
+          <li>
             <strong>AI agents you connect</strong> (see below): the name the agent gives, the address it returns to, whether
             you let it record changes, when it was connected and last used, and its own Salesforce access keys, stored
             encrypted. A connection ends after 12 hours at most, when you disconnect it, or when WCF takes away your
             permission, and is then deleted.
           </li>
           <li>
-            <strong>An activity log</strong>: when you sign in or out, save an update, message someone or log a call from a follow-up (which follow-up, how, and whether it went, never the words), log or change your time, invite someone to
+            <strong>An activity log</strong>: when you sign in or out, save an update, message someone or log a call from a follow-up (which follow-up, how, and whether it went, never the words), log or change your time, write, answer, take back or mark done a message in Team chat (which one, never the words), invite someone to
             create an account, open or mark seen a dog handler's upload, open a person's assessment scores, open the Participant progress page, open a class's
             weekly check scores or a person's weekly check answers, change, approve or hide weekly check questions (which week,
             never the words, answers or scores), move a service

@@ -1,0 +1,154 @@
+// Team chat: staff writing to each other in the Team Room (/api/team-chat; Seth and A.J., Dec 28 2026).
+//
+//   GET  /?show=all|me|asked|done&n=50   messages with their replies
+//   GET  /news                           how many things are new since this person last looked
+//   POST /          {to, person, text, todo, due}   write one (X-WCF-Save: the key of this press)
+//   POST /:id/reply  {text}              answer one (the same header)
+//   POST /:id/done   {done}              mark an ask done, or open it again
+//   POST /:id/remove {}                  take back one's own words
+//   POST /read       {at}                the newest thing on the page they looked at
+//
+// Runs as the signed-in staff member through WCF_AppTeamChat, which alone decides who sees a message. Messages live in Salesforce
+// only. An ask emails whoever it is for: that something waits in Team chat, never what, or about whom. Those addresses come from
+// Salesforce and never go to the browser. The activity log gets the record and the step, never the words or who wrote to whom.
+// Never an agent tool, no export. The urgent Google Chat notices (chat.ts) are something else and never come through here.
+
+import { Hono } from "hono";
+import { CHAT_MAX, CHAT_MOST, CHAT_STEP, CHAT_VIEWS, isTo, type ChatData, type ChatSaved, type ChatThread, type ChatTold, type ChatWords } from "../src/lib/team-chat";
+import { isTrackKey } from "../src/lib/tracks";
+import { useMock } from "./data";
+import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, type C } from "./guard";
+import { deliver } from "./mail";
+import { details, line, list } from "./member-events";
+import { cleanEmail } from "./member-store";
+import { SalesforceError, apex } from "./salesforce";
+import { saveKey } from "./save-key";
+import { audit } from "./session";
+import { sampleChat, sampleChatSave } from "./team-chat-sample";
+import type { Env, Vars } from "./types";
+
+export const teamChat = new Hono<{ Bindings: Env; Variables: Vars }>();
+teamChat.use("*", requireSession);
+
+const PATH = "/team-chat";
+/** Salesforce's reasons, passed on so the page can say them. */
+const REASONS: Record<string, string> = { bad_person: "chat_person", gone: "chat_gone", full: "chat_full", bad_date: "bad_date" };
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+const isoTime = (x: unknown): string | null => (typeof x === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/.test(x) && !Number.isNaN(Date.parse(x)) ? x : null);
+
+const mock = (c: C) => useMock(c.env, c.req.url);
+const obj = (x: unknown): Record<string, unknown> => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : {});
+const id = (x: unknown): x is string => typeof x === "string" && isSfId(x);
+const count = (x: unknown): number => (typeof x === "number" && Number.isInteger(x) && x > 0 ? Math.min(x, 100_000) : 0);
+
+function shapeWords(o: Record<string, unknown>): ChatWords | null {
+  const at = isoTime(o.at);
+  return id(o.id) && at ? { id: o.id, who: line(o.who, 121) || "Someone", mine: o.mine === true, text: details(o.text, CHAT_MAX), at } : null;
+}
+export function shapeThread(x: unknown): ChatThread | null {
+  const o = obj(x), said = shapeWords(o);
+  if (!said || !isTo(o.to)) return null;
+  const answers = list(o.answers).flatMap((a) => shapeWords(a) ?? []), todo = o.todo === true, removed = o.removed === true;
+  return {
+    ...said, text: removed ? null : said.text, to: o.to, personId: id(o.personId) ? o.personId : null, person: line(o.person, 121) || null,
+    todo, due: todo && typeof o.due === "string" && YMD.test(o.due) ? o.due : null, doneOn: isoTime(o.doneOn), doneBy: line(o.doneBy, 121) || null, removed,
+    lastOn: isoTime(o.lastOn) ?? said.at, answers, answered: Math.max(answers.length, count(o.answered)),
+  };
+}
+export function shapeChat(raw: unknown): ChatData {
+  const o = obj(raw), threads = list(o.threads).slice(0, CHAT_MOST).flatMap((t) => shapeThread(t) ?? []);
+  return {
+    asOf: new Date().toISOString(),
+    people: list(o.people).slice(0, 500).flatMap((p) => (id(p.id) && line(p.name, 121) ? [{ id: p.id, name: line(p.name, 121), track: isTrackKey(p.track) ? p.track : null }] : [])),
+    track: isTrackKey(o.track) ? o.track : null, threads, total: Math.max(threads.length, count(o.total)), waiting: count(o.waiting),
+  };
+}
+
+teamChat.get("/", async (c) => {
+  const q = new URL(c.req.url).searchParams, show = CHAT_VIEWS.find((v) => v.key === (q.get("show") ?? "all"))?.key, n = q.get("n") ?? String(CHAT_STEP);
+  if (!show || !/^[1-9]\d{0,2}$/.test(n) || Number(n) > CHAT_MOST || [...q.keys()].some((k) => k !== "show" && k !== "n")) return c.json({ error: "bad_request" }, 400);
+  try {
+    return c.json(shapeChat(mock(c) ? sampleChat(c.env, show, Number(n)) : await apex<unknown>(c.env, c.get("session"), "GET", `${PATH}/list`, { show, n })));
+  } catch (e) {
+    return handleSfError(c, e);
+  }
+});
+teamChat.get("/news", async (c) => {
+  if (c.req.url.includes("?")) return c.json({ error: "bad_request" }, 400);
+  try {
+    return c.json({ news: count(obj(mock(c) ? sampleChatSave(c.env, "news", {}) : await apex<unknown>(c.env, c.get("session"), "GET", `${PATH}/news`)).news) });
+  } catch (e) {
+    return handleSfError(c, e);
+  }
+});
+
+type Step = "post" | "reply" | "done" | "remove" | "read";
+const only = (b: Record<string, unknown> | null, keys: string[]): b is Record<string, unknown> => !!b && Object.keys(b).sort().join() === [...keys].sort().join();
+const wordsIn = (x: unknown): string | null => (typeof x === "string" && x.length <= CHAT_MAX ? details(x, CHAT_MAX) : null);
+
+/** One change in Salesforce, as this person. what: the step's name in the activity log. */
+async function change(c: C, step: Step, body: Record<string, unknown>, what: string | null, finish: (raw: Record<string, unknown>) => Response | Promise<Response>) {
+  const s = c.get("session");
+  const log = (outcome: "ok" | "denied" | "error", recordId: string | null, detail?: string) =>
+    what === null ? undefined : audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: `team_chat.${what}`, recordId, outcome, detail });
+  const about = id(body.id) ? body.id : null;
+  let raw: Record<string, unknown>;
+  try {
+    raw = obj(mock(c) ? sampleChatSave(c.env, step, body) : await apex<unknown>(c.env, s, "POST", `${PATH}/${step}`, undefined, body));
+  } catch (e) {
+    const code = e instanceof SalesforceError ? e.apexCode ?? e.code : "error", why = REASONS[code];
+    await log(e instanceof SalesforceError && e.code === "forbidden" ? "denied" : "error", about, code);
+    return why ? c.json({ error: why }, 409) : handleSfError(c, e);
+  }
+  const made = obj(raw.thread).id;
+  await log("ok", about ?? (id(made) ? made : null));
+  return finish(raw);
+}
+/** The message as it now stands. One that can't be read was still saved, so it is trouble with the answer, not a refusal. */
+const saved = (c: C, raw: Record<string, unknown>, told: ChatTold): Response => {
+  const thread = shapeThread(raw.thread);
+  return thread ? c.json({ thread, told } satisfies ChatSaved) : c.json({ error: "salesforce_unavailable" }, 502);
+};
+
+teamChat.post("/", requireAppWrite, async (c) => {
+  const b = await jsonObject(c), key = saveKey(c);
+  if (!key || !only(b, ["to", "person", "text", "todo", "due"]) || !isTo(b.to) || typeof b.todo !== "boolean" || (b.todo && b.to === "everyone")) return c.json({ error: "bad_request" }, 400);
+  if (b.to === "person" ? !id(b.person) : b.person !== null) return c.json({ error: "bad_request" }, 400);
+  if (b.due !== null && (!b.todo || typeof b.due !== "string" || !YMD.test(b.due))) return c.json({ error: "bad_date" }, 400);
+  const text = wordsIn(b.text);
+  if (!text) return c.json({ error: "empty" }, 400);
+  return change(c, "post", { to: b.to, person: b.person, text, todo: b.todo, due: b.due, key }, b.todo ? "ask" : "post", async (raw) => saved(c, raw, await tell(c, raw.tell)));
+});
+teamChat.post("/read", requireAppWrite, async (c) => {
+  const b = await jsonObject(c);
+  if (!only(b, ["at"]) || !isoTime(b.at)) return c.json({ error: "bad_request" }, 400);
+  return change(c, "read", { at: b.at }, null, (raw) => c.json({ news: count(raw.news) }));
+});
+teamChat.post("/:id/reply", requireAppWrite, async (c) => {
+  const about = c.req.param("id"), b = await jsonObject(c), key = saveKey(c);
+  if (!id(about) || !key || !only(b, ["text"])) return c.json({ error: "bad_request" }, 400);
+  const text = wordsIn(b.text);
+  return text ? change(c, "reply", { id: about, text, key }, "reply", (raw) => saved(c, raw, null)) : c.json({ error: "empty" }, 400);
+});
+teamChat.post("/:id/done", requireAppWrite, async (c) => {
+  const about = c.req.param("id"), b = await jsonObject(c);
+  if (!id(about) || !only(b, ["done"]) || typeof b.done !== "boolean") return c.json({ error: "bad_request" }, 400);
+  return change(c, "done", { id: about, done: b.done }, b.done ? "done" : "reopen", (raw) => saved(c, raw, null));
+});
+teamChat.post("/:id/remove", requireAppWrite, async (c) => {
+  const about = c.req.param("id");
+  if (!id(about) || !only(await jsonObject(c), [])) return c.json({ error: "bad_request" }, 400);
+  return change(c, "remove", { id: about }, "remove", () => c.json({ ok: true }));
+});
+
+/** Tells whoever an ask is for that something waits. Neutral: the ask itself is only in the app. The ask is saved by now, so trouble here is said as that. */
+async function tell(c: C, raw: unknown): Promise<ChatTold> {
+  const to = Array.isArray(raw) ? [...new Set(raw.flatMap((x) => cleanEmail(x) ?? []))].slice(0, 50) : [];
+  if (to.length === 0) return null;
+  const origin = mock(c) || !c.env.APP_ORIGIN ? new URL(c.req.url).origin : c.env.APP_ORIGIN;
+  const went = await Promise.all(to.map((x) => deliver(c.env, "team", x, {
+    subject: "Something is waiting for you in the Team Room", lead: "Someone at WCF asked you for something in Team chat.", button: { text: "Open Team chat", url: `${origin}/team-chat?show=me` },
+    after: ["This email never says what was asked. You sign in with Salesforce to read it, as always."],
+  }).catch(() => "failed" as const)));
+  return went.includes("failed") ? "failed" : went.includes("sent") ? "sent" : "held";
+}

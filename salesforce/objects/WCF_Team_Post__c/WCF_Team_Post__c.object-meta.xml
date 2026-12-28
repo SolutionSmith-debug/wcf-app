@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>What staff write to each other in Team chat, in the WCF web app's Team Room (WCF_AppTeamChat): a message to everyone, a responsibility or one person, or an answer under one. No permission set opens this object: the class alone decides who sees which.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Team Post</label>
+    <nameField>
+        <displayFormat>TEAM-{00000}</displayFormat>
+        <label>Post Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Team Posts</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

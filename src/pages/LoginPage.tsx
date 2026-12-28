@@ -19,8 +19,8 @@ export function LoginPage({ reason, returnTo }: { reason: string | null; returnT
       <div className="login-card">
         <img className="login-lock" src="/lockup-white.png" alt="Warriors Choice Foundation" width="220" height="138" />
         <div className="redbar" aria-hidden="true" />
-        <h1>Staff sign-in</h1>
-        <p>Use your WCF Salesforce login. You'll see the same records Salesforce lets you see.</p>
+        <h1>Team Room</h1>
+        <p>Staff sign-in. Use your WCF Salesforce login. You'll see the same records Salesforce lets you see.</p>
         {msg && <p className="notice" role="status">{msg}</p>}
         {/* A plain link (full navigation), not fetch: the sign-in happens on Salesforce's own page. */}
         <a className="btn-red block" href={href}>Log in with Salesforce</a>

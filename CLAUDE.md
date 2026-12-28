@@ -506,6 +506,18 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Never in a row: scores, notes, answers, a request's or board item's wording, a post's words, a buyer's name or an amount.
 - Never an agent tool: agents get follow-ups only.
 
+## Team Room and Team chat (Seth and A.J., Dec 28 2026)
+- The staff side is called the **Team Room**: on the sign-in page, beside the logo, in the browser's tab and wherever the app names it. Never "back office" or "dashboard" in words
+  staff read. The address (`/login`) and names in code stay.
+- `/team-chat` (`src/pages/TeamChatPage.tsx`, `ChatBell.tsx`, `src/lib/team-chat.ts`, `worker/team-chat.ts`, Apex `WCF_AppTeamChat`): staff write to everyone, to a responsibility (a track, or
+  leadership) or to one person, with replies under it. Everyone with the staff app has it. `WCF_AppTeamChat` alone decides who sees a message: everyone; the track, leadership and
+  the writer; or only the two of them. A responsibility nobody holds falls to leadership.
+- "This is something to do" makes it an ask, never to everyone. It waits under "Asked of you" on Home and `/work` (area `asks`) until someone who sees it marks it done: who asked, never the words.
+- An ask emails whoever it is for, with a fixed text: never what was asked, by whom or about whom. An ordinary message emails nobody.
+- Words can be taken back by their writer only, and then they are gone. Nothing is edited. The staff privacy notice says who can read them: change both together.
+- It is not for urgent safety work: the page says nobody watches it, and the Google Chat notices stay apart. Private details about someone WCF serves belong on that person's page.
+- Never an agent tool, no export. The activity log gets the record and the step: never the words, or who wrote to whom.
+
 ## Reaching someone from a follow-up (Seth, Dec 23 2026: "message the user directly and automatically log an outreach")
 - Every open follow-up, wherever it is listed, shows the phone and email with Message and Log a call (`src/components/ReachOut.tsx`, `worker/reach.ts`,
   Apex `WCF_AppReach`). Only someone who may work that follow-up gets them. Five messages a person a day.
