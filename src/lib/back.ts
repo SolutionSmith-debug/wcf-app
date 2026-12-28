@@ -9,7 +9,7 @@ export type Parent = { href: string; label: string };
 /** What the Back button calls a staff page: its menu name, or plain words for one record. */
 const RECORD: Partial<Record<Route["name"], string>> = {
   person: "person", classPerson: "person", eventSignupsEvent: "event", eventPlan: "event", checkinEvent: "event", eventSignupsPerson: "sign-ups for one person", largeEvent: "large event",
-  mergePair: "the two records", merge: "record merge", dogReview: "application", trainingSession: "session", dog: "dog", personLabs: "blood work", boardCycle: "review", givingDonor: "giving history",
+  mergePair: "the two records", merge: "record merge", dogReview: "application", trainingSession: "session", dog: "dog", personLabs: "blood work", boardCycle: "review", registration: "state registration", givingDonor: "giving history",
 };
 export const staffBackLabel = (r: Route, titles: Partial<Record<Route["name"], string>>): string =>
   r.name === "work" && r.filter ? "follow-ups" : RECORD[r.name] ?? titles[r.name] ?? "Home";
@@ -43,6 +43,7 @@ export function staffParent(r: Route, track: TrackKey | null = null): Parent | n
     case "eventSignupsPerson": return { href: "/volunteers", label: "Volunteers" };
     case "largeEvent": return r.view === "summary" ? { href: `/large-events/${r.id}/checklist`, label: "the checklist" } : { href: "/large-events", label: "Large events" };
     case "boardCycle": case "boardRoster": case "boardRegister": return { href: "/board", label: "Board review" };
+    case "registration": return { href: "/state-registrations", label: "State registrations" };
     case "alertSettings": return { href: "/alerts", label: "Alerts" };
     case "givingDonor": return { href: "/development/giving", label: "giving histories" };
     case "geography": return r.state ? { href: "/donor-geography", label: "the whole map" } : HOME;

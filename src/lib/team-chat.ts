@@ -24,16 +24,17 @@ export const chatHref = (v: ChatView): string => (v === "all" ? "/team-chat" : `
 
 /** text: null once its writer took it back. */
 export interface ChatWords { id: string; who: string; mine: boolean; text: string | null; at: string }
+/** One time something was checked off (done) or opened again. */
+export interface ChatStep { who: string; at: string; done: boolean }
+/** Something to do: the message itself (the same id), or a line added under it. steps: oldest first. */
+export interface ChatTask extends ChatWords { due: string | null; doneOn: string | null; doneBy: string | null; steps: ChatStep[] }
 export interface ChatThread extends ChatWords {
   to: ChatTo;
   personId: string | null;
   person: string | null;
-  /** Something to do, by when, and who said it is done. */
-  todo: boolean;
-  due: string | null;
-  doneOn: string | null;
-  doneBy: string | null;
   removed: boolean;
+  /** The message itself first, when it asks for something, then what was added. */
+  tasks: ChatTask[];
   lastOn: string;
   /** Oldest first. answered: how many there are, when a very long talk came without its oldest ones. */
   answers: ChatWords[];
@@ -46,13 +47,16 @@ export interface ChatData {
   /** The signed-in person's own track. null: leadership. */
   track: TrackKey | null;
   threads: ChatThread[];
-  /** How many there are in this view, and how many asks wait on this person. */
+  /** On every view but "all": the things to do, in order. Each is in one of the threads. */
+  tasks: string[];
+  /** How many there are in this view (messages, or things to do), and how many things wait on this person. */
   total: number;
   waiting: number;
 }
 /** What became of the email about a new ask. null: none was due. */
 export type ChatTold = "sent" | "held" | "failed" | null;
 export interface ChatSaved { thread: ChatThread; told: ChatTold }
+export interface NewTask { text: string; due: string | null }
 export interface NewMessage { to: ChatTo; person: string | null; text: string; todo: boolean; due: string | null }
 
 /** Who a message is to, for the person reading it. */
@@ -67,9 +71,24 @@ export function seenBy(to: ChatTo, person: string | null, track: TrackKey | null
   if (to === "leadership") return track ? "Leadership sees this." : "Only leadership sees this.";
   return `Everyone on ${GROUP_LABEL[to]} sees this, and so does leadership.`;
 }
-/** An open ask whose day has passed. today: YYYY-MM-DD. */
-export const chatLate = (t: Pick<ChatThread, "todo" | "due" | "doneOn">, today: string): boolean => t.todo && !t.doneOn && t.due !== null && t.due < today;
+/** Something open whose day has passed. today: YYYY-MM-DD. */
+export const chatLate = (t: Pick<ChatTask, "due" | "doneOn">, today: string): boolean => !t.doneOn && t.due !== null && t.due < today;
+
+/** Who a line added to this talk would wait on. Between two people, the one who didn't add it. */
+export function waitsOn(t: Pick<ChatThread, "to" | "person" | "mine" | "who">): string {
+  if (t.to === "person") return t.mine ? t.person ?? "someone who left" : t.who;
+  return GROUP_LABEL[t.to];
+}
+
+export interface ChatEvent { key: string; at: string; who: string; did: "added" | "done" | "opened"; task: ChatTask }
+/** Everything that happened to a talk's things to do, oldest first. One checked off before steps were kept still shows who did it. */
+export function chatHistory(tasks: ChatTask[]): ChatEvent[] {
+  return tasks.flatMap((task): ChatEvent[] => {
+    const steps = task.doneOn && !task.steps.some((s) => s.done) ? [...task.steps, { who: task.doneBy ?? "Someone", at: task.doneOn, done: true }] : task.steps;
+    return [{ key: `${task.id}+`, at: task.at, who: task.who, did: "added", task }, ...steps.map((s, i): ChatEvent => ({ key: `${task.id}${i}`, at: s.at, who: s.who, did: s.done ? "done" : "opened", task }))];
+  }).sort((a, b) => a.at.localeCompare(b.at));
+}
 
 /** The newest thing on the page, so what came in while it was being read still counts as new. */
 export const newestAt = (threads: ChatThread[]): string | null =>
-  threads.flatMap((t) => [t.at, ...t.answers.map((a) => a.at)]).reduce<string | null>((a, b) => (a === null || b > a ? b : a), null);
+  threads.flatMap((t) => [t.at, ...t.answers.map((a) => a.at), ...t.tasks.map((a) => a.at)]).reduce<string | null>((a, b) => (a === null || b > a ? b : a), null);

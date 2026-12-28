@@ -487,12 +487,21 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - **WCF_AppTodoTest**. Deploy order: `WCF_AppTodo`, the test, then the class access in `permissionsets/WCF_App_User`.
 
 ## Team chat: staff to staff (Seth and A.J., Dec 28 2026)
-- **WCF_AppTeamChat**: `/wcfapp/v1/team-chat/*` (a longer mapping, so it wins over `WCF_AppApi`). GET `list`, `news`; POST `post`, `reply`, `done`, `remove`, `read`.
+- **WCF_AppTeamChat**: `/wcfapp/v1/team-chat/*` (a longer mapping, so it wins over `WCF_AppApi`). GET `list`, `news`; POST `post`, `reply`, `task`, `done`, `remove`, `read`.
   It alone decides who sees a message, from the person's track (`WCF_AppTracks`). `waiting()` gives `WCF_AppTodo` the area `asks`.
-- **WCF_Team_Post__c**: a message, or a reply (`Parent__c`). **WCF_Team_Read__c**: how far each person has read. Both are private with no object or field access for
+- **WCF_Team_Post__c**: a message, or under it (`Parent__c`) a reply or, with `To_Do__c`, a task. **WCF_Team_Step__c**: each time a task was checked off or opened again.
+  **WCF_Team_Read__c**: how far each person has read. All are private with no object or field access for
   anyone, so they are reached only through the class. A Salesforce administrator can still read them.
 - `Save_Key__c` keeps a press that was sent twice from being saved twice. Taking words back deletes the record; a message with replies stays, empty, until the last reply goes.
-- Deploy order: the two objects, `WCF_AppTeamChat` with `WCF_AppTodo`, `WCF_AppTeamChatTest` and `WCF_AppTodoTest`, then the class access in `permissionsets/WCF_App_User`.
+- Deploy order: the three objects, `WCF_AppTeamChat` with `WCF_AppTodo`, `WCF_AppTeamChatTest` and `WCF_AppTodoTest`, then the class access in `permissionsets/WCF_App_User`.
+
+## State registrations (Seth and A.J., Dec 28 2026)
+- **WCF_AppRegistrations**: `/wcfapp/v1/registrations/*`. GET `list`, `one?id=`; POST `save`, `filed`, `unfile`. Super admins only (`WCF_Admins.SUPER_PERM`), checked on every call.
+  `waiting()` gives `WCF_AppTodo` the area `registrations`, and is null for everyone else.
+- **WCF_State_Registration__c**: one for each kind (charity or corporate) and place (`Place_Key__c` is unique). **WCF_State_Filing__c**: one for each time someone filed. Both are private with no
+  object or field access for anyone, so they are reached only through the class. A Salesforce administrator can still read them. Neither has a field for a user name or password.
+- A change needs the time the record was last changed (`seen`), so two people can't undo each other. `Save_Key__c` keeps a press that was sent twice from being saved twice.
+- Deploy order: the two objects, `WCF_AppRegistrations` with `WCF_AppTodo`, `WCF_AppRegistrationsTest` and `WCF_AppTodoTest`, then the class access in `permissionsets/WCF_Super_Admin`.
 
 ## Reaching someone from a follow-up (Seth, Dec 23 2026)
 - `WCF_AppReach` (`/wcfappreach/v1/*`, in `WCF_App_User`): `ways` (phone, email, what stops a message), `start` (keeps the message before it goes),

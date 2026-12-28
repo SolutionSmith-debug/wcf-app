@@ -2,7 +2,7 @@
 // refuses, passes on, emails and logs, and what the page and Home make of it.
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { chatLate, chatView, newestAt, seenBy, toWords, type ChatData, type ChatSaved } from "../src/lib/team-chat";
+import { chatHistory, chatLate, chatView, newestAt, seenBy, toWords, waitsOn, type ChatData, type ChatSaved } from "../src/lib/team-chat";
 import { restByTrack, type TodoData } from "../src/lib/todo";
 import { cleanTodo } from "../worker/todo";
 import type { Env } from "../worker/types";
@@ -11,11 +11,15 @@ import { json } from "./member-helpers";
 
 const BASE = "https://app.warriorschoice.org", LOCAL = "http://localhost:5173", ORG = "00DWK000000TEST1AA", USER = "005WK000000TEAMCAA", OTHER = "005WK000000TEAMDAA";
 const SFHOST = "https://example--sandbox.sandbox.my.salesforce.com", SF = `${SFHOST}/services/apexrest/wcfapp/v1/team-chat`;
-const POST_ID = "a2TWK000001TEAMCAA", REPLY_ID = "a2TWK000001TEAMDAA", KEY = "press-0000000000000001", AT = "2026-12-28T14:00:00.123Z";
+const POST_ID = "a2TWK000001TEAMCAA", REPLY_ID = "a2TWK000001TEAMDAA", TASK_ID = "a2TWK000001TEAMEAA", KEY = "press-0000000000000001", AT = "2026-12-28T14:00:00.123Z";
 const WORDS = "Please order the banner for the spring event.";
 
 const thread = (over: Record<string, unknown> = {}) => ({
-  id: POST_ID, who: "Sam Team", mine: true, text: WORDS, at: AT, to: "person", personId: OTHER, person: "Alex Team", todo: true, due: "2027-01-04", doneOn: null, doneBy: null, removed: false, lastOn: AT,
+  id: POST_ID, who: "Sam Team", mine: true, text: WORDS, at: AT, to: "person", personId: OTHER, person: "Alex Team", removed: false, lastOn: AT,
+  tasks: [
+    { id: POST_ID, who: "Sam Team", mine: true, text: WORDS, at: AT, due: "2027-01-04", doneOn: null, doneBy: null, steps: [], email: "leak@example.org" },
+    { id: TASK_ID, who: "Alex Team", mine: false, text: "Pick a size", at: "2026-12-28T14:30:00.000Z", due: null, doneOn: null, doneBy: null, steps: [{ who: "Sam Team", at: "2026-12-28T14:40:00.000Z", done: true, email: "leak@example.org" }, { who: "Alex Team", at: "2026-12-28T14:50:00.000Z", done: false }, { who: "x", at: "soon" }] },
+  ],
   answers: [{ id: REPLY_ID, who: "Alex Team", mine: false, text: "On it.", at: "2026-12-28T15:00:00.000Z", email: "leak@example.org" }], answered: 1, email: "leak@example.org", ...over,
 });
 
@@ -36,11 +40,11 @@ beforeEach(async () => {
     const path = url.slice(SF.length + 1);
     asked.push({ method: init?.method ?? "GET", path, body: init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null });
     if (refuse) return json({ error: refuse[1] }, refuse[0]);
-    if (path.startsWith("list")) return json({ threads: [thread(), { id: "odd" }], total: 9, waiting: 2, track: "k9", people: [{ id: OTHER, name: "Alex Team", track: "resiliency", email: "leak@example.org" }] });
+    if (path.startsWith("list")) return json({ threads: [thread(), { id: "odd" }], tasks: [TASK_ID, POST_ID, REPLY_ID, 7], total: 9, waiting: 2, track: "k9", people: [{ id: OTHER, name: "Alex Team", track: "resiliency", email: "leak@example.org" }] });
     if (path === "news") return json({ news: 3 });
     if (path === "read") return json({ news: 0 });
     if (path === "remove") return json({ ok: true });
-    return json({ thread: thread(), ...(path === "post" ? { tell } : {}) });
+    return json({ thread: thread(), ...(path === "post" || path === "task" ? { tell } : {}) });
   });
 });
 afterEach(() => vi.restoreAllMocks());
@@ -64,7 +68,8 @@ describe("reading", () => {
     expect(text).not.toContain("@");
     expect(d).toMatchObject({ total: 9, waiting: 2, track: "k9", people: [{ id: OTHER, name: "Alex Team", track: "resiliency" }] });
     expect(d.threads).toHaveLength(1);
-    expect(d.threads[0]).toMatchObject({ id: POST_ID, at: AT, text: WORDS, due: "2027-01-04", answers: [{ id: REPLY_ID, text: "On it." }] });
+    expect(d.threads[0]).toMatchObject({ id: POST_ID, at: AT, text: WORDS, answers: [{ id: REPLY_ID, text: "On it." }], tasks: [{ id: POST_ID, due: "2027-01-04" }, { id: TASK_ID, steps: [{ who: "Sam Team", done: true }, { who: "Alex Team", done: false }] }] });
+    expect(d.tasks, "only what came with its talk").toEqual([TASK_ID, POST_ID]);
     expect(newestAt(d.threads)).toBe("2026-12-28T15:00:00.000Z");
   });
   it("refuses an odd list before Salesforce is asked, and anyone not signed in", async () => {
@@ -118,15 +123,26 @@ describe("writing", () => {
   it("answers, marks done, opens again and takes back, and logs the record and the step only", async () => {
     await send("", ASK);
     await send(`/${POST_ID}/reply`, { text: "Which size?" });
+    await send(`/${POST_ID}/task`, { text: "Pick a size", due: null });
     await send(`/${POST_ID}/done`, { done: true });
     await send(`/${POST_ID}/done`, { done: false });
     await send(`/${POST_ID}/remove`, {});
     expect(asked.map((a) => [a.path, a.body])).toEqual([
-      ["post", { ...ASK, key: KEY }], ["reply", { id: POST_ID, text: "Which size?", key: KEY }], ["done", { id: POST_ID, done: true }], ["done", { id: POST_ID, done: false }], ["remove", { id: POST_ID }],
+      ["post", { ...ASK, key: KEY }], ["reply", { id: POST_ID, text: "Which size?", key: KEY }], ["task", { id: POST_ID, text: "Pick a size", due: null, key: KEY }], ["done", { id: POST_ID, done: true }], ["done", { id: POST_ID, done: false }], ["remove", { id: POST_ID }],
     ]);
     const rows = await log();
-    expect(rows.map((r) => [r.action, r.record_id, r.outcome])).toEqual(["ask", "reply", "done", "reopen", "remove"].map((x) => [`team_chat.${x}`, POST_ID, "ok"]));
-    for (const secret of ["banner", "Which size", OTHER, "Alex"]) expect(JSON.stringify(rows)).not.toContain(secret);
+    expect(rows.map((r) => [r.action, r.record_id, r.outcome])).toEqual(["ask", "reply", "task", "done", "reopen", "remove"].map((x) => [`team_chat.${x}`, POST_ID, "ok"]));
+    for (const secret of ["banner", "Which size", "Pick a size", OTHER, "Alex"]) expect(JSON.stringify(rows)).not.toContain(secret);
+  });
+  it("adds a task with the same neutral email, and refuses what doesn't fit", async () => {
+    expect((await send(`/${POST_ID}/task`, { text: "Pick a size", due: "2027-01-04" })).body.told).toBe("sent");
+    expect(sent[0].subject + sent[0].text + sent[0].html).not.toContain("Pick a size");
+    asked = [];
+    for (const [b, error] of [[{ text: "x" }, "bad_request"], [{ text: "x", due: null, to: OTHER }, "bad_request"], [{ text: " ", due: null }, "empty"], [{ text: "x", due: "soon" }, "bad_date"], [{ text: "x", due: 5 }, "bad_date"]] as const)
+      expect(await send(`/${POST_ID}/task`, b), JSON.stringify(b)).toEqual({ status: 400, body: { error } });
+    expect((await send(`/${POST_ID}/task`, { text: "x", due: null }, { key: null })).status).toBe(400);
+    expect((await send("/nope/task", { text: "x", due: null })).status).toBe(400);
+    expect(asked).toEqual([]);
   });
   it("passes on why Salesforce refused", async () => {
     for (const [code, says] of [["bad_person", "chat_person"], ["gone", "chat_gone"], ["full", "chat_full"]] as const) {
@@ -151,16 +167,33 @@ describe("with sample data", () => {
     const [a, b] = [await me.post("", note), await me.post("", note)];
     expect(b.thread.id).toBe(a.thread.id);
     expect((await me.get()).total).toBe(before + 1);
-    const mine = async () => (await me.get("?show=me")).threads.map((t) => t.id);
+    const mine = async () => (await me.get("?show=me")).tasks;
     expect(await mine()).toContain(a.thread.id);
     await me.post(`/${a.thread.id}/done`, { done: true });
     expect(await mine()).not.toContain(a.thread.id);
     await me.post(`/${a.thread.id}/remove`, {});
     expect((await me.get()).total).toBe(before);
   });
+  it("a talk holds several tasks, each checked off by itself, and keeps what happened", async () => {
+    const me = await as(), { thread: t } = await me.post("", { to: "leadership", person: null, text: "About Saturday", todo: false, due: null }, "press-0000000000000011");
+    expect(t.tasks).toEqual([]);
+    await me.post(`/${t.id}/task`, { text: "Order coffee", due: null }, "press-0000000000000012");
+    await me.post(`/${t.id}/task`, { text: "Order coffee", due: null }, "press-0000000000000012");
+    const { thread: two } = await me.post(`/${t.id}/task`, { text: "Bring tables", due: null }, "press-0000000000000013"), [coffee, tables] = two.tasks;
+    expect(two.tasks.map((k) => k.text)).toEqual(["Order coffee", "Bring tables"]);
+    await me.post(`/${coffee.id}/done`, { done: true });
+    const { thread: now } = await me.post(`/${coffee.id}/done`, { done: false });
+    expect(now.id).toBe(t.id);
+    expect(chatHistory(now.tasks).filter((e) => e.task.id === coffee.id).map((e) => e.did)).toEqual(["added", "done", "opened"]);
+    await me.post(`/${tables.id}/done`, { done: true });
+    const open = (await me.get("?show=me")).tasks;
+    expect([open.includes(coffee.id), open.includes(tables.id)]).toEqual([true, false]);
+    expect((await me.get("?show=done")).tasks[0]).toBe(tables.id);
+    for (const x of [coffee, tables, t]) await me.post(`/${x.id}/remove`, {});
+  });
   it("someone on a track doesn't see what was asked of leadership", async () => {
-    const seen = (await (await as("k9")).get()).threads.map((t) => t.to);
-    expect(seen).not.toContain("leadership");
+    const seen = (await (await as("k9")).get()).threads.filter((t) => t.to === "leadership");
+    expect(seen.every((t) => t.mine), "only what they asked themselves").toBe(true);
     expect((await (await as()).get()).threads.map((t) => t.to)).toContain("leadership");
   });
 });
@@ -171,9 +204,14 @@ describe("the words around it", () => {
     expect(seenBy("person", "Alex Team", null)).toContain("Alex Team");
     const t = { ...thread(), to: "k9" as const, who: "Sam Team" } as unknown as Parameters<typeof toWords>[0];
     expect(toWords(t)).toBe("Canine operations");
-    expect(chatLate({ todo: true, doneOn: null, due: "2026-12-27", removed: false } as Parameters<typeof chatLate>[0], "2026-12-28")).toBe(true);
-    expect(chatLate({ todo: true, doneOn: AT, due: "2026-12-27", removed: false } as Parameters<typeof chatLate>[0], "2026-12-28")).toBe(false);
+    expect(chatLate({ doneOn: null, due: "2026-12-27" }, "2026-12-28")).toBe(true);
+    expect(chatLate({ doneOn: AT, due: "2026-12-27" }, "2026-12-28")).toBe(false);
+    expect([waitsOn({ to: "person", mine: true, person: "Alex Team", who: "Sam Team" }), waitsOn({ to: "person", mine: false, person: "Sam Team", who: "Alex Team" })]).toEqual(["Alex Team", "Alex Team"]);
     expect(["me", "odd", null].map(chatView)).toEqual(["me", "all", "all"]);
+  });
+  it("still says who did something checked off before each step was kept", () => {
+    const k = { id: POST_ID, who: "Sam Team", mine: true, text: WORDS, at: AT, due: null, doneOn: "2026-12-28T16:00:00.000Z", doneBy: "Alex Team", steps: [] };
+    expect(chatHistory([k]).map((e) => [e.who, e.did])).toEqual([["Sam Team", "added"], ["Alex Team", "done"]]);
   });
   it("puts asks first on Home, without the words, and says how many are late", () => {
     const { items } = cleanTodo({ areas: { asks: [

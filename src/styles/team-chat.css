@@ -15,7 +15,21 @@
 .tc-text { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; line-height: 1.5; max-width: 68ch; }
 .tc-gone { margin: 6px 0; color: var(--muted); font-style: italic; }
 .tc-state { margin: 6px 0; font-size: 15px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.tc-state.open { border-left: var(--bar) solid var(--ink); padding-left: 10px; font-weight: 700; }
+.tc-tasks { margin: 10px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-left: var(--bar) solid var(--ink); max-width: 76ch; }
+.tc-tasks h4 { margin: 0 0 6px; font-size: 15px; }
+.tc-tasks h4 span { font-weight: 400; }
+.tc-tasks ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.tc-item .check .tc-text { margin: 0; }
+.tc-tasks .tc-state, .tc-item > .tc-state { margin: 2px 0 6px 34px; font-size: 14px; }
+.tc-state:empty { display: none; }
+.tc-tasks li > :is(.link-btn, .tc-sure, .error) { margin-left: 34px; }
+.tc-by { color: var(--muted); }
+.tc-inside { margin-top: 12px; padding-left: 16px; border-left: 2px solid var(--line); }
+.tc-history { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; font-size: 15px; }
+.tc-history li { display: flex; flex-wrap: wrap; gap: 2px 12px; min-width: 0; }
+.tc-history time { color: var(--muted); flex: 0 0 auto; min-width: 9ch; }
+.tc-history span { overflow-wrap: anywhere; }
+.tc-what { flex: 1 1 280px; }
 .tc-answers { list-style: none; margin: 10px 0 0; padding: 0 0 0 16px; border-left: 2px solid var(--line); display: grid; gap: 12px; }
 .tc-more { margin: 10px 0 0; }
 .tc-do { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }

@@ -51,7 +51,7 @@ const STAFF: Record<string, MarkName> = {
   forum: "chat", volunteers: "heart", largeEvents: "calendar", largeEvent: "calendar", eventSignups: "calendar", eventSignupsEvent: "calendar", eventSignupsPerson: "calendar",
   eventPlan: "calendar", checkin: "clipboard", checkinEvent: "clipboard", checkinScan: "clipboard", appEvents: "calendar", websiteEvents: "calendar", marketing: "bars",
   development: "heart", giving: "heart", givingDonor: "heart", thankYous: "heart", geography: "bars", donorPages: "heart", sponsorShare: "camera", store: "bag", finance: "bars",
-  approvals: "clipboard", board: "columns", boardCycle: "columns", boardRoster: "columns", boardRegister: "columns", systems: "columns", staffAccess: "key", agents: "chat", connectAgent: "chat",
+  approvals: "clipboard", board: "columns", boardCycle: "columns", boardRoster: "columns", boardRegister: "columns", systems: "columns", registrations: "page", registration: "page", staffAccess: "key", agents: "chat", connectAgent: "chat",
 };
 export const staffMark = (route: string): MarkName | undefined => STAFF[route];
 

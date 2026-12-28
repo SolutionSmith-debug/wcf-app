@@ -547,6 +547,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - `/team-chat` (`src/pages/TeamChatPage.tsx`, `ChatBell.tsx`, `src/lib/team-chat.ts`, `worker/team-chat.ts`, Apex `WCF_AppTeamChat`): staff write to everyone, to a responsibility (a track, or
   leadership) or to one person, with replies under it. Everyone with the staff app has it. `WCF_AppTeamChat` alone decides who sees a message: everyone; the track, leadership and
   the writer; or only the two of them. A responsibility nobody holds falls to leadership.
+- A conversation can hold several tasks (Seth, Dec 28 2026: "a tracked history with open tasks where someone can check off tasks"): the message itself ("This is something to do") and lines
+  added with "Add a task", never in one to everyone. Whoever sees one can check it off or open it again, and each time is kept with the name and time (`WCF_Team_Step__c`), under History. Between two people a task waits on the one who didn't ask.
 - "This is something to do" makes it an ask, never to everyone. It waits under "Asked of you" on Home and `/work` (area `asks`) until someone who sees it marks it done: who asked, never the words.
 - An ask emails whoever it is for, with a fixed text: never what was asked, by whom or about whom. An ordinary message emails nobody.
 - Words can be taken back by their writer only, and then they are gone. Nothing is edited. The staff privacy notice says who can read them: change both together.
@@ -558,6 +560,15 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   A new block is a new tab there, never another panel under one.
 - The quarterly access review is a tab of Staff access (`/staff-access?tab=review`), for Salesforce admins; Roles stays for super admins. It lists each person
   once with all they hold (`byPerson`, `src/lib/governance.ts`), never a list for every permission set. An account to check is always in view.
+
+## State registrations (Seth and A.J., Dec 28 2026)
+- `/state-registrations` (`src/pages/RegistrationsPage.tsx`, `RegistrationPage.tsx`, `src/lib/registrations.ts`, `worker/registrations.ts`, Apex `WCF_AppRegistrations`): every place where WCF
+  registers to ask for gifts, and its corporate filings beside it: standing, due date, next step, fee, who signs, CPA review, and what was filed. Super admins only, which Salesforce decides.
+- It records what people did. Nothing here files, signs, pays or talks to a state: don't add that without Seth.
+- WCF's registration numbers, dates and answers are in Salesforce only, never in this repo (the samples are invented). There is no field for a user name or password, and text that holds one is refused.
+- A place waits on Home and `/work` (area `registrations`) from 60 days before its due date until someone records a filing or changes the date, and again when a filing has had no answer for 60 days.
+  `WCF_AppRegistrations` alone says when. "In good standing" after a filing needs the next due date, so the next reminder comes.
+- Never an agent tool, no export, no emails. The audit log gets the record and the step: never a number, a note or a place.
 
 ## Reaching someone from a follow-up (Seth, Dec 23 2026: "message the user directly and automatically log an outreach")
 - Every open follow-up, wherever it is listed, shows the phone and email with Message and Log a call (`src/components/ReachOut.tsx`, `worker/reach.ts`,
