@@ -130,8 +130,8 @@ global with sharing class WCF_AppRegistrations {
     static Id filed(Map<String, Object> b) {
         only(b, new Set<String>{ 'id', 'on', 'confirmation', 'standing', 'due', 'next', 'key' });
         String key = keyOf(b), standing = pick(b.get('standing'), new Set<String>{ 'waiting', 'good' });
-        Date on = dayOf(b.get('on')), due = dayOf(b.get('due'));
-        if (on == null || on > WCF_AppApi.todayEt()) throw WCF_AppNextClass.stop(400, 'bad_date');
+        Date filedOn = dayOf(b.get('on')), due = dayOf(b.get('due'));
+        if (filedOn == null || filedOn > WCF_AppApi.todayEt()) throw WCF_AppNextClass.stop(400, 'bad_date');
         WCF_State_Registration__c g = SYS.held(idOf(b.get('id')));
         List<WCF_State_Filing__c> had = SYS.filingByKey(key);
         if (!had.isEmpty()) {
@@ -139,8 +139,8 @@ global with sharing class WCF_AppRegistrations {
             return g.Id;
         }
         // An accepted filing moves the date on. Without the new one nobody would be reminded next time.
-        if (standing == 'good' && (due == null || due <= on)) throw WCF_AppNextClass.stop(400, 'next_due');
-        SYS.put(new WCF_State_Filing__c(Registration__c = g.Id, Filed_On__c = on, Confirmation__c = words(b.get('confirmation'), 160), Due_Was__c = g.Due_On__c, Save_Key__c = key));
+        if (standing == 'good' && (due == null || due <= filedOn)) throw WCF_AppNextClass.stop(400, 'next_due');
+        SYS.put(new WCF_State_Filing__c(Registration__c = g.Id, Filed_On__c = filedOn, Confirmation__c = words(b.get('confirmation'), 160), Due_Was__c = g.Due_On__c, Save_Key__c = key));
         SYS.put(new WCF_State_Registration__c(Id = g.Id, Standing__c = standing, Due_On__c = due == null ? g.Due_On__c : due, Next_Step__c = words(b.get('next'), 255)));
         return g.Id;
     }
@@ -159,8 +159,8 @@ global with sharing class WCF_AppRegistrations {
     static void only(Map<String, Object> b, Set<String> keys) {
         if (!keys.containsAll(b.keySet())) throw WCF_AppNextClass.stop(400, 'bad_request');
     }
-    static String pick(Object raw, Set<String> from) {
-        if (!(raw instanceof String) || !from.contains((String) raw)) throw WCF_AppNextClass.stop(400, 'bad_request');
+    static String pick(Object raw, Set<String> known) {
+        if (!(raw instanceof String) || !known.contains((String) raw)) throw WCF_AppNextClass.stop(400, 'bad_request');
         return (String) raw;
     }
     static String words(Object raw, Integer max) {
