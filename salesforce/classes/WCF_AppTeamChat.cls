@@ -80,7 +80,8 @@ global with sharing class WCF_AppTeamChat {
         Map<Id, Integer> total = SYS.howMany(tops);
         for (WCF_Team_Post__c a : SYS.answers(tops)) {
             if (!under.containsKey(a.Parent__c)) under.put(a.Parent__c, new List<Object>());
-            under.get(a.Parent__c).add(0, said(a));   // newest came first: turn them round
+            List<Object> so = under.get(a.Parent__c);
+            if (so.isEmpty()) so.add(said(a)); else so.add(0, said(a));   // newest came first: turn them round. add(0) fails on an empty list
         }
         List<Object> out = new List<Object>();
         for (WCF_Team_Post__c p : tops) {
