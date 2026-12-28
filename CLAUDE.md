@@ -463,8 +463,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Never an agent tool, nothing for members. The audit log gets the class or week and the step: never the words or the link.
 - Class dashboard (Seth and A.J., Dec 28 2026; `/resiliency/people`, `worker/class-people.ts`, Apex `WCF_AppClassPeople`): a line on each person in a class that is planned or running, and a page on
   one: class nights, workbook questions and entries, class notes, and the intake. Read only: answering and notes stay on their own pages. A place in the class (the enrollment) names a person there, never a Contact.
-- Intake scores there are for the Class facilitator track and the score viewer only (Seth, Dec 28 2026): the newest intake's totals and categories, never answers or a later check-in, one person at a
-  time on a button, never their own, not printed. No score field goes in the track's permission set: `WCF_AppClassPeople` alone reads them after its checks. Each look is logged, never the score.
+- What the Class facilitator track sees there (Seth, Dec 28 2026: "That account should see all of those items"), for people in a class that is planned or running only: phone and email, every
+  check-in's totals, the intake's answers, and where a high-risk follow-up stands (never its notes; working it and its notices stay with the safety lead and deputy). The score viewer gets the
+  totals; Class planning alone gets none of it. Scores and answers load one person at a time on a button, never their own, not printed. None of these fields goes in the track's permission set:
+  `WCF_AppClassPeople` alone reads them after its checks. Each look is logged, never what it showed. The staff and member privacy notices say so: change them together.
 
 ## Battle buddies and the Mission Brief (Seth and A.J., Dec 24 2026; Seth: "integrated through all of the modules not just module six")
 - Both run in every week of a Resiliency class. Buddies are two classmates (three when the number is odd) who talk for five minutes once a week; three weeks out of four is the goal. Staff pair them on
@@ -519,7 +521,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 
 ## Safety and scores (A.J.'s review, Dec 21 2026; working plan, may change)
 - Roles by permission set only (`salesforce/README.md`, "Safety roles"), never names in code or this repo.
-- High-risk flags: responders only. Scores: the score viewer only (a class facilitator sees intake totals for their class, under "Running a class"), view only (totals and categories, never answers,
+- High-risk flags: responders only. Scores: the score viewer only (what a class facilitator sees of both is under "Running a class"), view only (totals and categories, never answers,
   no export, no print), every look logged in the activity log without the scores. No staff member opens their own
   participant record, flags or scores.
 - Member-facing copy never calls WCF crisis care or monitored, and never promises a response time while
@@ -620,7 +622,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   role is `everyday` only if it opens nothing private. Roles marked `noTrack` are for staff on no track.
 - Never an agent tool, never a way to change profiles, Salesforce admin powers or users. The reason stays out of the audit log.
 - The Class facilitator track (Seth and A.J., Dec 28 2026) is for someone who runs classes and does no onboarding: the class dashboard is their Home, with Run a class, Workbook questions, Team chat and My time. What is asked of them there shows at the top of that Home. No
-  follow-ups, alerts, search, contact details or person page (`WCF_AppTracks.classesOnly`). Who may run a class is `WCF_AppNextClass.runs`; planning one stays `allowed`.
+  follow-up work, alerts, search or person page (`WCF_AppTracks.classesOnly`). Who may run a class is `WCF_AppNextClass.runs`; planning one stays `allowed`.
 - Tracks (Seth, Dec 23 2026: management by track, not by named person): Resiliency, class facilitator, canine operations, community relations. Each is
   one permission set group, given or taken in one step, one per person, only on a Minimum Access profile. Leadership holds none.
   Never put a safety, score, money, board, agent or super admin role in a track. A new staff page, follow-up reason or

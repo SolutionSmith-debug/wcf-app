@@ -21,7 +21,7 @@ private class WCF_AppClassPeopleTest {
             new Program_Enrollment__c(Contact__c = cs[2].Id, Cohort__c = over.Id, Status__c = 'Completed') };
         insert new List<Assessment_Result__c>{
             new Assessment_Result__c(Contact__c = cs[0].Id, Assessment_Wave__c = 'Baseline', Administration_Date__c = first.addDays(-300), PCL5_Total__c = 60),
-            new Assessment_Result__c(Contact__c = cs[0].Id, Assessment_Wave__c = 'Baseline', Administration_Date__c = first.addDays(-9), PCL5_Total__c = 21, WHO5_Standard__c = 60),
+            new Assessment_Result__c(Contact__c = cs[0].Id, Assessment_Wave__c = 'Baseline', Administration_Date__c = first.addDays(-9), PCL5_Total__c = 21, WHO5_Standard__c = 60, PCL5_Q1__c = 3),
             new Assessment_Result__c(Contact__c = cs[0].Id, Assessment_Wave__c = 'Course Completion', Administration_Date__c = first.addDays(5), PCL5_Total__c = 11) };
         insert new List<WCF_Workbook_Entry__c>{
             new WCF_Workbook_Entry__c(Member__c = cs[0].Id, Side__c = 'Class', Number__c = 1, Kind__c = 'Question', Body__c = 'ZZTEST question', Shared__c = true),
@@ -29,7 +29,11 @@ private class WCF_AppClassPeopleTest {
             new WCF_Workbook_Entry__c(Member__c = cs[0].Id, Side__c = 'Class', Number__c = 1, Kind__c = 'Note', Body__c = 'ZZTEST private then', Shared__c = false),
             new WCF_Workbook_Entry__c(Member__c = cs[0].Id, Side__c = 'Dogs', Number__c = 1, Kind__c = 'Note', Body__c = 'ZZTEST dog note', Shared__c = true) };
         insert new WCF_Class_Note__c(Contact__c = cs[0].Id, Cohort__c = now.Id, Note__c = 'ZZTEST staff note');
-        insert new WCF_Outreach__c(Contact__c = cs[0].Id, Reason__c = 'New Interest', Status__c = 'Pending Outreach', Opened_On__c = System.now());
+        insert new List<WCF_Outreach__c>{
+            new WCF_Outreach__c(Contact__c = cs[0].Id, Reason__c = 'New Interest', Status__c = 'Pending Outreach', Opened_On__c = System.now()),
+            new WCF_Outreach__c(Contact__c = cs[0].Id, Reason__c = 'High-Risk Result', Status__c = 'Pending Outreach', Opened_On__c = System.now(), Log__c = 'ZZTEST what was said'),
+            new WCF_Outreach__c(Contact__c = cs[1].Id, Reason__c = 'High-Risk Result', Status__c = 'Follow-up Complete', Opened_On__c = System.now().addDays(-30)) };
+        insert new List<WCF_Form_Text__c>{ new WCF_Form_Text__c(Key__c = 'checkin.pcl5.q1', Text__c = 'ZZTEST statement'), new WCF_Form_Text__c(Key__c = 'checkin.pcl5.c3', Text__c = 'ZZTEST choice') };
     }
     static Contact who(String first) { return [SELECT Id, Name FROM Contact WHERE FirstName = :first AND LastName = 'ZZTESTPeople']; }
     static Id seat(String first) { return [SELECT Id FROM Program_Enrollment__c WHERE Contact__c = :who(first).Id].Id; }
@@ -70,6 +74,8 @@ private class WCF_AppClassPeopleTest {
             System.assertEquals(1, a.get('waiting'));
             System.assertEquals(1, a.get('wrote'), 'not the closed one, not the dog one');
             System.assertEquals(1, a.get('notes'));
+            System.assertEquals(true, a.get('highRisk'));
+            System.assertEquals(false, ((Map<String, Object>) people[a === people[0] ? 1 : 0]).get('highRisk'), 'a finished one is not open');
             System.assertEquals(String.valueOf(Date.today().addDays(-19)), a.get('intakeOn'));
             System.assert(!JSON.serialize(d).contains('example.org') && !JSON.serialize(d).contains('555-0100'));
             System.assertEquals(200, get('class', null).get('_status'));
@@ -79,7 +85,13 @@ private class WCF_AppClassPeopleTest {
             System.assertEquals(200, p.get('_status'), JSON.serialize(p));
             String all = JSON.serialize(p);
             System.assert(all.contains('ZZTEST question') && all.contains('ZZTEST note') && all.contains('ZZTEST staff note'), all);
-            System.assert(!all.contains('private then') && !all.contains('dog note') && !all.contains('example.org') && !all.contains('555-0100'), all);
+            System.assert(!all.contains('private then') && !all.contains('dog note') && !all.contains('what was said'), all);
+            Map<String, Object> c = (Map<String, Object>) p.get('contact');
+            System.assertEquals('555-0100', c.get('phone'));
+            System.assertEquals('zz.people.ann@example.org', c.get('email'));
+            List<Object> risks = (List<Object>) p.get('followUps');
+            System.assertEquals(1, risks.size(), 'high-risk ones only');
+            System.assertEquals(true, ((Map<String, Object>) risks[0]).get('open'));
             System.assertEquals(404, get('person', old).get('_status'));
             System.assertEquals(400, get('person', k).get('_status'));
             System.assertEquals(404, get('else', null).get('_status'));
@@ -98,6 +110,18 @@ private class WCF_AppClassPeopleTest {
             System.assertEquals(21, ((Map<String, Object>) m.get('pcl5')).get('value'));
             System.assertEquals(new List<Object>(), get('intake', bo).get('rows'));
             System.assertEquals(404, get('intake', old).get('_status'), 'only while their class is planned or running');
+            List<Object> every = (List<Object>) get('checkins', ann).get('rows');
+            System.assertEquals(3, every.size());
+            System.assertEquals('Course Completion', ((Map<String, Object>) every[0]).get('wave'));
+            Map<String, Object> said = get('answers', ann);
+            System.assertEquals(200, said.get('_status'), JSON.serialize(said));
+            List<Object> parts = (List<Object>) said.get('parts');
+            System.assertEquals(WCF_CheckinScoring.SCALES.size(), parts.size());
+            Map<String, Object> one = (Map<String, Object>) ((List<Object>) ((Map<String, Object>) parts[0]).get('items'))[0];
+            System.assertEquals('ZZTEST statement', one.get('text'));
+            System.assertEquals('ZZTEST choice', one.get('label'));
+            System.assertEquals(new List<Object>(), get('answers', bo).get('parts'));
+            for (String p : new List<String>{ 'checkins', 'answers' }) System.assertEquals(404, get(p, old).get('_status'), p);
             // No other way to a score: not the scores page, not a read of their own.
             ask('wcfapp/v1/scores', new Map<String, String>{ 'id' => who('Ann').Id }, null);
             WCF_AppApi.doGet();
@@ -113,11 +137,14 @@ private class WCF_AppClassPeopleTest {
             Map<String, Object> d = get('person', ann);
             System.assertEquals(200, d.get('_status'), JSON.serialize(d));
             System.assertEquals(false, d.get('scores'));
-            System.assertEquals(403, get('intake', ann).get('_status'));
+            for (String p : new List<String>{ 'intake', 'checkins', 'answers' }) System.assertEquals(403, get(p, ann).get('_status'), p);
+            System.assertEquals(null, d.get('contact'));
+            System.assertEquals(null, d.get('followUps'));
+            System.assert(!JSON.serialize(get('class', null)).contains('"highRisk":true'));
         }
         System.runAs(WCF_AppTestRoles.onTrack('dog', 'WCF_Canine_Track')) {
             WCF_AppSafety.reset();
-            for (String p : new List<String>{ 'class', 'person', 'intake' }) try { System.assertEquals(403, get(p, p == 'class' ? null : ann).get('_status'), p); } catch (NoAccessException e) { System.assertNotEquals(null, e); }
+            for (String p : new List<String>{ 'class', 'person', 'intake', 'checkins', 'answers' }) try { System.assertEquals(403, get(p, p == 'class' ? null : ann).get('_status'), p); } catch (NoAccessException e) { System.assertNotEquals(null, e); }
         }
     }
 
@@ -127,7 +154,7 @@ private class WCF_AppClassPeopleTest {
         update new Contact(Id = who('Ann').Id, WCF_Staff_User__c = u.Id);
         WCF_AppSafety.reset();
         System.runAs(u) {
-            for (String p : new List<String>{ 'person', 'intake' }) {
+            for (String p : new List<String>{ 'person', 'intake', 'checkins', 'answers' }) {
                 Map<String, Object> d = get(p, ann);
                 System.assertEquals(403, d.get('_status'));
                 System.assertEquals('own_record', d.get('error'));

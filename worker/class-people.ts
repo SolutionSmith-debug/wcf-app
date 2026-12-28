@@ -2,11 +2,14 @@
 //
 //   GET /?cohort=      a class that is planned or running (the one that meets next, if none is named) and a line on each person
 //   GET /person/:id    one of them: class nights, what they asked and wrote in the workbook, class notes
-//   GET /intake/:id    that person's intake scores: totals and categories only
+//   GET /intake/:id    that person's newest intake: totals and categories only
+//   GET /checkins/:id  every check-in they have done, totals and categories
+//   GET /answers/:id   what they answered on their newest intake
 //
 // :id is the person's place in the class, never a Contact. Runs as the signed-in staff member through WCF_AppClassPeople, which
-// alone decides who may see what: intake scores are for the Class facilitator track and the approved score viewer, never for
-// someone's own record. Each look at a person and at scores goes in the activity log: whose record and how it went, never a
+// alone decides who may see what: scores are for the Class facilitator track and the approved score viewer; contact details, the
+// intake's answers and where a high-risk follow-up stands are for that track only (Seth, Dec 28 2026). Never someone's own record.
+// Each look at a person, at scores and at answers goes in the activity log: whose record and how it went, never a
 // score, an answer or a word anyone wrote. Read only. Never an agent tool, no export.
 
 import { Hono } from "hono";
@@ -14,11 +17,12 @@ import { cleanScores, useMock } from "./data";
 import { handleSfError, requireSession, type C } from "./guard";
 import { details, line, list, ymd } from "./member-events";
 import { idIn } from "./next-class";
-import { samplePeople, samplePerson, sampleIntake } from "./class-people-sample";
+import { sampleAnswers, sampleCheckins, samplePeople, samplePerson, sampleIntake } from "./class-people-sample";
 import { OWN_RECORD, SalesforceError, apex } from "./salesforce";
 import { audit } from "./session";
 import type { Env, Vars } from "./types";
-import type { AskedQuestion, ClassPeople, ClassPerson, ClassPersonPage, ClassWeek, StaffNote, WrittenEntry } from "../src/lib/class-people";
+import { PART_KEYS } from "../src/lib/class-people";
+import type { AnsweredPart, AskedQuestion, ClassContact, IntakeAnswers, RiskFollowUp, ClassPeople, ClassPerson, ClassPersonPage, ClassWeek, StaffNote, WrittenEntry } from "../src/lib/class-people";
 import { CELL_STATES } from "../src/lib/attendance-types";
 import { CLASS_NOTE_MAX } from "../src/lib/class-plan";
 import { ENTRY_KINDS, WORKBOOK_MAX } from "../src/lib/workbook";
@@ -40,11 +44,11 @@ const oneOf = <T extends string>(all: readonly T[], x: unknown): T | null => (al
 
 const shapeLine = (p: Record<string, unknown>): ClassPerson[] => {
   if (!idIn(p.id, true)) return [];
-  const own = p.own === true, blank = { team: null, buddies: [], attended: null, madeUp: null, missed: null, intakeOn: null, asked: 0, waiting: 0, wrote: 0, notes: 0 };
+  const own = p.own === true, blank = { team: null, buddies: [], attended: null, madeUp: null, missed: null, intakeOn: null, asked: 0, waiting: 0, wrote: 0, notes: 0, highRisk: false };
   // Nothing about the staff member's own row, whatever Salesforce sent.
   return [{ id: p.id, name: line(p.name, 120) || "Name not shared", own, ...(own ? blank : {
     team: line(p.team, 40) || null, buddies: names(p.buddies), attended: countOrNull(p.attended), madeUp: countOrNull(p.madeUp), missed: countOrNull(p.missed),
-    intakeOn: ymd(p.intakeOn), asked: count(p.asked), waiting: count(p.waiting), wrote: count(p.wrote), notes: count(p.notes),
+    intakeOn: ymd(p.intakeOn), asked: count(p.asked), waiting: count(p.waiting), wrote: count(p.wrote), notes: count(p.notes), highRisk: p.highRisk === true,
   }) }];
 };
 export function shapePeople(raw: unknown, asked: string | null): ClassPeople {
@@ -52,6 +56,14 @@ export function shapePeople(raw: unknown, asked: string | null): ClassPeople {
   if (asked && !same(cohort?.id, asked)) throw new SalesforceError("upstream", "class people answer did not match");
   return { asOf: line(o.asOf, 40), classes: list(o.classes).slice(0, 20).flatMap((k) => klass(k) ?? []), cohort, people: list(o.people).slice(0, 200).flatMap(shapeLine), attendance: o.attendance === true, scores: o.scores === true };
 }
+
+const contact = (x: unknown): ClassContact | null => {
+  if (!x) return null;
+  const o = obj(x);
+  return { phone: line(o.phone, 40) || null, email: line(o.email, 120) || null, stop: o.stop === true, noEmail: o.noEmail === true, noCalls: o.noCalls === true };
+};
+const followUp = (o: Record<string, unknown>): RiskFollowUp[] => (idIn(o.id, true)
+  ? [{ id: o.id, status: line(o.status, 40), open: o.open === true, openedOn: ymd(o.openedOn), updatedOn: ymd(o.updatedOn), with: line(o.with, 80) || null }] : []);
 
 export function shapePerson(raw: unknown, asked: string): ClassPersonPage {
   const o = obj(raw), cohort = klass(o.cohort);
@@ -64,7 +76,8 @@ export function shapePerson(raw: unknown, asked: string): ClassPersonPage {
       const state = oneOf(CELL_STATES, w.state), week = count(w.week);
       return state && week >= 1 && week <= 7 ? [{ week, state, makeup: oneOf(["done", "open", "closed"] as const, w.makeup) }] : [];
     }) : null,
-    intakeOn: ymd(o.intakeOn), scores: o.scores === true,
+    intakeOn: ymd(o.intakeOn), scores: o.scores === true, answers: o.answers === true, contact: contact(o.contact),
+    followUps: Array.isArray(o.followUps) ? list(o.followUps).slice(0, 20).flatMap(followUp) : null,
     questions: rows(o.questions, 300).map((e): AskedQuestion => ({ ...base(e), answered: e.answered === true, answer: details(e.answer, WORKBOOK_MAX.answer) })),
     written: rows(o.written, 300).flatMap((e): WrittenEntry[] => {
       const kind = oneOf(ENTRY_KINDS, e.kind);
@@ -75,12 +88,28 @@ export function shapePerson(raw: unknown, asked: string): ClassPersonPage {
   };
 }
 
-/** One person's intake: the newest starting check-in and nothing after it, whatever Salesforce sent. */
-export function shapeIntake(raw: unknown, asked: string): ScoresData {
+/** Every check-in someone has done: totals and categories. */
+export function shapeCheckins(raw: unknown, asked: string): ScoresData {
   const o = obj(raw), person = obj(o.person);
   if (!same(o.id, asked) || !idIn(person.id, true)) throw new SalesforceError("upstream", "intake for another record");
-  const d = cleanScores(raw, person.id);
+  return cleanScores(raw, person.id);
+}
+/** One person's intake: the newest starting check-in and nothing after it, whatever Salesforce sent. */
+export function shapeIntake(raw: unknown, asked: string): ScoresData {
+  const d = shapeCheckins(raw, asked);
   return { ...d, rows: d.rows.filter((r) => r.wave === "Baseline").slice(0, 1) };
+}
+/** What they answered. The record it belongs to stays here, for the activity log. */
+export function shapeAnswers(raw: unknown, asked: string): { of: string; body: IntakeAnswers } {
+  const o = obj(raw), who = obj(o.person);
+  if (!same(o.id, asked) || !idIn(who.id, true)) throw new SalesforceError("upstream", "answers for another record");
+  const parts = list(o.parts).slice(0, PART_KEYS.length).flatMap((p): AnsweredPart[] => {
+    const key = oneOf(PART_KEYS, p.key);
+    return key ? [{ key, title: line(p.title, 120) || null, ask: details(p.ask, 1000), items: list(p.items).slice(0, 40).map((i) => ({
+      n: count(i.n), text: details(i.text, 500), value: countOrNull(i.value), label: line(i.label, 120) || null,
+    })) }] : [];
+  });
+  return { of: who.id, body: { asOf: line(o.asOf, 40), name: line(who.name, 120) || "Name not shared", parts } };
 }
 
 // ── the routes ───────────────────────────────────────────────────────────────
@@ -98,7 +127,7 @@ classPeople.get("/", async (c) => {
 });
 
 /** Opens one person's page or scores, and writes down whose and how it went. No query string at all, so there is no other form of either. */
-async function look(c: C, action: "class_people.view" | "class_intake.view", go: (id: string) => Promise<{ of: unknown; body: unknown }>): Promise<Response> {
+async function look(c: C, action: "class_people.view" | "class_intake.view" | "class_checkins.view" | "class_answers.view", go: (id: string) => Promise<{ of: unknown; body: unknown }>): Promise<Response> {
   const id = c.req.param("id") ?? "", s = c.get("session");
   if (!idIn(id, mock(c)) || c.req.url.includes("?")) return c.json({ error: "bad_request" }, 400);
   const log = (outcome: "ok" | "denied" | "error", record: string, detail?: string) => audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action, recordId: record, outcome, detail });
@@ -120,3 +149,8 @@ classPeople.get("/intake/:id", (c) => look(c, "class_intake.view", async (id) =>
   const body = shapeIntake(mock(c) ? sampleIntake(id) : await sf(c, "/intake", { id }), id);
   return { of: body.person.id, body };
 }));
+classPeople.get("/checkins/:id", (c) => look(c, "class_checkins.view", async (id) => {
+  const body = shapeCheckins(mock(c) ? sampleCheckins(id) : await sf(c, "/checkins", { id }), id);
+  return { of: body.person.id, body };
+}));
+classPeople.get("/answers/:id", (c) => look(c, "class_answers.view", async (id) => shapeAnswers(mock(c) ? sampleAnswers(id) : await sf(c, "/answers", { id }), id)));

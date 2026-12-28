@@ -65,7 +65,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           </li>
           <li>
             <strong>An activity log</strong>: when you sign in or out, save an update, message someone or log a call from a follow-up (which follow-up, how, and whether it went, never the words), log or change your time, write, answer or take back a message in Team chat, or add a task to one or check it off (which one, never the words), invite someone to
-            create an account, open or mark seen a dog handler's upload, open a person's assessment scores, open a person's page or intake scores in the class dashboard, open the Participant progress page, open a class's
+            create an account, open or mark seen a dog handler's upload, open a person's assessment scores, open a person's page, scores or intake answers in the class dashboard, open the Participant progress page, open a class's
             weekly check scores or a person's weekly check answers, change, approve or hide weekly check questions (which week,
             never the words, answers or scores), move a service
             dog applicant to another stage (not the reason you give, which goes to Salesforce), check a binder address with
@@ -100,15 +100,17 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>
             High-risk follow-ups, and check-in results that need a call, show only to staff with a safety role (the program
             safety lead, the deputy and staff with a response duty). They see that a follow-up is needed, never scores or answers.
+            Staff on the Class facilitator track can also see where a high-risk follow-up stands for someone in their class (below).
           </li>
           <li>
             Assessment scores show only to the one person WCF has approved to view them: one person at a time, read only, with
             no download. Each time they are opened, the activity log records who opened them, whose record and when.
           </li>
           <li>
-            There is one exception. Staff on the Class facilitator track, who run a Resiliency class, can open the scores from the intake
-            of someone who has a place in a class that is planned or running: one person at a time, totals only, never the answers or a later check-in,
-            with no download. Each time is recorded the same way.
+            There is one exception. Staff on the Class facilitator track, who run a Resiliency class, can open these for someone who has
+            a place in a class that is planned or running, one person at a time, with no download: the scores from each check-in, the
+            answers on the intake, their phone number and email address, and whether there is a high-risk follow-up, how far along it is and who has it. Each
+            time a person&rsquo;s page, scores or answers are opened is recorded the same way.
           </li>
           <li>
             The Participant progress page shows how scores change on average, for everyone, by class, and with or without a
@@ -582,8 +584,9 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             so you can stop and come back; once you hand it in they become your check-in result and that saved copy is cleared. Your
             starting check-in also records your choices about the disclosure and research use, whether you are a veteran or first
             responder and your branch or service, and a phone number if WCF doesn&rsquo;t have one. WCF staff who work with the Resiliency
-            program see your answers and results and may reach out to you about them. Whoever runs your class can see the scores from your
-            starting check-in while you have a place in that class, but not your answers. This app keeps none of your answers itself.
+            program see your answers and results and may reach out to you about them. While you have a place in a class,
+            whoever runs it can see your phone number and email address, the scores from each of your check-ins, your answers on the
+            starting check-in, and whether WCF is following up with you because of a check-in. This app keeps none of your answers itself.
           </li>
           <li>
             <strong>Weekly checks</strong>: your answers and how many you got right are saved to your record in Salesforce, with

@@ -2,6 +2,7 @@
 
 import { sampleBuddies } from "./buddies-sample";
 import { sampleDay } from "./member-events";
+import { mockCheckin } from "./checkin-mock";
 import { mockScores } from "./mock";
 import { SalesforceError } from "./salesforce";
 
@@ -38,6 +39,9 @@ const personId = (p: Seat): string => `003SAMPLE${p.id.slice(-7)}`;
 const intakeOn = (p: Seat): string | null => { const d = told(p).intake; return d === null ? null : sampleDay(-d); };
 const buddiesOf = (p: Seat, all: Seat[]): string[] => (p.group ? all.filter((x) => x.group === p.group && x.id !== p.id).map((x) => x.name) : []);
 
+/** The made-up person with a high-risk follow-up open. */
+const RISK = "Casey Nolan";
+
 export function samplePeople(id: string | null): unknown {
   const b = sampleBuddies(id ?? FIRST);
   return {
@@ -46,7 +50,7 @@ export function samplePeople(id: string | null): unknown {
       const t = told(p), n = (of: RegExp) => [...t.nights].filter((x) => of.test(x)).length;
       return {
         id: p.id, name: p.name, own: false, team: p.team, buddies: buddiesOf(p, b.people), attended: n(/P/), madeUp: n(/M/), missed: n(/[ApO]/), intakeOn: intakeOn(p),
-        asked: t.asked?.length ?? 0, waiting: t.asked?.filter((q) => !q[3]).length ?? 0, wrote: t.wrote?.length ?? 0, notes: t.notes?.length ?? 0,
+        asked: t.asked?.length ?? 0, waiting: t.asked?.filter((q) => !q[3]).length ?? 0, wrote: t.wrote?.length ?? 0, notes: t.notes?.length ?? 0, highRisk: p.name === RISK,
       };
     }),
   };
@@ -63,10 +67,27 @@ export function samplePerson(id: string): unknown {
   const row = (kind: number, i: number) => `a0XSAMPLE${id.slice(-3)}${kind}${String(i).padStart(3, "0")}`;
   return {
     asOf: new Date().toISOString(), id, personId: personId(p), name: p.name, team: p.team, buddies: buddiesOf(p, b.people), cohort: b.cohort, scores: true, intakeOn: intakeOn(p), more: false,
+    answers: true, contact: { phone: "(555) 010-0142", email: `${p.name.split(" ")[0].toLowerCase()}@example.org`, stop: false, noEmail: p.name === "Drew Hale", noCalls: false },
+    followUps: p.name === RISK ? [{ id: row(4, 0), status: "Pending Outreach", open: true, openedOn: sampleDay(-1), updatedOn: null, with: "Sample Safety Lead" }] : [],
     weeks: [...t.nights].map((x, i) => ({ week: i + 1, state: STATE[x], makeup: x === "M" ? "done" : /[OA]/.test(x) ? "open" : null })),
     questions: (t.asked ?? []).map(([n, ago, text, answer], i) => ({ id: row(1, i), n, title: TITLES[n - 1], text, on: sampleDay(-ago), answered: !!answer, answer: answer ?? null })),
     written: (t.wrote ?? []).map(([n, ago, kind, text, about], i) => ({ id: row(2, i), n, title: TITLES[n - 1], text, on: sampleDay(-ago), kind, topic: kind === "Thought" ? about : null, asked: kind === "Answer" ? about : null })),
     notes: (t.notes ?? []).map(([ago, tookPart, text, from], i) => ({ id: row(3, i), tookPart, text, by: "Sample Staff", on: sampleDay(-ago), from: from ?? null })),
+  };
+}
+export function sampleCheckins(id: string): unknown {
+  const { p } = find(id), on = intakeOn(p), rows = mockScores("003SAMPLE0000001").rows as Record<string, unknown>[];
+  return { asOf: new Date().toISOString(), id, person: { id: personId(p), name: p.name }, rows: on ? rows : [] };
+}
+/** Made-up answers to the made-up questions of the sample check-in. */
+export function sampleAnswers(id: string): unknown {
+  const { p } = find(id), parts = mockCheckin(id).sections as { key: string; title: string; ask: string; choices: { value: number; label: string }[]; items: string[] }[];
+  return {
+    asOf: new Date().toISOString(), id, person: { id: personId(p), name: p.name },
+    parts: !intakeOn(p) ? [] : parts.map((s) => ({ key: s.key, title: s.title, ask: s.ask, items: s.items.map((text, i) => {
+      const c = i === 4 ? null : s.choices[(i * 2 + 1) % s.choices.length];
+      return { n: i + 1, text, value: c?.value ?? null, label: c?.label ?? null };
+    }) })),
   };
 }
 export function sampleIntake(id: string): unknown {

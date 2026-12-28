@@ -1,21 +1,18 @@
 import "../styles/classes.css";
-import { useState } from "react";
+import { ClassScores, IntakeAnswers, SCORES_HINT } from "../components/ClassScores";
 import { FirstRows } from "../components/FirstRows";
 import { LinkCaution } from "../components/LinkCaution";
 import { LoadError } from "../components/LoadError";
 import { Section } from "../components/Section";
-import { weekText, type ClassPersonPage as Summary } from "../lib/class-people";
+import { weekText, type ClassContact, type ClassPersonPage as Summary, type RiskFollowUp } from "../lib/class-people";
 import { peopleApi, peopleErrorText } from "../lib/class-people-api";
+import { statusWords } from "../lib/followups";
 import { fullDay, monthDay } from "../lib/format";
 import { onLink } from "../lib/router";
-import { SCORE_MEASURES, type ScoresData } from "../lib/types";
 import { useData } from "../lib/useData";
 
 const lesson = (e: { n: number; title: string | null; on: string | null }) => [`Week ${e.n}${e.title ? `: ${e.title}` : ""}`, e.on && monthDay(e.on)].filter(Boolean).join(" · ");
 const KIND = { Note: "Their own note", Thought: "What they think", Answer: "Answer to an exercise" } as const;
-
-/** Salesforce keeps some categories as one word ("MeetsPTSDCriteria"). */
-const spaced = (s: string) => s.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/([A-Z])([A-Z][a-z])/g, "$1 $2");
 
 /** One person in a class, for whoever runs it (Seth and A.J., Dec 28 2026). id is their place in the class. Read only: notes and answers are written on their own pages. */
 export function ClassPersonPage({ id }: { id: string }) {
@@ -28,6 +25,8 @@ export function ClassPersonPage({ id }: { id: string }) {
         <h1>{d.name}</h1>
         <p className="fresh">{[d.cohort.name, d.team && `Team ${d.team}`, d.buddies.length > 0 && `Buddy: ${d.buddies.join(" and ")}`].filter(Boolean).join(" · ")}</p>
       </div>
+      {d.followUps && d.followUps.length > 0 && <Risk rows={d.followUps} />}
+      {d.contact && <Reach c={d.contact} name={d.name} />}
       <Intake d={d} />
       <Section id="cp-asked" title="Questions they asked" count={d.questions.length}>
         {d.questions.length === 0 ? <p className="empty">No questions yet.</p> : (
@@ -86,39 +85,49 @@ export function ClassPersonPage({ id }: { id: string }) {
   );
 }
 
-/** Loaded only when asked for, and every look is logged. Totals and Salesforce's own category, never an answer. Not printed. */
+/** Where a high-risk follow-up stands. Working it, and its notices, stay with the safety lead and deputy. */
+function Risk({ rows }: { rows: RiskFollowUp[] }) {
+  return (
+    <Section id="cp-risk" title="High-risk follow-ups" count={rows.length} hint="The safety lead and deputy work these. If someone is in danger now, call 911, or 988 and press 1.">
+      <ul className="rows cp-words">
+        {rows.map((r) => (
+          <li key={r.id}>
+            <p>{r.open ? <span className="tag-overdue">Open</span> : <span className="tag">Finished</span>} {statusWords(r.status, r.open)}</p>
+            <span className="muted small">{[r.openedOn && `Opened ${fullDay(r.openedOn)}`, r.with && `With ${r.with}`, r.updatedOn && `Last update ${fullDay(r.updatedOn)}`].filter(Boolean).join(" · ")}</span>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+/** What they asked us not to do comes first, and takes away the button for it. */
+function Reach({ c, name }: { c: ClassContact; name: string }) {
+  const no = c.stop ? "Marked do not contact in Salesforce." : [c.noCalls && "They asked not to be called.", c.noEmail && "They asked not to get email from WCF."].filter(Boolean).join(" ");
+  return (
+    <Section id="cp-contact" title="Phone and email">
+      {no && <p className="notice-plain">{no}</p>}
+      {!c.phone && !c.email ? <p className="empty">No phone or email on file.</p> : (
+        <p className="cp-acts">
+          {c.phone && (c.stop || c.noCalls ? <span>{c.phone}</span> : <a className="link-btn" href={`tel:${c.phone.replace(/[^\d+]/g, "")}`}><span className="sr-only">Call {name}, </span>{c.phone}</a>)}
+          {c.email && (c.stop || c.noEmail ? <span>{c.email}</span> : <a className="link-btn" href={`mailto:${c.email}`}><span className="sr-only">Write to {name}, </span>{c.email}</a>)}
+        </p>
+      )}
+    </Section>
+  );
+}
+
+/** Loaded only when asked for, and every look is logged. Not printed. */
 function Intake({ d }: { d: Summary }) {
-  const [scores, setScores] = useState<ScoresData | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
-  const show = () => {
-    setBusy(true);
-    setErr(null);
-    peopleApi.intake(d.id).then(setScores).catch((e: unknown) => setErr(peopleErrorText(e))).finally(() => setBusy(false));
-  };
-  const row = scores?.rows[0];
   return (
     <section className="panel scores-panel" aria-labelledby="cp-intake">
-      <div className="panel-head"><h2 id="cp-intake">Intake</h2></div>
-      <p>{d.intakeOn ? `Finished ${fullDay(d.intakeOn)}.` : "No intake on file."}</p>
-      {d.intakeOn && d.scores && <p className="hint">Totals only, no answers, from before the class. They don&rsquo;t say how someone is today. Keep them inside WCF. Each time you open them, it&rsquo;s written to the app&rsquo;s activity log.</p>}
-      {d.intakeOn && !d.scores && <p className="hint">Intake scores show to class facilitators and the person WCF approved to view scores.</p>}
-      {d.intakeOn && d.scores && !scores && <button type="button" className="btn-line" disabled={busy} onClick={show}>{busy ? "Loading…" : "Show intake scores"}</button>}
-      {err && <p className="error" role="alert">{err}</p>}
-      {scores && !row && <p className="empty">No intake scores on file.</p>}
-      {row && (
-        <div className="table-scroll" role="region" aria-label="Intake scores table" tabIndex={0}>
-          <table className="scores">
-            <caption className="sr-only">Intake scores for {d.name}</caption>
-            <thead><tr><th scope="col">Measure</th><th scope="col">Score</th></tr></thead>
-            <tbody>
-              {SCORE_MEASURES.filter(([key]) => row.measures[key]).map(([key, label, instrument]) => {
-                const v = row.measures[key]!;
-                return <tr key={key}><th scope="row">{label}<span className="muted small">{instrument}</span></th><td>{v.value ?? "–"}{v.category && <span className="muted small">{spaced(v.category)}</span>}</td></tr>;
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {scores && <button type="button" className="btn-line" onClick={() => setScores(null)}>Hide scores</button>}
+      <div className="panel-head"><h2 id="cp-intake">Intake and check-ins</h2></div>
+      <p>{d.intakeOn ? `Intake finished ${fullDay(d.intakeOn)}.` : "No intake on file."}</p>
+      {d.scores ? <p className="hint">{SCORES_HINT}</p> : <p className="hint">Scores show to class facilitators and the person WCF approved to view scores.</p>}
+      <div className="cp-shows">
+        {d.scores && <ClassScores id={d.id} name={d.name} all label="Show all check-in scores" />}
+        {d.answers && d.intakeOn && <IntakeAnswers id={d.id} name={d.name} />}
+      </div>
     </section>
   );
 }

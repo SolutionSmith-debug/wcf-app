@@ -8,19 +8,24 @@
  *   GET /services/apexrest/wcfapp/v1/class-people/person?id=<Program_Enrollment__c Id>
  *        One of them: each class night, what they asked and wrote in the workbook, and staff's class notes.
  *   GET /services/apexrest/wcfapp/v1/class-people/intake?id=<Program_Enrollment__c Id>
- *        That person's intake scores: totals and categories, never an answer, and never a later check-in.
+ *        That person's newest intake: totals and categories, never an answer.
+ *   GET /services/apexrest/wcfapp/v1/class-people/checkins?id=<Program_Enrollment__c Id>
+ *        Every check-in they have done, newest first: totals and categories.
+ *   GET /services/apexrest/wcfapp/v1/class-people/answers?id=<Program_Enrollment__c Id>
+ *        What they answered on their newest intake, question by question.
  *
- * WHO SEES INTAKE SCORES. The Class facilitator track, and the approved score viewer (WCF_View_Scores). Class planning alone
- * doesn't. Only while the person has a place in a class that is planned or running, one person at a time. No permission set on
- * the track has a score field: the inner class Records reads them after the checks here, so they can't be read any other way.
+ * WHO SEES WHAT (Seth, Dec 28 2026: "That account should see all of those items"). The Class facilitator track: scores of the intake
+ * and every other check-in, the intake's answers, phone and email, and whether there is a high-risk follow-up and where it stands. They
+ * read it: working it, and its notices, stay with the safety lead and deputy. The approved score viewer (WCF_View_Scores): the scores
+ * only. Class planning alone: none of it. Only while the person has a place in a class that is planned or running, one person at a time. No permission set on
+ * the track has these fields: the inner class Records reads them after the checks here, so they can't be read any other way.
  *
- * Nobody opens their own line. Never returned: contact details, high-risk or check-in follow-ups, answers, a buddy's number,
- * why a make-up closed, or a workbook entry written while notes were private. Read only. Contract mirrored in the app's
+ * Nobody opens their own line. Never returned: a follow-up's notes, any follow-up but a high-risk one, a buddy's number, why a make-up closed, or a workbook entry written while notes were private. Read only. Contract mirrored in the app's
  * worker/class-people.ts, which logs each look at a person and at scores.
  */
 @RestResource(urlMapping='/wcfapp/v1/class-people/*')
 global with sharing class WCF_AppClassPeople {
-    static final Integer WRITTEN_MAX = 300, NOTES_MAX = 100;
+    static final Integer WRITTEN_MAX = 300, NOTES_MAX = 100, CHECKINS_MAX = 24, RISKS_MAX = 20;
     static final Set<String> OPEN_CLASS = new Set<String>{ 'Planned', 'Active' };
     static final String INTAKE = 'Baseline', TZ = 'America/New_York';
 
@@ -35,17 +40,18 @@ global with sharing class WCF_AppClassPeople {
                 Id cid = WCF_AppNextClass.toId(raw, Cohort__c.SObjectType);
                 if (raw != null && cid == null) throw no(400, 'bad_id');
                 WCF_AppNextClass.send(200, board(cid));
-            } else if (r == 'person' || r == 'intake') {
+            } else if (r == 'person' || r == 'intake' || r == 'checkins' || r == 'answers') {
                 Id eid = WCF_AppNextClass.toId(raw, Program_Enrollment__c.SObjectType);
                 if (eid == null) throw no(400, 'bad_id');
-                if (r == 'intake' && !seesIntake()) throw no(403, 'forbidden');
+                if (r == 'answers' ? !facilitates() : r != 'person' && !seesIntake()) throw no(403, 'forbidden');
                 Program_Enrollment__c pe = seat(eid);
-                WCF_AppNextClass.send(200, r == 'person' ? person(pe) : intake(pe));
+                WCF_AppNextClass.send(200, r == 'person' ? person(pe) : r == 'answers' ? answers(pe) : scores(pe, r == 'intake'));
             } else throw no(404, 'not_found');
         } catch (Exception e) { WCF_AppNextClass.failed('class-people GET', e); }
     }
 
-    static Boolean seesIntake() { return WCF_AppTracks.held().contains(WCF_AppTracks.FACILITATOR) || WCF_AppSafety.canSeeScores(); }
+    static Boolean facilitates() { return WCF_AppTracks.held().contains(WCF_AppTracks.FACILITATOR); }
+    static Boolean seesIntake() { return facilitates() || WCF_AppSafety.canSeeScores(); }
 
     /** Someone with a place in a class that is planned or running. Their own reads as refused, anyone else as not there. */
     static Program_Enrollment__c seat(Id eid) {
@@ -77,6 +83,7 @@ global with sharing class WCF_AppClassPeople {
             came = nights != null;
             Map<Id, Date> intakes = REC.intakeDays(ids);
             Map<Id, Map<String, Integer>> wrote = REC.wrote(ids);
+            Set<Id> risk = facilitates() ? REC.openRisk(ids) : new Set<Id>();
             Map<Id, Integer> notes = new Map<Id, Integer>();
             for (AggregateResult a : [SELECT Contact__c c, COUNT(Id) n FROM WCF_Class_Note__c WHERE Contact__c IN :ids AND Removed__c = false WITH USER_MODE GROUP BY Contact__c])
                 notes.put((Id) a.get('c'), (Integer) a.get('n'));
@@ -87,7 +94,7 @@ global with sharing class WCF_AppClassPeople {
                 people.add(new Map<String, Object>{ 'id' => pe.Id, 'name' => pe.Contact__r.Name, 'own' => false, 'team' => pe.Team__c, 'buddies' => buddies(pe, groups),
                     'attended' => n == null ? null : n.get('attended'), 'madeUp' => n == null ? null : n.get('madeUp'), 'missed' => n == null ? null : n.get('missed'),
                     'intakeOn' => day(intakes.get(pe.Contact__c)), 'asked' => w.get('asked'), 'waiting' => w.get('waiting'), 'wrote' => w.get('wrote'),
-                    'notes' => notes.containsKey(pe.Contact__c) ? notes.get(pe.Contact__c) : 0 });
+                    'highRisk' => risk.contains(pe.Contact__c), 'notes' => notes.containsKey(pe.Contact__c) ? notes.get(pe.Contact__c) : 0 });
             }
         }
         return new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'classes' => classes, 'cohort' => c == null ? null : new Map<String, Object>{ 'id' => c.Id, 'name' => c.Name },
@@ -144,22 +151,49 @@ global with sharing class WCF_AppClassPeople {
                 WHERE Contact__c = :pe.Contact__c AND Removed__c = false WITH USER_MODE ORDER BY CreatedDate DESC, Name DESC LIMIT :NOTES_MAX])
             notes.add(new Map<String, Object>{ 'id' => n.Id, 'tookPart' => n.Took_Part__c, 'text' => n.Note__c, 'by' => n.CreatedBy.Name, 'on' => n.CreatedDate.format('yyyy-MM-dd', TZ),
                 'from' => n.Cohort__c == pe.Cohort__c ? null : n.Cohort__r.Name });
-        return new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'id' => pe.Id, 'personId' => pe.Contact__c, 'name' => pe.Contact__r.Name, 'team' => pe.Team__c,
+        Boolean f = facilitates();
+        return new Map<String, Object>{ 'contact' => f ? REC.contact(pe.Contact__c) : null, 'followUps' => f ? REC.risks(pe.Contact__c) : null, 'answers' => f,
+            'asOf' => WCF_AppApi.nowIso(), 'id' => pe.Id, 'personId' => pe.Contact__c, 'name' => pe.Contact__r.Name, 'team' => pe.Team__c,
             'buddies' => buddies(pe, WCF_AppBuddies.groups(WCF_AppBuddies.people(pe.Cohort__c))), 'cohort' => new Map<String, Object>{ 'id' => pe.Cohort__c, 'name' => pe.Cohort__r.Name },
             'weeks' => mine == null ? null : weeks, 'intakeOn' => day(REC.intakeDays(one).get(pe.Contact__c)), 'scores' => seesIntake(),
             'questions' => questions, 'written' => written, 'more' => all.size() == WRITTEN_MAX, 'notes' => notes };
     }
 
-    static Map<String, Object> intake(Program_Enrollment__c pe) {
-        Assessment_Result__c r = REC.intake(pe.Contact__c);
-        return new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'id' => pe.Id, 'person' => new Map<String, Object>{ 'id' => pe.Contact__c, 'name' => pe.Contact__r.Name },
-            'rows' => r == null ? new List<Object>() : new List<Object>{ WCF_AppSafety.scoreRow(r) } };
+    static Map<String, Object> scores(Program_Enrollment__c pe, Boolean intakeOnly) {
+        List<Object> rows = new List<Object>();
+        for (Assessment_Result__c r : REC.results(pe.Contact__c, intakeOnly, WCF_AppSafety.scoreFields())) rows.add(WCF_AppSafety.scoreRow(r));
+        return about(pe, 'rows', rows);
+    }
+
+    /** The newest intake, question by question. The wording is WCF_Form_Text__c's: a missing one is null and the app says so. */
+    static Map<String, Object> answers(Program_Enrollment__c pe) {
+        List<String> fields = new List<String>{ 'Id', 'Administration_Date__c' };
+        for (WCF_CheckinScoring.Scale s : WCF_CheckinScoring.SCALES) for (Integer i = 1; i <= s.items; i++) fields.add(s.field(i));
+        List<Assessment_Result__c> rs = REC.results(pe.Contact__c, true, fields);
+        List<Object> parts = new List<Object>();
+        if (!rs.isEmpty()) {
+            Map<String, String> t = WCF_MemberCheckin.texts();
+            for (WCF_CheckinScoring.Scale s : WCF_CheckinScoring.SCALES) {
+                String p = 'checkin.' + s.key;
+                List<Object> items = new List<Object>();
+                for (Integer i = 1; i <= s.items; i++) {
+                    Decimal v = (Decimal) rs[0].get(s.field(i));
+                    items.add(new Map<String, Object>{ 'n' => i, 'text' => t.get(p + '.q' + i), 'value' => v, 'label' => v == null ? null : t.get(p + '.c' + v.intValue()) });
+                }
+                parts.add(new Map<String, Object>{ 'key' => s.key, 'title' => t.get(p + '.title'), 'ask' => t.get(p + '.ask'), 'items' => items });
+            }
+        }
+        return about(pe, 'parts', parts);
+    }
+
+    static Map<String, Object> about(Program_Enrollment__c pe, String key, List<Object> what) {
+        return new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'id' => pe.Id, 'person' => new Map<String, Object>{ 'id' => pe.Contact__c, 'name' => pe.Contact__r.Name }, key => what };
     }
 
     // =========================== plumbing ===========================
 
     static final Records REC = new Records();
-    /** What the staff member has no access to of their own: workbook entries and intake results. Reached only after the checks above. */
+    /** What the staff member has no access to of their own: workbook entries, check-ins, contact details and high-risk follow-ups. Reached only after the checks above. */
     without sharing class Records {
         /** The day of each person's latest intake. */
         Map<Id, Date> intakeDays(Set<Id> ids) {
@@ -169,10 +203,33 @@ global with sharing class WCF_AppClassPeople {
                 if (!out.containsKey(r.Contact__c)) out.put(r.Contact__c, r.Administration_Date__c == null ? Date.valueOf(r.CreatedDate.format('yyyy-MM-dd', TZ)) : r.Administration_Date__c);
             return out;
         }
-        Assessment_Result__c intake(Id cid) {
-            List<Assessment_Result__c> rs = Database.query('SELECT ' + String.join(WCF_AppSafety.scoreFields(), ', ') + ' FROM Assessment_Result__c WHERE Contact__c = :cid AND Assessment_Wave__c = :INTAKE '
-                + 'ORDER BY Administration_Date__c DESC NULLS LAST, CreatedDate DESC LIMIT 1', AccessLevel.SYSTEM_MODE);
-            return rs.isEmpty() ? null : rs[0];
+        List<Assessment_Result__c> results(Id cid, Boolean intakeOnly, List<String> fields) {
+            return Database.query('SELECT ' + String.join(fields, ', ') + ' FROM Assessment_Result__c WHERE Contact__c = :cid ' + (intakeOnly ? 'AND Assessment_Wave__c = :INTAKE ' : '')
+                + 'ORDER BY Administration_Date__c DESC NULLS LAST, CreatedDate DESC LIMIT ' + (intakeOnly ? 1 : CHECKINS_MAX), AccessLevel.SYSTEM_MODE);
+        }
+        /** The number and address, and whether they asked not to be contacted: the page says that first. */
+        Map<String, Object> contact(Id cid) {
+            Contact c = [SELECT Email, MobilePhone, Phone, HasOptedOutOfEmail, DoNotCall, npsp__Do_Not_Contact__c, npsp__Deceased__c FROM Contact WHERE Id = :cid];
+            return new Map<String, Object>{ 'phone' => String.isNotBlank(c.MobilePhone) ? c.MobilePhone : c.Phone, 'email' => c.Email,
+                'stop' => c.npsp__Do_Not_Contact__c == true || c.npsp__Deceased__c == true, 'noEmail' => c.HasOptedOutOfEmail == true, 'noCalls' => c.DoNotCall == true };
+        }
+        /** Which of these people have a high-risk follow-up nobody has finished. */
+        Set<Id> openRisk(Set<Id> ids) {
+            Set<Id> out = new Set<Id>();
+            String risk = WCF_Outreach.REASON_RISK;
+            for (WCF_Outreach__c o : Database.query('SELECT Contact__c FROM WCF_Outreach__c WHERE Contact__c IN :ids AND Reason__c = :risk AND ' + WCF_OutreachRetry.WORK_WHERE + ' LIMIT 2000', AccessLevel.SYSTEM_MODE)) out.add(o.Contact__c);
+            return out;
+        }
+        /** One person's high-risk follow-ups, newest first: where each stands and who has it, never what was written on it. */
+        List<Object> risks(Id cid) {
+            List<Object> out = new List<Object>();
+            String risk = WCF_Outreach.REASON_RISK;
+            Set<Id> open = new Map<Id, SObject>(Database.query('SELECT Id FROM WCF_Outreach__c WHERE Contact__c = :cid AND Reason__c = :risk AND ' + WCF_OutreachRetry.WORK_WHERE + ' LIMIT 200', AccessLevel.SYSTEM_MODE)).keySet();
+            for (WCF_Outreach__c o : [SELECT Id, Status__c, Opened_On__c, Last_Update_On__c, Assigned_To__r.Name FROM WCF_Outreach__c WHERE Contact__c = :cid AND Reason__c = :risk
+                    ORDER BY Opened_On__c DESC NULLS LAST LIMIT :RISKS_MAX])
+                out.add(new Map<String, Object>{ 'id' => o.Id, 'status' => o.Status__c, 'open' => open.contains(o.Id), 'openedOn' => et(o.Opened_On__c), 'updatedOn' => et(o.Last_Update_On__c),
+                    'with' => o.Assigned_To__r == null ? null : o.Assigned_To__r.Name });
+            return out;
         }
         /** How many questions each person asked, how many still wait, and how much else they wrote, in the class weeks. */
         Map<Id, Map<String, Integer>> wrote(Set<Id> ids) {
@@ -195,6 +252,7 @@ global with sharing class WCF_AppClassPeople {
     }
 
     static Exception no(Integer status, String code) { return WCF_AppNextClass.stop(status, code); }
+    static String et(DateTime d) { return d == null ? null : d.format('yyyy-MM-dd', TZ); }
     static String day(Date d) { return d == null ? null : String.valueOf(d); }
     static String route(RestRequest req) {
         return req.requestURI == null ? '' : req.requestURI.substringBefore('?').substringAfter('/wcfapp/v1/class-people/').removeEnd('/').toLowerCase();
