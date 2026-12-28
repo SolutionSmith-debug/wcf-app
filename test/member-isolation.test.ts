@@ -328,7 +328,7 @@ function salesforce() {
       const b = init?.method === "POST" ? JSON.parse(String(init.body)) as Record<string, unknown> : null;
       if (b) wcfReads.push(b);
       const contact = String(b?.contact ?? u.searchParams.get("contact"));
-      return json({ contactId: wcfAnswerFor ?? contact, unread: b ? 0 : 1, messages: [{ on: "2026-12-24T15:00:00Z", text: `For ${contact}`, seen: b !== null, id: "LEAK", by: "LEAK Staff", outreach: "LEAK" }, { on: "bad", text: "LEAK" }] });
+      return json({ contactId: wcfAnswerFor ?? contact, unread: b ? 0 : 1, missing: 2, messages: [{ on: "2026-12-24T15:00:00Z", text: `For ${contact}`, seen: b !== null, id: "LEAK", by: "LEAK Staff", outreach: "LEAK" }, { on: "bad", text: "LEAK" }] });
     }
     if (u.pathname === "/services/apexrest/wcfmember/v1/call") {
       if ((init?.method ?? "GET") === "GET") {
@@ -943,7 +943,7 @@ describe("Messages from WCF: only a person's own", () => {
     salesforce();
     const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
     for (const [who, contact] of [[a, CONTACT_A], [b, CONTACT_B]] as const) {
-      expect(await (await who.go("/api/member/from-wcf")).json()).toEqual({ unread: 1, messages: [{ on: "2026-12-24T15:00:00Z", text: `For ${contact}`, seen: false }] });
+      expect(await (await who.go("/api/member/from-wcf")).json()).toEqual({ unread: 1, missing: 2, messages: [{ on: "2026-12-24T15:00:00Z", text: `For ${contact}`, seen: false }] });
       expect((await read(who)).status).toBe(200);
       expect(wcfReads.at(-1)).toEqual({ contact, to: "2026-12-24T15:00:00Z" });
     }
