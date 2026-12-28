@@ -76,7 +76,10 @@ export function stripe(env: Env): Payments {
   return {
     live: isLive(env),
     async create(p) {
-      const f = new URLSearchParams({ mode: "payment", submit_type: "pay", success_url: p.backUrl, cancel_url: p.stopUrl, client_reference_id: p.reference, "payment_intent_data[metadata][app_draft]": p.reference });
+      const f = new URLSearchParams({ mode: "payment", submit_type: "pay", success_url: p.backUrl, cancel_url: p.stopUrl, client_reference_id: p.reference, "payment_intent_data[metadata][app_draft]": p.reference,
+        // Cards only (Seth, Dec 28 2026), so a payment works or fails at once. Apple Pay and Google Pay pay with a card and stay; Link can pay from a bank account, so it goes.
+        // This API version refuses payment_method_types (Stripe's changelog, Sept 30 2026): this is what replaced it.
+        "allowed_payment_method_types[0]": "card", "wallet_options[link][display]": "never" });
       p.lines.forEach((l, i) => {
         f.set(`line_items[${i}][quantity]`, "1");
         f.set(`line_items[${i}][price_data][currency]`, "usd");

@@ -157,6 +157,8 @@ describe("sending it", () => {
     expect(Object.fromEntries(made.form!)).toEqual({
       mode: "payment", submit_type: "pay", client_reference_id: DRAFT_ID, "payment_intent_data[metadata][app_draft]": DRAFT_ID,
       success_url: `${APP}/member/apply?pay=back`, cancel_url: `${APP}/member/apply?pay=stopped`,
+      // Cards only, phone wallets included: a bank payment could come good days later, or not at all.
+      "allowed_payment_method_types[0]": "card", "wallet_options[link][display]": "never",
       "line_items[0][quantity]": "1", "line_items[0][price_data][currency]": "usd", "line_items[0][price_data][unit_amount]": "35000", "line_items[0][price_data][product_data][name]": "Test fee",
       "line_items[1][quantity]": "1", "line_items[1][price_data][currency]": "usd", "line_items[1][price_data][unit_amount]": "1079", "line_items[1][price_data][product_data][name]": "Test card fee",
     });
