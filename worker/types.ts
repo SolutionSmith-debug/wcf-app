@@ -225,6 +225,8 @@ export interface MemberHome {
   tracks: {
     key: "resiliency" | "k9"; label: string; steps: { label: string; done: boolean; date: string | null }[];
     stage: ResStage | DogStage | null; followUps: FollowUp[];
+    /** WCF invited them to the intake check-in and it isn't handed in yet. */
+    intakeOpen: boolean;
   }[];
 }
 

@@ -19,7 +19,7 @@
  *                                                                    Program_Enrollment__c.Zoom_Tested_On__c on their class
  *
  * /home also carries, per program, the stage the member's journey bar shows ("stage"), and for Resiliency the 30-day
- * and 60-day check-ins ("followUps"). A service dog decline reads as "review", like the steps (given by phone first).
+ * and 60-day check-ins ("followUps") and whether their intake check-in waits for them ("intakeOpen"). A service dog decline reads as "review", like the steps (given by phone first).
  *
  * /class also takes rater=<64 hex>: the app's one-way key for this member, so it can show which sessions they rated.
  *
@@ -259,7 +259,8 @@ global without sharing class WCF_MemberApi {
         if (r != null) {
             List<Object> steps = new List<Object>();
             for (WCF_TrackChecklist.Step s : WCF_TrackChecklist.resSteps(r)) steps.add(step(s.label, s.done, s.onDate)); // never s.note
-            tracks.add(new Map<String, Object>{ 'key' => 'resiliency', 'steps' => steps, 'stage' => RES_STAGE.get(r.state()), 'followUps' => followUps(cid) });
+            tracks.add(new Map<String, Object>{ 'key' => 'resiliency', 'steps' => steps, 'stage' => RES_STAGE.get(r.state()), 'followUps' => followUps(cid),
+                'intakeOpen' => intakeOpen(cid, r) });
         }
         if (dog.dog != null && dog.dog.Service_Dog_Stage__c != 'Withdrawn') {
             List<Object> steps = dogSteps(dog);
@@ -313,6 +314,16 @@ global without sharing class WCF_MemberApi {
                 AND Status__c IN :CHECKIN_STATE.keySet() ORDER BY Due_Date__c ASC NULLS LAST LIMIT 4])
             out.add(new Map<String, Object>{ 'wave' => w.Wave__c, 'state' => CHECKIN_STATE.get(w.Status__c) });
         return out;
+    }
+
+    /**
+     * Someone WCF invited to the intake who hasn't handed it in: the same answer as the check-in page, which also opens for
+     * people nobody has invited yet, so the invitation is asked for here.
+     */
+    static Boolean intakeOpen(Id cid, WCF_TrackChecklist.Res r) {
+        if (r.invitedOn == null || r.completed()) return false;
+        WCF_MemberCheckin.Current n = WCF_MemberCheckin.current(cid);
+        return n != null && n.state == 'open' && n.wave == WCF_MemberCheckin.BASELINE;
     }
 
     static Map<String, Object> step(String label, Boolean done, Date onDate) {

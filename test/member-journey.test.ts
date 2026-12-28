@@ -63,6 +63,15 @@ describe("the service dog journey", () => {
   });
 });
 
+describe("the open intake from Salesforce", () => {
+  it("is a plain yes on the Resiliency track, and anything else is no", () => {
+    const open = (key: string, intakeOpen?: unknown) => shapeHome({ tracks: [{ key, steps: [], stage: null, intakeOpen }] }).tracks[0].intakeOpen;
+    expect(open("resiliency", true)).toBe(true);
+    for (const x of [false, undefined, null, "true", 1]) expect(open("resiliency", x), String(x)).toBe(false);
+    expect(open("k9", true)).toBe(false);
+  });
+});
+
 describe("the stage from Salesforce", () => {
   it("keeps only stages the bar knows, per program", () => {
     const home = (key: string, stage: unknown, followUps: unknown = []) => shapeHome({ tracks: [{ key, label: "x", steps: [], stage, followUps }] }).tracks[0];

@@ -60,9 +60,33 @@ private class WCF_MemberApiTest {
         System.assertEquals(null, doneIn(a, 'k9'), 'no service dog application, no track');
         System.assertEquals(new Set<String>{ 'contactId', 'firstName', 'tracks', '_status' }, a.keySet());
         Map<String, Object> res = track(b, 'resiliency');
-        System.assertEquals(new Set<String>{ 'key', 'steps', 'stage', 'followUps' }, res.keySet(), 'the journey bar needs only these');
+        System.assertEquals(new Set<String>{ 'key', 'steps', 'stage', 'followUps', 'intakeOpen' }, res.keySet(), 'the journey bar and To do need only these');
         System.assertEquals('waiting', res.get('stage'), 'intake done, no class yet');
         System.assertEquals(new List<Object>(), res.get('followUps'));
+    }
+
+    static Object intakeOpen(Id cid) { return track(home(cid), 'resiliency').get('intakeOpen'); }
+
+    @IsTest static void anOpenIntakeWaitsOnlyForSomeoneInvitedWhoHasNotHandedItIn() {
+        Contact one = who('MemberApiOne'), two = who('MemberApiTwo');
+        System.assertEquals(false, intakeOpen(one.Id), 'nobody has invited them yet');
+        update new List<Contact>{
+            new Contact(Id = one.Id, Interest_Status__c = 'Intake Invited', Intake_Invited_On__c = Date.today()),
+            new Contact(Id = two.Id, Interest_Status__c = 'Intake Invited', Intake_Invited_On__c = Date.today())
+        };
+        System.assertEquals(true, intakeOpen(one.Id));
+        System.assertEquals('invited', track(home(one.Id), 'resiliency').get('stage'), 'the bar says the same');
+        System.assertEquals(false, intakeOpen(two.Id), 'their intake is in');
+
+        // Answers kept so far leave it open; handing it in takes it off, before the result is even saved.
+        WCF_Checkin_Draft__c d = new WCF_Checkin_Draft__c(Contact__c = one.Id, Wave__c = 'Baseline', Status__c = 'Draft', Key__c = one.Id + ':Baseline');
+        insert d;
+        System.assertEquals(true, intakeOpen(one.Id));
+        update new WCF_Checkin_Draft__c(Id = d.Id, Status__c = 'Submitted');
+        System.assertEquals(false, intakeOpen(one.Id));
+        delete d;
+        update new Contact(Id = one.Id, Participation_Status__c = 'Withdrawn');
+        System.assertEquals(false, intakeOpen(one.Id), 'never for someone withdrawn');
     }
 
     static Map<String, Object> track(Map<String, Object> h, String key) {
