@@ -282,15 +282,16 @@ private class WCF_CheckinTest {
     }
 
     // ---------------- a rush of them ----------------
-    /** This many people, each with a check-in handed in at that time and nothing published yet. */
+    /** This many people, each with an intake handed in at that time and nothing published yet. An intake saves the most. */
     static List<WCF_Checkin_Draft__c> handedIn(Integer n, DateTime at) {
         List<Contact> cs = new List<Contact>();
         for (Integer i = 0; i < n; i++) cs.add(new Contact(FirstName = 'Rush', LastName = 'CheckinRush' + i, Email = 'zz.checkin.rush' + i + '@example.com'));
         insert cs;
         // Answers at the healthy end, so no high-risk follow-up comes from them.
-        String data = JSON.serialize(new Map<String, Object>{ 'answers' => all(new Map<String, Integer>{ 'who5' => 5, 'ders' => 1 }) });
+        String data = JSON.serialize(new Map<String, Object>{ 'answers' => all(new Map<String, Integer>{ 'who5' => 5, 'ders' => 1 }),
+            'intake' => new Map<String, Object>{ 'agree' => true, 'research' => 'yes', 'veteran' => 'yes', 'branches' => new List<Object>(), 'phone' => null } });
         List<WCF_Checkin_Draft__c> ds = new List<WCF_Checkin_Draft__c>();
-        for (Contact c : cs) ds.add(new WCF_Checkin_Draft__c(Key__c = c.Id + ':3-Month', Contact__c = c.Id, Wave__c = '3-Month', Status__c = 'Submitted',
+        for (Contact c : cs) ds.add(new WCF_Checkin_Draft__c(Key__c = c.Id + ':Baseline', Contact__c = c.Id, Wave__c = 'Baseline', Status__c = 'Submitted',
                                                              Submitted_On__c = at, Data__c = data));
         insert ds;
         return ds;
