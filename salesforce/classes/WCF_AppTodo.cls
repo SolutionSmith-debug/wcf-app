@@ -286,7 +286,7 @@ global with sharing class WCF_AppTodo {
 
     // =========================== community relations ===========================
 
-    /** Events that are over, with volunteers checked in and no hours given. One row per event. */
+    /** Events that are over, with volunteers checked in and no hours given. One row per event, and none for an event marked Private. */
     static List<Object> volunteerHours() {
         if (!Schema.sObjectType.GW_Volunteers__Volunteer_Hours__c.fields.GW_Volunteers__Hours_Worked__c.isUpdateable()
             || !Schema.sObjectType.GW_Volunteers__Volunteer_Hours__c.fields.Checked_In_At__c.isAccessible()) return null;   // WCF_Volunteer_Staff
@@ -307,6 +307,8 @@ global with sharing class WCF_AppTodo {
             }
             byEvent.get(c).put('n', (Integer) byEvent.get(c).get('n') + 1);
         }
+        Set<Id> hidden = WCF_PersonActivity.privateAmong(byEvent.keySet().clone());
+        for (Integer i = rows.size() - 1; i >= 0; i--) if (hidden.contains((Id) ((Map<String, Object>) rows[i]).get('id'))) rows.remove(i);
         return rows;
     }
 
