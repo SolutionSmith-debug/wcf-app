@@ -4673,7 +4673,7 @@ describe("the leaderboard: every member sees the same one, each changes only the
     // Putting the pieces together is counted with them. Someone else's video isn't.
     expect((await a.post(`${L}/video/finish`, { token, parts: [{ n: 1, etag: "x" }] })).status).toBe(429);
     expect((await film(b, video)).status).toBe(200);
-  });
+  }, 30_000); // about 300 requests: 6 s on a busy CI runner, over vitest's 5 s default
 
   it("gives each person one page code for each viewer, and never the same one to two viewers", async () => {
     lf.rows = [row(CONTACT_A, "squat", 205), row(CONTACT_A, "bench", 135), row(CONTACT_B, "squat", 225)];
