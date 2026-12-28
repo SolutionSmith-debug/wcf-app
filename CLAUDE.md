@@ -311,6 +311,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Never an agent tool. The audit log gets which report, listing or photo and what was done: never the words, captions or amounts.
 
 ## Member community rules (Seth, Dec 20 2026: the community moves here from Mighty Networks)
+- The staff page (`/member-community`) has two rows of tabs, Posts and Setup, one block to a tab (Seth, Dec 28 2026; `FORUM_TABS` in `src/lib/router.ts`): a new block is a new tab. A tab's
+  count is what needs a moderator. The tabs not open stay on the page, hidden, so nothing half-written is lost.
 - Called "forum" in code (`worker/forum.ts`, `forum-staff.ts`, Apex `WCF_Forum`, `WCF_MemberForum`, `WCF_AppForum`); members read
   "Community", staff read "Member community". Off unless `MEMBER_COMMUNITY` is "1", and then still closed until a super
   admin opens it in its settings. Posts live in Salesforce (`WCF_Community_Post__c`), never D1.
