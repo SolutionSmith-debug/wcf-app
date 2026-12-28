@@ -292,6 +292,10 @@ export function memberError(e: unknown): string {
     case "busy": return "The app is very busy right now. Wait a minute, then try again. You are not locked out.";
     case "shared_account": return "This is a shared test account, so that is switched off here.";
     case "bad_email": return "Type your full email address, like name@example.com.";
+    case "code_missing": return "Type the 6-digit code from the email WCF sent you.";
+    case "password_missing": return "Choose a password.";
+    case "again_missing": return "Type the same password again.";
+    case "password_differs": return "The two passwords don't match. Type the same one in both boxes.";
     case "password_spaces": return "Passwords can't have spaces. Take the spaces out and try again.";
     case "password_short": return "Use at least 12 characters. A few words run together work well.";
     case "password_long": return "That password is too long. Use 128 characters or fewer.";
@@ -301,7 +305,11 @@ export function memberError(e: unknown): string {
     case "photo_required": return "Add a photo of yourself to create your account.";
     case "photo_unsaved": return "We couldn't save your photo just now, so your account isn't open yet. Your code still works. Try again in a few minutes.";
     case "accept_required": return "Check the box to agree to the terms before you continue.";
+    case "open_both": return "Open the terms and the privacy notice and read them first. Each opens in a new tab.";
+    case "open_terms": return "Open the terms and read them first. They open in a new tab.";
+    case "open_privacy": return "Open the privacy notice and read it first. It opens in a new tab.";
     case "bot_check": return "We couldn't confirm a person is using this page. Reload the page and try again.";
+    case "bot_check_stuck": return "The security check didn't finish, so nothing was sent. Press the button again. If it keeps happening, turn off any ad blocker for this page, or try another browser.";
     case "bot_check_unavailable": return "We can't finish the security check right now. Wait a minute and try again.";
     case "bad_passkey": return "That passkey didn't work. Try again, or sign in with your email address and password.";
     case "passkey_expired": return "That took too long. Try again.";

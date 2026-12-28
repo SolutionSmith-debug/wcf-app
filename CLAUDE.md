@@ -139,6 +139,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Who an email is from (Seth, Dec 24 2026, "Yes, as listed"; `src/lib/mail-setup.ts`, `worker/google-mail.ts`): Resiliency, service dog and community relations
   follow-ups go out from their own addresses, so the address can show the program. The sender's name is always Warriors Choice Foundation and the words still never name
   one. Accounts, codes, notices and high-risk or check-in follow-ups stay on the info address. The app can only send, never read a mailbox.
+- Create account, sign-up and new password (Seth, Dec 28 2026: "We need to catch any errors and display them"): every problem shows at once beside its box (`useBoxes` in `parts.tsx`, rules in
+  `src/lib/new-account.ts`, which the Worker uses too), anything else right above the button. A new password is typed twice; the second never leaves the browser. The bot check ends with words, never a grey button.
+  Nobody can agree to the terms and privacy notice before opening both (`Agree`, `NoticesChanged`). A new answer from those routes needs its words in `memberError`, and its box in `boxOf` if it is about one.
 - Every member screen shows the Veterans Crisis Line (`MemberFrame` does this).
 - Changing a notice in `src/legal/content.tsx` means changing `NOTICE_VERSION` in `src/legal/version.ts`
   (a new date, or the same date with `.2`, `.3` for another change that day); members are then asked to accept it.
