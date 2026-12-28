@@ -212,6 +212,9 @@ Sandbox (LetterFix) first; Production only after sign-off.
 - `classes/WCF_MemberApplication.cls` + `WCF_MemberApplicationTest.cls` — `/services/apexrest/wcfmemberapply/v1/*`:
   a member's own service dog application (draft, files, waiver code, payment, sending). Same triggers after that as
   the web form's applications.
+  - `POST try` saves the whole application and takes it back, before the card page opens: 409 `cant_save` names the questions.
+    It stays at "Registration Started", so no email, outreach or job starts from it. `POST stuck` marks a paid one that won't
+    save (`WCF_App_Draft__c.Stuck_Since__c`, `Stuck_Why__c`); going in clears it. `WCF_AppTodo` lists those for service dog staff.
 - `classes/WCF_MemberApplicationReports.cls` — sends the full PDF report for those applications every 15 minutes.
   An administrator starts it once: `WCF_ApplicationReportSchedule.start();` That schedule class names no other class on
   purpose: Salesforce refuses to deploy any class a scheduled job depends on.

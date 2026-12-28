@@ -47,11 +47,11 @@ const FORM: FormDef = {
   ],
 };
 
-interface Kept { status: AppState["status"]; answers: Answers; files: AppState["files"]; ref: string | null; at: string }
+interface Kept { status: AppState["status"]; answers: Answers; files: AppState["files"]; ref: string | null; stuck: string | null; at: string }
 const drafts = new Map<string, Kept>();
 
 export function mockApplications(contactId: string): Applications {
-  const get = (): Kept => drafts.get(contactId) ?? { status: "none", answers: {}, files: [], ref: null, at: new Date().toISOString() };
+  const get = (): Kept => drafts.get(contactId) ?? { status: "none", answers: {}, files: [], ref: null, stuck: null, at: new Date().toISOString() };
   const put = (change: Partial<Kept>): AppState => {
     drafts.set(contactId, { ...get(), at: new Date().toISOString(), ...change });
     return read();
@@ -59,7 +59,7 @@ export function mockApplications(contactId: string): Applications {
   const read = (): AppState => {
     const k = get();
     return {
-      status: k.status, answers: k.answers, files: k.files, draftId: k.status === "none" ? null : "a0XSAMPLE000000001", paymentRef: k.ref,
+      status: k.status, answers: k.answers, files: k.files, draftId: k.status === "none" ? null : "a0XSAMPLE000000001", paymentRef: k.ref, stuckSince: k.stuck,
       savedOn: k.status === "none" ? null : k.at, sentOn: k.status === "submitted" ? k.at : null,
       me: { firstName: "Sample", lastName: "Member", email: "sample.member@example.org", phone: "(555) 010-0100" },
     };
@@ -68,7 +68,9 @@ export function mockApplications(contactId: string): Applications {
     if (get().status === "paying") throw new Refused("paying");
     if (get().status === "submitted") throw new Refused("already");
   };
-  const sent = () => put({ status: "submitted", answers: {}, files: [], ref: null });
+  const sent = () => put({ status: "submitted", answers: {}, files: [], ref: null, stuck: null });
+  // Signing as "Sample Refused" shows a refusal before the card page, and "Sample Stuck" a paid application that won't save.
+  const signs = (name: string, a: Answers = get().answers) => a.signedName === name;
   return {
     form: async () => FORM,
     state: async () => read(),
@@ -80,10 +82,12 @@ export function mockApplications(contactId: string): Applications {
     removeFile: async (slot) => { open(); return put({ files: get().files.filter((f) => f.slot !== slot) }); },
     discard: async () => { drafts.delete(contactId); return read(); },
     waiver: async (code) => (code.toUpperCase() === "SAMPLE" ? "valid" : "invalid"),
+    trial: async (s) => { if (signs("Sample Refused", s.answers)) throw new Refused("cant_save", ["phone"], "Sample refusal: Mobile Phone"); },
+    stuck: async () => put({ stuck: get().stuck ?? new Date().toISOString() }),
     pay: async (s: Signed, ref) => put({ status: "paying", answers: s.answers, ref }),
     unpay: async () => put({ status: "draft", ref: null }),
     submitFree: async (s) => { if (String(s.answers.waiverCode).toUpperCase() !== "SAMPLE") throw new Refused("waiver_refused"); return sent(); },
-    submitPaid: async () => sent(),
+    submitPaid: async () => { if (signs("Sample Stuck")) throw new Refused("cant_save", [], "Sample refusal"); return sent(); },
   };
 }
 

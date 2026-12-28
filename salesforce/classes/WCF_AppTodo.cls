@@ -25,7 +25,7 @@
 global with sharing class WCF_AppTodo {
     /** Every area this class can answer for, in no special order: the app sorts them. */
     public static final List<String> AREAS = new List<String>{
-        'asks', 'approvals', 'approved', 'boardActions', 'boardNotes', 'formErrors', 'binders', 'recordings', 'weeklyChecks', 'classQuestions', 'quizzes', 'dogQuestions', 'uploads', 'sessions', 'heats',
+        'asks', 'approvals', 'approved', 'boardActions', 'boardNotes', 'formErrors', 'binders', 'recordings', 'weeklyChecks', 'classQuestions', 'quizzes', 'dogQuestions', 'uploads', 'sessions', 'heats', 'paidApps',
         'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck', 'registrations'
     };
     /** The app's name for a track, and the custom permission of whoever manages it. */
@@ -98,6 +98,7 @@ global with sharing class WCF_AppTodo {
         if (k == 'uploads') return uploads();
         if (k == 'sessions') return sessions();
         if (k == 'heats') return heats();
+        if (k == 'paidApps') return WCF_AppTracks.opens(WCF_AppTracks.K9) ? SYS.paidApps() : null;
         if (k == 'posts') return FeatureManagement.checkPermission(WCF_Forum.PERM) ? SYS.posts() : null;
         if (k == 'volunteerHours') return volunteerHours();
         if (k == 'hoursToApprove') return hoursToApprove();
@@ -399,8 +400,18 @@ global with sharing class WCF_AppTodo {
     // =========================== helpers ===========================
 
     static final Records SYS = new Records();
-    /** Community posts are private records: counted in system mode, only after the moderator check in rowsFor. */
+    /** Community posts and unsent applications are private records: read in system mode, only after the check in rowsFor. */
     without sharing class Records {
+        /** Service dog applications whose fee is paid and that wouldn't save (WCF_MemberApplication). Who, since when and what Salesforce refused, never an answer. */
+        List<Object> paidApps() {
+            List<Object> rows = new List<Object>();
+            for (WCF_App_Draft__c d : [SELECT Id, Contact__c, Contact__r.Name, Stuck_Since__c, Stuck_Why__c FROM WCF_App_Draft__c
+                    WHERE Status__c = :WCF_MemberApplication.PAYING AND Stuck_Since__c != null ORDER BY Stuck_Since__c LIMIT :MAX_ROWS]) {
+                if (WCF_AppSafety.isOwn(d.Contact__c)) continue;
+                rows.add(new Map<String, Object>{ 'id' => d.Id, 'personId' => d.Contact__c, 'who' => d.Contact__r.Name, 'why' => d.Stuck_Why__c, 'since' => day(d.Stuck_Since__c) });
+            }
+            return rows;
+        }
         /** Posts waiting to be read (one waiting for the yes of the person it is about isn't staff's to do), shown ones a member reported or that matched a watch phrase and nobody has decided on, and reported private messages. A moderator's own, as a participant, are left out. */
         List<Object> posts() {
             Map<Id, DateTime> at = new Map<Id, DateTime>();
