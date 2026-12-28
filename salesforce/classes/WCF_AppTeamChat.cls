@@ -6,15 +6,20 @@
  *   GET  /services/apexrest/wcfapp/v1/team-chat/news                             how many things are new for the signed-in person
  *   POST .../post   {to, person, text, todo, due, key}    write one
  *   POST .../reply  {id, text, key}                       answer one
- *   POST .../done   {id, done}                            mark an ask done, or open it again
+ *   POST .../task   {id, text, due, key}                  add something to do to a talk
+ *   POST .../done   {id, done}                            check off something to do, or open it again
  *   POST .../remove {id}                                  take back one's own words
  *   POST .../read   {at}                                  the newest thing they have seen
  *
  * Who sees a message: its writer; for "person", that person too; for a track, whoever is on it, and leadership (people on no
  * track, WCF_AppTracks); for "leadership", leadership; for "everyone", all staff with the app. Its answers go with it. One
- * someone may not see answers like one that isn't there. Whoever sees an ask can mark it done, and the name is kept.
+ * someone may not see answers like one that isn't there.
  *
- * No permission set opens the two objects, so the inner class reads and writes them in system mode, and "mine" below is on
+ * Something to do is the message itself, or a line added under it (a post with To_Do__c). It waits on whoever the talk is to;
+ * between two people, on the one who didn't ask. Whoever sees it can check it off or open it again, and each time is kept with
+ * the name (WCF_Team_Step__c).
+ *
+ * No permission set opens the three objects, so the inner class reads and writes them in system mode, and "mine" below is on
  * every read. The answer to a new ask carries "tell": the work addresses the app may write to. The app never passes those on
  * to the browser, and that email never says what was asked. What someone takes back is deleted; a message with answers under
  * it keeps an empty place until they are gone too. Never an agent tool.
@@ -23,7 +28,7 @@
 @RestResource(urlMapping='/wcfapp/v1/team-chat/*')
 global with sharing class WCF_AppTeamChat {
     public static final String EVERYONE = 'everyone', LEADERSHIP = 'leadership', PERSON = 'person';
-    static final Integer TEXT_MAX = 2000, MOST = 300, ANSWERS_MOST = 1000, ANSWERS_EACH = 200, DUE_DAYS = 366, NEW_DAYS = 7;
+    static final Integer TEXT_MAX = 2000, MOST = 300, ANSWERS_MOST = 1000, ANSWERS_EACH = 200, TASKS_EACH = 50, STEPS_MOST = 2000, DUE_DAYS = 366, NEW_DAYS = 7, ONE_EMAIL_MINUTES = 60;
     static final Rows SYS = new Rows();
 
     @HttpGet
@@ -45,10 +50,11 @@ global with sharing class WCF_AppTeamChat {
         Savepoint sp = Database.setSavepoint();
         try {
             String r = route(req);
-            if (!new Set<String>{ 'post', 'reply', 'done', 'remove', 'read' }.contains(r)) throw WCF_AppNextClass.stop(404, 'not_found');
+            if (!new Set<String>{ 'post', 'reply', 'task', 'done', 'remove', 'read' }.contains(r)) throw WCF_AppNextClass.stop(404, 'not_found');
             Map<String, Object> b = WCF_AppNextClass.body(req);
             if (r == 'post') WCF_AppNextClass.send(200, write(b));
             else if (r == 'reply') WCF_AppNextClass.send(200, answer(b));
+            else if (r == 'task') WCF_AppNextClass.send(200, addTask(b));
             else if (r == 'done') WCF_AppNextClass.send(200, mark(b));
             else if (r == 'remove') WCF_AppNextClass.send(200, takeBack(b));
             else WCF_AppNextClass.send(200, seen(b));
@@ -61,8 +67,17 @@ global with sharing class WCF_AppTeamChat {
     // =========================== reading ===========================
 
     static Map<String, Object> everything(String show, Integer n) {
-        List<WCF_Team_Post__c> tops = SYS.tops(show, n);
-        return new Map<String, Object>{ 'people' => people(), 'track' => WCF_AppTracks.mine(), 'threads' => threads(tops), 'total' => SYS.count(show), 'waiting' => SYS.count('me') };
+        Map<String, Object> out = new Map<String, Object>{ 'people' => people(), 'track' => WCF_AppTracks.mine(), 'waiting' => SYS.count('me'), 'tasks' => new List<Object>() };
+        if (show == 'all') {
+            out.putAll(new Map<String, Object>{ 'threads' => threads(SYS.tops(n)), 'total' => SYS.count(show) });
+            return out;
+        }
+        // The other lists are of things to do, in order, each with the talk it is in.
+        Set<Id> talks = new Set<Id>();
+        List<Object> ids = new List<Object>();
+        for (WCF_Team_Post__c p : SYS.tasks(show, n)) { ids.add(p.Id); talks.add(p.Parent__c == null ? p.Id : p.Parent__c); }
+        out.putAll(new Map<String, Object>{ 'tasks' => ids, 'threads' => threads(SYS.talks(talks)), 'total' => SYS.count(show) });
+        return out;
     }
 
     /** Who can be written to: everyone with the app but the person asking, with their track. */
@@ -83,13 +98,34 @@ global with sharing class WCF_AppTeamChat {
             List<Object> so = under.get(a.Parent__c);
             if (so.isEmpty()) so.add(said(a)); else so.add(0, said(a));   // newest came first: turn them round. add(0) fails on an empty list
         }
+        Map<Id, List<Object>> todo = tasksUnder(tops);
         List<Object> out = new List<Object>();
         for (WCF_Team_Post__c p : tops) {
             Map<String, Object> t = said(p);
-            t.putAll(new Map<String, Object>{ 'to' => p.Audience__c, 'personId' => p.Person__c, 'person' => p.Person__c == null ? null : p.Person__r.Name, 'todo' => p.To_Do__c, 'due' => p.Due_On__c == null ? null : String.valueOf(p.Due_On__c),
-                'doneOn' => iso(p.Done_On__c), 'doneBy' => p.Done_By__c == null ? null : p.Done_By__r.Name, 'removed' => p.Removed__c, 'lastOn' => iso(p.Last_On__c),
+            t.putAll(new Map<String, Object>{ 'to' => p.Audience__c, 'personId' => p.Person__c, 'person' => p.Person__c == null ? null : p.Person__r.Name, 'removed' => p.Removed__c,
+                'tasks' => todo.containsKey(p.Id) ? todo.get(p.Id) : new List<Object>(), 'lastOn' => iso(p.Last_On__c),
                 'answers' => under.containsKey(p.Id) ? under.get(p.Id) : new List<Object>(), 'answered' => total.containsKey(p.Id) ? total.get(p.Id) : 0 });
             out.add(t);
+        }
+        return out;
+    }
+    /** What there is to do in each talk: the message itself first, then what was added, oldest first, each with who checked it off or opened it again. */
+    static Map<Id, List<Object>> tasksUnder(List<WCF_Team_Post__c> tops) {
+        List<WCF_Team_Post__c> all = new List<WCF_Team_Post__c>();
+        for (WCF_Team_Post__c p : tops) if (p.To_Do__c && !p.Removed__c) all.add(p);
+        all.addAll(SYS.added(tops));
+        Map<Id, List<Object>> steps = new Map<Id, List<Object>>(), out = new Map<Id, List<Object>>();
+        for (WCF_Team_Step__c s : SYS.steps(all)) {
+            if (!steps.containsKey(s.Post__c)) steps.put(s.Post__c, new List<Object>());
+            steps.get(s.Post__c).add(new Map<String, Object>{ 'who' => s.CreatedBy.Name, 'at' => iso(s.CreatedDate), 'done' => s.Done__c });
+        }
+        for (WCF_Team_Post__c p : all) {
+            Id talk = p.Parent__c == null ? p.Id : p.Parent__c;
+            Map<String, Object> t = said(p);
+            t.putAll(new Map<String, Object>{ 'due' => p.Due_On__c == null ? null : String.valueOf(p.Due_On__c), 'doneOn' => iso(p.Done_On__c), 'doneBy' => p.Done_By__c == null ? null : p.Done_By__r.Name,
+                'steps' => steps.containsKey(p.Id) ? steps.get(p.Id) : new List<Object>() });
+            if (!out.containsKey(talk)) out.put(talk, new List<Object>());
+            out.get(talk).add(t);
         }
         return out;
     }
@@ -103,8 +139,8 @@ global with sharing class WCF_AppTeamChat {
     /** For My work (WCF_AppTodo): what someone asked of this person, or of what they look after. Who asked and since when, never the words. */
     public static List<Object> waiting() {
         List<Object> rows = new List<Object>();
-        for (WCF_Team_Post__c p : SYS.tops('me', 200))
-            rows.add(new Map<String, Object>{ 'id' => p.Id, 'who' => p.CreatedBy.Name, 'to' => p.Audience__c, 'since' => p.CreatedDate.format('yyyy-MM-dd', 'America/New_York'), 'due' => p.Due_On__c == null ? null : String.valueOf(p.Due_On__c) });
+        for (WCF_Team_Post__c p : SYS.tasks('me', 200))
+            rows.add(new Map<String, Object>{ 'id' => p.Id, 'who' => p.CreatedBy.Name, 'to' => p.Parent__c == null ? p.Audience__c : p.Parent__r.Audience__c, 'since' => p.CreatedDate.format('yyyy-MM-dd', 'America/New_York'), 'due' => p.Due_On__c == null ? null : String.valueOf(p.Due_On__c) });
         return rows;
     }
 
@@ -139,23 +175,45 @@ global with sharing class WCF_AppTeamChat {
         WCF_Team_Post__c had = SYS.byKey(key);
         if (had == null) {
             if (p.Removed__c) throw WCF_AppNextClass.stop(409, 'gone');
-            Map<Id, Integer> n = SYS.howMany(new List<WCF_Team_Post__c>{ p });
-            if (n.containsKey(p.Id) && n.get(p.Id) >= ANSWERS_EACH) throw WCF_AppNextClass.stop(409, 'full');
+            if (SYS.under(p.Id, false) >= ANSWERS_EACH) throw WCF_AppNextClass.stop(409, 'full');
             SYS.add(new WCF_Team_Post__c(Parent__c = p.Id, Body__c = words(b.get('text')), Save_Key__c = key));
             SYS.save(new WCF_Team_Post__c(Id = p.Id, Last_On__c = System.now()));
         } else if (had.Parent__c != p.Id) throw WCF_AppNextClass.stop(400, 'bad_request');
         return one(p.Id);
     }
 
+    /** One more thing to do in a talk that is there already. Like an ask, never in one that is to everyone. */
+    static Map<String, Object> addTask(Map<String, Object> b) {
+        only(b, new Set<String>{ 'id', 'text', 'due', 'key' });
+        String key = WCF_SaveOnce.key(b.get('key'), UserInfo.getUserId());
+        if (key == null) throw WCF_AppNextClass.stop(400, 'bad_request');
+        WCF_Team_Post__c p = SYS.top(idOf(b.get('id')), true);
+        if (p.Audience__c == EVERYONE) throw WCF_AppNextClass.stop(400, 'bad_request');
+        WCF_Team_Post__c had = SYS.byKey(key);
+        if (had != null) {
+            if (had.Parent__c != p.Id) throw WCF_AppNextClass.stop(400, 'bad_request');
+            return one(p.Id);
+        }
+        if (p.Removed__c) throw WCF_AppNextClass.stop(409, 'gone');
+        if (SYS.under(p.Id, true) >= TASKS_EACH) throw WCF_AppNextClass.stop(409, 'full');
+        // Several added one after the other are one email, not one each.
+        Boolean told = SYS.askedLately(p.Id);
+        SYS.add(new WCF_Team_Post__c(Parent__c = p.Id, Body__c = words(b.get('text')), To_Do__c = true, Due_On__c = dueOf(b.get('due'), true), Save_Key__c = key));
+        SYS.save(new WCF_Team_Post__c(Id = p.Id, Last_On__c = System.now()));
+        Map<String, Object> out = one(p.Id);
+        if (!told) out.put('tell', SYS.addresses(recipients(p.Audience__c, p.Person__c == UserInfo.getUserId() ? p.CreatedById : p.Person__c)));
+        return out;
+    }
+
     static Map<String, Object> mark(Map<String, Object> b) {
         only(b, new Set<String>{ 'id', 'done' });
         if (!(b.get('done') instanceof Boolean)) throw WCF_AppNextClass.stop(400, 'bad_request');
         Boolean done = (Boolean) b.get('done');
-        WCF_Team_Post__c p = SYS.top(idOf(b.get('id')), true);
+        WCF_Team_Post__c p = SYS.task(idOf(b.get('id')));
         if (!p.To_Do__c || p.Removed__c) throw WCF_AppNextClass.stop(409, 'gone');
         // Two people can press it at once: the first one's name stays.
-        if (done != (p.Done_On__c != null)) SYS.save(new WCF_Team_Post__c(Id = p.Id, Done_On__c = done ? System.now() : null, Done_By__c = done ? UserInfo.getUserId() : null));
-        return one(p.Id);
+        if (done != (p.Done_On__c != null)) SYS.check(p.Id, done);
+        return one(p.Parent__c == null ? p.Id : p.Parent__c);
     }
 
     static Map<String, Object> takeBack(Map<String, Object> b) {
@@ -217,10 +275,10 @@ global with sharing class WCF_AppTeamChat {
         return req.requestURI == null ? '' : req.requestURI.substringBefore('?').substringAfter('/wcfapp/v1/team-chat/').removeEnd('/').toLowerCase();
     }
 
-    /** The only code that touches the two objects. */
+    /** The only code that touches the three objects. */
     without sharing class Rows {
         final String FIELDS = 'SELECT Id, Parent__c, CreatedById, CreatedBy.Name, CreatedDate, Body__c, Audience__c, Person__c, Person__r.Name, To_Do__c, Due_On__c, Done_On__c, Done_By__c, Done_By__r.Name, '
-            + 'Removed__c, Last_On__c FROM WCF_Team_Post__c ';
+            + 'Removed__c, Last_On__c, Parent__r.Audience__c FROM WCF_Team_Post__c ';
 
         /** The messages the signed-in person may see. at: '' for the message itself, 'Parent__r.' from one of its answers. */
         String mine(String at) {
@@ -244,20 +302,52 @@ global with sharing class WCF_AppTeamChat {
         /** Our own fixed words only. */
         String quoted(Set<String> xs) { return '\'' + String.join(new List<String>(xs), '\',\'') + '\''; }
 
+        /** 'all': talks. The rest: things to do, whether the message itself or a line added under it. */
         String wanted(String show) {
-            String w = 'WHERE Parent__c = null AND ' + mine('');
-            if (show == 'all') return w;
-            w += ' AND To_Do__c = true AND Removed__c = false AND Done_On__c ' + (show == 'done' ? '!=' : '=') + ' null';
-            if (show == 'asked') w += ' AND CreatedById = \'' + UserInfo.getUserId() + '\'';
-            if (show == 'me') w += ' AND (Person__c = \'' + UserInfo.getUserId() + '\' OR Audience__c IN (' + quoted(theirs()) + '))';
-            return w;
+            if (show == 'all') return 'WHERE Parent__c = null AND ' + mine('');
+            return 'WHERE To_Do__c = true AND Removed__c = false AND Done_On__c ' + (show == 'done' ? '!=' : '=') + ' null' + (show == 'asked' ? ' AND CreatedById = \'' + UserInfo.getUserId() + '\'' : '')
+                + ' AND ((Parent__c = null AND ' + mine('') + forMe(show, '') + ') OR (Parent__c != null AND ' + mine('Parent__r.') + forMe(show, 'Parent__r.') + '))';
         }
-        List<WCF_Team_Post__c> tops(String show, Integer n) {
+        /** Between two people it waits on the one who didn't ask. */
+        String forMe(String show, String at) {
+            return show != 'me' ? '' : ' AND ((' + at + 'Audience__c = \'' + PERSON + '\' AND CreatedById != \'' + UserInfo.getUserId() + '\') OR ' + at + 'Audience__c IN (' + quoted(theirs()) + '))';
+        }
+        List<WCF_Team_Post__c> tops(Integer n) { return Database.query(FIELDS + wanted('all') + ' ORDER BY Last_On__c DESC NULLS LAST, Id DESC LIMIT :n'); }
+        List<WCF_Team_Post__c> tasks(String show, Integer n) {
             // What waits on someone goes by the day it's needed, then the longest wait.
-            String sorted = show == 'me' || show == 'asked' ? 'Due_On__c ASC NULLS LAST, CreatedDate ASC' : show == 'done' ? 'Done_On__c DESC' : 'Last_On__c DESC NULLS LAST';
-            return Database.query(FIELDS + wanted(show) + ' ORDER BY ' + sorted + ', Id DESC LIMIT :n');
+            return Database.query(FIELDS + wanted(show) + ' ORDER BY ' + (show == 'done' ? 'Done_On__c DESC' : 'Due_On__c ASC NULLS LAST, CreatedDate ASC') + ', Id DESC LIMIT :n');
         }
+        /** The talks some things to do are in. Whoever sees one sees the other. */
+        List<WCF_Team_Post__c> talks(Set<Id> ids) { return Database.query(FIELDS + 'WHERE Id IN :ids AND Parent__c = null AND ' + mine('')); }
         Integer count(String show) { return Database.countQuery('SELECT COUNT() FROM WCF_Team_Post__c ' + wanted(show)); }
+
+        /** What was added under these talks, oldest first. */
+        List<WCF_Team_Post__c> added(List<WCF_Team_Post__c> tops) {
+            Set<Id> under = new Map<Id, WCF_Team_Post__c>(tops).keySet();
+            return Database.query(FIELDS + 'WHERE Parent__c IN :under AND To_Do__c = true AND Removed__c = false ORDER BY CreatedDate ASC, Id ASC LIMIT 5000');
+        }
+        List<WCF_Team_Step__c> steps(List<WCF_Team_Post__c> tasks) {
+            List<WCF_Team_Step__c> newest = [SELECT Post__c, Done__c, CreatedBy.Name, CreatedDate FROM WCF_Team_Step__c WHERE Post__c IN :tasks ORDER BY CreatedDate DESC, Id DESC LIMIT :STEPS_MOST], out = new List<WCF_Team_Step__c>();
+            for (Integer i = newest.size() - 1; i >= 0; i--) out.add(newest[i]);
+            return out;
+        }
+        Integer under(Id talk, Boolean todo) { return [SELECT COUNT() FROM WCF_Team_Post__c WHERE Parent__c = :talk AND To_Do__c = :todo]; }
+        /** This person asked for something in this talk within the hour, so its email has gone already. */
+        Boolean askedLately(Id talk) {
+            DateTime since = System.now().addMinutes(-ONE_EMAIL_MINUTES);
+            return [SELECT COUNT() FROM WCF_Team_Post__c WHERE (Id = :talk OR Parent__c = :talk) AND To_Do__c = true AND CreatedById = :UserInfo.getUserId() AND CreatedDate >= :since] > 0;
+        }
+        /** Something to do, held for a change: the message itself or a line under it, in a talk they may see. */
+        WCF_Team_Post__c task(Id id) {
+            List<WCF_Team_Post__c> held = [SELECT Id FROM WCF_Team_Post__c WHERE Id = :id LIMIT 1 FOR UPDATE];
+            List<WCF_Team_Post__c> ps = Database.query(FIELDS + 'WHERE Id = :id AND ((Parent__c = null AND ' + mine('') + ') OR (Parent__c != null AND ' + mine('Parent__r.') + '))');
+            if (ps.isEmpty()) throw WCF_AppNextClass.stop(404, 'not_found');
+            return ps[0];
+        }
+        void check(Id id, Boolean done) {
+            update new WCF_Team_Post__c(Id = id, Done_On__c = done ? System.now() : null, Done_By__c = done ? UserInfo.getUserId() : null);
+            insert new WCF_Team_Step__c(Post__c = id, Done__c = done);
+        }
 
         WCF_Team_Post__c top(Id id, Boolean toChange) {
             // CreatedBy.Name and FOR UPDATE can't go in one query, so the row is held first.
@@ -284,11 +374,11 @@ global with sharing class WCF_AppTeamChat {
         List<WCF_Team_Post__c> answers(List<WCF_Team_Post__c> tops) {
             Integer most = ANSWERS_MOST;
             Set<Id> under = new Map<Id, WCF_Team_Post__c>(tops).keySet();
-            return Database.query(FIELDS + 'WHERE Parent__c IN :under ORDER BY CreatedDate DESC, Id DESC LIMIT :most');
+            return Database.query(FIELDS + 'WHERE Parent__c IN :under AND To_Do__c = false ORDER BY CreatedDate DESC, Id DESC LIMIT :most');
         }
         Map<Id, Integer> howMany(List<WCF_Team_Post__c> tops) {
             Map<Id, Integer> out = new Map<Id, Integer>();
-            for (AggregateResult a : [SELECT Parent__c p, COUNT(Id) n FROM WCF_Team_Post__c WHERE Parent__c IN :tops GROUP BY Parent__c]) out.put((Id) a.get('p'), (Integer) a.get('n'));
+            for (AggregateResult a : [SELECT Parent__c p, COUNT(Id) n FROM WCF_Team_Post__c WHERE Parent__c IN :tops AND To_Do__c = false GROUP BY Parent__c]) out.put((Id) a.get('p'), (Integer) a.get('n'));
             return out;
         }
 

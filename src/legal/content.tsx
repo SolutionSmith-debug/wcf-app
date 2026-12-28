@@ -51,7 +51,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             user ID so the home page can show what changed since then. Deleted after 12 months without a visit.
           </li>
           <li>
-            <strong>Team chat</strong>: what you write to other staff, who it is to, when, and who marked something done are kept in
+            <strong>Team chat</strong>: what you write to other staff, who it is to, when, and who checked something off or opened it again are kept in
             WCF&rsquo;s Salesforce, not in this app. Everyone it is to can read it. Leadership can also read what is written to any
             responsibility, and a Salesforce administrator could read any of it in Salesforce. You can take back what you wrote. When
             you ask someone to do something, they get an email that says only that something is waiting. Salesforce also keeps how
@@ -64,7 +64,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             permission, and is then deleted.
           </li>
           <li>
-            <strong>An activity log</strong>: when you sign in or out, save an update, message someone or log a call from a follow-up (which follow-up, how, and whether it went, never the words), log or change your time, write, answer, take back or mark done a message in Team chat (which one, never the words), invite someone to
+            <strong>An activity log</strong>: when you sign in or out, save an update, message someone or log a call from a follow-up (which follow-up, how, and whether it went, never the words), log or change your time, write, answer or take back a message in Team chat, or add a task to one or check it off (which one, never the words), invite someone to
             create an account, open or mark seen a dog handler's upload, open a person's assessment scores, open a person's page or intake scores in the class dashboard, open the Participant progress page, open a class's
             weekly check scores or a person's weekly check answers, change, approve or hide weekly check questions (which week,
             never the words, answers or scores), move a service
