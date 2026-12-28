@@ -13,7 +13,7 @@ import { createMiddleware } from "hono/factory";
 import { PAGE_MARK } from "../src/lib/page-mark";
 import { open, sameHex } from "./crypto";
 import { useMock } from "./data";
-import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
+import { jsonObject, requireAppWrite, sfAnswer, troubleName } from "./guard";
 import { sendMail, type MailKind } from "./mail";
 import { under } from "./counter";
 import {
@@ -311,7 +311,7 @@ member.post("/join", requireAppWrite, async (c) => {
     await keepInvite(c.env, inv.id);
     await log(c, "member.photo", inv.contactId, "error", "added");
     if (e instanceof PhotoRefused) return c.json({ error: e.code === "bad_file" || e.code === "too_big" ? e.code : "rejected" }, 400);
-    console.error("member_join_photo_failed", e instanceof MemberServiceOff ? "not_connected" : sfAnswer(e).error);
+    console.error("member_join_photo_failed", e instanceof MemberServiceOff ? "not_connected" : troubleName(e));
     return c.json({ error: "photo_unsaved" }, 503);
   }
   await log(c, "member.photo", inv.contactId, "ok", "added");

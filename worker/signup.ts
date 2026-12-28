@@ -16,7 +16,7 @@
 import { Hono } from "hono";
 import { open, sha256Hex } from "./crypto";
 import { useMock } from "./data";
-import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
+import { jsonObject, requireAppWrite, troubleName } from "./guard";
 import { isRecordId, serviceFetch, serviceReady } from "./member-data";
 import { botNo, from, log, mailLater, mailWait, network, noInput, origin, sixDigitCode, wait } from "./member";
 import {
@@ -133,7 +133,7 @@ signup.post("/finish", requireAppWrite, noInput, async (c) => {
       await releaseCode(c.env, row);
       await log(c, "member.photo", who.contactId, "error", "added");
       if (e instanceof PhotoRefused) return c.json({ error: e.code === "bad_file" || e.code === "too_big" ? e.code : "rejected" }, 400);
-      console.error("member_signup_photo_failed", e instanceof MemberServiceOff ? "not_connected" : sfAnswer(e).error);
+      console.error("member_signup_photo_failed", e instanceof MemberServiceOff ? "not_connected" : troubleName(e));
       return c.json({ error: "photo_unsaved" }, 503);
     }
     await log(c, "member.photo", who.contactId, "ok", "added");
@@ -149,7 +149,7 @@ signup.post("/finish", requireAppWrite, noInput, async (c) => {
   } catch (e) {
     // Salesforce didn't answer. Nothing is half done that trying again doesn't finish.
     await releaseCode(c.env, row);
-    console.error("member_signup_failed", e instanceof MemberServiceOff ? "not_connected" : sfAnswer(e).error);
+    console.error("member_signup_failed", e instanceof MemberServiceOff ? "not_connected" : troubleName(e));
     return c.json({ error: "signup_unfinished" }, 503);
   }
 });

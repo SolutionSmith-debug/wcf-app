@@ -112,12 +112,19 @@ describe("creating an account", () => {
 
   it("opens no account while the photo can't be saved, and the same code works once it can", async () => {
     resetPhotos();
-    let down = true;
-    outside((u, init) => (u.pathname.startsWith(PHOTO_PATH) ? (down ? new Response("", { status: 500 }) : photoFake(u, init)) : undefined));
+    let down: boolean | "dropped" = true;
+    outside((u, init) => {
+      if (!u.pathname.startsWith(PHOTO_PATH)) return undefined;
+      if (down === "dropped") throw new TypeError("Network connection lost.");
+      return down ? new Response("", { status: 500 }) : photoFake(u, init);
+    });
     const code = await invite();
     const b = new Browser(e);
     // More times than a code has tries: none of them count.
     for (let i = 0; i < 7; i++) expect(await b.post("/api/member/join", joinBody(code))).toEqual({ status: 503, body: { error: "photo_unsaved" } });
+    // The connection itself drops: the same words, not "Something went wrong on our side".
+    down = "dropped";
+    expect(await b.post("/api/member/join", joinBody(code))).toEqual({ status: 503, body: { error: "photo_unsaved" } });
     down = false;
     pf.refuse = "bad_file";
     expect(await b.post("/api/member/join", joinBody(code))).toEqual({ status: 400, body: { error: "bad_file" } });

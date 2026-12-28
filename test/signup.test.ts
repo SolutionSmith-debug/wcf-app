@@ -19,9 +19,12 @@ const on = makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP, SF_ORG_ID: ORG, ...SF_SERVI
 
 /** What Salesforce says about who this is, and whether it takes the photo. */
 let place: (b: Record<string, unknown>) => Response;
-let photo: "ok" | "down" = "ok";
+let photo: "ok" | "down" | "dropped" = "ok";
+/** The connection to Salesforce drops: no answer at all. */
+const dropped = (): never => { throw new TypeError("Network connection lost."); };
 const world = (): Seen[] => outside((u, init) => {
   if (u.pathname === PLACE && init?.method === "POST") return u.search ? json({ error: "bad_request" }, 400) : place(JSON.parse(String(init.body)) as Record<string, unknown>);
+  if (u.pathname === `${PHOTO_PATH}photo` && photo === "dropped") return dropped();
   if (u.pathname === `${PHOTO_PATH}photo` && photo === "down") return json({ error: "server_error" }, 500);
   if (u.href === "https://test.salesforce.com/services/oauth2/token")
     return json({ access_token: "access-1", refresh_token: "refresh-1", instance_url: SF_SERVICE.SF_MEMBER_URL, id: `https://test.salesforce.com/id/${ORG}/${STAFF}` });
@@ -242,7 +245,7 @@ describe("finishing an account", () => {
   it("while Salesforce or the photo won't save, there's no account, and the same code works again", async () => {
     world();
     const { b, code } = await started();
-    for (const bad of [() => json({ error: "server_error" }, 500), () => json({ result: "new" }), () => json({ result: "new", contactId: "005WK000000TEST1AA" }), () => json({ result: "sure", contactId: NEW_ID }), () => json(null)]) {
+    for (const bad of [() => json({ error: "server_error" }, 500), () => json({ result: "new" }), () => json({ result: "new", contactId: "005WK000000TEST1AA" }), () => json({ result: "sure", contactId: NEW_ID }), () => json(null), dropped]) {
       place = bad;
       expect(await b.post("/api/member/signup/finish", form(code))).toEqual({ status: 503, body: { error: "signup_unfinished" } });
     }
@@ -250,6 +253,8 @@ describe("finishing an account", () => {
     photo = "down";
     expect(await b.post("/api/member/signup/finish", form(code))).toEqual({ status: 503, body: { error: "photo_unsaved" } });
     expect(await rows("SELECT * FROM members")).toEqual([]);
+    photo = "dropped";
+    expect(await b.post("/api/member/signup/finish", form(code))).toEqual({ status: 503, body: { error: "photo_unsaved" } });
     photo = "ok";
     // Salesforce made the record the first time round; the sign-up that stopped halfway carries on with it.
     place = (x) => json({ result: "matched", reason: null, contactId: x.invited ?? NEW_ID });
