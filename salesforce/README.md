@@ -840,7 +840,8 @@ Sandbox first; Production only with Seth's go. No report email changes until a s
   `recipients`, `shows`, `chatSpace`), so a scheduled report job never blocks its deploys. Recipients come only
   from the staff address book the emails already use (`WCF_Outreach` staff keys); addresses never enter the app's code.
 - `classes/WCF_AppAlerts.cls` — `/wcfalerts/v1/` feed (each daily-report item from the last 14 days, read as the
-  user with USER_MODE, never their own record, high-risk to responders only, no scores, answers, notes or reasons),
+  user with USER_MODE, never their own record, high-risk to responders only, never a sign-up for an event marked
+  Private, no scores, answers, notes or reasons),
   done/undone, settings. `WCF_AppAlertsTest.cls`.
 - `permissionsets/WCF_App_User` — adds `WCF_AppAlerts` and create/read/edit on `WCF_Alert_Inbox__c`.
 - Deploy order: the three objects, the custom permission, `WCF_AlertSettings`, `WCF_AppAlerts`, the test, then the
