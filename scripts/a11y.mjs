@@ -1075,6 +1075,18 @@ const memberSteps = (t) => [
     await t.page.click("button[type=submit]");
     await t.page.waitForSelector("#left-h");
   }],
+  ["/member/apply (changed in another window)", async () => {
+    await t.go("/member/apply?step=2");
+    // Another window saves a newer copy.
+    await t.page.evaluate(async () => {
+      const head = { "X-WCF-App": "1", "Content-Type": "application/json" };
+      const { answers, rev } = await (await fetch("/api/member/application")).json();
+      await fetch("/api/member/application/save", { method: "POST", headers: head, body: JSON.stringify({ answers, tab: crypto.randomUUID(), seen: rev }) });
+    });
+    await t.page.fill("#q-zip", "32801");
+    await t.page.click("button[type=submit]");
+    await t.page.waitForSelector("button:has-text('Open the newest copy')");
+  }],
   ["/member/apply (files)", async () => {
     await t.go("/member/apply?step=4");
     await t.page.setInputFiles("#q-photo", { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("not a photo") });

@@ -64,6 +64,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - The fee (Seth, Dec 28 2026): cards only, phone wallets included, so a payment works or fails at once. The application is saved as a trial and taken back before the card
   page opens, so a refusal shows, with its question, before any money moves. One that still won't save after paying is tried every 10 minutes, listed under Everything waiting
   (`paidApps`, Service dog) and emailed to `STAFF_ALERT_TO` within the hour, naming nobody. Its reason is what Salesforce refused, never an answer or which health question.
+- The fee recorded is what the card page showed and the person paid, also when the fee has changed since; the new one is for the next card page (Seth, Dec 28 2026). The application open in two
+  windows: the newest saved copy wins, and the older one is told and saves nothing until it opens the newest (`WCF_App_Draft__c.Revision__c`, `AppWindow`). A new route that changes the draft names its window too.
 - **Application review** (`/service-dog/application/:id`, `worker/dog-review.ts`, Apex `WCF_AppDogReview`): staff read an application and log
   each contact with its references. The reviewer role may read the health answers (Seth, Dec 23 2026); they load only when asked for and each
   look is logged. The provider's letter and the VA letter are health files (Seth, Dec 27 2026): with the health answers, and each opening is logged too. Everyone else reads only
