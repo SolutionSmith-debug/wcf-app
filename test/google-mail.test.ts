@@ -69,7 +69,7 @@ describe("connecting", () => {
     expect(u.origin).toBe("https://accounts.google.com");
     expect(u.searchParams.get("scope")).toBe("openid email https://www.googleapis.com/auth/gmail.send");
     expect(u.searchParams.get("access_type")).toBe("offline");
-    expect(await connect(cookie)).toBe("/systems?mail=connected#mail-setup");
+    expect(await connect(cookie)).toBe("/systems?tab=email&mail=connected#mail-setup");
     const row = await env.DB.prepare("SELECT value FROM app_state WHERE key = 'google-mail'").first<{ value: string }>();
     expect(row!.value).not.toContain("lasting-key");
     const status = await (await call(on, `${APP}/api/mail-setup`, { cookie })).json<Record<string, unknown>>();

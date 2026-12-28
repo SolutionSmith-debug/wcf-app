@@ -11,13 +11,13 @@ const post = <T,>(step: "connect" | "test" | "disconnect") => staffSend<T>(`/api
 
 const STATE: Record<MailSetup["state"], string> = {
   off: "Google isn't set up for this app yet.",
-  ready: "Google is ready to connect. Until then, emails are held in the list below.",
+  ready: "Google is ready to connect. Until then, emails are held: see Held emails.",
   ok: "Connected to Google. The app can send as WCF, and can't read any mailbox.",
   lapsed: "Google stopped accepting the connection, so emails aren't going out. Connect it again.",
 };
 const REAL: Record<MailSetup["real"], string> = {
   nobody: "Real email is off here: nobody gets any.",
-  admin: "Only WCF's admin mailbox gets real email here. Everyone else's is held in the list below.",
+  admin: "Only WCF's admin mailbox gets real email here. Everyone else's is held: see Held emails.",
   listed: "Only the addresses on this app's list get real email here.",
   everyone: "Everyone gets real email from here.",
 };

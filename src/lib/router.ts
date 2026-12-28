@@ -56,6 +56,10 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; progr
   { page: "account", href: "/member/account", label: "Account" },
 ];
 
+/** Systems & Governance, one block to a tab (Seth, Dec 28 2026): the first six are System, the last two Governance. */
+export const SYSTEMS_TABS = ["forms", "limits", "feeds", "failed", "jobs", "email", "activity", "held"] as const;
+export type SystemsTab = (typeof SYSTEMS_TABS)[number];
+
 /** A training module's tabs. Without one in the address the page picks: Sign when that is all that's left, else Lesson. */
 export const MODULE_VIEWS = ["lesson", "quiz", "sign"] as const;
 export type ModuleView = (typeof MODULE_VIEWS)[number];
@@ -111,9 +115,9 @@ export type Route =
   | { name: "handlerUploads"; show: "new" | "all" | "media" }
   | { name: "handlerPractice"; weeks: PracticeSpan }
   | { name: "summary"; program: SummaryProgram; days: SummaryDays }
-  | { name: "systems" }
+  | { name: "systems"; tab: SystemsTab }
   /** Super admins: who holds which of the app's roles. */
-  | { name: "staffAccess" }
+  | { name: "staffAccess"; tab: "roles" | "review" }
   /** Super admins: where WCF is registered to ask for gifts or files a corporate report, and one place. */
   | { name: "registrations"; kind: RegKind }
   | { name: "registration"; id: string }
@@ -232,8 +236,8 @@ export function parse(loc: Location): Route {
   if (p === "/service-dog/practice") return { name: "handlerPractice", weeks: PRACTICE_SPANS.find((w) => String(w) === q.get("weeks")) ?? 8 };
   const sum = /^\/summary(?:\/(resiliency|service-dog|community))?$/.exec(p);
   if (sum) return { name: "summary", program: (sum[1] ?? "resiliency") as SummaryProgram, days: q.get("days") === "7" ? 7 : 1 };
-  if (p === "/systems") return { name: "systems" };
-  if (p === "/staff-access") return { name: "staffAccess" };
+  if (p === "/systems") return { name: "systems", tab: SYSTEMS_TABS.find((t) => t === q.get("tab")) ?? "forms" };
+  if (p === "/staff-access") return { name: "staffAccess", tab: q.get("tab") === "review" ? "review" : "roles" };
   if (p === "/state-registrations") return { name: "registrations", kind: q.get("tab") === "corporate" ? "corporate" : "charity" };
   const reg = /^\/state-registrations\/([A-Za-z0-9]{15,18})$/.exec(p);
   if (reg) return { name: "registration", id: reg[1] };

@@ -20,7 +20,7 @@ npm run dev                            # open http://localhost:5173
 ```
 For the member side, open `/api/member/sample` (someone in a program) or `/api/member/sample/supporter` (a
 volunteer or donor), both sample data only, or invite someone from a person's
-page and read the code under Systems & Governance > Held account emails.
+page and read the code under Systems & Governance > Held emails.
 
 ## Test
 ```bash
@@ -96,7 +96,7 @@ Cloudflare absorbs large network attacks for every site on it. The app adds its 
    (`INTEREST_INVITES="1"`, checked every minute). It is bound to the exact Contact. Forms that match
    more than one Contact, or a Contact that already has program records, wait under People.
 2. **Create the account** at `/join`: email address, 6-digit code (7 days, can be sent again),
-   password (12+ characters, no spaces, checked against known data leaks), terms.
+   password typed twice (12+ characters, no spaces, checked against known data leaks), photo, terms. Every problem shows beside its box.
 3. **Sign in** at `/member/signin`. A new device needs an emailed code (15 minutes). Wrong guesses
    slow down and never lock out. 30 minutes idle with a warning, 12 hours at most.
 4. **Reset** at `/member/reset` by emailed code; it signs out every other device and removes passkeys.
@@ -351,7 +351,7 @@ itself and nobody at WCF reads the studies first: the page says so. WCF's attorn
 | --- | --- |
 | `HEALTH_STUDIES` (var) | `1` = on. Anything else is off, and the tab isn't there |
 | `PUBMED_CONTACT` (var, in `wrangler.local.jsonc`) | the address PubMed can write to; its rules ask for one |
-| `PUBMED_KEY` (secret, optional) | a free key from an NCBI account. PubMed counts requests by network address, and a Worker shares its address with strangers, so without a key it says "too many" more often. The app asks again twice, then shows the last list |
+| `PUBMED_KEY` (secret, optional) | a free key from an NCBI account. PubMed counts requests by network address, and a Worker shares its address with strangers, so without a key it says "too many" more often. The app asks again three times, then shows the last list |
 
 ## Website events
 Staff with the Salesforce permission set `WCF_Website_Events` post, edit, take down and archive the

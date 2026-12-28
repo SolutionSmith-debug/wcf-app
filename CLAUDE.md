@@ -139,6 +139,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Who an email is from (Seth, Dec 24 2026, "Yes, as listed"; `src/lib/mail-setup.ts`, `worker/google-mail.ts`): Resiliency, service dog and community relations
   follow-ups go out from their own addresses, so the address can show the program. The sender's name is always Warriors Choice Foundation and the words still never name
   one. Accounts, codes, notices and high-risk or check-in follow-ups stay on the info address. The app can only send, never read a mailbox.
+- Create account, sign-up and new password (Seth, Dec 28 2026: "We need to catch any errors and display them"): every problem shows at once beside its box (`useBoxes` in `parts.tsx`, rules in
+  `src/lib/new-account.ts`, which the Worker uses too), anything else right above the button. A new password is typed twice; the second never leaves the browser. The bot check ends with words, never a grey button.
+  Nobody can agree to the terms and privacy notice before opening both (`Agree`, `NoticesChanged`). A new answer from those routes needs its words in `memberError`, and its box in `boxOf` if it is about one.
 - Every member screen shows the Veterans Crisis Line (`MemberFrame` does this).
 - Changing a notice in `src/legal/content.tsx` means changing `NOTICE_VERSION` in `src/legal/version.ts`
   (a new date, or the same date with `.2`, `.3` for another change that day); members are then asked to accept it.
@@ -558,6 +561,12 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - A place waits on Home and `/work` (area `registrations`) from 60 days before its due date until someone records a filing or changes the date, and again when a filing has had no answer for 60 days.
   `WCF_AppRegistrations` alone says when. "In good standing" after a filing needs the next due date, so the next reminder comes.
 - Never an agent tool, no export, no emails. The audit log gets the record and the step: never a number, a note or a place.
+
+## Systems & Governance (Seth, Dec 28 2026)
+- `/systems` has two rows of tabs, System and Governance, one block to a tab (`SYSTEMS_TABS` in `src/lib/router.ts`); a tab's count is what needs a look.
+  A new block is a new tab there, never another panel under one.
+- The quarterly access review is a tab of Staff access (`/staff-access?tab=review`), for Salesforce admins; Roles stays for super admins. It lists each person
+  once with all they hold (`byPerson`, `src/lib/governance.ts`), never a list for every permission set. An account to check is always in view.
 
 ## Reaching someone from a follow-up (Seth, Dec 23 2026: "message the user directly and automatically log an outreach")
 - Every open follow-up, wherever it is listed, shows the phone and email with Message and Log a call (`src/components/ReachOut.tsx`, `worker/reach.ts`,
