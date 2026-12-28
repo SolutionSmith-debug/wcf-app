@@ -553,7 +553,7 @@ global without sharing class WCF_MemberHandler {
     }
 
     // =========================== helpers ===========================
-    static String gmt(Datetime t) { return t == null ? null : t.formatGmt('yyyy-MM-dd\'T\'HH:mm:ss.SSS\'Z\''); }
+    public static String gmt(Datetime t) { return t == null ? null : t.formatGmt('yyyy-MM-dd\'T\'HH:mm:ss.SSS\'Z\''); }
     static String route(RestRequest req) {
         return req.requestURI == null ? '' : req.requestURI.substringBefore('?').substringAfter('/wcfmemberhandler/v1/').removeEnd('/').toLowerCase();
     }
@@ -567,7 +567,7 @@ global without sharing class WCF_MemberHandler {
         }
     }
     /** A day from 2000 to tomorrow (any later day too with ahead). Required unless optional is true. */
-    static Date day(String raw, Boolean optional) { return day(raw, optional, false); }
+    public static Date day(String raw, Boolean optional) { return day(raw, optional, false); }
     static Date day(String raw, Boolean optional, Boolean ahead) {
         if (String.isBlank(raw)) { if (optional) return null; throw fail(400, 'bad_request'); }
         if (!Pattern.matches('\\d{4}-\\d{2}-\\d{2}', raw)) throw fail(400, 'bad_request');
@@ -584,7 +584,7 @@ global without sharing class WCF_MemberHandler {
     static Decimal number(String raw) {
         return String.isNotBlank(raw) && Pattern.matches('\\d{1,12}', raw) ? Decimal.valueOf(raw) : null;
     }
-    static String text(String raw, Integer max) {
+    public static String text(String raw, Integer max) {
         if (raw == null) return null;
         String t = raw.replaceAll('[\\x00-\\x09\\x0B-\\x1F\\x7F]', '').trim();
         if (t.length() > max) throw fail(400, 'bad_request');
