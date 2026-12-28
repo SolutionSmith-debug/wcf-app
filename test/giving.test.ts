@@ -268,6 +268,17 @@ describe("staff routes", () => {
     expect(JSON.stringify(rows)).not.toMatch(/120|coin|Private|friend|address/i);
   });
 
+  it("sends the key of one press with a thank-you added by hand, so a second press can't add a second", async () => {
+    salesforce();
+    const cookie = await staff(), key = "11111111-2222-4333-8444-555555555555";
+    const add = (headers: Record<string, string>) => call(e, `${APP}/api/giving/add`, {
+      method: "POST", cookie, headers: { "Content-Type": "application/json", "X-WCF-App": "1", Origin: APP, ...headers }, body: JSON.stringify({ donor: DONOR, kind: "Personal thank-you" }),
+    });
+    expect((await add({ "X-WCF-Save": key })).status).toBe(200);
+    expect((await add({ "X-WCF-Save": "not a key" })).status).toBe(200);
+    expect(sent.map((s) => s.body)).toEqual([{ donor: DONOR, kind: "Personal thank-you", key }, { donor: DONOR, kind: "Personal thank-you" }]);
+  });
+
   it("refuses anything it doesn't expect before Salesforce hears about it", async () => {
     salesforce();
     const cookie = await staff();

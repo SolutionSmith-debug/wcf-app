@@ -1,16 +1,11 @@
 // The staff calls for giving histories and thank-yous (worker/giving.ts).
-import { ApiError, SIGNED_OUT_EVENT, send } from "./api";
+import { ApiError, staffSend } from "./api";
 import { devErrorText } from "./development-api";
+import { saveOnce } from "./save-once";
 import type { DonorData, DonorsData, GiftAnswer, RuleInput, RulesData, SkipReason, ThanksData, ThanksWhen } from "./giving";
 
-async function call<T>(path: string, body?: unknown): Promise<T> {
-  try {
-    return await send<T>(`/api/giving/${path}`, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) });
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 401) window.dispatchEvent(new CustomEvent(SIGNED_OUT_EVENT, { detail: e.code }));
-    throw e;
-  }
-}
+const call = <T>(path: string, body?: unknown, key?: string): Promise<T> =>
+  staffSend<T>(`/api/giving/${path}`, body === undefined ? {} : { method: "POST", body: JSON.stringify(body), ...(key ? { headers: { "X-WCF-Save": key } } : {}) });
 
 export const givingApi = {
   donors: (year: number) => call<DonorsData>(`donors?year=${year}`),
@@ -20,7 +15,10 @@ export const givingApi = {
   done: (id: string, tracking: string) => call<ThanksData>("thanks", { id, step: "done", ...(tracking.trim() ? { tracking } : {}) }),
   skip: (id: string, reason: SkipReason) => call<ThanksData>("thanks", { id, step: "skip", reason }),
   undo: (id: string) => call<ThanksData>("thanks", { id, step: "undo" }),
-  add: (donor: string, kind: "Gift to mail" | "Personal thank-you", item: string) => call<{ ok: true }>("add", { donor, kind, ...(kind === "Gift to mail" ? { item } : {}) }),
+  add: (donor: string, kind: "Gift to mail" | "Personal thank-you", item: string) => {
+    const body = { donor, kind, ...(kind === "Gift to mail" ? { item } : {}) };
+    return saveOnce(`thank-you:${donor}`, body, (key) => call<{ ok: true }>("add", body, key));
+  },
   rules: () => call<RulesData>("rules"),
   saveRule: (r: RuleInput) => call<RulesData>("rules", r),
   sample: (when: ThanksWhen, message: string) => call<{ ok: true }>("sample", { when, message }),

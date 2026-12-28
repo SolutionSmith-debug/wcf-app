@@ -194,6 +194,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
+        <field>WCF_Donor_Thanks__c.Save_Key__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>WCF_Donor_Thanks__c.Skip_Reason__c</field>
         <readable>true</readable>
     </fieldPermissions>

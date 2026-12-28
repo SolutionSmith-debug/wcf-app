@@ -422,6 +422,7 @@ first; Production only with Seth's go. Needs NPSP, `WCF_AppDevelopment`, `WCF_Ap
   altogether. Donors who opted out of email, have no address or came in with the October 2026 import, and organizations, are
   never emailed by it: they go on the list with the reason, for a person to decide.
   It never promises an item: a promised item lowers what the donor can deduct.
+- `Save_Key__c` on `WCF_Donor_Thanks__c` keeps a press of "Add to the list" that was sent twice from adding two. `Thanks_Key__c` is the rules' own.
 - The tax paragraph and the Florida statement are the ones on `WCF_DonationReceipt`. They are also in the app
   (`src/lib/giving.ts`, on the yearly PDF); a test compares all three. The tax paragraph came from WCF's attorney.
 - `classes/WCF_GivingTest.cls` — tests (made-up donors).

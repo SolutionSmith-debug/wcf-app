@@ -8,7 +8,7 @@
  *   POST .../wcfapp/v1/giving/answer  {"id","what":"Gift"|"Part gift"|"Not a gift"|"","value"}   what a payment was
  *   GET  .../wcfapp/v1/giving/thanks               thank-yous to do, and the ones settled in the last 30 days
  *   POST .../wcfapp/v1/giving/thanks  {"id","step":"done"|"skip"|"undo","tracking","reason"}
- *   POST .../wcfapp/v1/giving/add     {"donor","kind","item"}   a thank-you staff add by hand
+ *   POST .../wcfapp/v1/giving/add     {"donor","kind","item","key"}   a thank-you staff add by hand; the key of one press is one thank-you
  *   GET  .../wcfapp/v1/giving/rules                the thank-you rules, and whether this user may change them
  *   POST .../wcfapp/v1/giving/rule    {"id"?,"name","kind","when","minimum","item","itemCost","message","active"}
  *   POST .../wcfapp/v1/giving/sample  {"when","message"}   a sample of an email, to the signed-in user only
@@ -298,17 +298,29 @@ global with sharing class WCF_AppGiving implements Callable {
     }
 
     static void add(Map<String, Object> b) {
-        only(b, new Set<String>{ 'donor', 'kind', 'item' });
+        only(b, new Set<String>{ 'donor', 'kind', 'item', 'key' });
+        String key = WCF_SaveOnce.key(b.get('key'), UserInfo.getUserId());
+        if (b.get('key') != null && key == null) throw refuse('bad_request');
         Id d = donorId(b.get('donor') instanceof String ? (String) b.get('donor') : null);
         String kind = str(b, 'kind', 30), item = str(b, 'item', 120);
         if (d == null || (kind != WCF_Thanks.MAIL && kind != WCF_Thanks.PERSONAL)) throw refuse('bad_request');
         if (kind == WCF_Thanks.MAIL && item == '') throw refuse('item_missing');
         Boolean org = d.getSObjectType() == Account.SObjectType;
         if ((org ? organization(d) : person(d)) == null) { send(404, err('not_found')); return; }
-        WCF_Donor_Thanks__c t = new WCF_Donor_Thanks__c(Kind__c = kind, Item__c = kind == WCF_Thanks.MAIL ? item : null, Status__c = WCF_Thanks.TODO, Reason__c = 'Added by staff');
+        // One press of "Add to the list" is one thank-you: a second one with the same key gets the first one back.
+        Desk desk = new Desk();
+        Id had = desk.added(key);
+        if (had != null) { send(200, new Map<String, Object>{ 'ok' => true, 'id' => had }); return; }
+        WCF_Donor_Thanks__c t = new WCF_Donor_Thanks__c(Kind__c = kind, Item__c = kind == WCF_Thanks.MAIL ? item : null, Status__c = WCF_Thanks.TODO, Reason__c = 'Added by staff', Save_Key__c = key);
         if (org) t.Account__c = d; else t.Contact__c = d;
-        Database.insert(t, AccessLevel.USER_MODE);
-        send(200, new Map<String, Object>{ 'ok' => true, 'id' => t.Id });
+        try {
+            Database.insert(t, AccessLevel.USER_MODE);
+        } catch (System.DmlException e) {
+            // Two that arrived together: the key is unique, so the other one is the thank-you.
+            had = desk.added(key);
+            if (had == null) throw e;
+        }
+        send(200, new Map<String, Object>{ 'ok' => true, 'id' => had == null ? t.Id : had });
     }
 
     // ── the rules ───────────────────────────────────────────────────────────
@@ -363,6 +375,12 @@ global with sharing class WCF_AppGiving implements Callable {
      * checks above (the custom permission, a gift the user can see, a super admin for a rule).
      */
     without sharing class Desk {
+        /** The thank-you this press already made. The key starts with the signed-in person's own Id, so it is never someone else's. */
+        Id added(String key) {
+            if (key == null) return null;
+            List<WCF_Donor_Thanks__c> ts = [SELECT Id FROM WCF_Donor_Thanks__c WHERE Save_Key__c = :key];
+            return ts.isEmpty() ? null : ts[0].Id;
+        }
         void answer(Id gift, String what, Decimal value) {
             update new Opportunity(Id = gift, Giving_History__c = what == '' ? null : what, Value_In_Return__c = value);
         }

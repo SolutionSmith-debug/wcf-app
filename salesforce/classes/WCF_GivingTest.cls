@@ -413,6 +413,21 @@ private class WCF_GivingTest {
         System.assertEquals(new List<Object>{ 4, 3, 1, 3 }, new List<Object>{ l(t.get('toDo')).size(), t.get('mailCount'), t.get('ownCount'), t.get('settledCount') });
     }
 
+    @IsTest static void onePressIsOneThankYou() {
+        Map<String, Object> b = new Map<String, Object>{ 'donor' => who('Giver').Id, 'kind' => 'Gift to mail', 'item' => 'Framed photo', 'key' => '11111111-2222-4333-8444-555555555555' };
+        Object first = call(dev(), 'POST', 'add', null, b).get('id');
+        System.assertNotEquals(null, first);
+        System.assertEquals(first, call(dev(), 'POST', 'add', null, b).get('id'), 'the answer was lost, and they pressed again');
+        System.assertEquals(1, made().size());
+        System.assertNotEquals(first, call(boss(), 'POST', 'add', null, b).get('id'), 'another person with the same key never meets it');
+        b.put('key', '99999999-2222-4333-8444-555555555555');
+        System.assertNotEquals(first, call(dev(), 'POST', 'add', null, b).get('id'), 'pressed again on purpose');
+        System.assertEquals(3, made().size());
+        for (Object x : l(call(dev(), 'GET', 'thanks', null, null).get('toDo'))) System.assertEquals(true, m(x).get('byHand'));
+        b.put('key', 'short');
+        System.assertEquals('bad_request', call(dev(), 'POST', 'add', null, b).get('error'));
+    }
+
     @IsTest static void undoingDoneTakesTheDateOffTheGift() {
         List<Opportunity> os = new List<Opportunity>{ gift('Giver', 'Ann Giver Donation', 300, TODAY), gift('Other', 'Bea Other Donation', 300, TODAY), gift('NoEmail', 'Cy NoEmail Donation', 300, TODAY), gift('OptOut', 'Flo OptOut Donation', 300, TODAY) };
         os[1].npsp__Acknowledgment_Status__c = 'Acknowledged';
