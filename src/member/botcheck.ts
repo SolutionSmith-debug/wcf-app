@@ -4,6 +4,7 @@
 // accessible prompt in the box below the form.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiError } from "../lib/api";
 import { memberApi } from "./api";
 
 interface Turnstile {
@@ -33,16 +34,22 @@ function loadTurnstile(): Promise<Turnstile> {
   return loading;
 }
 
+/** How long to wait for an answer: on its own, and while the person is doing what it asks. */
+const QUIET_MS = 20_000, ASKING_MS = 180_000;
+
 /**
  * `box` goes on the element the check may show in (pass it as a ref). `token()` runs the check and gives the answer
  * to send with the form, or undefined when the check is off. Each answer works once, so every press runs it again.
+ * A check that never answers ends with an error the page shows: before, the button stayed grey and nothing said why.
+ * `asking` is true while Cloudflare wants the person to do something in the box.
  */
 export function useBotCheck(action: "join" | "reset" | "signup") {
   const [siteKey, setSiteKey] = useState<string | null | undefined>(undefined);
   // A callback ref (setNode), so the check follows the box when a page moves to its next step.
   const [node, setNode] = useState<HTMLDivElement | null>(null);
   const widget = useRef<{ ts: Turnstile; id: string } | null>(null);
-  const waiting = useRef<{ ok: (t: string) => void; no: (e: Error) => void } | null>(null);
+  const waiting = useRef<{ ok: (t: string) => void; no: (e: Error) => void; wait: (ms: number) => void } | null>(null);
+  const [asking, setAsking] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -59,6 +66,9 @@ export function useBotCheck(action: "join" | "reset" | "signup") {
         sitekey: siteKey, action, execution: "execute", appearance: "interaction-only", "response-field": false,
         callback: (t: string) => { waiting.current?.ok(t); waiting.current = null; },
         "error-callback": () => { waiting.current?.no(new Error("bot_check")); waiting.current = null; return true; },
+        "before-interactive-callback": () => { if (waiting.current) { waiting.current.wait(ASKING_MS); setAsking(true); } },
+        "after-interactive-callback": () => { waiting.current?.wait(QUIET_MS); setAsking(false); },
+        "unsupported-callback": () => { waiting.current?.no(new Error("bot_check")); waiting.current = null; },
         "timeout-callback": () => { waiting.current?.no(new Error("bot_check")); waiting.current = null; },
       });
       widget.current = { ts, id };
@@ -73,12 +83,21 @@ export function useBotCheck(action: "join" | "reset" | "signup") {
   const token = useCallback(async (): Promise<string | undefined> => {
     const w = widget.current;
     if (!siteKey || !w) return undefined;
+    let timer = 0;
     return new Promise<string>((ok, no) => {
-      waiting.current = { ok, no };
+      const wait = (ms: number) => {
+        clearTimeout(timer);
+        timer = window.setTimeout(() => { waiting.current = null; no(new ApiError(0, "bot_check_stuck")); }, ms);
+      };
+      waiting.current = { ok, no, wait };
+      wait(QUIET_MS);
       w.ts.reset(w.id);
       w.ts.execute(w.id);
-    }).catch(() => undefined);
+    }).catch((e: unknown) => {
+      if (e instanceof ApiError) throw e;
+      return undefined; // the Worker says no, and the page says what to do
+    }).finally(() => { clearTimeout(timer); setAsking(false); });
   }, [siteKey]);
 
-  return { box: setNode, token };
+  return { box: setNode, token, asking };
 }

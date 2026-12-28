@@ -64,6 +64,14 @@ async function pickPhoto(page, shows = ".photo-controls input[type=range]") {
   await page.waitForSelector(shows);
 }
 
+/** Opens the terms and the privacy notice, which has to happen before anyone can agree, and closes their tabs. */
+async function openNotices(page, where) {
+  for (const a of await page.locator(`${where} a[target=_blank]`).all()) {
+    const [tab] = await Promise.all([page.waitForEvent("popup"), a.click()]);
+    await tab.close();
+  }
+}
+
 /** Hides the menu beside the page (or shows it again). The button keeps the focus. A phone's width has no such button. */
 async function foldMenu(page, to) {
   if (page.viewportSize().width < 1000) return;
@@ -777,6 +785,12 @@ const memberSteps = (t) => [
     await t.page.waitForSelector("input[name=given-name]");
     await pickPhoto(t.page);
   }],
+  ["/signup (everything wrong, beside its box)", async () => {
+    await t.page.fill("input[name=password]", "eight888");
+    await t.page.fill("input[name=password-again]", "eight889");
+    await t.page.click("form button[type=submit]");
+    await t.page.waitForFunction(() => document.querySelectorAll("form .field-error").length === 6 && document.activeElement.name === "code");
+  }],
   ["/signup (someone at WCF has to finish it)", async () => {
     // Answered here as the Worker answers when a person has to look first.
     await t.page.route("**/api/member/signup/finish", (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"next":"review"}' }));
@@ -784,6 +798,8 @@ const memberSteps = (t) => [
     await t.page.fill("input[name=given-name]", "Sam");
     await t.page.fill("input[name=family-name]", "Sample");
     await t.page.fill("input[name=password]", "quiet-river-lantern-42");
+    await t.page.fill("input[name=password-again]", "quiet-river-lantern-42");
+    await openNotices(t.page, "form .check");
     await t.page.locator("form .check", { hasText: "I agree" }).locator("input").check();
     await t.page.click("form button[type=submit]");
     await t.page.waitForSelector("h1:has-text('Almost there')");
