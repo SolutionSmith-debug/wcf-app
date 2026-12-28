@@ -100,7 +100,7 @@ describe("where a notice may go", () => {
     expect(urgentText([i("high_risk", "lead")], APP)).toBe(
       `<users/all> *1 new urgent follow-up* in the WCF app. It went to the safety lead.\n<${APP}/work?filter=risk|Open urgent follow-ups>`);
     expect(urgentText([i("high_risk", "deputy"), i("high_risk", "deputy")], APP)).toContain("*2 new urgent follow-ups* in the WCF app. They went to the safety deputy.");
-    expect(urgentText([i("high_risk", null)], APP)).toContain("No safety lead or deputy is set up, so it is waiting for any responder.");
+    expect(urgentText([i("high_risk", null)], APP)).toContain("It didn't go to the safety lead or deputy, so it is waiting for any responder.");
     expect(urgentText([i("high_risk", "lead"), i("high_risk", "deputy"), i("high_risk", null)], APP)).toContain("Sent 1 to the safety lead, 1 to the safety deputy, 1 waiting for any responder.");
     // A call request alone doesn't ping everyone.
     const call = urgentText([i("call_request", null)], APP);
