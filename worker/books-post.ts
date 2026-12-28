@@ -1,24 +1,28 @@
-// Stripe to QuickBooks, part 3: writing the entries. PRACTICE ONLY. The address below is Intuit's practice-company server,
-// so nothing here can reach WCF's real books whatever the settings say. Seth chose this way of tracking Stripe on Dec 23 2026,
-// practice company first: writing to the real books needs a separate yes from Seth and a change to this file.
+// Stripe to QuickBooks, part 3: writing the entries, and the only file that writes to QuickBooks. BOOKS_WRITE says where:
+// "practice" is one of Intuit's practice companies, "real" is WCF's real books, anything else is off. Seth chose this way of
+// tracking Stripe on Dec 23 2026, and on Dec 28 said yes to the real books once every practice day matched.
 //
-// Off unless BOOKS_WRITE is "practice". It works with the practice connection only, which has its own keys, apart from the
-// read-only one to WCF's real company (quickbooks.ts). It can create a journal entry and a transfer, and look things up: it
-// never changes or deletes anything in QuickBooks, not even its own entries. If someone deletes or edits one, it stays so.
+// The real books start on Nov 20 2026: every payment before that was entered by hand, so an earlier day would count twice.
+// Each company has its own connection, keys and Intuit server (quickbooks.ts), and its own list of accounts.
+//
+// It can create a journal entry and a transfer, and look things up: it never changes or deletes anything in QuickBooks, not
+// even its own entries. If someone deletes or edits one, it stays so.
 //
 // Never twice: each entry is claimed in D1 first and carries a request id that QuickBooks answers only once. If a send ended
-// without an answer, the next run looks for the entry in QuickBooks before sending again.
+// without an answer, the next run looks for the entry in QuickBooks before sending again. The first run for a company looks
+// for all of them, so a lost list in D1 can't put the same days in again.
 //
 // Run by worker/books-page.ts: once a day, and when someone with the Spending role asks.
 
 import { dayAfter, dayOf, etDay, KINDS, type Day, type EntryLine, type Kind, type Payout, type Unsorted } from "./books-sort";
-import { readBalance, readLines, stripeBooksReady } from "./books-stripe";
-import { randomToken } from "./crypto";
-import { booksConfigured, tid } from "./quickbooks";
+import { readBalance, readLines } from "./books-stripe";
+import { mac, randomToken } from "./crypto";
+import { serverOf, tid, writesTo } from "./quickbooks";
 import { now } from "./session";
 import type { Env } from "./types";
 
-const PRACTICE = "https://sandbox-quickbooks.api.intuit.com";
+/** Midnight Eastern on Nov 20 2026. The last payout before it (Nov 19) emptied Stripe, so the holding account starts at zero. */
+export const REAL_FROM = 1_795_150_800;
 const MAKES = { activity: "journalentry", payout: "transfer" } as const;
 type Makes = keyof typeof MAKES;
 const ANSWERS = { activity: "JournalEntry", payout: "Transfer" } as const;
@@ -34,25 +38,39 @@ export class PostError extends Error {
   }
 }
 
-/** A key that works now, and the practice company it is for. */
+/** A key that works now, and the company it is for. */
 export interface Access { key: string; company: string }
+/** The same with where to send, and what D1 knows the company by. */
+interface To extends Access { server: string; ref: string }
 type Accounts = Record<Kind | "fees" | "holding" | "bank", string>;
 const ACCOUNTS = [...KINDS, "fees", "holding", "bank"] as const;
 
-export const booksWriteOn = (env: Env): boolean => env.BOOKS_WRITE === "practice" && booksConfigured(env, "practice") && stripeBooksReady(env);
+/**
+ * What D1 knows a company by: a keyed hash, never QuickBooks' own number for it. Rows from before Dec 28 2026 hold the
+ * number itself and are changed here the first time they are needed.
+ */
+export async function companyRef(env: Env, company: string): Promise<string> {
+  const ref = await mac(env.TOKEN_ENC_KEY, "quickbooks-company", company);
+  await env.DB.batch([
+    ...["books_entries", "books_unsorted"].map((t) => env.DB.prepare(`UPDATE ${t} SET company_id = ? WHERE company_id = ?`).bind(ref, company)),
+    env.DB.prepare("UPDATE app_state SET key = ? WHERE key = ?").bind(LAST_RUN + ref, LAST_RUN + company),
+  ]);
+  return ref;
+}
+export const LAST_RUN = "books_last:";
 
-/** BOOKS_ACCOUNTS is QuickBooks' own id for each account. Every one must be there; holding, bank and fees each on their own. */
+/** BOOKS_ACCOUNTS (practice) or BOOKS_REAL_ACCOUNTS (WCF's real books) is QuickBooks' own id for each account. Every one must be there; holding, bank and fees each on their own. */
 export function accountsFrom(env: Env): Accounts {
   let x: Record<string, unknown>;
   try {
-    x = JSON.parse(env.BOOKS_ACCOUNTS || "null") as Record<string, unknown>;
+    x = JSON.parse((writesTo(env) === "books" ? env.BOOKS_REAL_ACCOUNTS : env.BOOKS_ACCOUNTS) || "null") as Record<string, unknown>;
   } catch {
     x = {};
   }
   const out = {} as Accounts;
   for (const k of ACCOUNTS) {
     const id = x && typeof x === "object" ? x[k] : null;
-    if (typeof id !== "string" || !/^\d{1,20}$/.test(id)) throw new PostError("setup", `BOOKS_ACCOUNTS has no ${k}`);
+    if (typeof id !== "string" || !/^\d{1,20}$/.test(id)) throw new PostError("setup", `No account for ${k}`);
     out[k] = id;
   }
   for (const k of ["fees", "holding", "bank"] as const) if (ACCOUNTS.some((o) => o !== k && out[o] === out[k])) throw new PostError("setup", `${k} shares an account`);
@@ -65,8 +83,8 @@ const list = (x: unknown): Obj[] => (Array.isArray(x) ? x.map(obj) : []);
 const dollars = (cents: number) => Number((cents / 100).toFixed(2));
 
 /** The only call to QuickBooks: look something up, or create one of MAKES. */
-async function books(a: Access, what: { look: string } | { make: Makes; body: Obj; requestId: string }): Promise<Obj> {
-  const u = new URL(`${PRACTICE}/v3/company/${encodeURIComponent(a.company)}/${"make" in what ? MAKES[what.make] : "query"}`);
+async function books(a: To, what: { look: string } | { make: Makes; body: Obj; requestId: string }): Promise<Obj> {
+  const u = new URL(`${a.server}/v3/company/${encodeURIComponent(a.company)}/${"make" in what ? MAKES[what.make] : "query"}`);
   u.searchParams.set("minorversion", "75");
   if ("make" in what) u.searchParams.set("requestid", what.requestId);
   else u.searchParams.set("query", what.look);
@@ -104,7 +122,7 @@ export function transfer(day: string, p: Payout, to: Accounts): Obj {
 }
 
 /** Looks for an entry that may have been made by a send that got no answer. */
-async function find(a: Access, kind: Makes, day: string, ref: string): Promise<string | null> {
+async function find(a: To, kind: Makes, day: string, ref: string): Promise<string | null> {
   // Both values are the app's own: a day, and a Stripe id that was checked when it was read.
   const look = kind === "activity" ? `select * from JournalEntry where DocNumber = '${docNumber(day)}'` : `select * from Transfer where TxnDate = '${day}' maxresults 200`;
   const rows = list(obj((await books(a, { look })).QueryResponse)[ANSWERS[kind]]);
@@ -112,31 +130,43 @@ async function find(a: Access, kind: Makes, day: string, ref: string): Promise<s
   return hit ? String(hit.Id) : null;
 }
 
+const MOST = 1000;
+/** What this app already made in a company D1 has no days for, by document number or note. */
+async function alreadyThere(a: To, from: string): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (const [kind, by] of [["activity", "DocNumber"], ["payout", "PrivateNote"]] as const) {
+    const rows = list(obj((await books(a, { look: `select * from ${ANSWERS[kind]} where TxnDate >= '${from}' maxresults ${MOST}` })).QueryResponse)[ANSWERS[kind]]);
+    if (rows.length >= MOST) throw new PostError("setup", "Too many entries to look through");
+    for (const r of rows) if (typeof r[by] === "string") out.set(r[by], String(r.Id));
+  }
+  return out;
+}
+
 /** Makes one entry, once. */
-async function make(env: Env, a: Access, kind: Makes, day: string, ref: string, body: Obj): Promise<void> {
+async function make(env: Env, a: To, kind: Makes, day: string, ref: string, body: Obj, there: Map<string, string>): Promise<void> {
   const fresh = randomToken().slice(0, 40);
   const mine = await env.DB.prepare("INSERT INTO books_entries (company_id, kind, ref, request_id, state, at) VALUES (?, ?, ?, ?, 'sending', ?) ON CONFLICT DO NOTHING RETURNING request_id")
-    .bind(a.company, kind, ref, fresh, now()).first();
+    .bind(a.ref, kind, ref, fresh, now()).first();
   let requestId = fresh;
-  const done = (id: string) => env.DB.prepare("UPDATE books_entries SET state = 'done', quickbooks_id = ?, at = ? WHERE company_id = ? AND kind = ? AND ref = ?").bind(id, now(), a.company, kind, ref).run();
+  const done = (id: string) => env.DB.prepare("UPDATE books_entries SET state = 'done', quickbooks_id = ?, at = ? WHERE company_id = ? AND kind = ? AND ref = ?").bind(id, now(), a.ref, kind, ref).run();
   if (!mine) {
-    const was = await env.DB.prepare("SELECT request_id, state, at FROM books_entries WHERE company_id = ? AND kind = ? AND ref = ?").bind(a.company, kind, ref).first<{ request_id: string; state: string; at: number }>();
+    const was = await env.DB.prepare("SELECT request_id, state, at FROM books_entries WHERE company_id = ? AND kind = ? AND ref = ?").bind(a.ref, kind, ref).first<{ request_id: string; state: string; at: number }>();
     if (was?.state === "done") return;
     // A refused entry is a new try with a new request id. A send with no answer keeps its own, and only once it is old enough.
     const again = was?.state === "refused" ? fresh : (was?.request_id ?? fresh);
     const took = was && (await env.DB.prepare("UPDATE books_entries SET state = 'sending', request_id = ?, at = ? WHERE company_id = ? AND kind = ? AND ref = ? AND state = ? AND at = ? AND (state = 'refused' OR at < ?) RETURNING ref")
-      .bind(again, now(), a.company, kind, ref, was.state, was.at, now() - STUCK_S).first());
+      .bind(again, now(), a.ref, kind, ref, was.state, was.at, now() - STUCK_S).first());
     if (!took) throw new PostError("busy", "another run is sending this one");
     requestId = again;
-    const found = await find(a, kind, day, ref);
-    if (found) { await done(found); return; }
   }
   try {
+    const found = mine ? there.get(kind === "activity" ? docNumber(day) : noteFor(ref)) : await find(a, kind, day, ref);
+    if (found) { await done(found); return; }
     const id = obj((await books(a, { make: kind, body, requestId }))[ANSWERS[kind]]).Id;
     if (typeof id !== "string" || !id) throw new PostError("down", "unexpected answer");
     await done(id);
   } catch (e) {
-    if (e instanceof PostError && (e.code === "refused" || e.code === "key")) await env.DB.prepare("UPDATE books_entries SET state = 'refused', at = ? WHERE company_id = ? AND kind = ? AND ref = ?").bind(now(), a.company, kind, ref).run();
+    if (e instanceof PostError && (e.code === "refused" || e.code === "key")) await env.DB.prepare("UPDATE books_entries SET state = 'refused', at = ? WHERE company_id = ? AND kind = ? AND ref = ?").bind(now(), a.ref, kind, ref).run();
     throw e;
   }
 }
@@ -146,7 +176,7 @@ const TYPES: Record<keyof Accounts, string[]> = {
   fees: ["Expense", "Other Expense", "Cost of Goods Sold"], holding: ["Bank"], bank: ["Bank"],
 };
 /** Every account exists, is switched on and is the sort of account it should be. Gives back the holding account's balance. */
-async function checkAccounts(a: Access, to: Accounts): Promise<number> {
+async function checkAccounts(a: To, to: Accounts): Promise<number> {
   const ids = [...new Set(Object.values(to))].map((i) => `'${i}'`).join(", ");
   const rows = list(obj((await books(a, { look: `select * from Account where Id in (${ids}) maxresults 100` })).QueryResponse).Account);
   for (const k of ACCOUNTS) {
@@ -167,31 +197,34 @@ export interface Run {
 }
 
 /** Puts every finished day that isn't in the books yet into them, oldest first, and stops at the first one it can't. */
-export async function runBooks(env: Env, a: Access): Promise<Run> {
-  if (!booksWriteOn(env)) throw new PostError("setup", "switched off");
-  const to = accountsFrom(env), from = Number(env.BOOKS_FROM);
+export async function runBooks(env: Env, access: Access): Promise<Run> {
+  const side = writesTo(env);
+  if (!side) throw new PostError("setup", "switched off");
+  const a: To = { ...access, server: serverOf(side), ref: await companyRef(env, access.company) };
+  const to = accountsFrom(env), from = side === "books" ? REAL_FROM : Number(env.BOOKS_FROM);
   if (!Number.isSafeInteger(from) || from < 1_700_000_000 || from > now()) throw new PostError("setup", "BOOKS_FROM isn't a time");
   await checkAccounts(a, to);
-  const last = await env.DB.prepare("SELECT MAX(ref) AS day FROM books_entries WHERE company_id = ? AND kind = 'day'").bind(a.company).first<{ day: string | null }>();
+  const last = await env.DB.prepare("SELECT MAX(ref) AS day FROM books_entries WHERE company_id = ? AND kind = 'day'").bind(a.ref).first<{ day: string | null }>();
   const start = last?.day ? dayAfter(last.day) : etDay(from), today = etDay(now());
   // Midnight UTC comes before midnight Eastern, so this asks for a few hours too many; the day check drops them.
   const lines = (await readLines(env, Math.max(from, Date.parse(`${start}T00:00:00Z`) / 1000))).filter((l) => etDay(l.created) >= start);
+  const there = last?.day ? new Map<string, string>() : await alreadyThere(a, start);
   const run: Run = { days: [], stopped: null, unsorted: [], difference: null };
   let day = start;
   for (; day < today && run.days.length < DAYS; day = dayAfter(day)) {
     const d: Day = dayOf(day, lines.filter((l) => etDay(l.created) === day));
     if (!d.ok) { run.stopped = { day, why: d.why }; return run; }
     try {
-      if (d.entry.length) await make(env, a, "activity", day, day, journalEntry(day, d.entry, to));
-      for (const p of d.payouts) await make(env, a, "payout", day, p.id, transfer(day, p, to));
+      if (d.entry.length) await make(env, a, "activity", day, day, journalEntry(day, d.entry, to), there);
+      for (const p of d.payouts) await make(env, a, "payout", day, p.id, transfer(day, p, to), there);
     } catch (e) {
       if (!(e instanceof PostError) || e.code === "key") throw e;
       run.stopped = { day, why: e.message };
       return run;
     }
     await env.DB.batch([
-      ...d.unsorted.map((u) => env.DB.prepare("INSERT INTO books_unsorted (company_id, day, payment, why) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING").bind(a.company, day, u.payment, u.why)),
-      env.DB.prepare("INSERT INTO books_entries (company_id, kind, ref, request_id, state, at) VALUES (?, 'day', ?, '', 'done', ?) ON CONFLICT DO NOTHING").bind(a.company, day, now()),
+      ...d.unsorted.map((u) => env.DB.prepare("INSERT INTO books_unsorted (company_id, day, payment, why) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING").bind(a.ref, day, u.payment, u.why)),
+      env.DB.prepare("INSERT INTO books_entries (company_id, kind, ref, request_id, state, at) VALUES (?, 'day', ?, '', 'done', ?) ON CONFLICT DO NOTHING").bind(a.ref, day, now()),
     ]);
     run.days.push(day);
     run.unsorted.push(...d.unsorted.map((u) => ({ ...u, day })));

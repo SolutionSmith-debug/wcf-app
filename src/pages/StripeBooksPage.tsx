@@ -4,6 +4,7 @@ import { fullDay, timeOfDay } from "../lib/format";
 import type { LastRun, LeftOver, StripeBooks, Trouble } from "../lib/stripe-books";
 import { stripeBooksApi, stripeBooksErrorText } from "../lib/stripe-books-api";
 import { LoadError } from "../components/LoadError";
+import { onLink } from "../lib/router";
 import { useData } from "../lib/useData";
 import { useKeepPlace } from "../lib/useKeepPlace";
 import { Connect, Connection, cameBack } from "../components/BooksConnection";
@@ -13,7 +14,7 @@ import { Section } from "../components/Section";
 type On = Extract<StripeBooks, { state: "on" }>;
 
 const TROUBLE: Record<Trouble, string> = {
-  lapsed: "QuickBooks no longer accepts this app's connection, so the run didn't finish. Disconnect it below and connect it again.",
+  lapsed: "QuickBooks no longer accepts this app's connection, so the run didn't finish. It has to be connected again.",
   quickbooks: "QuickBooks didn't answer, so the run didn't finish. The next one picks up where this one left off.",
   stripe: "Stripe didn't answer properly, so the run didn't finish. The next one picks up where this one left off.",
   setup: "The accounts to use in QuickBooks aren't set up right for this app, so nothing can be added. Someone has to correct the app's settings.",
@@ -34,10 +35,15 @@ export function StripeBooksView() {
       {d?.state === "off" && (
         <Section id="sb-off" title="Card payments">
           <p>This isn&rsquo;t switched on yet. Once it is, the app reads WCF&rsquo;s Stripe payments each day and adds them to QuickBooks, sorted into gifts, puppy program gifts, service dog application fees, store sales and events.</p>
-          <p className="hint">It starts with a practice company. WCF&rsquo;s real books aren&rsquo;t touched.</p>
         </Section>
       )}
-      {d?.state === "connect" && (
+      {d?.state === "connect" && d.real && (
+        <Section id="sb-connect" title="Card payments">
+          <p>{d.lapsed ? "QuickBooks no longer accepts this app’s connection to WCF’s books, so nothing is being added." : "WCF’s QuickBooks isn’t connected, so nothing is being added."} It is connected on the Spending page. The days missed are added once it is back.</p>
+          <div className="row-actions"><a className="go" href="/finance/spending" onClick={onLink}>Open Spending</a></div>
+        </Section>
+      )}
+      {d?.state === "connect" && !d.real && (
         <Section id="sb-connect" title="Card payments">
           <p>{d.lapsed ? "QuickBooks no longer accepts this connection, so nothing is being added." : "The practice company isn’t connected yet, so nothing is being added."} Connecting opens Intuit&rsquo;s own page. Sign in there and pick a practice company.</p>
           <p className="hint">This connection is apart from the one on the Spending page, which only reads. It can&rsquo;t reach WCF&rsquo;s real books.</p>
@@ -75,7 +81,9 @@ function Working({ d, onChange }: { d: On; onChange: (d: StripeBooks) => void })
   };
   return (
     <>
-      <p className="notice-plain">This is a practice run. Everything here goes to {d.company}, a practice company, and not to WCF&rsquo;s real books.</p>
+      {d.real
+        ? <p className="notice-plain">Everything here goes into WCF&rsquo;s real books, the QuickBooks company {d.company}. It starts with payments from November 20, 2026. Earlier ones were entered by hand.</p>
+        : <p className="notice-plain">This is a practice run. Everything here goes to {d.company}, a practice company, and not to WCF&rsquo;s real books.</p>}
       <Section id="sb-state" title="Where the books are">
         <p>{d.through ? <>Card payments are in QuickBooks through <b>{fullDay(d.through)}</b>.</> : "No card payments are in QuickBooks yet."} Each day is added the morning after it ends.</p>
         {d.last && <Last run={d.last} />}
@@ -102,13 +110,13 @@ function Working({ d, onChange }: { d: On; onChange: (d: StripeBooks) => void })
         <ul className="fin-notes">
           <li>An entry holds what came in by kind, what was given back, and Stripe&rsquo;s fees.</li>
           <li>Store orders are paid through Stripe, so they are already counted here.</li>
-          <li>A payout from Stripe is a move between two WCF accounts, not new income. In the bank feed, match it to the transfer instead of adding it.</li>
+          <li>A payout from Stripe is a move between two WCF accounts, not new income. In the bank feed, match it to the transfer instead of adding it. If it arrives before the transfer does, leave it until the next morning.</li>
           <li>The app never changes or deletes anything in QuickBooks, and it never sends a donor&rsquo;s or buyer&rsquo;s name there.</li>
         </ul>
       </Section>
-      <Connection id="sb-link" title="Practice connection" disconnect={async () => onChange(await stripeBooksApi.disconnect())} onEnded={() => undefined}>
+      {!d.real && <Connection id="sb-link" title="Practice connection" disconnect={async () => onChange(await stripeBooksApi.disconnect())} onEnded={() => undefined}>
         <p>Connected to <b>{d.company}</b>. This is apart from the connection on the Spending page, which only reads.</p>
-      </Connection>
+      </Connection>}
     </>
   );
 }

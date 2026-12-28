@@ -14,11 +14,12 @@ export interface LastRun {
   agrees: boolean | null;
 }
 export interface LeftOver { day: string; payment: string; why: string }
+/** real: the entries go to WCF's real books, over the Spending page's connection. false: to a practice company. */
 export type StripeBooks =
   | { state: "off" }
-  | { state: "connect"; lapsed: boolean }
+  | { state: "connect"; lapsed: boolean; real: boolean }
   | {
-    state: "on"; company: string; last: LastRun | null;
+    state: "on"; company: string; real: boolean; last: LastRun | null;
     /** The newest day that is in QuickBooks. */
     through: string | null;
     /** Payments the app couldn't place, oldest first, and where to look at one in Stripe. */
