@@ -3,6 +3,7 @@
 // No browser or Worker globals here.
 
 import { isDay } from "./handler";
+import type { PracticeWhere } from "./training-weather";
 
 /** Up to 5 hours a session. */
 export const MINUTES_MAX = 300;
@@ -30,6 +31,8 @@ export interface PracticeSession {
   minutes: number;
   skills: string[];
   note: string | null;
+  /** Where they trained and the weather there, when they added it. */
+  where: PracticeWhere | null;
   loggedAt: string;
   canRemove: boolean;
 }
@@ -126,3 +129,11 @@ export interface StaffPracticeRow {
   quiet: boolean;
 }
 export interface StaffPractice { weeks: number; quietDays: number; rows: StaffPracticeRow[] }
+
+/** The training history: a PDF for one dog, from one day to another, with the handler's notes or without. */
+export interface HistoryAsk { from: string; to: string; notes: boolean }
+export const historyFile = (h: HistoryAsk): string => `${h.from}_${h.to}${h.notes ? "_notes" : ""}.pdf`;
+export function historyAsk(file: string, today: string): HistoryAsk | null {
+  const m = /^(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})(_notes)?\.pdf$/.exec(file);
+  return m && isDay(m[1]) && isDay(m[2]) && m[1] >= "2000-01-01" && m[1] <= m[2] && m[2] <= today ? { from: m[1], to: m[2], notes: !!m[3] } : null;
+}

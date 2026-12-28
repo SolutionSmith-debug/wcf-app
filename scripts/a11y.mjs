@@ -1539,6 +1539,16 @@ const memberSteps = (t) => [
     await t.page.click("form .btn-red");
     await t.page.waitForSelector("form [role=alert], form .error, form .notice-plain");
   }],
+  ["/member/practice (where they trained and the weather)", async () => {
+    await t.go("/member/practice");
+    await t.page.click("form button:has-text('Add where you trained')");
+    await t.page.click(".where button:has-text('Get the weather')");
+    await t.page.waitForSelector(".where [role=alert], .where .error");
+    await t.page.fill(".where input[type=time]", "00:01");
+    await t.page.fill(".where input[type=text]", "100 Example St, Sampletown, FL");
+    await t.page.click(".where button:has-text('Get the weather')");
+    await t.page.waitForSelector(".where-got");
+  }],
   ["/member/practice/sit (a command with its lesson)", async () => {
     await t.go("/member/practice/sit");
     await t.page.waitForSelector(".ls-slide");

@@ -11,6 +11,7 @@ import { isSampleSupporter } from "./member-me";
 import { SalesforceError } from "./salesforce";
 import { sampleOnce } from "./save-key";
 import { now } from "./session";
+import { sampleWeather, shapeWhere, type WhereSaved } from "./training-weather";
 import type { Env } from "./types";
 import {
   AMOUNT_MAX, DUE_FOR_MAX, NAME_MAX, NOTE_MAX, VENDOR_MAX, categoriesFor, dueReminders, dueWhat, isAmount, isDay,
@@ -401,6 +402,7 @@ async function shapeSession(env: Env, contactId: string, x: Record<string, unkno
     minutes,
     skills,
     note: str(x.note, NOTE_MAX),
+    where: shapeWhere(x.where),
     loggedAt,
     canRemove: at - Date.parse(loggedAt) < REMOVE_DAYS * DAY_MS,
   };
@@ -461,12 +463,12 @@ export async function practiceLog(env: Env, contactId: string, mock: boolean, dr
 }
 
 /** The fields of one practice session, already checked by the Worker. */
-export interface PracticeFields { dogId: string; date: string; minutes: number; skills: string[]; note: string | null }
+export interface PracticeFields { dogId: string; date: string; minutes: number; skills: string[]; note: string | null; where: WhereSaved | null }
 
 export async function addPractice(env: Env, contactId: string, f: PracticeFields, mock: boolean, saveKey: string | null = null): Promise<PracticeSession> {
   const raw = mock
     ? sampleOnce(`practice:${contactId}`, saveKey, () => mockAddPractice(contactId, f))
-    : own(await call(env, "/practice", {}, { type: "application/json", data: JSON.stringify({ contact: contactId, dog: f.dogId, date: f.date, minutes: f.minutes, skills: f.skills, note: f.note, saveKey }) }), contactId);
+    : own(await call(env, "/practice", {}, { type: "application/json", data: JSON.stringify({ contact: contactId, dog: f.dogId, date: f.date, minutes: f.minutes, skills: f.skills, note: f.note, ...(f.where && { where: f.where }), saveKey }) }), contactId);
   const names = new Map(list(raw.dogs).map((d) => [String(d.id), String(d.name).slice(0, 80)]));
   const shaped = await shapeSession(env, contactId, obj(raw.session), names, mock);
   if (!shaped) throw new SalesforceError("upstream", "bad practice answer");
@@ -550,7 +552,7 @@ export function sampleRecord(contactId: string): Record<string, unknown> {
     training: [{ kind: "Task Training", earned: null, earnedOn: null, until: null, startedOn: mockDay(-300), endedOn: mockDay(-150), hours: 120 }],
     modules: [{ n: 0, title: "Safety first (sample)", passedOn: mockDay(-110), signedOn: mockDay(-110) }, { n: 1, title: "Leash and heel (sample)", passedOn: mockDay(-80), signedOn: null }],
     papers: mockRows(contactId).filter((r) => r.kind === "Dog document").map((r) => ({ kind: r.category, what: r.dueFor, dated: r.takenOn, due: r.dueOn })),
-    sessions: mockSessionRows(contactId).map((s) => ({ day: s.date, minutes: s.minutes, skills: s.skills })), more: false,
+    sessions: mockSessionRows(contactId).map((s) => ({ day: s.date, minutes: s.minutes, skills: s.skills, note: s.note, where: s.where, loggedAt: s.createdDate })), more: false,
     levels: mockLevels(contactId).map((l) => ({ skill: l.skill, percent: l.percent, setOn: l.on })),
   };
 }
@@ -612,13 +614,14 @@ function mockRemove(contactId: string, id: string): Record<string, unknown> {
 
 const MOCK_SKILLS = ["Focus and name", "Sit", "Down", "Stand", "Stay or wait", "Recall", "Heel", "Loose-leash walking", "Place", "Settle",
   "Leave it", "Out or drop", "Under", "Crate", "Public places", "Handling and grooming", "Service tasks", "Other"];
+const sampleWhere = (day: string) => ({ time: "15:30", zone: "America/New_York", place: "Near Sampletown, FL", name: "Hardware store", weather: sampleWeather(Date.parse(`${day}T20:30:00Z`)) });
 const mockSessions = new Map<string, MockRow[]>();
 function mockSessionRows(contactId: string): MockRow[] {
   let rows = mockSessions.get(contactId);
   if (!rows) {
     const at = (n: number) => `${mockDay(-n)}T22:00:00.000Z`;
     rows = [
-      { id: "a0XSAMPLE0000401", dogId: SAMPLE_DOG.id, date: mockDay(-1), minutes: 25, skills: ["Heel", "Settle"], note: "Calm at the hardware store", createdDate: at(1) },
+      { id: "a0XSAMPLE0000401", dogId: SAMPLE_DOG.id, date: mockDay(-1), minutes: 25, skills: ["Heel", "Settle"], note: "Calm at the hardware store", where: sampleWhere(mockDay(-1)), createdDate: at(1) },
       { id: "a0XSAMPLE0000402", dogId: SAMPLE_DOG.id, date: mockDay(-3), minutes: 15, skills: ["Recall", "Leave it"], note: null, createdDate: at(3) },
       { id: "a0XSAMPLE0000403", dogId: SAMPLE_DOG.id, date: mockDay(-9), minutes: 40, skills: ["Public places", "Heel"], note: null, createdDate: at(9) },
       { id: "a0XSAMPLE0000404", dogId: SAMPLE_DOG.id, date: mockDay(-16), minutes: 20, skills: ["Place", "Stay or wait"], note: null, createdDate: at(16) },
@@ -652,7 +655,7 @@ function mockLesson(contactId: string, skill: string): Record<string, unknown> {
 function mockAddPractice(contactId: string, f: PracticeFields): Record<string, unknown> {
   if (f.dogId !== SAMPLE_DOG.id) throw new Refused("not_your_dog");
   if (f.skills.some((k) => !MOCK_SKILLS.includes(k))) throw new Refused("bad_request");
-  const row: MockRow = { id: `a0XSAMPLE${String(mockSeq++).padStart(7, "0")}`, dogId: f.dogId, date: f.date, minutes: f.minutes, skills: f.skills, note: f.note, createdDate: new Date().toISOString() };
+  const row: MockRow = { id: `a0XSAMPLE${String(mockSeq++).padStart(7, "0")}`, dogId: f.dogId, date: f.date, minutes: f.minutes, skills: f.skills, note: f.note, where: f.where, createdDate: new Date().toISOString() };
   mockSessionRows(contactId).push(row);
   return { contactId, dogs: [SAMPLE_DOG], session: row };
 }

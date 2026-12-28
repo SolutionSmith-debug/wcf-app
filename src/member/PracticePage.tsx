@@ -8,11 +8,13 @@ import { NOTE_MAX, type HandlerDog, type HandlerInfo } from "../lib/handler";
 import { DogFace, memberDogPhoto } from "../components/DogPhoto";
 import {
   BACK_DAYS, MINUTES_MAX, PRACTICE_WEEKS, REMOVE_DAYS, minutesText, pickedProblem, practiceWeeks, recentSkills, type CommandLevel, type PracticeDog, type PracticeLog, type PracticeSession,
-  type PracticeWeek,
+  historyFile, type PracticeWeek,
 } from "../lib/practice";
 import { memberApi, memberError } from "./api";
+import { clock } from "../lib/training-weather";
 import { CommandPage } from "./CommandPage";
 import { CommandRow } from "./CommandRow";
+import { Conditions, NO_WHERE, WhereFields, type WhereForm } from "./PracticeWhere";
 import { Message, longDay, useAction, useMemberRead } from "./parts";
 
 const daysAgo = (n: number) => new Date(Date.parse(`${todayEt()}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -68,6 +70,7 @@ function Practice({ dogs, command, onEnd }: { dogs: HandlerDog[]; command?: stri
             <LogForm log={log} onLevel={setLevel} onAdded={(s) => setLog((l) => (l ? { ...l, sessions: newestFirst([s, ...l.sessions]) } : l))} />
             <Weeks weeks={weeks} />
             <Recent sessions={log.sessions} onRemoved={(ref) => setLog((l) => (l ? { ...l, sessions: l.sessions.filter((s) => s.ref !== ref) } : l))} />
+            <History dogs={log.dogs} />
           </>
         )}
       </div>
@@ -88,6 +91,9 @@ function LogForm({ log, onLevel, onAdded }: { log: PracticeLog; onLevel: (dog: s
   const [minutes, setMinutes] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [note, setNote] = useState<string | null>(null);
+  const [where, setWhere] = useState<WhereForm | null>(null);
+  // The weather is for one day, so another day needs a new look.
+  const pickDay = (d: string) => { setOther(d); setWhere((w) => w && { ...w, got: null }); };
   const a = useAction(practiceError);
   const dogId = useId(), dateId = useId(), minId = useId(), noteId = useId(), skillsId = useId();
   const date = other ?? todayEt();
@@ -98,15 +104,17 @@ function LogForm({ log, onLevel, onAdded }: { log: PracticeLog; onLevel: (dog: s
     if (!Number.isInteger(n) || n < 1 || n > MINUTES_MAX) return a.setMsg({ ok: false, text: `Type how many minutes you practiced, from 1 to ${MINUTES_MAX}.` });
     const wrong = pickedProblem(picked);
     if (wrong) return a.setMsg({ ok: false, text: wrong });
+    if (where && !where.got && (where.time || where.typed)) return a.setMsg({ ok: false, text: "Press Get the weather first, or leave the place out." });
     void a.run(async () => {
       // In the order Salesforce lists them, so the log reads the same every time.
-      const { session } = await memberApi.logPractice({ dog, date, minutes: n, skills: skills.filter((k) => picked.includes(k)), note: note ?? "" });
+      const { session } = await memberApi.logPractice({ dog, date, minutes: n, skills: skills.filter((k) => picked.includes(k)), note: note ?? "", ...(where?.got && { where: where.got.token, placeName: where.name }) });
       onAdded(session);
       setOther(null);
       setChanging(false);
       setMinutes("");
       setPicked([]);
       setNote(null);
+      setWhere(null);
     }, `Logged ${minutesText(n)}${date === todayEt() ? "" : ` for ${longDay(date)}`}. Nice work!`);
   };
 
@@ -126,7 +134,7 @@ function LogForm({ log, onLevel, onAdded }: { log: PracticeLog; onLevel: (dog: s
           <div className="field">
             <label htmlFor={dateId}>Day</label>
             <p className="hint" id={`${dateId}-h`}>Up to {BACK_DAYS} days back.</p>
-            <input id={dateId} type="date" required autoFocus min={daysAgo(BACK_DAYS)} max={todayEt()} aria-describedby={`${dateId}-h`} value={date} onChange={(e) => setOther(e.target.value)} />
+            <input id={dateId} type="date" required autoFocus min={daysAgo(BACK_DAYS)} max={todayEt()} aria-describedby={`${dateId}-h`} value={date} onChange={(e) => pickDay(e.target.value)} />
           </div>
         ) : (
           <p className="day-line">Today, {longDay(date)} <button type="button" className="link-btn" onClick={() => setChanging(true)}>Change<span className="sr-only"> the day</span></button></p>
@@ -145,6 +153,9 @@ function LogForm({ log, onLevel, onAdded }: { log: PracticeLog; onLevel: (dog: s
           <p className="hint">Tick what you practiced. Press a name for its lesson. Slide to how often {dogs.find((d) => d.ref === dog)?.name ?? "your dog"} does it when you ask: that saves by itself, and 100% ticks Proficient.</p>
           <Commands log={log} dog={dogs.find((d) => d.ref === dog)} picked={picked} onChange={setPicked} onLevel={onLevel} labelledBy={skillsId} />
         </div>
+        {where === null ? (
+          <p className="day-line"><button type="button" className="link-btn" onClick={() => setWhere(NO_WHERE)}>Add where you trained and the weather</button></p>
+        ) : <WhereFields date={date} form={where} onChange={setWhere} onClose={() => setWhere(null)} />}
         {note === null ? (
           <p className="day-line"><button type="button" className="link-btn" onClick={() => setNote("")}>Add a note for your trainer</button></p>
         ) : (
@@ -225,6 +236,42 @@ function Recent({ sessions, onRemoved }: { sessions: PracticeSession[]; onRemove
   );
 }
 
+/** The training history: a PDF for the days they pick, for a court, a department or a lawyer (Seth and A.J., Dec 28 2026). */
+function History({ dogs }: { dogs: PracticeDog[] }) {
+  const today = todayEt();
+  const [dog, setDog] = useState(dogs[0]?.ref ?? "");
+  const [from, setFrom] = useState(daysAgo(365));
+  const [to, setTo] = useState(today);
+  const [notes, setNotes] = useState(true);
+  const dogId = useId(), fromId = useId(), toId = useId();
+  const ok = !!from && !!to && from >= "2000-01-01" && from <= to && to <= today;
+  const name = dogs.find((d) => d.ref === dog)?.name;
+  if (!name) return null;
+  return (
+    <section className="panel" aria-labelledby="history-h">
+      <div className="panel-head"><h2 id="history-h">Training history</h2></div>
+      <p>A PDF to print or send if a court, a police department or a lawyer asks for {name}&rsquo;s training record: every practice you logged with its place and weather, evaluations passed, training and sign-offs. It has your full name on it, and a line for you to sign.</p>
+      <div className="stack">
+        {dogs.length > 1 && (
+          <div className="field">
+            <label htmlFor={dogId}>Which dog</label>
+            <select id={dogId} value={dog} onChange={(e) => setDog(e.target.value)}>{dogs.map((d) => <option key={d.ref} value={d.ref}>{d.name}</option>)}</select>
+          </div>
+        )}
+        <div className="field-row">
+          <div className="field"><label htmlFor={fromId}>From</label><input id={fromId} type="date" max={today} value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+          <div className="field"><label htmlFor={toId}>To</label><input id={toId} type="date" max={today} value={to} onChange={(e) => setTo(e.target.value)} /></div>
+        </div>
+        <label className="check"><input type="checkbox" checked={notes} onChange={(e) => setNotes(e.target.checked)} /><span>Include my notes. Without them, the PDF says you left them out.</span></label>
+        {ok
+          ? <p className="day-line"><a className="btn-line" href={`/api/member/handler/practice/history/${encodeURIComponent(dog)}/${historyFile({ from, to, notes })}`} download="WCF-dog-training-history.pdf">Download {name}&rsquo;s training history</a></p>
+          : <p className="field-error" role="alert">Pick a first day that comes before the last day, and a last day no later than today.</p>}
+      </div>
+      <p className="hint">Ask whoever wants it what they need, and think about asking a lawyer before you hand it over.</p>
+    </section>
+  );
+}
+
 function SessionItem({ s, onRemoved }: { s: PracticeSession; onRemoved: (ref: string) => void }) {
   const [sure, setSure] = useState(false);
   const a = useAction(practiceError);
@@ -233,7 +280,8 @@ function SessionItem({ s, onRemoved }: { s: PracticeSession; onRemoved: (ref: st
   return (
     <li aria-labelledby={headId}>
       <p className="sent-head" id={headId}><strong>{title}</strong>{s.dog && <> · {s.dog}</>}</p>
-      <p className="sent-meta">{s.skills.join(", ")}</p>
+      <p className="sent-meta">{s.skills.join(", ")}{s.where && <> · started {clock(s.where.time)}</>}</p>
+      {s.where && <Conditions w={s.where} />}
       {s.note && <p className="sent-note">{s.note}</p>}
       <Message msg={a.msg} />
       {s.canRemove && (

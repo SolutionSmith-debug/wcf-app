@@ -179,6 +179,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 
 ## Dog handler pages (Seth, Dec 23 2026)
 - Practice log: today unless they press Change, recent skills first (`src/member/SkillPills.tsx` on My steps), the note folded, three sessions shown.
+- Where they trained and the weather there (Seth and A.J., Dec 28 2026; `worker/training-weather.ts`, `src/member/PracticeWhere.tsx`, Apex `WCF_PracticePlace`): optional on a practice, from the
+  browser's location or a typed address or ZIP code. The weather is the nearest National Weather Service station's own reading, sealed until the save: never typed, changed or guessed, and a
+  missing one says why. Those services never learn who asked. The training history (`worker/training-history-pdf.ts`) is a PDF for the days the handler picks, for a court or a department: it says who
+  wrote each part, when it was logged and what is left out, and never that it will be accepted. Suggesting places to train isn't wanted.
 - Commands on the Practice log (Seth, Dec 23 2026: "the text of every command should be hyperlinked to its lesson"): each has a box for "practiced", its
   name (`/member/practice/<command>`, `src/member/CommandPage.tsx`) and a slider for how often the dog does it when asked. 100 ticks Proficient. The
   slider saves by itself, apart from any session. It is the handler's word, never a trainer's sign-off, and staff pages say so. A command without a

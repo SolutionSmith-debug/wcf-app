@@ -405,7 +405,7 @@ global without sharing class WCF_MemberHandler {
         return new Map<String, Object>{
             'id' => s.Id, 'dogId' => s.Dog__c, 'date' => s.Practice_Date__c == null ? null : String.valueOf(s.Practice_Date__c),
             'minutes' => s.Minutes__c, 'skills' => String.isBlank(s.Skills__c) ? new List<String>() : s.Skills__c.split(';'),
-            'note' => s.Handler_Note__c, 'createdDate' => gmt(s.CreatedDate)
+            'note' => s.Handler_Note__c, 'where' => WCF_PracticePlace.out(s), 'createdDate' => gmt(s.CreatedDate)
         };
     }
 
@@ -413,7 +413,9 @@ global without sharing class WCF_MemberHandler {
         Id cid = c.Id;
         Date since = Date.today().addDays(-LIST_DAYS);
         List<Object> rows = new List<Object>();
-        for (WCF_Practice_Session__c s : [SELECT Id, Dog__c, Practice_Date__c, Minutes__c, Skills__c, Handler_Note__c, CreatedDate FROM WCF_Practice_Session__c
+        for (WCF_Practice_Session__c s : [SELECT Id, Dog__c, Practice_Date__c, Minutes__c, Skills__c, Handler_Note__c, CreatedDate,
+                                          Start_Time__c, Time_Zone__c, Place__c, Place_Name__c, Latitude__c, Longitude__c, Temperature_F__c, Humidity__c, Dew_Point_F__c, Pressure_InHg__c, Wind_Mph__c, Wind_From__c, Sky__c, Weather_Station__c, Station_Miles__c, Weather_At__c
+                                          FROM WCF_Practice_Session__c
                                           WHERE Handler__c = :cid AND Practice_Date__c >= :since ORDER BY Practice_Date__c DESC, CreatedDate DESC LIMIT 500])
             rows.add(practiceRow(s));
         return new Map<String, Object>{ 'contactId' => cid, 'dogs' => dogList(placements(cid)), 'skills' => skillList(), 'commands' => commands(), 'levels' => levels(cid), 'sessions' => rows };
@@ -466,7 +468,7 @@ global without sharing class WCF_MemberHandler {
         return new Map<String, Object>{ 'contactId' => cid, 'level' => levelRow(l) };
     }
 
-    /** One session: a dog on one of their open placements, a day in the last 30, 1 to 300 whole minutes, 1 to 12 known skills. */
+    /** One session: a dog on one of their open placements, a day in the last 30, 1 to 300 whole minutes, 1 to 12 known skills, and where they trained if they added it. */
     static Map<String, Object> addPractice(Contact c, Map<String, Object> b) {
         List<Placement__c> ps = placements(c.Id);
         if (ps.isEmpty()) throw fail(400, 'not_handler');
@@ -494,11 +496,14 @@ global without sharing class WCF_MemberHandler {
             Handler__c = c.Id, Dog__c = dogId, Placement__c = pl.Id, Practice_Date__c = d, Minutes__c = minutes,
             Skills__c = String.join(picked, ';'), Handler_Note__c = text(str(b.get('note')), 500), Save_Key__c = saveKey
         );
+        WCF_PracticePlace.put(s, b.get('where'));
         insert s;
         return sessionOut(c.Id, ps, s.Id);
     }
     static Map<String, Object> sessionOut(Id cid, List<Placement__c> ps, Id sid) {
-        WCF_Practice_Session__c s = [SELECT Id, Dog__c, Practice_Date__c, Minutes__c, Skills__c, Handler_Note__c, CreatedDate FROM WCF_Practice_Session__c WHERE Id = :sid AND Handler__c = :cid];
+        WCF_Practice_Session__c s = [SELECT Id, Dog__c, Practice_Date__c, Minutes__c, Skills__c, Handler_Note__c, CreatedDate,
+                                     Start_Time__c, Time_Zone__c, Place__c, Place_Name__c, Latitude__c, Longitude__c, Temperature_F__c, Humidity__c, Dew_Point_F__c, Pressure_InHg__c, Wind_Mph__c, Wind_From__c, Sky__c, Weather_Station__c, Station_Miles__c, Weather_At__c
+                                     FROM WCF_Practice_Session__c WHERE Id = :sid AND Handler__c = :cid];
         return new Map<String, Object>{ 'contactId' => cid, 'dogs' => dogList(ps), 'session' => practiceRow(s) };
     }
 

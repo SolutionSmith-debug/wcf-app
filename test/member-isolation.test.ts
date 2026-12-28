@@ -2290,6 +2290,13 @@ describe("a dog handler's uploads are theirs alone", () => {
     expect((await b.post("/api/member/handler/practice", { dog: dogA, date: today(), minutes: 20, skills: ["Sit"], note: "" })).body).toEqual({ error: "bad_dog" });
     expect((await b.post("/api/member/handler/practice", { dog: dogB, date: today(), minutes: 20, skills: ["Sit"], note: "", contact: CONTACT_A })).status).toBe(400);
     expect((await b.post(`/api/member/handler/practice/${s.ref}/remove`)).status).toBe(404);
+    // The place and weather Ann looked up are sealed for her and that day: Bo can't log them, and she can't move them to another day.
+    const { token } = (await a.post("/api/member/handler/practice/weather", { date: today(), time: "00:00", place: "33458" })).body as { token: string };
+    const plain = { date: today(), minutes: 20, skills: ["Sit"], note: "" };
+    expect((await b.post("/api/member/handler/practice", { ...plain, dog: dogB, where: token })).body).toEqual({ error: "place_again" });
+    expect((await a.post("/api/member/handler/practice", { ...plain, dog: dogA, date: new Date(Date.parse(today()) - 86_400_000).toISOString().slice(0, 10), where: token })).body).toEqual({ error: "place_again" });
+    expect((await a.post("/api/member/handler/practice", { ...plain, dog: dogA, where: dogA })).body).toEqual({ error: "place_again" });
+    expect((await b.post("/api/member/handler/practice/weather", { date: today(), time: "00:00", place: "33458", contact: CONTACT_A })).status).toBe(400);
     // A dog ref or an upload ref is not a session ref; a raw Salesforce id isn't either.
     expect((await a.post(`/api/member/handler/practice/${dogA}/remove`)).status).toBe(404);
     expect((await a.post(`/api/member/handler/practice/${fake.sessions[0].id}/remove`)).status).toBe(404);
@@ -2378,6 +2385,7 @@ describe("a dog handler's uploads are theirs alone", () => {
     const routes: [string, string][] = [["GET", ""], ["GET", "/uploads"], ["POST", "/file"], ["POST", "/media/start"], ["PUT", "/media/part/1"], ["POST", "/media/finish"],
       ["POST", "/media/abort"], ["GET", `/uploads/${up.ref}/file`], ["POST", `/uploads/${up.ref}/amend`], ["POST", `/uploads/${up.ref}/remove`],
       ["GET", "/practice"], ["POST", "/practice"], ["POST", `/practice/${pr.ref}/remove`],
+      ["POST", "/practice/weather"], ["GET", `/practice/history/${dog}/2026-01-01_2026-06-30.pdf`],
       ["POST", "/practice/level"], ["GET", "/practice/lesson/Sit"], ["GET", `/dog/${dog}/photo`], ["POST", `/dog/${dog}/photo`]];
     const asked = fake.asked.length;
     for (const [method, p] of routes) {

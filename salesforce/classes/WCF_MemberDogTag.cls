@@ -65,7 +65,7 @@ global without sharing class WCF_MemberDogTag {
             String r = route(req);
             Contact c = WCF_MemberHandler.who(req.params.get('contact'));
             if (r == 'me') { send(200, me(c.Id)); return; }
-            if (r == 'record') { send(200, record(c.Id, WCF_MemberHandler.theirDog(c.Id, req.params.get('dog')))); return; }
+            if (r == 'record') { send(200, record(c.Id, WCF_MemberHandler.theirDog(c.Id, req.params.get('dog')), req.params)); return; }
             throw fail(404, 'not_found');
         } catch (WCF_MemberHandler.StopException s) {
             send(s.status, new Map<String, Object>{ 'error' => s.code });
@@ -300,7 +300,11 @@ global without sharing class WCF_MemberDogTag {
     }
 
     // =========================== the record of a dog's training ===========================
-    static Map<String, Object> record(Id cid, Id dogId) {
+    /** ask: from and to are the days of the training history (both or neither), and notes = 1 puts the handler's own notes in it. */
+    static Map<String, Object> record(Id cid, Id dogId, Map<String, String> ask) {
+        Boolean history = ask.get('from') != null || ask.get('to') != null;
+        Date first = history ? WCF_MemberHandler.day(ask.get('from'), false) : Date.newInstance(1900, 1, 1), last = history ? WCF_MemberHandler.day(ask.get('to'), false) : Date.newInstance(4000, 1, 1);
+        if (first > last) throw fail(400, 'bad_request');
         Contact c = [SELECT Name FROM Contact WHERE Id = :cid];
         Dog__c d = [SELECT Name, Breed__c, Sex__c, Date_of_Birth__c, Microchip_Number__c, Program_Dog_ID__c FROM Dog__c WHERE Id = :dogId];
         Placement__c p = [SELECT Placement_Date__c FROM Placement__c WHERE Recipient__c = :cid AND Dog__c = :dogId AND Placement_Status__c IN :WCF_MemberHandler.OPEN
@@ -325,9 +329,18 @@ global without sharing class WCF_MemberDogTag {
         for (WCF_Handler_Upload__c u : [SELECT Category__c, Taken_On__c, Due_On__c, Due_For__c FROM WCF_Handler_Upload__c WHERE Handler__c = :cid AND Dog__c = :dogId AND Kind__c = 'Dog document'
                                         AND Category__c IN ('Vaccination record', 'License or registration', 'Insurance') ORDER BY Taken_On__c DESC NULLS LAST, CreatedDate DESC LIMIT 100])
             papers.add(new Map<String, Object>{ 'kind' => u.Category__c, 'what' => u.Due_For__c, 'dated' => ymd(u.Taken_On__c), 'due' => ymd(u.Due_On__c) });
-        for (WCF_Practice_Session__c s : [SELECT Practice_Date__c, Minutes__c, Skills__c FROM WCF_Practice_Session__c WHERE Handler__c = :cid AND Dog__c = :dogId AND Practice_Date__c != null
-                                          ORDER BY Practice_Date__c DESC, CreatedDate DESC LIMIT :MOST_SESSIONS])
-            sessions.add(new Map<String, Object>{ 'day' => ymd(s.Practice_Date__c), 'minutes' => s.Minutes__c, 'skills' => String.isBlank(s.Skills__c) ? new List<String>() : s.Skills__c.split(';') });
+        for (WCF_Practice_Session__c s : [SELECT Practice_Date__c, Minutes__c, Skills__c, Handler_Note__c, CreatedDate,
+                                          Start_Time__c, Time_Zone__c, Place__c, Place_Name__c, Latitude__c, Longitude__c, Temperature_F__c, Humidity__c, Dew_Point_F__c, Pressure_InHg__c, Wind_Mph__c, Wind_From__c, Sky__c, Weather_Station__c, Station_Miles__c, Weather_At__c
+                                          FROM WCF_Practice_Session__c WHERE Handler__c = :cid AND Dog__c = :dogId AND Practice_Date__c >= :first AND Practice_Date__c <= :last
+                                          ORDER BY Practice_Date__c DESC, CreatedDate DESC LIMIT :MOST_SESSIONS]) {
+            Map<String, Object> one = new Map<String, Object>{ 'day' => ymd(s.Practice_Date__c), 'minutes' => s.Minutes__c, 'skills' => String.isBlank(s.Skills__c) ? new List<String>() : s.Skills__c.split(';') };
+            if (history) {
+                one.put('where', WCF_PracticePlace.out(s));
+                one.put('loggedAt', WCF_MemberHandler.gmt(s.CreatedDate));
+                if (ask.get('notes') == '1') one.put('note', s.Handler_Note__c);
+            }
+            sessions.add(one);
+        }
         Set<String> had = new Set<String>();
         for (WCF_Command_Level__c l : [SELECT Skill__c, Percent__c, Set_On__c FROM WCF_Command_Level__c WHERE Handler__c = :cid AND Dog__c = :dogId ORDER BY Set_On__c DESC, CreatedDate DESC LIMIT 200])
             if (had.add(l.Skill__c)) levels.add(new Map<String, Object>{ 'skill' => l.Skill__c, 'percent' => l.Percent__c, 'setOn' => easternDay(l.Set_On__c) });

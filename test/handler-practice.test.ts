@@ -142,7 +142,7 @@ describe("practice log", () => {
     const r = await a.post("/api/member/handler/practice", { dog, date: today(), minutes: 25, skills: ["Sit", "Recall"], note: "Good focus" });
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     const s = r.body.session as Record<string, unknown>;
-    expect(Object.keys(s).sort()).toEqual(["canRemove", "date", "dog", "loggedAt", "minutes", "note", "ref", "skills"]);
+    expect(Object.keys(s).sort()).toEqual(["canRemove", "date", "dog", "loggedAt", "minutes", "note", "ref", "skills", "where"]);
     expect(s).toMatchObject({ dog: "Ranger", date: today(), minutes: 25, skills: ["Sit", "Recall"], note: "Good focus", canRemove: true });
     const sent = JSON.parse(seen.find((x) => x.url.endsWith("/wcfmemberhandler/v1/practice") && x.method === "POST")!.body!);
     expect(sent).toEqual({ contact: CONTACT_A, dog: DOG_A, date: today(), minutes: 25, skills: ["Sit", "Recall"], note: "Good focus", saveKey: null });
