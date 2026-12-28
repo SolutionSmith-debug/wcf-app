@@ -38,7 +38,7 @@ global with sharing class WCF_AppTeamChat {
         try {
             String r = route(req);
             if (r != 'list' && r != 'news') throw WCF_AppNextClass.stop(404, 'not_found');
-            if (r == 'news') { WCF_AppNextClass.send(200, new Map<String, Object>{ 'news' => SYS.news() }); return; }
+            if (r == 'news') { WCF_AppNextClass.send(200, new Map<String, Object>{ 'news' => SYS.news().all() }); return; }
             String show = req.params.get('show'), n = req.params.get('n');
             if (!new Set<String>{ 'all', 'board', 'me', 'asked', 'done' }.contains(show) || n == null || !Pattern.matches('[1-9][0-9]{0,2}', n) || Integer.valueOf(n) > MOST) throw WCF_AppNextClass.stop(400, 'bad_request');
             WCF_AppNextClass.send(200, everything(show, Integer.valueOf(n)));
@@ -68,23 +68,32 @@ global with sharing class WCF_AppTeamChat {
     // =========================== reading ===========================
 
     static Map<String, Object> everything(String show, Integer n) {
-        Map<String, Object> out = new Map<String, Object>{ 'people' => people(), 'track' => WCF_AppTracks.mine(), 'waiting' => SYS.count('me'), 'tasks' => new List<Object>(), 'news' => SYS.news(), 'board' => board() };
+        Map<String, Object> out = new Map<String, Object>{ 'people' => people(), 'track' => WCF_AppTracks.mine(), 'tasks' => new List<Object>() };
+        Integer total = SYS.count(show);
+        News fresh = SYS.news();
+        out.putAll(new Map<String, Object>{ 'total' => total, 'waiting' => show == 'me' ? total : SYS.count('me'), 'news' => fresh.all(), 'board' => board(show == 'board' ? total : SYS.count('board'), fresh.board) });
         if (show == 'all' || show == 'board') {
-            out.putAll(new Map<String, Object>{ 'threads' => threads(SYS.tops(show, n)), 'total' => SYS.count(show) });
+            out.putAll(new Map<String, Object>{ 'threads' => threads(SYS.tops(show, n)) });
             return out;
         }
         // The other lists are of things to do, in order, each with the talk it is in.
         Set<Id> talks = new Set<Id>();
         List<Object> ids = new List<Object>();
         for (WCF_Team_Post__c p : SYS.tasks(show, n)) { ids.add(p.Id); talks.add(p.Parent__c == null ? p.Id : p.Parent__c); }
-        out.putAll(new Map<String, Object>{ 'tasks' => ids, 'threads' => threads(SYS.talks(talks)), 'total' => SYS.count(show) });
+        out.putAll(new Map<String, Object>{ 'tasks' => ids, 'threads' => threads(SYS.talks(talks)) });
         return out;
     }
 
+    /** How much is new to someone: on the All staff board, and in the rest. */
+    class News {
+        Integer board = 0, rest = 0;
+        Integer all() { return board + rest; }
+    }
+
     /** The All staff board from outside: how much is on it, how much of it is new, and who wrote last. Never the words. */
-    static Map<String, Object> board() {
+    static Map<String, Object> board(Integer total, Integer fresh) {
         WCF_Team_Post__c last = SYS.lastOnBoard();
-        return new Map<String, Object>{ 'total' => SYS.count('board'), 'news' => SYS.news(true), 'who' => last == null ? null : last.CreatedBy.Name, 'mine' => last != null && last.CreatedById == UserInfo.getUserId(), 'at' => last == null ? null : iso(last.CreatedDate) };
+        return new Map<String, Object>{ 'total' => total, 'news' => fresh, 'who' => last == null ? null : last.CreatedBy.Name, 'mine' => last != null && last.CreatedById == UserInfo.getUserId(), 'at' => last == null ? null : iso(last.CreatedDate) };
     }
 
     /** Who can be written to: everyone with the app but the person asking, with their track. */
@@ -235,7 +244,7 @@ global with sharing class WCF_AppTeamChat {
         try { at = (DateTime) JSON.deserialize('"' + String.escapeSingleQuotes(String.valueOf(b.get('at'))) + '"', DateTime.class); } catch (Exception e) { at = null; }
         if (at == null) throw WCF_AppNextClass.stop(400, 'bad_request');
         SYS.read(at > System.now() ? System.now() : at, b.get('board') == true);
-        return new Map<String, Object>{ 'news' => SYS.news() };
+        return new Map<String, Object>{ 'news' => SYS.news().all() };
     }
 
     /** Whose it is to do. A responsibility nobody holds falls to leadership. Never the writer. */
@@ -395,16 +404,25 @@ global with sharing class WCF_AppTeamChat {
             return ps.isEmpty() ? null : ps[0];
         }
 
-        /** Written by someone else since they last looked, on the board and in the rest. */
-        Integer news() { return news(true) + news(false); }
-        /** Someone who never looked gets the last week. Until they open the board, it goes by the rest. */
-        Integer news(Boolean onBoard) {
+        /**
+         * Written by someone else since they last looked, on the board and in the rest, in one question. Someone who never looked
+         * gets the last week. Until they open the board, it goes by the rest.
+         */
+        News news() {
             Id me = UserInfo.getUserId();
             List<WCF_Team_Read__c> r = [SELECT Read_On__c, Board_Read_On__c FROM WCF_Team_Read__c WHERE User_Key__c = :String.valueOf(me)];
-            DateTime since = r.isEmpty() ? null : onBoard && r[0].Board_Read_On__c != null ? r[0].Board_Read_On__c : r[0].Read_On__c;
-            if (since == null) since = System.now().addDays(-NEW_DAYS);
-            String w = 'SELECT COUNT() FROM WCF_Team_Post__c WHERE Removed__c = false AND CreatedDate > :since AND CreatedById != :me AND ', which = 'Audience__c ' + (onBoard ? '=' : '!=') + ' \'' + EVERYONE + '\' AND ';
-            return Database.countQuery(w + 'Parent__c = null AND ' + which + mine('')) + Database.countQuery(w + 'Parent__c != null AND Parent__r.' + which + mine('Parent__r.'));
+            DateTime rest = r.isEmpty() || r[0].Read_On__c == null ? System.now().addDays(-NEW_DAYS) : r[0].Read_On__c;
+            DateTime board = r.isEmpty() || r[0].Board_Read_On__c == null ? rest : r[0].Board_Read_On__c;
+            News out = new News();
+            for (AggregateResult a : Database.query('SELECT Audience__c a, Parent__r.Audience__c p, COUNT(Id) n FROM WCF_Team_Post__c WHERE Removed__c = false AND CreatedById != :me'
+                + ' AND ((Parent__c = null AND ' + since('') + mine('') + ') OR (Parent__c != null AND ' + since('Parent__r.') + mine('Parent__r.') + ')) GROUP BY Audience__c, Parent__r.Audience__c')) {
+                if (a.get('a') == EVERYONE || a.get('p') == EVERYONE) out.board += (Integer) a.get('n'); else out.rest += (Integer) a.get('n');
+            }
+            return out;
+        }
+        /** Later than the time that goes with where it was written: :board or :rest, in news(). */
+        String since(String at) {
+            return '((' + at + 'Audience__c = \'' + EVERYONE + '\' AND CreatedDate > :board) OR (' + at + 'Audience__c != \'' + EVERYONE + '\' AND CreatedDate > :rest)) AND ';
         }
         void read(DateTime at, Boolean onBoard) {
             String me = UserInfo.getUserId();

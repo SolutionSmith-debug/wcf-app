@@ -60,8 +60,8 @@ private class WCF_AppTeamChatTest {
         System.assertEquals(new Set<String>{ 'Dog to Resiliency', 'Res to leadership' }, new Set<String>(words(other, 'all')), 'a message to one person is theirs alone');
         System.assertEquals(new Set<String>{ 'Dog to Resiliency', 'Only us two', 'Res to leadership' }, new Set<String>(words(res, 'all')));
         System.assertEquals(new Set<String>{ 'Dog to Resiliency' }, new Set<String>(words(dog, 'all')), 'their own');
-        for (User u : new List<User>{ lead, other, res, dog }) System.assertEquals(new List<String>{ 'For all' }, words(u, 'board'), 'the board is everyone\'s');
         Test.stopTest();
+        for (User u : new List<User>{ lead, other, res, dog }) System.assertEquals(new List<String>{ 'For all' }, words(u, 'board'), 'the board is everyone\'s');
     }
 
     @IsTest static void someoneElsesMessageLooksLikeNone() {
@@ -97,6 +97,7 @@ private class WCF_AppTeamChatTest {
         System.assertEquals('Zz ZZTEST chatb', task(t, 0).get('doneBy'), 'the first name stays');
         System.assertEquals(new List<String>(), words(b, 'me'));
         System.assertEquals(new List<String>{ 'Please print the list' }, words(a, 'done'));
+        Test.stopTest();
         t = thread(call(a, 'POST', 'done', null, new Map<String, Object>{ 'id' => t.get('id'), 'done' => false }));
         System.assertEquals(null, task(t, 0).get('doneOn'));
         List<Object> steps = (List<Object>) task(t, 0).get('steps');
@@ -104,7 +105,6 @@ private class WCF_AppTeamChatTest {
         System.assertEquals('Zz ZZTEST chatb', ((Map<String, Object>) steps[0]).get('who'), 'opening it again keeps who had checked it off');
         System.assertEquals('Zz ZZTEST chata', ((Map<String, Object>) steps[1]).get('who'));
         System.assertEquals(false, ((Map<String, Object>) steps[1]).get('done'));
-        Test.stopTest();
     }
 
     @IsTest static void severalThingsToDoInOneTalk() {
