@@ -56,7 +56,7 @@ const record = (contactId: string, firstName: string) => ({
   tracks: [
     { key: "resiliency", label: "forged", steps: [{ label: "Interest form received", done: true, date: "2026-12-01", note: "staff leak", sourceId: "leak" }],
       stage: "finished", followUps: [{ wave: "30-Day", state: "open", resultId: "a0ZWK0000000LEAKAA" }, { wave: "3-Month", state: "open" }, { wave: "60-Day", state: "flagged" }, { wave: "30-Day", state: "done" }] },
-    { key: "k9", label: "forged", steps: [], stage: "declined", followUps: [{ wave: "30-Day", state: "open" }] },
+    { key: "k9", label: "forged", steps: [], stage: "declined", intakeOpen: true, followUps: [{ wave: "30-Day", state: "open" }] },
     { key: "secret", steps: [{ label: "leak", done: true }] },
   ],
 });
@@ -486,8 +486,8 @@ describe("a member sees their own record and nothing else", () => {
     const homeA = await (await a.go("/api/member/home")).json(), homeB = await (await b.go("/api/member/home")).json();
     // The journey stage comes through only when it's one the bar knows (a "declined" never does); follow-ups are the 30 and 60 days only.
     expect(homeA).toEqual({ firstName: "Ann", tracks: [
-      { key: "resiliency", label: "Resiliency Program", steps: [{ label: "Interest form received", done: true, date: "2026-12-01" }], stage: "finished", followUps: [{ wave: "30-Day", state: "open" }] },
-      { key: "k9", label: "Service Dog Program", steps: [], stage: null, followUps: [] },
+      { key: "resiliency", label: "Resiliency Program", steps: [{ label: "Interest form received", done: true, date: "2026-12-01" }], stage: "finished", followUps: [{ wave: "30-Day", state: "open" }], intakeOpen: false },
+      { key: "k9", label: "Service Dog Program", steps: [], stage: null, followUps: [], intakeOpen: false },
     ] });
     expect(homeB).toMatchObject({ firstName: "Bo" });
     expect(seen.filter((s) => s.url.includes("/home")).map((s) => new URL(s.url).searchParams.get("contact"))).toEqual([CONTACT_A, CONTACT_B]);
