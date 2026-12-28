@@ -1462,6 +1462,7 @@ describe("after the course: certificate, binder address and check-in progress", 
       [{ ...ADDRESS, region: "ZZ" }, "bad_state"], [{ ...ADDRESS, region: "Florida" }, "bad_state"],
       [{ ...ADDRESS, postal: "3345" }, "bad_zip"], [{ ...ADDRESS, postal: "33458-12" }, "bad_zip"],
       [{ ...ADDRESS, street: 42 }, "bad_request"], [{ ...ADDRESS, street2: null }, "bad_request"], [{ ...ADDRESS, street: "x".repeat(121) }, "address_long"],
+      [{ ...ADDRESS, city: "x".repeat(41) }, "city_long"],
     ];
     for (const [body, error] of cases) expect(await a.post("/api/member/binder-address", body), error).toEqual({ status: 400, body: { error } });
     expect((await a.go("/api/member/binder-address", { method: "POST", body: [ADDRESS] })).status).toBe(400);

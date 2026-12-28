@@ -389,6 +389,7 @@ export function memberError(e: unknown): string {
     case "not_connected": case "storage_unavailable": case "salesforce_unavailable": return "We can't save that right now. Please try again in a few minutes.";
     case "address_missing": return "Fill in your street address, city, state and ZIP code.";
     case "address_long": return "One of those lines is too long. Use 120 characters or fewer in each.";
+    case "city_long": return "That city is too long. Use 40 characters or fewer, with only the city in that box.";
     case "bad_state": return "Choose your state from the list.";
     case "bad_zip": return "Type a 5-digit ZIP code, like 33458 (or ZIP+4, like 33458-1234).";
     case "bad_size": return "That picture is too small, or too long and thin. Choose another photo.";
