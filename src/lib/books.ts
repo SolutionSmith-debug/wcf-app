@@ -20,9 +20,9 @@ export interface Books {
 }
 /**
  * off: the app has no QuickBooks keys. ready: it has, and nobody has connected the company. lapsed: QuickBooks no longer
- * accepts the connection. down: it didn't answer.
+ * accepts the connection. down: it didn't answer. adds: the same connection puts Stripe payments into these books.
  */
-export type BooksAnswer = { state: "off" | "ready" } | { state: "lapsed" | "down"; company: string } | { state: "ok"; books: Books };
+export type BooksAnswer = { adds?: true } & ({ state: "off" | "ready" } | { state: "lapsed" | "down"; company: string } | { state: "ok"; books: Books });
 
 /** Accounts that mean "nobody has said what this was yet". */
 export const isUnsorted = (name: string): boolean => /^(uncategorized (expense|asset)|ask my accountant)$/i.test(name);

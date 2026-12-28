@@ -26,7 +26,7 @@ export function BooksView({ period, picked }: { period: Period; picked: string |
       {err && <LoadError err={err} retry={retry} />}
       {!a && !err && <p className="empty">Loading…</p>}
       {a && !err && (a.state === "ok"
-        ? <><Display d={a.books} period={period} picked={picked} /><Connection id="bk-link" title="QuickBooks connection" disconnect={booksApi.disconnect} onEnded={again}><p>Connected to <b>{a.books.company}</b>. Read {timeOfDay(a.books.asOf)}.</p><Rule /></Connection></>
+        ? <><Display d={a.books} period={period} picked={picked} /><Connection id="bk-link" title="QuickBooks connection" disconnect={booksApi.disconnect} onEnded={again}><p>Connected to <b>{a.books.company}</b>. Read {timeOfDay(a.books.asOf)}.</p><Rule adds={a.adds} /></Connection></>
         : <NoFigures a={a} onRetry={again} />)}
     </>
   );
@@ -36,14 +36,17 @@ function NoFigures({ a, onRetry }: { a: Exclude<BooksAnswer, { state: "ok" }>; o
   return (
     <Section id="bk-none" title="Bills and purchases">
       {a.state === "off" && <p className="empty">Not connected yet. WCF&rsquo;s spending is in QuickBooks, and this app hasn&rsquo;t been given its QuickBooks keys. Until then, no spending is shown.</p>}
-      {a.state === "ready" && <><p>WCF&rsquo;s spending is in QuickBooks, and it isn&rsquo;t connected yet. Connecting opens Intuit&rsquo;s own page. Sign in there and pick WCF&rsquo;s company.</p><Rule /><Connect label="Connect QuickBooks" ask={booksApi.connect} /></>}
-      {a.state === "lapsed" && <><p>QuickBooks no longer accepts this app&rsquo;s connection to {a.company}, so there is nothing to show. Connect it again to bring the figures back.</p><Rule /><Connect label="Connect QuickBooks again" ask={booksApi.connect} /></>}
+      {a.state === "ready" && <><p>WCF&rsquo;s spending is in QuickBooks, and it isn&rsquo;t connected yet. Connecting opens Intuit&rsquo;s own page. Sign in there and pick WCF&rsquo;s company.</p><Rule adds={a.adds} /><Connect label="Connect QuickBooks" ask={booksApi.connect} /></>}
+      {a.state === "lapsed" && <><p>QuickBooks no longer accepts this app&rsquo;s connection to {a.company}, so there is nothing to show. Connect it again to bring the figures back.</p><Rule adds={a.adds} /><Connect label="Connect QuickBooks again" ask={booksApi.connect} /></>}
       {a.state === "down" && <><p className="error" role="alert">QuickBooks didn&rsquo;t answer, so there is no spending to show right now.</p><div className="row-actions"><button type="button" className="btn-line" onClick={onRetry}>Try again</button></div></>}
     </Section>
   );
 }
 
-const Rule = () => <p className="hint">This connection only reads the Profit and Loss report. It never changes WCF&rsquo;s books, and nothing it reads is saved.</p>;
+/** What the connection is used for. Once Stripe payments go into the real books, they go over this same one. */
+const Rule = ({ adds }: { adds?: true }) => (adds
+  ? <p className="hint">This page only reads the Profit and Loss report, and nothing it reads is saved. The app also uses this connection to add Stripe payments to WCF&rsquo;s books each day. Without it, that stops too.</p>
+  : <p className="hint">This connection only reads the Profit and Loss report. It never changes WCF&rsquo;s books, and nothing it reads is saved.</p>);
 
 const REST = "everything else";
 /** The three biggest accounts have their own gray; the rest share the lightest. Money nobody has sorted is striped. */

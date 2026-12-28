@@ -1,4 +1,4 @@
-// Finances, "Stripe to QuickBooks": only the Spending role, closed unless it is a practice run, one run at a time, a page that
+// Finances, "Stripe to QuickBooks": only the Spending role, closed unless it is switched on, one run at a time, a page that
 // says how far the books are and what went wrong, and no amount or name in what is kept or shown. All data here is made up.
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -40,7 +40,7 @@ describe("the Stripe to QuickBooks page", () => {
       if (u.pathname.endsWith("/balance_transactions")) return json({ data: [charge("b", ago(1), 700, null), charge("a", ago(2), 1000, "Gala")].filter((t) => t.created >= Number(u.searchParams.get("created[gte]"))), has_more: false });
       return json({ data: [] });
     }
-    if (u.origin === "https://sandbox-quickbooks.api.intuit.com") {
+    if (u.origin === "https://sandbox-quickbooks.api.intuit.com" || u.origin === "https://quickbooks.api.intuit.com") {
       if (new Headers(init?.headers).get("authorization") !== `Bearer ${goodKey}`) return json({ Fault: {} }, 401);
       if (u.pathname.includes("/companyinfo/")) return json({ CompanyInfo: { CompanyName: "Practice Company" } });
       if (u.pathname.endsWith("/query")) {
@@ -78,7 +78,7 @@ describe("the Stripe to QuickBooks page", () => {
     expect(writes()).toHaveLength(0);
   });
 
-  it("is off, and never runs, unless it is a practice run", async () => {
+  it("is off, and never runs, unless it is switched on", async () => {
     for (const over of [{ BOOKS_WRITE: "0" }, { QBO_TEST_CLIENT_ID: "" }, { BOOKS_STRIPE_KEY: undefined }]) {
       const e = on(over), cookie = await staff(e);
       await env.DB.exec("DELETE FROM quickbooks_practice_link");
@@ -92,10 +92,10 @@ describe("the Stripe to QuickBooks page", () => {
 
   it("asks for the QuickBooks connection first, and does nothing on its own without one", async () => {
     const e = on(), cookie = await staff(e);
-    expect(await (await go(e, cookie)).json()).toEqual({ state: "connect", lapsed: false });
+    expect(await (await go(e, cookie)).json()).toEqual({ state: "connect", lapsed: false, real: false });
     await booksDaily(e);
     await connect(e, 1);
-    expect(await (await go(e, cookie)).json()).toEqual({ state: "connect", lapsed: true });
+    expect(await (await go(e, cookie)).json()).toEqual({ state: "connect", lapsed: true, real: false });
     await booksDaily(e);
     expect((await go(e, cookie, "/run")).status).toBe(409);
     expect(seen.some((s) => /stripe\.com|intuit\.com/.test(s.url))).toBe(false);
@@ -108,7 +108,7 @@ describe("the Stripe to QuickBooks page", () => {
     const real = () => env.DB.prepare("SELECT * FROM quickbooks_link").first();
     const before = await real();
     // Only the real one is connected: nothing here may use it.
-    expect(await (await go(e, cookie)).json()).toEqual({ state: "connect", lapsed: false });
+    expect(await (await go(e, cookie)).json()).toEqual({ state: "connect", lapsed: false, real: false });
     expect((await go(e, cookie, "/run")).status).toBe(409);
     await booksDaily(e);
     expect(seen.some((s) => /stripe\.com|intuit\.com/.test(s.url))).toBe(false);
@@ -121,11 +121,29 @@ describe("the Stripe to QuickBooks page", () => {
     expect(writes()).toHaveLength(2);
     const basics = seen.filter((s) => s.url.includes("tokens/bearer")).map((s) => s.auth);
     expect(basics).toEqual([`Basic ${btoa("test-id:test-secret")}`]);
-    expect(await (await go(e, cookie, "/disconnect")).json()).toEqual({ state: "connect", lapsed: false });
+    expect(await (await go(e, cookie, "/disconnect")).json()).toEqual({ state: "connect", lapsed: false, real: false });
     expect(await real()).toEqual(before);
     expect(seen.some((s) => s.url.includes("//quickbooks.api.intuit.com") || s.auth?.includes("real"))).toBe(false);
     expect((await env.DB.prepare("SELECT action, detail FROM audit_log WHERE action LIKE 'quickbooks%' ORDER BY id").all()).results)
       .toEqual([{ action: "quickbooks.connect", detail: "practice" }, { action: "quickbooks.disconnect", detail: "practice" }]);
+  });
+
+  it("puts entries in WCF's real books over the Spending page's connection, which only that page can end", async () => {
+    const e = on({ BOOKS_WRITE: "real", BOOKS_STRIPE_KEY: ["rk", "live", "unit".repeat(4)].join("_"), BOOKS_ACCOUNTS: "", BOOKS_REAL_ACCOUNTS: JSON.stringify(ACCOUNTS) }), cookie = await staff(e);
+    await connect(e); // the practice company, still connected: nothing may go there now
+    expect(await (await go(e, cookie)).json()).toEqual({ state: "connect", lapsed: false, real: true });
+    await booksDaily(e);
+    expect((await go(e, cookie, "/run")).status).toBe(409);
+    await env.DB.prepare("INSERT INTO quickbooks_link (id, company_id, company_name, access_enc, refresh_enc, access_until, connected_at) VALUES (1, '9130000000000001', 'Real Company', ?, ?, ?, ?)")
+      .bind(await seal(e.TOKEN_ENC_KEY, "qb-access-0"), await seal(e.TOKEN_ENC_KEY, "real-refresh"), now() + 3000, now()).run();
+    await env.DB.prepare("INSERT INTO books_entries (company_id, kind, ref, request_id, state, at) VALUES ('9130000000000001', 'day', ?, '', 'done', 1)").bind(day(3)).run();
+    await booksDaily(e);
+    expect(await page(await go(e, cookie))).toMatchObject({ company: "Real Company", real: true, through: day(1), last: { added: 2, agrees: true } });
+    const sent = seen.filter((s) => s.method === "POST" && s.url.includes("quickbooks.api.intuit.com"));
+    expect(sent).toHaveLength(2);
+    for (const s of sent) expect(s.url).toMatch(/^https:\/\/quickbooks\.api\.intuit\.com\/v3\/company\/9130000000000001\/journalentry\?/);
+    for (const path of ["/connect", "/disconnect"]) expect((await go(e, cookie, path)).status).toBe(409);
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM quickbooks_link").first()).toEqual({ n: 1 });
   });
 
   it("runs each day by itself, and the page says how far it got and what to sort by hand", async () => {
@@ -135,7 +153,7 @@ describe("the Stripe to QuickBooks page", () => {
     await booksDaily(e);
     const r = await go(e, cookie), text = await r.clone().text(), d = await page(r);
     expect(d).toEqual({
-      state: "on", company: "Practice Company", through: day(1), stripe: "https://dashboard.stripe.com/test/payments/", unsorted: [{ day: day(1), payment: "ch_b", why: "It has no description" }],
+      state: "on", company: "Practice Company", real: false, through: day(1), stripe: "https://dashboard.stripe.com/test/payments/", unsorted: [{ day: day(1), payment: "ch_b", why: "It has no description" }],
       last: { at: expect.any(String), added: 2, stopped: null, trouble: null, agrees: true },
     });
     expect(writes()).toHaveLength(2);
@@ -186,7 +204,7 @@ describe("the Stripe to QuickBooks page", () => {
     held = 2000;
     expect((await page(await go(e, cookie, "/run"))).last).toMatchObject({ added: 2, trouble: null, agrees: false });
     goodKey = "something else"; signIn = 400;
-    expect(await (await go(e, cookie, "/run")).json()).toEqual({ state: "connect", lapsed: true });
+    expect(await (await go(e, cookie, "/run")).json()).toEqual({ state: "connect", lapsed: true, real: false });
     expect((await env.DB.prepare("SELECT outcome, detail FROM audit_log WHERE action = 'books.run' ORDER BY id").all()).results.map((x) => x.detail)).toEqual(["stripe", "setup", null, "lapsed"]);
   });
 });
