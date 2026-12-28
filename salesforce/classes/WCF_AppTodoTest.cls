@@ -170,28 +170,42 @@ private class WCF_AppTodoTest {
         System.assertEquals('Todo Cohort', only(d, 'recordings').get('cohort'));
     }
 
-    @IsTest static void requestsWaitOnWhoeverDecidesThem() {
-        List<String> app = new List<String>{ WCF_AppTestRoles.APP };
-        User asker = WCF_AppTestRoles.staff('todoask', app), approver = WCF_AppTestRoles.staff('todoapp', app), second = WCF_AppTestRoles.staff('todosec', app),
-            other = WCF_AppTestRoles.staff('todooth', app);
+    /** A request one person asks for and two others decide. */
+    static WCF_Approval_Request__c exportAskedBy(User asker, User approver, User second) {
         insert new WCF_Decision_Authority__c(Request_Type__c = 'Personal-data export', Active__c = true, Approver__c = approver.Id, Second_Review__c = 'Always',
             Second_Approver__c = second.Id, Expires_After_Days__c = 7, Status__c = 'Recommended');
         WCF_Approval_Request__c r = new WCF_Approval_Request__c(Request_Type__c = 'Personal-data export', Title__c = 'A private title', Reason__c = 'A private reason',
             Purpose__c = 'Report', Scope__c = 'Names', Audience__c = 'Funder', Delivery__c = 'Encrypted', Touches__c = 3);
         System.runAs(asker) { insert r; }
+        return r;
+    }
+
+    // Each list reads every area, so a few lists are all one query allowance takes: hence two tests, each in two halves.
+    @IsTest static void requestsWaitOnWhoeverDecidesThem() {
+        List<String> app = new List<String>{ WCF_AppTestRoles.APP };
+        User asker = WCF_AppTestRoles.staff('todoask', app), approver = WCF_AppTestRoles.staff('todoapp', app), second = WCF_AppTestRoles.staff('todosec', app),
+            other = WCF_AppTestRoles.staff('todooth', app);
+        exportAskedBy(asker, approver, second);
 
         Map<String, Object> d = listFor(approver);
         System.assertEquals('export', only(d, 'approvals').get('kind'));
         System.assertEquals('Zz ZZTEST todoask', only(d, 'approvals').get('who'));
         System.assert(!JSON.serialize(d).contains('private'), 'never the request\'s wording');
         System.assertEquals('export', only(listFor(second), 'approvals').get('kind'));
+        Test.startTest();
         System.assertEquals(0, rows(listFor(asker), 'approvals').size(), 'nobody decides their own');
         System.assertEquals(0, rows(listFor(other), 'approvals').size());
+        Test.stopTest();
+    }
 
-        Test.startTest();   // each list reads every area: the second half gets its own query allowance
+    @IsTest static void aRequestMovesOnAsEachPartIsGiven() {
+        List<String> app = new List<String>{ WCF_AppTestRoles.APP };
+        User asker = WCF_AppTestRoles.staff('todoask', app), approver = WCF_AppTestRoles.staff('todoapp', app), second = WCF_AppTestRoles.staff('todosec', app);
+        WCF_Approval_Request__c r = exportAskedBy(asker, approver, second);
         System.runAs(approver) { update new WCF_Approval_Request__c(Id = r.Id, Status__c = 'Approved'); }
         System.assertEquals(0, rows(listFor(approver), 'approvals').size(), 'their part is given');
         System.assertEquals(1, rows(listFor(second), 'approvals').size());
+        Test.startTest();
         System.runAs(second) { update new WCF_Approval_Request__c(Id = r.Id, Status__c = 'Approved'); }
         System.assertEquals(0, rows(listFor(second), 'approvals').size());
         Map<String, Object> todo = only(listFor(asker), 'approved');
@@ -210,9 +224,11 @@ private class WCF_AppTodoTest {
         System.runAs(asker) { insert r; }
         System.assertEquals('system', only(listFor(admin), 'approvals').get('kind'));
         System.assertEquals(0, rows(listFor(asker), 'approvals').size(), 'nobody decides their own');
+        Test.startTest();   // four whole lists are close to one query allowance
         System.assertEquals(0, rows(listFor(plain), 'approvals').size(), 'ordinary staff decide nothing');
         System.runAs(admin) { update new WCF_Approval_Request__c(Id = r.Id, Status__c = 'Approved'); }
         System.assertEquals(0, rows(listFor(admin), 'approvals').size());
+        Test.stopTest();
     }
 
     @IsTest static void fundraisingNeedsTheDevelopmentRole() {
