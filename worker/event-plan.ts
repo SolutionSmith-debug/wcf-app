@@ -170,7 +170,8 @@ export function shapePlan(raw: unknown, asked: string): EventPlan {
 // ── Salesforce, or the sample plan on localhost ──────────────────────────────
 
 /** Salesforce said no for a reason staff can act on. Everything else reads as "couldn't save". */
-const KNOWN = ["table_full", "seat_taken", "they_said_no", "no_card", "use_checkin", "not_open", "no_file", "bad_file", "too_big", "not_large", "in_another", "too_many", "not_empty", "bad_start", "bad_end", "bad_place"];
+const KNOWN = ["table_full", "seat_taken", "they_said_no", "no_card", "use_checkin", "not_open", "no_file", "bad_file", "too_big", "not_large", "in_another", "too_many", "not_empty", "bad_start", "bad_end", "bad_place",
+  "no_checklist", "needs_words", "needs_person", "needs_note", "item_blocked", "bad_status", "bad_person", "bad_backup", "bad_words", "bad_target", "bad_current", "bad_due", "bad_day"];
 export function trouble(c: C, e: unknown) {
   const code = e instanceof PlanStop ? e.code : e instanceof SalesforceError ? e.apexCode : undefined;
   if (e instanceof PlanStop && code === "not_found") return c.json({ error: "not_found" }, 404);

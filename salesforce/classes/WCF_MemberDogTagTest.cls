@@ -235,4 +235,35 @@ private class WCF_MemberDogTagTest {
         System.assertEquals(false, r.get('more'));
         System.assert(!JSON.serialize(r).contains('SECRET'));
     }
+
+    @IsTest
+    static void theTrainingHistoryHasOnlyItsDays() {
+        Id a = person('ZZTEST Tag A').Id, b = person('ZZTEST Tag B').Id, d = dog('ZZTEST Ranger');
+        String skill = WCF_MemberHandler.skillList()[0], today = String.valueOf(Date.today());
+        insert new List<WCF_Practice_Session__c>{
+            new WCF_Practice_Session__c(Handler__c = a, Dog__c = d, Practice_Date__c = Date.today().addDays(-40), Minutes__c = 25, Skills__c = skill),
+            new WCF_Practice_Session__c(Handler__c = a, Dog__c = d, Practice_Date__c = Date.today(), Minutes__c = 15, Skills__c = skill, Handler_Note__c = 'My own note',
+                Place__c = 'Near Sampletown, FL', Start_Time__c = '14:05', Weather_Station__c = 'Sample Airport', Weather_At__c = System.now(), Humidity__c = 64),
+            new WCF_Practice_Session__c(Handler__c = b, Dog__c = d, Practice_Date__c = Date.today(), Minutes__c = 99, Skills__c = skill)
+        };
+        Map<String, String> q = new Map<String, String>{ 'contact' => a, 'dog' => d, 'from' => String.valueOf(Date.today().addDays(-30)), 'to' => today };
+        Map<String, Object> r = call('GET', 'record', q, null);
+        System.assertEquals(200, r.get('_status'), String.valueOf(r));
+        List<Object> rows = (List<Object>) r.get('sessions');
+        System.assertEquals(1, rows.size());
+        Map<String, Object> one = (Map<String, Object>) rows[0];
+        System.assertEquals('Near Sampletown, FL', ((Map<String, Object>) one.get('where')).get('place'));
+        System.assertNotEquals(null, one.get('loggedAt'));
+        System.assert(!JSON.serialize(r).contains('My own note'), 'only when they ask for their notes');
+        q.put('notes', '1');
+        System.assert(JSON.serialize(call('GET', 'record', q, null)).contains('My own note'));
+        for (String k : new List<String>{ 'from', 'to' }) {
+            Map<String, String> half = q.clone();
+            half.remove(k);
+            System.assertEquals(400, call('GET', 'record', half, null).get('_status'), k);
+        }
+        q.put('from', today);
+        q.put('to', String.valueOf(Date.today().addDays(-1)));
+        System.assertEquals(400, call('GET', 'record', q, null).get('_status'));
+    }
 }

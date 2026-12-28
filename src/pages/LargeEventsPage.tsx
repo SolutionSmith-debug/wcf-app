@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FirstRows } from "../components/FirstRows";
 import { AddCost, AddIncome, Adder, Call, CostRow, ForWhich, INCOME_HINT, IncomeRow, MoneyNotes, MoneySides, Notes, PICTURES_HINT, PickFile, Picture, RoleForm, RoleRow, type Holder } from "../components/events/PlanParts";
+import { ChecklistTab, SummaryView } from "../components/events/Checklist";
 import { TablesView } from "../components/events/Tables";
 import { addFiles, addedText, usePlan, useRun } from "../components/events/usePlan";
 import { OpForm, type Field } from "../components/OpForm";
@@ -105,7 +106,8 @@ export function LargeEventPage({ id, view, event }: { id: string; view: LargeVie
     save: async (s) => { clear(); setD(await largeApi.save(id, s)); }, tap: (s, text) => void run(async () => setD(await largeApi.save(id, s)), text),
     drop: () => void run(async () => { await largeApi.drop(id); navigate("/large-events", true); }, "Deleted."),
   };
-  const tabs: [LargeView, string, string][] = [["plan", "Plan", ""], ["tables", "Tables", "/tables"], ["costs", "Costs and results", "/costs"]];
+  const tabs: [LargeView, string, string][] = [["plan", "Plan", ""], ["checklist", "Checklist", "/checklist"], ["tables", "Tables", "/tables"], ["costs", "Costs and results", "/costs"]];
+  if (view === "summary") return <><div className="page-head"><h1>Event summary</h1></div><SummaryView d={d} /></>;
   return (
     <>
       <div className="page-head">
@@ -116,7 +118,7 @@ export function LargeEventPage({ id, view, event }: { id: string; view: LargeVie
         {tabs.map(([k, label, path]) => <a key={k} href={`/large-events/${id}${path}`} onClick={onLink} aria-current={k === view ? "page" : undefined}>{label}</a>)}
       </nav>
       {status}
-      {view === "plan" ? <PlanTab b={b} /> : view === "tables" ? <TablesTab b={b} event={event} /> : <CostsTab b={b} />}
+      {view === "plan" ? <PlanTab b={b} /> : view === "checklist" ? <ChecklistTab d={d} /> : view === "tables" ? <TablesTab b={b} event={event} /> : <CostsTab b={b} />}
     </>
   );
 }

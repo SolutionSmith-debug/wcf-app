@@ -65,6 +65,10 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
+        <apexClass>WCF_AppTeamChat</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
         <apexClass>WCF_AppTeams</apexClass>
         <enabled>true</enabled>
     </classAccesses>

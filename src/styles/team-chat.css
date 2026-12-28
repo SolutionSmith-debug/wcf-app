@@ -1,0 +1,26 @@
+/* Team chat (src/pages/TeamChatPage.tsx): the box to write in, and each message with the replies under it. */
+.tc-write { display: grid; gap: 12px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.tc-write > .hint { margin: 0; }
+.tc-to { max-width: 420px; }
+.tc-ask { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 20px; }
+.tc-ask .check { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+.tc-send { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.tc-list { list-style: none; margin: 0; padding: 0; }
+.tc-item { padding: 18px 0; border-top: 1px solid var(--line); min-width: 0; }
+.tc-item:first-child { border-top: 0; padding-top: 4px; }
+.tc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; font-size: 15px; }
+.tc-head h3, .tc-head h4 { margin: 0; font-size: 16px; }
+.tc-head h3 span { font-weight: 400; }
+.tc-head time { color: var(--muted); font-size: 14px; }
+.tc-text { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; line-height: 1.5; max-width: 68ch; }
+.tc-gone { margin: 6px 0; color: var(--muted); font-style: italic; }
+.tc-state { margin: 6px 0; font-size: 15px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.tc-state.open { border-left: var(--bar) solid var(--ink); padding-left: 10px; font-weight: 700; }
+.tc-answers { list-style: none; margin: 10px 0 0; padding: 0 0 0 16px; border-left: 2px solid var(--line); display: grid; gap: 12px; }
+.tc-more { margin: 10px 0 0; }
+.tc-do { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.tc-do .btn-line { min-height: 40px; padding: 6px 14px; font-size: 14px; }
+.tc-reply { margin-top: 10px; display: grid; gap: 10px; }
+.tc-sure { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; }
+.tc-sure p { margin: 0; }
+@media (max-width: 760px) { .tc-do .btn-line, .tc-item .link-btn { min-height: 44px; } }

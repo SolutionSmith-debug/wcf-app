@@ -11,9 +11,11 @@ import { dogPhoto, mockHasPhoto } from "./dog-photo";
 import { FILE_TIMEOUT_MS, pictureFrom } from "./photo-data";
 import { SalesforceError } from "./salesforce";
 import type { DogRecord } from "./dog-record-pdf";
+import { shapeWhere } from "./training-weather";
 import type { Env } from "./types";
 import { ownFields, ownFits, type OwnAnswers } from "../src/lib/about-you";
-import { isDay } from "../src/lib/handler";
+import { NOTE_MAX, isDay } from "../src/lib/handler";
+import type { HistoryAsk } from "../src/lib/practice";
 import {
   INSURER_MAX, POLICY_MAX, TAG_CODE, TAG_LIMITS, TAG_TERMS, isPhone, isTagPart, isUseful, shownTag, type DogInsurance, type MemberTags, type ShownTag, type TagPage, type TagPart, type TagText,
 } from "../src/lib/dog-tag";
@@ -98,9 +100,9 @@ export async function changeTag(env: Env, contactId: string, dogId: string, ch: 
   return shape(env, contactId, own(await call(env, `/${ch.what}`, {}, { contact: contactId, dog: dogId, ...more }), contactId), false);
 }
 
-/** Everything on record about this dog's training, for the PDF. */
-export async function dogRecord(env: Env, contactId: string, dogId: string, mock: boolean): Promise<DogRecord> {
-  const r = mock ? { ...sampleRecord(contactId), ...mockInsurance(contactId) } : own(await call(env, "/record", { contact: contactId, dog: dogId }), contactId);
+/** Everything on record about this dog's training, for the PDF. ask: the training history's days, and whether the handler wants their notes in it. */
+export async function dogRecord(env: Env, contactId: string, dogId: string, mock: boolean, ask?: HistoryAsk): Promise<DogRecord> {
+  const r = mock ? { ...sampleRecord(contactId), ...mockInsurance(contactId) } : own(await call(env, "/record", { contact: contactId, dog: dogId, ...(ask && { from: ask.from, to: ask.to, ...(ask.notes && { notes: "1" }) }) }), contactId);
   if (!mock && r.dogId !== dogId) throw new SalesforceError("upstream", "answer was for a different dog");
   return {
     handler: str(r.handler, 120) ?? "Handler", dogName: str(r.dogName, 80) ?? "Service dog", breed: str(r.breed, 80), sex: str(r.sex, 20), born: day(r.born), microchip: str(r.microchip, 50),
@@ -111,7 +113,8 @@ export async function dogRecord(env: Env, contactId: string, dogId: string, mock
     papers: list(r.papers, 100).flatMap((p) => { const kind = str(p.kind, 40); return kind ? [{ kind, what: str(p.what, 80), dated: day(p.dated), due: day(p.due) }] : []; }),
     sessions: list(r.sessions, 2000).flatMap((s) => {
       const on = day(s.day), minutes = num(s.minutes);
-      return on && minutes ? [{ day: on, minutes, skills: (Array.isArray(s.skills) ? s.skills : []).filter((k): k is string => typeof k === "string").slice(0, 12).map((k) => k.slice(0, 60)) }] : [];
+      if (ask && on && (on < ask.from || on > ask.to)) return [];
+      return on && minutes ? [{ day: on, minutes, note: ask?.notes ? str(s.note, NOTE_MAX) : null, where: ask ? shapeWhere(s.where) : null, loggedAt: ask ? time(s.loggedAt) : null, skills: (Array.isArray(s.skills) ? s.skills : []).filter((k): k is string => typeof k === "string").slice(0, 12).map((k) => k.slice(0, 60)) }] : [];
     }),
     more: r.more === true,
     levels: list(r.levels, 100).flatMap((l) => { const skill = str(l.skill, 60), percent = num(l.percent); return skill && percent !== null && percent <= 100 ? [{ skill, percent, setOn: day(l.setOn) }] : []; }),

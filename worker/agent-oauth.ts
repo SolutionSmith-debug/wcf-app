@@ -217,7 +217,7 @@ function protectedResource(c: C) {
     authorization_servers: [issuer(c.req.url)],
     scopes_supported: [SCOPE_READ],
     bearer_methods_supported: ["header"],
-    resource_name: "WCF staff dashboard",
+    resource_name: "WCF Team Room",
   });
 }
 agentOAuth.get("/.well-known/oauth-protected-resource", on, protectedResource);

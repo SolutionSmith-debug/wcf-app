@@ -12,6 +12,7 @@
 import { THANKS_KIND_TEXT } from "../src/lib/giving";
 import { Hono } from "hono";
 import { eventOf } from "../src/lib/leaderboard";
+import { GROUP_LABEL, isTo } from "../src/lib/team-chat";
 import { TODO_AREAS, byUrgency, type TodoArea, type TodoData, type TodoItem, type TodoShop, type TodoTrack } from "../src/lib/todo";
 import { useMock } from "./data";
 import { handleSfError, isSfId, requireSession, sfAnswer, source, type C } from "./guard";
@@ -20,6 +21,7 @@ import { mockMyTrack } from "./my-track";
 import { SalesforceError, apex } from "./salesforce";
 import { shopConfigured } from "./shop";
 import { openOrders } from "./store";
+import { sampleAsks } from "./team-chat-sample";
 import type { TrackKey } from "../src/lib/tracks";
 import type { Env, Vars, WorkItem } from "./types";
 
@@ -45,6 +47,8 @@ type Ok = (x: unknown) => string | null;
 
 /** The lists WCF_AppTodo answers for. */
 const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
+  // Who asked, never what: that is on Team chat.
+  asks: (r) => ({ title: `${line(r.who, 120) || "Someone"} asked`, detail: r.to === "person" ? "Asked you" : isTo(r.to) && r.to !== "person" ? `Asked ${GROUP_LABEL[r.to]}` : null }),
   approvals: (r) => ({ title: REQUEST[line(r.kind, 20)] ?? "Request", detail: [line(r.ref, 40), line(r.who, 120) && `asked by ${line(r.who, 120)}`].filter(Boolean).join(" · ") }),
   approved: (r) => ({ title: REQUEST[line(r.kind, 20)] ?? "Request", detail: `${line(r.ref, 40)} · approved: carry it out, then mark it done`}),
   boardActions: (r, ok) => ({
@@ -219,16 +223,17 @@ todo.get("/shop", async (c) => {
 
 /** On a track (DEV_MOCK_TRACK): what its permission set group opens, and the requests anyone can decide or carry out. */
 function mockTodo(track: TrackKey | null): unknown {
-  const all = mockLists();
+  const all = mockLists(track);
   if (!track) return all;
   const open: Record<TrackKey, TodoArea[]> = { resiliency: ["recordings", "weeklyChecks", "classQuestions", "binders"], k9: ["quizzes", "dogQuestions", "sessions", "uploads", "heats"], community: ["volunteerHours", "hoursToApprove"] };
-  return { ...all, tracks: [track], store: track === "community", areas: Object.fromEntries(Object.entries(all.areas).filter(([a]) => ["approvals", "approved", ...open[track]].includes(a))) };
+  return { ...all, tracks: [track], store: track === "community", areas: Object.fromEntries(Object.entries(all.areas).filter(([a]) => ["asks", "approvals", "approved", ...open[track]].includes(a))) };
 }
-function mockLists() {
+function mockLists(track: TrackKey | null) {
   const d = (n: number) => etDay(Date.now() + n * 86_400_000);
   return {
     tracks: [], failed: [], store: true,
     areas: {
+      asks: sampleAsks(track),
       approvals: [
         { id: "a0XSAMPLE0000701", ref: "REQ-0007", kind: "message", who: "Sample Coordinator", since: d(-1) },
         { id: "a0XSAMPLE0000702", ref: "REQ-0005", kind: "k9cost", who: "Sample Trainer", since: d(-4) },

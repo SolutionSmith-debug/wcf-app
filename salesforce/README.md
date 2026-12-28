@@ -59,6 +59,12 @@ Sandbox (LetterFix) first; Production only after sign-off.
     the handler's note. Private sharing. Member routes `GET practice`, `POST practice`, `POST practice/remove`
     (the handler's own, for 14 days); staff `GET practice?weeks=1..26` (the "Handler practice" page).
     `WCF_Handler_Uploads` gives staff read and View All on it.
+  - Where they trained and the weather there (Seth and A.J., Dec 28 2026): 16 optional fields on `WCF_Practice_Session__c`, from Start Time and
+    Place to Weather Reading Taken. The app looks the weather up at the National Weather Service and sends it with `POST practice`;
+    `WCF_PracticePlace` checks every value and reads it back. Staff see the fields in Salesforce only. `GET record?from=&to=&notes=1` on
+    `WCF_MemberDogTag` gives the same for the training history PDF. Deploy order: the fields, `WCF_PracticePlace` together with
+    `WCF_MemberHandler`, `WCF_MemberDogTag`, their two tests, then the permission set `WCF_Handler_Uploads`. No new class access: the
+    member service user already runs both. Deploy Salesforce before the app, or a practice saves without its place.
   - Commands on the practice log (Seth, Dec 23 2026): `objects/WCF_Command_Level__c` holds how often a handler says a dog does
     a command when asked (0 to 100, 100 is proficient), one record for each handler, dog and command, with history on the
     number. `POST practice/level` sets it; staff see it on "Handler practice". `objects/WCF_Command_Lesson__c` is what a
@@ -476,6 +482,14 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
   permission set); form problems to whoever can edit `WCF_Form_Error__c.Status__c` (permission set `WCF_Form_Errors`).
 - **WCF_AppTodoTest**. Deploy order: `WCF_AppTodo`, the test, then the class access in `permissionsets/WCF_App_User`.
 
+## Team chat: staff to staff (Seth and A.J., Dec 28 2026)
+- **WCF_AppTeamChat**: `/wcfapp/v1/team-chat/*` (a longer mapping, so it wins over `WCF_AppApi`). GET `list`, `news`; POST `post`, `reply`, `done`, `remove`, `read`.
+  It alone decides who sees a message, from the person's track (`WCF_AppTracks`). `waiting()` gives `WCF_AppTodo` the area `asks`.
+- **WCF_Team_Post__c**: a message, or a reply (`Parent__c`). **WCF_Team_Read__c**: how far each person has read. Both are private with no object or field access for
+  anyone, so they are reached only through the class. A Salesforce administrator can still read them.
+- `Save_Key__c` keeps a press that was sent twice from being saved twice. Taking words back deletes the record; a message with replies stays, empty, until the last reply goes.
+- Deploy order: the two objects, `WCF_AppTeamChat` with `WCF_AppTodo`, `WCF_AppTeamChatTest` and `WCF_AppTodoTest`, then the class access in `permissionsets/WCF_App_User`.
+
 ## Reaching someone from a follow-up (Seth, Dec 23 2026)
 - `WCF_AppReach` (`/wcfappreach/v1/*`, in `WCF_App_User`): `ways` (phone, email, what stops a message), `start` (keeps the message before it goes),
   `done` (what became of it, and the line in the follow-up's log), `call` (voicemail or no answer). Runs as the signed-in staff member; the
@@ -879,6 +893,11 @@ Anyone can have an account, not only people in a program, and people in a progra
 - `classes/WCF_AppLargeEvent.cls` (tested in `WCF_AppEventPlanTest`) — `/services/apexrest/wcflargeevent/v1/*`, same access: large events such as the gala weekend. `GET list`, `one`,
   `file`; `POST save` (`what`: large, event, notes, role, cost, income), `remove`, `file`. A large event is a `WCF_Event_Plan__c` with a `Title__c` and no campaign; the plans of the events in it
   point to it with `Part_Of__c`. Taking an event out hides its tables from guests and keeps everything else. One can be deleted only while it is empty.
+- `classes/WCF_AppEventChecklist.cls` + test — `/services/apexrest/wcfeventchecklist/v1/*`, same access: the checklist on a large event. `GET one`; `POST save` (`what`: task, lead, gate,
+  measure, decision, section, about) and `remove` (an open question). What staff wrote is `WCF_Event_Check__c`, one row for each thing, with history on its status and person. An item is Verified or
+  Not applicable only with words; a gate can't be a go while something in it is blocked, and only a hold over a blocked safety or legal item. Who marked it, and the day, come from Salesforce.
+- Static resource `WCF_EventChecklist` (JSON): the items, parts, gates and usual leads. It is WCF's internal template, so it is kept in Salesforce and the project files, never in this repository.
+  Added by hand in each org (Setup, Static Resources, private cache). Without it the page says the checklist isn't there yet. A new version keeps an item's `id`, so what was written about it stays.
 - `objects/WCF_Event_Plan__c` (one per campaign, and one for each large event) with `WCF_Event_Table__c`, `WCF_Event_Guest__c`, `WCF_Event_Role__c`, `WCF_Event_Cost__c` and `WCF_Event_Income__c` under
   it. A cost or income taken off is marked `Removed__c`, never deleted. Receipts and pictures are Salesforce Files. The kinds of cost come from the
   `Category__c` picklist, so WCF can change them in Setup.

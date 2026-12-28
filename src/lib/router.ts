@@ -15,10 +15,11 @@ import { FITNESS_TABS, type FitnessKind, type FitnessTab } from "./fitness";
 import { EVENT_KEY } from "./member-events";
 import { stageOf, type StageKey } from "./intake";
 import { TODO_TRACKS, type TodoTrack } from "./todo";
+import { chatView, type ChatView } from "./team-chat";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
 export type EventView = "door" | "costs";
-export type LargeView = "plan" | "tables" | "costs";
+export type LargeView = "plan" | "checklist" | "summary" | "tables" | "costs";
 /** A sealed handle for one community post (worker/forum-refs.ts): the Worker decides what it opens. */
 const POST_REF = /^[\w-]{20,600}$/;
 export type MemberPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "practice" | "fitness" | "leaderboard" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
@@ -76,6 +77,8 @@ export type Route =
   | { name: "home" }
   /** filter: the follow-ups alone (Home's tiles). Without one, everything waiting on this person, or one track of it. */
   | { name: "work"; filter: string | null; track: TodoTrack | null }
+  /** Staff writing to each other. show: every message, or the asks that are theirs to do, theirs to wait for, or done. */
+  | { name: "teamChat"; show: ChatView }
   | { name: "person"; id: string }
   /** Two records of one person side by side (keep stays), and one merge from the request to undoing it. */
   | { name: "mergePair"; keep: string; gone: string }
@@ -182,6 +185,7 @@ export function parse(loc: Location): Route {
   const q = new URLSearchParams(loc.search);
   if (p === "/") return { name: "home" };
   if (p === "/work") return { name: "work", filter: q.get("filter"), track: TODO_TRACKS.find((t) => t.key === q.get("track"))?.key ?? null };
+  if (p === "/team-chat") return { name: "teamChat", show: chatView(q.get("show")) };
   if (p === "/people") return { name: "people", stage: stageOf(q.get("stage")) };
   const mg = /^\/merge\/([A-Za-z0-9]{15,18})(?:\/([A-Za-z0-9]{15,18}))?$/.exec(p);
   if (mg) return mg[2] ? { name: "mergePair", keep: mg[1], gone: mg[2] } : { name: "merge", id: mg[1] };
@@ -298,7 +302,7 @@ export function parse(loc: Location): Route {
   const es = /^\/event-signups\/(person\/)?([A-Za-z0-9]{15,18})$/.exec(p);
   if (es) return es[1] ? { name: "eventSignupsPerson", id: es[2] } : { name: "eventSignupsEvent", id: es[2] };
   if (p === "/large-events") return { name: "largeEvents" };
-  const le = /^\/large-events\/([A-Za-z0-9]{15,18})(?:\/(tables|costs))?$/.exec(p), of = q.get("event");
+  const le = /^\/large-events\/([A-Za-z0-9]{15,18})(?:\/(checklist|summary|tables|costs))?$/.exec(p), of = q.get("event");
   if (le) return { name: "largeEvent", id: le[1], view: (le[2] as LargeView | undefined) ?? "plan", event: of && /^[A-Za-z0-9]{15,18}$/.test(of) ? of : null };
   const ep = /^\/events\/([A-Za-z0-9]{15,18})\/(door|costs)$/.exec(p);
   if (ep) return { name: "eventPlan", id: ep[1], view: ep[2] as EventView };

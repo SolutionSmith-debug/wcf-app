@@ -42,7 +42,7 @@ async function signIn({ page, go }) {
   const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
   await go("/board");
   const reviews = await page.$$eval('a[href^="/board/cycle/"]', (as) => [...new Set(as.map((a) => a.getAttribute("href")))]);
-  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?track=k9", "/work?track=leadership", "/work?filter=all", "/work?filter=mine", "/work?filter=calls", "/work?filter=unreached", "/person/003SAMPLE0000003", person, "/person/003SAMPLE0000002", "/person/003SAMPLE0000004", "/person/003SAMPLE0000005", "/person/003SAMPLE0000031", "/merge/003SAMPLE0000005/003SAMPLE0000031", "/merge/003SAMPLE0000031/003SAMPLE0000005", "/merge/a0XSAMPLE0009001", "/merge/a0XSAMPLE0009002", "/merge/a0XSAMPLE0009003", "/people", "/people?stage=invited", "/people?stage=new", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/resiliency/next", "/resiliency/next?cohort=a0YSAMPLE000006", "/resiliency/notes?cohort=a0YSAMPLE000005", "/resiliency/time", "/resiliency/run", "/resiliency/run?cohort=a0YSAMPLE000005", "/resiliency/run?cohort=a0YSAMPLE000004", "/resiliency/run?cohort=a0YSAMPLE000006", "/resiliency/brief?cohort=a0YSAMPLE000005&week=6", "/resiliency/slides?week=1", "/resiliency/slides?week=7", "/resiliency/present?week=1", "/resiliency/slideshow?week=1", "/workbook", "/workbook?side=dogs", "/workbook?tab=said", "/workbook?tab=notes", "/workbook?tab=faq", "/workbook?tab=prompts", "/drop-off", "/drop-off?since=d90", "/progress", "/progress?cohort=a0YSAMPLE000003&area=mspss&point=d30", "/progress?cohort=a0YSAMPLE000005", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/dogs", "/service-dog/dogs?tab=heat", "/service-dog/dogs/a0XSAMPLE0009001", "/service-dog/dogs/a0XSAMPLE0009010", "/service-dog/dogs/a0XSAMPLE0000102", "/service-dog/uploads", "/service-dog/uploads?show=all", "/service-dog/uploads?show=media", "/service-dog/practice", "/service-dog/practice?weeks=13", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/staff-access", "/training", "/training/one-on-one", "/training/one-on-one/a0XSAMPLE0009001", "/training/one-on-one/a0XSAMPLE0009003", "/dog-lessons", "/fitness", "/fitness?tab=workouts", "/fitness?tab=challenges", "/fitness?tab=recipes", "/fitness?tab=programs", "/fitness?tab=exercises", "/fitness?tab=shared", "/fitness?tab=leaderboard", "/weekly-checks", "/weekly-checks?week=3", "/weekly-checks?tab=scores", "/weekly-checks?tab=scores&cohort=a0YSAMPLE000003", "/time", "/time?week=2026-01-05", "/finance", "/finance/use", `/finance?period=${new Date().getFullYear() - 1}&source=events`, "/finance/spending", `/finance/spending?period=${new Date().getFullYear()}&account=Insurance`, "/finance/stripe", "/finance/staff-time", "/finance/staff-time?months=18", "/store", "/store/products", "/member-community", "/website-events", "/ads", "/ads?period=12m", "/app-events", "/donor-pages", "/donor-pages?tab=sponsor", "/large-events", "/large-events/a6PSAMPLE000001", "/large-events/a6PSAMPLE000001/tables", "/large-events/a6PSAMPLE000001/costs", "/large-events/a6PSAMPLE000002", "/event-signups/701SAMPLE000013AAA", "/events/701SAMPLE000008AAA/door", "/events/701SAMPLE000008AAA/costs", "/events/701SAMPLE000007AAA/costs", "/sponsor-share", "/event-signups", "/event-signups/701SAMPLE000006AAA", "/event-signups/person/003SAMPLE0000104", "/event-signups/person/003SAMPLE0000199", "/menu", "/agents", "/agents?connect=other_user", "/check-in", "/check-in/701SAMPLE000006AAA", "/volunteers", "/volunteers?tab=hours", "/volunteers?tab=approve", "/volunteers?tab=map", "/volunteers?tab=map&where=us&area=GA", "/volunteers?tab=map&group=Tech+and+Operations&area=FL-daytona", "/volunteers?area=FL-palm-beach&skill=Grant+Writing", "/development", "/development/grants", "/development/report?period=12m", "/development/giving", "/development/giving?year=2025", "/development/giving/003SAMPLE0000011", "/development/giving/001SAMPLE0000013", "/development/thank-yous", "/donor-geography", "/donor-geography?show=shop&level=county&months=24", "/donor-geography?state=FL", "/donor-geography?state=FL&county=12099", "/donor-geography?state=FL&county=12085", "/donor-geography?state=MT", "/alerts", "/alerts?area=Resiliency", "/alerts/settings"];
+  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/team-chat", "/team-chat?show=me", "/work", "/work?track=team", "/work?track=k9", "/work?track=leadership", "/work?filter=all", "/work?filter=mine", "/work?filter=calls", "/work?filter=unreached", "/person/003SAMPLE0000003", person, "/person/003SAMPLE0000002", "/person/003SAMPLE0000004", "/person/003SAMPLE0000005", "/person/003SAMPLE0000031", "/merge/003SAMPLE0000005/003SAMPLE0000031", "/merge/003SAMPLE0000031/003SAMPLE0000005", "/merge/a0XSAMPLE0009001", "/merge/a0XSAMPLE0009002", "/merge/a0XSAMPLE0009003", "/people", "/people?stage=invited", "/people?stage=new", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/resiliency/next", "/resiliency/next?cohort=a0YSAMPLE000006", "/resiliency/notes?cohort=a0YSAMPLE000005", "/resiliency/time", "/resiliency/run", "/resiliency/run?cohort=a0YSAMPLE000005", "/resiliency/run?cohort=a0YSAMPLE000004", "/resiliency/run?cohort=a0YSAMPLE000006", "/resiliency/brief?cohort=a0YSAMPLE000005&week=6", "/resiliency/slides?week=1", "/resiliency/slides?week=7", "/resiliency/present?week=1", "/resiliency/slideshow?week=1", "/workbook", "/workbook?side=dogs", "/workbook?tab=said", "/workbook?tab=notes", "/workbook?tab=faq", "/workbook?tab=prompts", "/drop-off", "/drop-off?since=d90", "/progress", "/progress?cohort=a0YSAMPLE000003&area=mspss&point=d30", "/progress?cohort=a0YSAMPLE000005", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/dogs", "/service-dog/dogs?tab=heat", "/service-dog/dogs/a0XSAMPLE0009001", "/service-dog/dogs/a0XSAMPLE0009010", "/service-dog/dogs/a0XSAMPLE0000102", "/service-dog/uploads", "/service-dog/uploads?show=all", "/service-dog/uploads?show=media", "/service-dog/practice", "/service-dog/practice?weeks=13", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/staff-access", "/training", "/training/one-on-one", "/training/one-on-one/a0XSAMPLE0009001", "/training/one-on-one/a0XSAMPLE0009003", "/dog-lessons", "/fitness", "/fitness?tab=workouts", "/fitness?tab=challenges", "/fitness?tab=recipes", "/fitness?tab=programs", "/fitness?tab=exercises", "/fitness?tab=shared", "/fitness?tab=leaderboard", "/weekly-checks", "/weekly-checks?week=3", "/weekly-checks?tab=scores", "/weekly-checks?tab=scores&cohort=a0YSAMPLE000003", "/time", "/time?week=2026-01-05", "/finance", "/finance/use", `/finance?period=${new Date().getFullYear() - 1}&source=events`, "/finance/spending", `/finance/spending?period=${new Date().getFullYear()}&account=Insurance`, "/finance/stripe", "/finance/staff-time", "/finance/staff-time?months=18", "/store", "/store/products", "/member-community", "/website-events", "/ads", "/ads?period=12m", "/app-events", "/donor-pages", "/donor-pages?tab=sponsor", "/large-events", "/large-events/a6PSAMPLE000001", "/large-events/a6PSAMPLE000001/checklist", "/large-events/a6PSAMPLE000001/summary", "/large-events/a6PSAMPLE000002/checklist", "/large-events/a6PSAMPLE000001/tables", "/large-events/a6PSAMPLE000001/costs", "/large-events/a6PSAMPLE000002", "/event-signups/701SAMPLE000013AAA", "/events/701SAMPLE000008AAA/door", "/events/701SAMPLE000008AAA/costs", "/events/701SAMPLE000007AAA/costs", "/sponsor-share", "/event-signups", "/event-signups/701SAMPLE000006AAA", "/event-signups/person/003SAMPLE0000104", "/event-signups/person/003SAMPLE0000199", "/menu", "/agents", "/agents?connect=other_user", "/check-in", "/check-in/701SAMPLE000006AAA", "/volunteers", "/volunteers?tab=hours", "/volunteers?tab=approve", "/volunteers?tab=map", "/volunteers?tab=map&where=us&area=GA", "/volunteers?tab=map&group=Tech+and+Operations&area=FL-daytona", "/volunteers?area=FL-palm-beach&skill=Grant+Writing", "/development", "/development/grants", "/development/report?period=12m", "/development/giving", "/development/giving?year=2025", "/development/giving/003SAMPLE0000011", "/development/giving/001SAMPLE0000013", "/development/thank-yous", "/donor-geography", "/donor-geography?show=shop&level=county&months=24", "/donor-geography?state=FL", "/donor-geography?state=FL&county=12099", "/donor-geography?state=FL&county=12085", "/donor-geography?state=MT", "/alerts", "/alerts?area=Resiliency", "/alerts/settings"];
 }
 
 /** Choose a made-up picture, drawn in the page: a landscape, so it has to be framed square. */
@@ -788,6 +788,24 @@ const memberSteps = (t) => [
     for (const b of ["Change these", "Add an event", "Add an emergency contact", "Add a job", "Add a contact"]) await t.page.click(`text=${b}`);
     await t.page.waitForSelector(".ep-edit option:has-text('Sample Benefit Dinner')", { state: "attached" });
   }],
+  ["/large-events (the checklist: a form in each kind of list)", async () => {
+    await t.go("/large-events/a6PSAMPLE000001/checklist");
+    for (const id of ["ck-leads", "ck-scores", "ck-about"]) await t.page.locator(`details:has(#${id}) > summary`).click();
+    for (const id of ["ck-gates", "ck-items", "ck-questions", "ck-leads", "ck-scores"]) await t.page.locator(`.panel:has(#${id}) button[aria-expanded=false]`).first().click();
+    await t.page.click("text=Add a question");
+    await t.page.waitForSelector(".panel:has(#ck-scores) .ep-edit form");
+  }],
+  ["/large-events (the checklist: everything, every part open)", async () => {
+    await t.go("/large-events/a6PSAMPLE000001/checklist");
+    await t.page.locator(".chip", { hasText: "Everything" }).click();
+    for (const s of await t.page.locator("details.fold > summary").all()) await s.click();
+    await t.page.waitForSelector("text=Use this part");
+  }],
+  ["/large-events (the summary with every item)", async () => {
+    await t.go("/large-events/a6PSAMPLE000001/summary");
+    await t.page.check("#ck-every");
+    await t.page.waitForSelector(".ck-every table");
+  }],
   ["/large-events (a guest's card and table, staff)", async () => {
     await t.go("/large-events/a6PSAMPLE000001/tables");
     const g = t.page.locator(".ep-guest");
@@ -1234,6 +1252,11 @@ const memberSteps = (t) => [
     await t.page.locator(".forum-row a").first().click();
     await t.page.waitForSelector(".forum-open .forum-entry");
   }],
+  ["/member/community (health studies)", async () => {
+    await t.go("/member/community");
+    await t.page.locator(".vtabs button", { hasText: "Health studies" }).click();
+    await t.page.waitForSelector(".health-studies li");
+  }],
   ["/member/community (coaches and alumni open to contact)", async () => {
     await t.go("/member/community");
     await t.page.locator(".vtabs button", { hasText: "Coaches" }).click();
@@ -1550,6 +1573,16 @@ const memberSteps = (t) => [
     if (await t.page.$(".list-more button")) await t.page.click(".list-more button");
     await t.page.click("form .btn-red");
     await t.page.waitForSelector("form [role=alert], form .error, form .notice-plain");
+  }],
+  ["/member/practice (where they trained and the weather)", async () => {
+    await t.go("/member/practice");
+    await t.page.click("form button:has-text('Add where you trained')");
+    await t.page.click(".where button:has-text('Get the weather')");
+    await t.page.waitForSelector(".where [role=alert], .where .error");
+    await t.page.fill(".where input[type=time]", "00:01");
+    await t.page.fill(".where input[type=text]", "100 Example St, Sampletown, FL");
+    await t.page.click(".where button:has-text('Get the weather')");
+    await t.page.waitForSelector(".where-got");
   }],
   ["/member/practice/sit (a command with its lesson)", async () => {
     await t.go("/member/practice/sit");
