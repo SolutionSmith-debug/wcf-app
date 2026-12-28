@@ -16,9 +16,19 @@
  *
  * If saving fails, nothing is half saved: the draft is marked Failed with the reason, its answers are kept, and a
  * WCF_Form_Error__c record puts it in front of staff (Systems page and the daily report). retry() hands it in again.
+ *
+ * No check-in may be lost in a rush (Seth, Dec 28 2026). Passing a Salesforce limit can't be caught: it undoes the whole batch,
+ * and the events are used up. So handle() stops well before one and hands the rest in again as a new batch. Behind that,
+ * again() hands in whatever is still Submitted after WAITING_MINUTES, for a batch that was lost anyway or a paused
+ * subscription: the app's hourly check calls it (WCF_ChatAlerts) and Systems shows how many are waiting.
  */
 public without sharing class WCF_CheckinProcessor {
     public static final String PROGRAM_TYPE = 'WCF Resiliency Program';
+    /** Saving takes seconds. One still Submitted after this long didn't get through. */
+    public static final Integer WAITING_MINUTES = 15;
+    static final Integer AGAIN_AT_ONCE = 200;
+    /** How much of any Salesforce limit a batch may use before it leaves the rest to the next one. */
+    static final Decimal ENOUGH = 0.6;
 
     public static void handle(List<WCF_Checkin_Submitted__e> events) {
         Set<Id> ids = new Set<Id>();
@@ -31,11 +41,48 @@ public without sharing class WCF_CheckinProcessor {
             }
         }
         if (ids.isEmpty()) return;
+        List<Id> rest = new List<Id>();
+        Integer worked = 0;
         // Only Submitted drafts: an event delivered twice finds its draft already Processed and does nothing.
         for (WCF_Checkin_Draft__c d : [SELECT Id, Name, Contact__c, Contact__r.Name, Wave__c, Data__c, Status__c FROM WCF_Checkin_Draft__c
                                        WHERE Id IN :ids AND Status__c = 'Submitted' FOR UPDATE]) {
+            // The first is always worked, so every batch gets further and the rest can't go round for ever.
+            if (worked > 0 && tired()) { rest.add(d.Id); continue; }
             process(d);
+            worked++;
         }
+        handIn(rest);
+    }
+
+    /** Stop well before any Salesforce limit that one check-in's own saves, flows, alert and letter count towards. */
+    static Boolean tired() {
+        return over(Limits.getDmlStatements(), Limits.getLimitDmlStatements()) || over(Limits.getQueries(), Limits.getLimitQueries())
+            || over(Limits.getCpuTime(), Limits.getLimitCpuTime()) || over(Limits.getDmlRows(), Limits.getLimitDmlRows())
+            || over(Limits.getQueryRows(), Limits.getLimitQueryRows()) || over(Limits.getHeapSize(), Limits.getLimitHeapSize())
+            || over(Limits.getEmailInvocations(), Limits.getLimitEmailInvocations()) || over(Limits.getQueueableJobs(), Limits.getLimitQueueableJobs())
+            || over(Limits.getFutureCalls(), Limits.getLimitFutureCalls());
+    }
+    @TestVisible static Boolean over(Integer used, Integer most) { return used > most * ENOUGH; }
+
+    /** Hand these in (again). Answers how many Salesforce took; one it didn't take stays Submitted for the next again(). */
+    static Integer handIn(List<Id> drafts) {
+        if (drafts.isEmpty()) return 0;
+        List<WCF_Checkin_Submitted__e> events = new List<WCF_Checkin_Submitted__e>();
+        for (Id i : drafts) events.add(new WCF_Checkin_Submitted__e(Draft_Id__c = i));
+        Integer taken = 0;
+        for (Database.SaveResult r : EventBus.publish(events)) if (r.isSuccess()) taken++;
+        if (taken < drafts.size()) System.debug(LoggingLevel.ERROR, 'WCF_CheckinProcessor not handed in again: ' + (drafts.size() - taken));
+        return taken;
+    }
+
+    /** Anything handed in before this and still Submitted didn't get through. */
+    public static DateTime waitingSince(DateTime now) { return now.addMinutes(-WAITING_MINUTES); }
+
+    /** Hand in again what didn't get through, longest wait first. Safe to repeat: one already saved is left alone. */
+    public static Integer again(DateTime now) {
+        DateTime before = waitingSince(now);
+        return handIn(new List<Id>(new Map<Id, WCF_Checkin_Draft__c>([SELECT Id FROM WCF_Checkin_Draft__c
+            WHERE Status__c = 'Submitted' AND Submitted_On__c < :before ORDER BY Submitted_On__c LIMIT :AGAIN_AT_ONCE]).keySet()));
     }
 
     @TestVisible static void process(WCF_Checkin_Draft__c d) {
@@ -92,8 +139,8 @@ public without sharing class WCF_CheckinProcessor {
     public static void retry(Id draftId) {
         WCF_Checkin_Draft__c d = [SELECT Id, Status__c FROM WCF_Checkin_Draft__c WHERE Id = :draftId];
         if (d.Status__c != 'Failed') return;
-        update new WCF_Checkin_Draft__c(Id = d.Id, Status__c = 'Submitted', Error__c = null);
-        EventBus.publish(new WCF_Checkin_Submitted__e(Draft_Id__c = d.Id));
+        update new WCF_Checkin_Draft__c(Id = d.Id, Status__c = 'Submitted', Submitted_On__c = System.now(), Error__c = null);
+        handIn(new List<Id>{ d.Id });
     }
 
     /** The day in Eastern time, the day WCF runs on (the website forms stamp the same). */

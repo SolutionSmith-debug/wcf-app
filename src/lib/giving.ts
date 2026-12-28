@@ -103,8 +103,9 @@ export interface GiftRecord {
 }
 
 export interface DonorRow { id: string; name: string; org: boolean; gifts: number; total: number; waiting: number }
-export interface DonorsData { asOf: string; today: string; year: number; donors: DonorRow[]; toCheck: GiftRecord[]; truncated: boolean }
-export interface DonorData extends GivingHistory { id: string; org: boolean; asOf: string; url: string | null; records: GiftRecord[]; truncated: boolean; firstName: string | null; cantEmail: CantEmail | null }
+/** missing: how many more there are than one answer holds. */
+export interface DonorsData { asOf: string; today: string; year: number; donors: DonorRow[]; toCheck: GiftRecord[]; truncated: boolean; missing: { toCheck: number; donors: number } }
+export interface DonorData extends GivingHistory { id: string; org: boolean; asOf: string; url: string | null; records: GiftRecord[]; truncated: boolean; missing: number; firstName: string | null; cantEmail: CantEmail | null }
 
 /** Why a donor can't be written to from the app. Salesforce decides (WCF_Thanks.cantEmail) and says it again when Send is pressed. */
 export const CANT_EMAIL = ["no_contact", "do_not_contact", "imported", "no_email", "opted_out", "no_gift"] as const;
@@ -155,7 +156,7 @@ export interface ThanksToDo extends ThanksBase {
   warning: boolean;
 }
 export interface ThanksSettled extends ThanksBase { skipped: boolean; doneOn: string | null; doneBy: string | null; tracking: string | null; skipReason: SkipReason | null; /** Of an email someone here wrote. */ subject: string | null }
-export interface ThanksData { asOf: string; settledDays: number; toDo: ThanksToDo[]; settled: ThanksSettled[] }
+export interface ThanksData { asOf: string; settledDays: number; toDo: ThanksToDo[]; settled: ThanksSettled[]; missing: { mail: number; own: number; settled: number } }
 
 export interface ThanksRule {
   id: string;

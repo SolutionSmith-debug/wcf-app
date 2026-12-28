@@ -532,8 +532,9 @@ handler.post("/practice/weather", noInput, requireAppWrite, async (c) => {
 });
 
 /**
- * Log one session: which dog, the day (up to 30 days back), whole minutes, the skills, and a note. Nothing else, except where
- * they trained: the sealed answer from the route above, and what they call the place.
+ * Log one session: which dog, the day (up to 30 days back), whole minutes, the skills, a note about how the
+ * dog did, and where they trained (the sealed answer from the route above), with what they call the place if they like.
+ * The place and the note are always needed (Seth, Dec 28 2026). The weather isn't: some days have none.
  */
 handler.post("/practice", noInput, requireAppWrite, async (c) => {
   const m = c.get("member");
@@ -547,12 +548,12 @@ handler.post("/practice", noInput, requireAppWrite, async (c) => {
   const skills = raw?.filter((k): k is string => typeof k === "string" && k.length > 0 && k.length <= SKILL_MAX_LEN) ?? [];
   const note = text(b.note, NOTE_MAX);
   if (!date || minutes === null || !raw || skills.length !== raw.length || !skills.length || skills.length > SKILLS_MAX
-    || new Set(skills).size !== skills.length || note === "bad") return c.json({ error: "bad_details" }, 400);
+    || new Set(skills).size !== skills.length || !note || note === "bad" || b.where === undefined) return c.json({ error: "bad_details" }, 400);
   const placeName = text(b.placeName, PLACE_NAME_MAX);
-  if (placeName === "bad" || (placeName && b.where === undefined)) return c.json({ error: "bad_details" }, 400);
-  const found = b.where === undefined ? null : await openWhere(c.env, m.contactId, date, b.where);
-  if (b.where !== undefined && !found) return c.json({ error: "place_again" }, 400);
-  const where = found && { ...found, name: placeName };
+  if (placeName === "bad") return c.json({ error: "bad_details" }, 400);
+  const found = await openWhere(c.env, m.contactId, date, b.where);
+  if (!found) return c.json({ error: "place_again" }, 400);
+  const where = { ...found, name: placeName };
   const wait_s = await slowDown(c.env, "handler-practice", m.memberId, PRACTICE_LIMIT);
   if (wait_s) return wait(c, wait_s);
   try {

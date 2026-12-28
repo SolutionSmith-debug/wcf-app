@@ -451,6 +451,37 @@ private class WCF_GivingTest {
         System.assertEquals(new List<String>{ dev().Email }, WCF_Thanks.testSent[1].getToAddresses());
     }
 
+    /** A list too long for one answer still says how many there are, and keeps what has waited longest. */
+    @IsTest static void longListsSayHowManyThereAre() {
+        insert new List<Opportunity>{ gift('Giver', 'Ann Giver', 10, dayOf(3, 1)), gift('Other', 'Bea Other', 20, dayOf(3, 2)), gift('NoEmail', 'Cy NoEmail', 30, dayOf(3, 3)) };
+        List<WCF_Donor_Thanks__c> ts = new List<WCF_Donor_Thanks__c>();
+        for (Integer i = 0; i < 3; i++) ts.add(new WCF_Donor_Thanks__c(Contact__c = who('Giver').Id, Kind__c = 'Gift to mail', Item__c = 'Item ' + i, Status__c = 'To do'));
+        ts.add(new WCF_Donor_Thanks__c(Contact__c = who('Other').Id, Kind__c = 'Personal thank-you', Status__c = 'To do'));
+        for (Integer i = 0; i < 3; i++) ts.add(new WCF_Donor_Thanks__c(Contact__c = who('Other').Id, Kind__c = 'Personal thank-you', Status__c = 'Done', Done_On__c = TODAY.addDays(-i)));
+        insert ts;
+        // The three to mail came first; the settled ones are the newest records.
+        for (Integer i = 0; i < 4; i++) Test.setCreatedDate(ts[i].Id, System.now().addDays(-20 + i));
+        User u = dev();
+        WCF_AppGiving.MAX_ROWS = 2;
+        Test.startTest();
+        Map<String, Object> d = call(u, 'GET', 'donors', new Map<String, String>{ 'year' => String.valueOf(Y - 1) }, null);
+        System.assertEquals(new List<Object>{ 'Ann Giver', 'Bea Other' }, pluck(d.get('toCheck'), 'record'), 'oldest first');
+        System.assertEquals(3, d.get('toCheckCount'));
+        System.assertEquals(2, l(d.get('donors')).size());
+        System.assertEquals(3, d.get('donorCount'));
+        System.assertEquals(false, d.get('truncated'), 'Salesforce read everything: only the page is short');
+        Map<String, Object> t = call(u, 'GET', 'thanks', null, null);
+        System.assertEquals(new List<Object>{ 'Item 1', 'Item 0' }, pluck(t.get('toDo'), 'item'), 'what waited longest, never pushed out by newer or settled ones');
+        System.assertEquals(3, t.get('mailCount'));
+        System.assertEquals(1, t.get('ownCount'));
+        System.assertEquals(new List<Object>{ String.valueOf(TODAY), String.valueOf(TODAY.addDays(-1)) }, pluck(t.get('settled'), 'doneOn'));
+        System.assertEquals(3, t.get('settledCount'));
+        WCF_AppGiving.MAX_ROWS = 500;
+        t = call(u, 'GET', 'thanks', null, null);
+        Test.stopTest();
+        System.assertEquals(new List<Object>{ 4, 3, 1, 3 }, new List<Object>{ l(t.get('toDo')).size(), t.get('mailCount'), t.get('ownCount'), t.get('settledCount') });
+    }
+
     @IsTest static void staffWorkTheList() {
         Opportunity o = gift('Giver', 'Ann Giver Donation', 300, TODAY);
         insert o;

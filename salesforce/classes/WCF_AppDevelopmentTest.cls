@@ -172,6 +172,28 @@ private class WCF_AppDevelopmentTest {
         }
     }
 
+    /** A payment still under Payments to sort may be a gift: nobody is said to have stopped giving until staff answer. */
+    @IsTest static void aPaymentToSortKeepsADonorOffTheLapsedList() {
+        Contact bea = [SELECT Id, AccountId FROM Contact WHERE LastName = 'Lapsed'], cy = [SELECT Id, AccountId FROM Contact WHERE LastName = 'Imported'];
+        Id donation = Schema.SObjectType.Opportunity.getRecordTypeInfosByDeveloperName().get('Donation').getRecordTypeId();
+        Opportunity recent = gift('Bea Lapsed', donation, bea, 60, TODAY.addDays(-20));
+        insert new List<Opportunity>{ recent, gift('Cy Imported', donation, cy, 60, TODAY.addMonths(-14)) };
+        User u = dev();
+        System.runAs(u) {
+            Map<String, Object> lapsed = m(call('overview', null).get('lapsed'));
+            System.assertEquals(0, l(lapsed.get('rows')).size(), 'Bea may have given 20 days ago');
+            System.assertEquals(1, lapsed.get('waiting'));
+            System.assertEquals(2, lapsed.get('count'), 'Dot, and Cy, whose payment to sort is more than a year old');
+            System.assertEquals(1, lapsed.get('retained'), 'nobody has said Bea gave again');
+        }
+        update new Opportunity(Id = recent.Id, Giving_History__c = 'Not a gift');
+        System.runAs(u) {
+            Map<String, Object> lapsed = m(call('overview', null).get('lapsed'));
+            System.assertEquals(new List<Object>{ 'Bea Lapsed' }, pluck(lapsed.get('rows'), 'donor'), 'sorted, and it was no gift');
+            System.assertEquals(0, lapsed.get('waiting'));
+        }
+    }
+
     @IsTest static void summarizesRecurringDonations() {
         System.runAs(dev()) {
             Map<String, Object> r = m(call('overview', null).get('recurring'));

@@ -57,6 +57,12 @@ describe("the To do list on My steps", () => {
     expect(kinds({ dates: { state: "waiting", start: null, dayTime: null } })).toEqual([]);
   });
 
+  it("has the intake check-in for someone invited to it, before the other things with no date", () => {
+    expect(memberSteps({ intakeOpen: true, needsZoom: true, needsPhoto: true }, TODAY))
+      .toMatchObject([{ kind: "checkin", due: null, label: "Intake check-in" }, { kind: "zoom" }, { kind: "photo" }]);
+    expect(kinds({ intakeOpen: false })).toEqual([]);
+  });
+
   it("lists only what is open", () => {
     expect(kinds({
       nights: [makeup(1, null, "done"), makeup(2, null, "coming"), makeup(3, null, "closed"), { week: 4, makeup: null }],

@@ -35,14 +35,14 @@ describe("shaping", () => {
         months: [{ month: "2026-12", amount: 5, gifts: 1, donors: 1 }, { month: "2026-11", amount: 1, gifts: 1, donors: 1 }, { month: "nope" }],
         recentGifts: [{ id: GIFT, donorId: DONOR, donor: "Ann Donor", amount: 50, date: "2026-12-20", notes: "private" }, { id: "javascript:alert(1)", donor: "X" }],
       },
-      lapsed: { available: true, count: 3, leftOff: 2, rows: [{ donor: "Bea Lapsed", donorId: DONOR, priorYear: 500, email: "bea@example.org" }] },
+      lapsed: { available: true, count: 3, waiting: 1, leftOff: 2, rows: [{ donor: "Bea Lapsed", donorId: DONOR, priorYear: 500, email: "bea@example.org" }] },
       recurring: { available: false, active: 9 },
     }, SF);
     expect(d.gifts.yearToDate).toEqual({ amount: 100.46, gifts: 2, donors: 1 });
     expect(d.gifts.months.map((m) => m.month)).toEqual(["2026-11", "2026-12"]);
     expect(d.gifts.recentGifts[0]).toMatchObject({ donor: "Ann Donor", giftUrl: `${SF}/${GIFT}`, donorUrl: `${SF}/${DONOR}` });
     expect(d.gifts.recentGifts[1].giftUrl).toBeNull();
-    expect(d.lapsed).toMatchObject({ count: 3, leftOff: 2 });
+    expect(d.lapsed).toMatchObject({ count: 3, waiting: 1, leftOff: 2 });
     expect(d.recurring).toMatchObject({ available: false, active: 0, attention: [] });
     expect(JSON.stringify(d)).not.toMatch(/extra|private|example\.org|javascript/);
   });

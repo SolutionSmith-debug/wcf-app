@@ -164,7 +164,7 @@ function Community({ d, post, reload, onEnd, fitness }: { d: MemberForum; post?:
   return (
     <>
       <p className="lede">A place to talk with {named.length > 1 ? "your class and other alumni" : WHO[first.kind]}</p>
-      {(d.asks.length > 0 || hadAsks) && <AboutYou asks={d.asks} onChanged={reload} onEnd={onEnd} />}
+      {(d.asks.length > 0 || hadAsks) && <AboutYou asks={d.asks} onChanged={reload} />}
       <HowItWorks graduate={d.spaces.some((s) => s.kind === "graduates")} photos={d.photos} board={board !== undefined} wcf={fromWcf !== undefined || standard !== undefined} />
       {spotlights.length > 0 && <Spotlights posts={spotlights} />}
       {d.messages && (
@@ -182,19 +182,19 @@ function Community({ d, post, reload, onEnd, fitness }: { d: MemberForum; post?:
           ))}
         </div>
       )}
-      {view.tab === "groups" && !group && <Groups groups={groups} onOpen={(name) => setView({ tab: "groups", group: name })} onChanged={reload} onEnd={onEnd} />}
+      {view.tab === "groups" && !group && <Groups groups={groups} onOpen={(name) => setView({ tab: "groups", group: name })} onChanged={reload} />}
       {view.tab === "groups" && group && <p><button type="button" className="link-btn" onClick={() => setView({ tab: "groups", group: null })}>See all groups</button></p>}
       {view.tab === "people" && <OpenContacts onEnd={onEnd} />}
       {view.tab === "studies" && <HealthStudies onEnd={onEnd} />}
       {view.tab !== "people" && view.tab !== "studies" && (view.tab !== "groups" || group) && (
         // One Space for every topic, so half-written words stay in the box when the topic is changed.
-        <Space key={view.tab === "graduates" ? "graduates" : key} space={space} to={all ?? space} d={d} fitness={fitness} since={since} words={words.current} myPhoto={myPhoto} topic={topic} group={group} onEnd={onEnd}
+        <Space key={view.tab === "graduates" ? "graduates" : key} space={space} to={all ?? space} d={d} fitness={fitness} since={since} words={words.current} myPhoto={myPhoto} topic={topic} group={group}
           pickTopic={(name) => setView({ tab: "graduates", topic: name })} left={() => { setView({ tab: "groups", group: null }); reload(); }} change={change} />
       )}
       {open && !space && (down
         ? <p className="error" role="alert">We can&rsquo;t show this right now. <button type="button" className="link-btn" onClick={() => show(key, open)}>Try again</button></p>
         : <p className="empty">Loading…</p>)}
-      {d.notices && <EmailMe on={d.notices.on} onEnd={onEnd} />}
+      {d.notices && <EmailMe on={d.notices.on} />}
     </>
   );
 }
@@ -223,9 +223,9 @@ function HowItWorks({ graduate, photos, board, wcf }: { graduate: boolean; photo
 }
 
 /** The email that says something is new. WCF switches it on for everyone; each member can switch it off. */
-function EmailMe({ on, onEnd }: { on: boolean; onEnd: (why: string) => void }) {
+function EmailMe({ on }: { on: boolean }) {
   const [is, setIs] = useState(on);
-  const { busy, msg, act } = useActs(forumError, onEnd);
+  const { busy, msg, act } = useActs(forumError);
   const flip = (next: boolean) => {
     if (busy) return;
     setIs(next);
@@ -249,8 +249,8 @@ function EmailMe({ on, onEnd }: { on: boolean; onEnd: (why: string) => void }) {
 const howMany = (n: number) => (n === 0 ? "Nobody has joined yet" : n === 1 ? "1 person" : `${n.toLocaleString("en-US")} people`);
 
 /** The groups they have joined first, then the rest. How many are in each, never who. */
-function Groups({ groups, onOpen, onChanged, onEnd }: { groups: ForumGroup[]; onOpen: (name: string) => void; onChanged: () => void; onEnd: (why: string) => void }) {
-  const { busy, msg, act } = useActs(forumError, onEnd);
+function Groups({ groups, onOpen, onChanged }: { groups: ForumGroup[]; onOpen: (name: string) => void; onChanged: () => void }) {
+  const { busy, msg, act } = useActs(forumError);
   const join = (g: ForumGroup) => act(async () => {
     await memberApi.forumGroup(g.ref, true);
     onChanged();
@@ -289,13 +289,13 @@ interface SpaceProps {
   /** Missing while a topic or a group is being read: its name, and the choice of topic, still show. */
   space: ForumSpace | undefined;
   /** Where a new post goes: known in the graduates' space even while a topic is being read. */
-  to: ForumSpace | undefined; d: MemberForum; fitness: boolean; since: string | null; words: Map<string, string>; myPhoto: boolean; topic?: ForumTopic; group?: ForumGroup; onEnd: (why: string) => void;
+  to: ForumSpace | undefined; d: MemberForum; fitness: boolean; since: string | null; words: Map<string, string>; myPhoto: boolean; topic?: ForumTopic; group?: ForumGroup;
   pickTopic: (name: string | null) => void; left: () => void;
   /** same = nothing was written or taken back: only more of this view was read. */
   change: (next: (s: ForumSpace) => ForumSpace, same?: boolean) => void;
 }
-function Space({ space, to, d, fitness, since, words, myPhoto, topic, group, onEnd, pickTopic, left, change }: SpaceProps) {
-  const { busy, msg, act } = useActs(forumError, onEnd);
+function Space({ space, to, d, fitness, since, words, myPhoto, topic, group, pickTopic, left, change }: SpaceProps) {
+  const { busy, msg, act } = useActs(forumError);
   const [support, setSupport] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const pickId = useId();
@@ -508,8 +508,8 @@ function Spotlights({ posts }: { posts: ForumPost[] }) {
 }
 
 /** Posts WCF wrote about this member. They see all of each one before anyone else does, and only their yes shows it. */
-function AboutYou({ asks, onChanged, onEnd }: { asks: ForumPost[]; onChanged: () => void; onEnd: (why: string) => void }) {
-  const { busy, msg, act } = useActs(forumError, onEnd);
+function AboutYou({ asks, onChanged }: { asks: ForumPost[]; onChanged: () => void }) {
+  const { busy, msg, act } = useActs(forumError);
   const [answered, setAnswered] = useState<string[]>([]);
   const answer = (p: ForumPost, yes: boolean) => act(async () => {
     await memberApi.forumAbout(p.ref, yes);

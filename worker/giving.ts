@@ -48,6 +48,8 @@ const ymd = (x: unknown): string | null => (typeof x === "string" && /^20\d{2}-\
 const iso = (x: unknown): string | null => (typeof x === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(x) ? x : null);
 const money = (x: unknown): number => (typeof x === "number" && Number.isFinite(x) && x > 0 ? Math.round(x * 100) / 100 : 0);
 const count = (x: unknown): number => (typeof x === "number" && Number.isInteger(x) && x > 0 ? x : 0);
+/** How many of a list Salesforce left out: all there are, less the ones it sent. */
+const left = (all: unknown, sent: unknown[]): number => Math.max(0, count(all) - sent.length);
 const oneOf = <T extends string>(x: unknown, all: readonly T[]): T | null => all.find((a) => a === x) ?? null;
 const lines = (x: unknown): string[] => (Array.isArray(x) ? x.map((l) => line(l, 120)).filter(Boolean).slice(0, 6) : []);
 
@@ -105,12 +107,14 @@ function records(x: unknown, sf: string): GiftRecord[] {
 
 export function cleanDonors(x: unknown, year: number, sf: string): DonorsData {
   const o = obj(x);
+  const toCheck = records(o.toCheck, sf);
+  const donors = list(o.donors).flatMap((d) => {
+    const id = idOf(d.id);
+    return id ? [{ id, name: line(d.name, 160) || "Unknown donor", org: d.org === true, gifts: count(d.gifts), total: money(d.total), waiting: count(d.waiting) }] : [];
+  }).slice(0, 500);
   return {
-    asOf: iso(o.asOf) ?? new Date().toISOString(), today: ymd(o.today) ?? todayEt(), year, truncated: o.truncated === true, toCheck: records(o.toCheck, sf),
-    donors: list(o.donors).flatMap((d) => {
-      const id = idOf(d.id);
-      return id ? [{ id, name: line(d.name, 160) || "Unknown donor", org: d.org === true, gifts: count(d.gifts), total: money(d.total), waiting: count(d.waiting) }] : [];
-    }).slice(0, 500),
+    asOf: iso(o.asOf) ?? new Date().toISOString(), today: ymd(o.today) ?? todayEt(), year, truncated: o.truncated === true, toCheck, donors,
+    missing: { toCheck: left(o.toCheckCount, toCheck), donors: left(o.donorCount, donors) },
   };
 }
 
@@ -119,9 +123,10 @@ export function cleanDonor(x: unknown, id: string, sf: string): DonorData | null
   const o = obj(x);
   const got = idOf(o.id);
   if (!got || got.slice(0, 15) !== id.slice(0, 15)) return null;
+  const rows = records(o.records, sf);
   return {
     ...shapeHistory(o, ymd(o.today) ?? todayEt()), id: got, org: o.org === true, asOf: iso(o.asOf) ?? new Date().toISOString(), url: link(sf, got),
-    records: records(o.records, sf), truncated: o.truncated === true, firstName: lineOrNull(o.firstName, 80), cantEmail: oneOf(o.cantEmail, CANT_EMAIL),
+    records: rows, truncated: o.truncated === true, missing: left(o.recordCount, rows), firstName: lineOrNull(o.firstName, 80), cantEmail: oneOf(o.cantEmail, CANT_EMAIL),
   };
 }
 
@@ -134,18 +139,22 @@ export function cleanThanks(x: unknown): ThanksData {
       item: lineOrNull(t.item, RULE_MAX.item), reason: lineOrNull(t.reason, 120), byHand: t.byHand === true, problem: lineOrNull(t.problem, 255),
     } : null;
   };
+  const toDo = list(o.toDo).flatMap((t) => {
+    const b = base(t);
+    return b ? [{ ...b, failed: t.status === "Could not send", address: lines(t.address), firstName: lineOrNull(t.firstName, 80), cantEmail: oneOf(t.cantEmail, CANT_EMAIL), giftOn: ymd(t.giftOn), warning: t.warning === true }] : [];
+  }).slice(0, 500);
+  const settled = list(o.settled).flatMap((t) => {
+    const b = base(t);
+    return b ? [{
+      ...b, skipped: t.status === "Skipped", doneOn: ymd(t.doneOn), doneBy: lineOrNull(t.doneBy, 120), tracking: lineOrNull(t.tracking, 60), skipReason: oneOf(t.skipReason, SKIP_REASONS), subject: lineOrNull(t.subject, RULE_MAX.subject),
+    }] : [];
+  }).slice(0, 500);
   return {
-    asOf: iso(o.asOf) ?? new Date().toISOString(), settledDays: count(o.settledDays) || 30,
-    toDo: list(o.toDo).flatMap((t) => {
-      const b = base(t);
-      return b ? [{ ...b, failed: t.status === "Could not send", address: lines(t.address), firstName: lineOrNull(t.firstName, 80), cantEmail: oneOf(t.cantEmail, CANT_EMAIL), giftOn: ymd(t.giftOn), warning: t.warning === true }] : [];
-    }).slice(0, 500),
-    settled: list(o.settled).flatMap((t) => {
-      const b = base(t);
-      return b ? [{
-        ...b, skipped: t.status === "Skipped", doneOn: ymd(t.doneOn), doneBy: lineOrNull(t.doneBy, 120), tracking: lineOrNull(t.tracking, 60), skipReason: oneOf(t.skipReason, SKIP_REASONS), subject: lineOrNull(t.subject, RULE_MAX.subject),
-      }] : [];
-    }).slice(0, 500),
+    asOf: iso(o.asOf) ?? new Date().toISOString(), settledDays: count(o.settledDays) || 30, toDo, settled,
+    missing: {
+      mail: left(o.mailCount, toDo.filter((t) => t.kind === "Gift to mail")), own: left(o.ownCount, toDo.filter((t) => t.kind !== "Gift to mail")),
+      settled: left(o.settledCount, settled),
+    },
   };
 }
 

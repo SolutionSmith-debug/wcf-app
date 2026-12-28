@@ -1,0 +1,32 @@
+{
+  // What is switched on in the live app (the wcf-app-live Worker, WCF's Production Salesforce). scripts/live-site-config.mjs puts
+  // these on top of wrangler.jsonc, which explains each one. Nothing here releases by itself: the live app is sent by hand
+  // (README "The live app"). Public: only on/off settings. Ids, addresses and mailboxes are in wrangler.live-local.jsonc (gitignored).
+  "vars": {
+    "SF_LOGIN_URL": "https://login.salesforce.com",
+    "SF_ORG_LABEL": "Live",
+    "DEV_MOCK": "0",
+    "MEDIA_SHARE": "80",
+    "AGENTS": "1",
+    "MEMBER_COMMUNITY": "1",
+    // Off until WCF's attorney has read its disclaimer.
+    "HEALTH_STUDIES": "0",
+    "MEMBER_FITNESS": "1",
+    "MEMBER_LABS": "1",
+    "MEMBER_WORKBOOK": "1",
+    // Off until a vet has read the food guide.
+    "DOG_FOOD": "0",
+    // Off until the app's address is final: a printed vest patch keeps the address it was made with.
+    "DOG_EMERGENCY": "0",
+    "MEMBER_SHOP": "0",
+    "BOARD_DIRECTOR_SIGNIN": "0",
+    // These four reach real people or WCF's real books, so each is changed only with Seth's yes. "admin" emails STAFF_ALERT_TO
+    // and nobody else. BOOKS_WRITE goes on here in the same step as it goes off in dev-site.jsonc: two copies would enter every payment twice.
+    "INTEREST_INVITES": "0",
+    "SUPPORTER_SIGNUP": "0",
+    "MAIL_MODE": "admin",
+    "MAIL_ALLOW": "",
+    "BOOKS_WRITE": "0",
+    "WP_EVENTS_LIVE": "0"
+  }
+}

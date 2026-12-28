@@ -58,17 +58,17 @@ export function MessagesPage({ onEnd, fitness }: { onEnd: (why: string) => void;
       )}
       {d && !d.member && <p className="notice-plain">Private messages are for people in a class and for alumni. Once you&rsquo;re in a class, you&rsquo;ll find them here.</p>}
       {d?.member && !d.on && <p className="notice-plain">Private messages aren&rsquo;t switched on right now.</p>}
-      {d?.on && !d.takes && <TurnOn again={d.again} onDone={r.retry} onEnd={onEnd} />}
+      {d?.on && !d.takes && <TurnOn again={d.again} onDone={r.retry} />}
       {d?.takes && to && <Conversation key={"talk" in to ? to.talk : to.person} to={to} fitness={fitness} onBack={back} onEnd={onEnd} />}
       {d?.takes && !to && <Inbox d={d} onOpen={open} onRefresh={r.retry} />}
-      {d?.member && !to && <Choices d={d} onChanged={r.retry} onEnd={onEnd} />}
+      {d?.member && !to && <Choices d={d} onChanged={r.retry} />}
     </>
   );
 }
 
 /** What a member reads first, and again whenever the words change. */
-function TurnOn({ again, onDone, onEnd }: { again: boolean; onDone: () => void; onEnd: (why: string) => void }) {
-  const { busy, msg, act } = useActs(messageError, onEnd);
+function TurnOn({ again, onDone }: { again: boolean; onDone: () => void }) {
+  const { busy, msg, act } = useActs(messageError);
   const on = () => act(async () => {
     await memberApi.messagesOn();
     onDone();
@@ -153,8 +153,8 @@ function PickPerson({ people, onOpen }: { people: MessagePerson[]; onOpen: (pers
 }
 
 /** People they have blocked, and turning messages off. Blocks can be taken off even while messages are off. */
-function Choices({ d, onChanged, onEnd }: { d: MemberMessages; onChanged: () => void; onEnd: (why: string) => void }) {
-  const { busy, msg, act } = useActs(messageError, onEnd);
+function Choices({ d, onChanged }: { d: MemberMessages; onChanged: () => void }) {
+  const { busy, msg, act } = useActs(messageError);
   const [off, setOff] = useState(false);
   const unblock = (p: MessagePerson) => act(async () => {
     await memberApi.block(p.ref, false);
@@ -208,7 +208,7 @@ function Conversation({ to, fitness, onBack, onEnd }: { to: To; fitness: boolean
   const [bad, setBad] = useState<string | null>(null);
   const [support, setSupport] = useState(false);
   const [asking, setAsking] = useState(false);
-  const { busy, msg, act } = useActs(messageError, onEnd);
+  const { busy, msg, act } = useActs(messageError);
   const head = useRef<HTMLHeadingElement>(null);
   const newest = useRef<HTMLLIElement>(null);
   const [tries, setTries] = useState(0);

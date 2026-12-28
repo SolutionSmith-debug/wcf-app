@@ -52,7 +52,7 @@ describe("looking up a place and its weather", () => {
     const f = await found({ place: undefined, lat: 27, lng: -80.1 });
     expect(f.where).toEqual({ time: "14:05", zone: "America/New_York", place: "Near Sampletown, FL", name: null, weather: WEATHER });
     expect(f.why).toBeNull();
-    const r = await a.post("/api/member/handler/practice", { dog, date: DAY, minutes: 20, skills: ["Sit"], note: "", where: f.token, placeName: " Hardware store " });
+    const r = await a.post("/api/member/handler/practice", { dog, date: DAY, minutes: 20, skills: ["Sit"], note: "Good focus", where: f.token, placeName: " Hardware store " });
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     const kept = { ...f.where, name: "Hardware store" };
     expect(fake.sessions[0].where).toEqual({ ...kept, lat: 27, lng: -80.1 });
@@ -98,7 +98,7 @@ describe("looking up a place and its weather", () => {
     points = () => new Response("", { status: 500 });
     const f = await found();
     expect(f.why).toBe("down");
-    expect((await a.post("/api/member/handler/practice", { dog, date: DAY, minutes: 20, skills: ["Sit"], note: "", where: f.token })).status).toBe(200);
+    expect((await a.post("/api/member/handler/practice", { dog, date: DAY, minutes: 20, skills: ["Sit"], note: "Good focus", where: f.token })).status).toBe(200);
     expect(fake.sessions[0].where).toMatchObject({ place: "ZIP code 33458", weather: null });
   });
 
@@ -115,8 +115,9 @@ describe("looking up a place and its weather", () => {
   });
 
   it("weather can't be typed, changed, or used a day later", async () => {
-    const f = await found(), save = (over: Record<string, unknown>) => a.post("/api/member/handler/practice", { dog, date: DAY, minutes: 20, skills: ["Sit"], note: "", ...over });
+    const f = await found(), save = (over: Record<string, unknown>) => a.post("/api/member/handler/practice", { dog, date: DAY, minutes: 20, skills: ["Sit"], note: "Good focus", ...over });
     for (const where of [f.where, { ...f }, "x", f.token.slice(0, -4) + "AAAA"]) expect((await save({ where })).body).toEqual({ error: "place_again" });
+    expect((await save({})).body).toEqual({ error: "bad_details" });
     expect((await save({ placeName: "Park" })).body).toEqual({ error: "bad_details" });
     expect((await save({ where: f.token, placeName: "x".repeat(81) })).body).toEqual({ error: "bad_details" });
     expect(await openWhere(e, CONTACT_A, DAY, f.token)).not.toBeNull();

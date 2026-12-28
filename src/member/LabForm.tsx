@@ -74,10 +74,12 @@ export function useLabReader(onRead: (r: { date: string | null; lines: LabLine[]
       const file = await get();
       const { readLab } = await import("./lab-reader");
       const r = await readLab(file, setStatus);
+      const notClear = r.unclear.length ? ` These weren't clear in the picture, so type them in yourself: ${r.unclear.slice(0, 12).join(", ")}${r.unclear.length > 12 ? `, and ${r.unclear.length - 12} more` : ""}.` : "";
+      const small = r.small ? " This picture is small, so decimal points may be missing. A closer, sharper photo reads better." : "";
       if (r.lines.length) {
         onRead(r);
-        setSaid({ ok: true, text: `Found ${r.lines.length} test${r.lines.length === 1 ? "" : "s"}. Check each one against the paper before you save: reading it can miss or mix up a number.` });
-      } else setSaid({ ok: false, text: "We couldn't find any results on that paper. Type them in below." });
+        setSaid({ ok: true, text: `Found ${r.lines.length} test${r.lines.length === 1 ? "" : "s"}. Check each one against the paper before you save: reading it can miss or mix up a number.${notClear}${small}` });
+      } else setSaid({ ok: false, text: `We couldn't find any results on that paper. Type them in below.${notClear}${small}` });
     } catch {
       setSaid({ ok: false, text: "We couldn't read that paper. Type the results in below." });
     } finally {

@@ -2,13 +2,13 @@ import { useEffect, useId, useState, type FormEvent, type ReactNode } from "reac
 import { memberDogPhoto } from "../components/DogPhoto";
 import { Section } from "../components/Section";
 import { TagCard } from "../components/TagCard";
-import { ApiError } from "../lib/api";
 import { ownBlocks, type OwnAnswers } from "../lib/about-you";
 import {
   INSURER_MAX, NO_TEXT, POLICY_MAX, TAG_LIMITS, TAG_PARTS, TAG_TERMS, isUseful, shownTag, tagUrl, type DogInsurance, type MemberTags, type TagDog, type TagPart, type TagText,
 } from "../lib/dog-tag";
 import { onLink } from "../lib/router";
 import { memberApi, memberError } from "./api";
+import { isSignedOut } from "./keep-page";
 import { patchSvg, savePatchPng, savePatchSvg } from "./dog-patch";
 import { Check, Message, useAction, useMemberRead } from "./parts";
 
@@ -73,7 +73,7 @@ function OneDog({ dog, fullName, onTags }: { dog: TagDog; fullName: string | nul
   const answer = (k: string) => (v: string) => setOwn(({ [k]: _, ...rest }) => (v ? { ...rest, [k]: v } : rest));
   const change = (what: "stop" | "lost", done: string) => void status.run(async () => {
     const tags = await memberApi.changeDogTag(what, dog.ref).catch(async (e: unknown) => {
-      if (e instanceof ApiError && e.status === 401) throw e;
+      if (isSignedOut(e)) throw e;
       // The answer can be lost on the way after the page came down, so look before saying it didn't work.
       const now = await memberApi.dogTags().catch(() => { throw e; });
       onTags(now);

@@ -13,7 +13,7 @@ const VET_CENTER_LINE = { show: "877-927-8387", tel: "+18779278387" };
  * The ZIP is sent for this one search and kept nowhere, not even in the browser's form history (autocomplete off).
  * These are VA's places, not WCF's, so nothing here promises anything on WCF's behalf.
  */
-export function NearbyPage({ onEnd }: { onEnd: (why: string) => void }) {
+export function NearbyPage() {
   const id = useId();
   const [zip, setZip] = useState("");
   const [found, setFound] = useState<MemberNearby | null>(null);
@@ -37,7 +37,6 @@ export function NearbyPage({ onEnd }: { onEnd: (why: string) => void }) {
       try {
         setFound(await memberApi.nearby(zip.trim()));
       } catch (err) {
-        if (err instanceof ApiError && err.status === 401) return onEnd(err.code);
         if (err instanceof ApiError && (err.code === "va_off" || err.code === "va_unavailable")) setVaDown(true);
         throw err;
       }

@@ -20,6 +20,9 @@
  * go through Desk (below, without sharing), because this role reads gifts and doesn't edit them: the answer to "is this
  * a gift?" (two fields), and a thank-you rule. What a gift is, and what counts, is decided in WCF_Giving.
  *
+ * A list holds MAX_ROWS at most. Beside each is how many there are in all (toCheckCount, donorCount, recordCount, mailCount,
+ * ownCount, settledCount), so the page can say how many it leaves out.
+ *
  * This longer URL mapping wins over WCF_AppApi's /wcfapp/v1/*. Contract mirrored in the app's worker/giving.ts.
  *
  * Other classes ask how many payments wait for an answer through Callable, by name, so they compile without this one:
@@ -29,7 +32,8 @@
 @RestResource(urlMapping='/wcfapp/v1/giving/*')
 global with sharing class WCF_AppGiving implements Callable {
     static final Integer SETTLED_DAYS = 30;
-    static final Integer MAX_ROWS = 500;
+    /** The most rows one list holds. Only a test changes it. */
+    @TestVisible static Integer MAX_ROWS = 500;
     static final Decimal MAX_MONEY = 1000000;
     static final Set<String> SKIP_REASONS = new Set<String>{ 'Already thanked', 'No address', 'Donor asked us not to', 'Not a gift', 'Other' };
 
@@ -139,8 +143,9 @@ global with sharing class WCF_AppGiving implements Callable {
             d.gifts++;
             if (l.counts()) d.total += l.giftPart();
         }
+        List<WCF_Giving.Line> waiting = WCF_Giving.waiting(AccessLevel.USER_MODE);
         List<Object> toCheck = new List<Object>();
-        for (WCF_Giving.Line l : WCF_Giving.waiting(AccessLevel.USER_MODE)) if (toCheck.size() < MAX_ROWS) toCheck.add(staffLine(l));
+        for (Integer i = 0; i < waiting.size() && i < MAX_ROWS; i++) toCheck.add(staffLine(waiting[i]));   // oldest first
         List<DonorRow> rows = byDonor.values();
         rows.sort();
         List<Object> out = new List<Object>();
@@ -148,8 +153,8 @@ global with sharing class WCF_AppGiving implements Callable {
             'id' => rows[i].id, 'name' => rows[i].name, 'org' => rows[i].org, 'gifts' => rows[i].gifts, 'total' => rows[i].total, 'waiting' => rows[i].waiting
         });
         return new Map<String, Object>{
-            'asOf' => WCF_AppApi.nowIso(), 'today' => WCF_Giving.day(WCF_AppApi.todayEt()), 'year' => year, 'donors' => out, 'toCheck' => toCheck,
-            'truncated' => WCF_Giving.truncated || rows.size() > MAX_ROWS
+            'asOf' => WCF_AppApi.nowIso(), 'today' => WCF_Giving.day(WCF_AppApi.todayEt()), 'year' => year, 'donors' => out, 'donorCount' => rows.size(),
+            'toCheck' => toCheck, 'toCheckCount' => waiting.size(), 'truncated' => WCF_Giving.truncated
         };
     }
 
@@ -167,6 +172,7 @@ global with sharing class WCF_AppGiving implements Callable {
         Contact c = d.getSObjectType() == Contact.SObjectType ? new Desk().people(new Set<Id>{ d }).get(d) : null;
         who.put('firstName', c == null ? null : c.FirstName);
         who.put('cantEmail', c != null && !gave(all) ? 'no_gift' : WCF_Thanks.cantEmail(c));
+        who.put('recordCount', all.size());
         who.put('truncated', WCF_Giving.truncated);
         return who;
     }
@@ -225,11 +231,20 @@ global with sharing class WCF_AppGiving implements Callable {
     static Map<String, Object> thanks() {
         Date since = WCF_AppApi.todayEt().addDays(-SETTLED_DAYS);
         Set<String> waiting = new Set<String>{ WCF_Thanks.TODO, WCF_Thanks.FAILED };
-        List<WCF_Donor_Thanks__c> rows = [SELECT Id, Kind__c, Status__c, Item__c, Item_Cost__c, Reason__c, Done_On__c, Done_By__r.Name, Tracking__c, Skip_Reason__c, Problem__c, Subject__c,
-                CreatedDate, Thanks_Key__c, Contact__c, Contact__r.Name, Contact__r.Email, Contact__r.MailingStreet, Contact__r.MailingCity, Contact__r.MailingState, Contact__r.MailingPostalCode,
-                Account__c, Account__r.Name, Account__r.BillingStreet, Account__r.BillingCity, Account__r.BillingState, Account__r.BillingPostalCode, Opportunity__c
-            FROM WCF_Donor_Thanks__c WHERE Status__c IN :waiting OR Done_On__c >= :since
-            WITH USER_MODE ORDER BY CreatedDate DESC, Id DESC LIMIT :MAX_ROWS];
+        // Two lists, so what is settled never pushes out what still waits. When a list is too long, the oldest to do are kept.
+        List<WCF_Donor_Thanks__c> toDo = thanksRows('Status__c IN :waiting', 'CreatedDate ASC, Id ASC', waiting, since);
+        List<WCF_Donor_Thanks__c> done = thanksRows('Status__c NOT IN :waiting AND Done_On__c >= :since', 'Done_On__c DESC, CreatedDate DESC, Id DESC', waiting, since);
+        Integer mailCount = 0, ownCount = 0, settledCount = done.size();
+        if (toDo.size() < MAX_ROWS) {
+            for (WCF_Donor_Thanks__c t : toDo) { if (t.Kind__c == WCF_Thanks.MAIL) mailCount++; else ownCount++; }
+        } else {
+            mailCount = [SELECT COUNT() FROM WCF_Donor_Thanks__c WHERE Status__c IN :waiting AND Kind__c = :WCF_Thanks.MAIL WITH USER_MODE];
+            ownCount = [SELECT COUNT() FROM WCF_Donor_Thanks__c WHERE Status__c IN :waiting AND Kind__c != :WCF_Thanks.MAIL WITH USER_MODE];
+        }
+        if (settledCount >= MAX_ROWS) settledCount = [SELECT COUNT() FROM WCF_Donor_Thanks__c WHERE Status__c NOT IN :waiting AND Done_On__c >= :since WITH USER_MODE];
+        List<WCF_Donor_Thanks__c> rows = new List<WCF_Donor_Thanks__c>();
+        for (Integer i = toDo.size() - 1; i >= 0; i--) rows.add(toDo[i]);   // shown newest first
+        rows.addAll(done);
         Set<Id> donors = new Set<Id>(), toWrite = new Set<Id>();
         for (WCF_Donor_Thanks__c t : rows) if (waiting.contains(t.Status__c) && t.Contact__c != null) toWrite.add(t.Contact__c);
         Map<Id, Contact> people = new Desk().people(toWrite);
@@ -266,7 +281,16 @@ global with sharing class WCF_AppGiving implements Callable {
                 settled.add(m);
             }
         }
-        return new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'settledDays' => SETTLED_DAYS, 'toDo' => todoRows, 'settled' => settled };
+        return new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'settledDays' => SETTLED_DAYS, 'toDo' => todoRows, 'settled' => settled,
+            'mailCount' => mailCount, 'ownCount' => ownCount, 'settledCount' => settledCount };
+    }
+
+    static List<WCF_Donor_Thanks__c> thanksRows(String which, String sortBy, Set<String> waiting, Date since) {
+        return Database.queryWithBinds('SELECT Id, Kind__c, Status__c, Item__c, Item_Cost__c, Reason__c, Done_On__c, Done_By__r.Name, Tracking__c, Skip_Reason__c, Problem__c, Subject__c, '
+            + 'CreatedDate, Thanks_Key__c, Contact__c, Contact__r.Name, Contact__r.Email, Contact__r.MailingStreet, Contact__r.MailingCity, Contact__r.MailingState, Contact__r.MailingPostalCode, '
+            + 'Account__c, Account__r.Name, Account__r.BillingStreet, Account__r.BillingCity, Account__r.BillingState, Account__r.BillingPostalCode, Opportunity__c '
+            + 'FROM WCF_Donor_Thanks__c WHERE ' + which + ' ORDER BY ' + sortBy + ' LIMIT ' + MAX_ROWS,
+            new Map<String, Object>{ 'waiting' => waiting, 'since' => since }, AccessLevel.USER_MODE);
     }
 
     static void settle(Map<String, Object> b) {
