@@ -28,7 +28,7 @@ const row = (s: Said, to: ChatTo, more: Partial<Row> = {}): Row => {
   return { ...r, lastOn: [s.at, ...r.answers.map((a) => a.at), ...r.tasks.map((t) => t.at)].sort().at(-1)! };
 };
 
-let rows: Row[] | null = null, read: string = hours(5);
+let rows: Row[] | null = null, read = { board: hours(2.2), rest: hours(5) };
 const keys = new Map<string, string>();
 const FLYER = said(1, COORDINATOR, "Can you look over the flyer before it goes to the printer?", 1.5), TIRE = said(2, TRAINER, "The trailer tire is low again. Can someone book it in before the next event?", 28);
 const STAND = said(4, ME, "Please bring the banner stand back to the office when you can.", 50), TAGS = said(5, ME, "Who has the box of name tags from the last pack-out?", 75);
@@ -46,6 +46,8 @@ const store = (): Row[] => (rows ??= [
   row(said(3, COORDINATOR, "The office is closed Friday. Mail goes out Thursday by noon.", 4), "everyone", {
     answers: [said(31, TRAINER, "Thanks. I'll pick up the mail bin on my way in.", 3.5), said(32, ME, "Good to know.", 3), said(33, COORDINATOR, "The spare key is with me if anyone needs in.", 2.5), said(34, TRAINER, "I do. I'll call you.", 2)],
   }),
+  row(said(7, TRAINER, "Two of the new vests came in the wrong size. I'm sending them back this week.", 23), "everyone", { answers: [said(71, ME, "Thanks for catching that.", 22)] }),
+  row(said(8, ME, "Holiday cards are in the front office. Sign them when you're in, please.", 52), "everyone", { answers: [said(81, COORDINATOR, "Signed. I left two pens with them.", 49)] }),
   row(STAND, "k9", { todo: task(STAND, null), answers: [said(41, TRAINER, "It's in my truck. I'll bring it Monday.", 47)] }),
   row(TAGS, "community", { todo: task(TAGS, null, [COORDINATOR, true, 70]), answers: [said(51, COORDINATOR, "Found it. It's on the shelf by the door.", 70)] }),
 ]);
@@ -61,7 +63,7 @@ const forMe = (r: Row, t: Task, track: TrackKey | null): boolean =>
 const tasksOf = (r: Row): Task[] => [...(r.todo && !r.removed ? [r.todo] : []), ...r.tasks];
 const seen = (track: TrackKey | null) => store().filter((r) => sees(r, track));
 
-function todo(env: Env, show: Exclude<ChatView, "all">): { r: Row; t: Task }[] {
+function todo(env: Env, show: Exclude<ChatView, "all" | "board">): { r: Row; t: Task }[] {
   const track = myTrack(env), all = seen(track).flatMap((r) => tasksOf(r).map((t) => ({ r, t })));
   if (show === "done") return all.filter(({ t }) => t.doneOn).sort((a, b) => b.t.doneOn!.localeCompare(a.t.doneOn!));
   return all.filter(({ r, t }) => !t.doneOn && (show === "asked" ? t.by === ME : forMe(r, t, track))).sort((a, b) => (a.t.due ?? "9999").localeCompare(b.t.due ?? "9999") || a.t.at.localeCompare(b.t.at));
@@ -72,14 +74,19 @@ const thread = (r: Row) => ({
   ...words(r), to: r.to, personId: r.personId, person: name(r.personId), removed: r.removed, lastOn: r.lastOn, tasks: tasksOf(r).map(line), answers: r.answers.map(words), answered: r.answers.length,
 });
 
+const news = (track: TrackKey | null, board: boolean): number =>
+  seen(track).filter((r) => (r.to === "everyone") === board).flatMap((r) => [...(r.removed ? [] : [r]), ...r.answers, ...r.tasks]).filter((s) => s.by !== ME && s.at > (board ? read.board : read.rest)).length;
+
 export function sampleChat(env: Env, show: ChatView, n: number): unknown {
   const people = mockStaff().staff.filter((s) => s.id !== ME).map((s) => ({ id: s.id, name: s.name, track: s.track })), track = myTrack(env), waiting = todo(env, "me").length;
-  if (show === "all") {
-    const got = seen(track).sort((a, b) => b.lastOn.localeCompare(a.lastOn));
-    return { people, track, waiting, tasks: [], threads: got.slice(0, n).map(thread), total: got.length };
+  const board = seen(track).filter((r) => r.to === "everyone"), last = board.flatMap((r) => [...(r.removed ? [] : [r]), ...r.answers]).sort((a, b) => b.at.localeCompare(a.at))[0];
+  const from = { news: news(track, true) + news(track, false), board: { total: board.length, news: news(track, true), who: last ? name(last.by) : null, mine: last?.by === ME, at: last?.at ?? null } };
+  if (show === "all" || show === "board") {
+    const got = (show === "board" ? board : seen(track).filter((r) => r.to !== "everyone")).sort((a, b) => b.lastOn.localeCompare(a.lastOn));
+    return { people, track, waiting, ...from, tasks: [], threads: got.slice(0, n).map(thread), total: got.length };
   }
   const got = todo(env, show), shown = got.slice(0, n);
-  return { people, track, waiting, tasks: shown.map(({ t }) => t.id), threads: [...new Set(shown.map(({ r }) => r))].map(thread), total: got.length };
+  return { people, track, waiting, ...from, tasks: shown.map(({ t }) => t.id), threads: [...new Set(shown.map(({ r }) => r))].map(thread), total: got.length };
 }
 /** The rows Home and "Everything waiting" get (WCF_AppTodo). */
 export const sampleAsks = (track: TrackKey | null): unknown[] =>
@@ -90,9 +97,9 @@ export const sampleAsks = (track: TrackKey | null): unknown[] =>
 const no = (code: string) => new SalesforceError("bad_request", code, code), missing = () => new SalesforceError("not_found", "not_found", "not_found");
 export function sampleChatSave(env: Env, step: "post" | "reply" | "task" | "done" | "remove" | "read" | "news", b: Record<string, unknown>): unknown {
   const track = myTrack(env), all = store(), now = new Date().toISOString(), key = typeof b.key === "string" ? b.key : "";
-  const news = () => seen(track).flatMap((r) => [...(r.removed ? [] : [r]), ...r.answers, ...r.tasks]).filter((s) => s.by !== ME && s.at > read).length;
-  if (step === "news") return { news: news() };
-  if (step === "read") { if (String(b.at) > read) read = String(b.at); return { news: news() }; }
+  const left = () => ({ news: news(track, true) + news(track, false) });
+  if (step === "news") return left();
+  if (step === "read") { const k = b.board === true ? "board" : "rest"; if (String(b.at) > read[k]) read[k] = String(b.at); return left(); }
   if (typeof b.due === "string" && b.due < todayEt()) throw no("bad_date");
   const mine = (): Said => ({ id: nextId(), by: ME, text: String(b.text), at: now }), asked = (s: Said): Task => ({ ...s, due: (b.due as string | null) ?? null, doneOn: null, doneById: null, steps: [] });
   if (step === "post") {

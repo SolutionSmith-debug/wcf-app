@@ -23,7 +23,7 @@ private class WCF_AppTeamChatTest {
         Map<String, Object> d = listed(u, show);
         System.assertEquals(200, d.get('_status'), String.valueOf(d));
         List<String> out = new List<String>();
-        if (show != 'all') {
+        if (show != 'all' && show != 'board') {
             // The things to do, in order, each found in the talk it is in.
             Map<Object, String> text = new Map<Object, String>();
             for (Object o : (List<Object>) d.get('threads')) for (Object k : (List<Object>) ((Map<String, Object>) o).get('tasks')) text.put(((Map<String, Object>) k).get('id'), (String) ((Map<String, Object>) k).get('text'));
@@ -56,10 +56,11 @@ private class WCF_AppTeamChatTest {
         write(lead, 'person', res.Id, 'Only us two', false, null);
         write(res, 'leadership', null, 'Res to leadership', false, null);
         Test.startTest();
-        System.assertEquals(new Set<String>{ 'For all', 'Dog to Resiliency', 'Only us two', 'Res to leadership' }, new Set<String>(words(lead, 'all')));
-        System.assertEquals(new Set<String>{ 'For all', 'Dog to Resiliency', 'Res to leadership' }, new Set<String>(words(other, 'all')), 'a message to one person is theirs alone');
-        System.assertEquals(new Set<String>{ 'For all', 'Dog to Resiliency', 'Only us two', 'Res to leadership' }, new Set<String>(words(res, 'all')));
-        System.assertEquals(new Set<String>{ 'For all', 'Dog to Resiliency' }, new Set<String>(words(dog, 'all')), 'their own, and everyone\'s');
+        System.assertEquals(new Set<String>{ 'Dog to Resiliency', 'Only us two', 'Res to leadership' }, new Set<String>(words(lead, 'all')));
+        System.assertEquals(new Set<String>{ 'Dog to Resiliency', 'Res to leadership' }, new Set<String>(words(other, 'all')), 'a message to one person is theirs alone');
+        System.assertEquals(new Set<String>{ 'Dog to Resiliency', 'Only us two', 'Res to leadership' }, new Set<String>(words(res, 'all')));
+        System.assertEquals(new Set<String>{ 'Dog to Resiliency' }, new Set<String>(words(dog, 'all')), 'their own');
+        for (User u : new List<User>{ lead, other, res, dog }) System.assertEquals(new List<String>{ 'For all' }, words(u, 'board'), 'the board is everyone\'s');
         Test.stopTest();
     }
 
@@ -179,7 +180,7 @@ private class WCF_AppTeamChatTest {
         Object mine = ((Map<String, Object>) ((List<Object>) t.get('answers'))[0]).get('id');
         Test.startTest();
         System.assertEquals(200, call(a, 'POST', 'remove', null, new Map<String, Object>{ 'id' => id }).get('_status'));
-        t = (Map<String, Object>) ((List<Object>) listed(b, 'all').get('threads'))[0];
+        t = (Map<String, Object>) ((List<Object>) listed(b, 'board').get('threads'))[0];
         System.assertEquals(true, t.get('removed'));
         System.assertEquals(null, t.get('text'));
         System.assertEquals(409, answer(b, id, 'Hello?').get('_status'));
@@ -195,11 +196,33 @@ private class WCF_AppTeamChatTest {
         System.assertEquals(1, news(b));
         System.assertEquals(0, news(a), 'one\'s own words are never new');
         String at = DateTime.now().addMinutes(1).formatGmt('yyyy-MM-dd\'T\'HH:mm:ss.SSS\'Z\'');
-        System.assertEquals(0, call(b, 'POST', 'read', null, new Map<String, Object>{ 'at' => at }).get('news'));
-        System.assertEquals(0, call(b, 'POST', 'read', null, new Map<String, Object>{ 'at' => '2026-01-01T00:00:00.000Z' }).get('news'), 'never moves back');
+        System.assertEquals(0, call(b, 'POST', 'read', null, new Map<String, Object>{ 'at' => at, 'board' => true }).get('news'));
+        System.assertEquals(0, call(b, 'POST', 'read', null, new Map<String, Object>{ 'at' => '2026-01-01T00:00:00.000Z', 'board' => true }).get('news'), 'never moves back');
         System.assertEquals(400, call(b, 'POST', 'read', null, new Map<String, Object>{ 'at' => 'x' }).get('_status'));
         answer(b, id, 'Hi');
         System.assertEquals(1, news(a), 'an answer is new too');
+        Test.stopTest();
+        System.assertEquals(1, [SELECT COUNT() FROM WCF_Team_Read__c WHERE User__c = :b.Id]);
+    }
+
+    @IsTest static void theBoardIsReadByItself() {
+        User a = WCF_AppTestRoles.staff('chata', new List<String>{ APP }), b = WCF_AppTestRoles.staff('chatb', new List<String>{ APP });
+        Object id = thread(write(a, 'everyone', null, 'Hello all', false, null)).get('id');
+        write(a, 'person', b.Id, 'Just you', false, null);
+        String at = DateTime.now().addMinutes(1).formatGmt('yyyy-MM-dd\'T\'HH:mm:ss.SSS\'Z\'');
+        Map<String, Object> d = listed(b, 'all'), board = (Map<String, Object>) d.get('board');
+        System.assertEquals(2, d.get('news'));
+        System.assertEquals(1, board.get('news'));
+        System.assertEquals(1, board.get('total'));
+        System.assertEquals('Zz ZZTEST chata', board.get('who'));
+        System.assertEquals(false, JSON.serialize(board).contains('Hello'), 'never the words');
+        Test.startTest();
+        System.assertEquals(1, call(b, 'POST', 'read', null, new Map<String, Object>{ 'at' => at }).get('news'), 'the board is still new');
+        System.assertEquals(0, call(b, 'POST', 'read', null, new Map<String, Object>{ 'at' => at, 'board' => true }).get('news'));
+        answer(b, id, 'Hi');
+        board = (Map<String, Object>) listed(a, 'board').get('board');
+        System.assertEquals(1, board.get('news'));
+        System.assertEquals('Zz ZZTEST chatb', board.get('who'), 'a reply counts as the last word');
         Test.stopTest();
         System.assertEquals(1, [SELECT COUNT() FROM WCF_Team_Read__c WHERE User__c = :b.Id]);
     }

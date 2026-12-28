@@ -2,18 +2,19 @@
  * WCF_AppTeamChat: Team chat, where staff write to each other in the app's Team Room (Seth and A.J., Dec 28 2026). A message
  * goes to everyone, to a responsibility (a track, or leadership) or to one person, and can ask for something to be done.
  *
- *   GET  /services/apexrest/wcfapp/v1/team-chat/list?show=all|me|asked|done&n=   messages with their answers, newest talk first
+ *   GET  /services/apexrest/wcfapp/v1/team-chat/list?show=all|board|me|asked|done&n=   messages with their answers, newest talk first
  *   GET  /services/apexrest/wcfapp/v1/team-chat/news                             how many things are new for the signed-in person
  *   POST .../post   {to, person, text, todo, due, key}    write one
  *   POST .../reply  {id, text, key}                       answer one
  *   POST .../task   {id, text, due, key}                  add something to do to a talk
  *   POST .../done   {id, done}                            check off something to do, or open it again
  *   POST .../remove {id}                                  take back one's own words
- *   POST .../read   {at}                                  the newest thing they have seen
+ *   POST .../read   {at, board}                           the newest thing they have seen, on the All staff board or in the rest
  *
  * Who sees a message: its writer; for "person", that person too; for a track, whoever is on it, and leadership (people on no
  * track, WCF_AppTracks); for "leadership", leadership; for "everyone", all staff with the app. Its answers go with it. One
- * someone may not see answers like one that isn't there.
+ * someone may not see answers like one that isn't there. The ones to everyone are the All staff board: a list of their own
+ * ("board"), never in "all", and how far someone has read is kept for each of the two.
  *
  * Something to do is the message itself, or a line added under it (a post with To_Do__c). It waits on whoever the talk is to;
  * between two people, on the one who didn't ask. Whoever sees it can check it off or open it again, and each time is kept with
@@ -39,7 +40,7 @@ global with sharing class WCF_AppTeamChat {
             if (r != 'list' && r != 'news') throw WCF_AppNextClass.stop(404, 'not_found');
             if (r == 'news') { WCF_AppNextClass.send(200, new Map<String, Object>{ 'news' => SYS.news() }); return; }
             String show = req.params.get('show'), n = req.params.get('n');
-            if (!new Set<String>{ 'all', 'me', 'asked', 'done' }.contains(show) || n == null || !Pattern.matches('[1-9][0-9]{0,2}', n) || Integer.valueOf(n) > MOST) throw WCF_AppNextClass.stop(400, 'bad_request');
+            if (!new Set<String>{ 'all', 'board', 'me', 'asked', 'done' }.contains(show) || n == null || !Pattern.matches('[1-9][0-9]{0,2}', n) || Integer.valueOf(n) > MOST) throw WCF_AppNextClass.stop(400, 'bad_request');
             WCF_AppNextClass.send(200, everything(show, Integer.valueOf(n)));
         } catch (Exception e) { WCF_AppNextClass.failed('team-chat GET', e); }
     }
@@ -67,9 +68,9 @@ global with sharing class WCF_AppTeamChat {
     // =========================== reading ===========================
 
     static Map<String, Object> everything(String show, Integer n) {
-        Map<String, Object> out = new Map<String, Object>{ 'people' => people(), 'track' => WCF_AppTracks.mine(), 'waiting' => SYS.count('me'), 'tasks' => new List<Object>() };
-        if (show == 'all') {
-            out.putAll(new Map<String, Object>{ 'threads' => threads(SYS.tops(n)), 'total' => SYS.count(show) });
+        Map<String, Object> out = new Map<String, Object>{ 'people' => people(), 'track' => WCF_AppTracks.mine(), 'waiting' => SYS.count('me'), 'tasks' => new List<Object>(), 'news' => SYS.news(), 'board' => board() };
+        if (show == 'all' || show == 'board') {
+            out.putAll(new Map<String, Object>{ 'threads' => threads(SYS.tops(show, n)), 'total' => SYS.count(show) });
             return out;
         }
         // The other lists are of things to do, in order, each with the talk it is in.
@@ -78,6 +79,12 @@ global with sharing class WCF_AppTeamChat {
         for (WCF_Team_Post__c p : SYS.tasks(show, n)) { ids.add(p.Id); talks.add(p.Parent__c == null ? p.Id : p.Parent__c); }
         out.putAll(new Map<String, Object>{ 'tasks' => ids, 'threads' => threads(SYS.talks(talks)), 'total' => SYS.count(show) });
         return out;
+    }
+
+    /** The All staff board from outside: how much is on it, how much of it is new, and who wrote last. Never the words. */
+    static Map<String, Object> board() {
+        WCF_Team_Post__c last = SYS.lastOnBoard();
+        return new Map<String, Object>{ 'total' => SYS.count('board'), 'news' => SYS.news(true), 'who' => last == null ? null : last.CreatedBy.Name, 'mine' => last != null && last.CreatedById == UserInfo.getUserId(), 'at' => last == null ? null : iso(last.CreatedDate) };
     }
 
     /** Who can be written to: everyone with the app but the person asking, with their track. */
@@ -223,11 +230,11 @@ global with sharing class WCF_AppTeamChat {
     }
 
     static Map<String, Object> seen(Map<String, Object> b) {
-        only(b, new Set<String>{ 'at' });
+        only(b, new Set<String>{ 'at', 'board' });
         DateTime at = null;
         try { at = (DateTime) JSON.deserialize('"' + String.escapeSingleQuotes(String.valueOf(b.get('at'))) + '"', DateTime.class); } catch (Exception e) { at = null; }
         if (at == null) throw WCF_AppNextClass.stop(400, 'bad_request');
-        SYS.read(at > System.now() ? System.now() : at);
+        SYS.read(at > System.now() ? System.now() : at, b.get('board') == true);
         return new Map<String, Object>{ 'news' => SYS.news() };
     }
 
@@ -302,9 +309,9 @@ global with sharing class WCF_AppTeamChat {
         /** Our own fixed words only. */
         String quoted(Set<String> xs) { return '\'' + String.join(new List<String>(xs), '\',\'') + '\''; }
 
-        /** 'all': talks. The rest: things to do, whether the message itself or a line added under it. */
+        /** 'board': the talks to everyone. 'all': every other talk. The rest: things to do, whether the message itself or a line added under it. */
         String wanted(String show) {
-            if (show == 'all') return 'WHERE Parent__c = null AND ' + mine('');
+            if (show == 'all' || show == 'board') return 'WHERE Parent__c = null AND Audience__c ' + (show == 'board' ? '=' : '!=') + ' \'' + EVERYONE + '\' AND ' + mine('');
             return 'WHERE To_Do__c = true AND Removed__c = false AND Done_On__c ' + (show == 'done' ? '!=' : '=') + ' null' + (show == 'asked' ? ' AND CreatedById = \'' + UserInfo.getUserId() + '\'' : '')
                 + ' AND ((Parent__c = null AND ' + mine('') + forMe(show, '') + ') OR (Parent__c != null AND ' + mine('Parent__r.') + forMe(show, 'Parent__r.') + '))';
         }
@@ -312,7 +319,7 @@ global with sharing class WCF_AppTeamChat {
         String forMe(String show, String at) {
             return show != 'me' ? '' : ' AND ((' + at + 'Audience__c = \'' + PERSON + '\' AND CreatedById != \'' + UserInfo.getUserId() + '\') OR ' + at + 'Audience__c IN (' + quoted(theirs()) + '))';
         }
-        List<WCF_Team_Post__c> tops(Integer n) { return Database.query(FIELDS + wanted('all') + ' ORDER BY Last_On__c DESC NULLS LAST, Id DESC LIMIT :n'); }
+        List<WCF_Team_Post__c> tops(String show, Integer n) { return Database.query(FIELDS + wanted(show) + ' ORDER BY Last_On__c DESC NULLS LAST, Id DESC LIMIT :n'); }
         List<WCF_Team_Post__c> tasks(String show, Integer n) {
             // What waits on someone goes by the day it's needed, then the longest wait.
             return Database.query(FIELDS + wanted(show) + ' ORDER BY ' + (show == 'done' ? 'Done_On__c DESC' : 'Due_On__c ASC NULLS LAST, CreatedDate ASC') + ', Id DESC LIMIT :n');
@@ -382,19 +389,31 @@ global with sharing class WCF_AppTeamChat {
             return out;
         }
 
-        /** Written by someone else since they last looked. Someone who never looked gets the last week. */
-        Integer news() {
-            Id me = UserInfo.getUserId();
-            List<WCF_Team_Read__c> r = [SELECT Read_On__c FROM WCF_Team_Read__c WHERE User_Key__c = :String.valueOf(me)];
-            DateTime since = r.isEmpty() || r[0].Read_On__c == null ? System.now().addDays(-NEW_DAYS) : r[0].Read_On__c;
-            String w = 'SELECT COUNT() FROM WCF_Team_Post__c WHERE Removed__c = false AND CreatedDate > :since AND CreatedById != :me AND ';
-            return Database.countQuery(w + 'Parent__c = null AND ' + mine('')) + Database.countQuery(w + 'Parent__c != null AND ' + mine('Parent__r.'));
+        /** The newest thing on the All staff board that is still there. */
+        WCF_Team_Post__c lastOnBoard() {
+            List<WCF_Team_Post__c> ps = [SELECT CreatedById, CreatedBy.Name, CreatedDate FROM WCF_Team_Post__c WHERE Removed__c = false AND (Audience__c = :EVERYONE OR Parent__r.Audience__c = :EVERYONE) ORDER BY CreatedDate DESC, Id DESC LIMIT 1];
+            return ps.isEmpty() ? null : ps[0];
         }
-        void read(DateTime at) {
+
+        /** Written by someone else since they last looked, on the board and in the rest. */
+        Integer news() { return news(true) + news(false); }
+        /** Someone who never looked gets the last week. Until they open the board, it goes by the rest. */
+        Integer news(Boolean onBoard) {
+            Id me = UserInfo.getUserId();
+            List<WCF_Team_Read__c> r = [SELECT Read_On__c, Board_Read_On__c FROM WCF_Team_Read__c WHERE User_Key__c = :String.valueOf(me)];
+            DateTime since = r.isEmpty() ? null : onBoard && r[0].Board_Read_On__c != null ? r[0].Board_Read_On__c : r[0].Read_On__c;
+            if (since == null) since = System.now().addDays(-NEW_DAYS);
+            String w = 'SELECT COUNT() FROM WCF_Team_Post__c WHERE Removed__c = false AND CreatedDate > :since AND CreatedById != :me AND ', which = 'Audience__c ' + (onBoard ? '=' : '!=') + ' \'' + EVERYONE + '\' AND ';
+            return Database.countQuery(w + 'Parent__c = null AND ' + which + mine('')) + Database.countQuery(w + 'Parent__c != null AND Parent__r.' + which + mine('Parent__r.'));
+        }
+        void read(DateTime at, Boolean onBoard) {
             String me = UserInfo.getUserId();
-            List<WCF_Team_Read__c> r = [SELECT Read_On__c FROM WCF_Team_Read__c WHERE User_Key__c = :me];
-            if (!r.isEmpty() && r[0].Read_On__c >= at) return;   // another tab is further on
-            upsert new WCF_Team_Read__c(User_Key__c = me, User__c = me, Read_On__c = at) User_Key__c;
+            List<WCF_Team_Read__c> r = [SELECT Read_On__c, Board_Read_On__c FROM WCF_Team_Read__c WHERE User_Key__c = :me];
+            DateTime rest = r.isEmpty() ? null : r[0].Read_On__c, board = r.isEmpty() ? null : r[0].Board_Read_On__c;
+            if (rest == null) rest = System.now().addDays(-NEW_DAYS);
+            if (board == null) board = rest;   // reading one of the two never marks the other
+            if (at <= (onBoard ? board : rest)) return;   // another tab is further on
+            upsert new WCF_Team_Read__c(User_Key__c = me, User__c = me, Read_On__c = onBoard ? rest : at, Board_Read_On__c = onBoard ? at : board) User_Key__c;
         }
 
         List<String> addresses(Set<Id> people) {

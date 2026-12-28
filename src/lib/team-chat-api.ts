@@ -6,6 +6,9 @@ import type { ChatData, ChatSaved, ChatView, NewMessage, NewTask } from "./team-
 /** Fired when this person has seen what was new, with how many are left, so the header's count follows. */
 export const CHAT_SEEN_EVENT = "wcf:chat-seen";
 
+/** Gives the header its count. */
+export const sayNews = (left: number) => { window.dispatchEvent(new CustomEvent(CHAT_SEEN_EVENT, { detail: left })); };
+
 const post = <T>(path: string, body: unknown, key?: string) =>
   staffSend<T>(`/api/team-chat${path}`, { method: "POST", body: JSON.stringify(body), ...(key ? { headers: { "X-WCF-Save": key } } : {}) });
 const one = (id: string) => `/${encodeURIComponent(id)}`;
@@ -18,7 +21,7 @@ export const chatApi = {
   task: (id: string, t: NewTask) => saveOnce(`team-chat-task:${id}`, t, (key) => post<ChatSaved>(`${one(id)}/task`, t, key)),
   done: (id: string, done: boolean) => post<ChatSaved>(`${one(id)}/done`, { done }),
   remove: (id: string) => post<{ ok: true }>(`${one(id)}/remove`, {}),
-  read: (at: string) => post<{ news: number }>("/read", { at }).then((r) => { window.dispatchEvent(new CustomEvent(CHAT_SEEN_EVENT, { detail: r.news })); }),
+  read: (at: string, board: boolean) => post<{ news: number }>("/read", { at, board }).then((r) => sayNews(r.news)),
 };
 
 export function chatErrorText(e: unknown): string {

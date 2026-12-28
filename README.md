@@ -237,6 +237,7 @@ The staff side is called the Team Room. Its chat, `/team-chat`, runs as the sign
 only. It has no switch: it works once the class, its three objects and the class access in `WCF_App_User` are in the org, and before that the page says it isn't
 available. The page looks for new messages once a minute while someone is using it, and the count in the header every 5 minutes. An ask sends one neutral email through the same mail settings as every other email.
 A conversation can hold several tasks, each with its own box and its own history of who checked it off or opened it again. Several added within an hour are one email.
+What is for everyone goes on the All staff board (`/team-chat/all-staff`), a page of its own with its messages and its activity. Team chat shows how much on it is new.
 
 ## State registrations
 Super admins keep one list at `/state-registrations` of where WCF is registered to ask for gifts and where it files corporate reports, with due dates, next steps and
