@@ -43,6 +43,7 @@ import { CALL_ABOUT, CALL_WHEN, NOTICE_VERSION, type Env, type MemberVars, type 
 import { applyOpen } from "./application-data";
 import { tagOpen } from "./dog-tag-open";
 import { fitnessOpen } from "./fitness-data";
+import { foodOpen, labsOpen } from "./health-open";
 import { workbookOpen } from "./workbook-data";
 import { handlersMayLook } from "./dog-lessons";
 import { shopOpen } from "./shop";
@@ -372,7 +373,7 @@ member.get("/session", requireMember, noInput, (c) =>
   c.json({
     idleSeconds: quietLeft(c.get("member").seenAt), expiresAt: c.get("member").createdAt + MEMBER_ABSOLUTE_S, sampleData: useMock(c.env, c.req.url),
     noticesChanged: c.get("member").noticeVersion !== NOTICE_VERSION, applyOpen: applyOpen(c.env, c.req.url),
-    communityOpen: communityOpen(c.env, c.req.url), fitnessOpen: fitnessOpen(c.env, c.req.url), workbookOpen: workbookOpen(c.env, c.req.url), dogLessonsOpen: handlersMayLook(c.env, c.req.url), shopOpen: shopOpen(c.env, c.req.url), tagOpen: tagOpen(c.env, c.req.url),
+    communityOpen: communityOpen(c.env, c.req.url), fitnessOpen: fitnessOpen(c.env, c.req.url), labsOpen: labsOpen(c.env, c.req.url), foodOpen: foodOpen(c.env, c.req.url), workbookOpen: workbookOpen(c.env, c.req.url), dogLessonsOpen: handlersMayLook(c.env, c.req.url), shopOpen: shopOpen(c.env, c.req.url), tagOpen: tagOpen(c.env, c.req.url),
     sharedAccount: isShared(c.env, c.get("member").contactId),
   }));
 

@@ -7,6 +7,7 @@
  *
  * Heats: one WCF_Dog_Heat__c for each cycle, with the first day signs were seen. The dates around it and the estimate of the
  * next one are worked out in the app (src/lib/dog-health.ts), never stored.
+ * DNA: one WCF_Dog_DNA__c for each dog, typed from its report by staff (WCF_AppDogs).
  * Shots: the "Vaccination record" uploads (WCF_Handler_Upload__c) are the only place they are kept.
  */
 public without sharing class WCF_DogHealth {
@@ -126,9 +127,71 @@ public without sharing class WCF_DogHealth {
         } catch (Exception e) { return null; }
     }
     /** What was tested for, line by line. */
-    public static List<Object> tests(List<WCF_Dog_Test__c> rows) {
+    public static List<Object> tests(List<WCF_Dog_Test__c> rows) { return WCF_Labs.views(rows); }
+
+    // =========================== DNA ===========================
+    // The report's lists are kept as lines of text, "name | value", in the report's own order. The same words and limits as
+    // src/lib/dog-dna.ts. Nothing here says what a marker means.
+    static final Set<String> MARKER_RESULTS = new Set<String>{ 'Clear', 'Carrier', 'Notable', 'At risk or affected', 'No result' };
+    static final Set<String> PARENT_ANSWERS = new Set<String>{ 'Confirmed', 'Does not match', 'Not tested' };
+    static final Integer BREEDS_MAX = 20, MARKERS_MAX = 100, DNA_TEXT_MAX = 80, REPORT_NUMBER_MAX = 40;
+
+    /** One dog's report. forStaff: with its number, and what it says about the parents on record. */
+    public static Map<String, Object> dna(WCF_Dog_DNA__c r, Boolean forStaff) {
+        if (r == null) return null;
+        List<Object> breeds = new List<Object>();
+        for (List<String> p : pairs(r.Breeds__c)) breeds.add(new Map<String, Object>{ 'name' => p[0], 'percent' => Decimal.valueOf(p[1]) });
+        Map<String, Object> m = new Map<String, Object>{ 'testedOn' => ymd(r.Tested_On__c), 'lab' => r.Lab__c, 'breeds' => breeds, 'markers' => markers(r), 'inbreeding' => r.Inbreeding__c };
+        if (forStaff) m.putAll(new Map<String, Object>{ 'reportNumber' => r.Report_Number__c, 'father' => r.Father_Match__c, 'mother' => r.Mother_Match__c });
+        return m;
+    }
+    public static List<Object> markers(WCF_Dog_DNA__c r) {
         List<Object> out = new List<Object>();
-        for (WCF_Dog_Test__c t : rows) out.add(new Map<String, Object>{ 'test' => t.Tested_For__c, 'result' => t.Result__c });
+        for (List<String> p : pairs(r.Markers__c)) out.add(new Map<String, Object>{ 'name' => p[0], 'result' => p[1] });
         return out;
+    }
+    static List<List<String>> pairs(String lines) {
+        List<List<String>> out = new List<List<String>>();
+        if (lines != null) for (String l : lines.split('\n')) if (l.contains(' | ')) out.add(new List<String>{ l.substringBeforeLast(' | ').trim(), l.substringAfterLast(' | ').trim() });
+        return out;
+    }
+
+    /** Keeps what a report says, in place of the one the dog had. The caller has checked who may. */
+    public static void saveDna(Id dogId, Map<String, Object> b) {
+        List<Dog__c> one = [SELECT Id FROM Dog__c WHERE Id = :dogId FOR UPDATE];
+        List<WCF_Dog_DNA__c> had = [SELECT Id FROM WCF_Dog_DNA__c WHERE Dog__c = :dogId ORDER BY CreatedDate];
+        WCF_Dog_DNA__c r = new WCF_Dog_DNA__c(Id = had.isEmpty() ? null : had[0].Id, Dog__c = dogId, Lab__c = brief(b.get('lab'), DNA_TEXT_MAX), Report_Number__c = brief(b.get('reportNumber'), REPORT_NUMBER_MAX),
+            Tested_On__c = b.get('testedOn') == null ? null : day(b.get('testedOn') instanceof String ? (String) b.get('testedOn') : null), Father_Match__c = answer(b.get('father')), Mother_Match__c = answer(b.get('mother')),
+            Breeds__c = lines(b.get('breeds'), BREEDS_MAX, true), Markers__c = lines(b.get('markers'), MARKERS_MAX, false), Inbreeding__c = b.get('inbreeding') == null ? null : percent(b.get('inbreeding')));
+        if ((b.get('testedOn') != null && (r.Tested_On__c == null || r.Tested_On__c > todayEt())) || (r.Breeds__c == null && r.Markers__c == null)) throw no('bad_request');
+        upsert r;
+    }
+    public static void removeDna(Id dogId) { delete [SELECT Id FROM WCF_Dog_DNA__c WHERE Dog__c = :dogId]; }
+
+    static String brief(Object raw, Integer max) {
+        if (raw == null) return null;
+        if (!(raw instanceof String) || ((String) raw).trim().length() > max) throw no('bad_request');
+        return String.isBlank((String) raw) ? null : ((String) raw).trim();
+    }
+    static String answer(Object raw) {
+        if (!(raw instanceof String) || !PARENT_ANSWERS.contains((String) raw)) throw no('bad_request');
+        return (String) raw;
+    }
+    static Decimal percent(Object raw) {
+        Decimal n = WCF_Labs.num(raw);
+        if (n == null || n < 0 || n > 100) throw no('bad_request');
+        return n.setScale(2);
+    }
+    static String lines(Object raw, Integer max, Boolean breeds) {
+        if (!(raw instanceof List<Object>) || ((List<Object>) raw).size() > max) throw no('bad_request');
+        List<String> out = new List<String>();
+        for (Object o : (List<Object>) raw) {
+            Map<String, Object> m = o instanceof Map<String, Object> ? (Map<String, Object>) o : new Map<String, Object>();
+            String name = brief(m.get('name'), DNA_TEXT_MAX);
+            if (name == null || name.contains('|') || name.contains('\n')) throw no('bad_request');
+            if (!breeds && !(m.get('result') instanceof String && MARKER_RESULTS.contains((String) m.get('result')))) throw no('bad_request');
+            out.add(name + ' | ' + (breeds ? percent(m.get('percent')).toPlainString() : (String) m.get('result')));
+        }
+        return out.isEmpty() ? null : String.join(out, '\n');
     }
 }

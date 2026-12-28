@@ -1,18 +1,20 @@
 import { useState } from "react";
 import { api } from "../lib/api";
 import { heatNow, nextHeat, type DogRow } from "../lib/dog-health";
-import { todayEt } from "../lib/format";
+import { shortDate, todayEt } from "../lib/format";
+import { outside } from "../lib/labs";
 import { onLink } from "../lib/router";
 import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
+import { DogFood } from "../components/DogFood";
+import { Filter } from "../components/Filter";
 import { FirstRows } from "../components/FirstRows";
 import { HeatKey, HeatMonths, HeatStrip, heatWords } from "../components/HeatForm";
 import { PageTabs } from "../components/PageTabs";
 import { PersonLink, Section } from "../components/Section";
 
 /** Every dog in Salesforce, and when each female was or may be in heat. A dog's name opens its own page. */
-export function DogsPage({ tab }: { tab: "list" | "heat" }) {
-  const { data: d, err, retry } = useData(api.dogs, "dogs");
+export function DogsPage({ tab }: { tab: "list" | "heat" | "labs" | "food" }) {
   return (
     <>
       <div className="page-head">
@@ -22,11 +24,58 @@ export function DogsPage({ tab }: { tab: "list" | "heat" }) {
       <PageTabs label="Dogs" tabs={[
         { href: "/service-dog/dogs", label: "All dogs", on: tab === "list" },
         { href: "/service-dog/dogs?tab=heat", label: "Heat calendar", on: tab === "heat" },
+        { href: "/service-dog/dogs?tab=labs", label: "Lab results", on: tab === "labs" },
+        { href: "/service-dog/dogs?tab=food", label: "Food guide", on: tab === "food" },
       ]} />
-      {err && <LoadError err={err} retry={retry} />}
-      {!d && !err && <p className="empty">Loading…</p>}
-      {d && (tab === "heat" ? <Heats dogs={d.dogs} /> : <All dogs={d.dogs} />)}
+      {tab === "labs" ? <Labs /> : tab === "food" ? <DogFood lookUp={api.dogFood} staff /> : <DogLists tab={tab} />}
     </>
+  );
+}
+
+function DogLists({ tab }: { tab: "list" | "heat" }) {
+  const { data: d, err, retry } = useData(api.dogs, "dogs");
+  if (err) return <LoadError err={err} retry={retry} />;
+  if (!d) return <p className="empty">Loading…</p>;
+  return tab === "heat" ? <Heats dogs={d.dogs} /> : <All dogs={d.dogs} />;
+}
+
+/** The latest papers of every dog. The numbers say how many results sit outside the paper's own range; a dog's page has the lines. */
+function Labs() {
+  const { data, err, retry } = useData(api.dogLabs, "dog-labs");
+  const [only, setOnly] = useState(false);
+  if (err) return <LoadError err={err} retry={retry} />;
+  if (!data) return <p className="empty">Loading…</p>;
+  const all = data.rows.map((r) => ({ ...r, out: outside(r.lines) })), rows = only ? all.filter((r) => r.out.length) : all;
+  return (
+    <Section id="labs" title="Lab results" count={rows.length} hint="Every lab paper with its results filled in, newest first. Outside means outside the range printed on that paper. It isn't a diagnosis.">
+      {all.length > 0 && (
+        <Filter label="Show">
+          <button type="button" className="chip" aria-pressed={!only} onClick={() => setOnly(false)}>All papers</button>
+          <button type="button" className="chip" aria-pressed={only} onClick={() => setOnly(true)}>With results outside the range</button>
+        </Filter>
+      )}
+      {rows.length === 0 ? <p className="empty">{all.length ? "None are outside the range on their paper." : "No lab results are filled in yet."}</p> : (
+        <FirstRows key={String(only)} rows={rows} what="papers">
+          {(shown) => (
+            <table className="dtable">
+              <caption className="sr-only">Lab papers</caption>
+              <thead><tr><th scope="col">Dog</th><th scope="col">Date</th><th scope="col">Tests</th><th scope="col">Outside the range</th><th scope="col">Sent by</th></tr></thead>
+              <tbody>
+                {shown.map((r) => (
+                  <tr key={r.id}>
+                    <td data-label="Dog"><a className="go" href={`/service-dog/dogs/${r.dogId}#labs`} onClick={onLink}>{r.dogName}</a></td>
+                    <td data-label="Date">{r.date ? shortDate(r.date) : "No date"}</td>
+                    <td data-label="Tests">{r.lines.length}</td>
+                    <td data-label="Outside the range">{r.out.length ? <strong>{r.out.length}: {r.out.slice(0, 3).map((l) => l.test).join(", ")}{r.out.length > 3 && ` and ${r.out.length - 3} more`}</strong> : "None"}</td>
+                    <td data-label="Sent by">{r.handlerName ?? "Not recorded"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </FirstRows>
+      )}
+    </Section>
   );
 }
 

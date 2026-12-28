@@ -3,8 +3,8 @@ import { env } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { json, outside } from "./member-helpers";
-import { heatFrom, testsIn } from "../worker/dog-health";
-import { shapeDog, shapeDogs } from "../worker/dogs";
+import { heatFrom } from "../worker/dog-health";
+import { shapeDog, shapeDogLabs, shapeDogs } from "../worker/dogs";
 import { USUAL_GAP, dogAge, heatKeys, heatNow, nextHeat, paperKeys, plusDays, type DogList, type DogProfile, type MemberDogHealth } from "../src/lib/dog-health";
 
 const APP = "https://app.warriorschoice.org", LOCAL = "http://localhost:5173";
@@ -68,10 +68,6 @@ describe("what someone sends", () => {
     for (const bad of [{ on: "2026-12-25" }, { on: "2026-02-30" }, { on: "1990-01-01" }, { on: null }, { signs: ["Limping"] }, { signs: "Bleeding" }, { note: "x".repeat(501) }, { note: 5 }])
       expect(heatFrom({ ...ok, ...bad }, "2026-12-24"), JSON.stringify(bad)).toBeNull();
   });
-  it("lab lines: a name each, at most 40", () => {
-    expect(testsIn([{ test: " Heartworm ", result: "Negative", normal: "leak" }, { test: "", result: "x" }, "no"])).toEqual([{ test: "Heartworm", result: "Negative" }]);
-    expect(testsIn(Array.from({ length: 60 }, () => ({ test: "a" })))).toHaveLength(40);
-  });
 });
 
 const fact = (id: string, name: string, sex: string) => ({ id, name, sex, status: "Retired", breed: null, bornOn: "2020-02-02", ownerPhone: "leak" });
@@ -79,7 +75,9 @@ const dog = (over: Record<string, unknown> = {}) => ({
   ...fact(DOG, "Luna", "Female"), photo: true, chip: "985", programId: "D-1", mayChange: true, secret: "leak",
   handlers: [{ personId: "003WK000000TESTAAA", name: "Ann Example", status: "Active", on: "2026-01-01", now: true, email: "leak@example.org" }, { personId: "bad", name: "leak" }],
   heats: [{ id: HEAT, on: "2026-12-01", signs: ["Bleeding", "leak"], note: "n", seen: false, byHandler: "Ann Example", byStaff: false }],
-  papers: [{ id: "a0XWK000000PAPERAA", category: "Lab result", takenOn: "2026-11-01", documentId: "069WK00000TEST1AAA", tests: [{ test: "Heartworm", result: "Negative" }] }],
+  papers: [{ id: "a0XWK000000PAPERAA", category: "Lab result", takenOn: "2026-11-01", documentId: "069WK00000TEST1AAA", tests: [{ test: "Heartworm", result: "Negative", vet: "leak" }] }],
+  dna: { testedOn: "2026-03-10", lab: "Made-up Lab", reportNumber: "R-1", breeds: [{ name: "Belgian Malinois", percent: 100, x: "leak" }], markers: [{ name: "Marker A", result: "Carrier" }, { name: "Marker B", result: "leak" }], inbreeding: 5, father: "Confirmed", mother: "leak", by: "leak" },
+  familyDna: { sire: [{ name: "Marker A", result: "Clear" }], dam: null, onFile: [DAD, "leak"] },
   family: {
     litter: { name: "Litter A", bornOn: "2020-02-02" }, sire: { ...fact(DAD, "Duke", "Male"), sire: null, dam: fact(MOM, "Freya", "Female") }, dam: null,
     siblings: [{ ...fact(MOM, "Sage", "Female"), kin: "littermate" }, { ...fact(DAD, "Odd", "Male"), kin: "cousin" }], puppies: [{ ...fact(DAD, "Pip", "Male"), withId: MOM, withName: "Atlas" }], grandpuppies: [],
@@ -95,9 +93,19 @@ describe("what staff get", () => {
     expect(d.heats[0].signs).toEqual(["Bleeding"]);
     expect(d.papers[0].fileUrl).toBe(`${SF}/lightning/r/ContentDocument/069WK00000TEST1AAA/view`);
     expect(d.family.siblings.map((s) => s.name)).toEqual(["Sage"]);
+    expect(d.papers[0].tests).toEqual([{ test: "Heartworm", result: "Negative", unit: null, low: null, high: null }]);
+    expect(d.dna).toEqual({ testedOn: "2026-03-10", lab: "Made-up Lab", breeds: [{ name: "Belgian Malinois", percent: 100 }], markers: [{ name: "Marker A", result: "Carrier" }], inbreeding: 5, staff: { reportNumber: "R-1", father: "Confirmed", mother: "Not tested" } });
+    expect(d.familyDna).toEqual({ sire: [{ name: "Marker A", result: "Clear" }], dam: null, onFile: [DAD] });
     expect(d.family.sire?.dam?.name).toBe("Freya");
     expect(shapeDog(dog({ sex: "Male" }), SF).heats).toEqual([]);
     expect(shapeDogs({ dogs: [{ ...fact(DAD, "Duke", "Male"), heats: [{ on: "2026-01-01" }] }, { id: "bad" }] })).toMatchObject({ mayChange: false, dogs: [{ name: "Duke", heats: [] }] });
+  });
+});
+
+describe("every lab paper on one list", () => {
+  it("keeps the known fields and drops a row without its dog", () => {
+    const row = { id: "a0XWK000000PAPERAA", dogId: DOG, dogName: "Luna", handlerName: "Ann Example", handlerEmail: "leak", takenOn: "2026-11-01", tests: [{ test: "ALT", result: "40", unit: "U/L", low: 10, high: 100 }] };
+    expect(shapeDogLabs({ rows: [row, { ...row, dogId: "leak" }] }).rows).toEqual([{ id: row.id, dogId: DOG, dogName: "Luna", handlerName: "Ann Example", date: "2026-11-01", lines: row.tests }]);
   });
 });
 
@@ -158,6 +166,20 @@ describe("the staff routes", () => {
       ["dog.heat_added", DOG, "ok"], ["dog.heat_seen", HEAT, "ok"], ["dog.heat_removed", HEAT, "ok"], ["dog.parents", DOG, "ok"],
     ]);
     expect(JSON.stringify(rows)).not.toMatch(/private|Swelling/);
+  });
+
+  it("a DNA report: the whole of it goes on, and the log gets the dog only", async () => {
+    const ck = await signIn(() => json(dog()));
+    const report = { testedOn: "2026-03-10", lab: "Made-up Lab", reportNumber: null, breeds: [{ name: "Belgian Malinois", percent: 100 }], markers: [{ name: "Marker A", result: "Carrier" }], inbreeding: null, father: "Confirmed", mother: "Not tested" };
+    for (const bad of [{ testedOn: plusDays(today(), 1) }, { father: "Yes" }, { markers: [{ name: "Marker A", result: "Bad" }] }, { breeds: [], markers: [] }, { inbreeding: 101 }, { dog: DAD }])
+      expect((await post(ck, `${DOG}/dna`, { ...report, ...bad })).status, JSON.stringify(bad)).toBe(400);
+    expect(sent).toEqual([]);
+    expect((await post(ck, `${DOG}/dna`, report)).status).toBe(200);
+    expect((await post(ck, `${DOG}/dna/remove`)).status).toBe(200);
+    expect(sent).toEqual([{ path: "/dna", body: { dog: DOG, ...report } }, { path: "/dna/remove", body: { dog: DOG } }]);
+    const rows = await logged();
+    expect(rows.map((r) => [r.action, r.record_id])).toEqual([["dog.dna", DOG], ["dog.dna_removed", DOG]]);
+    expect(JSON.stringify(rows)).not.toMatch(/Malinois|Marker|Carrier|Made-up/);
   });
 
   it("refuse what can't be right before Salesforce hears of it", async () => {
@@ -241,8 +263,8 @@ describe("sample dogs, on localhost", () => {
     // One WCF saw long ago can still be put right.
     expect((await send("/heat/change", { ...fix, heat: first.dogs[0].heats[0].ref, on: plusDays(today(), -190) })).d.dogs[0].heats[0].on).toBe(plusDays(today(), -190));
     const lab = first.dogs[0].papers.find((p) => p.category === "Lab result")!;
-    const tested = await send("/tests", { paper: lab.ref, tests: [{ test: "Giardia", result: null }] });
-    expect(tested.d.dogs[0].papers.find((p) => p.category === "Lab result")!.tests).toEqual([{ test: "Giardia", result: null }]);
-    expect((await send("/tests", { paper: lab.ref, tests: [{ test: "Giardia", result: null, normal: "x" }] })).status).toBe(400);
+    const tested = await send("/tests", { paper: lab.ref, tests: [{ test: "Giardia", result: null, unit: null, low: null, high: null }] });
+    expect(tested.d.dogs[0].papers.find((p) => p.category === "Lab result")!.tests).toEqual([{ test: "Giardia", result: null, unit: null, low: null, high: null }]);
+    expect((await send("/tests", { paper: lab.ref, tests: [{ test: "Giardia", result: null, unit: null, low: null, high: null, normal: "x" }] })).status).toBe(400);
   });
 });

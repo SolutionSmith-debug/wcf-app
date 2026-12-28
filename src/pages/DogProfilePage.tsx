@@ -6,8 +6,11 @@ import { onLink } from "../lib/router";
 import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { DogFace, staffDogPhoto } from "../components/DogPhoto";
+import { DnaForm } from "../components/DnaForm";
+import { DnaReport } from "../components/DnaReport";
 import { FirstRows } from "../components/FirstRows";
 import { HeatForm, HeatKey, HeatMonths, HeatStrip, dogError, heatWhy, heatWords } from "../components/HeatForm";
+import { LabLines } from "../components/LabLines";
 import { PersonLink, Section } from "../components/Section";
 
 /** One change at a time: while it saves, what went wrong, and what it did. The answer is the whole dog, so the page shows it at once. */
@@ -57,6 +60,7 @@ export function DogProfilePage({ id }: { id: string }) {
       </section>
       {d.sex !== "Male" && <Heats d={d} onDog={setChanged} />}
       <Family d={d} onDog={setChanged} />
+      <Dna d={d} onDog={setChanged} />
       <Papers papers={d.papers} />
     </>
   );
@@ -121,24 +125,29 @@ function HeatRow({ h, mayChange, busy, onStep }: { h: StaffHeat; mayChange: bool
 
 // ── family ───────────────────────────────────────────────────────────────────
 
-/** One relative. Its name opens that dog's page. */
-function Kin({ d, what }: { d: DogFacts | null; what: string }) {
+/** One relative. Its name opens that dog's page. note: what a DNA report adds, in words. */
+function Kin({ d, what, note }: { d: DogFacts | null; what: string; note?: string | null }) {
   if (!d) return <span className="kin unknown"><strong>Not recorded</strong><span>{what}</span></span>;
-  return <a className="kin cut" href={`/service-dog/dogs/${d.id}`} onClick={onLink}><strong>{d.name}</strong><span>{[what, d.status].filter(Boolean).join(" · ")}</span></a>;
+  return <a className="kin cut" href={`/service-dog/dogs/${d.id}`} onClick={onLink}><strong>{d.name}</strong><span>{[what, d.status].filter(Boolean).join(" · ")}</span>{note && <span>{note}</span>}</a>;
 }
-const Side = ({ p, what }: { p: DogParent | null; what: "Father" | "Mother" }) => (
+/** Whether this dog's own report confirms a parent, and whether that parent has a report. */
+function parentNote(d: DogProfile, k: "father" | "mother", p: DogParent | null): string | null {
+  const said = d.dna?.staff?.[k], own = p && d.familyDna.onFile.includes(p.id) ? "DNA on file" : null;
+  return [said === "Confirmed" ? "Confirmed by DNA" : said === "Does not match" ? "DNA does not match" : null, own].filter(Boolean).join(" · ") || null;
+}
+const Side = ({ p, what, note }: { p: DogParent | null; what: "Father" | "Mother"; note: string | null }) => (
   <div className="tree-side">
     {p && (p.sire || p.dam) && <><div className="tree-top"><Kin d={p.sire} what="Grandfather" /><Kin d={p.dam} what="Grandmother" /></div><div className="tree-line" aria-hidden="true" /></>}
-    <Kin d={p} what={what} />
+    <Kin d={p} what={what} note={note} />
   </div>
 );
 
-function Relatives({ title, rows }: { title: string; rows: { d: DogFacts; what: string }[] }) {
+function Relatives({ title, rows, dna }: { title: string; rows: { d: DogFacts; what: string }[]; dna: string[] }) {
   if (!rows.length) return null;
   return (
     <>
       <h3>{title} ({rows.length})</h3>
-      <FirstRows rows={rows} what="dogs">{(shown) => <ul className="kin-list">{shown.map((r) => <li key={r.d.id}><Kin d={r.d} what={r.what} /></li>)}</ul>}</FirstRows>
+      <FirstRows rows={rows} what="dogs">{(shown) => <ul className="kin-list">{shown.map((r) => <li key={r.d.id}><Kin d={r.d} what={r.what} note={dna.includes(r.d.id) ? "DNA on file" : null} /></li>)}</ul>}</FirstRows>
     </>
   );
 }
@@ -153,14 +162,14 @@ function Family({ d, onDog }: { d: DogProfile; onDog: (d: DogProfile) => void })
     <Section id="family" title="Family" hint={f.litter ? `${f.litter.name}${f.litter.bornOn ? `, born ${shortDate(f.litter.bornOn)}` : ""}. Pick a dog to open its page.` : undefined}>
       {known ? (
         <div className="tree" role="group" aria-label={`Parents and grandparents of ${d.name}`}>
-          <div className="tree-sides"><Side p={f.sire} what="Father" /><Side p={f.dam} what="Mother" /></div>
+          <div className="tree-sides"><Side p={f.sire} what="Father" note={parentNote(d, "father", f.sire)} /><Side p={f.dam} what="Mother" note={parentNote(d, "mother", f.dam)} /></div>
           <div className="tree-join" aria-hidden="true" /><div className="tree-line" aria-hidden="true" />
-          <div className="tree-me"><span className="kin me"><strong>{d.name}</strong><span>This dog</span></span></div>
+          <div className="tree-me"><span className="kin me"><strong>{d.name}</strong><span>This dog{d.dna && " · DNA on file"}</span></span></div>
         </div>
       ) : <p className="empty">The parents aren&rsquo;t recorded yet.</p>}
-      <Relatives title="Brothers and sisters" rows={f.siblings.map((s) => ({ d: s, what: `${pup(s, "Brother", "Sister", "Sibling")}: ${KIN_WORDS[s.kin].toLowerCase()}` }))} />
-      <Relatives title="Puppies" rows={f.puppies.map((p) => ({ d: p, what: `${pup(p, "Son", "Daughter", "Puppy")}${p.withName ? ` with ${p.withName}` : ""}` }))} />
-      <Relatives title="Grandpuppies" rows={f.grandpuppies.map((p) => ({ d: p, what: pup(p, "Grandson", "Granddaughter", "Grandpuppy") }))} />
+      <Relatives title="Brothers and sisters" dna={d.familyDna.onFile} rows={f.siblings.map((s) => ({ d: s, what: `${pup(s, "Brother", "Sister", "Sibling")}: ${KIN_WORDS[s.kin].toLowerCase()}` }))} />
+      <Relatives title="Puppies" dna={d.familyDna.onFile} rows={f.puppies.map((p) => ({ d: p, what: `${pup(p, "Son", "Daughter", "Puppy")}${p.withName ? ` with ${p.withName}` : ""}` }))} />
+      <Relatives title="Grandpuppies" dna={d.familyDna.onFile} rows={f.grandpuppies.map((p) => ({ d: p, what: pup(p, "Grandson", "Granddaughter", "Grandpuppy") }))} />
       {c.said}
       {d.mayChange && (open
         ? <Parents d={d} family={f} busy={c.busy} onCancel={() => setOpen(false)} onSave={(v) => void c.run(() => api.dogParents(d.id, v), "Parents saved.").then((ok) => { if (ok) setOpen(false); })} />
@@ -200,6 +209,36 @@ function Parents({ d, family, busy, onSave, onCancel }: { d: DogProfile; family:
   );
 }
 
+// ── DNA ──────────────────────────────────────────────────────────────────────
+
+function Dna({ d, onDog }: { d: DogProfile; onDog: (d: DogProfile) => void }) {
+  const [step, setStep] = useState<"edit" | "remove" | null>(null);
+  const c = useChange(onDog);
+  const close = (ok: boolean) => { if (ok) setStep(null); };
+  const wrong = [d.dna?.staff?.father === "Does not match" && "father", d.dna?.staff?.mother === "Does not match" && "mother"].filter(Boolean).join(" or ");
+  return (
+    <Section id="dna" title="DNA" hint="Typed from the lab's report. The parents' own reports show beside it when they have one.">
+      {wrong && <p className="notice-plain">The report doesn&rsquo;t match the {wrong} on record. Check the family tree above.</p>}
+      {step !== "edit" && (d.dna ? <DnaReport d={d.dna} family={d.familyDna} name={d.name} /> : <p className="empty">No DNA report is typed in yet.</p>)}
+      {c.said}
+      {d.mayChange && step === null && (
+        <div className="row-actions">
+          <button type="button" className="btn-line" onClick={() => setStep("edit")}>{d.dna ? "Change the report" : "Add a DNA report"}</button>
+          {d.dna && <button type="button" className="link-btn" onClick={() => setStep("remove")}>Take it off</button>}
+        </div>
+      )}
+      {step === "edit" && <DnaForm was={d.dna} dog={d.name} father={d.family.sire?.name ?? null} mother={d.family.dam?.name ?? null} busy={c.busy} onCancel={() => setStep(null)} onSave={(v) => void c.run(() => api.saveDogDna(d.id, v), "DNA report saved.").then(close)} />}
+      {step === "remove" && (
+        <div className="row-actions">
+          <p className="hint">It comes off the handler&rsquo;s page too, and can&rsquo;t be put back. The file they sent stays.</p>
+          <button type="button" className="btn-stop" disabled={c.busy} onClick={() => void c.run(() => api.removeDogDna(d.id), "Taken off.").then(close)}>Yes, take it off</button>
+          <button type="button" className="btn-line" disabled={c.busy} onClick={() => setStep(null)}>Keep it</button>
+        </div>
+      )}
+    </Section>
+  );
+}
+
 // ── papers ───────────────────────────────────────────────────────────────────
 
 const GROUPS: { id: string; title: string; kinds: string[] | null; none: string }[] = [
@@ -216,8 +255,8 @@ function Papers({ papers }: { papers: StaffPaper[] }) {
         const rows = papers.filter((p) => (g.kinds ? g.kinds.includes(p.category) : !named.includes(p.category)));
         if (!g.kinds && !rows.length) return null;
         return (
-          <Section key={g.id} id={g.id} title={g.title} count={rows.length} hint={g.id === "labs" ? "What the handler typed from the paper. WCF hasn't set accepted values yet, so none are shown." : undefined}>
-            {rows.length === 0 ? <p className="empty">{g.none}</p> : <FirstRows rows={rows} what="records">{(shown) => <ul className="sent">{shown.map((p) => <Paper key={p.id} p={p} />)}</ul>}</FirstRows>}
+          <Section key={g.id} id={g.id} title={g.title} count={rows.length} hint={g.id === "labs" ? "What the handler read from the paper, with the range printed on it." : undefined}>
+            {rows.length === 0 ? <p className="empty">{g.none}</p> : <FirstRows rows={rows} what="records">{(shown) => <ul className="sent">{shown.map((p) => <Paper key={p.id} p={p} papers={rows} />)}</ul>}</FirstRows>}
           </Section>
         );
       })}
@@ -225,7 +264,7 @@ function Papers({ papers }: { papers: StaffPaper[] }) {
   );
 }
 
-function Paper({ p }: { p: StaffPaper }) {
+function Paper({ p, papers }: { p: StaffPaper; papers: StaffPaper[] }) {
   const title = p.dueFor ? `${p.category}: ${p.dueFor}` : p.category;
   return (
     <li>
@@ -235,16 +274,9 @@ function Paper({ p }: { p: StaffPaper }) {
         {p.fileUrl && <> · <a className="link-btn" href={p.fileUrl} target="_blank" rel="noopener noreferrer">Open in Salesforce<span className="sr-only"> ({title}, opens in a new tab)</span></a></>}
       </p>
       {p.note && <p className="sent-note">{p.note}</p>}
-      {p.category === "Lab result" && <Tests tests={p.tests} />}
+      {p.category === "Lab result" && (p.tests.length > 0
+        ? <LabLines lines={p.tests} date={p.date} papers={papers.map((x) => ({ date: x.date, lines: x.tests }))} whose="dog" caption={`Lab result${p.date ? `, ${shortDate(p.date)}` : ""}`} />
+        : <p className="sent-meta">The results aren&rsquo;t filled in yet.</p>)}
     </li>
-  );
-}
-function Tests({ tests }: { tests: StaffPaper["tests"] }) {
-  if (!tests.length) return <p className="sent-meta">What it was tested for isn&rsquo;t filled in yet.</p>;
-  return (
-    <table className="dtable">
-      <thead><tr><th scope="col">Tested for</th><th scope="col">Result on the paper</th></tr></thead>
-      <tbody>{tests.map((t, i) => <tr key={`${t.test}-${i}`}><td data-label="Tested for">{t.test}</td><td data-label="Result on the paper">{t.result ?? "Not filled in"}</td></tr>)}</tbody>
-    </table>
   );
 }

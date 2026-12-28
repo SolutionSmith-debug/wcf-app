@@ -1,21 +1,25 @@
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { CONTACT_EMAIL } from "../legal/links";
-import { COMMON_TESTS, TESTS_MAX, TEST_TEXT_MAX, heatKeys, paperKeys, type DogTest, type MemberDogHealth, type MemberHeat, type MemberPaper } from "../lib/dog-health";
+import { COMMON_TESTS, heatKeys, paperKeys, type MemberDogHealth, type MemberHeat, type MemberPaper } from "../lib/dog-health";
 import type { HandlerInfo } from "../lib/handler";
+import type { LabLine } from "../lib/labs";
 import { shortDate, todayEt } from "../lib/format";
 import { onLink } from "../lib/router";
+import { DnaReport } from "../components/DnaReport";
 import { Filter } from "../components/Filter";
 import { FirstRows } from "../components/FirstRows";
 import { HeatForm, HeatKey, HeatMonths, HeatStrip, dogError, heatWhy, heatWords } from "../components/HeatForm";
+import { LabLines } from "../components/LabLines";
 import { memberApi, memberError } from "./api";
+import { LabRows, checkedLines, typed, useLabReader } from "./LabForm";
 import { Message, OutLink, useAction, useMemberRead } from "./parts";
 
 type Dog = MemberDogHealth["dogs"][number];
 type Change = (work: () => Promise<MemberDogHealth>, done: string, then?: () => void) => void;
 
 /**
- * "Health and travel", reached from My dog: heats for a female dog, shots and licenses, lab results with what was tested,
- * and travel papers. Files are added with My dog's record form. Nothing here says what a result means.
+ * "Health and travel", reached from My dog: heats for a female dog, lab results with the range on the paper, what a DNA report
+ * says, shots and licenses, and travel papers. Files are added with My dog's record form. Nothing here says what a result means.
  */
 export function DogHealthPage({ info, onEnd }: { info: HandlerInfo | null; onEnd: (why: string) => void }) {
   if (!info) return <><h1>Health and travel</h1><p className="empty">Loading…</p></>;
@@ -53,6 +57,7 @@ function Loaded({ onEnd }: { onEnd: (why: string) => void }) {
         <div key={at}>
           {!dog.male && <Heat dog={dog} busy={a.busy} change={change} />}
           <Labs papers={dog.papers.filter((p) => p.category === "Lab result")} busy={a.busy} change={change} />
+          <Dna dog={dog} />
           <Shots papers={dog.papers.filter((p) => p.category === "Vaccination record" || p.category === "License or registration")} />
           <Travel dog={dog} />
         </div>
@@ -62,7 +67,7 @@ function Loaded({ onEnd }: { onEnd: (why: string) => void }) {
 }
 
 const AddRecord = ({ children }: { children: string }) => <p className="row-actions"><a className="btn-line" href="/member/dog#record-h" onClick={onLink}>{children}</a></p>;
-const FileLink = ({ p }: { p: MemberPaper }) => <OutLink className="link-btn" href={`/api/member/handler/uploads/${encodeURIComponent(p.ref)}/file`}>Open the file<span className="sr-only">: {p.dueFor ?? p.category}</span></OutLink>;
+const FileLink = ({ p }: { p: MemberPaper }) => <OutLink className="link-btn" href={fileUrl(p)}>Open the file<span className="sr-only">: {p.dueFor ?? p.category}</span></OutLink>;
 
 // ── heats ────────────────────────────────────────────────────────────────────
 
@@ -122,16 +127,24 @@ function HeatRow({ h, dog, busy, change }: { h: MemberHeat; dog: string; busy: b
 
 // ── lab results ──────────────────────────────────────────────────────────────
 
+const fileUrl = (p: MemberPaper) => `/api/member/handler/uploads/${encodeURIComponent(p.ref)}/file`;
+/** The paper they already sent, back on this device to be read here. */
+async function paperFile(p: MemberPaper): Promise<Blob> {
+  const r = await fetch(fileUrl(p), { credentials: "same-origin" });
+  if (!r.ok) throw new Error("file");
+  return r.blob();
+}
+
 function Labs({ papers, busy, change }: { papers: MemberPaper[]; busy: boolean; change: Change }) {
   // Which lab result's tests are being typed, by the row's name: its ref is new every time the page is read again.
   const [open, setOpen] = useState<string | null>(null);
-  const keys = paperKeys(papers);
+  const keys = paperKeys(papers), dated = papers.map((p) => ({ date: p.date, lines: p.tests }));
   return (
     <section className="panel" aria-labelledby="labs-h">
       <div className="panel-head"><h2 id="labs-h">Lab results</h2></div>
-      <p className="hint">Add the paper on My dog, then type what it was tested for. The app doesn&rsquo;t say what a result means: ask your vet.</p>
+      <p className="hint">Add the paper on My dog, then read it in here. The app shows the range on the paper. It doesn&rsquo;t say what a result means: ask your vet.</p>
       {papers.length === 0 ? <p className="empty">No lab results yet.</p> : (
-        <FirstRows rows={papers} what="lab results">
+        <FirstRows rows={papers} what="lab results" first={6}>
           {(shown) => (
             <ul className="sent">
               {shown.map((p, i) => {
@@ -140,17 +153,11 @@ function Labs({ papers, busy, change }: { papers: MemberPaper[]; busy: boolean; 
                   <li key={keys[i]}>
                     <p className="sent-head"><strong>{day}</strong> · <FileLink p={p} /></p>
                     {open === keys[i] ? (
-                      <TestsForm tests={p.tests} day={day} busy={busy} onCancel={() => setOpen(null)} onSave={(tests) => change(() => memberApi.labTests(p.ref, tests), "Saved.", () => setOpen(null))} />
+                      <TestsForm paper={p} day={day} busy={busy} onCancel={() => setOpen(null)} onSave={(tests) => change(() => memberApi.labTests(p.ref, tests), "Saved.", () => setOpen(null))} />
                     ) : (
                       <>
-                        {p.tests.length > 0 && (
-                          <table className="dtable">
-                            <caption className="sr-only">Lab result, {day}</caption>
-                            <thead><tr><th scope="col">Tested for</th><th scope="col">Result on the paper</th></tr></thead>
-                            <tbody>{p.tests.map((t, i) => <tr key={`${t.test}-${i}`}><td data-label="Tested for">{t.test}</td><td data-label="Result on the paper">{t.result ?? "Not filled in"}</td></tr>)}</tbody>
-                          </table>
-                        )}
-                        <button type="button" className="link-btn" onClick={() => setOpen(keys[i])}>{p.tests.length ? "Change what was tested" : "Add what was tested"}<span className="sr-only">, {day}</span></button>
+                        {p.tests.length > 0 && <LabLines lines={p.tests} date={p.date} papers={dated} whose="dog" caption={`Lab result, ${day}`} />}
+                        <p className="row-actions"><button type="button" className={p.tests.length ? "link-btn" : "btn-line"} onClick={() => setOpen(keys[i])}>{p.tests.length ? "Change the results" : "Add the results"}<span className="sr-only">, {day}</span></button></p>
                       </>
                     )}
                   </li>
@@ -165,33 +172,43 @@ function Labs({ papers, busy, change }: { papers: MemberPaper[]; busy: boolean; 
   );
 }
 
-function TestsForm({ tests, day, busy, onSave, onCancel }: { tests: DogTest[]; day: string; busy: boolean; onSave: (t: DogTest[]) => void; onCancel: () => void }) {
-  const id = useId();
-  const blank = { test: "", result: "" };
-  const [rows, setRows] = useState(() => (tests.length ? tests.map((t) => ({ test: t.test, result: t.result ?? "" })) : [blank]));
-  const set = (i: number, v: Partial<typeof blank>) => setRows(rows.map((r, n) => (n === i ? { ...r, ...v } : r)));
+function TestsForm({ paper, day, busy, onSave, onCancel }: { paper: MemberPaper; day: string; busy: boolean; onSave: (t: LabLine[]) => void; onCancel: () => void }) {
+  const [rows, setRows] = useState(() => typed(paper.tests));
+  const [problem, setProblem] = useState<string | null>(null);
+  const reader = useLabReader((r) => setRows(typed(r.lines)));
   const save = (e: FormEvent) => {
     e.preventDefault();
-    onSave(rows.filter((r) => r.test.trim()).map((r) => ({ test: r.test.trim(), result: r.result.trim() || null })));
+    const r = checkedLines(rows);
+    if ("problem" in r) return setProblem(r.problem);
+    setProblem(null);
+    onSave(r.lines);
   };
   return (
-    <form className="stack" onSubmit={save} aria-label={`What was tested, ${day}`}>
-      <datalist id={`${id}-tests`}>{COMMON_TESTS.map((t) => <option key={t} value={t} />)}</datalist>
-      <div>
-        {rows.map((r, i) => (
-          <div className="test-row" key={i} role="group" aria-label={`Test ${i + 1}`}>
-            <div className="field"><label htmlFor={`${id}-t${i}`}>Tested for</label><input id={`${id}-t${i}`} type="text" list={`${id}-tests`} maxLength={TEST_TEXT_MAX} required={!!r.result.trim()} autoComplete="off" value={r.test} onChange={(e) => set(i, { test: e.target.value })} /></div>
-            <div className="field"><label htmlFor={`${id}-r${i}`}>Result on the paper</label><input id={`${id}-r${i}`} type="text" maxLength={TEST_TEXT_MAX} autoComplete="off" value={r.result} onChange={(e) => set(i, { result: e.target.value })} /></div>
-            <button type="button" className="link-btn" onClick={() => setRows(rows.length > 1 ? rows.filter((_, n) => n !== i) : [blank])}>Remove<span className="sr-only"> test {i + 1}</span></button>
-          </div>
-        ))}
-        {rows.length < TESTS_MAX && <button type="button" className="link-btn" onClick={() => setRows([...rows, blank])}>Add another test</button>}
-      </div>
+    <form className="lab-form" onSubmit={save} aria-label={`Results, ${day}`}>
+      <p className="row-actions"><button type="button" className="btn-line" disabled={busy || reader.reading} onClick={() => void reader.read(() => paperFile(paper))}>Read the paper for me</button></p>
+      <p className="hint">It&rsquo;s read on this device. {paper.tests.length > 0 ? "What it finds replaces the rows below." : "Or type the rows yourself."}</p>
+      {reader.note}
+      <LabRows rows={rows} whose="dog" extra={COMMON_TESTS} onChange={setRows} />
+      {problem && <p className="error" role="alert">{problem}</p>}
       <div className="row-actions">
-        <button type="submit" className="btn-red" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
+        <button type="submit" className="btn-red" disabled={busy || reader.reading}>{busy ? "Saving…" : "Save"}</button>
         <button type="button" className="btn-line" disabled={busy} onClick={onCancel}>Cancel</button>
       </div>
     </form>
+  );
+}
+
+// ── DNA ──────────────────────────────────────────────────────────────────────
+
+function Dna({ dog }: { dog: Dog }) {
+  const papers = dog.papers.filter((p) => p.category === "DNA report");
+  return (
+    <section className="panel" aria-labelledby="dna-h">
+      <div className="panel-head"><h2 id="dna-h">DNA</h2></div>
+      {dog.dna ? <DnaReport d={dog.dna} /> : <p className="empty">{papers.length ? `WCF hasn’t added what ${dog.name}’s report says yet.` : "No DNA report yet."}</p>}
+      {papers.length > 0 && <PaperRows papers={papers} />}
+      <AddRecord>Add a DNA report</AddRecord>
+    </section>
   );
 }
 
