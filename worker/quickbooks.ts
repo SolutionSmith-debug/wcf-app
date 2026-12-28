@@ -188,8 +188,8 @@ const SPENDING = ["COGS", "Expenses", "OtherExpenses"], INCOME = ["Income", "Oth
 const TITLES: Record<string, string> = { "Cost of Goods Sold": "COGS", Expenses: "Expenses", Expense: "Expenses", "Other Expenses": "OtherExpenses", "Other Expense": "OtherExpenses", Income: "Income", "Other Income": "OtherIncome", "Net Income": "NetIncome" };
 const cells = (row: unknown): Obj[] => list(obj(row).ColData);
 const groupOf = (r: Obj): string => text(r.group, 40) || (TITLES[text(cells(r.Header)[0]?.value ?? cells(r.Summary)[0]?.value, 60)] ?? "");
-/** An account's own name, without the number some books put in front of it. */
-const accountName = (x: unknown): string => text(x, 100).replace(/^\d{2,7}(\.\d+)?\s*[·:-]?\s+(?=\S)/, "");
+/** An account's own name, without the number some books put in front of it. Spending accounts are numbered from 400 up, so a year stays: "2025 Gala" and "2026 Gala" are two accounts. */
+const accountName = (x: unknown): string => text(x, 100).replace(/^[4-9]\d{2,6}(\.\d+)?\s*[·:-]?\s+(?=\S)/, "");
 
 /** A row's amounts, one per column. An account with accounts under it uses QuickBooks' own total for the lot. */
 function amounts(r: Obj, width: number): number[] {
