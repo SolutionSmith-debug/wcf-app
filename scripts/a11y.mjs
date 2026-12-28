@@ -89,6 +89,19 @@ async function arrangeMenu(page, where, group, link) {
   await menu.locator(".om-pins .om-row").first().waitFor();
 }
 
+/** Points at an area of a map. Its box floats over the map, so nothing on the page may move or grow. */
+async function pointAt({ page, go }, path, area, tip) {
+  await go(path);
+  await page.waitForSelector(area);
+  const size = () => page.evaluate(() => [document.documentElement.scrollHeight, document.documentElement.scrollWidth].join(" by "));
+  const before = await size();
+  await page.locator(area).first().dispatchEvent("pointerover", { pointerType: "mouse" });
+  await page.waitForSelector(tip);
+  const floats = await page.locator(tip).evaluate((el) => getComputedStyle(el).position === "absolute");
+  const after = await size();
+  if (!floats || after !== before) fail(`${path}: pointing at the map moves the page (${before}, then ${after})`);
+}
+
 /** Pages that need a click or a sign-in first. Each step leaves the page ready to check, and may carry on from the one before. */
 const memberSteps = (t) => [
   ["/approvals (ask form)", async () => {
@@ -1173,6 +1186,8 @@ const memberSteps = (t) => [
     await t.page.click(".vm-fold summary");
     await t.page.waitForSelector(".vm-fold .hg");
   }],
+  ["/volunteers?tab=map (pointing at an area)", () => pointAt(t, "/volunteers?tab=map", ".am-area", ".am-tip")],
+  ["/donor-geography (pointing at a county)", () => pointAt(t, "/donor-geography?state=FL&county=12099", ".geo-box [data-id='12099']", ".geo-tip")],
   ["/work (writing a message from a follow-up)", async () => {
     await t.go("/work?filter=all");
     await t.page.locator(".work-row .reach button", { hasText: "Message" }).first().click();

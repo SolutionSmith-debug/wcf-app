@@ -100,7 +100,7 @@ export function AreaMap(props: Props) {
             );
           })}
           {hovered && (
-            <div className="tip am-tip" style={at(...hovered.at)} data-flip={hovered.at[1] < h * 0.25 || undefined} data-end={hovered.at[0] > w * 0.7 || undefined}>
+            <div className="lc-tip am-tip" style={at(...hovered.at)} data-flip={hovered.at[1] < h * 0.25 || undefined} data-end={hovered.at[0] > w * 0.7 || undefined}>
               <strong>{areaName(hovered.id)}</strong><span className="tip-main">{people(count(hovered.id))}</span>
               {areaCounties(hovered.id) && <span>{areaCounties(hovered.id)}</span>}
             </div>
