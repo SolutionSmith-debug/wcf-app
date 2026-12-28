@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { json, outside } from "./member-helpers";
 import { cleanAccess, cleanLimits, reviewNote } from "../worker/governance";
-import type { AccessData, HealthData } from "../src/lib/governance";
+import { byPerson, type AccessData, type AccessGrant, type HealthData } from "../src/lib/governance";
 
 const APP = "https://app.warriorschoice.org";
 const LOCAL = "http://localhost:5173";
@@ -64,6 +64,33 @@ describe("shaping Salesforce's answers", () => {
     expect(d.done).toEqual({ on: "2026-12-22T01:00:00.000Z", by: "Pat Staff", quarter: "2026-Q4", people: 2, flagged: 1, note: "Took one off\nfor now" });
     expect(cleanAccess({ quarter: "2026-Q5", dueBy: "soon", grants: "x", history: [{ quarter: "nope" }] }, SF))
       .toMatchObject({ quarter: "", dueBy: "", grants: [], history: [], done: null, staleDays: 90 });
+  });
+
+  it("puts each person in the review once, with everything they hold", () => {
+    const who = (n: number, name: string, extra = {}) => ({ userId: `005WK00000TEST${n}`, name, profile: "Standard User", active: true, lastLogin: "2026-12-21T15:00:00.000Z", type: null, expires: null, flags: [], url: null, ...extra });
+    const [lee, pat, sam] = [who(1, "Lee"), who(2, "Pat"), who(3, "Sam", { flags: ["stale"] })];
+    const site = who(4, "Site", { type: "Guest", lastLogin: null, flags: ["never"] });
+    const bad = who(5, "Open site", { type: "Guest", lastLogin: null, flags: ["never"] });
+    const partner = who(6, "Partner", { type: "PowerPartner", lastLogin: null, flags: ["never"] });
+    const g = (kind: AccessGrant["kind"], name: string | null, label: string, sensitive: AccessGrant["sensitive"], holders: unknown[]) =>
+      ({ id: label, kind, name, label, wcf: false, sensitive, holders, url: null }) as AccessGrant;
+    const people = byPerson([
+      g("profile", null, "Standard User", ["viewSetup"], [lee, pat, sam]),
+      g("set", "WCF_Score_Viewer", "WCF Score Viewer", ["scores"], [{ ...pat, expires: "2027-01-31T05:00:00.000Z" }]),
+      g("set", "Data", "Data loader", ["viewSetup", "viewAll", "modifyAll"], [pat, bad]),
+      g("group", "WCF_Community_Track", "Track", [], [lee]),
+      g("set", "Other", "Some package", [], [pat, site, partner]),
+    ]);
+    expect(people.map((p) => [p.name, p.group])).toEqual([
+      ["Lee", "everyday"], ["Open site", "check"], ["Partner", "check"], ["Pat", "private"], ["Sam", "check"], ["Site", "system"],
+    ]);
+    const p = people.find((x) => x.name === "Pat")!;
+    expect(p.reasons).toEqual(["modifyAll", "viewAll", "scores"]);
+    expect(p.sensitive.map((i) => [i.label, i.reasons, i.expires])).toEqual([
+      ["Score viewer", ["scores"], "2027-01-31T05:00:00.000Z"], ["Data loader", ["modifyAll", "viewAll"], null],
+    ]);
+    expect(p.other.map((i) => i.label)).toEqual(["Some package"]);
+    expect(people[0].other.map((i) => i.label)).toEqual(["Community relations track"]);
   });
 
   it("takes a review note and nothing else", () => {

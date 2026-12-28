@@ -246,7 +246,7 @@ function whose(token: unknown, client: string): string | null {
 
 /** Google's answer: the same signed-in browser that asked, the one-time value, an admin still, and the info mailbox itself. */
 export async function googleMailCallback(c: C): Promise<Response> {
-  const back = (said: string) => c.redirect(`/systems?mail=${said}#mail-setup`, 302);
+  const back = (said: string) => c.redirect(`/systems?tab=email&mail=${said}#mail-setup`, 302);
   const signedIn = await loadSession(c);
   if (!signedIn.ok) return c.redirect("/login?error=expired", 302);
   c.set("session", signedIn.session);
