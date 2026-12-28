@@ -279,7 +279,7 @@ global with sharing class WCF_AppGiving implements Callable {
         if (tid == null || !new Set<String>{ 'done', 'skip', 'undo' }.contains(step)) throw refuse('bad_request');
         if (step == 'skip' ? !SKIP_REASONS.contains(reason) : reason != '') throw refuse('bad_reason');
         if (step != 'done' && tracking != '') throw refuse('bad_request');
-        List<WCF_Donor_Thanks__c> ts = [SELECT Id, Kind__c, Status__c, Opportunity__c FROM WCF_Donor_Thanks__c WHERE Id = :tid WITH USER_MODE];
+        List<WCF_Donor_Thanks__c> ts = [SELECT Id, Kind__c, Status__c, Opportunity__c, Done_On__c FROM WCF_Donor_Thanks__c WHERE Id = :tid WITH USER_MODE];
         if (ts.isEmpty()) { send(404, err('not_found')); return; }
         WCF_Donor_Thanks__c t = ts[0];
         Boolean open = t.Status__c == WCF_Thanks.TODO || t.Status__c == WCF_Thanks.FAILED;
@@ -293,6 +293,7 @@ global with sharing class WCF_AppGiving implements Callable {
         if (step == 'done' && t.Kind__c == WCF_Thanks.EMAIL) up.Kind__c = WCF_Thanks.PERSONAL;
         Database.update(up, AccessLevel.USER_MODE);
         if (step == 'done' && t.Opportunity__c != null) WCF_Thanks.acknowledge(new Set<Id>{ t.Opportunity__c }, WCF_AppApi.todayEt());
+        if (step == 'undo' && t.Status__c == WCF_Thanks.DONE && t.Opportunity__c != null) WCF_Thanks.takeBack(t.Opportunity__c, t.Done_On__c);
         send(200, thanks());
     }
 

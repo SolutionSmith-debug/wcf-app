@@ -413,6 +413,27 @@ private class WCF_GivingTest {
         System.assertEquals(new List<Object>{ 4, 3, 1, 3 }, new List<Object>{ l(t.get('toDo')).size(), t.get('mailCount'), t.get('ownCount'), t.get('settledCount') });
     }
 
+    @IsTest static void undoingDoneTakesTheDateOffTheGift() {
+        List<Opportunity> os = new List<Opportunity>{ gift('Giver', 'Ann Giver Donation', 300, TODAY), gift('Other', 'Bea Other Donation', 300, TODAY), gift('NoEmail', 'Cy NoEmail Donation', 300, TODAY), gift('OptOut', 'Flo OptOut Donation', 300, TODAY) };
+        os[1].npsp__Acknowledgment_Status__c = 'Acknowledged';
+        os[1].npsp__Acknowledgment_Date__c = TODAY.addDays(-3);
+        os[3].Stripe_Payment_Intent_ID__c = 'pi_madeup1';
+        insert os;
+        List<WCF_Donor_Thanks__c> ts = new List<WCF_Donor_Thanks__c>();
+        for (Integer i : new List<Integer>{ 0, 1, 2, 2, 3 }) ts.add(new WCF_Donor_Thanks__c(Contact__c = os[i].npsp__Primary_Contact__c, Opportunity__c = os[i].Id, Kind__c = 'Personal thank-you', Status__c = 'To do'));
+        insert ts;
+        Test.startTest();
+        for (WCF_Donor_Thanks__c t : ts) call(dev(), 'POST', 'thanks', null, new Map<String, Object>{ 'id' => t.Id, 'step' => 'done' });
+        for (Integer i : new List<Integer>{ 0, 1, 2, 4 }) System.assertEquals(200, call(dev(), 'POST', 'thanks', null, new Map<String, Object>{ 'id' => ts[i].Id, 'step' => 'undo' }).get('_status'));
+        Test.stopTest();
+        Map<Id, Opportunity> now = new Map<Id, Opportunity>([SELECT Id, npsp__Acknowledgment_Status__c, npsp__Acknowledgment_Date__c FROM Opportunity]);
+        System.assertEquals(null, now.get(os[0].Id).npsp__Acknowledgment_Date__c, 'nobody has thanked them after all');
+        System.assertEquals('To Be Acknowledged', now.get(os[0].Id).npsp__Acknowledgment_Status__c);
+        System.assertEquals(TODAY.addDays(-3), now.get(os[1].Id).npsp__Acknowledgment_Date__c, 'thanked before this');
+        System.assertEquals(TODAY, now.get(os[2].Id).npsp__Acknowledgment_Date__c, 'another thank-you for it is still done');
+        System.assertEquals(TODAY, now.get(os[3].Id).npsp__Acknowledgment_Date__c, 'its website receipt says thank you');
+    }
+
     @IsTest static void staffWorkTheList() {
         Opportunity o = gift('Giver', 'Ann Giver Donation', 300, TODAY);
         insert o;

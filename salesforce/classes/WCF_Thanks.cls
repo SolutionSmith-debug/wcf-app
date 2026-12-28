@@ -181,6 +181,20 @@ public without sharing class WCF_Thanks implements Callable {
             if (!r.isSuccess()) System.debug(LoggingLevel.ERROR, 'WCF_Thanks acknowledge ' + r.getErrors()[0].getMessage());
     }
 
+    /**
+     * A thank-you marked done by mistake was undone: its date comes off the gift. Only the date that thank-you put there, and only
+     * when nothing else thanked for the gift: another thank-you that is done, or the receipt a website payment gets.
+     */
+    public static void takeBack(Id gift, Date onDay) {
+        if (onDay == null || ![SELECT Id FROM WCF_Donor_Thanks__c WHERE Opportunity__c = :gift AND Status__c = :DONE LIMIT 1].isEmpty()) return;
+        List<Opportunity> ups = new List<Opportunity>();
+        for (Opportunity o : [SELECT Id FROM Opportunity WHERE Id = :gift AND npsp__Acknowledgment_Status__c = 'Acknowledged' AND npsp__Acknowledgment_Date__c = :onDay
+                AND Stripe_Payment_Intent_ID__c = null AND Stripe_Charge_ID__c = null])
+            ups.add(new Opportunity(Id = o.Id, npsp__Acknowledgment_Status__c = 'To Be Acknowledged', npsp__Acknowledgment_Date__c = null));
+        for (Database.SaveResult r : Database.update(ups, false))
+            if (!r.isSuccess()) System.debug(LoggingLevel.ERROR, 'WCF_Thanks takeBack ' + r.getErrors()[0].getMessage());
+    }
+
     // ── the email ───────────────────────────────────────────────────────────
 
     /** One entry per message: null when it was accepted, else why not. */
