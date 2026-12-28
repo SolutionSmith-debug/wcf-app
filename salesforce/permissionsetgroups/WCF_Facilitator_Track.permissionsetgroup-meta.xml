@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSetGroup xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Everything someone who runs a Resiliency class needs in the WCF web app, in one step: app sign-in, running the class and a page on each person in it. No onboarding work. Given and taken away on the app&apos;s Staff access page.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>WCF Facilitator Track</label>
+    <permissionSets>WCF_App_User</permissionSets>
+    <permissionSets>WCF_Track_Facilitator</permissionSets>
+</PermissionSetGroup>

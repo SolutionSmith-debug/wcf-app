@@ -29,6 +29,9 @@ global with sharing class WCF_AppNextClass {
 
     public static Boolean allowed() { return FeatureManagement.checkPermission(PERM) && !WCF_AppTracks.closed(WCF_AppTracks.RESILIENCY); }
 
+    /** May run a class: whoever plans them, and the Class facilitator track, which gets nothing else in this file. */
+    public static Boolean runs() { return allowed() || WCF_AppTracks.held().contains(WCF_AppTracks.FACILITATOR); }
+
     @HttpGet
     global static void doGet() {
         RestRequest req = RestContext.request;

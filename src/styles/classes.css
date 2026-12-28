@@ -18,3 +18,15 @@
 .cd-dates .field { flex: 0 1 220px; min-width: 0; }
 .cd-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 14px; }
 .cd-starts { margin: 4px 0 14px; padding-left: 20px; }
+
+/* The class dashboard: a line on each person, and one person's summary. */
+.cp-acts { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; }
+.cp-second { display: block; }
+.rows.cp-words li { display: block; }
+.cp-words p { margin: 4px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+.cp-words .tag { margin-left: 8px; }
+.cp-words .cp-answer { border-left: 3px solid var(--line); padding-left: 12px; margin-top: 8px; }
+.cp-weeks { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0; }
+.cp-weeks div { border-left: 2px solid var(--line); padding-left: 12px; }
+.cp-weeks dt { font-size: 13px; color: var(--muted); }
+.cp-weeks dd { margin: 0; font-weight: 700; }

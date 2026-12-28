@@ -9,6 +9,8 @@
  *    Staff without a response duty don't see those flags in the app at all.
  *  - Score viewer (custom permission WCF_View_Scores, permission set WCF_Score_Viewer): may VIEW score totals and
  *    categories, one person at a time. Not answers, not editing, not exports. Approved for one person only.
+ *    One exception (Seth and A.J., Dec 28 2026): whoever holds the Class facilitator track sees the totals and categories of
+ *    the intake only, for someone in a class that is planned or running, one person at a time (WCF_AppClassPeople).
  *  - Nobody opens their own participant record with a staff account: a Contact whose WCF_Staff_User__c is the user,
  *    or whose email is the user's email, is refused (scores, flags, the person page, work items).
  *  - A new high-risk follow-up is routed to the safety lead (the deputy when there is no lead). If it is still not
@@ -110,27 +112,35 @@ public with sharing class WCF_AppSafety implements Callable {
         if (isOwn(cid)) return answer(403, 'own_record');
         List<Contact> cs = Database.query('SELECT Id, Name FROM Contact WHERE Id = :cid LIMIT 1', AccessLevel.USER_MODE);
         if (cs.isEmpty()) return answer(404, 'not_found');
-        List<String> fields = new List<String>{ 'Id', 'Name', 'Assessment_Wave__c', 'Administration_Date__c' };
-        for (List<String> m : MEASURES) { fields.add(m[1]); fields.add(m[2]); }
         List<Object> rows = new List<Object>();
-        for (Assessment_Result__c r : Database.query('SELECT ' + String.join(fields, ', ') + ' FROM Assessment_Result__c '
+        for (Assessment_Result__c r : Database.query('SELECT ' + String.join(scoreFields(), ', ') + ' FROM Assessment_Result__c '
                 + 'WHERE Contact__c = :cid ORDER BY Administration_Date__c DESC NULLS LAST, CreatedDate DESC LIMIT ' + MAX_SCORE_ROWS,
                 AccessLevel.USER_MODE)) {
-            Map<String, Object> ms = new Map<String, Object>();
-            for (List<String> m : MEASURES) {
-                Object v = r.get(m[1]), cat = r.get(m[2]);
-                if (v == null && cat == null) continue;
-                ms.put(m[0], new Map<String, Object>{ 'value' => v, 'category' => cat == null ? null : String.valueOf(cat) });
-            }
-            rows.add(new Map<String, Object>{
-                'ref' => r.Name, 'wave' => r.Assessment_Wave__c,
-                'on' => r.Administration_Date__c == null ? null : String.valueOf(r.Administration_Date__c), 'measures' => ms
-            });
+            rows.add(scoreRow(r));
         }
         Map<String, Object> body = new Map<String, Object>{
             'asOf' => WCF_AppApi.nowIso(), 'person' => new Map<String, Object>{ 'id' => cs[0].Id, 'name' => cs[0].Name }, 'rows' => rows
         };
         return new Map<String, Object>{ 'status' => 200, 'body' => body };
+    }
+
+    /** What one row of scores is read from: totals and categories, never an answer. */
+    public static List<String> scoreFields() {
+        List<String> fields = new List<String>{ 'Id', 'Name', 'Assessment_Wave__c', 'Administration_Date__c' };
+        for (List<String> m : MEASURES) { fields.add(m[1]); fields.add(m[2]); }
+        return fields;
+    }
+    public static Map<String, Object> scoreRow(Assessment_Result__c r) {
+        Map<String, Object> ms = new Map<String, Object>();
+        for (List<String> m : MEASURES) {
+            Object v = r.get(m[1]), cat = r.get(m[2]);
+            if (v == null && cat == null) continue;
+            ms.put(m[0], new Map<String, Object>{ 'value' => v, 'category' => cat == null ? null : String.valueOf(cat) });
+        }
+        return new Map<String, Object>{
+            'ref' => r.Name, 'wave' => r.Assessment_Wave__c,
+            'on' => r.Administration_Date__c == null ? null : String.valueOf(r.Administration_Date__c), 'measures' => ms
+        };
     }
 
     static Map<String, Object> answer(Integer status, String code) {

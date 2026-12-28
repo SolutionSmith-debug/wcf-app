@@ -33,7 +33,7 @@ export function classErrorText(e: unknown): string {
     case "changed": return "Someone changed this list since you opened it, so nothing was saved. Refresh the page and try again.";
     case "own_record": return "This is your own record. Another member of staff has to do this.";
     case "empty": return "Pick how they took part, or write a note first.";
-    case "forbidden": return "This page needs the \"Class planning\" role. A super admin can give it to you on Staff access.";
+    case "forbidden": return "This page is for staff who run classes (the \"Class planning\" role or the Class facilitator track). A super admin can give it to you on Staff access.";
     case "not_found": return "That isn't there any more, or you don't have access to it in Salesforce.";
     default: return errorText(e);
   }

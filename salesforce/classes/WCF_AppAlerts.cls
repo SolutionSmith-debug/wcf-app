@@ -96,8 +96,10 @@ global with sharing class WCF_AppAlerts {
             String kindKey = d.substringBefore(':');
             doneOf.put(kindKey, (doneOf.containsKey(kindKey) ? doneOf.get(kindKey) : 0) + 1);
         }
+        // The alerts are the work before and around a class, none of it a class facilitator's.
+        Boolean noneOfIt = WCF_AppTracks.classesOnly();
         for (WCF_AlertSettings.Kind k : WCF_AlertSettings.KINDS) {
-            if (!WCF_AlertSettings.alertFor(k.key, me) || !gateOk(k.gate)) continue;
+            if (noneOfIt || !WCF_AlertSettings.alertFor(k.key, me) || !gateOk(k.gate)) continue;
             List<Item> found;
             try { found = read(k.key, since, sinceDay, today, PER_KIND + (doneOf.containsKey(k.key) ? doneOf.get(k.key) : 0)); }
             catch (Exception e) { continue; }   // the person can't read this list: no alerts of this kind for them
