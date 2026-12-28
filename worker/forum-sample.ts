@@ -88,7 +88,7 @@ function db(): Store {
   if (store) return store;
   const s: Store = {
     settings: {
-      open: true, posting: true, reviewFirst: true, holdWatched: true, supportNote: true, messages: true, photos: true, reviewPhotos: true, emailNotices: true, board: true,
+      open: true, posting: true, reviewFirst: false, holdWatched: false, supportNote: true, messages: true, photos: true, reviewPhotos: false, emailNotices: true, board: true,
       reportsToHide: 1, watchPhrases: ["sample watch phrase"],
     },
     saved: true, changedBy: STAFF, changedOn: new Date(Date.now() - 3 * 86_400_000).toISOString(), posts: [], groups: [], talks: [], messages: [],
@@ -127,11 +127,11 @@ function db(): Store {
   const walk = add("class", null, "003SAMPLE0000012", "Anyone else doing the breathing practice on a walk instead of sitting? It works better for me. I count four steps in and six steps out, and by the second block I've stopped checking my phone.", 30, { title: "Breathing practice on a walk" });
   const dog = add("class", walk, "003SAMPLE0000013", "Same here. I do it with the dog first thing.", 28);
   add("class", walk, "003SAMPLE0000012", "The dog keeps me honest too.", 27, { to: dog.id });
-  add("class", null, ME, "Sample post that is waiting to be read before it shows.", 2, { title: "A workout for small rooms", status: "waiting", heldFor: "review", shownOn: null, workout: TRAVEL });
+  add("class", null, ME, "This is what I do when there is no room to move.", 2, { title: "A workout for small rooms", workout: TRAVEL });
   add("class", walk, "003SAMPLE0000011", "Sample reply a classmate reported.", 5, {
     status: "waiting", heldFor: "reported", reports: [{ by: "003SAMPLE0000013", reason: "unkind", at: new Date(ago(4)).toISOString(), open: true }],
   });
-  add("class", null, "003SAMPLE0000013", "Sample post that matched the sample watch phrase.", 1, { title: "Sample subject", status: "waiting", heldFor: "watch", watch: true, shownOn: null });
+  add("class", null, "003SAMPLE0000013", "Sample post that matched the sample watch phrase.", 1, { title: "Sample subject", watch: true });
   const grads = add("graduates", null, null, "This space is for everyone who has finished the course. Share what is working for you.", 200, { title: "Welcome, alumni" });
   add("graduates", grads, AVERY, "Six months on and the weekly check-in with my team is still going.", 190);
   const pantry = add("graduates", null, BLAKE, "Thinking of helping at the next event. Has anyone done the pantry day?", 20, { title: "Has anyone done the pantry day?" });
@@ -144,7 +144,7 @@ function db(): Store {
   // From before posts had subjects.
   add("graduates", null, JAMIE, "No phone in the bedroom for two weeks now. It has made a bigger difference than I thought it would.", 26, { group: sleep });
   add("graduates", null, AVERY, "On the road again this week. This is what I do in the hotel room.", 12, { title: "Hotel room twenty", workout: TRAVEL });
-  add("graduates", null, REESE, "Sample post with a photo that is waiting to be seen.", 1, { title: "Sample subject for a photo", status: "waiting", heldFor: "photo", shownOn: null, group: family, photo: "069SAMPLE000901", alt: "A made-up outline of a person" });
+  add("graduates", null, REESE, "Sample post with a photo.", 1, { title: "Sample subject for a photo", group: family, photo: "069SAMPLE000901", alt: "A made-up outline of a person" });
   const loop = add("group", null, AVERY, "Three miles before work today. Who else was out?", 8, { title: "Who was out this morning?", group: walkers, photo: "069SAMPLE000902", alt: "A made-up outline of a person" });
   add("group", loop, BLAKE, "Two for me. Counting it.", 4);
 
@@ -153,7 +153,7 @@ function db(): Store {
   add("board", road, "003SAMPLE0000012", "Telling one person was the hard part for me. It got lighter after that.", 5, { to: long.id });
   add("board", road, null, "Thank you for trusting this space with that.", 4);
   add("board", null, ME, "Some weeks I sit in the parking lot for ten minutes before I walk in. Anyone else?", 52, { title: "Ten minutes in the parking lot" });
-  add("board", null, JAMIE, "Sample post on the board that is waiting to be read.", 2, { title: "Sample subject", status: "waiting", heldFor: "review", shownOn: null });
+  add("board", null, JAMIE, "Sample post on the board that matched the sample watch phrase.", 2, { title: "Sample subject", watch: true });
 
   // What WCF writes: a dog and a person for this month, a reward, one that waits for the sample member's yes, and how a dog should do things.
   const month = monthNow(), art = "A made-up outline of a person";
@@ -624,7 +624,7 @@ function reported(s: Store): Row[] {
 }
 
 function overview(s: Store): Row {
-  const queue = s.posts.filter((p) => (p.status === "waiting" && p.heldFor !== "yes") || (p.status === "shown" && p.reports.some((r) => r.open)));
+  const queue = s.posts.filter((p) => (p.status === "waiting" && p.heldFor !== "yes") || (p.status === "shown" && (p.reports.some((r) => r.open) || (p.watch && !p.decided))));
   const space = (kind: SpaceKind, cohort: string | null, group: string | null, name: string | null): Row => {
     const ps = s.posts.filter((p) => p.kind === kind && (kind !== "group" || p.group === group) && p.status !== "removed");
     return { kind, cohort, group, name, posts: ps.length, lastPostOn: ps.map((p) => p.at).sort().at(-1) ?? null };

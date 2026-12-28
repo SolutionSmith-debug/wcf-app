@@ -130,7 +130,7 @@ function Standing({ d }: { d: ForumOverview }) {
         <li>{d.builtIn ? "Nobody has saved the settings yet, so the built-in ones apply." : `Settings last changed${d.changedBy ? ` by ${d.changedBy}` : ""}${d.changedOn ? `, ${etTime(d.changedOn)}` : ""}.`}</li>
       </ul>
       <p className="hint">
-        Nothing here watches the community for you. A post is read when a moderator opens this page. Watch phrases and members&rsquo; reports only decide which posts wait and which come first: they
+        Nothing here watches the community for you. A post is read when a moderator opens this page. Watch phrases and members&rsquo; reports only decide which posts are on the list below and which come first: they
         never replace reading the posts, and they say nothing certain about the person who wrote one.
       </p>
     </Section>
@@ -148,14 +148,16 @@ function PostView({ p, act, context = true, children }: { p: StaffPost; act: Act
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const id = useId();
+  // It went up by itself, matched a watch phrase, and no moderator has read it yet.
+  const flagged = p.watch && p.status === "shown" && !p.decided;
   // Once someone has decided and nothing new has come in, there is nothing left to read first.
-  const first = p.reports.some((r) => r.reason === "safety") || (p.watch && (p.status === "waiting" || p.reports.length > 0));
+  const first = p.reports.some((r) => r.reason === "safety") || (p.watch && (p.status === "waiting" || flagged || p.reports.length > 0));
   const run = async (action: "show" | "hide") => {
     setBusy(true);
     setErr(null);
     const problem = await act(async () => {
       await decidePost(p.id, action, action === "hide" ? (reason as HideReason) : null);
-      return action === "hide" ? `${p.ref} taken down. It no longer shows to members.` : p.status === "shown" ? `${p.ref} stays showing, and its reports are closed.` : `${p.ref} now shows to the space.`;
+      return action === "hide" ? `${p.ref} taken down. It no longer shows to members.` : p.status === "shown" ? `${p.ref} stays showing, and is off the list.` : `${p.ref} now shows to the space.`;
     });
     setBusy(false);
     if (problem) setErr(problem); else setAsk(false);
@@ -209,7 +211,7 @@ function PostView({ p, act, context = true, children }: { p: StaffPost; act: Act
       {decidable && !ask && (
         <div className="search-row">
           {p.status !== "shown" && !unanswered && <button type="button" className="btn-line" disabled={busy} onClick={() => void run("show")}>Show to the space<span className="sr-only">: {p.ref}</span></button>}
-          {p.status === "shown" && p.reports.length > 0 && <button type="button" className="btn-line" disabled={busy} onClick={() => void run("show")}>Leave it showing<span className="sr-only">: {p.ref}</span></button>}
+          {p.status === "shown" && (flagged || p.reports.length > 0) && <button type="button" className="btn-line" disabled={busy} onClick={() => void run("show")}>Leave it showing<span className="sr-only">: {p.ref}</span></button>}
           {p.status !== "hidden" && <button type="button" className="btn-line" disabled={busy} onClick={() => setAsk(true)}>Take down<span className="sr-only">: {p.ref}</span></button>}
           {children}
         </div>
@@ -314,8 +316,8 @@ function WhyDown({ id, what, kind, value, onChange }: { id: string; what: string
 
 function Queue({ d, act }: { d: ForumOverview; act: Act }) {
   return (
-    <Section id="mc-queue" title="Waiting for a moderator" count={d.queue.length} hint="Posts that aren't showing yet, then showing posts that members have reported. Safety reports and watch-phrase matches come first, then the oldest.">
-      {d.queue.length === 0 && <p className="empty">Nothing is waiting.</p>}
+    <Section id="mc-queue" title="For a moderator to read" count={d.queue.length} hint="Posts that matched a watch phrase, posts that members reported, and any that aren't showing yet. Safety reports and watch-phrase matches come first, then the oldest. Each stays here until a moderator leaves it up or takes it down.">
+      {d.queue.length === 0 && <p className="empty">Nothing to read.</p>}
       <ol className="forum-queue">
         {d.queue.map((p) => <li key={p.id}><PostView p={p} act={act} /></li>)}
       </ol>
@@ -686,11 +688,11 @@ const SWITCHES: { key: (typeof SETTING_FLAGS)[number]; label: string; hint: stri
   { key: "open", label: "The community is open to members", hint: "Off: members see “The community isn’t open yet” and nothing else. It can only be on while someone holds the Community moderator role." },
   { key: "posting", label: "Members can post and reply", hint: "Off: members can read but not post. Use it when nobody can read new posts for a while." },
   { key: "reviewFirst", label: "A moderator reads every post before it shows", hint: "On: every post and reply waits on this page until a moderator shows it. Off: posts show right away, except the ones the next switch holds." },
-  { key: "holdWatched", label: "Hold a post that matches a watch phrase", hint: "On: the post waits for a moderator even when other posts show right away, and comes first in the list. Off: it shows like any other post and is still marked “Read first” here." },
+  { key: "holdWatched", label: "Hold a post that matches a watch phrase", hint: "On: the post waits for a moderator even when other posts show right away, and comes first in the list. Off: it shows right away like any other post, and is first on the list here until a moderator leaves it up or takes it down." },
   { key: "supportNote", label: "Show the support note after a post that matches a watch phrase", hint: "Its writer sees a short note with 988 press 1, text 838255 and 911, and how to ask WCF for a call. The note never says why it showed, and promises nothing. It shows after a private message the same way." },
   { key: "messages", label: "Classmates, and alumni, can send each other private messages", hint: "Each person reads how messages work and turns them on first. No moderator sees a message unless one of the two people reports it, so watch phrases never bring one here. Off: nobody can read or write messages, and nothing is deleted." },
   { key: "photos", label: "A post can carry a photo", hint: "Off: no new photos. The ones already posted still show." },
-  { key: "reviewPhotos", label: "A moderator sees every photo before it shows", hint: "On: a post with a photo waits on this page even when other posts show right away. No photo is checked by a computer first." },
+  { key: "reviewPhotos", label: "A moderator sees every photo before it shows", hint: "On: a post with a photo waits on this page even when other posts show right away. Off: it shows right away. Watch phrases can’t read what is in a photo, only its description." },
   { key: "emailNotices", label: "Email members when something is new for them", hint: "At most one until they have been back, between 9 AM and 8 PM Eastern. It says only that something is new in their WCF account. Each member can switch it off on their Community page." },
   { key: "board", label: "Members can post without their name", hint: "On: everyone in a class and all alumni share one more space, No names. Other members see the words and the day, never who wrote them. Moderators can show who wrote a post, and each look is noted in the activity log. Every other setting here applies to it too. Off: members don’t see the space, and nothing in it is deleted." },
 ];
@@ -736,7 +738,7 @@ function SettingsForm({ d, onSaved }: { d: ForumOverview; onSaved: (next: ForumO
     <Section id="mc-settings" title="Settings" hint="Only a super admin changes these. They take effect as soon as you save.">
       {d.builtIn && (
         <p className="notice-plain">
-          These are the built-in settings: closed, every post read first. Who moderates, and how a worrying post is handled, are WCF&rsquo;s decisions. Set them here once they are made, before the community opens.
+          These are the built-in settings: closed, and once open, posts show right away. Who moderates, and how a worrying post is handled, are WCF&rsquo;s decisions. Set them here once they are made, before the community opens.
         </p>
       )}
       <form className="forum-settings" onSubmit={(e) => void save(e)}>

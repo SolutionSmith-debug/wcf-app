@@ -322,6 +322,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Moderators are whoever holds `WCF_Community_Moderator` (never a name here); nobody can post while no one holds it. The
   switches (read every post first, hold watch-phrase posts, support note, reports before a post waits) and the watch
   phrases live in `WCF_Community_Setting__c` and only a super admin changes them.
+- Posts, replies, photos and No names posts go up at once (Seth, Dec 28 2026: "Every post should not be read first. They should just go up."). One that matches a
+  watch phrase goes up too and is on the moderators' list and `/work` until one of them decides on it; its writer still sees the crisis lines. Holding is a setting, off unless WCF turns it on.
 - Watch phrases only put a post in front of a moderator sooner. They never decide anything about a person, never create a
   follow-up, and never replace reading the posts (A.J., Dec 21 2026). The starter list (`WCF_Forum.STARTER_PHRASES`) is a draft for A.J. to
   review; sample data uses a made-up phrase.

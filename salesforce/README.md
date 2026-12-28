@@ -753,7 +753,9 @@ both are settings here, not code, and nothing below is a promise to anyone.
   or closed. One per member per post. The app never shows who reported.
 - `objects/WCF_Community_Setting__c` — one row (Key `community`): open, posting, read every post first, hold a post
   that matches a watch phrase, show the support note, how many reports make a showing post wait again (0 to 5), and
-  the watch phrases. With no row the built-in settings apply: closed, every post read first.
+  the watch phrases. With no row the built-in settings apply: closed, and once open
+  posts show right away (Seth, Dec 28 2026). A showing post that matched a watch phrase is on the moderators' list, and counted
+  on Everything waiting, until one of them leaves it up or takes it down.
 - Topics, groups, photos and private messages (Seth, Dec 23 2026). All of it is off in the built-in settings: a super
   admin switches photos, private messages and the notice emails on, and moderators add the topics and groups.
   - `objects/WCF_Community_Group__c` — a topic (a label on posts in the Graduates space) or a group (a space graduates
