@@ -185,8 +185,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   never in the app or its answers; the route takes the week only.
 
 ## Dog handler pages (Seth, Dec 23 2026)
-- Practice log: today unless they press Change, recent skills first (`src/member/SkillPills.tsx` on My steps), the note folded, three sessions shown.
-- Where they trained and the weather there (Seth and A.J., Dec 28 2026; `worker/training-weather.ts`, `src/member/PracticeWhere.tsx`, Apex `WCF_PracticePlace`): optional on a practice, from the
+- Practice log: today unless they press Change, recent skills first (`src/member/SkillPills.tsx` on My steps), three sessions shown. Every practice needs the start time, the place
+  and a note about how the dog did (Seth, Dec 28 2026; `missingProblem` in `src/lib/practice.ts`, and the Worker refuses one without them). Picking a skill shows the last notes from working on it (`src/member/PracticeNotes.tsx`).
+- Where they trained and the weather there (Seth and A.J., Dec 28 2026; `worker/training-weather.ts`, `src/member/PracticeWhere.tsx`, Apex `WCF_PracticePlace`): part of every practice, from the
   browser's location or a typed address or ZIP code. The weather is the nearest National Weather Service station's own reading, sealed until the save: never typed, changed or guessed, and a
   missing one says why. Those services never learn who asked. The training history (`worker/training-history-pdf.ts`) is a PDF for the days the handler picks, for a court or a department: it says who
   wrote each part, when it was logged and what is left out, and never that it will be accepted. Suggesting places to train isn't wanted.

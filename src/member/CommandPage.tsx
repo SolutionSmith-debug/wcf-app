@@ -4,6 +4,7 @@ import { onLink } from "../lib/router";
 import { memberApi } from "./api";
 import { LevelSlider } from "./CommandRow";
 import { LessonView } from "./Lesson";
+import { EarlierNotes } from "./PracticeNotes";
 import { longDay, useMemberRead } from "./parts";
 
 /** One command: its lesson first, then how each dog does with it and when they last practiced it. */
@@ -38,6 +39,7 @@ export function CommandPage({ slug, log, onLevel, onEnd }: {
           </>
         )}
         <p>{times.length === 0 ? "Not practiced in the last 13 weeks." : `Practiced ${times.length === 1 ? "once" : `${times.length} times`} in the last 13 weeks, last on ${longDay(times[0].date)}.`}</p>
+        {log.dogs.map((d) => <EarlierNotes key={d.ref} sessions={log.sessions} dog={d.name} picked={[skill]} />)}
       </section>
     </>
   );

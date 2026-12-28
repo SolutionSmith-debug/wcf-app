@@ -818,6 +818,10 @@ input.short { max-width: 8em; }
 .where { display: flex; flex-direction: column; gap: 12px; border-left: var(--bar) solid var(--line); padding-left: 14px; }
 .where p, .sent .where-place { margin: 0; }
 .where .row-actions { margin: 0; }
+.earlier { border-left: var(--bar) solid var(--line); padding-left: 14px; }
+.earlier h3 { margin: 0 0 8px; font-size: 15px; }
+.earlier ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.earlier p { margin: 0; }
 .field-row > .field { flex: 1; min-width: 0; }
 .stack > :is(.notice-ok, .error) { scroll-margin: 84px 0 16px; }
 .quick:has(> input) { display: grid; grid-template-columns: repeat(6, minmax(0, 64px)); }
