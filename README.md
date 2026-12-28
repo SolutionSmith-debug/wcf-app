@@ -271,7 +271,8 @@ Only account names and monthly totals leave the Worker, never a bill, a payee or
 
 Intuit has no read-only permission, so the app holds this page to it: `worker/quickbooks.ts` has one function that talks to
 QuickBooks, it can only GET, and only that report and the company's name. `test/quickbooks.test.ts` checks this. The one
-thing that writes is "Stripe payments in QuickBooks" below: its own file and its own connection, to a practice company only.
+thing that writes is "Stripe payments in QuickBooks" below, in its own file. When it is set to WCF's real books it uses this
+same connection, and the page says so.
 The connection's keys and QuickBooks' number for the company are in D1, encrypted with `TOKEN_ENC_KEY`.
 
 Setup (WCF does the steps with a key or a sign-in). Do the practice company first ("Stripe payments in QuickBooks" below, with
@@ -292,26 +293,30 @@ tried on a practice company.
   encrypted keys and company number, `no-store` on pages with QuickBooks data, and no QuickBooks data in logs or given to others.
 - When a call to Intuit fails, the Worker's error log has Intuit's own number for it (`intuit_tid`), which its support asks for.
 - This connection is only ever WCF's real company, with the app's production keys. The practice company has its own.
+- While Stripe payments go into the real books, disconnecting here stops them too. The missed days go in after connecting again.
 - If nobody opens the page for about 100 days Intuit ends the connection. The page says so and offers to connect again.
 
-## Stripe payments in QuickBooks (practice only)
+## Stripe payments in QuickBooks
 
 Puts what comes in through Stripe into QuickBooks, sorted: gifts, puppy program gifts, service dog application fees, store
 sales, events, training portal, and Stripe's fees. Shop orders are paid through Stripe, so the shop needs no connection of its
 own (a second one would count each order twice).
 
 **State:** running against Intuit's practice company since Dec 23 2026, with WCF's real Stripe activity: the first 48 days went in,
-and each kind's total, the payouts and the Stripe balance matched to the cent. It can only write to the practice company. The real books need Seth's separate yes and a change to `books-post.ts`.
+and each kind's total, the payouts and the Stripe balance matched to the cent. On Dec 28 2026 Seth said yes to WCF's real books once
+every practice day matched. `BOOKS_WRITE` in `dev-site.jsonc` says which of the two it writes to now. In the real books it starts on
+Nov 20 2026 (`REAL_FROM` in `books-post.ts`): payments before that were entered by hand, and an earlier start would count them twice.
 
 - `worker/books-sort.ts`: what each payment was for, and one day's entry. The surest mark is the form number FormAssembly puts
   on each payment. **A new paid form must be added to `FORMS` there**, or its payments wait as "not sorted yet".
 - `worker/books-stripe.ts`: reads Stripe. It takes a restricted key only (`rk_...`) with read access to Balance, Balance
   transaction sources, Charges and Refunds, Disputes, PaymentIntents, Invoices and Subscriptions, and Payouts.
 - `worker/books-post.ts`: one journal entry for each finished day (Eastern) and one transfer for each payout, never twice, in
-  order. It stops at a day it can't put in whole and says why. It never changes or deletes anything in QuickBooks.
+  order. The first run for a company looks for entries it already made there. It stops at a day it can't put in whole and says why. It never changes or deletes anything in QuickBooks.
 - `worker/books-page.ts`: runs it once a day (the 9:00 UTC job), and **Finances > Stripe to QuickBooks** for the Spending role:
   how far the books are, why a run stopped, whether QuickBooks and Stripe agree, and the payments someone has to sort by hand.
-  The practice company has its own connection there, apart from the read-only one on the Spending page. D1 keeps days, Stripe's ids and reasons, never an amount or a name.
+  The practice company has its own connection there; WCF's real company is connected on the Spending page. D1 keeps days, Stripe's
+  ids, reasons and a hash of the company's number, never an amount or a name.
 
 How the books are set up: a bank-type account in QuickBooks stands for the money sitting in Stripe. Payments go into it on their
 own day, and a payout is a transfer out of it to the real bank account, so payouts sent by hand work. In the bank feed, match
@@ -320,11 +325,12 @@ Stripe's own balance.
 
 | Setting | What |
 | --- | --- |
-| `BOOKS_WRITE` (var) | `practice`, or anything else for off |
+| `BOOKS_WRITE` (var) | `practice`, `real` for WCF's real books, or anything else for off |
 | `QBO_TEST_CLIENT_ID`, `QBO_TEST_CLIENT_SECRET` (secrets) | the **development** keys of the same Intuit app. Its development settings need the redirect address `https://<app>/auth/quickbooks` too |
-| `BOOKS_STRIPE_KEY` (secret) | the restricted, read-only Stripe key |
-| `BOOKS_ACCOUNTS` (var, in `wrangler.local.jsonc`) | JSON of QuickBooks account ids: `gift`, `puppy`, `dogFee`, `store`, `event`, `training`, `unsorted`, `fees`, `holding`, `bank` |
-| `BOOKS_FROM` (var) | unix seconds to start from: just after a payout that emptied the Stripe balance |
+| `BOOKS_STRIPE_KEY` (secret) | the restricted, read-only Stripe key. The real books take a live one only |
+| `BOOKS_ACCOUNTS` (var, in `wrangler.local.jsonc`) | the practice company's accounts: JSON of QuickBooks account ids: `gift`, `puppy`, `dogFee`, `store`, `event`, `training`, `unsorted`, `fees`, `holding`, `bank` |
+| `BOOKS_REAL_ACCOUNTS` (`wrangler secret put`) | the same for WCF's real books. Not a secret, but kept out of this public repository, and a release leaves it as it is |
+| `BOOKS_FROM` (var) | practice only: unix seconds to start from: just after a payout that emptied the Stripe balance |
 
 ## Health studies
 A tab on the member Community page with PubMed's newest studies on four fixed subjects (`worker/health-studies.ts`). It updates by

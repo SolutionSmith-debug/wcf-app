@@ -28,10 +28,11 @@
   //                                    it on the website: WooCommerce > WCF App Shop. Not a WooCommerce key.
   //   GOOGLE_MAIL_CLIENT_ID, GOOGLE_MAIL_CLIENT_SECRET   WCF's own Google app, for sending email as the info address
   //                                    (README "Email"). MAIL_SENDERS: the program addresses, as JSON.
-  //   QBO_CLIENT_ID, QBO_CLIENT_SECRET WCF's own Intuit app, for the Spending page (read only; README "Spending from
+  //   QBO_CLIENT_ID, QBO_CLIENT_SECRET WCF's own Intuit app, for WCF's real books (README "Spending from
   //                                    QuickBooks"). Without them the page says it isn't connected.
   //   QBO_TEST_CLIENT_ID, QBO_TEST_CLIENT_SECRET   the same Intuit app's development keys, for the practice company
-  //                                    Stripe payments are written to (README "Stripe payments in QuickBooks")
+  //                                    (README "Stripe payments in QuickBooks")
+  //   BOOKS_REAL_ACCOUNTS              the accounts Stripe payments go to in WCF's real books, as JSON (same README section)
   //   TURNSTILE_SECRET                 Cloudflare Turnstile secret (bot check on join and new password).
   //                                    Its site key goes in wrangler.local.jsonc vars as TURNSTILE_SITE_KEY.
   //   BOOKS_STRIPE_KEY                 a restricted Stripe key that can only read, for Stripe payments in QuickBooks
@@ -126,8 +127,8 @@
     // "1" = staff whose Salesforce user has the WCF App Agent permission set may connect their own AI agent (MCP,
     // /mcp). Any other value switches it off at once, connections already made included.
     "AGENTS": "1",
-    // Stripe payments in QuickBooks (README): "practice" writes to Intuit's practice company. Anything else = off. There is
-    // no setting for the real books. BOOKS_ACCOUNTS and BOOKS_FROM go in wrangler.local.jsonc.
+    // Stripe payments in QuickBooks (README): "practice" writes to Intuit's practice company, "real" to WCF's real books.
+    // Anything else = off. BOOKS_ACCOUNTS and BOOKS_FROM go in wrangler.local.jsonc.
     "BOOKS_WRITE": "0",
     "BOOKS_ACCOUNTS": "",
     "BOOKS_FROM": "",

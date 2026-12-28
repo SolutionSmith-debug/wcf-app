@@ -197,14 +197,14 @@ public without sharing class WCF_ClassRules implements Schedulable {
             for (Id i : all.keySet()) if (all.get(i).atLimit(r)) due.add(i);
             if (due.isEmpty()) return;
             if (due.size() > MAX_A_DAY) {
-                WCF_ResiliencyAlert.send('WCF missed sessions: nobody was moved, please check',
+                WCF_ResiliencyAlert.sendClass('WCF missed sessions: nobody was moved, please check',
                     due.size() + ' people reached the missed-session limit on the same day. That is more than usual, so nobody was moved or emailed. '
                     + 'Check that attendance came through properly, then move people from the Next class page in the WCF app.');
                 return;
             }
             List<String> notEmailed = new List<String>(), names = new List<String>();
             for (Program_Enrollment__c pe : roll(due, notEmailed)) names.add(pe.Contact__r.Name + ' (' + pe.Cohort__r.Name + ')');
-            WCF_ResiliencyAlert.send('WCF missed sessions: ' + names.size() + ' moved to the next class',
+            WCF_ResiliencyAlert.sendClass('WCF missed sessions: ' + names.size() + ' moved to the next class',
                 'These participants missed ' + r.misses + (r.inARow ? ' sessions in a row' : ' sessions') + ' without making them up. They are back in line for the next class and were emailed. '
                 + 'To keep someone in their class next time, tick Keep In Cohort or use the Next class page in the WCF app.\n\n' + String.join(names, '\n')
                 + (notEmailed.isEmpty() ? '' : '\n\nThe email did not go out to:\n' + String.join(notEmailed, '\n')));
