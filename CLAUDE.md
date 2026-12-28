@@ -223,6 +223,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   page for each dog with its family. The expected date is worked out only in `src/lib/dog-health.ts`, shown 2 and 3 weeks either side, always called an estimate. The
   app never says what a lab result means (see "Blood work" below for ranges). A dog's parents are its litter's, so changing
   them changes the whole litter. Someone who has a dog later sees the days of its heats only. A handler can change or take off a heat they marked at any time (Seth, Dec 24 2026), and a changed one goes back to staff to look at. Staff can take off any heat. Never an agent tool. The log gets the step and record, never a sign, note or result.
+- Family tree (Seth, Dec 28 2026: "so we can track the relation of all dogs in our program"; a tab on Dogs, `src/lib/dog-family.ts`, `src/components/FamilyTrees.tsx`): every family drawn from
+  the litters, and how any two dogs are related. It goes only by recorded parents and says so. Never which dogs to breed. Staff only; parents are changed on a dog's page.
 - Dog DNA (Seth and A.J., Dec 28 2026; `src/lib/dog-dna.ts`, `WCF_Dog_DNA__c`): one report for each dog, typed by staff on the dog's page, next to its parents' in the family tree. The handler
   sees the breeds, health markers and inbreeding number, never the report number or what it says about the parents. Never say what a marker means or which dogs to breed. No national
   or outside DNA list, and no access for other agencies: parked. The log gets the dog only.

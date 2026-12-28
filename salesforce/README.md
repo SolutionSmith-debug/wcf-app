@@ -83,7 +83,7 @@ Sandbox (LetterFix) first; Production only after sign-off.
     in six weeks, none for a male dog). `WCF_MemberDogHealth` (`/services/apexrest/wcfmemberdoghealth/v1/*`) is the member service user's:
     a handler's own dogs, heats and papers. `WCF_AppDogs` (`/services/apexrest/wcfappdogs/v1/*`) is the staff Dogs pages: every dog, one
     dog with its handlers, heats, papers and family. The family comes from the litters: a dog's parents are its litter's Sire and Dam, so
-    setting them sets them for the whole litter. Whoever may mark a heat seen (`WCF_Handler_Uploads`) may add heats and set parents.
+    setting them sets them for the whole litter. The list carries each dog's litter and parents, which the Family tree tab draws. Whoever may mark a heat seen (`WCF_Handler_Uploads`) may add heats and set parents.
     Deploy order: the two objects and the Category values, `WCF_MemberHandler`, `WCF_DogHealth`, `WCF_MemberDogHealth`, `WCF_AppDogs`,
     `WCF_AppTodo`, `WCF_BoardShare`, the tests, `WCF_Handler_Uploads`, then class access for the two routes.
   - DNA reports (Seth and A.J., Dec 28 2026): `objects/WCF_Dog_DNA__c` is one report for each dog, typed by staff (`WCF_Handler_Uploads`): breeds and
