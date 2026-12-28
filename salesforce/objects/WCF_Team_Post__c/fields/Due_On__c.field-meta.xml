@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Due_On__c</fullName>
+    <description>The day it is needed by, if the writer picked one.</description>
+    <label>Needed By</label>
+    <required>false</required>
+    <type>Date</type>
+</CustomField>

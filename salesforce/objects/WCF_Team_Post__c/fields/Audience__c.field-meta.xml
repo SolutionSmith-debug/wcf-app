@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Audience__c</fullName>
+    <description>Who a message is to: everyone, resiliency, k9, community, leadership or person. Empty on an answer: whoever sees the message sees its answers.</description>
+    <externalId>false</externalId>
+    <label>To</label>
+    <length>20</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

@@ -263,7 +263,7 @@ describe("who may ask", () => {
     const mock = makeEnv({ DEV_MOCK: "1" });
     const ck = cookieFrom(await call(mock, `${LOCAL}/auth/login?return=/work`));
     const d = await (await call(mock, `${LOCAL}/api/todo`, { cookie: ck })).json<TodoData>();
-    expect(new Set(d.items.map((i) => TODO_AREAS[i.area].track))).toEqual(new Set(["resiliency", "k9", "community", "fundraising", "leadership"]));
+    expect(new Set(d.items.map((i) => TODO_AREAS[i.area].track))).toEqual(new Set(["team", "resiliency", "k9", "community", "fundraising", "leadership"]));
     expect((await (await call(mock, `${LOCAL}/api/todo/shop`, { cookie: ck })).json<TodoShop>()).items.length).toBeGreaterThan(0);
   });
 
@@ -272,7 +272,7 @@ describe("who may ask", () => {
     for (const [track, own] of Object.entries(want)) {
       const mock = makeEnv({ DEV_MOCK: "1", DEV_MOCK_TRACK: track });
       const d = await (await call(mock, `${LOCAL}/api/todo`, { cookie: cookieFrom(await call(mock, `${LOCAL}/auth/login?return=/work`)) })).json<TodoData>();
-      expect(d.areas.filter((a) => a !== "followups").sort(), track).toEqual(["approvals", "approved", ...own].sort());
+      expect(d.areas.filter((a) => a !== "followups").sort(), track).toEqual(["asks", "approvals", "approved", ...own].sort());
       expect([d.tracks, d.work.every((w) => w.track === track), d.shop], track).toEqual([[track], true, track === "community"]);
     }
   });
@@ -294,7 +294,7 @@ describe("grouping by track", () => {
   it("a track's manager also sees what a role on top of the track brings, such as flagged follow-ups for a responder", () => {
     const d = base({ tracks: ["k9"], items: [], work: [wi(1, { reason: "High-Risk Result", priority: 1 }), wi(2, { track: "k9" })], withOthers: { k9: 1 } });
     expect(shape(d)).toEqual([["resiliency", ["followups"]], ["k9", ["followups"]]]);
-    expect(todoSections(d, null, "yours").map((s) => s.withOthers)).toEqual([0, 1, 0, 0, 0]);
+    expect(todoSections(d, null, "yours").map((s) => s.withOthers)).toEqual([0, 0, 1, 0, 0, 0]);
     expect(shape(d, "k9")).toEqual([["k9", ["followups"]]]);
   });
 

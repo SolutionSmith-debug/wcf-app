@@ -34,7 +34,7 @@ export function AgentsPage({ connect }: { connect: string | null }) {
   const head = (
     <div className="page-head">
       <h1>AI agents</h1>
-      <p className="fresh">Connect your own AI agent to this dashboard. It works as you, for up to 12 hours at a time.</p>
+      <p className="fresh">Connect your own AI agent to the Team Room. It works as you, for up to 12 hours at a time.</p>
     </div>
   );
   const stopped = connect ? <p className="error" role="alert">{STOPPED[connect] ?? "That connection was stopped. Start again from your agent."}</p> : null;

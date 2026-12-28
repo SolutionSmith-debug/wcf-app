@@ -113,7 +113,7 @@ export function SignIn({ ended, onIn }: { ended: string | null; onIn: () => Prom
         <p><strong>Android:</strong> open this page in Chrome, tap the three-dot menu, then &ldquo;Add to Home screen&rdquo;.</p>
         <p>It&rsquo;s a bookmark. Nothing is installed.</p>
       </details>
-      <p className="hint">WCF staff? <a className="link-btn" href="/login" onClick={onLink}>Staff sign-in</a></p>
+      <p className="hint">WCF staff? <a className="link-btn" href="/login" onClick={onLink}>Go to the Team Room</a></p>
     </MemberFrame>
   );
 }

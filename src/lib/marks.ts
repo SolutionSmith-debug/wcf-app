@@ -44,7 +44,7 @@ export const memberMark = (page: string): MarkName | undefined => MEMBER[page];
 
 /** Every staff page inside the app's frame. A new one needs its mark here: a test checks the menu. */
 const STAFF: Record<string, MarkName> = {
-  home: "home", work: "clipboard", alerts: "bell", alertSettings: "bell", summary: "page", time: "clock",
+  home: "home", teamChat: "chat", work: "clipboard", alerts: "bell", alertSettings: "bell", summary: "page", time: "clock",
   people: "people", person: "person", mergePair: "people", merge: "people",
   resiliency: "peak", teams: "peak", nextClass: "peak", classNotes: "peak", formTime: "clock", runClass: "peak", missionBrief: "clock", classSlides: "peak", dropoff: "bars", progress: "bars", weeklyChecks: "clipboard", workbook: "chat",
   fitness: "dumbbell", k9: "malinois", dogReview: "malinois", handlerUploads: "malinois", handlerPractice: "malinois", training: "malinois", trainingSessions: "malinois", trainingSession: "malinois", dogLessons: "malinois", dogs: "malinois", dog: "malinois",

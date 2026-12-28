@@ -231,6 +231,11 @@ Staff with the Salesforce permission set `WCF_Website_Events` choose on **App ev
 members see in the app, and what it says. Events are Salesforce campaigns (see `salesforce/README.md`, "Volunteers and donors"); a
 volunteer event shows by itself, others only when chosen, and one marked Private never does. This is separate from the website's lists.
 
+## Team chat
+The staff side is called the Team Room. Its chat, `/team-chat`, runs as the signed-in staff member through `WCF_AppTeamChat`; messages are kept in Salesforce
+only. It has no switch: it works once the class, its two objects and the class access in `WCF_App_User` are in the org, and before that the page says it isn't
+available. The page looks for new messages once a minute while someone is using it, and the count in the header every 5 minutes. An ask sends one neutral email through the same mail settings as every other email.
+
 ## Event sign-ups
 Staff with `WCF_Volunteer_Staff` see on **Event sign-ups** who signed up for which events, who came, and who agreed to the volunteer
 policies, and add notes on how each person did and what kinds of event to ask them to first. The kinds are the `Prioritize_For__c` values in

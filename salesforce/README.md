@@ -476,6 +476,14 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
   permission set); form problems to whoever can edit `WCF_Form_Error__c.Status__c` (permission set `WCF_Form_Errors`).
 - **WCF_AppTodoTest**. Deploy order: `WCF_AppTodo`, the test, then the class access in `permissionsets/WCF_App_User`.
 
+## Team chat: staff to staff (Seth and A.J., Dec 28 2026)
+- **WCF_AppTeamChat**: `/wcfapp/v1/team-chat/*` (a longer mapping, so it wins over `WCF_AppApi`). GET `list`, `news`; POST `post`, `reply`, `done`, `remove`, `read`.
+  It alone decides who sees a message, from the person's track (`WCF_AppTracks`). `waiting()` gives `WCF_AppTodo` the area `asks`.
+- **WCF_Team_Post__c**: a message, or a reply (`Parent__c`). **WCF_Team_Read__c**: how far each person has read. Both are private with no object or field access for
+  anyone, so they are reached only through the class. A Salesforce administrator can still read them.
+- `Save_Key__c` keeps a press that was sent twice from being saved twice. Taking words back deletes the record; a message with replies stays, empty, until the last reply goes.
+- Deploy order: the two objects, `WCF_AppTeamChat` with `WCF_AppTodo`, `WCF_AppTeamChatTest` and `WCF_AppTodoTest`, then the class access in `permissionsets/WCF_App_User`.
+
 ## Reaching someone from a follow-up (Seth, Dec 23 2026)
 - `WCF_AppReach` (`/wcfappreach/v1/*`, in `WCF_App_User`): `ways` (phone, email, what stops a message), `start` (keeps the message before it goes),
   `done` (what became of it, and the line in the follow-up's log), `call` (voicemail or no answer). Runs as the signed-in staff member; the

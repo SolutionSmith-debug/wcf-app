@@ -221,7 +221,9 @@ private class WCF_AppTodoTest {
         System.assertEquals('Dee TodoDonor', only(d, 'recurring').get('who'));
         System.assertEquals('lapsed', only(d, 'recurring').get('kind'));
         System.assert(!JSON.serialize(d).contains('98765') && !JSON.serialize(d).contains('Private requirement'), 'never an amount');
+        Test.startTest();   // two whole lists are too many queries for one allowance
         Map<String, Object> none = (Map<String, Object>) listFor(WCF_AppTestRoles.staff('todonodv', new List<String>{ WCF_AppTestRoles.APP })).get('areas');
+        Test.stopTest();
         for (String k : new List<String>{ 'grants', 'recurring', 'thanks', 'giftCheck' }) System.assert(!none.containsKey(k), k);
         // Board items and volunteer check-ins belong to roles this person doesn't hold: left out, not broken.
         for (String k : new List<String>{ 'boardActions', 'boardNotes', 'volunteerHours', 'hoursToApprove' }) System.assert(!none.containsKey(k), k);
