@@ -2,7 +2,7 @@ import "../styles/donor-pages.css";
 import "../styles/forum.css";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { etTime, timeOfDay } from "../lib/format";
-import { onLink } from "../lib/router";
+import { onLink, type ForumTab } from "../lib/router";
 import {
   ABOUT_MAX, GROUP_NAME_MAX, HIDE_REASONS, PHRASES_MAX, REPLY_MAX, REPORTS_TO_HIDE_MAX, SPACE_NAMES, cleanPhrase, isOnlyOne, isWcfOnly, reportLabel, type Coach, type SETTING_FLAGS,
   type ForumOverview, type ForumSettings, type HideReason, type SpaceKey, type StaffCursor, type StaffGroup, type StaffMessage, type StaffMessageLine, type StaffPost, type StaffSpace, type StaffSpaceData,
@@ -19,12 +19,14 @@ import { LinkCaution } from "../components/LinkCaution";
 import { DayTable } from "../components/LiftViews";
 import { PersonFind, whyFound } from "../components/PersonFind";
 import { PostGift, PostTitle } from "../components/PostFeature";
+import { PageTabs } from "../components/PageTabs";
 import { PersonLink, Section } from "../components/Section";
 import { MediaTile } from "../components/SponsorGallery";
 import { WcfPostForm } from "../components/WcfPostForm";
 
 /**
- * Member community (staff): the posts waiting for a moderator, private messages somebody reported, every space, the
+ * Member community (staff), in two rows of tabs with one block to a tab, like Systems & Governance (Seth, Dec 28 2026):
+ * Posts, for moderators, and Setup. A tab's number is what needs a moderator. The blocks are the posts waiting for a moderator, private messages somebody reported, every space, the
  * topics and groups alumni choose from, the class coaches, and WCF's settings. Posts from WCF (a spotlight, something someone
  * earned, how a dog should do a thing) are written in the "From WCF" and "The standard" spaces (Seth and A.J., Dec 24 2026).
  *
@@ -35,7 +37,7 @@ import { WcfPostForm } from "../components/WcfPostForm";
  * handled is a set of switches a super admin changes here. Both were still open with A.J. when this was built
  * (Dec 23 2026), so nothing on this page states a promise: a watch phrase only puts a post in front of a person.
  */
-export function CommunityReviewPage() {
+export function CommunityReviewPage({ tab: asked }: { tab: ForumTab }) {
   const [d, setD] = useState<ForumOverview | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -51,6 +53,8 @@ export function CommunityReviewPage() {
   useEffect(() => { void load(); }, [load]);
   // The button that was pressed often goes away with its post, so the result takes the focus.
   useEffect(() => { if (done) doneRef.current?.focus(); }, [done]);
+  // What was just saved was said on the tab it happened on.
+  useEffect(() => { setDone(null); }, [asked]);
 
   /** Runs one change. Gives back what went wrong, or null when it is done. */
   const act = async (work: () => Promise<string>): Promise<string | null> => {
@@ -70,29 +74,57 @@ export function CommunityReviewPage() {
       <h1>Member community</h1>
       <p className="fresh">
         Where members in a class, and alumni, post, reply and message each other.
+        {d && <> {d.settings.open ? "Open to members now." : "Closed to members now."}{d.moderators.length === 0 && " Nobody moderates."}</>}
         {d && <> Updated {timeOfDay(d.asOf)}. <button type="button" className="link-btn" onClick={() => { setDone(null); void load(); }}>Refresh</button></>}
       </p>
     </div>
   );
   if (!d) return <>{head}{err ? <p className="error" role="alert">{err}</p> : <p className="empty">Loading…</p>}</>;
 
+  type Tab = { key: ForumTab; label: string; count?: number; has: boolean };
+  const posts: Tab[] = [
+    { key: "read", label: "To read", count: d.queue.length, has: d.moderator },
+    { key: "messages", label: "Reported messages", count: d.messages.length, has: d.moderator && (d.settings.messages || d.messages.length > 0) },
+    { key: "spaces", label: "Spaces", has: d.moderator },
+  ];
+  const setup: Tab[] = [
+    { key: "now", label: "Where things stand", has: true },
+    { key: "coaches", label: "Class coaches", has: d.moderator },
+    { key: "topics", label: "Topics and groups", has: d.moderator },
+    { key: "settings", label: "Settings", has: true },
+  ];
+  // A tab this person isn't offered opens the first one they are.
+  const offered = [...posts, ...setup].filter((t) => t.has);
+  const tab = (offered.find((t) => t.key === asked) ?? offered[0]).key;
+  const row = (label: string, tabs: Tab[]) => tabs.some((t) => t.has) && (
+    <>
+      <h2>{label}</h2>
+      <PageTabs label={label} tabs={tabs.filter((t) => t.has).map((t) => ({
+        href: t.key === "read" ? "/member-community" : `/member-community?tab=${t.key}`, label: t.count ? `${t.label} (${t.count})` : t.label, on: t.key === tab,
+      }))} />
+    </>
+  );
+  // The other tabs stay on the page, hidden, so a half-written post or unsaved settings are still there on the way back.
+  const panel = (key: ForumTab, body: ReactNode) => offered.some((t) => t.key === key) && <div hidden={key !== tab}>{body}</div>;
+
   return (
     <>
       {head}
       {err && <p className="error" role="alert">{err}</p>}
       {done && <p ref={doneRef} tabIndex={-1} className="notice-ok" role="status">{done}</p>}
-      <Standing d={d} />
-      {d.moderator && <Queue d={d} act={act} />}
-      {d.moderator && (d.settings.messages || d.messages.length > 0) && <Reported messages={d.messages} act={act} />}
-      {d.moderator && <Spaces spaces={d.spaces} topics={d.groups.filter((g) => g.kind === "topic" && g.active)} act={act} />}
-      {d.moderator && <Coaches coaches={d.coaches} act={act} />}
-      {d.moderator && <Groups groups={d.groups} act={act} />}
+      <div className="sys-tabs">{row("Posts", posts)}{row("Setup", setup)}</div>
       {!d.moderator && (
         <p className="notice-plain">You can change the settings, but you don&rsquo;t hold the Community moderator role, so members&rsquo; posts aren&rsquo;t shown to you.</p>
       )}
-      {d.canSet
+      {panel("read", <Queue d={d} act={act} />)}
+      {panel("messages", <Reported messages={d.messages} act={act} />)}
+      {panel("spaces", <Spaces spaces={d.spaces} topics={d.groups.filter((g) => g.kind === "topic" && g.active)} act={act} />)}
+      {panel("now", <Standing d={d} />)}
+      {panel("coaches", <Coaches coaches={d.coaches} act={act} />)}
+      {panel("topics", <Groups groups={d.groups} act={act} />)}
+      {panel("settings", d.canSet
         ? <SettingsForm key={`${d.changedOn ?? ""}:${d.moderators.length}`} d={d} onSaved={(next) => { setD(next); setDone("Settings saved."); }} />
-        : <SettingsRead s={d.settings} />}
+        : <SettingsRead s={d.settings} />)}
     </>
   );
 }

@@ -6,6 +6,13 @@ import { memberParent, memberRecord, staffBackLabel, staffParent } from "../src/
 const ID = "a0YSAMPLE000004";
 
 describe("the Back button", () => {
+  it("opens the staff Member community on the posts to read unless a real tab is asked for, and keeps Back out of its tabs", () => {
+    expect(routeAt("/member-community")).toEqual({ name: "forum", tab: "read" });
+    expect(routeAt("/member-community?tab=settings")).toEqual({ name: "forum", tab: "settings" });
+    expect(routeAt("/member-community?tab=nope")).toEqual({ name: "forum", tab: "read" });
+    expect(nextCameFrom("/member-community", "/member-community?tab=spaces", { from: "/work", steps: 1 })).toEqual({ from: "/work", steps: 2 });
+  });
+
   it("goes from a large event's summary to its checklist, and from there to the list", () => {
     const at = (view: string) => routeAt(`/large-events/a6PSAMPLE000001/${view}`);
     expect(at("checklist")).toMatchObject({ name: "largeEvent", view: "checklist" });
