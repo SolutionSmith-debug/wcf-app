@@ -140,8 +140,9 @@ export async function mockGiving(method: "GET" | "POST", path: string, q: Record
   if (path === "rule") {
     const old = s.rules.find((r) => r.id === b.id);
     if (b.id && !old) throw new MockNo(404, "not_found");
-    const since = b.active ? (old?.active ? old.since : now) : (old?.since ?? null);
-    const r = { ...b, id: old?.id ?? `a0YSAMPLE${String(++s.next).padStart(7, "0")}`, since, checkedAt: old?.active && b.active ? old.checkedAt : null };
+    const same = old?.active && old.kind === b.kind && old.when === b.when && old.minimum === b.minimum;
+    const since = b.active ? (same ? old.since : now) : (old?.since ?? null);
+    const r = { ...b, id: old?.id ?? `a0YSAMPLE${String(++s.next).padStart(7, "0")}`, since, checkedAt: same && b.active ? old.checkedAt : null };
     if (old) Object.assign(old, r); else s.rules.push(r);
     return rulesData();
   }

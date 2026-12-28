@@ -271,6 +271,21 @@ private class WCF_GivingTest {
         System.assertEquals(409, call(boss(), 'POST', 'sample', null, new Map<String, Object>{ 'when' => 'Year total', 'message' => 'Hello there.' }).get('_status'));
     }
 
+    @IsTest static void aChangedRuleStartsFromToday() {
+        WCF_Thanks_Rule__c on = new WCF_Thanks_Rule__c(Name = 'Coin', Kind__c = 'Gift to mail', When__c = 'One gift', Minimum_Amount__c = 250, Item__c = 'Challenge coin',
+            Active__c = true, Active_Since__c = System.now().addDays(-20), Last_Checked__c = System.now());
+        insert on;
+        insert gift('Giver', 'Ann Giver Donation', 100, TODAY.addDays(-10));
+        Map<String, Object> r = new Map<String, Object>{ 'id' => on.Id, 'name' => 'Coins', 'kind' => 'Gift to mail', 'when' => 'One gift', 'minimum' => 250, 'item' => 'New coin', 'itemCost' => null, 'message' => null, 'active' => true };
+        System.assertEquals(200, call(boss(), 'POST', 'rule', null, r).get('_status'));
+        System.assertEquals(TODAY.addDays(-20), WCF_Thanks.startOf([SELECT Active_Since__c FROM WCF_Thanks_Rule__c]), 'a new name or item changes nothing about which gifts count');
+        r.put('minimum', 50);
+        System.assertEquals(200, call(boss(), 'POST', 'rule', null, r).get('_status'));
+        System.assertEquals(TODAY, WCF_Thanks.startOf([SELECT Active_Since__c FROM WCF_Thanks_Rule__c]), 'a new amount counts from today');
+        WCF_Thanks.run();
+        System.assertEquals(0, made().size(), 'the gift of ten days ago is not thanked late');
+    }
+
     // ── the daily run ───────────────────────────────────────────────────────
 
     static WCF_Thanks_Rule__c rule(String kind, String whenIs, Decimal least, String words) {

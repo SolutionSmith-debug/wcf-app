@@ -415,7 +415,7 @@ first; Production only with Seth's go. Needs NPSP, `WCF_AppDevelopment`, `WCF_Ap
   2026). To sort and to do keep what has waited longest.
 - `classes/WCF_Thanks.cls` + `WCF_ThanksScheduler.cls` — once a day, looks at new gifts against `objects/WCF_Thanks_Rule__c` and
   makes `objects/WCF_Donor_Thanks__c`: something to mail, a call or a note, or an email from info@. A rule looks only at
-  gifts received after it was switched on, and there are no rules until a super admin adds one, so deploying sends nothing.
+  gifts received after it was switched on, or since its amount, kind or "when" was last changed, and there are no rules until a super admin adds one, so deploying sends nothing.
   It never emails for a payment the website receipt already thanks. Donors who are deceased or do-not-contact are left out
   altogether. Donors who opted out of email, have no address or came in with the October 2026 import, and organizations, are
   never emailed by it: they go on the list with the reason, for a person to decide.

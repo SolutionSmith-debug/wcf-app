@@ -343,4 +343,13 @@ describe("sample data on localhost", () => {
     const on = await (await post("rules", { id, name, kind, when, minimum, item, itemCost, message, active: true })).json<RulesData>();
     expect(on.rules.find((r) => r.id === id)).toMatchObject({ active: true, since: expect.any(String) });
   });
+
+  it("a rule that is on starts again when its amount changes, not when its name does", async () => {
+    const was = (await get<RulesData>("rules")).rules.find((r) => r.active)!;
+    const { id, name, kind, when, minimum, item, itemCost, message } = was;
+    const save = async (x: object) =>
+      (await (await post("rules", { id, name, kind, when, minimum, item, itemCost, message, active: true, ...x })).json<RulesData>()).rules.find((r) => r.id === id)!.since!;
+    expect(await save({ name: "Another name" })).toBe(was.since);
+    expect(Date.parse(await save({ minimum: minimum - 1 }))).toBeGreaterThan(Date.parse(was.since!));
+  });
 });

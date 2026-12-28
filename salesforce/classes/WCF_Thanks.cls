@@ -11,7 +11,7 @@
  *
  * Never:
  *   - a payment that is not surely a gift (WCF_Giving: event tickets and the like wait for staff), or money given back;
- *   - a gift received before the rule was switched on, or more than 60 days ago;
+ *   - a gift received before the rule was switched on or its amount, kind or "when" was last changed, or more than 60 days ago;
  *   - someone deceased, marked do not contact, or a gift marked Do Not Acknowledge;
  *   - a second email for a website card payment: its receipt (WCF_DonationReceipt) already thanks the donor. The one
  *     exception is Year total, which is about the year and not the payment.
@@ -76,7 +76,7 @@ public without sharing class WCF_Thanks implements Callable {
         return made;
     }
 
-    static Date startOf(WCF_Thanks_Rule__c r) { return Date.valueOf(r.Active_Since__c.format('yyyy-MM-dd', 'America/New_York')); }
+    @TestVisible static Date startOf(WCF_Thanks_Rule__c r) { return Date.valueOf(r.Active_Since__c.format('yyyy-MM-dd', 'America/New_York')); }
 
     static Map<String, List<WCF_Giving.Line>> everything(Set<Id> donors) {
         Map<String, List<WCF_Giving.Line>> out = new Map<String, List<WCF_Giving.Line>>();

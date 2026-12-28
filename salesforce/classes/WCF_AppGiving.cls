@@ -365,17 +365,21 @@ global with sharing class WCF_AppGiving implements Callable {
         void answer(Id gift, String what, Decimal value) {
             update new Opportunity(Id = gift, Giving_History__c = what == '' ? null : what, Value_In_Return__c = value);
         }
-        /** False when there is no such rule. Switching it on starts it from now, never from an earlier time it was on. */
+        /**
+         * False when there is no such rule. Switching it on starts it from now, never from an earlier time it was on. So does a new
+         * amount, kind or "when" on a rule that is on (Seth, Dec 28 2026): it never reaches back to gifts already looked at.
+         */
         Boolean save(Id rid, WCF_Thanks_Rule__c r, Boolean active) {
-            Boolean was = false;
+            Boolean same = false;
             if (rid != null) {
-                List<WCF_Thanks_Rule__c> old = [SELECT Id, Active__c FROM WCF_Thanks_Rule__c WHERE Id = :rid];
+                List<WCF_Thanks_Rule__c> old = [SELECT Id, Active__c, Kind__c, When__c, Minimum_Amount__c FROM WCF_Thanks_Rule__c WHERE Id = :rid];
                 if (old.isEmpty()) return false;
-                was = old[0].Active__c;
+                Decimal least = old[0].Minimum_Amount__c == null ? 0 : old[0].Minimum_Amount__c;
+                same = old[0].Active__c && old[0].Kind__c == r.Kind__c && old[0].When__c == r.When__c && least == r.Minimum_Amount__c;
                 r.Id = rid;
             }
             r.Active__c = active;
-            if (active && !was) { r.Active_Since__c = System.now(); r.Last_Checked__c = null; }
+            if (active && !same) { r.Active_Since__c = System.now(); r.Last_Checked__c = null; }
             upsert r;
             return true;
         }
