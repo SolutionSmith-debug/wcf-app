@@ -416,6 +416,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Seth, Dec 28 2026: a "Named role sees all of it". Whoever holds Blood work (`WCF_Lab_Viewer`) sees every member's results, view only, never their own. There is no sharing switch, so `LAB_READ_BY` stays
   at the top of the member's page and by Save, and the privacy notice says the same: change all of them together. In no track.
 - The paper is read on the person's own device (Tesseract, pdf.js) and never sent; they check each row before saving. A row that isn't clear is left out, never guessed. No AI service.
+  Tesseract drops decimal points, so each number in a picture is held against the print (`src/lib/number-points.ts`); one that doesn't match is named for the person to type.
 - A result is only ever placed against the range on its own paper. A published range (Merck for dogs, ABIM for people) shows only where the paper prints none and the unit is the same, with its
   source, and is never compared with the result. Never say what a result means, suggest a treatment, or make a follow-up from one.
 - Nobody's real paper, or a number from one, goes in this repo or in sample data. Never an agent tool, no export. The log gets the step, and whose results staff opened: never a day, test or result.
