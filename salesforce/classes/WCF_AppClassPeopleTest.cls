@@ -155,7 +155,7 @@ private class WCF_AppClassPeopleTest {
             ask('wcfapp/v1/buddies/class', new Map<String, String>{ 'id' => k }, null);
             WCF_AppBuddies.doGet();
             System.assertEquals(200, RestContext.response.statusCode, RestContext.response.responseBody.toString());
-            ask('wcfapp/v1/workbook/questions', null, null);
+            ask('wcfworkbook/v1/questions', null, null);
             WCF_AppWorkbook.doGet();
             System.assertEquals(200, RestContext.response.statusCode, RestContext.response.responseBody.toString());
             System.assert(RestContext.response.responseBody.toString().contains(question));
