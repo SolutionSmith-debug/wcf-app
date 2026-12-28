@@ -320,6 +320,8 @@ Sandbox first; Production only with Seth's go. Read only: nothing in this class 
   so development staff never need access to program records), `GET access` (the app asks before reading the shop).
 - Never for marketing (Seth, Dec 21 2026): the October 2026 Contact import (created Oct 23-27 2026, no Lead
   Source). The lapsed-donor list leaves those Contacts out, with deceased and do-not-contact donors, and says how many.
+  A donor with a payment from the last 12 months still under Payments to sort isn't counted or listed as lapsed until it is
+  sorted (Seth, Dec 28 2026); `lapsed.waiting` says how many.
 - `classes/WCF_AppDevelopmentTest.cls` — permission gate, gifts vs fees, lapsed list rules, recurring, map, grants,
   funder report counts, Mailchimp sign-ups (mocked) without addresses.
 - `customPermissions/WCF_Development` + `permissionsets/WCF_Development` — the class, the custom permission and
