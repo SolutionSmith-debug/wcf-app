@@ -10,7 +10,7 @@
 import { CHAT_FAILING, CHAT_OK, CHAT_SENT, alertsGet, chatOn, chatSpaceFor, dropState, getState, postChat, setState, webhookFor, type ChatSpace } from "./chat";
 import { deliver } from "./mail";
 import { FLOOD_SEEN } from "./counter";
-import { SF_USED, serviceReady } from "./member-data";
+import { ALERTS_BASE, SF_USED, serviceFetch, serviceReady } from "./member-data";
 import { SF_HELD } from "./sf-room";
 import { audit, now } from "./session";
 import { FEED_STATES, type Env, type FeedState, type WatchData, type WatchFeed } from "./types";
@@ -33,10 +33,10 @@ const DAILY_GRACE_S = 26 * HOUR;
 const JOB_MEMORY_S = 14 * 86400;
 
 /** Salesforce's feeds, in the order they show. */
-const SF_FEEDS = ["zoom", "interest", "checkins", "dog_apps", "form_errors", "jobs", "failed_jobs"] as const;
+const SF_FEEDS = ["zoom", "interest", "checkins", "checkins_waiting", "dog_apps", "form_errors", "jobs", "failed_jobs"] as const;
 type SfKey = (typeof SF_FEEDS)[number];
 export const LABELS: Record<string, string> = {
-  zoom: "Zoom attendance", interest: "Resiliency interest form", checkins: "Check-ins", dog_apps: "Service dog applications",
+  zoom: "Zoom attendance", interest: "Resiliency interest form", checkins: "Check-ins", checkins_waiting: "Check-ins not saved yet", dog_apps: "Service dog applications",
   form_errors: "Form errors", jobs: "Scheduled jobs", failed_jobs: "Background jobs",
   salesforce: "Salesforce link", app_chat: "Google Chat notices", app_interest: "Account invitations from interest forms", app_daily: "App daily clean-up",
   app_flood: "Unusual traffic", app_sf_room: "Salesforce calls for today",
@@ -95,6 +95,9 @@ function sfDetail(f: SfFeed): string {
       if (f.state === "quiet") return `Check-ins were due lately, but none has come in since ${last || "records began"}.`;
       if (f.state === "idle") return `No check-ins were due lately.${last ? ` Last one ${last}.` : ""}`;
       return `Last check-in ${last}.`;
+    case "checkins_waiting":
+      if (f.state !== "problem") return "Every check-in handed in on the app was saved.";
+      return `${many(f.count ?? 0, "check-in")} handed in on the app ${f.count === 1 ? "isn't" : "aren't"} saved yet${last ? `, the oldest from ${last}` : ""}. Until then there is no result and no high-risk alert. The app hands ${f.count === 1 ? "it" : "them"} in again every hour.`;
     case "dog_apps":
       return f.state === "quiet" ? `No new application since ${last || "records began"}.` : `Last application ${last}.`;
     case "form_errors":
@@ -159,6 +162,16 @@ async function loadSaved(env: Env): Promise<Saved | null> {
   }
 }
 
+/** Check-ins that were handed in and never saved go in again (WCF_CheckinProcessor.again). Only Salesforce knows whose they are. */
+async function handInAgain(env: Env): Promise<void> {
+  try {
+    const res = await serviceFetch(env, "/checkins-again", { method: "POST", base: ALERTS_BASE, body: {} });
+    if (!res.ok) console.error("checkins_again_failed", res.status);
+  } catch (e) {
+    console.error("checkins_again_failed", e instanceof Error ? e.name : "unknown");
+  }
+}
+
 /** The hourly look. */
 export async function runWatch(env: Env): Promise<void> {
   const t = now();
@@ -197,6 +210,7 @@ export async function runWatch(env: Env): Promise<void> {
         }
         feeds.push(wf);
       }
+      if ((got.get("checkins_waiting")?.count ?? 0) > 0) await handInAgain(env);
     } else {
       const ok = await getState(env, SF_OK);
       const down = !ok || t - ok.at > SF_GRACE_S;
@@ -275,6 +289,7 @@ export function mockWatch(): WatchData {
       { key: "zoom", label: LABELS.zoom, state: "quiet", last: "2026-11-10T01:02:00.000Z", detail: "A class met on Thu, Dec 18, but nothing has come from Zoom since Nov 9, 8:02 PM." },
       { key: "interest", label: LABELS.interest, state: "ok", last: h(30), detail: "Last form Dec 20, 2:15 PM." },
       { key: "checkins", label: LABELS.checkins, state: "idle", last: h(24 * 9), detail: "No check-ins were due lately." },
+      { key: "checkins_waiting", label: LABELS.checkins_waiting, state: "ok", last: null, detail: "Every check-in handed in on the app was saved." },
       { key: "jobs", label: LABELS.jobs, state: "ok", last: null, detail: "6 jobs scheduled, all on time." },
       { key: "app_chat", label: LABELS.app_chat, state: "idle", last: null, detail: "Not set up yet: add the safety space's webhook to turn notices on." },
     ],

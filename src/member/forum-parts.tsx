@@ -8,6 +8,7 @@ import { MESSAGE_MAX } from "../lib/messages";
 import { CONTACT_EMAIL } from "../legal/links";
 import { navigate, onLink } from "../lib/router";
 import { memberError } from "./api";
+import { keepPage } from "./keep-page";
 import { useAction } from "./parts";
 
 const many = (n: number) => n.toLocaleString("en-US");
@@ -76,21 +77,16 @@ export function whichDay(iso: string): string {
 
 /**
  * One request at a time. `act` says whether it worked, so a box is emptied only once its words are safely sent, and
- * shows what the work gives back as a confirmation. A session that has ended goes to sign-in.
+ * shows what the work gives back as a confirmation. Once the sign-in has ended the page stays, with whatever is in its boxes.
  */
-export function useActs(errorText: (e: unknown) => string, onEnd: (why: string) => void) {
+export function useActs(errorText: (e: unknown) => string) {
   const a = useAction(errorText);
   const act = async (work: () => Promise<string | void>): Promise<boolean> => {
     let ok = false;
     await a.run(async () => {
-      try {
-        const done = await work();
-        ok = true;
-        if (done) a.setMsg({ ok: true, text: done });
-      } catch (e) {
-        if (e instanceof ApiError && e.status === 401) onEnd(e.code);
-        throw e;
-      }
+      const done = await keepPage(work);
+      ok = true;
+      if (done) a.setMsg({ ok: true, text: done });
     });
     return ok;
   };

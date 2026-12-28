@@ -72,6 +72,19 @@ object (`scripts/letterfix-changes.mjs`). A class no test names brings its own t
 Password checking needs more processor time than Cloudflare's free plan allows, so the WCF account
 must be on Workers Paid.
 
+### The live app
+The live app is its own Worker (`wcf-app-live`) with its own database, storage bucket, secrets and flood counts, on WCF's Production
+Salesforce. Nothing releases it by itself: a merge reaches only the development site. To send it, with Seth's go-ahead:
+1. Once: create the database `wcf-app-live-db` and the bucket `wcf-app-live-media` (with the same one-day rule for unfinished uploads as
+   `wrangler.jsonc` describes), then write `wrangler.live-local.jsonc` (gitignored): `name` (`wcf-app-live`), `account_id`, `database_id`,
+   and under `vars` the addresses and mailboxes, `APP_ORIGIN` and `SF_MEMBER_URL` first.
+2. Set its secrets with `--config wrangler.live.jsonc`. Make a new `TOKEN_ENC_KEY` and `MEMBER_KEY`: never the development site's.
+3. `npm run live:deploy`. It writes `wrangler.live.jsonc` first and stops if anything would mix the two copies
+   (`scripts/live-site-config.mjs`), then applies the database changes and sends the Worker.
+
+What is on is `live-site.jsonc`. Only one copy may write to QuickBooks: switch `BOOKS_WRITE` off in `dev-site.jsonc` and release that
+before it goes on for the live app. The free photo and video storage is shared, so each copy keeps to its `MEDIA_SHARE`.
+
 ## Floods of traffic
 Cloudflare absorbs large network attacks for every site on it. The app adds its own counts for floods of ordinary-looking requests
 (`worker/flood.ts`), checked before the database or Salesforce is asked anything. They are Cloudflare rate limiting bindings
@@ -266,7 +279,7 @@ WCF does every step with a sign-in or a key.
 6. Cloudflare: `wrangler secret put GOOGLE_REPORTS_KEY` (the whole JSON file; then delete the file) and
    `wrangler secret put META_ADS_TOKEN`.
 
-| Setting (in `wrangler.local.jsonc`) | What it is |
+| Account number (set like the keys, in Cloudflare, so a deploy leaves it alone) | What it is |
 |---|---|
 | `GA_PROPERTY` | the Analytics property's number (not the `G-` id) |
 | `GOOGLE_ADS_ACCOUNT`, `GOOGLE_GRANT_ACCOUNT` | the customer number at the top of each Google Ads account |

@@ -60,6 +60,10 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; progr
 export const SYSTEMS_TABS = ["forms", "limits", "feeds", "failed", "jobs", "email", "activity", "held"] as const;
 export type SystemsTab = (typeof SYSTEMS_TABS)[number];
 
+/** Member community for staff, one block to a tab (Seth, Dec 28 2026): the first three are Posts, the rest Setup. */
+export const FORUM_TABS = ["read", "messages", "spaces", "now", "coaches", "topics", "settings"] as const;
+export type ForumTab = (typeof FORUM_TABS)[number];
+
 /** A training module's tabs. Without one in the address the page picks: Sign when that is all that's left, else Lesson. */
 export const MODULE_VIEWS = ["lesson", "quiz", "sign"] as const;
 export type ModuleView = (typeof MODULE_VIEWS)[number];
@@ -143,7 +147,7 @@ export type Route =
   | { name: "store"; tab: "orders" | "products" }
   | { name: "dogReview"; id: string }
   /** The member community for staff: moderators' waiting list and spaces, super admins' settings. */
-  | { name: "forum" }
+  | { name: "forum"; tab: ForumTab }
   | { name: "alerts"; area: string | null }
   | { name: "alertSettings" }
   | { name: "development"; view: "overview" | "grants" | "report"; period: OutcomesPeriod }
@@ -171,7 +175,7 @@ export type Route =
   /** Members' blood work, for the role; id: one person's. */
   | { name: "labs" }
   | { name: "personLabs"; id: string }
-  | { name: "fitness"; tab: FitnessKind | "shared" | "leaderboard" | "first" }
+  | { name: "fitness"; tab: FitnessKind | "shared" | "leaderboard" | "first"; event: string | null; list: string | null }
   /** Who signed up for which events, one event's list, and one person's events and staff notes. */
   | { name: "eventSignups" }
   | { name: "eventSignupsEvent"; id: string }
@@ -281,7 +285,7 @@ export function parse(loc: Location): Route {
   }
   if (p === "/store") return { name: "store", tab: "orders" };
   if (p === "/store/products") return { name: "store", tab: "products" };
-  if (p === "/member-community") return { name: "forum" };
+  if (p === "/member-community") return { name: "forum", tab: FORUM_TABS.find((t) => t === q.get("tab")) ?? "read" };
   if (p === "/alerts") return { name: "alerts", area: q.get("area") };
   if (p === "/alerts/settings") return { name: "alertSettings" };
   if (p === "/development" || p === "/development/grants" || p === "/development/report") {
@@ -319,7 +323,7 @@ export function parse(loc: Location): Route {
   if (bw) return { name: "personLabs", id: bw[1] };
   if (p === "/fitness") {
     const t = q.get("tab");
-    return { name: "fitness", tab: t === "challenges" ? "Challenge" : t === "recipes" ? "Recipe" : t === "programs" ? "Program" : t === "exercises" ? "Exercise" : t === "shared" || t === "leaderboard" ? t : t === "workouts" ? "Workout" : "first" };
+    return { name: "fitness", tab: t === "challenges" ? "Challenge" : t === "recipes" ? "Recipe" : t === "programs" ? "Program" : t === "exercises" ? "Exercise" : t === "shared" || t === "leaderboard" ? t : t === "workouts" ? "Workout" : "first", event: q.get("event"), list: q.get("list") };
   }
   // "By person" is the People list on Volunteers now; links to it still work.
   if (p === "/event-signups") return q.get("tab") === "people" ? { name: "volunteers", tab: "people", where: "fl", group: null, skill: null, area: null } : { name: "eventSignups" };
@@ -472,10 +476,13 @@ export function useRoute(): Route {
 export const onLink = (e: React.MouseEvent<HTMLAnchorElement>): void => follow(e, false);
 /** The same for a link up to the page this one belongs to (see navigate). */
 export const onLinkUp = (e: React.MouseEvent<HTMLAnchorElement>): void => follow(e, true);
-function follow(e: React.MouseEvent<HTMLAnchorElement>, up: boolean): void {
+/** The same for tabs partway down a page: the address follows, and the page stays where it is (see restate). */
+export const onLinkHere = (e: React.MouseEvent<HTMLAnchorElement>): void => follow(e, false, true);
+function follow(e: React.MouseEvent<HTMLAnchorElement>, up: boolean, here = false): void {
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   const href = e.currentTarget.getAttribute("href");
   if (!href || !href.startsWith("/")) return;
   e.preventDefault();
-  navigate(href, up);
+  if (here) restate(href);
+  else navigate(href, up);
 }

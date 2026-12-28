@@ -56,7 +56,7 @@ export interface Env {
    * Ads and website results (worker/marketing.ts). Each source says "not connected" until its own settings are here.
    * GOOGLE_REPORTS_KEY (secret) is a Google service account's key file, as JSON, for an account with view-only access.
    * META_ADS_TOKEN (secret) is a Meta system user's token with ads_read only. The rest are account numbers, digits only,
-   * set in wrangler.local.jsonc: the Analytics property, the paid and Ad Grant accounts, and the manager account if there is one.
+   * kept with the secrets in Cloudflare: the Analytics property, the paid and Ad Grant accounts, and the manager account if there is one.
    */
   GOOGLE_REPORTS_KEY?: string;
   GA_PROPERTY?: string;
@@ -143,6 +143,8 @@ export interface Env {
   EMAIL?: SendEmail;
   /** R2: dog handlers' training photos and videos (Seth, Dec 21 2026). Receipts and dog records go to Salesforce Files. */
   MEDIA?: R2Bucket;
+  /** This copy's part of Cloudflare's free storage, in percent (worker/storage-budget.ts). */
+  MEDIA_SHARE?: string;
   /** Where storage alerts go (WCF's admin mailbox). Set in wrangler.local.jsonc, never committed. */
   STAFF_ALERT_TO?: string;
   /** USPS developer app (free) for the binder address check. Secrets; without them the check says "not set up". */
@@ -225,6 +227,8 @@ export interface MemberHome {
   tracks: {
     key: "resiliency" | "k9"; label: string; steps: { label: string; done: boolean; date: string | null }[];
     stage: ResStage | DogStage | null; followUps: FollowUp[];
+    /** WCF invited them to the intake check-in and it isn't handed in yet. */
+    intakeOpen: boolean;
   }[];
 }
 

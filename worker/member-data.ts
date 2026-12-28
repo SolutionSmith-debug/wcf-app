@@ -188,6 +188,7 @@ export function shapeHome(raw: Record<string, unknown>): MemberHome {
       })),
       stage: (t.key === "resiliency" ? RES_STAGES : DOG_STAGES).find((x) => x === t.stage) ?? null,
       followUps: t.key === "resiliency" ? followUps(t.followUps) : [],
+      intakeOpen: t.key === "resiliency" && t.intakeOpen === true,
     }] : [])),
   };
 }

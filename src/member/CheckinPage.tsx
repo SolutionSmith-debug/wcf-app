@@ -8,6 +8,7 @@ import {
 } from "../lib/checkin";
 import { onLinkUp } from "../lib/router";
 import { memberApi, memberError } from "./api";
+import { isSignedOut } from "./keep-page";
 import { Check, Message, useMemberRead } from "./parts";
 import { useFormTime } from "./useFormTime";
 
@@ -42,7 +43,7 @@ export function CheckinPage({ onEnd }: { onEnd: (why: string) => void }) {
         <p className="notice-plain">Your check-in can&rsquo;t open here right now. Please try again later. If it keeps happening, email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
       )}
       {d?.state === "received" && <p className="notice-ok">Thank you. WCF has your {d.label.toLowerCase()}. There&rsquo;s nothing more to do for this one.</p>}
-      {d?.state === "open" && <CheckinForm c={d} onEnd={onEnd} onDone={() => setDone(d.label)} onGone={r.retry} />}
+      {d?.state === "open" && <CheckinForm c={d} onDone={() => setDone(d.label)} onGone={r.retry} />}
     </>
   );
 }
@@ -63,7 +64,7 @@ function HandedIn({ label }: { label: string }) {
   );
 }
 
-function CheckinForm({ c, onEnd, onDone, onGone }: { c: Open; onEnd: (why: string) => void; onDone: () => void; onGone: () => void }) {
+function CheckinForm({ c, onDone, onGone }: { c: Open; onDone: () => void; onGone: () => void }) {
   const pages = useMemo<Page[]>(() => [
     ...(c.intake ? [{ kind: "consent" } as const, { kind: "about" } as const] : []),
     ...c.sections.map((section) => ({ kind: "section", section }) as const),
@@ -79,6 +80,8 @@ function CheckinForm({ c, onEnd, onDone, onGone }: { c: Open; onEnd: (why: strin
   const head = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
   const dirty = useRef(false);
+  /** The words about being signed out, while they show. */
+  const outSaid = useRef<string | null>(null);
   const latest = useRef({ step, answers, intake });
   latest.current = { step, answers, intake };
 
@@ -88,19 +91,28 @@ function CheckinForm({ c, onEnd, onDone, onGone }: { c: Open; onEnd: (why: strin
   const time = useFormTime(c.wave, page.kind === "section" ? page.section.key : page.kind);
 
   /** Keep the answers so far. Quiet: a failed save never stops them, the next one carries everything. */
-  const keep = useCallback(async (at: number): Promise<"ok" | "gone" | "failed"> => {
+  const keep = useCallback(async (at: number): Promise<"ok" | "gone" | "failed" | "out"> => {
     const v = latest.current;
     dirty.current = false; // an answer picked while this is on its way marks it again
     try {
       await memberApi.saveCheckin("draft", { wave: c.wave, step: at, answers: v.answers, intake: c.intake ? v.intake : null });
+      // Signed in again in another tab: those words are no longer true.
+      const old = outSaid.current;
+      outSaid.current = null;
+      if (old) setMsg((m) => (m?.text === old ? null : m));
       return "ok";
     } catch (e) {
       dirty.current = true;
-      if (e instanceof ApiError && e.status === 401) { onEnd(e.code); return "failed"; }
+      if (isSignedOut(e)) {
+        // Said once by the quiet saves: the message takes the keyboard's place when it appears.
+        const text = outSaid.current = memberError(e);
+        setMsg((m) => (m?.text === text ? m : { ok: false, text }));
+        return "out";
+      }
       if (e instanceof ApiError && e.code === "not_open") return "gone";
       return "failed";
     }
-  }, [c.wave, c.intake, onEnd]);
+  }, [c.wave, c.intake]);
 
   // A quiet save a little after the last answer, and one more when they leave the page.
   useEffect(() => {
@@ -128,13 +140,16 @@ function CheckinForm({ c, onEnd, onDone, onGone }: { c: Open; onEnd: (why: strin
   const go = async (to: number) => {
     if (busy) return;
     setBusy(true);
+    setMsg(null);
     const r = await keep(to);
     setBusy(false);
     if (r === "gone") return onGone();
+    // Signed out: earlier pages can still be looked at and copied from, but going on would only lose more.
+    if (r === "out" && to > step) return;
     moved.current = true;
     setTried(false);
     setReminded(null);
-    setMsg(r === "failed" ? { ok: false, text: "We couldn't save your answers just now. They are still here, and we'll try again on the next page." } : null);
+    if (r !== "out") setMsg(r === "failed" ? { ok: false, text: "We couldn't save your answers just now. They are still here, and we'll try again on the next page." } : null);
     setStep(to);
   };
 
@@ -159,10 +174,11 @@ function CheckinForm({ c, onEnd, onDone, onGone }: { c: Open; onEnd: (why: strin
   const later = async () => {
     if (busy) return;
     setBusy(true);
+    setMsg(null);
     const r = await keep(step);
     setBusy(false);
     if (r === "gone") return onGone();
-    setMsg(r === "ok" ? { ok: true, text: "Saved. Come back to Check-in any time to finish." } : { ok: false, text: "We couldn't save just now. Please try again in a minute." });
+    if (r !== "out") setMsg(r === "ok" ? { ok: true, text: "Saved. Come back to Check-in any time to finish." } : { ok: false, text: "We couldn't save just now. Please try again in a minute." });
   };
 
   const handIn = async () => {
@@ -180,7 +196,6 @@ function CheckinForm({ c, onEnd, onDone, onGone }: { c: Open; onEnd: (why: strin
       onDone();
     } catch (e) {
       setBusy(false);
-      if (e instanceof ApiError && e.status === 401) return onEnd(e.code);
       if (e instanceof ApiError && e.code === "not_open") return onGone();
       setMsg({ ok: false, text: memberError(e) });
     }

@@ -8,6 +8,7 @@ import { dnaProblem, markerRows } from "../src/lib/dog-dna";
 import { AGES, FOOD_SOURCES, dryMatter, labelProblem, meets, productCode } from "../src/lib/dog-food";
 import { published, unitOf } from "../src/lib/lab-ranges";
 import { readLabDate, readLabRows } from "../src/lib/lab-read";
+import { UNCLEAR, withPoints, type Grey } from "../src/lib/number-points";
 import { dotAt, earlier, lineProblem, outside, plainNumber, rangeText, sideOf, type LabLine } from "../src/lib/labs";
 import { shapeFood } from "../worker/dog-food";
 import { dnaFrom, linesFrom, linesIn } from "../worker/labs-in";
@@ -41,6 +42,42 @@ describe("reading a lab paper", () => {
     expect(readLabDate(["DOB: 01/02/1980", "Reported 12/05/2026"], "2026-12-28")).toBeNull();
     expect(readLabDate(["Collected: 12/30/2026"], "2026-12-28")).toBeNull();
     expect(readLabDate(["Collected: 02/30/2026"], "2026-12-28")).toBeNull();
+  });
+});
+
+describe("a picture of a paper", () => {
+  /** Black on white: "#" is 10 wide and 20 high, "." is a 3 by 3 point on the line, "-" a dash, "'" a speck of dust, "o" a mark up high. */
+  const print = (text: string): [Grey, { x0: number; y0: number; x1: number; y1: number }] => {
+    const width = text.length * 16 + 10, height = 30, data = new Uint8Array(width * height).fill(240);
+    const ink = (x: number, y: number, w: number, h: number) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) data[j * width + i] = 20; };
+    [...text].forEach((c, i) => {
+      const x = 5 + i * 16;
+      if (c === "#") ink(x, 5, 10, 20);
+      if (c === ".") ink(x + 3, 22, 3, 3);
+      if (c === "o") ink(x + 3, 6, 3, 3);
+      if (c === "-") ink(x, 14, 8, 2);
+      if (c === "'") ink(x + 3, 24, 1, 1);
+    });
+    return [{ width, height, data }, { x0: 4, y0: 4, x1: width - 4, y1: 26 }];
+  };
+  const check = (read: string, printed: string) => { const [g, box] = print(printed); return withPoints(read, box, g); };
+  it("puts back a decimal point that is there in the print, and leaves a right number alone", () => {
+    expect([check("35", "#.#"), check("132-171", "##.#-##.#"), check("0.4-45", "#.#-#.#"), check("<35", "##.#")]).toEqual(["3.5", "13.2-17.1", "0.4-4.5", "<3.5"]);
+    expect([check("3.5", "#.#"), check("135", "###"), check("88", "#'#"), check("88", "#o#"), check("B12", "#.##"), check("mg/dL", "#.#")]).toEqual(["3.5", "135", "88", "88", "B12", "mg/dL"]);
+  });
+  it("never guesses: a number that doesn't match its print is not clear", () => {
+    expect([check("3.5", "##"), check("355", "#.#"), check("06-13", "##-##"), check("35", "#..#")]).toEqual(Array(4).fill(UNCLEAR));
+  });
+  it("names what wasn't clear and never fills it in", () => {
+    const unclear: string[] = [];
+    expect(readLabRows(["Test Result Units Range", `Potassium 5.6 mmol/L ${UNCLEAR} - 5.3`, `Calcium ${UNCLEAR} mg/dL 8.6-10.3`, "Sodium 140 mmol/L 135-146", `Page ${UNCLEAR}`], unclear)).toEqual([line("Potassium", "5.6", "mmol/L"), line("Sodium", "140", "mmol/L", 135, 146)]);
+    expect(unclear).toEqual(["Potassium (range)", "Calcium"]);
+  });
+  it("doubts a range or a result ten times off in a picture, and never in a PDF's own words", () => {
+    const rows = ["Potassium 5.6 mmol/L 35-53", "Creatinine 9 mg/dL 0.6-1.3", "Glucose 40 mg/dL 70-99", "Hemoglobin 15.1 g/dL 13.2-17.1"], unclear: string[] = [];
+    expect(readLabRows(rows, unclear)).toEqual([line("Potassium", "5.6", "mmol/L"), line("Glucose", "40", "mg/dL", 70, 99), line("Hemoglobin", "15.1", "g/dL", 13.2, 17.1)]);
+    expect(unclear).toEqual(["Potassium (range)", "Creatinine"]);
+    expect(readLabRows(rows)).toHaveLength(4);
   });
 });
 

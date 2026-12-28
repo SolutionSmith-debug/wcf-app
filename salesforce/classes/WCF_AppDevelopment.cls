@@ -89,6 +89,7 @@ global with sharing class WCF_AppDevelopment {
             // Every gift on record, so a donor's first gift is really their first.
             List<WCF_Giving.Line> lines = WCF_Giving.between(FIRST_DAY, today, AccessLevel.USER_MODE);
             scan(lines, new List<GiftVisitor>{ summary, donors, lapsed });
+            for (WCF_Giving.Line l : lines) if (l.asks()) lapsed.hold(l);
             Map<String, Object> gifts = summary.result(WCF_Giving.truncated);
             gifts.put('unsorted', unsorted());
             gifts.put('thanksToDo', thanksToDo());
@@ -303,6 +304,8 @@ global with sharing class WCF_AppDevelopment {
     /**
      * Lapsed = gave in the 12 months before last (months 13-24) and nothing in the last 12 months. Counts include
      * everyone; the list leaves out the October 2026 import, deceased and do-not-contact donors, and says how many.
+     * A donor with a payment from the last 12 months under Payments to sort has not stopped as far as anyone knows, so they
+     * are neither counted nor listed until someone says what it was (Seth, Dec 28 2026); "waiting" says how many.
      * Gifts arrive newest first, so a donor whose first gift seen is more than a year old has given nothing since.
      */
     public class Lapsed implements GiftVisitor {
@@ -310,6 +313,9 @@ global with sharing class WCF_AppDevelopment {
         Set<String> recentDonors = new Set<String>(), priorDonors = new Set<String>();
         Map<String, Decimal> priorAmount = new Map<String, Decimal>();
         Map<String, LapsedRow> lastGift = new Map<String, LapsedRow>();
+
+        /** Donors with a payment nobody has sorted yet, received in the last 12 months. */
+        Set<String> unsure = new Set<String>();
 
         public Lapsed(Date today) { yearAgo = today.addMonths(-12); twoYearsAgo = today.addMonths(-24); }
 
@@ -322,12 +328,17 @@ global with sharing class WCF_AppDevelopment {
             if (!recentDonors.contains(k) && !lastGift.containsKey(k)) lastGift.put(k, new LapsedRow(o, l));
         }
 
+        public void hold(WCF_Giving.Line l) {
+            if (l.receivedOn > yearAgo) unsure.add(l.accountId != null ? l.accountId : (l.contactId != null ? l.contactId : l.giftId)); // as donorKey
+        }
+
         public Map<String, Object> result() {
-            Integer retained = 0, newOrReturning = 0, leftOff = 0;
+            Integer retained = 0, newOrReturning = 0, leftOff = 0, waiting = 0;
             for (String k : priorDonors) if (recentDonors.contains(k)) retained++;
             for (String k : recentDonors) if (!priorDonors.contains(k)) newOrReturning++;
             List<LapsedRow> rows = new List<LapsedRow>();
             for (String k : lastGift.keySet()) {
+                if (unsure.contains(k)) { waiting++; continue; }
                 LapsedRow row = lastGift.get(k);
                 if (!listable(row.o)) { leftOff++; continue; }
                 row.prior = priorAmount.get(k);
@@ -337,7 +348,7 @@ global with sharing class WCF_AppDevelopment {
             List<Object> shown = new List<Object>();
             for (Integer i = 0; i < rows.size() && i < LIST_ROWS; i++) shown.add(rows[i].toMap());
             return new Map<String, Object>{
-                'available' => true, 'count' => lastGift.size(), 'leftOff' => leftOff, 'rows' => shown,
+                'available' => true, 'count' => lastGift.size() - waiting, 'waiting' => waiting, 'leftOff' => leftOff, 'rows' => shown,
                 'priorDonors' => priorDonors.size(), 'retained' => retained, 'newOrReturning' => newOrReturning
             };
         }

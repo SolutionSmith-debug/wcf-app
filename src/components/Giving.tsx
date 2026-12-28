@@ -222,6 +222,7 @@ function Recurring({ r }: { r: RecurringBlock }) {
 
 function Lapsed({ l }: { l: LapsedBlock }) {
   const { shown, more } = useFirst(l.rows, "donors", FIRST);
+  const missing = Math.max(0, l.count - l.leftOff - l.rows.length);
   return (
     <Section id="dev-lapsed" title="Who gave again, and who stopped" available={l.available} hint="Donors from the 12 months before last, and if they gave in the last 12 months."
       fold={l.priorDonors === 0 ? "No one to compare yet." : <>{count(l.retained)} of {count(l.priorDonors)} donors gave again ({pct(l.retained, l.priorDonors)}).</>}>
@@ -229,8 +230,14 @@ function Lapsed({ l }: { l: LapsedBlock }) {
         <>
           <p className="giv-read">{count(l.count)} stopped. {plural(l.newOrReturning, "donor")} gave in the last 12 months but not the year before.</p>
           <Dots total={l.priorDonors} on={l.retained} />
+          {l.waiting > 0 && (
+            <>
+              <p>{plural(l.waiting, "more donor")} {l.waiting === 1 ? "has" : "have"} a recent payment under Payments to sort, so nobody can say yet if they stopped. They aren&rsquo;t counted or listed as stopped until it is sorted.</p>
+              <p><a className="go" href="/development/giving#giving-check" onClick={onLink}>Payments to sort</a></p>
+            </>
+          )}
           <h3 className="dev-h3">Stopped giving</h3>
-          <p className="hint">Biggest givers first, up to 50.</p>
+          <p className="hint">Biggest givers first.{missing > 0 && ` These are the first ${l.rows.length}. ${count(missing)} more ${missing === 1 ? "isn\u2019t" : "aren\u2019t"} listed.`}</p>
           {l.leftOff > 0 && (
             <p className="notice-plain">
               {plural(l.leftOff, "donor")} left off this list: people who came in with the October 2026 contact import (never used for outreach), people marked deceased, and people marked do not contact.

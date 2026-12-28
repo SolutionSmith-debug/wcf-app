@@ -7,6 +7,7 @@ import type { ApplicationData, ApplicationView, MemberSessionInfo } from "../lib
 import { useCameBack } from "../lib/useCameBack";
 import { CONTACT_EMAIL } from "../legal/links";
 import { memberApi, memberError, problemsIn } from "./api";
+import { isSignedOut } from "./keep-page";
 import { Field, FileField, GroupField, NoteBox, Rich } from "./fields";
 import { MemberFrame, NoticesChanged, StillThere } from "./parts";
 import { DOG_FORM } from "../lib/form-time";
@@ -65,7 +66,7 @@ export function Apply({ session, onEnd, refresh }: { session: MemberSessionInfo;
       {problem === "down" && <><h1>Application</h1><p className="error" role="alert">We can&rsquo;t open your application right now. Anything you saved is safe. <button type="button" className="link-btn" onClick={load}>Try again</button></p></>}
       {data?.status === "submitted" && <Sent on={data.sentOn} />}
       {data?.status === "paying" && <Paying form={data.form} onChange={merge} onEnd={onEnd} />}
-      {data && (data.status === "draft" || data.status === "none") && <Editor key={round} data={data} news={news} onChange={merge} onEnd={onEnd} beforeOut={beforeOut} reload={load} />}
+      {data && (data.status === "draft" || data.status === "none") && <Editor key={round} data={data} news={news} onChange={merge} beforeOut={beforeOut} reload={load} />}
       {minutesLeft !== null && <StillThere minutes={minutesLeft} onStay={stay} onOut={signOut} />}
     </MemberFrame>
   );
@@ -144,8 +145,8 @@ const stepIn = (search: string): number | null => {
   return Number.isInteger(n) && n > 0 ? n : null;
 };
 
-function Editor({ data, news, onChange, onEnd, beforeOut, reload }: {
-  data: ApplicationData; news: string | null; onChange: (v: ApplicationView, news?: string | null) => void; onEnd: (why: string) => void;
+function Editor({ data, news, onChange, beforeOut, reload }: {
+  data: ApplicationData; news: string | null; onChange: (v: ApplicationView, news?: string | null) => void;
   beforeOut: { current: () => Promise<unknown> }; reload: () => void;
 }) {
   const { form } = data, today = useMemo(() => easternToday(), []);
@@ -157,7 +158,7 @@ function Editor({ data, news, onChange, onEnd, beforeOut, reload }: {
     return known;
   });
   const [files, setFiles] = useState(data.files);
-  const [saved, setSaved] = useState<{ kind: "idle" | "saving" | "failed"; at: string | null }>({ kind: "idle", at: data.savedOn });
+  const [saved, setSaved] = useState<{ kind: "idle" | "saving" | "failed"; at: string | null; /** Signed out: what to do about it. */ out?: string }>({ kind: "idle", at: data.savedOn });
   const fileKeys = useMemo(() => new Set(files.map((f) => f.slot)), [files]);
   const left = useMemo(() => problems(form, answers, fileKeys, today), [form, answers, fileKeys, today]);
 
@@ -167,11 +168,8 @@ function Editor({ data, news, onChange, onEnd, beforeOut, reload }: {
   const send = useCallback(<T,>(work: () => Promise<T>): Promise<T> => {
     const next = line.current.catch(() => undefined).then(work);
     line.current = next;
-    return next.catch((e) => {
-      if (e instanceof ApiError && e.status === 401) onEnd(e.code);
-      throw e;
-    });
-  }, [onEnd]);
+    return next;
+  }, []);
   const save = useCallback(() => send(async () => {
     const now = JSON.stringify(latest.current);
     if (now === kept.current) return;
@@ -181,7 +179,7 @@ function Editor({ data, news, onChange, onEnd, beforeOut, reload }: {
       kept.current = now;
       setSaved({ kind: "idle", at: r.savedOn });
     } catch (e) {
-      setSaved((s) => ({ ...s, kind: "failed" }));
+      setSaved((s) => ({ ...s, kind: "failed", out: isSignedOut(e) ? memberError(e) : undefined }));
       throw e;
     }
   }), [send]);
@@ -253,7 +251,7 @@ function Editor({ data, news, onChange, onEnd, beforeOut, reload }: {
       <Heading>{section?.title ?? "Check and send"}</Heading>
       {news && <p className="notice-plain" role="status">{news}</p>}
       <p className={saved.kind === "failed" ? "error" : "hint"} role={saved.kind === "failed" ? "alert" : undefined}>
-        {saved.kind === "failed" ? <>Your latest answers aren&rsquo;t saved yet. We&rsquo;ll keep trying. <button type="button" className="link-btn" onClick={() => void save().catch(() => undefined)}>Try now</button></>
+        {saved.kind === "failed" ? <>{saved.out ?? "Your latest answers aren’t saved yet. We’ll keep trying."} <button type="button" className="link-btn" onClick={() => void save().catch(() => undefined)}>Try now</button></>
           : saved.kind === "saving" ? "Saving…" : saved.at ? `Saved ${shortDate(saved.at)}, ${timeOfDay(saved.at)}` : "We save your answers as you go."}
       </p>
       {parts}
@@ -262,7 +260,7 @@ function Editor({ data, news, onChange, onEnd, beforeOut, reload }: {
           set={set} send={send} onFiles={(v) => { setFiles(v.files); setSaved({ kind: "idle", at: v.savedOn }); }}
           onCheck={() => check(step)} onNext={() => go(step + 1)} onBack={step > 1 ? () => go(step - 1) : undefined} />
       ) : (
-        <Review form={form} answers={answers} left={left} canPay={data.canPay} hasDraft={data.status === "draft" || saved.at !== null} go={go} save={save} onChange={onChange} onEnd={onEnd} reload={reload} onSent={time.finish}
+        <Review form={form} answers={answers} left={left} canPay={data.canPay} hasDraft={data.status === "draft" || saved.at !== null} go={go} save={save} onChange={onChange} reload={reload} onSent={time.finish}
           discard={() => send(async () => { await memberApi.discardApplication(); kept.current = JSON.stringify(latest.current); })} />
       )}
     </>
@@ -358,9 +356,9 @@ function Waiver({ code }: { code: string }) {
   );
 }
 
-function Review({ form, answers, left, canPay, hasDraft, go, save, discard, onChange, onEnd, reload, onSent }: {
+function Review({ form, answers, left, canPay, hasDraft, go, save, discard, onChange, reload, onSent }: {
   form: FormDef; answers: Answers; left: Problem[]; canPay: boolean; hasDraft: boolean; go: (n: number, withCheck?: boolean) => void; save: () => Promise<unknown>; discard: () => Promise<unknown>;
-  onChange: (v: ApplicationView, news?: string | null) => void; onEnd: (why: string) => void; reload: () => void; onSent: () => void;
+  onChange: (v: ApplicationView, news?: string | null) => void; reload: () => void; onSent: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
@@ -387,7 +385,6 @@ function Review({ form, answers, left, canPay, hasDraft, go, save, discard, onCh
     try {
       await work();
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) return onEnd(e.code);
       if (e instanceof ApiError && (e.code === "paying" || e.code === "already" || e.code === "changed")) return reload();
       const found = problemsIn(e);
       setSaid(found.length ? `${memberError(e)} Look at: ${found.slice(0, 5).map((p) => p.label).join("; ")}` : memberError(e));

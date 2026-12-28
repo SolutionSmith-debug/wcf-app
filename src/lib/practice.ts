@@ -31,7 +31,7 @@ export interface PracticeSession {
   minutes: number;
   skills: string[];
   note: string | null;
-  /** Where they trained and the weather there, when they added it. */
+  /** Where they trained and the weather there. Null on a practice from before the place was required. */
   where: PracticeWhere | null;
   loggedAt: string;
   canRemove: boolean;
@@ -104,6 +104,27 @@ export function recentSkills(skills: string[], sessions: { skills: string[] }[],
   const lately = sessions.flatMap((s) => s.skills).filter((k) => skills.includes(k));
   return [...new Set([...lately, ...skills])].slice(0, n);
 }
+
+/**
+ * The notes from the last times this dog worked on the skills picked: up to `each` for a skill, newest first. A practice has
+ * one note, so one that covered two of them shows once, under both. Sessions come newest first and name the dog, not its ref.
+ */
+export function earlierNotes(sessions: PracticeSession[], dog: string, picked: readonly string[], each = 2): { session: PracticeSession; about: string[] }[] {
+  const left = new Map(picked.map((k) => [k, each]));
+  return sessions.flatMap((session) => {
+    if (!session.note || session.dog !== dog) return [];
+    const about = session.skills.filter((k) => left.has(k));
+    if (!about.some((k) => left.get(k)! > 0)) return [];
+    for (const k of about) left.set(k, left.get(k)! - 1);
+    return [{ session, about }];
+  });
+}
+
+/** What is still missing before a practice can be logged, or null. The place and a note are always needed (Seth, Dec 28 2026); the weather isn't, because some days have none. */
+export const missingProblem = (f: { place: boolean; note: string; dog: string }): string | null =>
+  !f.place ? "Add where you trained: type the time you started and the place, then press Get the weather."
+    : !f.note.trim() ? `Write a note about how ${f.dog} did.`
+      : null;
 
 /** "1 hr 5 min", "45 min", "0 min". */
 export function minutesText(n: number): string {

@@ -2,6 +2,7 @@
 // on one line, left to right. The person checks every line before it is saved, so a row that isn't clear is left out, not guessed.
 
 import { LINES_MAX, LINE_TEXT_MAX, UNIT_MAX, type LabLine } from "./labs";
+import { UNCLEAR } from "./number-points";
 
 const NUM = /^[<>≤≥]?-?(\d{1,3}(,\d{3})+|\d{1,7})(\.\d{1,5})?$/;
 const RANGE = /^(\d{1,7}(?:\.\d{1,5})?)[-–](\d{1,7}(?:\.\d{1,5})?)$/;
@@ -13,17 +14,18 @@ const NOT_A_TEST = /^(page|phone|fax|tel|name|patient|dob|date|age|sex|gender|co
 
 const n = (s: string): number => Number(s.replace(/[<>≤≥,]/g, ""));
 
-interface Row { name: string; nums: string[]; range: [number, number] | null; unit: string | null; word: string | null; flag: "high" | "low" | null }
+interface Row { name: string; nums: string[]; range: [number, number] | null; unit: string | null; word: string | null; flag: "high" | "low" | null; unclear: "result" | "range" | null }
 /** named: a name on the line above is waiting for its numbers, so "High" at the start here is the lab's flag and not a name. */
 function rowOf(text: string, named: boolean): Row {
   // "3.5 - 5.0" is one range, and "( 3.5-5.0 )" too.
   const t = text.replace(/[()[\]]/g, " ").replace(/(\d)\s+[-–]\s+(\d)/g, "$1-$2").replace(/([<>≤≥])\s+(\d)/g, "$1$2").replace(/\bnot detected\b/gi, "Not_detected").trim().split(/\s+/).filter(Boolean);
-  const r: Row = { name: "", nums: [], range: null, unit: null, word: null, flag: null };
+  const r: Row = { name: "", nums: [], range: null, unit: null, word: null, flag: null, unclear: null };
   const name: string[] = [];
   let started = false;
   for (const w of t) {
     const range = RANGE.exec(w);
-    if (range) { started = true; r.range ??= [Number(range[1]), Number(range[2])]; }
+    if (w.includes(UNCLEAR)) { started = true; r.unclear ??= r.nums.length ? "range" : "result"; }
+    else if (range) { started = true; r.range ??= [Number(range[1]), Number(range[2])]; }
     else if (NUM.test(w)) { started = true; r.nums.push(w); }
     else if (name.length > 0 && (WORDS.test(w) || w === "Not_detected")) { started = true; r.word ??= w.replace("_", " "); }
     else if (UNIT.test(w) && (started || !/^(ratio|sec|seconds)$/i.test(w))) { started = true; r.unit ??= w; }
@@ -36,14 +38,28 @@ function rowOf(text: string, named: boolean): Row {
 
 const isName = (s: string): boolean => /\p{L}{2}|^[A-Z]\d/u.test(s) && !NOT_A_TEST.test(s);
 
-export function readLabRows(rows: string[]): LabLine[] {
+/** A dropped decimal point: whole numbers on one side, a decimal on the other, and about ten times apart. */
+const tenTimes = (small: number, low: number, high: number): boolean => small * 10 >= low / 2 && small * 10 <= high * 2;
+function pointLost(result: string, low: number, high: number): "result" | "range" | null {
+  const got = n(result), whole = Number.isInteger(low) && Number.isInteger(high);
+  if (whole && result.includes(".") && low >= 10 && got < low && tenTimes(got, low, high)) return "range";
+  return !whole && !result.includes(".") && got > high && tenTimes(got / 10, low * 10, high * 10) ? "result" : null;
+}
+
+/** unclear: given for a picture only. The tests whose result or range couldn't be made out are named in it, and left blank or out. */
+export function readLabRows(rows: string[], unclear?: string[]): LabLine[] {
   const out: LabLine[] = [];
   // Some labs print the low number, then the result, then the high number. Their heading says so.
   let middle = false;
   let title = "";
   /** A test whose range is read and whose result is still to come on a line below. */
   let half: (LabLine & { alone: string | null; flag: Row["flag"] }) | null = null;
-  const add = (l: LabLine) => { if (isName(l.test) && l.result !== null) out.push(l); };
+  const add = (l: LabLine) => {
+    if (!isName(l.test) || l.result === null) return;
+    const lost = unclear && l.low !== null && l.high !== null ? pointLost(l.result, l.low, l.high) : null;
+    if (lost) unclear!.push(lost === "range" ? `${l.test} (range)` : l.test);
+    if (lost !== "result") out.push(lost ? { ...l, low: null, high: null } : l);
+  };
   const flush = () => { if (half?.alone) add({ ...line(half.test, half.alone, half.unit) }); half = null; };
   const line = (test: string, result: string | null, unit: string | null, low: number | null = null, high: number | null = null): LabLine =>
     ({ test: test.slice(0, LINE_TEXT_MAX), result: result?.slice(0, LINE_TEXT_MAX) ?? null, unit: unit?.slice(0, UNIT_MAX) ?? null, low, high });
@@ -57,7 +73,7 @@ export function readLabRows(rows: string[]): LabLine[] {
   for (const raw of rows) {
     if (/\blow\b.*\b(level|result|value)\b.*\bhigh\b/i.test(raw)) { flush(); middle = true; title = ""; continue; }
     if (/\b(result|value)s?\b.*\b(range|reference|interval|low)\b/i.test(raw)) { flush(); middle = false; title = ""; continue; }
-    const r = rowOf(raw, title !== ""), some = r.nums.length > 0 || r.range !== null || r.word !== null;
+    const r = rowOf(raw, title !== ""), some = r.nums.length > 0 || r.unclear !== null || r.range !== null || r.word !== null;
     if (!some) {
       // The second half of a long name, or the start of one.
       if (half && (half.alone === null || half.flag) && r.name && half.test.length + r.name.length < LINE_TEXT_MAX && !r.unit) half.test = `${half.test} ${r.name}`;
@@ -65,6 +81,7 @@ export function readLabRows(rows: string[]): LabLine[] {
       continue;
     }
     if (!r.name) {
+      if (half && r.unclear) { unclear?.push(half.test); half = null; title = ""; continue; }
       if (half && r.nums.length === 1 && !r.range) { add(joined(half, r.nums[0])); half = null; title = ""; continue; }
       if (!title) continue;
     }
@@ -72,6 +89,13 @@ export function readLabRows(rows: string[]): LabLine[] {
     const test = r.name || title;
     title = "";
     if (!isName(test)) continue;
+    if (r.unclear) {
+      // Which number is which can't be told when the low one is printed first, so only a clear result in the usual order is kept.
+      const keep = r.unclear === "range" && !middle && !r.range;
+      if (keep) add(line(test, r.nums[0], r.unit));
+      if (keep || r.unit || r.range || r.nums.length) unclear?.push(keep ? `${test} (range)` : test);
+      continue;
+    }
     if (r.word) { add(line(test, r.word, null)); continue; }
     if (r.range) {
       const result = r.nums[0] ?? null;

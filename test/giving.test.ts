@@ -105,6 +105,17 @@ describe("Salesforce's answers for staff, field by field", () => {
     expect(JSON.stringify(d)).not.toMatch(/private|leak|555|javascript/);
   });
 
+  it("says how many each list leaves out, and nothing is missing when Salesforce doesn't say", () => {
+    const row = { id: THANK, kind: "Gift to mail", status: "To do", donorId: DONOR, donor: "Ann", on: "2026-12-20" };
+    const d = cleanDonors({ donors: [{ id: DONOR, name: "Ann" }], donorCount: 4, toCheck: [rec], toCheckCount: 13 }, 2026, SF);
+    expect(d.missing).toEqual({ toCheck: 12, donors: 3 });
+    expect(cleanDonors({ donors: [{ id: DONOR, name: "Ann" }], toCheck: [rec], toCheckCount: "13" }, 2026, SF).missing).toEqual({ toCheck: 0, donors: 0 });
+    expect(cleanDonor({ ...sfHistory, id: DONOR, records: [rec], recordCount: 2 }, DONOR, SF)!.missing).toBe(1);
+    const t = cleanThanks({ toDo: [row, { ...row, kind: "Email", status: "Could not send" }], settled: [{ ...row, status: "Done" }], mailCount: 6, ownCount: 1, settledCount: 9 });
+    expect(t.missing).toEqual({ mail: 5, own: 0, settled: 8 });
+    expect(cleanThanks({ toDo: [row], settled: [] }).missing).toEqual({ mail: 0, own: 0, settled: 0 });
+  });
+
   it("refuses an answer about a different donor", () => {
     expect(cleanDonor({ id: OTHER, name: "Bo" }, DONOR, SF)).toBeNull();
     expect(cleanDonor({ name: "Bo" }, DONOR, SF)).toBeNull();

@@ -132,6 +132,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   take no input, write routes take only their own form fields (anything naming a record is refused),
   and the Worker checks that Salesforce answered for that same Contact. Every new member route gets a
   test in `test/member-isolation.test.ts` that asks for someone else's record.
+- An open page belongs to one member (Seth, Dec 28 2026): it sends the mark it opened with (`src/lib/page-mark.ts`) on every call, and `requireMember` refuses another member's with `someone_else`. A save
+  that doesn't go through `send` adds `markFor`.
+- A save after the sign-in ended never leaves the page (same day): it says to copy what was typed and sign in again. `post` in `src/member/api.ts` does it; one of its own takes `keepPage` (`src/member/keep-page.ts`).
+  Only a read as something opens goes to the sign-in page.
 - Sign-in, reset and join answers never reveal whether an address has an account or invitation.
 - An account is bound to one Contact at invitation time. Anything ambiguous waits for staff.
 - Members see plain steps: never notes, scores, flags, staff names, or a decline.
@@ -181,8 +185,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   never in the app or its answers; the route takes the week only.
 
 ## Dog handler pages (Seth, Dec 23 2026)
-- Practice log: today unless they press Change, recent skills first (`src/member/SkillPills.tsx` on My steps), the note folded, three sessions shown.
-- Where they trained and the weather there (Seth and A.J., Dec 28 2026; `worker/training-weather.ts`, `src/member/PracticeWhere.tsx`, Apex `WCF_PracticePlace`): optional on a practice, from the
+- Practice log: today unless they press Change, recent skills first (`src/member/SkillPills.tsx` on My steps), three sessions shown. Every practice needs the start time, the place
+  and a note about how the dog did (Seth, Dec 28 2026; `missingProblem` in `src/lib/practice.ts`, and the Worker refuses one without them). Picking a skill shows the last notes from working on it (`src/member/PracticeNotes.tsx`).
+- Where they trained and the weather there (Seth and A.J., Dec 28 2026; `worker/training-weather.ts`, `src/member/PracticeWhere.tsx`, Apex `WCF_PracticePlace`): part of every practice, from the
   browser's location or a typed address or ZIP code. The weather is the nearest National Weather Service station's own reading, sealed until the save: never typed, changed or guessed, and a
   missing one says why. Those services never learn who asked. The training history (`worker/training-history-pdf.ts`) is a PDF for the days the handler picks, for a court or a department: it says who
   wrote each part, when it was logged and what is left out, and never that it will be accepted. Suggesting places to train isn't wanted.
@@ -311,6 +316,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Never an agent tool. The audit log gets which report, listing or photo and what was done: never the words, captions or amounts.
 
 ## Member community rules (Seth, Dec 20 2026: the community moves here from Mighty Networks)
+- The staff page (`/member-community`) has two rows of tabs, Posts and Setup, one block to a tab (Seth, Dec 28 2026; `FORUM_TABS` in `src/lib/router.ts`): a new block is a new tab. A tab's
+  count is what needs a moderator. The tabs not open stay on the page, hidden, so nothing half-written is lost.
 - Called "forum" in code (`worker/forum.ts`, `forum-staff.ts`, Apex `WCF_Forum`, `WCF_MemberForum`, `WCF_AppForum`); members read
   "Community", staff read "Member community". Off unless `MEMBER_COMMUNITY` is "1", and then still closed until a super
   admin opens it in its settings. Posts live in Salesforce (`WCF_Community_Post__c`), never D1.
@@ -406,6 +413,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Stretch and bands (Seth and A.J., Dec 24 2026; `/member/fitness/stretch`): exercises with an area (`EXERCISE_AREAS`, kept as `Activity__c`) are listed by
   Stretching, Range of motion or Bands. General exercise, never someone's therapy plan or a treatment. The starting set is `worker/stretch-exercises.ts`.
 - Not built, only talked about: body scans, a 3D person. Don't add them without Seth. Blood work has its own page (below).
+- Staff (Seth, Dec 28 2026: "different tabs for each different exercise and men or women"): what waits is one list for every exercise, never split up. What is up has a tab for each exercise, then Women or Men, best first.
 - The events, limits and rules are `LEADER_EVENTS` (`src/lib/leaderboard.ts`); `WCF_Leaderboard` has the same list and a test compares them. Each service's test names
   its source and the day it was checked, and always says it isn't an official score. The workout cards for them are `worker/service-workouts.ts`.
 - Never an agent tool, no export. The audit log gets the step only: never what was done, minutes, notes or whose log was looked at.
@@ -416,6 +424,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Seth, Dec 28 2026: a "Named role sees all of it". Whoever holds Blood work (`WCF_Lab_Viewer`) sees every member's results, view only, never their own. There is no sharing switch, so `LAB_READ_BY` stays
   at the top of the member's page and by Save, and the privacy notice says the same: change all of them together. In no track.
 - The paper is read on the person's own device (Tesseract, pdf.js) and never sent; they check each row before saving. A row that isn't clear is left out, never guessed. No AI service.
+  Tesseract drops decimal points, so each number in a picture is held against the print (`src/lib/number-points.ts`); one that doesn't match is named for the person to type.
 - A result is only ever placed against the range on its own paper. A published range (Merck for dogs, ABIM for people) shows only where the paper prints none and the unit is the same, with its
   source, and is never compared with the result. Never say what a result means, suggest a treatment, or make a follow-up from one.
 - Nobody's real paper, or a number from one, goes in this repo or in sample data. Never an agent tool, no export. The log gets the step, and whose results staff opened: never a day, test or result.
