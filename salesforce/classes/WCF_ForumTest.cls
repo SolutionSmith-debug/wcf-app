@@ -37,6 +37,7 @@ private class WCF_ForumTest {
         User mod = WCF_AppTestRoles.staff('mod', new List<String>{ WCF_AppTestRoles.APP, WCF_Forum.PERM });
         WCF_Forum.Config c = new WCF_Forum.Config();
         c.open = true;
+        c.reviewPhotos = true;
         c.reviewFirst = reviewFirst;
         c.holdWatched = holdWatched;
         c.reportsToHide = reportsToHide;
@@ -145,7 +146,7 @@ private class WCF_ForumTest {
         Id ann = who('ForumOne');
         WCF_Forum.Config c = WCF_Forum.config();
         System.assertEquals(false, c.open, 'nothing saved = closed');
-        System.assertEquals(true, c.reviewFirst);
+        System.assertEquals(new List<Boolean>{ false, false, false }, new List<Boolean>{ c.reviewFirst, c.holdWatched, c.reviewPhotos }, 'once open, posts just go up');
         System.assertEquals(false, c.saved);
         System.assert(!c.phrases.isEmpty(), 'the starter watch list');
         Map<String, Object> f = feed(ann);
@@ -172,7 +173,7 @@ private class WCF_ForumTest {
 
     // ── posting, reading first, replies ────────────────────────────────────────
 
-    @IsTest static void everyPostIsReadFirstByDefault() {
+    @IsTest static void everyPostCanBeReadFirst() {
         User mod = open(true, true, 1);
         Id ann = who('ForumOne');
         Id bo = who('ForumTwo');
@@ -417,11 +418,29 @@ private class WCF_ForumTest {
         System.assert(!WCF_Forum.watched('We went overdosed on coffee jokes', new List<String>()));
     }
 
-    @IsTest static void wcfCanChooseNotToHoldWatchedPosts() {
-        open(false, false, 1);
-        Map<String, Object> a = say(who('ForumOne'), 'class', cohort('Forum Class A'), 'zz watch phrase');
+    /** Seth, Dec 28 2026: posts go up without waiting for a moderator, and a watch phrase flags one that is already up. */
+    @IsTest static void aFlaggedPostShowsAndStaysOnTheListUntilAModeratorDecides() {
+        User mod = open(false, false, 1);
+        Id ann = who('ForumOne'), bo = who('ForumTwo'), classA = cohort('Forum Class A');
+        Map<String, Object> a = say(ann, 'class', classA, 'zz watch phrase');
         System.assertEquals('shown', stateOf(a));
-        System.assertEquals(true, [SELECT Watch_Match__c FROM WCF_Community_Post__c WHERE Id = :idOf(a)].Watch_Match__c, 'still marked for a moderator');
+        System.assertEquals(true, a.get('support'), 'its writer still sees the crisis lines');
+        System.assertEquals('shown', stateOf(say(ann, 'class', classA, 'Plain words')));
+        System.assertEquals(2, posts(feed(bo), 'class').size(), 'both are up for everyone in the space');
+        Test.startTest();
+        System.runAs(mod) {
+            List<Object> queue = (List<Object>) overview().get('queue');
+            System.assertEquals(1, queue.size(), 'only the flagged one');
+            Map<String, Object> row = at(queue, 0);
+            System.assertEquals(idOf(a), (Id) row.get('id'));
+            System.assertEquals('shown', row.get('status'));
+            System.assertEquals(null, row.get('heldFor'));
+            System.assertEquals(true, row.get('watch'));
+            System.assertEquals(200, staff('decide', new Map<String, Object>{ 'post' => idOf(a), 'action' => 'show' }).get('_status'));
+            System.assertEquals(0, ((List<Object>) overview().get('queue')).size(), 'read once, it is off the list');
+        }
+        Test.stopTest();
+        System.assertEquals('Shown', [SELECT Status__c FROM WCF_Community_Post__c WHERE Id = :idOf(a)].Status__c);
     }
 
     @IsTest static void aReportSendsThePostBackToAModerator() {

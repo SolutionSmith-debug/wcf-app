@@ -136,6 +136,17 @@ private class WCF_AppTodoTest {
         System.assertEquals(2, only(listFor(WCF_AppTestRoles.staff('todomod', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Community_Moderator' })), 'posts').get('n'));
     }
 
+    @IsTest static void aShownPostWithAWatchPhraseWaitsUntilSomeoneDecides() {
+        WCF_Community_Post__c shown = [SELECT Id FROM WCF_Community_Post__c WHERE Status__c = 'Shown' LIMIT 1];
+        shown.Watch_Match__c = true;
+        update shown;
+        User mod = WCF_AppTestRoles.staff('todoflag', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Community_Moderator' });
+        System.assertEquals(2, only(listFor(mod), 'posts').get('n'));
+        shown.Decision__c = 'Shown';
+        update shown;
+        System.assertEquals(1, only(listFor(mod), 'posts').get('n'), 'a moderator has read it');
+    }
+
     @IsTest static void staffWithoutARoleNeverLearnItExists() {
         Map<String, Object> d = listFor(plain('todoplain'));
         Map<String, Object> areas = (Map<String, Object>) d.get('areas');
