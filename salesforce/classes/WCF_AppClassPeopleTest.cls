@@ -160,10 +160,10 @@ private class WCF_AppClassPeopleTest {
             System.assertEquals(200, RestContext.response.statusCode, RestContext.response.responseBody.toString());
             System.assert(RestContext.response.responseBody.toString().contains(question));
 
-            // Their work list is empty, nobody can be looked up, and no page about a person opens.
+            // Salesforce refuses them the follow-ups, nobody can be looked up, and no page about a person opens.
             ask('wcfapp/v1/work', null, null);
             WCF_AppApi.doGet();
-            System.assertEquals(new List<Object>(), said().get('items'));
+            System.assertEquals(403, RestContext.response.statusCode, RestContext.response.responseBody.toString());
             for (String p : new List<String>{ 'person', 'photo', 'intake', 'resiliency', 'k9' }) {
                 ask('wcfapp/v1/' + p, p == 'person' || p == 'photo' ? new Map<String, String>{ 'id' => ann } : null, null);
                 WCF_AppApi.doGet();
