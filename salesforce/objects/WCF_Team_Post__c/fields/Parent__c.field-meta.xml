@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Parent__c</fullName>
-    <description>The message this one answers. Empty on the message itself. An answer to an answer goes under the same message.</description>
+    <description>The message this one answers, or adds something to do to. Empty on the message itself. An answer to an answer goes under the same message.</description>
     <label>Answers</label>
     <deleteConstraint>SetNull</deleteConstraint>
     <referenceTo>WCF_Team_Post__c</referenceTo>

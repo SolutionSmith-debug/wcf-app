@@ -8,8 +8,8 @@ import { Section } from "../components/Section";
 import { addDays, dueDate, shortDate, timeOfDay, todayEt } from "../lib/format";
 import { navigate } from "../lib/router";
 import {
-  CHAT_MAX, CHAT_MOST, CHAT_STEP, CHAT_VIEWS, GROUP_LABEL, GROUPS, chatHref, chatLate, newestAt, seenBy, toWords,
-  type ChatData, type ChatThread, type ChatTo, type ChatView, type ChatWords, type ChatTold,
+  CHAT_MAX, CHAT_MOST, CHAT_STEP, CHAT_VIEWS, GROUP_LABEL, GROUPS, chatHistory, chatHref, chatLate, newestAt, seenBy, toWords, waitsOn,
+  type ChatData, type ChatEvent, type ChatTask, type ChatThread, type ChatTo, type ChatView, type ChatWords, type ChatTold,
 } from "../lib/team-chat";
 import { chatApi, chatErrorText } from "../lib/team-chat-api";
 import { TRACK_LABEL } from "../lib/tracks";
@@ -24,7 +24,7 @@ const LAST = 3;
 const when = (iso: string) => (new Date(iso).toDateString() === new Date().toDateString() ? timeOfDay(iso) : `${shortDate(iso)}, ${timeOfDay(iso)}`);
 
 const EMPTY: Record<ChatView, string> = {
-  all: "Nobody has written anything yet.", me: "Nobody is waiting on you.", asked: "You have no open asks.", done: "Nothing has been marked done yet.",
+  all: "Nobody has written anything yet.", me: "Nobody is waiting on you.", asked: "You have no open asks.", done: "Nothing has been checked off yet.",
 };
 
 /** Staff writing to each other: to everyone, to a responsibility or to one person, and asking for something to be done (Seth and A.J., Dec 28 2026). */
@@ -44,6 +44,7 @@ export function TeamChatPage({ show }: { show: ChatView }) {
     chatApi.read(at).catch(() => { read.current = ""; });
   }, [d, show]);
 
+  const listed = d ? (show === "all" ? d.threads.length : d.tasks.length) : 0;
   const changed = (words: string | null) => { setSaid(words); reload(); };
   return (
     <>
@@ -66,11 +67,16 @@ export function TeamChatPage({ show }: { show: ChatView }) {
       {err && <LoadError err={err} retry={retry} />}
       <Section id="messages" title={CHAT_VIEWS.find((v) => v.key === show)!.label} count={d?.total}>
         {!d && !err && <p className="empty">Loading…</p>}
-        {d && d.threads.length === 0 && <p className="empty">{EMPTY[show]}</p>}
-        {d && d.threads.length > 0 && <ul className="tc-list">{d.threads.map((t) => <Thread key={t.id} t={t} onChanged={changed} />)}</ul>}
-        {d && d.total > d.threads.length && (
+        {d && d.total === 0 && <p className="empty">{EMPTY[show]}</p>}
+        {d && show === "all" && d.threads.length > 0 && <ul className="tc-list">{d.threads.map((t) => <li key={t.id} className="tc-item"><Thread t={t} onChanged={changed} /></li>)}</ul>}
+        {d && show !== "all" && d.tasks.length > 0 && (
+          <ul className="tc-list">
+            {d.tasks.flatMap((id) => { const t = d.threads.find((x) => x.tasks.some((k) => k.id === id)); return t ? [<TaskRow key={id} k={t.tasks.find((k) => k.id === id)!} t={t} onChanged={changed} />] : []; })}
+          </ul>
+        )}
+        {d && d.total > listed && (
           <p className="list-more">
-            Showing {d.threads.length} of {d.total.toLocaleString()}.{" "}
+            Showing {listed} of {d.total.toLocaleString()}.{" "}
             {n < CHAT_MOST ? <button type="button" className="btn-line" onClick={() => setN(Math.min(CHAT_MOST, n + CHAT_STEP))}>Show more</button> : "Older ones stay in Salesforce."}
           </p>
         )}
@@ -178,23 +184,82 @@ function Write({ d, onSent }: { d: ChatData; onSent: (words: string) => void }) 
   );
 }
 
-function Thread({ t, onChanged }: { t: ChatThread; onChanged: (words: string | null) => void }) {
-  const [open, setOpen] = useState(false);
-  const [all, setAll] = useState(false);
+/** The words with a box to check them off, then by when, or who did it. */
+function Task({ k, label, by, onChanged }: { k: ChatTask; label?: string; by?: string; onChanged: (words: string | null) => void }) {
   const { busy, err, run } = useRun();
-  const shown = all ? t.answers : t.answers.slice(-LAST), hidden = t.answered - shown.length, lost = t.answered - t.answers.length;
-  const mark = (done: boolean) => run(async () => { await chatApi.done(t.id, done); onChanged(done ? "Marked done." : "Open again."); });
+  const done = k.doneOn !== null;
+  return (
+    <>
+      <label className="check"><input type="checkbox" checked={done} disabled={busy} onChange={() => run(async () => { await chatApi.done(k.id, !done); onChanged(done ? "Open again." : "Checked off. It's in the Done list."); })} />
+        <span className={label ? undefined : "tc-text"}>{label ?? k.text}</span></label>
+      <p className="tc-state">
+        {done ? `Done by ${k.doneBy ?? "someone"}, ${when(k.doneOn!)}` : <>{k.due && <span>Needed by {dueDate(k.due)}</span>}{chatLate(k, todayEt()) && <span className="tag-overdue">Late</span>}</>}
+        {by && <span className="tc-by">{by}</span>}
+      </p>
+      {!k.mine && !label && k.text && <LinkCaution text={k.text} staff />}
+      {err && <p className="error" role="alert">{err}</p>}
+    </>
+  );
+}
 
+/** One thing to do on the lists of them, with the talk it is in a press away. */
+function TaskRow({ k, t, onChanged }: { k: ChatTask; t: ChatThread; onChanged: (words: string | null) => void }) {
+  const [open, setOpen] = useState(false);
+  const to = t.to === "person" ? (k.mine ? waitsOn(t) : "you") : toWords(t);
   return (
     <li className="tc-item">
+      <Task k={k} by={`${k.mine ? "You" : k.who} asked ${to}, ${when(k.at)}`} onChanged={onChanged} />
+      <div className="tc-do"><button type="button" className="btn-line" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide the conversation" : "Show the conversation"}</button></div>
+      {open && <div className="tc-inside"><Thread t={t} onChanged={onChanged} /></div>}
+    </li>
+  );
+}
+
+/** What there is to do in one talk. The message itself comes first when it asks for something: its words are right above. */
+function Tasks({ t, onChanged }: { t: ChatThread; onChanged: (words: string | null) => void }) {
+  const uid = useId();
+  const done = t.tasks.filter((k) => k.doneOn).length, many = t.tasks.length > 1;
+  return (
+    <div className="tc-tasks">
+      <h4 id={uid}>To do{many && <span> ({done} of {t.tasks.length} done)</span>}</h4>
+      <ul aria-labelledby={uid}>
+        {t.tasks.map((k) => (
+          <li key={k.id}>
+            <Task k={k} label={k.id === t.id ? (many ? "What the message above asks" : "Done") : undefined} by={k.id === t.id ? undefined : `Added by ${k.mine ? "you" : k.who}`} onChanged={onChanged} />
+            {k.mine && k.id !== t.id && <TakeBack id={k.id} what="task" onChanged={onChanged} />}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const DID: Record<ChatEvent["did"], string> = { added: "added", done: "checked off", opened: "opened again" };
+/** Who added, checked off or opened again what, and when. Oldest first. */
+const History = ({ t }: { t: ChatThread }) => (
+  <ol className="tc-history" aria-label="History">
+    {chatHistory(t.tasks).map((e) => (
+      <li key={e.key}><time dateTime={e.at}>{when(e.at)}</time><span><strong>{e.who}</strong> {DID[e.did]} {e.task.id === t.id ? "what the message asks" : `\u201c${e.task.text}\u201d`}</span></li>
+    ))}
+  </ol>
+);
+
+function Thread({ t, onChanged }: { t: ChatThread; onChanged: (words: string | null) => void }) {
+  const [open, setOpen] = useState<"reply" | "task" | "history" | null>(null);
+  const [all, setAll] = useState(false);
+  const shown = all ? t.answers : t.answers.slice(-LAST), hidden = t.answered - shown.length, lost = t.answered - t.answers.length;
+  const opener = (what: "reply" | "task" | "history", words: string) => (
+    <button type="button" className="btn-line" aria-expanded={open === what} onClick={() => setOpen(open === what ? null : what)}>{open === what ? "Close" : words}<span className="sr-only">{open === what ? ` ${words.toLowerCase()}` : ""}, {t.mine ? "your message" : `message from ${t.who}`}</span></button>
+  );
+
+  return (
+    <>
       <div className="tc-head">
         <h3>{t.mine ? "You" : t.who} <span>to {toWords(t)}</span></h3>
         <time dateTime={t.at}>{when(t.at)}</time>
       </div>
       <Words w={t} />
-      {t.todo && !t.removed && (t.doneOn
-        ? <p className="tc-state">Done{t.doneBy ? ` by ${t.doneBy}` : ""}, {when(t.doneOn)}</p>
-        : <p className="tc-state open">To do{t.due && `, needed by ${dueDate(t.due)}`}{chatLate(t, todayEt()) && <span className="tag-overdue">Late</span>}</p>)}
+      {t.tasks.length > 0 && <Tasks t={t} onChanged={onChanged} />}
       {hidden > 0 && !all && t.answers.length > LAST && (
         <p className="tc-more"><button type="button" className="link-btn" onClick={() => setAll(true)}>Show {t.answers.length - LAST} earlier {t.answers.length - LAST === 1 ? "reply" : "replies"}</button></p>
       )}
@@ -210,16 +275,16 @@ function Thread({ t, onChanged }: { t: ChatThread; onChanged: (words: string | n
           ))}
         </ul>
       )}
-      {!t.removed && (
-        <div className="tc-do">
-          <button type="button" className="btn-line" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Close" : "Reply"}<span className="sr-only"> to {t.mine ? "your message" : t.who}</span></button>
-          {t.todo && <button type="button" className="btn-line" disabled={busy} onClick={() => mark(!t.doneOn)}>{t.doneOn ? "Open it again" : "Mark done"}</button>}
-          {t.mine && <TakeBack id={t.id} what="message" onChanged={onChanged} />}
-        </div>
-      )}
-      {err && <p className="error" role="alert">{err}</p>}
-      {open && !t.removed && <Reply id={t.id} onSent={() => { setOpen(false); onChanged("Reply sent."); }} />}
-    </li>
+      <div className="tc-do">
+        {!t.removed && opener("reply", "Reply")}
+        {!t.removed && t.to !== "everyone" && opener("task", "Add a task")}
+        {t.tasks.length > 0 && opener("history", "History")}
+        {!t.removed && t.mine && <TakeBack id={t.id} what="message" onChanged={onChanged} />}
+      </div>
+      {open === "reply" && !t.removed && <Reply id={t.id} onSent={() => { setOpen(null); onChanged("Reply sent."); }} />}
+      {open === "task" && !t.removed && <AddTask t={t} onSent={onChanged} />}
+      {open === "history" && t.tasks.length > 0 && <History t={t} />}
+    </>
   );
 }
 
@@ -249,14 +314,44 @@ function Reply({ id, onSent }: { id: string; onSent: () => void }) {
   );
 }
 
+/** Stays open after each one, so several can go in one after the other. */
+function AddTask({ t, onSent }: { t: ChatThread; onSent: (words: string) => void }) {
+  const uid = useId();
+  const [text, setText] = useState(""), [due, setDue] = useState("");
+  const { busy, err, run } = useRun();
+  const box = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (!busy) box.current?.focus({ preventScroll: true }); }, [busy]);
+  const add = (e: FormEvent) => {
+    e.preventDefault();
+    if (text.trim()) run(async () => { const got = await chatApi.task(t.id, { text, due: due || null }); setText(""); setDue(""); onSent(`Task added.${got.told ? TOLD[got.told] : ""}`); });
+  };
+  return (
+    <form className="tc-reply" onSubmit={add}>
+      <div className="tc-ask">
+        <div className="field tc-what">
+          <label htmlFor={uid}>What needs doing</label>
+          <input ref={box} id={uid} type="text" value={text} maxLength={CHAT_MAX} disabled={busy} aria-describedby={`${uid}-who`} onChange={(e) => setText(e.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor={`${uid}-due`}>Needed by (optional)</label>
+          <input id={`${uid}-due`} type="date" value={due} disabled={busy} min={todayEt()} max={addDays(todayEt(), 365)} onChange={(e) => setDue(e.target.value)} />
+        </div>
+      </div>
+      <p className="hint" id={`${uid}-who`}>It waits on {waitsOn(t)} until someone checks it off.</p>
+      {err && <p className="error" role="alert">{err}</p>}
+      <div className="tc-send"><button type="submit" className="btn-red" disabled={busy || !text.trim()}>{busy ? "Adding…" : "Add task"}</button></div>
+    </form>
+  );
+}
+
 /** One's own words only. It asks once more, because they're gone for good. */
-function TakeBack({ id, what, onChanged }: { id: string; what: "message" | "reply"; onChanged: (words: string) => void }) {
+function TakeBack({ id, what, onChanged }: { id: string; what: "message" | "reply" | "task"; onChanged: (words: string) => void }) {
   const [sure, setSure] = useState(false);
   const { busy, err, run } = useRun();
   if (!sure) return <button type="button" className="link-btn" onClick={() => setSure(true)}>Take back<span className="sr-only"> your {what}</span></button>;
   return (
     <div className="tc-sure" role="group" aria-label={`Take back your ${what}`}>
-      <p>Delete this {what} for everyone?</p>
+      <p>Delete this {what} {what === "task" ? "and its history " : ""}for everyone?</p>
       <button type="button" className="btn-stop" disabled={busy} onClick={() => run(async () => { await chatApi.remove(id); onChanged(`Your ${what} is gone.`); })}>Take it back</button>
       <button type="button" className="btn-line" disabled={busy} onClick={() => setSure(false)}>Keep it</button>
       {err && <p className="error" role="alert">{err}</p>}

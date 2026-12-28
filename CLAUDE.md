@@ -528,6 +528,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - `/team-chat` (`src/pages/TeamChatPage.tsx`, `ChatBell.tsx`, `src/lib/team-chat.ts`, `worker/team-chat.ts`, Apex `WCF_AppTeamChat`): staff write to everyone, to a responsibility (a track, or
   leadership) or to one person, with replies under it. Everyone with the staff app has it. `WCF_AppTeamChat` alone decides who sees a message: everyone; the track, leadership and
   the writer; or only the two of them. A responsibility nobody holds falls to leadership.
+- A conversation can hold several tasks (Seth, Dec 28 2026: "a tracked history with open tasks where someone can check off tasks"): the message itself ("This is something to do") and lines
+  added with "Add a task", never in one to everyone. Whoever sees one can check it off or open it again, and each time is kept with the name and time (`WCF_Team_Step__c`), under History. Between two people a task waits on the one who didn't ask.
 - "This is something to do" makes it an ask, never to everyone. It waits under "Asked of you" on Home and `/work` (area `asks`) until someone who sees it marks it done: who asked, never the words.
 - An ask emails whoever it is for, with a fixed text: never what was asked, by whom or about whom. An ordinary message emails nobody.
 - Words can be taken back by their writer only, and then they are gone. Nothing is edited. The staff privacy notice says who can read them: change both together.

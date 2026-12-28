@@ -23,6 +23,14 @@ private class WCF_AppTeamChatTest {
         Map<String, Object> d = listed(u, show);
         System.assertEquals(200, d.get('_status'), String.valueOf(d));
         List<String> out = new List<String>();
+        if (show != 'all') {
+            // The things to do, in order, each found in the talk it is in.
+            Map<Object, String> text = new Map<Object, String>();
+            for (Object o : (List<Object>) d.get('threads')) for (Object k : (List<Object>) ((Map<String, Object>) o).get('tasks')) text.put(((Map<String, Object>) k).get('id'), (String) ((Map<String, Object>) k).get('text'));
+            for (Object id : (List<Object>) d.get('tasks')) out.add(text.get(id));
+            System.assertEquals(out.size(), d.get('total'));
+            return out;
+        }
         for (Object o : (List<Object>) d.get('threads')) out.add((String) ((Map<String, Object>) o).get('text'));
         return out;
     }
@@ -35,6 +43,9 @@ private class WCF_AppTeamChatTest {
         return (Map<String, Object>) d.get('thread');
     }
     static Map<String, Object> answer(User u, Object id, String text) { return call(u, 'POST', 'reply', null, new Map<String, Object>{ 'id' => id, 'text' => text, 'key' => key() }); }
+    static Map<String, Object> task(Map<String, Object> t, Integer i) { return (Map<String, Object>) ((List<Object>) t.get('tasks'))[i]; }
+    static Map<String, Object> add(User u, Object id, String text, Date due) { return call(u, 'POST', 'task', null, new Map<String, Object>{ 'id' => id, 'text' => text, 'due' => due == null ? null : String.valueOf(due), 'key' => key() }); }
+    static Map<String, Object> check(User u, Object id, Boolean done) { return call(u, 'POST', 'done', null, new Map<String, Object>{ 'id' => id, 'done' => done }); }
     static Object news(User u) { return call(u, 'GET', 'news', null, null).get('news'); }
 
     @IsTest static void whoSeesWhat() {
@@ -70,7 +81,7 @@ private class WCF_AppTeamChatTest {
         Date due = WCF_AppApi.todayEt().addDays(3);
         Map<String, Object> made = write(a, 'person', b.Id, 'Please print the list', true, due), t = thread(made);
         System.assertEquals(new List<Object>{ b.Email }, made.get('tell'));
-        System.assertEquals(String.valueOf(due), t.get('due'));
+        System.assertEquals(String.valueOf(due), task(t, 0).get('due'));
         Test.startTest();
         System.assertEquals(new List<String>{ 'Please print the list' }, words(b, 'me'));
         System.assertEquals(new List<String>(), words(a, 'me'));
@@ -80,13 +91,64 @@ private class WCF_AppTeamChatTest {
         System.assertEquals(1, rows.size());
         System.assertEquals(false, JSON.serialize(rows).contains('print'), 'never the words');
         t = thread(call(b, 'POST', 'done', null, new Map<String, Object>{ 'id' => t.get('id'), 'done' => true }));
-        System.assertEquals('Zz ZZTEST chatb', t.get('doneBy'));
+        System.assertEquals('Zz ZZTEST chatb', task(t, 0).get('doneBy'));
         t = thread(call(a, 'POST', 'done', null, new Map<String, Object>{ 'id' => t.get('id'), 'done' => true }));
-        System.assertEquals('Zz ZZTEST chatb', t.get('doneBy'), 'the first name stays');
+        System.assertEquals('Zz ZZTEST chatb', task(t, 0).get('doneBy'), 'the first name stays');
         System.assertEquals(new List<String>(), words(b, 'me'));
         System.assertEquals(new List<String>{ 'Please print the list' }, words(a, 'done'));
         t = thread(call(a, 'POST', 'done', null, new Map<String, Object>{ 'id' => t.get('id'), 'done' => false }));
-        System.assertEquals(null, t.get('doneOn'));
+        System.assertEquals(null, task(t, 0).get('doneOn'));
+        List<Object> steps = (List<Object>) task(t, 0).get('steps');
+        System.assertEquals(2, steps.size(), 'the second press on a done one is no step');
+        System.assertEquals('Zz ZZTEST chatb', ((Map<String, Object>) steps[0]).get('who'), 'opening it again keeps who had checked it off');
+        System.assertEquals('Zz ZZTEST chata', ((Map<String, Object>) steps[1]).get('who'));
+        System.assertEquals(false, ((Map<String, Object>) steps[1]).get('done'));
+        Test.stopTest();
+    }
+
+    @IsTest static void severalThingsToDoInOneTalk() {
+        User a = WCF_AppTestRoles.staff('chata', new List<String>{ APP }), b = WCF_AppTestRoles.staff('chatb', new List<String>{ APP }), c = WCF_AppTestRoles.staff('chatc', new List<String>{ APP });
+        Object id = thread(write(a, 'person', b.Id, 'About Saturday', false, null)).get('id');
+        Map<String, Object> first = add(a, id, 'Order coffee', null), second = add(a, id, 'Bring the banner', WCF_AppApi.todayEt());
+        System.assertEquals(new List<Object>{ b.Email }, first.get('tell'));
+        System.assertEquals(null, second.get('tell'), 'one email for several');
+        Test.startTest();
+        System.assertEquals(new List<Object>{ a.Email }, add(b, id, 'Send me the address', null).get('tell'), 'it waits on the one who didn\'t ask');
+        System.assertEquals(new List<String>{ 'Bring the banner', 'Order coffee' }, words(b, 'me'), 'by the day it is needed');
+        System.assertEquals(new List<String>{ 'Send me the address' }, words(a, 'me'));
+        System.assertEquals(new List<String>{ 'Send me the address' }, words(b, 'asked'));
+        System.assertEquals(new List<String>(), words(c, 'me'));
+        Object coffee = task(thread(first), 0).get('id');
+        System.assertEquals(404, check(c, coffee, true).get('_status'));
+        System.assertEquals(404, add(c, id, 'Hello', null).get('_status'));
+        Map<String, Object> t = thread(check(b, coffee, true));
+        System.assertEquals(id, t.get('id'), 'the whole talk comes back');
+        System.assertEquals(3, ((List<Object>) t.get('tasks')).size());
+        System.assertEquals(0, t.get('answered'), 'a thing to do is no reply');
+        Test.stopTest();
+        System.assertEquals(new List<String>{ 'Order coffee' }, words(a, 'done'));
+        System.assertEquals(200, call(a, 'POST', 'remove', null, new Map<String, Object>{ 'id' => coffee }).get('_status'));
+        System.assertEquals(0, [SELECT COUNT() FROM WCF_Team_Step__c], 'its history goes with it');
+    }
+
+    @IsTest static void whereNothingCanBeAdded() {
+        User a = WCF_AppTestRoles.staff('chata', new List<String>{ APP }), dog = WCF_AppTestRoles.onTrack('chatdog', 'WCF_Canine_Track');
+        Object all = thread(write(a, 'everyone', null, 'For all', false, null)).get('id');
+        System.assertEquals(400, add(a, all, 'All of you', null).get('_status'), 'an ask needs someone');
+        Object id = thread(write(a, 'k9', null, 'The trailer', false, null)).get('id');
+        System.assertEquals(400, add(a, id, ' ', null).get('_status'));
+        System.assertEquals(400, add(a, id, 'x', WCF_AppApi.todayEt().addDays(-1)).get('_status'));
+        System.assertEquals(409, check(a, id, true).get('_status'), 'nothing to do in it');
+        Test.startTest();
+        Map<String, Object> body = new Map<String, Object>{ 'id' => id, 'text' => 'Fix the tire', 'due' => null, 'key' => key() };
+        call(a, 'POST', 'task', null, body);
+        Map<String, Object> again = call(a, 'POST', 'task', null, body);
+        System.assertEquals(1, ((List<Object>) thread(again).get('tasks')).size(), 'one press is one line');
+        System.assertEquals(null, again.get('tell'));
+        System.assertEquals(new List<String>{ 'Fix the tire' }, words(dog, 'me'));
+        System.assertEquals(200, call(a, 'POST', 'remove', null, new Map<String, Object>{ 'id' => id }).get('_status'));
+        System.assertEquals(409, add(dog, id, 'One more', null).get('_status'), 'the message was taken back');
+        System.assertEquals(new List<String>{ 'Fix the tire' }, words(dog, 'me'), 'what was added still waits');
         Test.stopTest();
     }
 

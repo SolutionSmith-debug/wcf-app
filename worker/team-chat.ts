@@ -4,7 +4,8 @@
 //   GET  /news                           how many things are new since this person last looked
 //   POST /          {to, person, text, todo, due}   write one (X-WCF-Save: the key of this press)
 //   POST /:id/reply  {text}              answer one (the same header)
-//   POST /:id/done   {done}              mark an ask done, or open it again
+//   POST /:id/task   {text, due}         add something to do to a talk (the same header)
+//   POST /:id/done   {done}              check off something to do, or open it again
 //   POST /:id/remove {}                  take back one's own words
 //   POST /read       {at}                the newest thing on the page they looked at
 //
@@ -14,7 +15,7 @@
 // Never an agent tool, no export. The urgent Google Chat notices (chat.ts) are something else and never come through here.
 
 import { Hono } from "hono";
-import { CHAT_MAX, CHAT_MOST, CHAT_STEP, CHAT_VIEWS, isTo, type ChatData, type ChatSaved, type ChatThread, type ChatTold, type ChatWords } from "../src/lib/team-chat";
+import { CHAT_MAX, CHAT_MOST, CHAT_STEP, CHAT_VIEWS, isTo, type ChatData, type ChatSaved, type ChatTask, type ChatThread, type ChatTold, type ChatWords } from "../src/lib/team-chat";
 import { isTrackKey } from "../src/lib/tracks";
 import { useMock } from "./data";
 import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, type C } from "./guard";
@@ -45,22 +46,35 @@ function shapeWords(o: Record<string, unknown>): ChatWords | null {
   const at = isoTime(o.at);
   return id(o.id) && at ? { id: o.id, who: line(o.who, 121) || "Someone", mine: o.mine === true, text: details(o.text, CHAT_MAX), at } : null;
 }
+const ymd = (x: unknown): string | null => (typeof x === "string" && YMD.test(x) ? x : null);
+function shapeTask(x: unknown): ChatTask | null {
+  const o = obj(x), said = shapeWords(o);
+  return said && {
+    ...said, due: ymd(o.due), doneOn: isoTime(o.doneOn), doneBy: line(o.doneBy, 121) || null,
+    steps: list(o.steps).flatMap((s) => { const at = isoTime(s.at); return at ? [{ who: line(s.who, 121) || "Someone", at, done: s.done === true }] : []; }),
+  };
+}
 export function shapeThread(x: unknown): ChatThread | null {
   const o = obj(x), said = shapeWords(o);
   if (!said || !isTo(o.to)) return null;
-  const answers = list(o.answers).flatMap((a) => shapeWords(a) ?? []), todo = o.todo === true, removed = o.removed === true;
+  const answers = list(o.answers).flatMap((a) => shapeWords(a) ?? []), removed = o.removed === true;
   return {
     ...said, text: removed ? null : said.text, to: o.to, personId: id(o.personId) ? o.personId : null, person: line(o.person, 121) || null,
-    todo, due: todo && typeof o.due === "string" && YMD.test(o.due) ? o.due : null, doneOn: isoTime(o.doneOn), doneBy: line(o.doneBy, 121) || null, removed,
+    removed, tasks: list(o.tasks).flatMap((t) => shapeTask(t) ?? []),
     lastOn: isoTime(o.lastOn) ?? said.at, answers, answered: Math.max(answers.length, count(o.answered)),
   };
+}
+/** Only things to do that came with their talk. */
+function shapeTasks(o: Record<string, unknown>, threads: ChatThread[]): Pick<ChatData, "tasks" | "total"> {
+  const there = new Set(threads.flatMap((t) => t.tasks.map((k) => k.id))), tasks = [...new Set((Array.isArray(o.tasks) ? o.tasks : []).filter((x): x is string => id(x) && there.has(x)))];
+  return { tasks, total: Math.max(tasks.length || threads.length, count(o.total)) };
 }
 export function shapeChat(raw: unknown): ChatData {
   const o = obj(raw), threads = list(o.threads).slice(0, CHAT_MOST).flatMap((t) => shapeThread(t) ?? []);
   return {
     asOf: new Date().toISOString(),
     people: list(o.people).slice(0, 500).flatMap((p) => (id(p.id) && line(p.name, 121) ? [{ id: p.id, name: line(p.name, 121), track: isTrackKey(p.track) ? p.track : null }] : [])),
-    track: isTrackKey(o.track) ? o.track : null, threads, total: Math.max(threads.length, count(o.total)), waiting: count(o.waiting),
+    track: isTrackKey(o.track) ? o.track : null, threads, ...shapeTasks(o, threads), waiting: count(o.waiting),
   };
 }
 
@@ -82,7 +96,7 @@ teamChat.get("/news", async (c) => {
   }
 });
 
-type Step = "post" | "reply" | "done" | "remove" | "read";
+type Step = "post" | "reply" | "task" | "done" | "remove" | "read";
 const only = (b: Record<string, unknown> | null, keys: string[]): b is Record<string, unknown> => !!b && Object.keys(b).sort().join() === [...keys].sort().join();
 const wordsIn = (x: unknown): string | null => (typeof x === "string" && x.length <= CHAT_MAX ? details(x, CHAT_MAX) : null);
 
@@ -129,6 +143,13 @@ teamChat.post("/:id/reply", requireAppWrite, async (c) => {
   if (!id(about) || !key || !only(b, ["text"])) return c.json({ error: "bad_request" }, 400);
   const text = wordsIn(b.text);
   return text ? change(c, "reply", { id: about, text, key }, "reply", (raw) => saved(c, raw, null)) : c.json({ error: "empty" }, 400);
+});
+teamChat.post("/:id/task", requireAppWrite, async (c) => {
+  const about = c.req.param("id"), b = await jsonObject(c), key = saveKey(c);
+  if (!id(about) || !key || !only(b, ["text", "due"])) return c.json({ error: "bad_request" }, 400);
+  if (b.due !== null && !ymd(b.due)) return c.json({ error: "bad_date" }, 400);
+  const text = wordsIn(b.text);
+  return text ? change(c, "task", { id: about, text, due: b.due, key }, "task", async (raw) => saved(c, raw, await tell(c, raw.tell))) : c.json({ error: "empty" }, 400);
 });
 teamChat.post("/:id/done", requireAppWrite, async (c) => {
   const about = c.req.param("id"), b = await jsonObject(c);
