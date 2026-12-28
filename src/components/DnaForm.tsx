@@ -39,9 +39,9 @@ export function DnaForm({ was, dog, father, mother, busy, onSave, onCancel }: { 
     setProblem(wrong);
     if (!wrong) onSave(input);
   };
-  const parent = (k: "father" | "mother", label: string, name: string | null) => (
+  const parent = (k: "father" | "mother", name: string | null) => (
     <div className="field">
-      <label htmlFor={`${id}-${k}`}>{label}{name ? `, ${name} on record` : ", not on record"}</label>
+      <label htmlFor={`${id}-${k}`}>{name ? `Does it confirm ${name} is the ${k}?` : `Does it confirm the ${k}? None is on record.`}</label>
       <select id={`${id}-${k}`} value={v[k]} onChange={(e) => put({ [k]: e.target.value as ParentAnswer })}>{PARENT_ANSWERS.map((a) => <option key={a}>{a}</option>)}</select>
     </div>
   );
@@ -78,8 +78,8 @@ export function DnaForm({ was, dog, father, mother, busy, onSave, onCancel }: { 
         {markers.length < MARKERS_MAX && <button type="button" className="link-btn" onClick={() => setMarkers([...markers, { name: "", result: "" }])}>Add a marker</button>}
       </fieldset>
       <div className="field"><label htmlFor={`${id}-coi`}>Inbreeding (percent, if the report gives it)</label><input id={`${id}-coi`} type="text" inputMode="decimal" maxLength={6} autoComplete="off" value={v.inbreeding} onChange={(e) => put({ inbreeding: e.target.value })} /></div>
-      {parent("father", "Does it confirm the father", father)}
-      {parent("mother", "Does it confirm the mother", mother)}
+      {parent("father", father)}
+      {parent("mother", mother)}
       {problem && <p className="error" role="alert">{problem}</p>}
       <div className="row-actions">
         <button type="submit" className="btn-red" disabled={busy}>{busy ? "Saving…" : "Save the report"}</button>

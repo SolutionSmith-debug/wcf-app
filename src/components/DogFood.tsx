@@ -73,7 +73,7 @@ function Barcode({ lookUp, onUse }: { lookUp: (code: string) => Promise<DogFoodA
       setCode(c);
       const { food: f } = await lookUp(c);
       setFood(f);
-      if (!f) setMsg("That food isn't in the list yet. You can still check its label below.");
+      if (!f) setMsg("That food isn't in the list. Many U.S. dog foods aren't yet. You can still check its label below.");
     } catch (e) {
       setMsg((e instanceof ApiError && ERRORS[e.code]) || "We couldn't look that up right now. You can still check the label below.");
     } finally {
