@@ -40,7 +40,7 @@ export function RegistrationPage({ id }: { id: string }) {
       </div>
       <Said text={said} />
       <Section id="stands" title="Where it stands">
-        <p className="reg-top"><StandingTag s={r.standing} /> <DueCell r={r} today={d.today} /></p>
+        <p className="reg-top"><StandingTag s={r.standing} /> {r.due && "Due"} <DueCell r={r} today={d.today} /></p>
         <p className="reg-next"><strong>Next step:</strong> {r.next ?? (r.remind === "answer" ? "Ask if the state accepted it" : "None noted")}</p>
         <dl className="facts dates reg-facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v ?? "Not noted"}</dd></div>)}</dl>
         {r.notes && <><h3>Notes</h3><p className="reg-notes">{r.notes}</p></>}
