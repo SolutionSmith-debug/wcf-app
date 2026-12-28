@@ -18,7 +18,7 @@ import { TODO_TRACKS, type TodoTrack } from "./todo";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
 export type EventView = "door" | "costs";
-export type LargeView = "plan" | "tables" | "costs";
+export type LargeView = "plan" | "checklist" | "summary" | "tables" | "costs";
 /** A sealed handle for one community post (worker/forum-refs.ts): the Worker decides what it opens. */
 const POST_REF = /^[\w-]{20,600}$/;
 export type MemberPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "practice" | "fitness" | "leaderboard" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
@@ -298,7 +298,7 @@ export function parse(loc: Location): Route {
   const es = /^\/event-signups\/(person\/)?([A-Za-z0-9]{15,18})$/.exec(p);
   if (es) return es[1] ? { name: "eventSignupsPerson", id: es[2] } : { name: "eventSignupsEvent", id: es[2] };
   if (p === "/large-events") return { name: "largeEvents" };
-  const le = /^\/large-events\/([A-Za-z0-9]{15,18})(?:\/(tables|costs))?$/.exec(p), of = q.get("event");
+  const le = /^\/large-events\/([A-Za-z0-9]{15,18})(?:\/(checklist|summary|tables|costs))?$/.exec(p), of = q.get("event");
   if (le) return { name: "largeEvent", id: le[1], view: (le[2] as LargeView | undefined) ?? "plan", event: of && /^[A-Za-z0-9]{15,18}$/.test(of) ? of : null };
   const ep = /^\/events\/([A-Za-z0-9]{15,18})\/(door|costs)$/.exec(p);
   if (ep) return { name: "eventPlan", id: ep[1], view: ep[2] as EventView };

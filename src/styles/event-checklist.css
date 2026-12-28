@@ -1,0 +1,44 @@
+/* The checklist on a large event, and its summary to print. */
+.ck-name, .ck-words { margin: 0; }
+.ck-words { margin-top: 6px; padding-left: 12px; border-left: 3px solid var(--line); white-space: pre-line; overflow-wrap: anywhere; }
+.rows li.ck-line .ep-edit { flex: 1 1 100%; max-width: none; }
+.ck-line .ep-edit > form { max-width: 560px; }
+.ck-of { font-size: 16px; font-weight: 700; color: var(--muted); }
+.ck-good { color: var(--ok); border-color: var(--ok); }
+.ck-whose { max-width: 320px; margin: 0 0 12px; }
+
+.ck-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin: 0 0 16px; }
+.ck-print { overflow-wrap: anywhere; }
+.ck-print header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin: 0 0 16px; padding: 0 0 12px; border-bottom: var(--bar) solid #DB0000; }
+.ck-print header img { height: 64px; width: auto; filter: invert(1); }
+.ck-print header p { margin: 0; font-weight: 700; }
+.ck-print h2 { margin: 0; font-size: 26px; }
+.ck-print h3 { margin: 22px 0 6px; font-size: 18px; }
+.ck-print h4 { margin: 16px 0 4px; font-size: 16px; }
+.ck-print p, .ck-print ul { margin: 4px 0; }
+.ck-big { font-size: 18px; font-weight: 700; }
+.ck-print ul { padding-left: 20px; }
+.ck-two { columns: 2 320px; column-gap: 32px; }
+.ck-two li { break-inside: avoid; }
+.ck-foot { margin-top: 20px !important; font-size: 14px; }
+@media (min-width: 641px) { .ck-items th:first-child { width: 32%; } .ck-items td:last-child { width: 30%; } .ck-items { table-layout: fixed; }
+  .ck-gates { table-layout: fixed; } .ck-gates th:nth-child(1), .ck-gates th:nth-child(2) { width: 22%; } .ck-gates th:nth-child(3), .ck-gates th:nth-child(4) { width: 15%; } }
+@media (prefers-color-scheme: dark) { .ck-print header img { filter: none; } }
+
+@media print {
+  .skip, header.top, .redbar, nav.side, nav.tabs, .sample, .no-print, .legal-foot, .back { display: none !important; }
+  .body { display: block !important; }
+  main { padding: 0 !important; }
+  .page-head:has(~ .ck-print) { display: none !important; }
+  .ck-print { border: 0; padding: 0; font-size: 10pt; }
+  .ck-print, .ck-print * { color: #000 !important; background: none !important; }
+  .ck-print header img { height: 52px; filter: invert(1); }
+  .ck-print h2 { font-size: 18pt; }
+  .ck-print h3 { font-size: 12pt; margin: 12pt 0 3pt; break-after: avoid; }
+  .ck-print h4 { font-size: 11pt; break-after: avoid; }
+  .ck-print .dtable, .ck-print .dtable tbody th { font-size: 9pt; }
+  .ck-print .dtable thead th { font-size: 7.5pt; }
+  .ck-print .dtable :is(th, td) { padding: 3pt 6pt 3pt 0; }
+  .ck-print tr { break-inside: avoid; }
+  .ck-every { break-before: page; }
+}

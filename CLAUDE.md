@@ -265,7 +265,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Large events (`/large-events`, `worker/large-event.ts`, Apex `WCF_AppLargeEvent`; Seth, Dec 23 2026: "our annual gala, where we manage a full
   weekend of events"): several events under one plan, with who does what, who to call, tables for each event, and costs, receipts, pictures and
   results for all of it. Each event keeps its own sign-ups, tables and costs; a row for the whole hangs on the large event.
-- Both: permission set `WCF_Volunteer_Staff`. A Private event never shows. What came in is totals only, for the Development or Spending role, by
+- The checklist on a large event (`/large-events/<id>/checklist`, `/summary` to print; A.J. and Seth, Dec 28 2026; `worker/event-checklist.ts`, `src/lib/event-checklist.ts`, Apex `WCF_AppEventChecklist`): each item
+  with an owner, a day and what shows it's done, a go or no-go at each gate, open questions and a scorecard. The items are WCF's internal template: only in Salesforce (static resource
+  `WCF_EventChecklist`), never in this repo (the samples are invented). Verified needs words that show it. No go over something blocked, and only a hold over a safety or legal item. It records a
+  decision a person made and approves nothing. The log gets the kind of thing changed only. Everyday events have no checklist.
+- All of these: permission set `WCF_Volunteer_Staff`. A Private event never shows. What came in is totals only, for the Development or Spending role, by
   `WCF_Giving`; nothing goes to QuickBooks. Never an agent tool. The audit log gets the event and which part changed: never names, words or amounts.
 - A guest's card (`/api/member/table`, `worker/member-table.ts`, Apex `WCF_MemberTable`): the others at a table see someone's card only when
   that person said yes, and their photo is part of it: no separate yes (Seth, Dec 27 2026). A yes is for one event, and new words from staff need a new one. A no given in the app
