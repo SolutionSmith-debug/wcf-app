@@ -707,7 +707,15 @@ public without sharing class WCF_PersonMerge {
             fix.put(f, val(was, f));
             touched = true;
         }
-        if (touched) update fix;
+        if (touched) Database.update(fix, pastDuplicates(true));
+    }
+
+    /** Two records an undo separates look alike by nature, so a duplicate rule must not refuse either one. */
+    static Database.DMLOptions pastDuplicates(Boolean allOrNone) {
+        Database.DMLOptions o = new Database.DMLOptions();
+        o.DuplicateRuleHeader.allowSave = true;
+        o.optAllOrNone = allOrNone;
+        return o;
     }
 
     /** The other person: undeleted, or made again from the copy when Salesforce no longer has them. */
@@ -728,7 +736,7 @@ public without sharing class WCF_PersonMerge {
         }
         Id home = c.AccountId;
         if (home != null && [SELECT COUNT() FROM Account WHERE Id = :home] == 0) c.AccountId = null;
-        Database.SaveResult s = Database.insert(c, false);
+        Database.SaveResult s = Database.insert(c, pastDuplicates(false));
         if (!s.isSuccess()) {
             System.debug(LoggingLevel.ERROR, 'WCF_PersonMerge remake: ' + s.getErrors());
             throw stop('undo_failed');
