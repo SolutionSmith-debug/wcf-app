@@ -3,7 +3,7 @@ import type { AnsweredPart } from "../lib/class-people";
 import { peopleApi, peopleErrorText } from "../lib/class-people-api";
 import { ScoresTable } from "./ScoresTable";
 
-export const SCORES_HINT = "They don\u2019t say how someone is today. Keep them inside WCF. Each time you open them, it\u2019s written to the app\u2019s activity log.";
+export const SCORES_HINT = "Scores don\u2019t say how someone is today. Keep them inside WCF. Each time you open them, it\u2019s written to the app\u2019s activity log.";
 
 /**
  * One person's scores or answers in the class dashboard (Seth, Dec 28 2026). Nothing loads until its button is pressed, one
