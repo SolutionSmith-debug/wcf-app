@@ -425,7 +425,7 @@ function pageKey(r: Route): string {
     case "work": return r.filter ? "work/follow-ups" : "work";
     case "development": case "giving": case "thankYous": return "development";
     case "eventSignupsEvent": case "eventPlan": case "checkinEvent": return `event/${r.id}`;
-    case "geography": return r.state ? "geography/state" : "geography";
+    case "geography": return r.state ? "geography/state" : "development";
     default: return "id" in r ? `${r.name}/${r.id}` : "cohort" in r && r.name === "classNotes" ? `${r.name}/${r.cohort}` : r.name;
   }
 }
