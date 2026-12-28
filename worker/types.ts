@@ -56,7 +56,7 @@ export interface Env {
    * Ads and website results (worker/marketing.ts). Each source says "not connected" until its own settings are here.
    * GOOGLE_REPORTS_KEY (secret) is a Google service account's key file, as JSON, for an account with view-only access.
    * META_ADS_TOKEN (secret) is a Meta system user's token with ads_read only. The rest are account numbers, digits only,
-   * set in wrangler.local.jsonc: the Analytics property, the paid and Ad Grant accounts, and the manager account if there is one.
+   * kept with the secrets in Cloudflare: the Analytics property, the paid and Ad Grant accounts, and the manager account if there is one.
    */
   GOOGLE_REPORTS_KEY?: string;
   GA_PROPERTY?: string;
