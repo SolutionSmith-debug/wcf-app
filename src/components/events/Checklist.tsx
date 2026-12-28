@@ -328,7 +328,7 @@ export function SummaryView({ d }: { d: LargeEvent }) {
           </tbody>
         </table>
         <Short l={l} title="Blocked or at risk" items={trouble} none="Nothing is blocked or at risk." />
-        <Short l={l} title="Late" items={late} none={trouble.some((i) => i.late) ? "Nothing else is late." : "Nothing is late."} />
+        <Short l={l} title={trouble.some((i) => i.late) ? "Also late" : "Late"} items={late} none={trouble.some((i) => i.late) ? "Nothing else is late." : "Nothing is late."} />
         <Short l={l} title="Due in the next two weeks" items={next} none="Nothing else is due." />
         <h3>Waiting for a decision</h3>
         {open.length ? <ul>{open.map((r) => <li key={r.key}>{r.words} <span className="muted">{[r.person ?? "nobody named", r.due && `by ${dueDate(r.due)}`].filter(Boolean).join(", ")}</span></li>)}</ul> : <p>No open questions.</p>}
@@ -336,8 +336,8 @@ export function SummaryView({ d }: { d: LargeEvent }) {
         <ScoreTable l={l} />
         <h3>Who leads what</h3>
         {led.length ? <ul className="ck-two">{led.map((f) => { const r = leadRow(l, f.id)!; return <li key={f.id}><strong>{f.name}:</strong> {r.person}{r.backup && `, backup ${r.backup}`}</li>; })}</ul> : <p>Nobody is named yet.</p>}
-        <h3>Each part</h3>
-        <ul className="ck-two">{used.map((s) => <li key={s.id}><strong>{s.name}:</strong> {doneText(tally(s.items))}{s.words && `. Exception: ${s.words}`}</li>)}</ul>
+        <h3>Each part, verified so far</h3>
+        <ul className="ck-two">{used.map((s) => <li key={s.id}><strong>{s.name}:</strong> {doneText(tally(s.items)).replace(" verified", "")}{s.words && `. Exception: ${s.words}`}</li>)}</ul>
         {about?.words && <p><strong>Folder and milestone:</strong> {about.words}</p>}
         {every && (
           <section className="ck-every">

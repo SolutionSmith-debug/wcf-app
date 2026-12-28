@@ -34,11 +34,12 @@
   .ck-print, .ck-print * { color: #000 !important; background: none !important; }
   .ck-print header img { height: 52px; filter: invert(1); }
   .ck-print h2 { font-size: 18pt; }
-  .ck-print h3 { font-size: 12pt; margin: 12pt 0 3pt; break-after: avoid; }
+  .ck-print h3 { font-size: 12pt; margin: 9pt 0 2pt; break-after: avoid; }
   .ck-print h4 { font-size: 11pt; break-after: avoid; }
   .ck-print .dtable, .ck-print .dtable tbody th { font-size: 9pt; }
   .ck-print .dtable thead th { font-size: 7.5pt; }
   .ck-print .dtable :is(th, td) { padding: 3pt 6pt 3pt 0; }
+  .ck-print .ck-two { font-size: 9pt; column-gap: 18pt; }
   .ck-print tr { break-inside: avoid; }
   .ck-every { break-before: page; }
 }
