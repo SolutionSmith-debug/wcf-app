@@ -381,17 +381,4 @@ private class WCF_AppTracksTest {
         System.assertEquals(new List<Object>{ 'WCF_Store_Orders', 'WCF_Website_Events' }, m.get('roles'));
         System.assertEquals(null, call(WCF_AppTestRoles.staff('nomenu', new List<String>{ WCF_AppTestRoles.APP }), 'GET', 'me', null, null).get('track'));
     }
-
-    /** Someone with only the service dog reviewer role: the restriction rules, not the app, keep everything else away. */
-    @IsTest static void aServiceDogReviewerSeesOnlyServiceDogRecords() {
-        User u = WCF_AppTestRoles.account('dogrev', WCF_AppTestRoles.minimumAccess(), new List<String>{ 'WCF_Service_Dog_Reviewer' });
-        System.runAs(u) {
-            Set<String> seen = new Set<String>();
-            for (WCF_Outreach__c o : [SELECT Reason__c FROM WCF_Outreach__c WHERE Contact__r.LastName = 'TrackTest']) seen.add(o.Reason__c);
-            System.assertEquals(new Set<String>{ 'Service Dog Application' }, seen);
-            List<WCF_Program__c> ps = [SELECT Program_Type__c FROM WCF_Program__c WHERE Contact__r.LastName = 'TrackTest'];
-            System.assertEquals(1, ps.size());
-            System.assertEquals('WCF Service Dog Program', ps[0].Program_Type__c);
-        }
-    }
 }

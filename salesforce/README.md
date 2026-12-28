@@ -719,13 +719,13 @@ their profile allows, as before. Who is on which track is in Salesforce only, ne
   `WCF_Google_Chat` (in the org, not kept here) is part of the Resiliency group, for "Update Google Chat now".
 - `customPermissions/WCF_Track_*` — one marker per track, plus `WCF_Track_Limited`, which every track carries.
 - `restrictionRules/` — keep a track to its own records in Salesforce itself, whatever the page or report:
-  `WCF_Track_Own_Outreach` (follow-ups whose `Track__c` equals `WCF_Track__c` on the user), `WCF_Track_K9_Programs` and
-  `WCF_Track_Resiliency_Removals`. `WCF_Service_Dog_Reviewer_*` do the same for someone who holds only the
-  `WCF_Service_Dog_Reviewer` permission set: service dog follow-ups, programs and removals. Salesforce allows two active rules
-  an object, so the reviewer and the canine track share one rule for removals (custom permission `WCF_Dog_Removals_Only`).
-  Never key a rule on the Minimum Access profile: it would limit every new staff login. Production has had these since Dec 28 2026.
-  Save the permissions, the two permission sets and the rules on their own BEFORE any deploy that runs tests: inside a deploy that
-  isn't saved yet, a changed rule doesn't act. Where `WCF_Track_K9_Removals` still exists, delete it in the step before.
+  `WCF_Track_Own_Outreach` (follow-ups whose `Track__c` equals `WCF_Track__c` on the user), `WCF_Track_K9_Programs`,
+  `WCF_Track_K9_Removals` and `WCF_Track_Resiliency_Removals`. `WCF_Service_Dog_Reviewer_Programs` and `_Outreach` do the same
+  for someone who holds only the `WCF_Service_Dog_Reviewer` permission set. Salesforce allows two active rules an object, so
+  the reviewer and the canine track share `WCF_Track_K9_Removals` (custom permission `WCF_Dog_Removals_Only`).
+  Never key a rule on the Minimum Access profile: it would limit every new staff login. A changed rule doesn't act inside a save
+  that isn't finished yet, so a test of what it hides goes in a later save. Production calls the shared rule
+  `WCF_Service_Dog_Reviewer_Removals`: switch that one off before bringing `WCF_Track_K9_Removals` there.
 - `classes/WCF_AppTracks.cls` + `triggers/WCF_OutreachTrackTrigger.trigger` — which track each follow-up reason belongs to,
   stamped on every follow-up. High-risk and check-in follow-ups are "safety": no track sees them unless the person
   also holds a safety role. A reason not on the list is "other": leadership only, until it is added there.
