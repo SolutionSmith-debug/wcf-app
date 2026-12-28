@@ -2,6 +2,7 @@
 // until the dev server restarts. Behaves like WCF_AppEventPlan closely enough to click through every screen.
 
 import type { LargeDetails, LargeSave, MyCard, PlanFileType, PlanGuest, PlanPart, PlanSave } from "../src/lib/event-plan";
+import { sampleChecked } from "./event-checklist-sample";
 import { SAMPLE_EVENTS, SAMPLE_PEOPLE, SAMPLE_SIGNUPS, sampleEv } from "./event-signups";
 import { sampleDay } from "./member-events";
 import { SAMPLE_JPEG } from "./photo-data";
@@ -196,6 +197,8 @@ function largeOf(id: string): Large {
   if (!x) throw new PlanStop("not_found");
   return x;
 }
+/** Its days, for the checklist. */
+export const sampleLargeHead = (id: string): LargeDetails => largeOf(id).head;
 const partsOf = (id: string) => SAMPLE_EVENTS.filter((e) => planOf(e.id).large === id).sort((a, b) => a.days - b.days);
 export function sampleLargeList(): unknown {
   return {
@@ -236,7 +239,7 @@ export function sampleLargeSave(id: string, s: LargeSave): unknown {
 export const sampleLargeRemove = (id: string, what: PlanPart, row: string): unknown => (drop(largeOf(id).plan, what, row), sampleLarge(id));
 export function sampleLargeDrop(id: string): unknown {
   const { plan: p } = largeOf(id);
-  if (partsOf(id).length || p.costs.length || p.income.length || p.files.length) throw new PlanStop("not_empty");
+  if (partsOf(id).length || p.costs.length || p.income.length || p.files.length || sampleChecked(id)) throw new PlanStop("not_empty");
   larges.delete(id);
   return sampleLargeList();
 }

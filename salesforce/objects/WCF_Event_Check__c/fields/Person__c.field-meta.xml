@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Person__c</fullName>
+    <description>The one person who owns it, or who made the decision.</description>
+    <label>Person</label>
+    <required>false</required>
+    <trackHistory>true</trackHistory>
+    <length>80</length>
+    <type>Text</type>
+</CustomField>

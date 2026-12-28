@@ -3,6 +3,7 @@ import { navigate, type Route } from "./lib/router";
 import type { SessionInfo } from "./lib/types";
 import { Shell } from "./components/Shell";
 import { HomePage } from "./pages/HomePage";
+import { TeamChatPage } from "./pages/TeamChatPage";
 import { WorkPage } from "./pages/WorkPage";
 import { PersonPage } from "./pages/PersonPage";
 import { PeoplePage } from "./pages/PeoplePage";
@@ -79,6 +80,7 @@ export default function StaffPages({ session, route, onSignOut }: {
   return (
     <Shell session={session} route={route} onSignOut={onSignOut}>
       {route.name === "home" && <HomePage name={session.user.name} org={session.org} />}
+      {route.name === "teamChat" && <TeamChatPage show={route.show} />}
       {route.name === "work" && <WorkPage filter={route.filter} track={route.track} />}
       {route.name === "person" && <PersonPage id={route.id} />}
       {route.name === "people" && <PeoplePage stage={route.stage} />}

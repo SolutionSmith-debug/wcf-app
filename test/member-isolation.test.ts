@@ -1,4 +1,5 @@
 // The member side's one job above all others: nobody reads a record but their own.
+import { forgetStudies } from "../worker/health-studies";
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv, pdfWords } from "./helpers";
@@ -2297,6 +2298,13 @@ describe("a dog handler's uploads are theirs alone", () => {
     expect((await b.post("/api/member/handler/practice", { dog: dogA, date: today(), minutes: 20, skills: ["Sit"], note: "" })).body).toEqual({ error: "bad_dog" });
     expect((await b.post("/api/member/handler/practice", { dog: dogB, date: today(), minutes: 20, skills: ["Sit"], note: "", contact: CONTACT_A })).status).toBe(400);
     expect((await b.post(`/api/member/handler/practice/${s.ref}/remove`)).status).toBe(404);
+    // The place and weather Ann looked up are sealed for her and that day: Bo can't log them, and she can't move them to another day.
+    const { token } = (await a.post("/api/member/handler/practice/weather", { date: today(), time: "00:00", place: "33458" })).body as { token: string };
+    const plain = { date: today(), minutes: 20, skills: ["Sit"], note: "" };
+    expect((await b.post("/api/member/handler/practice", { ...plain, dog: dogB, where: token })).body).toEqual({ error: "place_again" });
+    expect((await a.post("/api/member/handler/practice", { ...plain, dog: dogA, date: new Date(Date.parse(today()) - 86_400_000).toISOString().slice(0, 10), where: token })).body).toEqual({ error: "place_again" });
+    expect((await a.post("/api/member/handler/practice", { ...plain, dog: dogA, where: dogA })).body).toEqual({ error: "place_again" });
+    expect((await b.post("/api/member/handler/practice/weather", { date: today(), time: "00:00", place: "33458", contact: CONTACT_A })).status).toBe(400);
     // A dog ref or an upload ref is not a session ref; a raw Salesforce id isn't either.
     expect((await a.post(`/api/member/handler/practice/${dogA}/remove`)).status).toBe(404);
     expect((await a.post(`/api/member/handler/practice/${fake.sessions[0].id}/remove`)).status).toBe(404);
@@ -2385,6 +2393,7 @@ describe("a dog handler's uploads are theirs alone", () => {
     const routes: [string, string][] = [["GET", ""], ["GET", "/uploads"], ["POST", "/file"], ["POST", "/media/start"], ["PUT", "/media/part/1"], ["POST", "/media/finish"],
       ["POST", "/media/abort"], ["GET", `/uploads/${up.ref}/file`], ["POST", `/uploads/${up.ref}/amend`], ["POST", `/uploads/${up.ref}/remove`],
       ["GET", "/practice"], ["POST", "/practice"], ["POST", `/practice/${pr.ref}/remove`],
+      ["POST", "/practice/weather"], ["GET", `/practice/history/${dog}/2026-01-01_2026-06-30.pdf`],
       ["POST", "/practice/level"], ["GET", "/practice/lesson/Sit"], ["GET", `/dog/${dog}/photo`], ["POST", `/dog/${dog}/photo`]];
     const asked = fake.asked.length;
     for (const [method, p] of routes) {
@@ -2678,6 +2687,40 @@ describe("Test your Zoom, events and volunteering: the member's own, and nothing
     for (const p of ["me", "course", "call", "checkin"]) expect((await a.go(`/api/member/${p}`)).status, p).toBe(502);
   });
 
+  it("health studies: someone in a program picks one of four subjects, and PubMed learns nothing about them", async () => {
+    forgetStudies();
+    const H = "/api/member/health-studies", eh: Env = { ...e, HEALTH_STUDIES: "1" }, asked: string[] = [];
+    vi.restoreAllMocks();
+    outside((u, init) => {
+      if (u.hostname === "eutils.ncbi.nlm.nih.gov") {
+        asked.push(u.href + String(init?.body ?? "") + JSON.stringify(init?.headers ?? {}));
+        return u.pathname.endsWith("esearch.fcgi") ? json({ esearchresult: { idlist: ["11"] } }) : json({ result: { "11": { uid: "11", title: "A study", source: "J", pubtype: [], authors: [{ name: "LEAK" }] } } });
+      }
+      return u.pathname === "/services/oauth2/token" ? json({ access_token: "svc-x" }) : u.pathname.startsWith(EVENTS) ? eventsFake(u, init) : undefined;
+    });
+    const a = await join(CONTACT_A, "ann@example.org", eh), s = await join(CONTACT_S, "sam@example.org", eh);
+    expect(await a.post(H, { subject: "peptides" })).toEqual({ status: 200, body: { subject: "peptides", studies: [{ id: "11", title: "A study", journal: "J", added: null, kind: null }] } });
+    expect(asked).toHaveLength(2);
+    expect(asked.join()).not.toMatch(/003WK|ann@|Ann|cookie/i);
+    // A search of their own, someone's record, or a subject in the address: refused.
+    for (const bad of [{}, { subject: "steroids" }, { subject: ["peptides"] }, { subject: "peptides", contact: CONTACT_B }, { subject: "peptides", term: "x" }, { contact: CONTACT_B }, []])
+      expect((await a.go(H, { body: bad })).status, JSON.stringify(bad)).toBe(400);
+    for (const k of ["contact", "contactId", "id"]) expect((await a.go(`${H}?${k}=${CONTACT_B}`, { body: { subject: "peptides" } })).status, k).toBe(400);
+    expect((await a.go(`${H}/peptides`)).status).toBe(404);
+    expect((await a.go(H, { body: { subject: "peptides" }, write: false })).status).toBe(403);
+    // Not for a volunteer or donor, signed out, or staff.
+    expect(await s.post(H, { subject: "peptides" })).toEqual({ status: 404, body: { error: "not_in_program" } });
+    expect((await new Browser(eh).go(H, { body: { subject: "peptides" } })).status).toBe(401);
+    expect((await call(eh, `${APP}${H}`, { method: "POST", write: true, cookie: await staff(), body: JSON.stringify({ subject: "peptides" }) })).status).toBe(401);
+    // Switched off, it isn't there.
+    const off = await call(e, `${APP}${H}`, { method: "POST", write: true, cookie: `__Host-wcf_member=${a.jar.get("__Host-wcf_member")}`, body: JSON.stringify({ subject: "peptides" }) });
+    expect([off.status, await off.json()]).toEqual([503, { error: "not_connected" }]);
+    expect(asked).toHaveLength(2);
+    // What they looked at is written nowhere.
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action LIKE '%stud%' OR detail LIKE '%peptides%'").first<{ n: number }>())!.n).toBe(0);
+    forgetStudies();
+  });
+
   it("needs a member sign-in: signed out or with a staff cookie, nothing opens", async () => {
     const seen = salesforce();
     const cookie = await staff();
@@ -2958,7 +3001,7 @@ describe("the member community: a member reaches only their own spaces, and noth
   const sealFor = (o: Record<string, unknown>) => seal(e.TOKEN_ENC_KEY, JSON.stringify({ x: now() + 600, ...o }));
   const sent = (route: string) => ff.calls.filter((c) => c.route === route).map((c) => c.body);
   const LEAKS = /a2[PGTMR]WK|a1OWK|003WK|005WK|069WK|LEAK|leak@|Example|Moderator|heldFor|reporters|Watch phrase|Review first|watchPhrases|staffName|authorId|"who"/;
-  const NOTHING = { open: false, posting: false, photos: false, messages: false, spaces: [], asks: [], topics: [], groups: [], since: null, notices: null };
+  const NOTHING = { open: false, posting: false, photos: false, messages: false, spaces: [], asks: [], topics: [], groups: [], since: null, notices: null, studies: false };
 
   beforeEach(() => {
     ff.people.set(CONTACT_A, { first: "Ann", last: "Example", classId: CLASS_A, graduate: false, photo: photoDoc(1) });

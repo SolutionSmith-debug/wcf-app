@@ -10,6 +10,8 @@ import type { WorkItem } from "./types";
  * are assigned to, or by role.
  */
 export const TODO_TRACKS = [
+  /** What another staff member asked for in Team chat: of them, or of what they look after. Always first. */
+  { key: "team", label: "Asked of you" },
   { key: "resiliency", label: "Resiliency" },
   { key: "k9", label: "Service dog" },
   { key: "community", label: "Community relations" },
@@ -21,6 +23,7 @@ export type TodoTrack = (typeof TODO_TRACKS)[number]["key"];
 interface AreaInfo { track: TodoTrack; label: string; one: string; many: string; page: string; href: string }
 /** Each kind of work: its track, what it is called (as a heading, and after a number), and the page where it is done. In the order shown when nothing is late. */
 const AREAS = {
+  asks: { track: "team", label: "Asks in Team chat", one: "ask in Team chat", many: "asks in Team chat", page: "Team chat", href: "/team-chat?show=me" },
   followups: { track: "resiliency", label: "Follow-ups", one: "follow-up", many: "follow-ups", page: "All follow-ups", href: "/work?filter=all" },
   unreached: { track: "resiliency", label: "Couldn’t reach them", one: "person we couldn’t reach", many: "people we couldn’t reach", page: "everyone we couldn’t reach", href: "/work?filter=unreached" },
   accounts: { track: "resiliency", label: "App accounts to approve", one: "app account to approve", many: "app accounts to approve", page: "People", href: "/people#accounts" },
@@ -188,12 +191,13 @@ const REASON_WORDS: Record<string, [one: string, many: string]> = {
 export interface RestLine { area: TodoArea; count: number; late: number; text: string; href: string }
 /**
  * Everything on their list that isn't in needsToday or stillTrying, one short line for each kind of work, by track. The tracks someone is on
- * come first. A track with nothing waiting is left out.
+ * come first, after what someone asked them for. A track with nothing waiting is left out.
  */
 export function restByTrack(d: TodoData, shop: TodoShop | null): { track: TodoTrack; label: string; lines: RestLine[] }[] {
   const rest = { ...d, work: d.work.filter((w) => !callToday(w) && w.trying === null) };
+  const first = (t: TodoTrack) => t === "team" || d.tracks.includes(t);
   return todoSections(rest, shop, "yours").filter((s) => s.count > 0)
-    .sort((a, b) => Number(d.tracks.includes(b.track)) - Number(d.tracks.includes(a.track)))
+    .sort((a, b) => Number(first(b.track)) - Number(first(a.track)))
     .map((s) => ({
       track: s.track, label: s.label,
       lines: s.groups.flatMap((g): RestLine[] => {

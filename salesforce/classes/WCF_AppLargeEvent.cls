@@ -73,7 +73,7 @@ global with sharing class WCF_AppLargeEvent {
     static void allowed() { if (!Schema.SObjectType.WCF_Event_Guest__c.isAccessible()) throw WCF_AppEventPlan.fail(403, 'forbidden'); }
     static String route(String uri) { return uri == null ? '' : uri.substringBefore('?').substringAfter('/wcflargeevent/v1/').removeEnd('/').toLowerCase(); }
     static void send(Object body) { WCF_AppEventSignups.send(200, body); }
-    static WCF_Event_Plan__c largeOf(Object raw) {
+    public static WCF_Event_Plan__c largeOf(Object raw) {
         Id i = WCF_AppEventPlan.toId(raw, WCF_Event_Plan__c.SObjectType);
         List<WCF_Event_Plan__c> ps = [SELECT Id, Title__c, First_Day__c, Last_Day__c, Place__c, Notes__c, Part_Of__c FROM WCF_Event_Plan__c
             WHERE Id = :i AND Title__c != null AND Campaign__c = null WITH USER_MODE LIMIT 1];
@@ -205,12 +205,13 @@ global with sharing class WCF_AppLargeEvent {
         }
     }
 
-    /** Only one made by mistake: with no events in it, and no cost, money or picture ever added. */
+    /** Only one made by mistake: with no events in it, and no cost, money or picture ever added, and nothing done or decided on its checklist. */
     static void drop(WCF_Event_Plan__c p, Map<String, Object> b) {
         WCF_AppEventPlan.only(b, new Set<String>());
         if ([SELECT COUNT() FROM WCF_Event_Plan__c WHERE Part_Of__c = :p.Id] > 0 || [SELECT COUNT() FROM WCF_Event_Cost__c WHERE Event_Plan__c = :p.Id] > 0
-            || [SELECT COUNT() FROM WCF_Event_Income__c WHERE Event_Plan__c = :p.Id] > 0 || !WCF_AppEventPlan.fileIds(p).isEmpty()) throw WCF_AppEventPlan.fail(409, 'not_empty');
+            || [SELECT COUNT() FROM WCF_Event_Income__c WHERE Event_Plan__c = :p.Id] > 0 || !WCF_AppEventPlan.fileIds(p).isEmpty() || WCF_AppEventChecklist.marked(p.Id)) throw WCF_AppEventPlan.fail(409, 'not_empty');
         Database.delete([SELECT Id FROM WCF_Event_Role__c WHERE Event_Plan__c = :p.Id WITH USER_MODE], AccessLevel.USER_MODE);
+        WCF_AppEventChecklist.clear(p.Id);
         Database.delete(new WCF_Event_Plan__c(Id = p.Id), AccessLevel.USER_MODE);
     }
 }

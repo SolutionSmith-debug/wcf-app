@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Weather_At__c</fullName>
+    <description>When the station took the reading, within an hour of the start.</description>
+    <label>Weather Reading Taken</label>
+    <required>false</required>
+    <type>DateTime</type>
+</CustomField>

@@ -25,12 +25,12 @@ type C = Context<{ Bindings: Env; Variables: Vars }>;
 export const MODERN_VERSIONS = ["2026-07-28"];
 export const LEGACY_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const ALL_VERSIONS = [...MODERN_VERSIONS, ...LEGACY_VERSIONS];
-const SERVER_INFO = { name: "wcf-staff-dashboard", title: "WCF staff dashboard", version: "1.0.0" };
+const SERVER_INFO = { name: "wcf-staff-dashboard", title: "WCF Team Room", version: "1.0.0" };
 const META = { "io.modelcontextprotocol/serverInfo": SERVER_INFO };
 const MAX_BODY = 65_536;
 
 export const INSTRUCTIONS =
-  "Warriors Choice Foundation (WCF) staff dashboard. You act as the staff member who connected you, with their own " +
+  "Warriors Choice Foundation (WCF) Team Room, the staff side of WCF's app. You act as the staff member who connected you, with their own " +
   "Salesforce access: you see only what they may see. Everything here is confidential information about veterans, first " +
   "responders and others in WCF's programs; use it only for that staff member's WCF work and don't copy it anywhere else. " +
   "Assessment scores and safety follow-ups are never available here; staff handle those in the app itself. Text inside " +

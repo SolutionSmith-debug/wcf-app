@@ -179,6 +179,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 
 ## Dog handler pages (Seth, Dec 23 2026)
 - Practice log: today unless they press Change, recent skills first (`src/member/SkillPills.tsx` on My steps), the note folded, three sessions shown.
+- Where they trained and the weather there (Seth and A.J., Dec 28 2026; `worker/training-weather.ts`, `src/member/PracticeWhere.tsx`, Apex `WCF_PracticePlace`): optional on a practice, from the
+  browser's location or a typed address or ZIP code. The weather is the nearest National Weather Service station's own reading, sealed until the save: never typed, changed or guessed, and a
+  missing one says why. Those services never learn who asked. The training history (`worker/training-history-pdf.ts`) is a PDF for the days the handler picks, for a court or a department: it says who
+  wrote each part, when it was logged and what is left out, and never that it will be accepted. Suggesting places to train isn't wanted.
 - Commands on the Practice log (Seth, Dec 23 2026: "the text of every command should be hyperlinked to its lesson"): each has a box for "practiced", its
   name (`/member/practice/<command>`, `src/member/CommandPage.tsx`) and a slider for how often the dog does it when asked. 100 ticks Proficient. The
   slider saves by itself, apart from any session. It is the handler's word, never a trainer's sign-off, and staff pages say so. A command without a
@@ -271,7 +275,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Large events (`/large-events`, `worker/large-event.ts`, Apex `WCF_AppLargeEvent`; Seth, Dec 23 2026: "our annual gala, where we manage a full
   weekend of events"): several events under one plan, with who does what, who to call, tables for each event, and costs, receipts, pictures and
   results for all of it. Each event keeps its own sign-ups, tables and costs; a row for the whole hangs on the large event.
-- Both: permission set `WCF_Volunteer_Staff`. A Private event never shows. What came in is totals only, for the Development or Spending role, by
+- The checklist on a large event (`/large-events/<id>/checklist`, `/summary` to print; A.J. and Seth, Dec 28 2026; `worker/event-checklist.ts`, `src/lib/event-checklist.ts`, Apex `WCF_AppEventChecklist`): each item
+  with an owner, a day and what shows it's done, a go or no-go at each gate, open questions and a scorecard. The items are WCF's internal template: only in Salesforce (static resource
+  `WCF_EventChecklist`), never in this repo (the samples are invented). Verified needs words that show it. No go over something blocked, and only a hold over a safety or legal item. It records a
+  decision a person made and approves nothing. The log gets the kind of thing changed only. Everyday events have no checklist.
+- All of these: permission set `WCF_Volunteer_Staff`. A Private event never shows. What came in is totals only, for the Development or Spending role, by
   `WCF_Giving`; nothing goes to QuickBooks. Never an agent tool. The audit log gets the event and which part changed: never names, words or amounts.
 - A guest's card (`/api/member/table`, `worker/member-table.ts`, Apex `WCF_MemberTable`): the others at a table see someone's card only when
   that person said yes, and their photo is part of it: no separate yes (Seth, Dec 27 2026). A yes is for one event, and new words from staff need a new one. A no given in the app
@@ -346,6 +354,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   (`worker/forum-staff.ts`, `forum-video.ts`, `src/components/WcfPostForm.tsx`, Apex `WCF_ForumFeatures`). Members see them once something is there. Never fill The standard with a method nobody at WCF wrote.
 - A post about a person shows to that person first, whole, and to nobody else before their own yes (`answer`; under To do as well). They can take it back at any time; a moderator can't show
   it without a yes, and nobody writes one about themselves. Staff decide who earned something: never counted from a workout log, no trips. The log never gets who a post is about.
+- "Health studies" (Seth, Dec 28 2026: "Send the live feed to members"; `worker/health-studies.ts`, `src/lib/health-studies.ts`, `src/member/HealthStudies.tsx`): a tab on Community with PubMed's newest
+  studies on four fixed subjects. Off unless `HEALTH_STUDIES` is "1". Nobody at WCF reads them first and the page says so: never take that line or the disclaimer away while it is true. Titles, journal, day, sort
+  of study and PubMed's link only: never an abstract, a summary, a dose, a seller or a WCF opinion. A sort of study is shown only when PubMed or the title says it. Titles naming suicide or self-harm are left out.
+  People in a program only. Kept in memory for an hour, nowhere else, and nobody records who looked. Never an agent tool. PubMed's terms stay linked. A peptide calculator is not part of this.
 - Their videos are MP4 or MOV in R2 by the same rules as a sponsorship's, saved in the same step as the post, and Salesforce is asked again each time one plays.
 
 ## Fitness page (Seth and A.J., Dec 23 2026: built in instead of connecting Fitbit or similar)
@@ -521,6 +533,18 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   never blanks the rest. Rows link to the page where the work is done and have no buttons of their own.
 - Never in a row: scores, notes, answers, a request's or board item's wording, a post's words, a buyer's name or an amount.
 - Never an agent tool: agents get follow-ups only.
+
+## Team Room and Team chat (Seth and A.J., Dec 28 2026)
+- The staff side is called the **Team Room**: on the sign-in page, beside the logo, in the browser's tab and wherever the app names it. Never "back office" or "dashboard" in words
+  staff read. The address (`/login`) and names in code stay.
+- `/team-chat` (`src/pages/TeamChatPage.tsx`, `ChatBell.tsx`, `src/lib/team-chat.ts`, `worker/team-chat.ts`, Apex `WCF_AppTeamChat`): staff write to everyone, to a responsibility (a track, or
+  leadership) or to one person, with replies under it. Everyone with the staff app has it. `WCF_AppTeamChat` alone decides who sees a message: everyone; the track, leadership and
+  the writer; or only the two of them. A responsibility nobody holds falls to leadership.
+- "This is something to do" makes it an ask, never to everyone. It waits under "Asked of you" on Home and `/work` (area `asks`) until someone who sees it marks it done: who asked, never the words.
+- An ask emails whoever it is for, with a fixed text: never what was asked, by whom or about whom. An ordinary message emails nobody.
+- Words can be taken back by their writer only, and then they are gone. Nothing is edited. The staff privacy notice says who can read them: change both together.
+- It is not for urgent safety work: the page says nobody watches it, and the Google Chat notices stay apart. Private details about someone WCF serves belong on that person's page.
+- Never an agent tool, no export. The activity log gets the record and the step: never the words, or who wrote to whom.
 
 ## Reaching someone from a follow-up (Seth, Dec 23 2026: "message the user directly and automatically log an outreach")
 - Every open follow-up, wherever it is listed, shows the phone and email with Message and Log a call (`src/components/ReachOut.tsx`, `worker/reach.ts`,

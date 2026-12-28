@@ -19,7 +19,7 @@ export interface FakeUpload {
   createdDate: string; seen: boolean; file: Uint8Array | null; autofilled: boolean; changed: boolean; dueOn: string | null; dueFor: string | null;
 }
 
-export interface FakeSession { id: string; contact: string; dogId: string; date: string; minutes: number; skills: string[]; note: string | null; createdDate: string }
+export interface FakeSession { id: string; contact: string; dogId: string; date: string; minutes: number; skills: string[]; note: string | null; where?: unknown; createdDate: string }
 export interface FakeLevel { contact: string; dogId: string; skill: string; percent: number; on: string }
 export const SKILLS = ["Focus and name", "Sit", "Down", "Recall", "Heel", "Settle", "Other"];
 
@@ -165,7 +165,7 @@ export async function handlerFake(u: URL, init?: RequestInit): Promise<Response 
     if (!dogs.some((d) => d.id === body.dog)) return json({ error: "not_your_dog" }, 400);
     const s: FakeSession = {
       id: `a0YWK00000PR${String(++fake.seq).padStart(4, "0")}AA`, contact, dogId: body.dog as string, date: body.date as string,
-      minutes: body.minutes as number, skills: body.skills as string[], note: (body.note as string | null) ?? null, createdDate: new Date().toISOString(),
+      minutes: body.minutes as number, skills: body.skills as string[], note: (body.note as string | null) ?? null, where: body.where ?? null, createdDate: new Date().toISOString(),
     };
     return once(body.saveKey, () => (fake.sessions.push(s), s), (x) => answer({ dogs, session: { ...x, contact: undefined } }));
   }

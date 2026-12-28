@@ -336,6 +336,56 @@ private class WCF_MemberHandlerTest {
         System.assertEquals(0, [SELECT COUNT() FROM WCF_Practice_Session__c]);
     }
 
+    static Map<String, Object> place() {
+        return new Map<String, Object>{ 'time' => '14:05', 'zone' => 'America/New_York', 'place' => 'Near Sampletown, FL', 'name' => 'Hardware store', 'lat' => 26.934, 'lng' => -80.1,
+            'weather' => new Map<String, Object>{ 'tempF' => 72.3, 'humidity' => 64, 'dewF' => 59.4, 'pressure' => 30.05, 'windMph' => 8, 'windFrom' => 'ESE', 'sky' => 'Partly Cloudy',
+                'station' => 'Sample Airport (KSMP)', 'miles' => 3.2, 'at' => '2026-12-28T19:53:00.000Z' } };
+    }
+
+    @IsTest
+    static void aPracticeKeepsThePlaceAndTheWeather() {
+        Contact a = person('Handler A');
+        Id dogId = dog('ZZTEST Ranger').Id;
+        List<Object> skill = new List<Object>{ WCF_MemberHandler.skillList()[0] };
+        Map<String, Object> m = session(a.Id, dogId, 25, skill);
+        m.put('where', place());
+        Map<String, Object> r = post('practice', m);
+        System.assertEquals(200, r.get('_status'), r);
+        Map<String, Object> w = (Map<String, Object>) ((Map<String, Object>) r.get('session')).get('where');
+        System.assertEquals('Hardware store', w.get('name'));
+        System.assertEquals('2026-12-28T19:53:00.000Z', ((Map<String, Object>) w.get('weather')).get('at'));
+        WCF_Practice_Session__c s = [SELECT Start_Time__c, Latitude__c, Longitude__c, Humidity__c, Dew_Point_F__c, Pressure_InHg__c, Wind_From__c FROM WCF_Practice_Session__c];
+        System.assertEquals('14:05', s.Start_Time__c);
+        System.assertEquals(26.934, s.Latitude__c);
+        System.assertEquals(64, s.Humidity__c);
+        System.assertEquals(59.4, s.Dew_Point_F__c);
+        System.assertEquals(30.05, s.Pressure_InHg__c);
+
+        // The place alone is fine: some days have no weather, and a station can miss a value.
+        Map<String, Object> dry = place(), gaps = place();
+        dry.put('weather', null);
+        ((Map<String, Object>) gaps.get('weather')).put('pressure', null);
+        for (Map<String, Object> p : new List<Map<String, Object>>{ dry, gaps }) {
+            m.put('where', p);
+            System.assertEquals(200, post('practice', m).get('_status'));
+        }
+        System.assertEquals(1, [SELECT COUNT() FROM WCF_Practice_Session__c WHERE Weather_Station__c = null]);
+        System.assertEquals(3, ((List<Object>) call('GET', 'practice', new Map<String, String>{ 'contact' => a.Id }, null).get('sessions')).size());
+
+        List<Map<String, Object>> bad = new List<Map<String, Object>>();
+        for (String k : new List<String>{ 'time', 'place', 'lat' }) { Map<String, Object> p = place(); p.remove(k); bad.add(p); }
+        Map<String, Object> late = place(); late.put('time', '25:00'); bad.add(late);
+        Map<String, Object> odd = new Map<String, Object>{ 'tempF' => 900, 'humidity' => 101, 'pressure' => '30', 'windFrom' => 'UP', 'at' => 'today', 'station' => null };
+        for (String k : odd.keySet()) { Map<String, Object> p = place(); ((Map<String, Object>) p.get('weather')).put(k, odd.get(k)); bad.add(p); }
+        for (Map<String, Object> p : bad) {
+            m.put('where', p);
+            System.assertEquals(400, post('practice', m).get('_status'), String.valueOf(p));
+        }
+        m.put('where', 'here');
+        System.assertEquals(400, post('practice', m).get('_status'));
+        System.assertEquals(3, [SELECT COUNT() FROM WCF_Practice_Session__c]);
+    }
+
     static final String KEY = '00000000-0000-4000-8000-000000000001';
 
     @IsTest

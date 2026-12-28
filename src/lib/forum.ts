@@ -217,6 +217,8 @@ export interface ForumGroup { ref: string; name: string; about: string | null; j
 export interface MemberForum {
   open: boolean; posting: boolean; photos: boolean; messages: boolean; asks: ForumPost[];
   spaces: ForumSpace[]; topics: ForumTopic[]; groups: ForumGroup[]; since: string | null; notices: { on: boolean } | null;
+  /** "Health studies" is on the page (src/lib/health-studies.ts). */
+  studies: boolean;
 }
 /** Something someone else wrote that started showing after this member last looked. */
 export const isFresh = (p: ForumReply, since: string | null): boolean => !p.mine && (p.fresh === true || (p.shownOn !== null && since !== null && p.shownOn > since));
