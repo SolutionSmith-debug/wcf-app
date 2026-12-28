@@ -62,7 +62,7 @@ export function ClassNotesPage({ cohort }: { cohort: string }) {
         <>
           <Said text={said} />
           {problem && <p className="error" role="alert">{problem}</p>}
-          <Section id="cn-class" title="In this class" count={here.length} hint="Seen only by staff with the Class planning role. The person doesn't see notes in the app.">
+          <Section id="cn-class" title="In this class" count={here.length} hint="Seen only by staff who run classes. The person doesn't see notes in the app.">
             {here.length === 0 ? <p className="empty">Nobody is in this class yet.</p> : <ul className="rows">{here.map(row)}</ul>}
           </Section>
           {left.length > 0 && <Section id="cn-left" title="Left this class" count={left.length}><ul className="rows">{left.map(row)}</ul></Section>}

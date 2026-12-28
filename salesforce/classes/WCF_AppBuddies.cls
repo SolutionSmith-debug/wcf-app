@@ -21,7 +21,7 @@ global with sharing class WCF_AppBuddies {
     global static void doGet() {
         RestRequest req = RestContext.request;
         try {
-            if (!WCF_AppNextClass.allowed()) throw WCF_AppNextClass.stop(403, 'forbidden');
+            if (!WCF_AppNextClass.runs()) throw WCF_AppNextClass.stop(403, 'forbidden');
             if (WCF_Fitness.route(req, BASE) != 'class') throw WCF_AppNextClass.stop(404, 'not_found');
             WCF_AppNextClass.send(200, board(cohort(req.params.get('id'))));
         } catch (Exception e) { WCF_AppNextClass.failed('buddies GET', e); }
@@ -32,7 +32,7 @@ global with sharing class WCF_AppBuddies {
         RestRequest req = RestContext.request;
         Savepoint sp = Database.setSavepoint();
         try {
-            if (!WCF_AppNextClass.allowed()) throw WCF_AppNextClass.stop(403, 'forbidden');
+            if (!WCF_AppNextClass.runs()) throw WCF_AppNextClass.stop(403, 'forbidden');
             String r = WCF_Fitness.route(req, BASE);
             if (r != 'pair' && r != 'split') throw WCF_AppNextClass.stop(404, 'not_found');
             Map<String, Object> b = WCF_AppNextClass.body(req);
@@ -54,14 +54,14 @@ global with sharing class WCF_AppBuddies {
         return cs[0];
     }
     /** Everyone with a place in the class, without the staff mailboxes' test enrollments. */
-    static List<Program_Enrollment__c> people(Id cid) {
+    public static List<Program_Enrollment__c> people(Id cid) {
         Set<String> boxes = WCF_Teams.STAFF_EMAILS;
         Set<Id> tests = new Map<Id, Program_Enrollment__c>([SELECT Id FROM Program_Enrollment__c WHERE Cohort__c = :cid AND Contact__r.Email IN :boxes]).keySet();
         return [SELECT Id, Contact__c, Contact__r.Name, Cohort__c, Team__c, Buddy_Group__c FROM Program_Enrollment__c
             WHERE Cohort__c = :cid AND Status__c IN :WCF_Buddies.IN_CLASS AND Id NOT IN :tests WITH USER_MODE ORDER BY Contact__r.LastName, Contact__r.FirstName, Id LIMIT :PEOPLE_MAX];
     }
     /** The groups that still have two people or more. Someone whose buddy left the class needs a new one. */
-    static Map<String, List<Program_Enrollment__c>> groups(List<Program_Enrollment__c> all) {
+    public static Map<String, List<Program_Enrollment__c>> groups(List<Program_Enrollment__c> all) {
         Map<String, List<Program_Enrollment__c>> out = new Map<String, List<Program_Enrollment__c>>();
         for (Program_Enrollment__c pe : all) {
             String g = WCF_Buddies.groupIn(pe);

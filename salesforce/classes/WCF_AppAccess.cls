@@ -62,11 +62,11 @@ global with sharing class WCF_AppAccess {
     };
     /** The tracks: permission set group, and what WCF_Track__c on the user becomes. */
     public static final Map<String, String> TRACKS = new Map<String, String>{
-        'WCF_Resiliency_Track' => WCF_AppTracks.RESILIENCY, 'WCF_Canine_Track' => WCF_AppTracks.K9, 'WCF_Community_Track' => WCF_AppTracks.COMMUNITY
+        'WCF_Resiliency_Track' => WCF_AppTracks.RESILIENCY, 'WCF_Facilitator_Track' => WCF_AppTracks.FACILITATOR, 'WCF_Canine_Track' => WCF_AppTracks.K9, 'WCF_Community_Track' => WCF_AppTracks.COMMUNITY
     };
-    /** The only permission sets a track may be made of. Never add a safety, score, money, board or super admin role. */
+    /** The only permission sets a track may be made of. Never add a safety, score, money, board or super admin role. (The Class facilitator track sees intake scores through WCF_AppClassPeople alone: no score field is in its permission set.) */
     static final Set<String> TRACK_PARTS = new Set<String>{
-        APP, 'WCF_Track_Resiliency', 'WCF_Track_K9', 'WCF_Track_Community',
+        APP, 'WCF_Track_Resiliency', 'WCF_Track_Facilitator', 'WCF_Track_K9', 'WCF_Track_Community',
         'WCF_Checkin_Staff', 'WCF_Weekly_Checks_Staff', 'WCF_Class_Staff', 'WCF_Google_Chat', 'WCF_Training_Staff', 'WCF_Handler_Uploads', 'WCF_Service_Dog_Health',
         'WCF_Volunteer_Staff', 'WCF_Website_Events', 'WCF_Store_Orders'
     };

@@ -46,7 +46,7 @@ const obj = (x: unknown): Record<string, unknown> => (x && typeof x === "object"
 const text = (x: unknown, max: number): string | null => (typeof x === "string" && x.trim() ? x.trim().slice(0, max) : null);
 const typed = (x: string) => x.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, " ").trim();
 
-interface Facts { personId: string | null; firstName: string | null; phone: string | null; email: string | null; stop: boolean; optedOut: boolean; doNotCall: boolean; sensitive: boolean; track: TrackKey | null }
+interface Facts { personId: string | null; firstName: string | null; phone: string | null; email: string | null; stop: boolean; optedOut: boolean; doNotCall: boolean; sensitive: boolean; track: Exclude<TrackKey, "facilitator"> | null }
 
 async function facts(c: C, id: string): Promise<Facts> {
   const r = obj(mock(c) ? mockReach(id) : await apex<unknown>(c.env, c.get("session"), "GET", "/ways", { id }, undefined, BASE));
@@ -55,7 +55,7 @@ async function facts(c: C, id: string): Promise<Facts> {
     personId: typeof r.personId === "string" && validId(c, r.personId) ? r.personId : null, firstName: text(r.firstName, 80), phone: text(r.phone, 40), email: text(r.email, 254),
     stop: r.stop !== null && r.stop !== undefined, optedOut: r.emailStop !== null && r.emailStop !== undefined, doNotCall: r.doNotCall === true, sensitive: r.sensitive !== false,
     // Whose address it goes out from. High-risk and check-in follow-ups are no track's, so those use the info address.
-    track: isTrackKey(r.track) ? r.track : null,
+    track: isTrackKey(r.track) && r.track !== "facilitator" ? r.track : null,
   };
 }
 

@@ -11,6 +11,8 @@ import { ResiliencyPage } from "./pages/ResiliencyPage";
 import { TeamsPage } from "./pages/TeamsPage";
 import { NextClassPage } from "./pages/NextClassPage";
 import { ClassNotesPage } from "./pages/ClassNotesPage";
+import { ClassPeoplePage } from "./pages/ClassPeoplePage";
+import { ClassPersonPage } from "./pages/ClassPersonPage";
 import { RunClassPage } from "./pages/RunClassPage";
 import { ClassSlidesPage } from "./pages/ClassSlidesPage";
 import { MissionBriefPage } from "./pages/MissionBriefPage";
@@ -79,7 +81,7 @@ export default function StaffPages({ session, route, onSignOut }: {
   if (route.name === "slideshow") return <SlideShowPage week={route.week} />;
   return (
     <Shell session={session} route={route} onSignOut={onSignOut}>
-      {route.name === "home" && <HomePage name={session.user.name} org={session.org} />}
+      {route.name === "home" && (session.mine.track === "facilitator" ? <ClassPeoplePage cohort={null} home /> : <HomePage name={session.user.name} org={session.org} />)}
       {route.name === "teamChat" && <TeamChatPage show={route.show} />}
       {route.name === "work" && <WorkPage filter={route.filter} track={route.track} />}
       {route.name === "person" && <PersonPage id={route.id} />}
@@ -88,6 +90,8 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "teams" && <TeamsPage cohort={route.cohort} />}
       {route.name === "nextClass" && <NextClassPage cohort={route.cohort} />}
       {route.name === "classNotes" && <ClassNotesPage key={route.cohort} cohort={route.cohort} />}
+      {route.name === "classPeople" && <ClassPeoplePage cohort={route.cohort} />}
+      {route.name === "classPerson" && <ClassPersonPage key={route.id} id={route.id} />}
       {route.name === "runClass" && <RunClassPage cohort={route.cohort} />}
       {route.name === "missionBrief" && <MissionBriefPage key={route.cohort} cohort={route.cohort} week={route.week} />}
       {route.name === "classSlides" && <ClassSlidesPage key={route.week} week={route.week} />}

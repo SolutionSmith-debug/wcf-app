@@ -1,9 +1,13 @@
 /**
  * WCF_AppTracks: staff access by track (Seth, Dec 23 2026: "management for tracks" instead of named staff).
  *
- * A track is one permission set group (WCF_Resiliency_Track, WCF_Canine_Track, WCF_Community_Track) that a super admin
+ * A track is one permission set group (WCF_Resiliency_Track, WCF_Facilitator_Track, WCF_Canine_Track, WCF_Community_Track) that a super admin
  * gives or takes away in one step (WCF_AppAccess). It carries app sign-in, the track's own permission set and the app
  * roles that belong to it. Leadership holds no track and sees what their Salesforce profile allows, as before.
+ *
+ * The Class facilitator track (Seth and A.J., Dec 28 2026) is for whoever runs a Resiliency class and does none of the work before
+ * it: running the class, slides, buddies, class notes, workbook questions and WCF_AppClassPeople, which is the one place it sees
+ * intake scores. No follow-ups, and no page about a person outside a class.
  *
  * What keeps a track to its own work, outermost first:
  *  - Object and field permissions: a track's permission set simply doesn't include the other programs' records.
@@ -15,6 +19,7 @@
  */
 public with sharing class WCF_AppTracks {
     public static final String RESILIENCY = 'resiliency';
+    public static final String FACILITATOR = 'facilitator';
     public static final String K9 = 'k9';
     public static final String COMMUNITY = 'community';
     /** High-risk and check-in follow-ups: no track's work. Only someone with a response duty sees them (WCF_AppSafety). */
@@ -24,7 +29,7 @@ public with sharing class WCF_AppTracks {
 
     /** The custom permission that marks each track. */
     public static final Map<String, String> PERMS = new Map<String, String>{
-        RESILIENCY => 'WCF_Track_Resiliency', K9 => 'WCF_Track_K9', COMMUNITY => 'WCF_Track_Community'
+        RESILIENCY => 'WCF_Track_Resiliency', FACILITATOR => 'WCF_Track_Facilitator', K9 => 'WCF_Track_K9', COMMUNITY => 'WCF_Track_Community'
     };
     /** Which track each follow-up reason belongs to (WCF_Outreach__c.Reason__c). */
     static final Map<String, String> REASONS = new Map<String, String>{
@@ -60,6 +65,9 @@ public with sharing class WCF_AppTracks {
 
     /** The signed-in person's track, or null when they hold none. */
     public static String mine() { return held().isEmpty() ? null : new List<String>(held())[0]; }
+
+    /** On the Class facilitator track and no other: people are theirs to see through a class only, never by search or on the person page. */
+    public static Boolean classesOnly() { return held().size() == 1 && held().contains(FACILITATOR); }
 
     /** The signed-in person is on a track, and it isn't this one: this track's pages are not theirs. */
     public static Boolean closed(String track) { return !held().isEmpty() && !held().contains(track); }

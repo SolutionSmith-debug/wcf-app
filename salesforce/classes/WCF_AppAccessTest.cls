@@ -279,7 +279,7 @@ private class WCF_AppAccessTest {
         System.assertEquals(new List<Object>{ 'WCF_Canine_Track' }, row.get('tracks'));
         System.assertEquals(true, row.get('trackSettled'));
         System.assertEquals(true, row.get('trackFits'));
-        System.assertEquals(3, ((List<Object>) d.get('tracks')).size());
+        System.assertEquals(4, ((List<Object>) d.get('tracks')).size());
         for (Object o : (List<Object>) d.get('tracks')) {
             Map<String, Object> t = (Map<String, Object>) o;
             System.assertEquals(true, t.get('ready'), JSON.serialize(t));

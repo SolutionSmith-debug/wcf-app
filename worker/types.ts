@@ -476,8 +476,8 @@ export interface StaffMember {
   /** May take a high-risk or check-in follow-up (holds a safety role). */
   responder: boolean;
   role: "lead" | "deputy" | null;
-  /** The track they are on: they can only take that track's follow-ups. */
-  track: Track | null;
+  /** The track they are on: they can only take that track's follow-ups (a class facilitator takes none). */
+  track: Track | "facilitator" | null;
 }
 
 export interface StaffData {

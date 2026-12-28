@@ -1,25 +1,34 @@
 import type { LiftPlace } from "./lifting";
 import { MINE_HREF, builtHref, type MinePlace } from "./member-workouts";
 import type { Route } from "./router";
+import type { TrackKey } from "./tracks";
 
 /** The page a page belongs to, for someone who opened it straight from a link or a bookmark. Null = a first page, with no Back button. */
 export type Parent = { href: string; label: string };
 
 /** What the Back button calls a staff page: its menu name, or plain words for one record. */
 const RECORD: Partial<Record<Route["name"], string>> = {
-  person: "person", eventSignupsEvent: "event", eventPlan: "event", checkinEvent: "event", eventSignupsPerson: "sign-ups for one person", largeEvent: "large event",
+  person: "person", classPerson: "person", eventSignupsEvent: "event", eventPlan: "event", checkinEvent: "event", eventSignupsPerson: "sign-ups for one person", largeEvent: "large event",
   mergePair: "the two records", merge: "record merge", dogReview: "application", trainingSession: "session", dog: "dog", personLabs: "blood work", boardCycle: "review", givingDonor: "giving history",
 };
 export const staffBackLabel = (r: Route, titles: Partial<Record<Route["name"], string>>): string =>
   r.name === "work" && r.filter ? "follow-ups" : RECORD[r.name] ?? titles[r.name] ?? "Home";
 
-export function staffParent(r: Route): Parent | null {
+/** track: a class facilitator has no Resiliency page, and the class dashboard is their Home. */
+export function staffParent(r: Route, track: TrackKey | null = null): Parent | null {
+  if (track === "facilitator") {
+    if (r.name === "classPeople") return null;
+    if (r.name === "classNotes") return { href: `/resiliency/people?cohort=${encodeURIComponent(r.cohort)}`, label: "the class" };
+    if (r.name === "runClass") return HOME;
+  }
   switch (r.name) {
     case "home": case "menu": case "login": case "legal": case "realWcf": case "member": case "tag": return null;
     case "person": case "mergePair": case "merge": return { href: "/people", label: "People" };
     case "teams": case "classNotes": return { href: `/resiliency?cohort=${encodeURIComponent(r.cohort)}`, label: "the class" };
     case "runClass": return { href: `/resiliency${r.cohort ? `?cohort=${encodeURIComponent(r.cohort)}` : ""}`, label: "Resiliency" };
     case "missionBrief": return { href: `/resiliency/run?cohort=${encodeURIComponent(r.cohort)}`, label: "Run a class" };
+    case "classPeople": return { href: `/resiliency/run${r.cohort ? `?cohort=${encodeURIComponent(r.cohort)}` : ""}`, label: "Run a class" };
+    case "classPerson": return { href: "/resiliency/people", label: "Class dashboard" };
     case "classSlides": return { href: "/resiliency/run", label: "Run a class" };
     case "present": case "slideshow": return null;
     case "nextClass": case "formTime": return { href: "/resiliency", label: "Resiliency" };

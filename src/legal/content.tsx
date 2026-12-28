@@ -65,7 +65,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           </li>
           <li>
             <strong>An activity log</strong>: when you sign in or out, save an update, message someone or log a call from a follow-up (which follow-up, how, and whether it went, never the words), log or change your time, write, answer, take back or mark done a message in Team chat (which one, never the words), invite someone to
-            create an account, open or mark seen a dog handler's upload, open a person's assessment scores, open the Participant progress page, open a class's
+            create an account, open or mark seen a dog handler's upload, open a person's assessment scores, open a person's page or intake scores in the class dashboard, open the Participant progress page, open a class's
             weekly check scores or a person's weekly check answers, change, approve or hide weekly check questions (which week,
             never the words, answers or scores), move a service
             dog applicant to another stage (not the reason you give, which goes to Salesforce), check a binder address with
@@ -104,6 +104,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>
             Assessment scores show only to the one person WCF has approved to view them: one person at a time, read only, with
             no download. Each time they are opened, the activity log records who opened them, whose record and when.
+          </li>
+          <li>
+            There is one exception. Staff on the Class facilitator track, who run a Resiliency class, can open the scores from the intake
+            of someone who has a place in a class that is planned or running: one person at a time, totals only, never the answers or a later check-in,
+            with no download. Each time is recorded the same way.
           </li>
           <li>
             The Participant progress page shows how scores change on average, for everyone, by class, and with or without a
@@ -155,7 +160,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <ul>
           <li>
             The Next class page shows who has a place in a Resiliency class, who is waiting, the dates they can start and the sessions
-            someone missed. It shows only to staff with the Class planning role. Salesforce keeps who made each change, and the
+            someone missed. It shows only to staff with the Class planning role. The Class dashboard shows staff who run classes the people in a
+            class: who came, what they asked and wrote in the workbook, and class notes. Salesforce keeps who made each change, and the
             reason when someone goes ahead of a person who has waited longer.
           </li>
           <li>
@@ -576,7 +582,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             so you can stop and come back; once you hand it in they become your check-in result and that saved copy is cleared. Your
             starting check-in also records your choices about the disclosure and research use, whether you are a veteran or first
             responder and your branch or service, and a phone number if WCF doesn&rsquo;t have one. WCF staff who work with the Resiliency
-            program see your answers and results and may reach out to you about them. This app keeps none of your answers itself.
+            program see your answers and results and may reach out to you about them. Whoever runs your class can see the scores from your
+            starting check-in while you have a place in that class, but not your answers. This app keeps none of your answers itself.
           </li>
           <li>
             <strong>Weekly checks</strong>: your answers and how many you got right are saved to your record in Salesforce, with

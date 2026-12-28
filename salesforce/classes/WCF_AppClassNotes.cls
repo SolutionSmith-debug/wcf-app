@@ -1,7 +1,7 @@
 /**
  * WCF_AppClassNotes: facilitators' notes on how each person did in a Resiliency class (Seth, Dec 23 2026: whoever runs a
  * class "will be able to do notes at the end ... on different people"). The WCF web app's Class notes page. Always as the
- * signed-in staff member ("with sharing", USER_MODE), with the WCF_Class_Staff custom permission.
+ * signed-in staff member ("with sharing", USER_MODE), with the WCF_Class_Staff custom permission or on the Class facilitator track.
  *
  *   GET  /services/apexrest/wcfapp/v1/class-notes/list?id=<Cohort__c Id>   the class, everyone in it or who left it, and
  *        their notes, from this class and any earlier one
@@ -22,7 +22,7 @@ global with sharing class WCF_AppClassNotes {
         RestRequest req = RestContext.request;
         try {
             if (route(req) != 'list') throw WCF_AppNextClass.stop(404, 'not_found');
-            if (!WCF_AppNextClass.allowed()) throw WCF_AppNextClass.stop(403, 'forbidden');
+            if (!WCF_AppNextClass.runs()) throw WCF_AppNextClass.stop(403, 'forbidden');
             Id cid = WCF_AppNextClass.toId(req.params.get('id'), Cohort__c.SObjectType);
             if (cid == null || req.params.size() != 1) throw WCF_AppNextClass.stop(400, 'bad_id');
             WCF_AppNextClass.send(200, classOf(cid));
@@ -35,7 +35,7 @@ global with sharing class WCF_AppClassNotes {
         try {
             String r = route(req);
             if ((r != 'add' && r != 'remove') || !req.params.isEmpty()) throw WCF_AppNextClass.stop(404, 'not_found');
-            if (!WCF_AppNextClass.allowed()) throw WCF_AppNextClass.stop(403, 'forbidden');
+            if (!WCF_AppNextClass.runs()) throw WCF_AppNextClass.stop(403, 'forbidden');
             Map<String, Object> b = WCF_AppNextClass.body(req);
             Id cid = WCF_AppNextClass.toId(b.get('cohort'), Cohort__c.SObjectType);
             if (cid == null) throw WCF_AppNextClass.stop(400, 'bad_request');
