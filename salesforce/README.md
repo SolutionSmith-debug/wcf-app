@@ -891,7 +891,8 @@ Anyone can have an account, not only people in a program, and people in a progra
   which Contact a new account belongs to, once the person has typed a code emailed to them. No Contact with the address: one is
   made (Lead Source Web). Exactly one, with that name, in no program: that one. Anything else waits in the app's "Accounts
   to approve" and nothing is made or changed. When WCF already invited the address, the invited Contact counts only if
-  the name typed is theirs, so someone who shares the address never opens that record.
+  the name typed is theirs, so someone who shares the address never opens that record. The address is looked up in Email by its
+  index and in the other three email fields by Salesforce's search, then read again exactly: one query over all four reads every Contact.
 - `classes/WCF_AppPromote.cls` + test — `/services/apexrest/wcfpromote/v1/*`, `with sharing`, USER_MODE, custom permission
   `WCF_Website_Events`: the App events page. Lists every active, upcoming campaign of the three record types with its number
   of sign-ups, adds one, and changes an event's dates and `App_` fields. A campaign's name and `Description` are never changed.

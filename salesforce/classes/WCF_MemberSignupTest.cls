@@ -55,6 +55,7 @@ private class WCF_MemberSignupTest {
     @IsTest static void oneRightPersonIsMatched() {
         Contact c = person('Robert', 'SignupDonor', 'zz.donor@example.com');
         update new Contact(Id = c.Id, npe01__AlternateEmail__c = 'zz.donor.other@example.com');
+        Test.setFixedSearchResults(new List<Id>{ c.Id });
         for (String email : new List<String>{ 'zz.donor@example.com', 'zz.donor.other@example.com' })
             for (String first : new List<String>{ 'Robert', 'rob', 'ROBERT' }) {
                 Map<String, Object> a = join(email, first, 'Signupdonor');
@@ -63,6 +64,54 @@ private class WCF_MemberSignupTest {
             }
         System.assertEquals('Robert', [SELECT FirstName FROM Contact WHERE Id = :c.Id].FirstName, 'never changed');
         System.assertEquals(1, [SELECT COUNT() FROM Contact WHERE LastName = 'SignupDonor']);
+    }
+
+    @IsTest static void anAddressInAnyEmailFieldIsFound() {
+        // The address is only in the home, work or alternate field: the search brings the record, and it is matched.
+        for (SObjectField f : new List<SObjectField>{ Contact.npe01__HomeEmail__c, Contact.npe01__WorkEmail__c, Contact.npe01__AlternateEmail__c }) {
+            String email = 'zz.' + String.valueOf(f).toLowerCase().replaceAll('[^a-z]', '') + '@example.com';
+            Contact c = person('Robert', 'SignupField', 'zz.main.' + email);
+            Contact other = new Contact(Id = c.Id);
+            other.put(f, email);
+            update other;
+            System.assertEquals(0, [SELECT COUNT() FROM Contact WHERE Email = :email], 'only in ' + f);
+            Test.setFixedSearchResults(new List<Id>{ c.Id });
+            Map<String, Object> a = join(email, 'Robert', 'SignupField');
+            System.assertEquals('matched', a.get('result'), '' + f);
+            System.assertEquals(c.Id, a.get('contactId'), '' + f);
+        }
+    }
+
+    @IsTest static void onlyTheExactAddressCounts() {
+        // The search also finds addresses that only contain this one.
+        Contact near = person('Robert', 'SignupNear', 'zz.x.near@example.com');
+        Test.setFixedSearchResults(new List<Id>{ near.Id });
+        Map<String, Object> a = join('x.near@example.com', 'Robert', 'SignupNear');
+        System.assertEquals('new', a.get('result'));
+        System.assertNotEquals(near.Id, a.get('contactId'));
+        // The search hasn't caught up with that new record yet. A second sign-up still finds it, and makes no one else.
+        Test.setFixedSearchResults(new List<Id>());
+        Map<String, Object> b = join('x.near@example.com', 'Robert', 'SignupNear');
+        System.assertEquals('matched', b.get('result'));
+        System.assertEquals(a.get('contactId'), b.get('contactId'));
+        System.assertEquals(1, [SELECT COUNT() FROM Contact WHERE Email = 'x.near@example.com']);
+    }
+
+    @IsTest static void twoRecordsFoundInDifferentWaysWaitForStaff() {
+        Contact a = person('Robert', 'SignupTwice', 'zz.twice@example.com'), b = person('Robert', 'SignupTwice', 'zz.twice.other@example.com');
+        update new Contact(Id = b.Id, npe01__AlternateEmail__c = 'zz.twice@example.com');
+        Test.setFixedSearchResults(new List<Id>{ a.Id, b.Id });
+        System.assertEquals('same_email', join('zz.twice@example.com', 'Robert', 'SignupTwice').get('reason'));
+    }
+
+    @IsTest static void aSearchThatMayHaveLeftSomeOutIsNotTrusted() {
+        Contact near = person('Robert', 'SignupFull', 'zz.x.full@example.com'), c = person('Robert', 'SignupFull', 'zz.full.main@example.com');
+        update new Contact(Id = c.Id, npe01__AlternateEmail__c = 'x.full@example.com');
+        WCF_MemberSignup.FOUND_MAX = 1;
+        Test.setFixedSearchResults(new List<Id>{ near.Id });
+        Map<String, Object> a = join('x.full@example.com', 'Robert', 'SignupFull');
+        System.assertEquals('matched', a.get('result'));
+        System.assertEquals(c.Id, a.get('contactId'));
     }
 
     @IsTest static void anythingUnsureWaitsForStaff() {
