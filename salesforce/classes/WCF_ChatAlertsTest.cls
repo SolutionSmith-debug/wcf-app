@@ -158,6 +158,37 @@ private class WCF_ChatAlertsTest {
     }
 
     @IsTest
+    static void feedsCountCheckInsHandedInAndNotSaved() {
+        System.assertEquals('ok', feedOf(call('feeds', null), 'checkins_waiting').get('state'));
+        Contact p = person('ChatWaitingPerson');
+        DateTime at = System.now().addMinutes(-40);
+        insert new List<WCF_Checkin_Draft__c>{
+            new WCF_Checkin_Draft__c(Key__c = p.Id + ':3-Month', Contact__c = p.Id, Wave__c = '3-Month', Status__c = 'Submitted', Submitted_On__c = at, Data__c = '{"answers":{}}'),
+            new WCF_Checkin_Draft__c(Key__c = p.Id + ':6-Month', Contact__c = p.Id, Wave__c = '6-Month', Status__c = 'Submitted', Submitted_On__c = System.now()),
+            new WCF_Checkin_Draft__c(Key__c = p.Id + ':Baseline', Contact__c = p.Id, Wave__c = 'Baseline', Status__c = 'Draft')
+        };
+        Map<String, Object> b = call('feeds', null);
+        Map<String, Object> f = feedOf(b, 'checkins_waiting');
+        System.assertEquals('problem', f.get('state'));
+        System.assertEquals(1, f.get('count'), 'not one just handed in, nor one still being filled in');
+        System.assertEquals(WCF_AppApi.iso(at), f.get('last'));
+        System.assert(!((String) b.get('_raw')).contains('ChatWaitingPerson') && !((String) b.get('_raw')).contains(p.Id));
+
+        RestContext.request = new RestRequest();
+        RestContext.request.requestURI = '/services/apexrest/wcfchatalerts/v1/checkins-again';
+        RestContext.request.httpMethod = 'POST';
+        RestContext.response = new RestResponse();
+        WCF_ChatAlerts.doPost();
+        System.assertEquals(200, RestContext.response.statusCode);
+        Map<String, Object> done = (Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString());
+        System.assertEquals(1, done.get('again'));
+        System.assertEquals(new Set<String>{ 'asOf', 'again' }, done.keySet());
+        RestContext.request.requestURI = '/services/apexrest/wcfchatalerts/v1/anything';
+        WCF_ChatAlerts.doPost();
+        System.assertEquals(404, RestContext.response.statusCode);
+    }
+
+    @IsTest
     static void zoomStateRules() {
         Date met = Date.newInstance(2026, 12, 15);
         DateTime classDay = WCF_ChatAlerts.etMidnight(met);
