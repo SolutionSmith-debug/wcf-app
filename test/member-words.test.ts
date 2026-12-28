@@ -19,7 +19,7 @@ describe("what a member reads when an answer is refused", () => {
     for (const e of [new ApiError(400, "bad_name"), new ApiError(409, "not_open"), new ApiError(429, "slow_down", { retryAfter: 30 }), new TypeError("offline")])
       expect(trainingError(e)).toBe(memberError(e));
     // The application keeps its own words for the same two.
-    expect(memberError(new ApiError(409, "changed"))).toBe("Your application is open in another window. Reload this page to carry on.");
+    expect(memberError(new ApiError(409, "changed"))).toBe("Your application was changed in another window, so this wasn't saved. Reload this page to carry on with the newest copy.");
     expect(memberError(new ApiError(400, "incomplete"))).toBe("Some answers still need finishing.");
     // The page's two forms, the acknowledgment and the quiz, both read their answers this way.
     expect(trainingPage.match(/useAction\(\w+\)/g)).toEqual(["useAction(trainingError)", "useAction(trainingError)"]);
