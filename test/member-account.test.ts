@@ -11,7 +11,7 @@ const e = makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP, ...SF_SERVICE });
 const ANN = "ann@example.org";
 
 const invite = async (contactId = CONTACT_A, email = ANN) => (await createInvite(e, { contactId, email, source: "staff" }))!;
-const joinBody = (code: string, over: Record<string, unknown> = {}) => ({ email: ANN, code, password: GOOD_PW, accept: true, photo: GOOD_PHOTO, ...over });
+const joinBody = (code: string, over: Record<string, unknown> = {}) => ({ email: ANN, code, password: GOOD_PW, accept: true, notices: NOTICE_VERSION, photo: GOOD_PHOTO, ...over });
 async function joined(contactId = CONTACT_A, email = ANN): Promise<Browser> {
   const b = new Browser(e);
   const r = await b.post("/api/member/join", joinBody(await invite(contactId, email), { email }));
@@ -452,9 +452,21 @@ describe("sessions", () => {
     expect(await changed()).toBe(false);
     await env.DB.exec("UPDATE members SET notice_version = '2026-01-01'");
     expect(await changed()).toBe(true);
-    expect((await b.post("/api/member/notices")).status).toBe(200);
+    // A page that asked about an older version, or doesn't say which: nothing is recorded, and they are asked again.
+    for (const old of [{ notices: "2026-01-01" }, {}, undefined]) expect(await b.post("/api/member/notices", old)).toEqual({ status: 409, body: { error: "notices_changed" } });
+    expect(await changed()).toBe(true);
+    expect((await b.post("/api/member/notices", { notices: NOTICE_VERSION })).status).toBe(200);
     expect(await changed()).toBe(false);
     expect((await env.DB.prepare("SELECT notice_version FROM members").first<{ notice_version: string }>())!.notice_version).toBe(NOTICE_VERSION);
+  });
+
+  it("an account opened from a page with the older notices is asked about the new ones", async () => {
+    for (const [i, [said, kept]] of ([["2026-01-01.2", "2026-01-01.2"], [undefined, "unknown"], ["<b>", "unknown"], [NOTICE_VERSION, NOTICE_VERSION]] as const).entries()) {
+      const contact = `003WK00000${i}NOTEWAA`, email = `note${i}@example.org`, b = new Browser(e, APP, `198.51.100.${i + 1}`);
+      expect((await b.post("/api/member/join", joinBody(await invite(contact, email), { email, notices: said }))).status).toBe(200);
+      expect((await env.DB.prepare("SELECT notice_version FROM members WHERE contact_id = ?").bind(contact).first<{ notice_version: string }>())!.notice_version).toBe(kept);
+      expect(await (await b.go("/api/member/session")).json()).toMatchObject({ noticesChanged: kept !== NOTICE_VERSION, notices: NOTICE_VERSION });
+    }
   });
 
   it("the sample sign-in exists only on localhost with sample data", async () => {

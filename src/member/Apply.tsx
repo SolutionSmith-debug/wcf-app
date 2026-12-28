@@ -54,7 +54,7 @@ export function Apply({ session, onEnd, refresh }: { session: MemberSessionInfo;
     return (
       <MemberFrame title="My application" onSignOut={signOut} sample={session.sampleData} shared={session.sharedAccount} menu="apply" program={who.me?.program === true} place={place}>
         <h1>Before you carry on</h1>
-        <NoticesChanged refresh={refresh} />
+        <NoticesChanged version={session.notices} refresh={refresh} />
         {minutesLeft !== null && <StillThere minutes={minutesLeft} onStay={stay} onOut={signOut} />}
       </MemberFrame>
     );

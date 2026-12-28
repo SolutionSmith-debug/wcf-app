@@ -155,7 +155,7 @@ function SignedIn({ page, n, event, tab, lift, mine, view, command, athlete, pos
 
   return (
     <MemberFrame title={page === "home" && supporter ? "Home" : TITLES[page]} onSignOut={signOut} sample={session.sampleData} shared={session.sharedAccount} menu={page === "dogLessons" || page === "oneOnOne" ? "training" : page === "dogTag" ? "dog" : page === "fitness" && tab === "leaderboard" ? "leaderboard" : page === "dogHealth" || page === "dogFood" ? "dog" : page} handler={handler?.handler === true} community={session.communityOpen} fitness={session.fitnessOpen} labs={session.labsOpen} shop={session.shopOpen} program={who.me?.program === true} place={place}>
-      {session.noticesChanged && <NoticesChanged refresh={refresh} />}
+      {session.noticesChanged && <NoticesChanged version={session.notices} refresh={refresh} />}
       <Message msg={a.msg} />
       {waiting || lost || dogDown ? (who.down || dogDown ? (
         <p className="error" role="alert">We can&rsquo;t show this page right now. <button type="button" className="link-btn" onClick={() => { if (who.down) who.retry(); if (dogDown) dog.retry(); }}>Try again</button></p>

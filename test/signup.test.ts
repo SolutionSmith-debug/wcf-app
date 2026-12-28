@@ -36,7 +36,7 @@ const placed = (seen: Seen[]) => seen.filter((s) => new URL(s.url).pathname === 
 const photos = (seen: Seen[]) => seen.filter((s) => new URL(s.url).pathname === `${PHOTO_PATH}photo`).map((s) => new URL(s.url).searchParams.get("contact"));
 const rows = async <T,>(sql: string) => (await env.DB.prepare(sql).all<T>()).results;
 const audit = () => rows<{ action: string; record_id: string | null; outcome: string; detail: string | null }>("SELECT action, record_id, outcome, detail FROM audit_log ORDER BY id");
-const form = (code: string, over: Record<string, unknown> = {}) => ({ code, first: "Sam", last: "O'Sample", password: GOOD_PW, photo: GOOD_PHOTO, accept: true, shared: false, ...over });
+const form = (code: string, over: Record<string, unknown> = {}) => ({ code, first: "Sam", last: "O'Sample", password: GOOD_PW, photo: GOOD_PHOTO, accept: true, notices: NOTICE_VERSION, shared: false, ...over });
 async function started(e: Env = on, email = SAM): Promise<{ b: Browser; code: string }> {
   const b = new Browser(e);
   expect(await b.post("/api/member/signup/start", { email })).toEqual({ status: 200, body: { ok: true } });
@@ -149,7 +149,9 @@ describe("finishing an account", () => {
     world();
     place = () => json({ result: "matched", reason: null, contactId: CONTACT_A });
     const { b, code } = await started();
-    expect((await b.post("/api/member/signup/finish", form(code))).body).toEqual({ next: "home" });
+    // Their page was open since before a notice changed: they are asked about the new one.
+    expect((await b.post("/api/member/signup/finish", form(code, { notices: "2026-01-01" }))).body).toEqual({ next: "home" });
+    expect(await (await b.go("/api/member/session")).json()).toMatchObject({ noticesChanged: true });
     expect((await audit()).find((a) => a.action === "member.join")).toMatchObject({ record_id: CONTACT_A, detail: "signed up, matched" });
   });
 

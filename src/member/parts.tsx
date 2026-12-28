@@ -354,8 +354,10 @@ export function StillThere({ minutes, onStay, onOut }: { minutes: number; onStay
  * The terms and the privacy notice have to be opened before anyone can agree to them (Seth, Dec 28 2026: "it should pull up the
  * agreement page first"). Which ones were opened is known only while this page is open, and is never sent.
  */
-function useNotices() {
+function useNotices(version = "") {
   const [seen, setSeen] = useState({ terms: false, privacy: false });
+  // Changed again while the page was open: what was opened before doesn't count.
+  useEffect(() => setSeen({ terms: false, privacy: false }), [version]);
   const link = (which: "terms" | "privacy", words: string, className?: string) => {
     const opened = () => setSeen((o) => ({ ...o, [which]: true }));
     return <a className={className} href={`/member/${which}`} target="_blank" rel="noopener" onClick={opened} onAuxClick={(e) => { if (e.button === 1) opened(); }}>{words}<span className="sr-only"> (opens in a new tab)</span></a>;
@@ -377,9 +379,9 @@ export function Agree({ checked, onChange, wrong }: { checked: boolean; onChange
 }
 
 /** The terms or privacy notice changed since this member last agreed to them. */
-export function NoticesChanged({ refresh }: { refresh: () => Promise<void> }) {
+export function NoticesChanged({ version, refresh }: { version: string; refresh: () => Promise<void> }) {
   const a = useAction(memberError);
-  const n = useNotices();
+  const n = useNotices(version);
   return (
     <section className="notice-plain" aria-label="Changed notices">
       <p>We changed our terms or privacy notice since you last agreed to them. Open both and read what&rsquo;s new, then agree.</p>
@@ -387,7 +389,10 @@ export function NoticesChanged({ refresh }: { refresh: () => Promise<void> }) {
       <Message near msg={a.msg} />
       <button type="button" className="btn-line" disabled={a.busy} onClick={() => void a.run(async () => {
         if (n.missing) throw new ApiError(0, n.missing);
-        await memberApi.acceptNotices();
+        await memberApi.acceptNotices(version).catch(async (e: unknown) => {
+          if (e instanceof ApiError && e.code === "notices_changed") await refresh();
+          throw e;
+        });
         await refresh();
       })}>I&rsquo;ve read them and agree</button>
     </section>
