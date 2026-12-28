@@ -246,6 +246,28 @@ private class WCF_AppTodoTest {
         System.assertEquals(2, row.get('n'));
     }
 
+    /** An event marked Private, such as an invite-only one, isn't in the app, so its hours never wait here. */
+    @IsTest static void aPrivateEventNeverWaitsForHours() {
+        Id rt = [SELECT Id FROM RecordType WHERE SobjectType = 'Campaign' AND DeveloperName = :WCF_AppEvents.RT LIMIT 1].Id;
+        Id who = [SELECT Id FROM Contact WHERE LastName = 'TodoReady'].Id;
+        Date day = WCF_AppApi.todayEt().addDays(-2);
+        List<Campaign> es = new List<Campaign>{
+            new Campaign(Name = 'ZZTEST Quiet evening', RecordTypeId = rt, StartDate = day, EndDate = day, IsActive = true, App_Listing__c = 'Private'),
+            new Campaign(Name = 'ZZTEST Todo Pantry', RecordTypeId = rt, StartDate = day, EndDate = day, IsActive = true) };
+        insert es;
+        List<GW_Volunteers__Volunteer_Job__c> jobs = new List<GW_Volunteers__Volunteer_Job__c>();
+        for (Campaign e : es) jobs.add(new GW_Volunteers__Volunteer_Job__c(Name = 'Event volunteers', GW_Volunteers__Campaign__c = e.Id));
+        insert jobs;
+        List<GW_Volunteers__Volunteer_Hours__c> hs = new List<GW_Volunteers__Volunteer_Hours__c>();
+        for (GW_Volunteers__Volunteer_Job__c j : jobs)
+            hs.add(new GW_Volunteers__Volunteer_Hours__c(GW_Volunteers__Contact__c = who, GW_Volunteers__Volunteer_Job__c = j.Id, GW_Volunteers__Status__c = WCF_AppEvents.SIGNED,
+                GW_Volunteers__Start_Date__c = day, Checked_In_At__c = System.now().addDays(-2)));
+        insert hs;
+        Map<String, Object> d = listFor(WCF_AppTestRoles.staff('todoquiet', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Volunteer_Staff' }));
+        System.assertEquals('ZZTEST Todo Pantry', only(d, 'volunteerHours').get('event'), 'only the event that isn\'t Private');
+        System.assert(!JSON.serialize(d).contains('ZZTEST Quiet evening'), 'nowhere on the page');
+    }
+
     @IsTest static void nobodyGetsTheirOwnRecord() {
         User u = WCF_AppTestRoles.staff('todoself', ALL_ROLES);
         update new List<Contact>{
