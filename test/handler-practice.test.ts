@@ -4,11 +4,11 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeEnv } from "./helpers";
 import { APP, Browser, CONTACT_A, CONTACT_B, mails } from "./member-helpers";
-import { CONTACT_C, DOG_A, PDF, SF, SKILLS, fake, member, receiptFields, resetFake, salesforce, sendForm, today, JPEG } from "./handler-fake";
+import { CONTACT_C, DOG_A, PDF, SF, SKILLS, fake, member, receiptFields, resetFake, salesforce, sendForm, today, JPEG, placeToken } from "./handler-fake";
 import worker from "../worker/index";
 import { dueRemindersDaily } from "../worker/reminders";
 import { addYears, daysBetween, dueReminders, dueWhat, type DueRecord } from "../src/lib/handler";
-import { SKILLS_MAX, commandSlug, hasLevel, minutesText, pickedProblem, practiceWeeks, topSkills, weekStart, type PracticeLog } from "../src/lib/practice";
+import { SKILLS_MAX, commandSlug, hasLevel, minutesText, pickedProblem, practiceWeeks, topSkills, weekStart, type PracticeLog, earlierNotes, missingProblem, type PracticeSession } from "../src/lib/practice";
 import { cleanCommands } from "../worker/handler-data";
 import { cleanStaffPractice } from "../worker/handler-staff";
 
@@ -135,17 +135,33 @@ describe("practice log", () => {
     expect(pickedProblem(picks(SKILLS_MAX + 2))).toMatch(/up to 12 skills, and you picked 14\. Untick 2,/);
   });
 
+  it("needs the place and a note, and says which one is missing", () => {
+    expect(missingProblem({ place: false, note: "Good focus", dog: "Ranger" })).toMatch(/where you trained/);
+    expect(missingProblem({ place: true, note: " \n", dog: "Ranger" })).toBe("Write a note about how Ranger did.");
+    expect(missingProblem({ place: true, note: "Good focus", dog: "Ranger" })).toBeNull();
+  });
+
+  it("shows the last notes about the skills picked, for that dog, each practice once", () => {
+    const s = (ref: string, skills: string[], note: string | null, dog = "Ranger"): PracticeSession => ({ ref, dog, date: "2026-12-20", minutes: 10, skills, note, where: null, loggedAt: "", canRemove: false });
+    const list = [s("1", ["Sit", "Heel"], "a"), s("2", ["Sit"], null), s("3", ["Sit"], "b", "Scout"), s("4", ["Sit"], "c"), s("5", ["Sit"], "d"), s("6", ["Heel", "Sit"], "e"), s("7", ["Heel"], "f")];
+    const got = (picked: string[]) => earlierNotes(list, "Ranger", picked).map((x) => [x.session.ref, x.about.join()]);
+    expect(got([])).toEqual([]);
+    expect(got(["Sit"])).toEqual([["1", "Sit"], ["4", "Sit"]]);
+    expect(got(["Sit", "Heel"])).toEqual([["1", "Sit,Heel"], ["4", "Sit"], ["6", "Heel,Sit"]]);
+    expect(got(["Recall"])).toEqual([]);
+  });
+
   it("logs a session for the session's Contact and their dog, and lists it back without ids", async () => {
     const seen = salesforce();
     const a = await member(e, CONTACT_A, "ann@example.org");
     const dog = await dogRef(a);
-    const r = await a.post("/api/member/handler/practice", { dog, date: today(), minutes: 25, skills: ["Sit", "Recall"], note: "Good focus" });
+    const r = await a.post("/api/member/handler/practice", { dog, date: today(), minutes: 25, skills: ["Sit", "Recall"], note: "Good focus", where: await placeToken(a, today()) });
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     const s = r.body.session as Record<string, unknown>;
     expect(Object.keys(s).sort()).toEqual(["canRemove", "date", "dog", "loggedAt", "minutes", "note", "ref", "skills", "where"]);
     expect(s).toMatchObject({ dog: "Ranger", date: today(), minutes: 25, skills: ["Sit", "Recall"], note: "Good focus", canRemove: true });
     const sent = JSON.parse(seen.find((x) => x.url.endsWith("/wcfmemberhandler/v1/practice") && x.method === "POST")!.body!);
-    expect(sent).toEqual({ contact: CONTACT_A, dog: DOG_A, date: today(), minutes: 25, skills: ["Sit", "Recall"], note: "Good focus", saveKey: null });
+    expect(sent).toEqual({ contact: CONTACT_A, dog: DOG_A, date: today(), minutes: 25, skills: ["Sit", "Recall"], note: "Good focus", where: expect.objectContaining({ time: "00:00", place: "ZIP code 33458", name: null }), saveKey: null });
     const log = await (await a.go("/api/member/handler/practice")).json<{ skills: string[]; sessions: unknown[] }>();
     expect(log.skills).toEqual(SKILLS);
     expect(log.sessions).toHaveLength(1);
@@ -160,11 +176,13 @@ describe("practice log", () => {
     salesforce();
     const a = await member(e, CONTACT_A, "ann@example.org");
     const dog = await dogRef(a);
-    const good = { dog, date: today(), minutes: 20, skills: ["Sit"], note: "" };
+    const good = { dog, date: today(), minutes: 20, skills: ["Sit"], note: "Good focus", where: await placeToken(a, today()) };
     const bad: Record<string, unknown>[] = [
       { minutes: 0 }, { minutes: 301 }, { minutes: 12.5 }, { minutes: "20" }, { skills: [] }, { skills: "Sit" }, { skills: ["Sit", "Sit"] },
       { skills: [1] }, { skills: ["x".repeat(61)] }, { skills: Array.from({ length: 13 }, (_, i) => `S${i}`) }, { date: plus(1) }, { date: plus(-31) },
       { date: "2026-02-30" }, { note: "x".repeat(501) },
+      // The place and a note are always needed.
+      { note: "" }, { note: "  " }, { note: undefined }, { where: undefined },
     ];
     for (const over of bad) expect((await a.post("/api/member/handler/practice", { ...good, ...over })).body, JSON.stringify(over)).toEqual({ error: "bad_details" });
     expect((await a.post("/api/member/handler/practice", { ...good, contact: CONTACT_B })).status).toBe(400);
@@ -172,13 +190,14 @@ describe("practice log", () => {
     expect((await a.post("/api/member/handler/practice", { ...good, dog: "x".repeat(40) })).status).toBe(400);
     expect((await a.post("/api/member/handler/practice?contact=x", good)).status).toBe(400);
     expect(fake.sessions).toHaveLength(0);
-    expect((await a.post("/api/member/handler/practice", { ...good, date: plus(-30) })).status).toBe(200);
+    expect((await a.post("/api/member/handler/practice", { ...good, date: plus(-30), where: await placeToken(a, plus(-30)) })).status).toBe(200);
   });
 
   it("never slows someone for logging every day: a night away starts the count again", async () => {
     salesforce();
     const a = await member(e, CONTACT_A, "ann@example.org");
-    const log = async (dog: string) => (await a.post("/api/member/handler/practice", { dog, date: today(), minutes: 10, skills: ["Sit"], note: "" })).status;
+    const where = await placeToken(a, today());
+    const log = async (dog: string) => (await a.post("/api/member/handler/practice", { dog, date: today(), minutes: 10, skills: ["Sit"], note: "Good focus", where })).status;
     const dog = await dogRef(a);
     await env.DB.exec("DELETE FROM throttle");
     expect(await log(dog)).toBe(200);
@@ -193,8 +212,9 @@ describe("practice log", () => {
     salesforce();
     const a = await member(e, CONTACT_A, "ann@example.org");
     const dog = await dogRef(a);
-    const one = (await a.post("/api/member/handler/practice", { dog, date: today(), minutes: 10, skills: ["Sit"], note: "" })).body.session as { ref: string };
-    const two = (await a.post("/api/member/handler/practice", { dog, date: today(), minutes: 15, skills: ["Down"], note: "" })).body.session as { ref: string };
+    const where = await placeToken(a, today());
+    const one = (await a.post("/api/member/handler/practice", { dog, date: today(), minutes: 10, skills: ["Sit"], note: "Good focus", where })).body.session as { ref: string };
+    const two = (await a.post("/api/member/handler/practice", { dog, date: today(), minutes: 15, skills: ["Down"], note: "Good focus", where })).body.session as { ref: string };
     expect((await a.post(`/api/member/handler/practice/${one.ref}/remove`)).status).toBe(200);
     expect(fake.sessions.map((s) => s.minutes)).toEqual([15]);
     expect((await a.post(`/api/member/handler/practice/${one.ref}/remove`)).status).toBe(404);

@@ -46,7 +46,6 @@ export function ShopPage({ onEnd }: { onEnd: (why: string) => void }) {
       setSaid("");
       setProblem("This is sample data, so there is no website to pay on. In the real app, WCF's checkout opens now with these in the cart.");
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) return onEnd(e.code);
       setProblem(memberError(e));
       if (e instanceof ApiError && e.code === "not_available") r.retry();
     }

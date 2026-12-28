@@ -42,12 +42,7 @@ function Sessions({ onEnd }: { onEnd: (why: string) => void }) {
   const [now, setNow] = useState<MemberTrainingSessions | null>(null);
   const a = useAction(oneError);
   const act: Act = { ...a, save: (work, done) => a.run(async () => {
-    try {
-      setNow(await work());
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 401) return onEnd(e.code);
-      throw e;
-    }
+    setNow(await work());
   }, done) };
   const d = now ?? r.data, here = d !== null;
   // My steps links to the notes, which are drawn once the answer is in.

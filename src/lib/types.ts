@@ -292,6 +292,8 @@ export interface ApplicationData extends ApplicationView {
 export interface ApplicationPay extends ApplicationView { pay: "sent" | "open" | "closed" | "stuck"; url: string | null; listed?: boolean }
 
 export interface MemberSessionInfo {
+  /** Whose page this is: sent back with every call (page-mark.ts). */
+  page: string;
   idleSeconds: number; expiresAt: number; sampleData: boolean; noticesChanged: boolean;
   /** The service dog application can be opened here. */
   applyOpen: boolean;
@@ -323,6 +325,8 @@ export interface MemberHome {
   tracks: {
     key: "resiliency" | "k9"; label: string; steps: { label: string; done: boolean; date: string | null }[];
     stage: ResStage | DogStage | null; followUps: FollowUp[];
+    /** WCF invited them to the intake check-in and it isn't handed in yet. */
+    intakeOpen: boolean;
   }[];
 }
 export type SessionWhen = "past" | "today" | "next" | "later";

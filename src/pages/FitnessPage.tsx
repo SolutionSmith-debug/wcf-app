@@ -36,7 +36,7 @@ const WRITTEN: Tab[] = [
  * Shared logs are for the Shared workout logs role only, and show days and minutes of members who turned sharing on.
  * Whoever holds that role gets Shared logs first and opens on it (Seth, Dec 23 2026); for everyone else it stays last.
  */
-export function FitnessPage({ tab: asked }: { tab: FitnessKind | "shared" | "leaderboard" | "first" }) {
+export function FitnessPage({ tab: asked, event, list }: { tab: FitnessKind | "shared" | "leaderboard" | "first"; event: string | null; list: string | null }) {
   const tabs = useMyTrack().roles.includes("WCF_Fitness_Viewer") ? [SHARED, ...WRITTEN] : [...WRITTEN, SHARED];
   const tab = asked === "first" ? tabs[0]!.key : asked;
   return (
@@ -46,7 +46,7 @@ export function FitnessPage({ tab: asked }: { tab: FitnessKind | "shared" | "lea
         <p className="fresh">What members find on their Fitness page.</p>
       </div>
       <PageTabs label="Member fitness" tabs={tabs.map((t) => ({ href: t.href, label: t.label, on: t.key === tab }))} />
-      {tab === "shared" ? <Shared /> : tab === "leaderboard" ? <LeaderboardStaff /> : <Items key={tab} kind={tab} />}
+      {tab === "shared" ? <Shared /> : tab === "leaderboard" ? <LeaderboardStaff event={event} list={list} /> : <Items key={tab} kind={tab} />}
     </>
   );
 }

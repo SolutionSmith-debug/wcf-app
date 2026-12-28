@@ -1,6 +1,7 @@
 import { ApiError, send } from "../lib/api";
 import { VOLUNTEER_TERMS } from "../lib/member-events";
 import type { MyHours, WorkEntry } from "../lib/volunteer-hours";
+import { keepPage } from "./keep-page";
 
 /** Where a volunteer's hours come from: their account, or their own link. href or save, for the certificate. */
 export interface HoursSource {
@@ -15,8 +16,8 @@ const agreed = (agree: boolean) => (agree ? { agree: VOLUNTEER_TERMS.version } :
 
 export const accountHours: HoursSource = {
   read: () => send("/api/member/hours"),
-  send: (e, agree) => post("/api/member/hours", { ...e, ...agreed(agree) }),
-  undo: (ref) => post("/api/member/hours/undo", { ref }),
+  send: (e, agree) => keepPage(() => post("/api/member/hours", { ...e, ...agreed(agree) })),
+  undo: (ref) => keepPage(() => post("/api/member/hours/undo", { ref })),
   href: (period) => `/api/member/hours/certificate/${period}.pdf`,
 };
 

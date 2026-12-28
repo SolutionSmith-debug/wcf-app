@@ -157,7 +157,10 @@ Sandbox (LetterFix) first; Production only after sign-off.
   - `classes/WCF_CheckinProcessor.cls` + `triggers/WCF_CheckinSubmitted.trigger` — turns a handed-in check-in
     into the Assessment Result (and, for the intake, the Contact's consent/veteran/branch answers and the
     Resiliency program record, as connector 20 does). A failure keeps the answers, marks the draft Failed and
-    opens a `WCF_Form_Error__c`; `WCF_CheckinProcessor.retry(draftId)` hands it in again.
+    opens a `WCF_Form_Error__c`; `WCF_CheckinProcessor.retry(draftId)` hands it in again. A batch stops at 60% of any
+    Salesforce limit and hands the rest in again, because passing one loses the whole batch (30 fit and 31 didn't, Dec 25 2026).
+    `again()` hands in whatever is still Submitted after 15 minutes: the app's hourly check asks for it through
+    `WCF_ChatAlerts`, so there is no job to schedule.
   - `objects/WCF_Form_Text__c` — the wording members read (questions, choices, instructions, consent), one
     record per key such as `checkin.pcl5.q1`. **The questionnaires are licensed: their wording is loaded into
     each org from a private file and never committed here.** Missing wording = no check-in offered.
@@ -323,6 +326,8 @@ Sandbox first; Production only with Seth's go. Read only: nothing in this class 
   so development staff never need access to program records), `GET access` (the app asks before reading the shop).
 - Never for marketing (Seth, Dec 21 2026): the October 2026 Contact import (created Oct 23-27 2026, no Lead
   Source). The lapsed-donor list leaves those Contacts out, with deceased and do-not-contact donors, and says how many.
+  A donor with a payment from the last 12 months still under Payments to sort isn't counted or listed as lapsed until it is
+  sorted (Seth, Dec 28 2026); `lapsed.waiting` says how many.
 - `classes/WCF_AppDevelopmentTest.cls` — permission gate, gifts vs fees, lapsed list rules, recurring, map, grants,
   funder report counts, Mailchimp sign-ups (mocked) without addresses.
 - `customPermissions/WCF_Development` + `permissionsets/WCF_Development` — the class, the custom permission and
@@ -409,6 +414,8 @@ first; Production only with Seth's go. Needs NPSP, `WCF_AppDevelopment`, `WCF_Ap
 - `classes/WCF_AppGiving.cls` — `/wcfapp/v1/giving/*` for `WCF_Development` holders: donors by year, one donor, the answer
   to "is this a gift?", the thank-you list, and the rules (changed by `WCF_Super_Admin` only). Other classes can ask it by
   name how many payments wait for an answer, whatever their year (`Callable`, action `toCheck`).
+  Each list holds 500 at most and comes with how many there are in all, so the page says how many it leaves out (Seth, Dec 28
+  2026). To sort and to do keep what has waited longest.
 - `classes/WCF_Thanks.cls` + `WCF_ThanksScheduler.cls` — once a day, looks at new gifts against `objects/WCF_Thanks_Rule__c` and
   makes `objects/WCF_Donor_Thanks__c`: something to mail, a call or a note, or an email from info@. A rule looks only at
   gifts received after it was switched on, and there are no rules until a super admin adds one, so deploying sends nothing.
@@ -562,8 +569,9 @@ them. Who may: the `WCF_App_Agent` custom permission, from `permissionsets/WCF_A
   - `GET feeds` — the health of each feed into Salesforce, for the hourly watchdog: Zoom attendance (quiet when a
     class met in the last week and no `Zoom_Event__c` arrived since; problem when events wait over 2 hours), the
     Resiliency interest form (quiet after 14 days), check-ins (quiet when some were due in the last 14 days and none
-    came), service dog applications (quiet after 30 days), new form errors in the last day, scheduled jobs (late,
+    came), check-ins handed in on the app and not saved after 15 minutes, service dog applications (quiet after 30 days), new form errors in the last day, scheduled jobs (late,
     paused or in error) and failed background jobs in the last day. Times, counts and job names only.
+  - `POST checkins-again` — hands those check-ins in again (`WCF_CheckinProcessor.again`). No input; answers how many.
   - The space for each alert kind comes from the dashboard alerts' settings (`WCF_AlertSettings`, loaded by name, so
     this class deploys without it). Defaults: high-risk and call requests to the safety space, the watchdog to the
     systems space. High-risk can only ever go to the safety space, or nowhere.

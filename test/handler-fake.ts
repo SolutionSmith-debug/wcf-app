@@ -288,3 +288,10 @@ export const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "A
 export const receiptFields = (dog: string, over: Record<string, string> = {}) => ({
   kind: "receipt", dog, category: "Food", date: today(), amount: "64.99", vendor: "Sample Pet Supply", note: "Big bag", autofilled: "1", changed: "0", ...over,
 });
+
+/** The place every practice needs, for one member and day. Midnight is never still to come. */
+export async function placeToken(b: Browser, date: string): Promise<string> {
+  const r = await b.post("/api/member/handler/practice/weather", { date, time: "00:00", place: "33458" });
+  expect(r.status, JSON.stringify(r.body)).toBe(200);
+  return r.body.token as string;
+}

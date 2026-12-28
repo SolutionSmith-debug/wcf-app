@@ -124,6 +124,7 @@
 /* staff */
 .lift-plan { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; line-height: 1.5; white-space: pre; overflow-x: auto; }
 .lead-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 20px; }
+.lead-title { margin: 20px 0 4px; }
 .lead-row .row-meta, .lead-row .row-actions { margin: 0; }
 
 /* workouts members build (MyWorkoutsPage.tsx) and share (SharedWorkout.tsx, CommunityReviewPage.tsx) */

@@ -2,18 +2,23 @@ import { useEffect, useId, useState } from "react";
 import { Icon } from "../components/Icon";
 import { DogHead } from "../components/DogHead";
 import type { HandlerInfo } from "../lib/handler";
-import { minutesText, pickedProblem, type PracticeLog } from "../lib/practice";
+import { minutesText, missingProblem, pickedProblem, type PracticeLog } from "../lib/practice";
 import { todayEt } from "../lib/format";
 import { onLink } from "../lib/router";
 import { memberApi } from "./api";
 import { QUICK_MINUTES, practiceError } from "./PracticePage";
+import { EarlierNotes, NoteField } from "./PracticeNotes";
+import { NO_WHERE, WhereFields } from "./PracticeWhere";
 import { Message, useAction, useMemberRead } from "./parts";
 import { SkillPills } from "./SkillPills";
 
 /** How many skills show before "More skills": the ones they worked on last. */
 const FIRST_SKILLS = 4;
 
-/** "Today with Ranger" on My steps: minutes, skills, Log practice. A note or another day is on the Practice log page. */
+/**
+ * "Today with Ranger" on My steps: minutes and skills. Once a skill is picked, the place and the note every practice needs open here too,
+ * so the panel stays short until then. Another day is on the Practice log page.
+ */
 export function QuickPractice({ info, onEnd }: { info: HandlerInfo; onEnd: (why: string) => void }) {
   const { dogs } = info;
   const r = useMemberRead(memberApi.practice, onEnd);
@@ -22,11 +27,14 @@ export function QuickPractice({ info, onEnd }: { info: HandlerInfo; onEnd: (why:
   const [dog, setDog] = useState(dogs[0]?.ref ?? "");
   const [minutes, setMinutes] = useState<number | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
+  const [where, setWhere] = useState(NO_WHERE);
+  const [note, setNote] = useState("");
   const a = useAction(practiceError);
   const dogId = useId(), minId = useId(), skillId = useId();
   if (dogs.length === 0) return null;
 
   const today = todayEt();
+  const one = dogs.find((d) => d.ref === dog)?.name ?? "your dog";
   const name = dogs.length === 1 ? dogs[0].name : "your dogs";
   const done = log?.sessions.filter((s) => s.date === today).reduce((n, s) => n + s.minutes, 0) ?? 0;
   const skills = log?.skills ?? [];
@@ -35,11 +43,16 @@ export function QuickPractice({ info, onEnd }: { info: HandlerInfo; onEnd: (why:
     if (minutes === null) return a.setMsg({ ok: false, text: "Pick how many minutes you practiced." });
     const wrong = pickedProblem(picked);
     if (wrong) return a.setMsg({ ok: false, text: wrong });
+    const missing = missingProblem({ place: !!where.got, note, dog: one });
+    if (missing || !where.got) return a.setMsg({ ok: false, text: missing ?? "" });
+    const { token } = where.got;
     void a.run(async () => {
-      const { session } = await memberApi.logPractice({ dog, date: today, minutes, skills: skills.filter((k) => picked.includes(k)), note: "" });
+      const { session } = await memberApi.logPractice({ dog, date: today, minutes, skills: skills.filter((k) => picked.includes(k)), note, where: token, placeName: where.name });
       setLog((l) => (l ? { ...l, sessions: [session, ...l.sessions] } : l));
       setMinutes(null);
       setPicked([]);
+      setWhere(NO_WHERE);
+      setNote("");
     }, `Logged ${minutesText(minutes)}. Nice work!`);
   };
 
@@ -69,6 +82,13 @@ export function QuickPractice({ info, onEnd }: { info: HandlerInfo; onEnd: (why:
           </div>
           <p className="pick-label" id={skillId}>What you worked on</p>
           <SkillPills key={log.sessions.length} skills={skills} sessions={log.sessions} first={FIRST_SKILLS} picked={picked} onChange={setPicked} labelledBy={skillId} />
+          {picked.length > 0 && (
+            <div className="stack">
+              <EarlierNotes sessions={log.sessions} dog={one} picked={picked} />
+              <WhereFields date={today} form={where} onChange={setWhere} />
+              <NoteField dog={one} note={note} onChange={setNote} />
+            </div>
+          )}
           <button type="button" className="btn-red block" disabled={a.busy} onClick={save}><Icon name="malinois" />{a.busy ? "Saving…" : "Log practice"}</button>
           <Message msg={a.msg} near />
         </>

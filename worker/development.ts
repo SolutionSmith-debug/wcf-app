@@ -127,7 +127,7 @@ function cleanLapsed(x: unknown, sf: string): LapsedBlock {
   const l = obj(x);
   const ok = l.available === true;
   return {
-    available: ok, count: ok ? int(l.count) : 0, leftOff: ok ? int(l.leftOff) : 0,
+    available: ok, count: ok ? int(l.count) : 0, leftOff: ok ? int(l.leftOff) : 0, waiting: ok ? int(l.waiting) : 0,
     rows: ok ? list(l.rows).map((r) => ({
       donor: line(r.donor, 160) || "Unknown donor", donorUrl: link(sf, r.donorId), lastGiftOn: ymd(r.lastGiftOn),
       lastGift: num(r.lastGift), priorYear: num(r.priorYear),
@@ -497,7 +497,7 @@ function mockOverview(): unknown {
       sizes, top: top.map(([donor, amount, gifts, days]) => ({ donor, amount, gifts, since: addDays(today, -days) })), topAmount: top.reduce((s, t) => s + t[1], 0),
     },
     lapsed: {
-      available: true, count: 34, leftOff: 4, priorDonors: 126, retained: 92, newOrReturning: 49,
+      available: true, count: 32, waiting: 2, leftOff: 4, priorDonors: 126, retained: 92, newOrReturning: 49,
       rows: [
         { donor: "Avery Example", lastGiftOn: addDays(today, -420), lastGift: 500, priorYear: 1200 },
         { donor: "Example Lodge 101", lastGiftOn: addDays(today, -500), lastGift: 750, priorYear: 750 },
