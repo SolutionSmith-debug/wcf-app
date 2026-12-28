@@ -32,6 +32,10 @@ function Result({ msg, busy }: { msg: Msg; busy?: boolean }) {
   );
 }
 
+/** Under a list that is cut short: how many are left out, and when they show. */
+const Missing = ({ n, these, kind, then }: { n: number; these: string; kind: string; then?: string }) =>
+  n > 0 ? <p className="hint">{these} {n.toLocaleString("en-US")} {kind} {n === 1 ? "one isn\u2019t" : "ones aren\u2019t"} listed{then ? `: ${n === 1 ? "it shows" : "they show"} here ${then}` : ""}.</p> : null;
+
 const Sf = ({ href, children }: { href: string | null; children: ReactNode }) =>
   href ? <a className="link-btn" href={href} target="_blank" rel="noopener noreferrer">{children}<span className="sr-only"> (opens Salesforce)</span></a> : <>{children}</>;
 const DonorLink = ({ id, name }: { id: string | null; name: string }) =>
@@ -58,13 +62,14 @@ export function GivingListPage({ year }: { year: number | null }) {
       {!d && !err && <p className="empty">Loading…</p>}
       {d?.truncated && <p className="notice-plain" role="status">There are more gifts than Salesforce sends at once, so these lists are short.</p>}
       {d && (d.toCheck.length > 0 || answered) && (
-        <Section id="giving-check" title="Payments to sort" count={d.toCheck.length}
+        <Section id="giving-check" title="Payments to sort" count={d.toCheck.length + d.missing.toCheck}
           hint="Gift or not? Salesforce saves event tickets as donations too. Donors don’t see these and nobody is thanked until you say. Every year is here, oldest first.">
           <GiftList rows={d.toCheck} who onSaved={() => { setAnswered(true); reload(); }} />
+          <Missing n={d.missing.toCheck} these={`These are the oldest ${d.toCheck.length}.`} kind="newer" then="as you sort these" />
         </Section>
       )}
       {d && (
-        <Section id="giving-donors" title={`Donors in ${d.year}`} count={d.donors.length} hint="Money received, less anything given back and the value of anything the donor got in return.">
+        <Section id="giving-donors" title={`Donors in ${d.year}`} count={d.donors.length + d.missing.donors} hint="Money received, less anything given back and the value of anything the donor got in return.">
           <div className="inline-form giving-pick">
             <label htmlFor={`${id}-y`}>Year</label>
             <select id={`${id}-y`} value={y} onChange={(e) => restate(`/development/giving?year=${e.target.value}`)}>
@@ -80,7 +85,7 @@ export function GivingListPage({ year }: { year: number | null }) {
           {d.donors.length === 0 ? <p className="empty">No gifts on record for {d.year}.</p> : (
             <>
               <p className="sr-only" role="status">{find.trim() ? `${plural(shown.length, "donor")} found` : ""}</p>
-              {shown.length === 0 ? <p className="empty">No donor by that name in {d.year}.</p> : (
+              {shown.length === 0 ? <p className="empty">No donor by that name {d.missing.donors > 0 ? `among the ${d.donors.length} listed for ${d.year}` : `in ${d.year}`}.</p> : (
                 <FirstRows rows={shown} what="donors">
                   {(some) => (
                     <table className="dtable giving-table">
@@ -101,6 +106,7 @@ export function GivingListPage({ year }: { year: number | null }) {
                   )}
                 </FirstRows>
               )}
+              <Missing n={d.missing.donors} these={`These are the ${d.donors.length} who gave the most.`} kind="smaller" />
             </>
           )}
         </Section>
@@ -222,8 +228,9 @@ export function GivingDonorPage({ id }: { id: string }) {
           </section>
           <Result msg={msg} />
           <DonorYears d={d} />
-          <Section id="donor-records" title="Every payment on record" count={d.records.length} hint="Newest first. The donor sees gifts and part gifts only. &ldquo;Auto&rdquo; means the app worked it out from the record: change it if that&rsquo;s wrong.">
+          <Section id="donor-records" title="Every payment on record" count={d.records.length + d.missing} hint="Newest first. The donor sees gifts and part gifts only. &ldquo;Auto&rdquo; means the app worked it out from the record: change it if that&rsquo;s wrong.">
             {d.records.length === 0 ? <p className="empty">Nothing on record.</p> : <GiftList rows={d.records} onSaved={reload} />}
+            <Missing n={d.missing} these={`These are the newest ${d.records.length}.`} kind="older" />
           </Section>
           <AddThanks donor={d.id} name={d.name} onAdded={saved} />
         </>
@@ -331,22 +338,29 @@ export function ThankYousPage() {
       {!d && !err && <p className="empty">Loading…</p>}
       {d && (
         <>
-          <Section id="thanks-mail" title="Thank-you items to mail" count={mail.length}>
-            {mail.length === 0 ? <p className="empty">Nothing to mail.</p> : (
+          <Section id="thanks-mail" title="Thank-you items to mail" count={mail.length + d.missing.mail}>
+            {mail.length === 0 ? <Nobody missing={d.missing.mail} text="Nothing to mail." /> : (
               <>
                 <p>
                   {pack.size > 0 && <>To pack: {[...pack].map(([item, n]) => `${n} × ${item}`).join(", ")}. </>}
                   {held > 0 && <>{pack.size > 0 ? `${held} more ${held === 1 ? "needs" : "need"}` : held === 1 ? "This one needs" : "These need"} a look before mailing.</>}
                 </p>
                 <ul className="gift-list">{mail.map((t) => <ToDo key={t.id} t={t} busy={busy} step={step} />)}</ul>
+                <Missing n={d.missing.mail} these={`These are the ${mail.length} that have waited longest.`} kind="newer" then="as these are done" />
               </>
             )}
           </Section>
-          <Section id="thanks-own" title="Personal thank-yous" count={own.length} hint="A call or a handwritten note. Thank-you emails that couldn’t go by themselves land here too.">
-            {own.length === 0 ? <p className="empty">Nobody waiting.</p> : <ul className="gift-list">{own.map((t) => <ToDo key={t.id} t={t} busy={busy} step={step} />)}</ul>}
+          <Section id="thanks-own" title="Personal thank-yous" count={own.length + d.missing.own} hint="A call or a handwritten note. Thank-you emails that couldn’t go by themselves land here too.">
+            {own.length === 0 ? <Nobody missing={d.missing.own} text="Nobody waiting." /> : (
+              <>
+                <ul className="gift-list">{own.map((t) => <ToDo key={t.id} t={t} busy={busy} step={step} />)}</ul>
+                <Missing n={d.missing.own} these={`These are the ${own.length} that have waited longest.`} kind="newer" then="as these are done" />
+              </>
+            )}
           </Section>
-          <Section id="thanks-settled" title={`Last ${d.settledDays} days`} count={d.settled.length}>
+          <Section id="thanks-settled" title={`Last ${d.settledDays} days`} count={d.settled.length + d.missing.settled}>
             {d.settled.length === 0 ? <p className="empty">Nothing sent or skipped lately.</p> : <Settled rows={d.settled} busy={busy} step={step} />}
+            <Missing n={d.missing.settled} these={`These are the latest ${d.settled.length}.`} kind="older" />
           </Section>
         </>
       )}
@@ -354,6 +368,11 @@ export function ThankYousPage() {
     </>
   );
 }
+
+/** An empty list. Both lists share one answer, so older thank-yous in the other can leave no room for these. */
+const Nobody = ({ missing: n, text }: { missing: number; text: string }) => (
+  <p className="empty">{n === 0 ? text : `${n.toLocaleString("en-US")} waiting, behind older thank-yous in the other list. ${n === 1 ? "It shows" : "They show"} here as those are done.`}</p>
+);
 
 type Step = (work: () => Promise<ThanksData>, text: string, undo?: string) => Promise<void>;
 

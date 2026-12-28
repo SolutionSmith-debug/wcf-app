@@ -408,6 +408,8 @@ first; Production only with Seth's go. Needs NPSP, `WCF_AppDevelopment`, `WCF_Ap
 - `classes/WCF_AppGiving.cls` — `/wcfapp/v1/giving/*` for `WCF_Development` holders: donors by year, one donor, the answer
   to "is this a gift?", the thank-you list, and the rules (changed by `WCF_Super_Admin` only). Other classes can ask it by
   name how many payments wait for an answer, whatever their year (`Callable`, action `toCheck`).
+  Each list holds 500 at most and comes with how many there are in all, so the page says how many it leaves out (Seth, Dec 28
+  2026). To sort and to do keep what has waited longest.
 - `classes/WCF_Thanks.cls` + `WCF_ThanksScheduler.cls` — once a day, looks at new gifts against `objects/WCF_Thanks_Rule__c` and
   makes `objects/WCF_Donor_Thanks__c`: something to mail, a call or a note, or an email from info@. A rule looks only at
   gifts received after it was switched on, and there are no rules until a super admin adds one, so deploying sends nothing.
