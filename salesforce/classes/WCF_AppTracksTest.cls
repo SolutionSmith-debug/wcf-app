@@ -161,7 +161,7 @@ private class WCF_AppTracksTest {
             System.runAs(WCF_AppTestRoles.onTrack('todo', g)) {
                 Map<String, Object> waiting = WCF_AppTodo.everything();
                 Set<String> areas = ((Map<String, Object>) waiting.get('areas')).keySet().clone();
-                areas.removeAll(new Set<String>{ 'approvals', 'approved' });   // everyone with the staff app
+                areas.removeAll(new Set<String>{ 'asks', 'approvals', 'approved' });   // everyone with the staff app
                 System.assertEquals(want.get(g), areas, g);
                 System.assertEquals(new List<String>{ track.get(g) }, (List<String>) waiting.get('tracks'), g);
                 System.assertEquals(new List<String>(), (List<String>) waiting.get('failed'), g);
