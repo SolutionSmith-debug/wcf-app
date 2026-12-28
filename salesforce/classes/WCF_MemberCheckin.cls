@@ -115,6 +115,12 @@ global without sharing class WCF_MemberCheckin {
         return n;
     }
 
+    /** Whether the intake is what this person can fill in now, for the To do list (WCF_MemberApi). */
+    public static Boolean intakeOpen(Id cid) {
+        Current n = current(cid);
+        return n != null && n.state == 'open' && n.wave == BASELINE;
+    }
+
     /** Every follow-up wave Salesforce knows (Assessment Wave picklist), so a new wave needs no change here. */
     @TestVisible static Set<String> followUpWaves() {
         Set<String> out = new Set<String>();

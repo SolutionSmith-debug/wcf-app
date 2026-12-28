@@ -321,9 +321,7 @@ global without sharing class WCF_MemberApi {
      * people nobody has invited yet, so the invitation is asked for here.
      */
     static Boolean intakeOpen(Id cid, WCF_TrackChecklist.Res r) {
-        if (r.invitedOn == null || r.completed()) return false;
-        WCF_MemberCheckin.Current n = WCF_MemberCheckin.current(cid);
-        return n != null && n.state == 'open' && n.wave == WCF_MemberCheckin.BASELINE;
+        return r.invitedOn != null && !r.completed() && WCF_MemberCheckin.intakeOpen(cid);
     }
 
     static Map<String, Object> step(String label, Boolean done, Date onDate) {
