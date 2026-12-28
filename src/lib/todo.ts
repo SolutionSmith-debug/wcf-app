@@ -51,6 +51,7 @@ const AREAS = {
   approved: { track: "leadership", label: "Your approved requests", one: "approved request to carry out", many: "approved requests to carry out", page: "Approvals", href: "/approvals?show=mine" },
   boardActions: { track: "leadership", label: "Board actions to finish", one: "board action to finish", many: "board actions to finish", page: "Board review", href: "/board" },
   boardNotes: { track: "leadership", label: "Board questions to answer", one: "board question to answer", many: "board questions to answer", page: "Board review", href: "/board" },
+  registrations: { track: "leadership", label: "State registrations due", one: "state registration due", many: "state registrations due", page: "State registrations", href: "/state-registrations" },
   formErrors: { track: "leadership", label: "Website form problems", one: "website form problem", many: "website form problems", page: "Systems", href: "/systems#ferr" },
 } as const satisfies Record<string, AreaInfo>;
 export type TodoArea = keyof typeof AREAS;

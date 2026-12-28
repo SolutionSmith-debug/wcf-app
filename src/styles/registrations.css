@@ -1,0 +1,20 @@
+/* State registrations (src/pages/RegistrationsPage.tsx, RegistrationPage.tsx). */
+.reg-late { margin: 0 0 12px; border-left: var(--bar) solid #DB0000; padding-left: 10px; font-weight: 700; }
+.reg-find { max-width: 320px; margin: 12px 0 18px; }
+.reg-day { display: block; white-space: nowrap; }
+.reg-sub { display: block; margin: 0; color: var(--muted); font-size: 14px; }
+.reg-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 10px; font-size: 17px; font-weight: 700; }
+.reg-next { margin: 0 0 16px; max-width: 68ch; }
+.reg-facts { margin-bottom: 16px; }
+.reg-facts dd { overflow-wrap: anywhere; }
+.reg-notes { margin: 6px 0 16px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; max-width: 68ch; }
+.reg-filings { list-style: none; margin: 0 0 16px; padding: 0; }
+.reg-filings li { padding: 12px 0; border-top: 1px solid var(--line); }
+.reg-filings li:first-child { border-top: 0; padding-top: 0; }
+.reg-filings p { margin: 0 0 6px; }
+.reg-sure { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.reg-sure p { margin: 0; flex-basis: 100%; }
+.reg-table td[data-label="Next step"] { min-width: 170px; max-width: 280px; }
+.reg-table .tag { white-space: normal; }
+.reg-table .go { white-space: nowrap; }
+@media (max-width: 760px) { .reg-day, .reg-table .reg-sub { display: inline; } .reg-table .tag-overdue { margin-left: 8px; } .reg-table .reg-sub::before { content: ", "; } .reg-table td[data-label="Next step"] { max-width: none; } .reg-filings .link-btn { min-height: 44px; } }

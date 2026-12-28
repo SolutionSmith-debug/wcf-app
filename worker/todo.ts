@@ -12,6 +12,7 @@
 import { THANKS_KIND_TEXT } from "../src/lib/giving";
 import { Hono } from "hono";
 import { eventOf } from "../src/lib/leaderboard";
+import { isPlace, placeName, regHref } from "../src/lib/registrations";
 import { GROUP_LABEL, isTo } from "../src/lib/team-chat";
 import { TODO_AREAS, byUrgency, type TodoArea, type TodoData, type TodoItem, type TodoShop, type TodoTrack } from "../src/lib/todo";
 import { useMock } from "./data";
@@ -21,6 +22,7 @@ import { mockMyTrack } from "./my-track";
 import { SalesforceError, apex } from "./salesforce";
 import { shopConfigured } from "./shop";
 import { openOrders } from "./store";
+import { sampleRegistrationsWaiting } from "./registrations-sample";
 import { sampleAsks } from "./team-chat-sample";
 import type { TrackKey } from "../src/lib/tracks";
 import type { Env, Vars, WorkItem } from "./types";
@@ -88,6 +90,9 @@ const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
   giftCheck: (r) => ({
     title: some(count(r.n), "payment", "payments"), detail: "Say whether each one was a gift", n: count(r.n),
   }),
+  registrations: (r, ok) => (isPlace(r.place) && ok(r.id) ? {
+    title: placeName(r.place), detail: `${r.kind === "corporate" ? "Corporate filing" : "Charity registration"}${r.why === "answer" ? ": filed, and the state hasn’t answered" : ""}`, href: regHref(ok(r.id)!),
+  } : null),
 };
 const cycle = (id: string | null) => (id ? { href: `/board/cycle/${id}` } : {});
 const counted = (r: Raw, one: string, many: string): Said | null => (count(r.n) ? { title: some(count(r.n), one, many), n: count(r.n) } : null);
@@ -268,6 +273,7 @@ function mockLists(track: TrackKey | null) {
         { id: "a0XSAMPLE0000762", who: "Sample Donor Four", kind: "Email", failed: true, since: d(-1) },
       ],
       giftCheck: [{ id: "giftCheck", n: 4 }],
+      registrations: sampleRegistrationsWaiting(),
     },
   };
 }

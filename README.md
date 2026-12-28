@@ -238,6 +238,11 @@ only. It has no switch: it works once the class, its three objects and the class
 available. The page looks for new messages once a minute while someone is using it, and the count in the header every 5 minutes. An ask sends one neutral email through the same mail settings as every other email.
 A conversation can hold several tasks, each with its own box and its own history of who checked it off or opened it again. Several added within an hour are one email.
 
+## State registrations
+Super admins keep one list at `/state-registrations` of where WCF is registered to ask for gifts and where it files corporate reports, with due dates, next steps and
+what was filed. Home and Everything waiting show a place from 60 days before it is due. It has no switch: it works once `WCF_AppRegistrations`, its two objects and the class access in
+`WCF_Super_Admin` are in the org. It starts empty: the rows are added in the app, by a super admin, and are never in this repo.
+
 ## Event sign-ups
 Staff with `WCF_Volunteer_Staff` see on **Event sign-ups** who signed up for which events, who came, and who agreed to the volunteer
 policies, and add notes on how each person did and what kinds of event to ask them to first. The kinds are the `Prioritize_For__c` values in

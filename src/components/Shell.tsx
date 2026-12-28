@@ -70,6 +70,7 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
   { id: "org", label: "Organization", items: [
     { href: "/approvals", label: "Approvals", route: "approvals" },
     { href: "/board", label: "Board review", route: "board" },
+    { href: "/state-registrations", label: "State registrations", route: "registrations" },
     { href: "/systems", label: "Systems & Governance", route: "systems" },
     { href: "/staff-access", label: "Staff access", route: "staffAccess" },
     { href: "/agents", label: "AI agents", route: "agents" },
@@ -92,6 +93,7 @@ const TITLES: Partial<Record<Route["name"], string>> = {
   home: "Home", teamChat: "Team chat", work: "Everything waiting", person: "Person", mergePair: "Two records side by side", merge: "Record merge", people: "People", resiliency: "Resiliency", teams: "Resiliency teams", nextClass: "Next class", classNotes: "Class notes", classPeople: "Class dashboard", classPerson: "One person in a class", runClass: "Run a class", missionBrief: "Mission Brief", classSlides: "Class slides", formTime: "Time on forms", k9: "Service Dog", dogReview: "Application review", dogs: "Dogs", dog: "One dog", handlerUploads: "Handler uploads",
   summary: "Summaries", systems: "Systems & Governance", staffAccess: "Staff access", training: "Handler training", trainingSessions: "One-on-one sessions", trainingSession: "One-on-one session", dogLessons: "3D dog lessons", weeklyChecks: "Weekly checks", workbook: "Workbook questions", time: "My time", finance: "Finances", store: "Shop", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
   approvals: "Approvals", board: "Board review", boardCycle: "Board review", boardRoster: "Board roster", boardRegister: "Governance register",
+  registrations: "State registrations", registration: "State registration",
   alerts: "Alerts", alertSettings: "Alerts and reports settings",
   development: "Development", giving: "Giving histories", givingDonor: "Giving history", thankYous: "Donor thank-yous", geography: "Donor Geography", handlerPractice: "Handler practice",
   checkin: "Event check-in", checkinEvent: "Event check-in", checkinScan: "Scan passes", volunteers: "Volunteers",
@@ -129,7 +131,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
     : route.name === "giving" || route.name === "givingDonor" || route.name === "thankYous" ? "development"
     : route.name === "person" || route.name === "mergePair" || route.name === "merge" ? "people"
     : route.name === "eventSignupsEvent" || route.name === "eventSignupsPerson" || route.name === "eventPlan" ? "eventSignups" : route.name === "largeEvent" ? "largeEvents"
-    : route.name === "work" ? "home" : route.name === "alertSettings" ? "alerts" : route.name === "connectAgent" ? "agents" : route.name;
+    : route.name === "work" ? "home" : route.name === "registration" ? "registrations" : route.name === "alertSettings" ? "alerts" : route.name === "connectAgent" ? "agents" : route.name;
   const at = (n: Route["name"]) => (current === n ? "page" : undefined);
   // Someone on a track is offered their own track's pages (src/lib/tracks.ts). Salesforce decides what opens.
   const groups = menuFor(mine);
