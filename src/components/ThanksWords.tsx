@@ -5,7 +5,7 @@ import { FirstRows } from "./FirstRows";
 import { LoadError } from "./LoadError";
 import { Section } from "./Section";
 import { plural } from "../lib/development-api";
-import { RULE_MAX, greeting, type SavedData, type SavedThanks, type ThanksData } from "../lib/giving";
+import { GIVING_EMAIL, RULE_MAX, greeting, type SavedData, type SavedThanks, type ThanksData } from "../lib/giving";
 import { givingApi, givingErrorText } from "../lib/giving-api";
 import { useData } from "../lib/useData";
 
@@ -95,9 +95,11 @@ export function ThanksEmail({ donor, thanks = null, name, firstName, onSent, onC
     <div key="look" className="stack rule-form">
       <h4 className="note-look" ref={top} tabIndex={-1}>This is what {name} will read</h4>
       <div className="note-preview">
-        <p className="note-subject">{words.subject.trim()}</p>
+        <p className="hint">Subject: {words.subject.trim()}</p>
+        <p className="note-title">Thank you.</p>
         <p>{greeting(firstName)}</p>
         {words.message.split(/\n/).filter((l) => l.trim()).map((l, i) => <p key={i}>{l.trim()}</p>)}
+        <p>Questions? Just reply to this email, or write to us at {GIVING_EMAIL}.</p>
         <p>Thank you,<br /><strong>Warriors Choice Foundation</strong></p>
       </div>
       <p className="hint">It goes out right away, in WCF&rsquo;s email design, and can&rsquo;t be taken back. Answers come to the info address.</p>
