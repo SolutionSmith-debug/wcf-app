@@ -157,7 +157,10 @@ Sandbox (LetterFix) first; Production only after sign-off.
   - `classes/WCF_CheckinProcessor.cls` + `triggers/WCF_CheckinSubmitted.trigger` — turns a handed-in check-in
     into the Assessment Result (and, for the intake, the Contact's consent/veteran/branch answers and the
     Resiliency program record, as connector 20 does). A failure keeps the answers, marks the draft Failed and
-    opens a `WCF_Form_Error__c`; `WCF_CheckinProcessor.retry(draftId)` hands it in again.
+    opens a `WCF_Form_Error__c`; `WCF_CheckinProcessor.retry(draftId)` hands it in again. A batch stops at 60% of any
+    Salesforce limit and hands the rest in again, because passing one loses the whole batch (30 fit and 31 didn't, Dec 25 2026).
+    `again()` hands in whatever is still Submitted after 15 minutes: the app's hourly check asks for it through
+    `WCF_ChatAlerts`, so there is no job to schedule.
   - `objects/WCF_Form_Text__c` — the wording members read (questions, choices, instructions, consent), one
     record per key such as `checkin.pcl5.q1`. **The questionnaires are licensed: their wording is loaded into
     each org from a private file and never committed here.** Missing wording = no check-in offered.
@@ -559,8 +562,9 @@ them. Who may: the `WCF_App_Agent` custom permission, from `permissionsets/WCF_A
   - `GET feeds` — the health of each feed into Salesforce, for the hourly watchdog: Zoom attendance (quiet when a
     class met in the last week and no `Zoom_Event__c` arrived since; problem when events wait over 2 hours), the
     Resiliency interest form (quiet after 14 days), check-ins (quiet when some were due in the last 14 days and none
-    came), service dog applications (quiet after 30 days), new form errors in the last day, scheduled jobs (late,
+    came), check-ins handed in on the app and not saved after 15 minutes, service dog applications (quiet after 30 days), new form errors in the last day, scheduled jobs (late,
     paused or in error) and failed background jobs in the last day. Times, counts and job names only.
+  - `POST checkins-again` — hands those check-ins in again (`WCF_CheckinProcessor.again`). No input; answers how many.
   - The space for each alert kind comes from the dashboard alerts' settings (`WCF_AlertSettings`, loaded by name, so
     this class deploys without it). Defaults: high-risk and call requests to the safety space, the watchdog to the
     systems space. High-risk can only ever go to the safety space, or nowhere.

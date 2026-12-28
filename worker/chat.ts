@@ -109,7 +109,7 @@ function routedLine(items: UrgentItem[]): string {
   const it = items.length === 1 ? "It" : "They";
   if (lead === items.length) return `${it} went to the safety lead.`;
   if (deputy === items.length) return `${it} went to the safety deputy.`;
-  if (none === items.length) return `No safety lead or deputy is set up, so ${items.length === 1 ? "it is" : "they are"} waiting for any responder.`;
+  if (none === items.length) return `${it} didn't go to the safety lead or deputy, so ${items.length === 1 ? "it is" : "they are"} waiting for any responder.`;
   const parts = [lead && `${lead} to the safety lead`, deputy && `${deputy} to the safety deputy`, none && `${none} waiting for any responder`].filter(Boolean);
   return `Sent ${parts.join(", ")}.`;
 }

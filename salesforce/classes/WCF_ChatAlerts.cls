@@ -9,6 +9,9 @@
  *       Whether each feed into Salesforce still arrives: { feeds: [{ key, state, last, date, count, names }], jobs, space }
  *       state: ok; quiet (something expected didn't come); problem (failed, stuck or late); idle (nothing was expected);
  *       unknown (couldn't be read here).
+ *   POST /services/apexrest/wcfchatalerts/v1/checkins-again
+ *       Hands in again the check-ins that were handed in and never saved (WCF_CheckinProcessor.again): { again: how many }
+ *       It takes no input and says nothing about whose they are.
  *
  * Called by the member service user ("WCF App Member Service"), with the permission set WCF_Alert_Service, which grants this
  * class and nothing else. So it runs without sharing and in system mode on purpose, and it answers with kinds, times,
@@ -49,7 +52,7 @@ global without sharing class WCF_ChatAlerts {
     /** A scheduled job whose next run is this many hours in the past is late. */
     public static final Integer JOB_LATE_HOURS = 2;
 
-    @TestVisible static final List<String> FEEDS = new List<String>{ 'zoom', 'interest', 'checkins', 'dog_apps', 'form_errors', 'jobs', 'failed_jobs' };
+    @TestVisible static final List<String> FEEDS = new List<String>{ 'zoom', 'interest', 'checkins', 'checkins_waiting', 'dog_apps', 'form_errors', 'jobs', 'failed_jobs' };
 
     @HttpGet
     global static void doGet() {
@@ -66,6 +69,19 @@ global without sharing class WCF_ChatAlerts {
             }
             if (r == 'feeds') { send(200, feeds(System.now())); return; }
             send(404, err('not_found'));
+        } catch (Exception e) {
+            System.debug(LoggingLevel.ERROR, 'WCF_ChatAlerts ' + e.getTypeName() + ': ' + e.getMessage());
+            send(500, err('server_error'));
+        }
+    }
+
+    @HttpPost
+    global static void doPost() {
+        RestRequest req = RestContext.request;
+        try {
+            String r = req.requestURI == null ? '' : req.requestURI.substringBefore('?').substringAfter('/wcfchatalerts/v1/').removeEnd('/').toLowerCase();
+            if (r != 'checkins-again') { send(404, err('not_found')); return; }
+            send(200, new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'again' => WCF_CheckinProcessor.again(System.now()) });
         } catch (Exception e) {
             System.debug(LoggingLevel.ERROR, 'WCF_ChatAlerts ' + e.getTypeName() + ': ' + e.getMessage());
             send(500, err('server_error'));
@@ -150,6 +166,7 @@ global without sharing class WCF_ChatAlerts {
         if (k == 'zoom') return zoom(now);
         if (k == 'interest') return interest(now);
         if (k == 'checkins') return checkins(now);
+        if (k == 'checkins_waiting') return checkinsWaiting(now);
         if (k == 'dog_apps') return dogApps(now);
         if (k == 'form_errors') return formErrors(now);
         if (k == 'failed_jobs') return failedJobs(now);
@@ -216,6 +233,21 @@ global without sharing class WCF_ChatAlerts {
         Map<String, Object> r = row('checkins', recent ? 'ok' : (due > 0 ? 'quiet' : 'idle'));
         r.put('last', WCF_AppApi.iso(lastSeen));
         r.put('count', due);
+        return r;
+    }
+
+    /**
+     * Check-ins handed in on the app and still not saved as a result, so no high-risk alert could come from them. A count and
+     * the oldest one's time. One Salesforce refused isn't here: it is Failed, with a form error of its own.
+     */
+    static Map<String, Object> checkinsWaiting(DateTime now) {
+        DateTime before = WCF_CheckinProcessor.waitingSince(now);
+        Integer n = [SELECT COUNT() FROM WCF_Checkin_Draft__c WHERE Status__c = 'Submitted' AND Submitted_On__c < :before];
+        List<WCF_Checkin_Draft__c> l = [SELECT Submitted_On__c FROM WCF_Checkin_Draft__c WHERE Status__c = 'Submitted' AND Submitted_On__c < :before
+                                        ORDER BY Submitted_On__c LIMIT 1];
+        Map<String, Object> r = row('checkins_waiting', n > 0 ? 'problem' : 'ok');
+        r.put('count', n);
+        r.put('last', l.isEmpty() ? null : WCF_AppApi.iso(l[0].Submitted_On__c));
         return r;
     }
 

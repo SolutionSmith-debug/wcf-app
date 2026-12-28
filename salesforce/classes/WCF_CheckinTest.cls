@@ -280,4 +280,57 @@ private class WCF_CheckinTest {
         Test.getEventBus().deliver();
         System.assertEquals('Processed', [SELECT Status__c FROM WCF_Checkin_Draft__c WHERE Id = :d.Id].Status__c);
     }
+
+    // ---------------- a rush of them ----------------
+    /** This many people, each with an intake handed in at that time and nothing published yet. An intake saves the most. */
+    static List<WCF_Checkin_Draft__c> handedIn(Integer n, DateTime at) {
+        List<Contact> cs = new List<Contact>();
+        for (Integer i = 0; i < n; i++) cs.add(new Contact(FirstName = 'Rush', LastName = 'CheckinRush' + i, Email = 'zz.checkin.rush' + i + '@example.com'));
+        insert cs;
+        // Answers at the healthy end, so no high-risk follow-up comes from them.
+        String data = JSON.serialize(new Map<String, Object>{ 'answers' => all(new Map<String, Integer>{ 'who5' => 5, 'ders' => 1 }),
+            'intake' => new Map<String, Object>{ 'agree' => true, 'research' => 'yes', 'veteran' => 'yes', 'branches' => new List<Object>(), 'phone' => null } });
+        List<WCF_Checkin_Draft__c> ds = new List<WCF_Checkin_Draft__c>();
+        for (Contact c : cs) ds.add(new WCF_Checkin_Draft__c(Key__c = c.Id + ':Baseline', Contact__c = c.Id, Wave__c = 'Baseline', Status__c = 'Submitted',
+                                                             Submitted_On__c = at, Data__c = data));
+        insert ds;
+        return ds;
+    }
+    static Integer waiting() { return [SELECT COUNT() FROM WCF_Checkin_Draft__c WHERE Status__c = 'Submitted']; }
+
+    /** 30 fit in one batch when it was measured on Dec 25 2026, and 31 lost all of them. */
+    @IsTest static void aRushLosesNoCheckIn() {
+        List<WCF_Checkin_Submitted__e> events = new List<WCF_Checkin_Submitted__e>();
+        for (WCF_Checkin_Draft__c d : handedIn(40, System.now())) events.add(new WCF_Checkin_Submitted__e(Draft_Id__c = d.Id));
+        Test.startTest();
+        WCF_CheckinProcessor.handle(events);
+        Integer left = waiting();
+        System.assert(left > 0 && left < 40, 'stopped before a limit, with some saved: ' + left + ' left');
+        for (Integer i = 0; i < 10 && waiting() > 0; i++) Test.getEventBus().deliver();
+        Test.stopTest();
+        System.assertEquals(0, waiting(), 'the rest went in by themselves');
+        System.assertEquals(40, [SELECT COUNT() FROM WCF_Checkin_Draft__c WHERE Status__c = 'Processed']);
+        System.assertEquals(40, [SELECT COUNT() FROM Assessment_Result__c WHERE Contact__r.LastName LIKE 'CheckinRush%'], 'one result each, none twice');
+    }
+
+    @IsTest static void stopsAtSixTenthsOfALimit() {
+        System.assertEquals(false, WCF_CheckinProcessor.over(6, 10));
+        System.assertEquals(true, WCF_CheckinProcessor.over(7, 10));
+        System.assertEquals(true, WCF_CheckinProcessor.over(1, 1), 'a limit of one is one at a time');
+    }
+
+    @IsTest static void oneThatNeverGotThroughIsHandedInAgain() {
+        WCF_Checkin_Draft__c old = handedIn(1, System.now().addMinutes(-20))[0];
+        Id cid = who('CheckinFollow').Id;
+        WCF_Checkin_Draft__c fresh = new WCF_Checkin_Draft__c(Key__c = cid + ':3-Month', Contact__c = cid, Wave__c = '3-Month', Status__c = 'Submitted',
+                                                              Submitted_On__c = System.now(), Data__c = '{"answers":{}}');
+        insert fresh;
+        System.assertEquals(1, WCF_CheckinProcessor.again(System.now()), 'only the one that has waited');
+        WCF_CheckinProcessor.again(System.now()); // twice does no harm
+        Test.getEventBus().deliver();
+        System.assertEquals('Processed', [SELECT Status__c FROM WCF_Checkin_Draft__c WHERE Id = :old.Id].Status__c);
+        System.assertEquals('Submitted', [SELECT Status__c FROM WCF_Checkin_Draft__c WHERE Id = :fresh.Id].Status__c);
+        System.assertEquals(1, [SELECT COUNT() FROM Assessment_Result__c WHERE Contact__c = :old.Contact__c]);
+        System.assertEquals(0, WCF_CheckinProcessor.again(System.now()));
+    }
 }
