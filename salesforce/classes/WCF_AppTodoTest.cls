@@ -130,6 +130,22 @@ private class WCF_AppTodoTest {
             System.assert(!raw.containsIgnoreCase(secret), secret + ' must not be in the list');
     }
 
+    @IsTest static void aPaidApplicationThatWontSaveIsListed() {
+        Map<String, Contact> people = new Map<String, Contact>();
+        for (Contact c : [SELECT Id, LastName FROM Contact WHERE LastName IN ('TodoReady', 'TodoNeeded', 'TodoHandler')]) people.put(c.LastName, c);
+        insert new List<WCF_App_Draft__c>{
+            new WCF_App_Draft__c(Contact__c = people.get('TodoReady').Id, Key__c = 'todo:1', Status__c = 'Paying', Payment_Ref__c = 'cs_test_secret', Answers__c = '{"why":"A private answer"}',
+                Stuck_Since__c = System.now().addDays(-1), Stuck_Why__c = 'Invalid email address: Vet Email'),
+            new WCF_App_Draft__c(Contact__c = people.get('TodoNeeded').Id, Key__c = 'todo:2', Status__c = 'Paying', Payment_Ref__c = 'cs_test_two'),   // on the card page now
+            new WCF_App_Draft__c(Contact__c = people.get('TodoHandler').Id, Key__c = 'todo:3', Status__c = 'Submitted')
+        };
+        Map<String, Object> d = listFor(WCF_AppTestRoles.staff('todopaid', new List<String>{ WCF_AppTestRoles.APP })), row = only(d, 'paidApps');
+        System.assertEquals('Ann TodoReady', row.get('who'));
+        System.assertEquals('Invalid email address: Vet Email', row.get('why'));
+        System.assertEquals(String.valueOf(WCF_AppApi.todayEt().addDays(-1)), row.get('since'));
+        System.assert(!JSON.serialize(d).contains('private answer') && !JSON.serialize(d).contains('cs_test'), 'never an answer or the payment');
+    }
+
     @IsTest static void aReportedPostWaitsAgain() {
         WCF_Community_Post__c shown = [SELECT Id FROM WCF_Community_Post__c WHERE Status__c = 'Shown' LIMIT 1];
         insert new WCF_Community_Report__c(Post__c = shown.Id, Reason__c = 'Other', Status__c = 'Open');
@@ -140,7 +156,7 @@ private class WCF_AppTodoTest {
         Map<String, Object> d = listFor(plain('todoplain'));
         Map<String, Object> areas = (Map<String, Object>) d.get('areas');
         System.assertEquals(new List<Object>(), d.get('failed'), JSON.serialize(d));
-        for (String k : new List<String>{ 'boardNotes', 'binders', 'recordings', 'weeklyChecks', 'classQuestions', 'quizzes', 'dogQuestions', 'uploads', 'sessions', 'heats', 'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck', 'formErrors', 'registrations' })
+        for (String k : new List<String>{ 'boardNotes', 'binders', 'recordings', 'weeklyChecks', 'classQuestions', 'quizzes', 'dogQuestions', 'uploads', 'sessions', 'heats', 'paidApps', 'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck', 'formErrors', 'registrations' })
             System.assert(!areas.containsKey(k), k + ' should be left out: ' + JSON.serialize(d));
         System.assertEquals(0, rows(d, 'approvals').size());
     }

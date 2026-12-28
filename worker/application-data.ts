@@ -13,6 +13,8 @@ export interface AppState {
   files: { slot: string; size: number; type: string }[];
   draftId: string | null;
   paymentRef: string | null;
+  /** Paid, and it wouldn't save: since when. Staff have it on their list. */
+  stuckSince: string | null;
   savedOn: string | null;
   sentOn: string | null;
   me: { firstName: string; lastName: string; email: string; phone: string };
@@ -25,7 +27,10 @@ export type WaiverAnswer = "valid" | "invalid" | "used" | "expired" | "limit" | 
 export const applyOpen = (env: Env, url: string): boolean => useMock(env, url) || env.MEMBER_APPLY === "1";
 
 /** Salesforce said no for a reason the person can act on, such as "already" or "waiver_refused". */
-export class Refused extends Error {}
+export class Refused extends Error {
+  /** For "cant_save": the questions it is about, and what Salesforce refused, in words for staff. Never an answer. */
+  constructor(code: string, readonly questions: string[] = [], readonly why: string | null = null) { super(code); }
+}
 
 export interface Applications {
   form(): Promise<FormDef>;
@@ -35,13 +40,17 @@ export interface Applications {
   removeFile(slot: string): Promise<AppState>;
   discard(): Promise<AppState>;
   waiver(code: string): Promise<WaiverAnswer>;
+  /** Save the whole application and take it back again. Throws Refused when it wouldn't go in. */
+  trial(s: Signed): Promise<void>;
+  /** Paid, and it wouldn't save: put it on staff's list until it does. */
+  stuck(ref: string, why: string | null): Promise<AppState>;
   pay(s: Signed, ref: string): Promise<AppState>;
   unpay(ref: string): Promise<AppState>;
   submitFree(s: Signed): Promise<AppState>;
   submitPaid(p: Payment): Promise<AppState>;
 }
 
-const REASONS = new Set(["already", "paying", "changed", "no_draft", "fee_due", "waiver_refused", "payment_mismatch", "incomplete", "too_long", "file_too_big"]);
+const REASONS = new Set(["already", "paying", "changed", "no_draft", "fee_due", "waiver_refused", "payment_mismatch", "incomplete", "too_long", "file_too_big", "cant_save"]);
 const WAIVER = new Set<string>(["valid", "invalid", "used", "expired", "limit", "blank"]);
 const obj = (x: unknown): Record<string, unknown> => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : {});
 const str = (x: unknown, max: number): string => (typeof x === "string" ? x.slice(0, max) : "");
@@ -50,8 +59,10 @@ const isId = (x: unknown): x is string => typeof x === "string" && /^[A-Za-z0-9]
 
 async function answer(res: Response): Promise<unknown> {
   if (res.ok) return res.json();
-  const code = obj(await res.json().catch(() => null)).error;
-  if (typeof code === "string" && REASONS.has(code)) throw new Refused(code);
+  const no = obj(await res.json().catch(() => null)), code = no.error;
+  if (typeof code === "string" && REASONS.has(code)) {
+    throw new Refused(code, (Array.isArray(no.questions) ? no.questions : []).filter((k): k is string => typeof k === "string").slice(0, 20), str(no.why, 255) || null);
+  }
   throw new SalesforceError(res.status === 403 ? "forbidden" : res.status === 404 ? "not_found" : "upstream", `member application ${res.status}`);
 }
 
@@ -69,7 +80,7 @@ export function readState(raw: unknown, contactId: string): AppState {
     files: (Array.isArray(r.files) ? r.files : []).map(obj).slice(0, 30).map((f) => ({ slot: str(f.slot, 40), size: typeof f.size === "number" ? f.size : 0, type: str(f.type, 8) })),
     draftId: isId(r.draftId) ? r.draftId : null,
     paymentRef: typeof r.paymentRef === "string" ? r.paymentRef : null,
-    savedOn: when(r.savedOn), sentOn: when(r.sentOn),
+    stuckSince: when(r.stuckSince), savedOn: when(r.savedOn), sentOn: when(r.sentOn),
     me: { firstName: str(me.firstName, 80), lastName: str(me.lastName, 80), email: str(me.email, 80), phone: str(me.phone, 40) },
   };
 }
@@ -116,6 +127,8 @@ export function salesforceApplications(env: Env, contactId: string): Application
       if (r.contactId !== contactId || typeof r.waiver !== "string" || !WAIVER.has(r.waiver)) throw new SalesforceError("upstream", "waiver answer");
       return r.waiver as WaiverAnswer;
     },
+    async trial(s) { await change("try", { ...s }, LONG_MS); },
+    stuck: (ref, why) => change("stuck", { ref, why }),
     pay: (s, ref) => change("pay", { ...s, ref }),
     unpay: (ref) => change("unpay", { ref }),
     submitFree: (s) => change("submit", { ...s }, LONG_MS),
@@ -123,8 +136,11 @@ export function salesforceApplications(env: Env, contactId: string): Application
   };
 }
 
-/** Applications waiting on a card payment for 10 minutes or more. Ids only. */
-export async function payingNow(env: Env): Promise<{ contactId: string; ref: string }[]> {
-  const items = obj(await answer(await serviceCall(env, `${APPLY_BASE}/paying`))).items;
-  return (Array.isArray(items) ? items : []).map(obj).flatMap((i) => (isRecordId(i.contactId) && typeof i.ref === "string" ? [{ contactId: i.contactId, ref: i.ref }] : []));
+/** Applications waiting on a card payment for about 10 minutes or more (Ids only), and since when each stuck one has been paid and not saved. */
+export async function payingNow(env: Env): Promise<{ waiting: { contactId: string; ref: string }[]; stuck: string[] }> {
+  const { items, stuck } = obj(await answer(await serviceCall(env, `${APPLY_BASE}/paying`)));
+  return {
+    waiting: (Array.isArray(items) ? items : []).map(obj).flatMap((i) => (isRecordId(i.contactId) && typeof i.ref === "string" ? [{ contactId: i.contactId, ref: i.ref }] : [])),
+    stuck: (Array.isArray(stuck) ? stuck : []).flatMap((t) => when(t) ?? []),
+  };
 }

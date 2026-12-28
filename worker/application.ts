@@ -5,10 +5,12 @@
 // and Salesforce gets the answers it stored earlier, not ones sent along with "submit".
 
 import { Hono } from "hono";
-import { FILE_TYPES, MAX_FILE, cleanAnswers, easternToday, fileSlots, fileType, finalAnswers, problems, shows, type FormDef } from "../src/lib/form";
+import { FILE_TYPES, MAX_FILE, cleanAnswers, easternToday, fileSlots, fileType, finalAnswers, problemWith, problems, questionsNamed, shows, type Answers, type FormDef, type Problem } from "../src/lib/form";
 import { Refused, applyOpen, payingNow, salesforceApplications, type Applications, type AppState, type Signed } from "./application-data";
+import { getState, setState } from "./app-state";
 import { useMock } from "./data";
 import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
+import { deliver } from "./mail";
 import { MemberServiceOff, serviceReady } from "./member-data";
 import { log, noInput, origin, requireMember, wait } from "./member";
 import { slowDown, type MC } from "./member-store";
@@ -121,7 +123,21 @@ application.post("/waiver", doing(async (c, apps) => {
 
 const backTo = (c: MC, how: "back" | "stopped") => `${origin(c)}/member/apply?pay=${how}`;
 
-/** The saved application is complete: with a waiver code it goes in now, otherwise the fee is paid first. */
+/** Salesforce wouldn't take it: say which questions it is about, if it said. */
+const saying = async <T,>(form: FormDef, answers: Answers, work: Promise<T>): Promise<T | { error: "cant_save"; problems: Problem[] }> => {
+  try {
+    return await work;
+  } catch (e) {
+    if (e instanceof Refused && e.message === "cant_save") return { error: "cant_save", problems: questionsNamed(form, answers, e.questions, "WCF's records couldn't take this answer.") };
+    throw e;
+  }
+};
+const isNo = (x: unknown): x is { error: "cant_save" } => typeof x === "object" && x !== null && "error" in x;
+
+/**
+ * The saved application is complete: with a waiver code it goes in now, otherwise the fee is paid first. Before the card page it is saved
+ * once as a trial and taken back (Seth, Dec 28 2026), so whatever would stop it shows before any money moves.
+ */
 application.post("/submit", doing(async (c, apps) => {
   const w = await tooMany(c, "submit");
   if (w) return wait(c, w);
@@ -140,12 +156,18 @@ application.post("/submit", doing(async (c, apps) => {
   };
 
   if (answers.waiverCode) {
-    const done = await apps.submitFree(signed);
+    const done = await saying(form, kept, apps.submitFree(signed));
+    if (isNo(done)) return c.json(done, 409);
     await log(c, "member.application", contactId, "ok", "sent, fee waived");
     return c.json(view(form, done));
   }
   const pay = payments(c);
   if (!pay) return c.json({ error: "pay_off" }, 503);
+  const no = await saying(form, kept, apps.trial(signed));
+  if (isNo(no)) {
+    await log(c, "member.application", contactId, "error", "would not save, so no card page was opened");
+    return c.json(no, 409);
+  }
   const cover = answers.coverFee === true;
   const lines = [{ name: form.fee.name, cents: form.fee.cents }, ...(cover ? [{ name: form.fee.coverName, cents: form.fee.coverCents }] : [])];
   // The same draft, saved at the same moment, gets the same card page however often the button is pressed.
@@ -156,8 +178,11 @@ application.post("/submit", doing(async (c, apps) => {
   return c.json({ status: "paying", url: checkout.url });
 }));
 
+/** Where the payment stands. "stuck" = paid, and the application hasn't saved yet; listed = it is on staff's list. */
+interface Settled { state: AppState; pay: "sent" | "open" | "closed" | "stuck"; url: string | null; listed?: boolean }
+
 /** Ask Stripe what became of the card page. Paid: the application goes in. Closed unpaid: it is a draft again. */
-async function settle(env: Env, apps: Applications, pay: Payments, contactId: string): Promise<{ state: AppState; pay: "sent" | "open" | "closed"; url: string | null }> {
+async function settle(env: Env, apps: Applications, pay: Payments, contactId: string): Promise<Settled> {
   const s = await apps.state();
   if (s.status !== "paying") return { state: s, pay: s.status === "submitted" ? "sent" : "closed", url: null };
   if (!isCheckoutId(s.paymentRef)) throw new StripeError("no card page on the draft");
@@ -165,17 +190,37 @@ async function settle(env: Env, apps: Applications, pay: Payments, contactId: st
   if (k.status === "expired") return { state: await apps.unpay(k.id), pay: "closed", url: null };
   if (!k.paid) return { state: s, pay: "open", url: k.url };
 
-  const { cents, coverCents } = (await apps.form()).fee;
-  const cover = (s.answers as { coverFee?: unknown } | null)?.coverFee === true;
-  if (k.cents !== cents + (cover ? coverCents : 0) || !k.usd || k.live !== pay.live || k.reference !== s.draftId) {
-    console.error("payment_does_not_match_draft");
-    await audit(env, { actorName: "Member", action: "member.application", recordId: contactId, outcome: "error", detail: "payment does not match the application" });
-    throw new StripeError("payment does not match");
+  const note = (outcome: "ok" | "error", detail: string) => audit(env, { actorName: "Member", action: "member.application", recordId: contactId, outcome, detail });
+  const sent = async (state: AppState): Promise<Settled> => {
+    await note("ok", "sent, fee paid");
+    return { state, pay: "sent", url: null };
+  };
+  // From here on the money has moved, so whatever goes wrong the person is told so, and staff are too.
+  let why: string | null = null, matches = true;
+  try {
+    const { cents, coverCents } = (await apps.form()).fee;
+    const cover = (s.answers as { coverFee?: unknown } | null)?.coverFee === true;
+    matches = k.cents === cents + (cover ? coverCents : 0) && k.usd && k.live === pay.live && k.reference === s.draftId;
+    // The payer's address comes from the card page, not the form: one Salesforce wouldn't take is left off, never in the way.
+    const email = k.email && !problemWith({ type: "email", key: "payer", label: "" }, k.email, easternToday()) ? k.email : null;
+    if (matches) return await sent(await apps.submitPaid({ ref: k.id, cents: k.cents, charge: k.charge, email }));
+    why = "The payment doesn't match the application";
+  } catch (e) {
+    console.error("paid_application_not_saved", e instanceof Refused ? e.message : sfAnswer(e).error);
+    if (e instanceof Refused) why = e.why;
   }
-  const done = await apps.submitPaid({ ref: k.id, cents: k.cents, charge: k.charge, email: k.email });
-  await audit(env, { actorName: "Member", action: "member.application", recordId: contactId, outcome: "ok", detail: "sent, fee paid" });
-  return { state: done, pay: "sent", url: null };
+  let state: AppState;
+  try {
+    state = await apps.stuck(k.id, why);
+  } catch (e) {
+    console.error("paid_application_not_listed", e instanceof Error ? e.message : "");
+    return { state: s, pay: "stuck", url: null, listed: false };   // the timer tries both again
+  }
+  if (state.status === "submitted") return sent(state);   // it had gone in: only the answer was lost
+  if (!s.stuckSince) await note("error", matches ? "fee paid, but the application did not save" : "payment does not match the application");
+  return { state, pay: "stuck", url: null, listed: state.stuckSince !== null };
 }
+const settled = (form: FormDef, r: Settled) => ({ ...view(form, r.state), pay: r.pay, url: r.url, ...(r.pay === "stuck" ? { listed: r.listed === true } : {}) });
 
 /** Back from the card page, or back another day while the card page is still open. */
 application.post("/finish", doing(async (c, apps) => {
@@ -184,7 +229,7 @@ application.post("/finish", doing(async (c, apps) => {
   const pay = payments(c);
   if (!pay) return c.json({ error: "pay_off" }, 503);
   const r = await settle(c.env, apps, pay, c.get("member").contactId);
-  return c.json({ ...view(await apps.form(), r.state), pay: r.pay, url: r.url });
+  return c.json(settled(await apps.form(), r));
 }));
 
 /** "I need to change something first": close the card page, then open the draft again. If it was paid after all, the application goes in. */
@@ -196,7 +241,7 @@ application.post("/unlock", doing(async (c, apps) => {
   const s = await apps.state();
   if (s.status === "paying" && isCheckoutId(s.paymentRef)) await pay.expire(s.paymentRef);
   const r = await settle(c.env, apps, pay, c.get("member").contactId);
-  return c.json({ ...view(await apps.form(), r.state), pay: r.pay, url: r.url });
+  return c.json(settled(await apps.form(), r));
 }));
 
 application.all("*", (c) => c.json({ error: "not_found" }, 404));
@@ -204,17 +249,46 @@ application.all("*", (c) => c.json({ error: "not_found" }, 404));
 /** Every 10 minutes: someone paid and closed the browser before coming back. Their application still goes in. */
 export async function settlePayments(env: Env): Promise<void> {
   if (env.MEMBER_APPLY !== "1" || !serviceReady(env) || !stripeReady(env)) return;
-  let waiting: Awaited<ReturnType<typeof payingNow>> = [];
-  try {
-    waiting = await payingNow(env);
-  } catch (e) {
-    console.error("payments_list_failed", e instanceof Error ? e.message : "");
-  }
+  const look = async () => {
+    try {
+      return await payingNow(env);
+    } catch (e) {
+      console.error("payments_list_failed", e instanceof Error ? e.message : "");
+      return { waiting: [], stuck: [] };
+    }
+  };
+  let { waiting, stuck } = await look();
+  let again = stuck.length > 0;
   for (const { contactId } of waiting) {
     try {
-      await settle(env, salesforceApplications(env, contactId), stripe(env), contactId);
+      const r = await settle(env, salesforceApplications(env, contactId), stripe(env), contactId);
+      if (r.pay === "stuck") again = true;
     } catch (e) {
       console.error("payment_settle_failed", e instanceof Error ? e.message : "");
     }
   }
+  if (again) ({ stuck } = await look());   // what this round put right is off it now
+  await tellStaff(env, stuck);
+}
+
+/** Stuck this long, and tried again since: time to tell someone. With the timer that is well inside the hour. */
+const TELL_AFTER_MS = 9 * 60_000;
+const TOLD = "paid_app_stuck_told";
+/** One email for each paid application that won't save. How many and where to look: never who, never what they answered. */
+async function tellStaff(env: Env, stuck: string[]): Promise<void> {
+  const told = Date.parse((await getState(env, TOLD))?.value ?? "") || 0;
+  const fresh = stuck.map((t) => Date.parse(t)).filter((t) => t > told && t <= Date.now() - TELL_AFTER_MS);
+  const to = (env.STAFF_ALERT_TO ?? "").trim().toLowerCase();
+  if (!fresh.length || !to) return;
+  const one = stuck.length === 1;
+  const mailed = await deliver(env, "paid-application", to, {
+    subject: `WCF app: ${one ? "a paid application hasn't saved" : `${stuck.length} paid applications haven't saved`}`, from: "admin",
+    lead: `${one ? "Someone paid the service dog application fee and their application" : `${stuck.length} people paid the service dog application fee and their applications`} couldn't be saved. The app tries again every 10 minutes.`,
+    after: [
+      "The payment went through, and nothing they typed is lost. They were told not to pay again.",
+      ...(env.APP_ORIGIN ? [`Who it is, and what Salesforce refused, is under Everything waiting: ${env.APP_ORIGIN}/work`] : []),
+    ],
+  });
+  if (mailed !== "failed") await setState(env, TOLD, new Date(Math.max(...fresh)).toISOString());
+  await audit(env, { actorName: "Payments", action: "member.application", outcome: mailed === "failed" ? "error" : "ok", detail: `told staff about ${stuck.length} paid and not saved (email ${mailed})` });
 }

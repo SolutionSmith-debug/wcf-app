@@ -90,12 +90,13 @@ function Sent({ on }: { on: string | null }) {
 
 /** Back from the card page, or still on the way to it. */
 function Paying({ form, onChange, onEnd }: { form: FormDef; onChange: (v: ApplicationView, news?: string | null) => void; onEnd: (why: string) => void }) {
-  const [at, setAt] = useState<{ kind: "checking" } | { kind: "open"; url: string | null } | { kind: "trouble"; text: string }>({ kind: "checking" });
+  const [at, setAt] = useState<{ kind: "checking" } | { kind: "open"; url: string | null } | { kind: "stuck"; listed: boolean } | { kind: "trouble"; text: string }>({ kind: "checking" });
   const ask = useCallback(async (how: "finishPayment" | "unlockApplication") => {
     setAt({ kind: "checking" });
     try {
       const r = await memberApi[how]();
       if (r.pay === "open") return setAt({ kind: "open", url: r.url });
+      if (r.pay === "stuck") return setAt({ kind: "stuck", listed: r.listed === true });
       onChange(r, r.pay === "sent" ? null : "You haven't been charged. Your application is open again, just as you left it.");
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) return onEnd(e.code);
@@ -110,6 +111,16 @@ function Paying({ form, onChange, onEnd }: { form: FormDef; onChange: (v: Applic
   }, [ask]);
 
   if (at.kind === "checking") return <><Heading>Checking your payment</Heading><p role="status">One moment. Please keep this page open.</p></>;
+  if (at.kind === "stuck") {
+    return (
+      <>
+        <Heading>Your payment went through</Heading>
+        <p className="notice-plain" role="alert">Your application hasn&rsquo;t saved yet. That&rsquo;s a problem on our side, and nothing you typed is lost. Please don&rsquo;t pay again or start over.</p>
+        <p>We keep trying, and it goes in by itself once the problem is fixed.{at.listed ? " WCF staff have it on their list too." : ""} Questions? Email <Mail />.</p>
+        <button type="button" className="btn-red" onClick={() => void ask("finishPayment")}>Check again</button>
+      </>
+    );
+  }
   if (at.kind === "trouble") {
     return (
       <>

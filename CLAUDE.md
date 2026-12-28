@@ -61,6 +61,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   files go to Salesforce, and the fee is paid on Stripe's page (`worker/stripe.ts`; a live key is refused unless
   `STRIPE_LIVE` is "1"). Closed unless `MEMBER_APPLY` is "1": set it only once `WCF_MemberApplication`, its objects and the
   `WCF_DogApplicationForm` static resource are in that org. Answers to the form's health part live in `WCF_Application_Health__c` and never go in emails or summaries.
+- The fee (Seth, Dec 28 2026): cards only, phone wallets included, so a payment works or fails at once. The application is saved as a trial and taken back before the card
+  page opens, so a refusal shows, with its question, before any money moves. One that still won't save after paying is tried every 10 minutes, listed under Everything waiting
+  (`paidApps`, Service dog) and emailed to `STAFF_ALERT_TO` within the hour, naming nobody. Its reason is what Salesforce refused, never an answer or which health question.
 - **Application review** (`/service-dog/application/:id`, `worker/dog-review.ts`, Apex `WCF_AppDogReview`): staff read an application and log
   each contact with its references. The reviewer role may read the health answers (Seth, Dec 23 2026); they load only when asked for and each
   look is logged. The provider's letter and the VA letter are health files (Seth, Dec 27 2026): with the health answers, and each opening is logged too. Everyone else reads only

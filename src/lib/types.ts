@@ -288,8 +288,8 @@ export interface ApplicationData extends ApplicationView {
   me: { firstName: string; lastName: string; email: string; phone: string };
   canPay: boolean;
 }
-/** After the card page: sent, still open to pay, or closed without paying. */
-export interface ApplicationPay extends ApplicationView { pay: "sent" | "open" | "closed"; url: string | null }
+/** After the card page: sent, still open to pay, closed without paying, or paid and not saved yet (listed = WCF staff have it on their list). */
+export interface ApplicationPay extends ApplicationView { pay: "sent" | "open" | "closed" | "stuck"; url: string | null; listed?: boolean }
 
 export interface MemberSessionInfo {
   idleSeconds: number; expiresAt: number; sampleData: boolean; noticesChanged: boolean;

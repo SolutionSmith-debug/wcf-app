@@ -268,13 +268,23 @@ describe("who may ask", () => {
   });
 
   it("sample mode can show a track's own list", async () => {
-    const want = { resiliency: ["accounts", "binders", "classQuestions", "recordings", "signups", "weeklyChecks"], k9: ["dogQuestions", "dogRecords", "heats", "quizzes", "sessions", "signups", "uploads"], community: ["hoursToApprove", "signups", "volunteerHours"] };
+    const want = { resiliency: ["accounts", "binders", "classQuestions", "recordings", "signups", "weeklyChecks"], k9: ["dogQuestions", "dogRecords", "heats", "paidApps", "quizzes", "sessions", "signups", "uploads"], community: ["hoursToApprove", "signups", "volunteerHours"] };
     for (const [track, own] of Object.entries(want)) {
       const mock = makeEnv({ DEV_MOCK: "1", DEV_MOCK_TRACK: track });
       const d = await (await call(mock, `${LOCAL}/api/todo`, { cookie: cookieFrom(await call(mock, `${LOCAL}/auth/login?return=/work`)) })).json<TodoData>();
       expect(d.areas.filter((a) => a !== "followups").sort(), track).toEqual(["asks", "approvals", "approved", ...own].sort());
       expect([d.tracks, d.work.every((w) => w.track === track), d.shop], track).toEqual([[track], true, track === "community"]);
     }
+  });
+});
+
+describe("a paid application that hasn't saved", () => {
+  it("names the person and what Salesforce refused, under Service dog, and nothing else", () => {
+    const [row] = cleanTodo({ areas: { paidApps: [{ id: id(30), personId: PERSON, who: "Pat Paid", why: "Invalid email address: Vet Email", since: etDay(-1), answers: "SECRET", ref: "cs_test_SECRET" }] } }).items;
+    expect(row).toMatchObject({ area: "paidApps", title: "Pat Paid", href: `/person/${PERSON}`, since: etDay(-1) });
+    expect(row.detail).toContain("Salesforce said: Invalid email address: Vet Email");
+    expect(JSON.stringify(row)).not.toContain("SECRET");
+    expect(TODO_AREAS.paidApps.track).toBe("k9");
   });
 });
 

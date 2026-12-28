@@ -5,9 +5,10 @@ import { cleanAnswers, fileType, finalAnswers, problemWith, problems, shows } fr
 import { createInvite } from "../worker/member-store";
 import { forgetForm } from "../worker/application-data";
 import { settlePayments } from "../worker/application";
+import { readOutbox } from "../worker/mail";
 import { call, makeEnv } from "./helpers";
 import { DRAFT_ID, FORM, FakeSalesforce, FakeStripe, GOOD, JPG, PDF, SF } from "./application-helpers";
-import { APP, Browser, CONTACT_A, GOOD_PHOTO, GOOD_PW, outside } from "./member-helpers";
+import { APP, Browser, CONTACT_A, GOOD_PHOTO, GOOD_PW, json, outside } from "./member-helpers";
 import type { Env } from "../worker/types";
 
 const e = makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP, SF_MEMBER_URL: SF, SF_MEMBER_CLIENT_ID: "svc-id", SF_MEMBER_CLIENT_SECRET: "svc-secret", STRIPE_KEY: "sk_test_unit", MEMBER_APPLY: "1" });
@@ -182,9 +183,99 @@ describe("sending it", () => {
       ready();
       await b.post(`${P}/submit`);
       st.pay("cs_test_000000000001", over);
-      expect(await b.post(`${P}/finish`)).toEqual({ status: 502, body: { error: "pay_unavailable" } });
+      expect(await b.post(`${P}/finish`)).toMatchObject({ status: 200, body: { status: "paying", pay: "stuck", listed: true } });
+      expect(sf.of(CONTACT_A).why).toBe("The payment doesn't match the application");
       expect(sf.calls.some((x) => x.op === "submit")).toBe(false);
     });
+  it("shows what Salesforce would refuse before the card page, and names the question", async () => {
+    const b = await member();
+    ready({ ...GOOD, pets: "Yes", dogs: [{ name: "Rex" }, { name: "Max" }] });
+    sf.refuses = { error: "cant_save", questions: ["name", "dogs.1.name", "why", "somethingElse"], why: "Invalid email address: Test Field" };
+    const r = await b.post(`${P}/submit`);
+    expect(r.status).toBe(409);
+    // "why" is hidden for these answers and the last one isn't on the form: neither is named.
+    expect(r.body).toEqual({ error: "cant_save", problems: [{ section: "a", key: "name", label: "Name", text: expect.any(String) }, { section: "a", key: "dogs.1.name", label: "Dog 2: Name", text: expect.any(String) }] });
+    expect(st.seen).toHaveLength(0);
+    expect(sf.of(CONTACT_A).status).toBe("draft");
+    expect(sf.calls.filter((x) => ["try", "pay"].includes(x.op))).toEqual([{ op: "try", contact: CONTACT_A, body: { contact: CONTACT_A, answers: { ...GOOD, pets: "Yes", dogs: [{ name: "Rex" }, { name: "Max" }] }, files: ["dd214"], ip: "203.0.113.7" } }]);
+    // With a waiver code it is refused the same way.
+    ready({ ...GOOD, waiverCode: "FREE" });
+    expect(await b.post(`${P}/submit`)).toMatchObject({ status: 409, body: { error: "cant_save", problems: [{ key: "name" }] } });
+    // Fixed: the card page opens.
+    sf.refuses = null;
+    ready();
+    expect((await b.post(`${P}/submit`)).body).toMatchObject({ status: "paying" });
+  });
+  it("a trial Salesforce doesn't answer opens no card page either", async () => {
+    const b = await member();
+    ready();
+    vi.restoreAllMocks();
+    outside((u, init) => (u.pathname.endsWith("/try") ? json({ error: "server_error" }, 500) : sf.answer(u, init) ?? st.answer(u, init)));
+    expect(await b.post(`${P}/submit`)).toEqual({ status: 502, body: { error: "salesforce_unavailable" } });
+    expect(st.seen).toHaveLength(0);
+  });
+  it("paid and it won't save: they are told, staff get one email that names nobody, and it goes in once it can", async () => {
+    const mails = async () => (await env.DB.prepare("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'paid-application'").first<{ n: number }>())!.n;
+    const staff = { ...e, STAFF_ALERT_TO: "admin@example.org" };
+    const b = await member();
+    ready();
+    await b.post(`${P}/submit`);
+    st.pay("cs_test_000000000001");
+    Object.assign(sf, { refuses: { error: "cant_save", questions: ["name"], why: "Invalid email address: Test Field" }, refusesTrial: false });
+    expect((await b.post(`${P}/finish`)).body).toMatchObject({ status: "paying", pay: "stuck", listed: true, answers: {} });
+    expect(sf.of(CONTACT_A)).toMatchObject({ status: "paying", why: "Invalid email address: Test Field" });
+    // Just now: the next round may still put it right.
+    await settlePayments(staff);
+    expect(await mails()).toBe(0);
+    sf.of(CONTACT_A).stuck = new Date(Date.now() - 12 * 60_000).toISOString();
+    await settlePayments(staff);
+    await settlePayments(staff);
+    expect(await mails()).toBe(1);
+    const held = (await readOutbox(staff)).find((m) => m.subject.includes("paid application"))!;
+    expect(held).toMatchObject({ to: "admin@example.org", subject: "WCF app: a paid application hasn't saved" });
+    expect(held.text).toContain(`${APP}/work`);
+    expect(held.text).not.toMatch(/Ann|003WK|cs_test|350|Invalid email|Test Field/);
+    // Someone else's, later, is a new email.
+    Object.assign(sf.of("003WK0000000BBBBBB"), { status: "paying", answers: GOOD, ref: "cs_test_000000000099", stuck: new Date(Date.now() - 10 * 60_000).toISOString() });
+    await settlePayments(staff);
+    expect(await mails()).toBe(2);
+    sf.refuses = null;
+    await settlePayments(staff);
+    expect(sf.of(CONTACT_A)).toMatchObject({ status: "submitted", stuck: null });
+    expect(await mails()).toBe(2);
+    const log = JSON.stringify((await env.DB.prepare("SELECT * FROM audit_log").all()).results);
+    expect(log.match(/fee paid, but the application did not save/g)).toHaveLength(1);
+    expect(log).not.toMatch(/Invalid email|cs_test|example\.org/);
+  });
+  it("it went in and only the answer was lost: it reads as sent", async () => {
+    const b = await member();
+    ready();
+    await b.post(`${P}/submit`);
+    st.pay("cs_test_000000000001");
+    vi.restoreAllMocks();
+    outside((u, init) => {
+      const r = sf.answer(u, init) ?? st.answer(u, init);
+      return u.pathname.endsWith("/submit") ? new Response("late", { status: 504 }) : r;
+    });
+    expect((await b.post(`${P}/finish`)).body).toMatchObject({ status: "submitted", pay: "sent" });
+  });
+  it("paid, and Salesforce is down altogether: says it is paid, and doesn't claim staff know", async () => {
+    const b = await member();
+    ready();
+    await b.post(`${P}/submit`);
+    st.pay("cs_test_000000000001");
+    vi.restoreAllMocks();
+    outside((u, init) => (/\/(submit|stuck)$/.test(u.pathname) ? new Response("no", { status: 503 }) : sf.answer(u, init) ?? st.answer(u, init)));
+    expect((await b.post(`${P}/finish`)).body).toMatchObject({ status: "paying", pay: "stuck", listed: false });
+  });
+  it("leaves off a payer's address Salesforce wouldn't take, rather than lose the application over it", async () => {
+    const b = await member();
+    ready();
+    await b.post(`${P}/submit`);
+    st.pay("cs_test_000000000001", { customer_details: { email: "jos\u00e9@example.org" } });
+    expect((await b.post(`${P}/finish`)).body).toMatchObject({ pay: "sent" });
+    expect(sf.of(CONTACT_A).sent).toMatchObject({ payment: { email: null } });
+  });
   it("going back to change something closes the card page first", async () => {
     const b = await member();
     ready();
