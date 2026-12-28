@@ -10,6 +10,7 @@ import type { DnaInput } from "./dog-dna";
 import type { DogLabs, DogList, DogProfile } from "./dog-health";
 import type { StaffDue, StaffUploads, UploadsShow } from "./handler";
 import type { DoctorCall, DoctorInput, DoctorPanelData, DoctorSent } from "./doctor";
+import { markFor } from "./page-mark";
 import { maybeSaved, saveOnce } from "./save-once";
 import type { ApprovalAsk, ApprovalQueue, ApprovalRequest } from "./approvals-types";
 import type { MergeAsk, MergeOne, MergePair, MergePerson } from "./merge-types";
@@ -44,6 +45,7 @@ export const SIGNED_OUT_EVENT = "wcf:signed-out";
 export async function send<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
+  for (const [k, v] of Object.entries(markFor(path))) headers.set(k, v);
   if (init.method && init.method !== "GET") {
     headers.set("X-WCF-App", "1");
     if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");

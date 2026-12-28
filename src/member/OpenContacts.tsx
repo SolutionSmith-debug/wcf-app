@@ -29,7 +29,7 @@ export function OpenContacts({ onEnd }: { onEnd: (why: string) => void }) {
         {coaches.length > 0 && <><h3 className="sub-h">Class coaches</h3><People rows={coaches} what="coaches" /></>}
         {alumni.length > 0 && <><h3 className="sub-h">Alumni</h3><People rows={alumni} what="alumni" /></>}
       </section>
-      {d?.me.may && <Mine key={`${d.me.open}${d.me.help.join()}`} me={d.me} onChanged={r.retry} onEnd={onEnd} />}
+      {d?.me.may && <Mine key={`${d.me.open}${d.me.help.join()}`} me={d.me} onChanged={r.retry} />}
     </>
   );
 }
@@ -54,9 +54,9 @@ const People = ({ rows, what }: { rows: OpenPerson[]; what: string }) => (
 );
 
 /** The reader's own choice. It starts off, and only they can switch it on. */
-function Mine({ me, onChanged, onEnd }: { me: MemberContacts["me"]; onChanged: () => void; onEnd: (why: string) => void }) {
+function Mine({ me, onChanged }: { me: MemberContacts["me"]; onChanged: () => void }) {
   const [help, setHelp] = useState<Help[]>(me.help);
-  const { busy, msg, act } = useActs(messageError, onEnd);
+  const { busy, msg, act } = useActs(messageError);
   const save = (on: boolean) => act(async () => {
     await memberApi.openToContact(on, on ? help : []);
     onChanged();

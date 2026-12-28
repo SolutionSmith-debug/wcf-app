@@ -54,7 +54,7 @@ export function useBook(side: Side, n: number, onEnd: (why: string) => void): Bo
   const [entries, setEntries] = useState<WorkbookEntry[]>([]);
   const [support, setSupport] = useState(0);
   const [at, setAt] = useState("");
-  const { busy, msg, act } = useActs(bookError, onEnd);
+  const { busy, msg, act } = useActs(bookError);
   useEffect(() => {
     if (!r.data) return;
     setEntries(r.data.entries);

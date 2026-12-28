@@ -3,6 +3,8 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { ApiError } from "../lib/api";
+import { markFor } from "../lib/page-mark";
+import { keepPage } from "../member/keep-page";
 import { PhotoPicker, photoError, type Picked } from "../member/PhotoPicker";
 import { toJpeg } from "../member/photo-crop";
 
@@ -13,7 +15,7 @@ const TIPS = ["Just your dog, with their face easy to see.", "No people in the p
 const STAFF_TIPS = ["Just the dog, with their face easy to see.", "No people in the picture."];
 
 async function send(url: string, jpeg: Blob): Promise<void> {
-  const res = await fetch(url, { method: "POST", body: jpeg, credentials: "same-origin", headers: { Accept: "application/json", "Content-Type": "image/jpeg", "X-WCF-App": "1" } });
+  const res = await fetch(url, { method: "POST", body: jpeg, credentials: "same-origin", headers: { Accept: "application/json", "Content-Type": "image/jpeg", "X-WCF-App": "1", ...markFor(url) } });
   if (res.ok) return;
   const b = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   throw new ApiError(res.status, typeof b.error === "string" ? b.error : `http_${res.status}`, b);
@@ -54,7 +56,7 @@ export function DogPhoto({ url, name, has, staff = false, onSaved }: { url: stri
     try {
       const out = await toJpeg(picked.bmp, picked.frame);
       if (!out) throw new ApiError(0, "cant_draw");
-      await send(url, out.blob);
+      await (staff ? send(url, out.blob) : keepPage(() => send(url, out.blob)));
       setSaved(out.preview);
       close();
       onSaved?.();

@@ -55,7 +55,7 @@ export function MyWorkoutsPage({ place, tabs, community, fit, fitProblem, fitRet
   const row = place.slot ? w.rows[place.slot - 1] : undefined;
   if (place.slot && !row) return <Gone />;
   return row ? <OneExercise key={`${w.ref}-${place.slot}`} w={w} row={row} slot={place.slot!} lifts={data.lifts} had={r.data?.lifts ?? data.lifts} world={l.data} change={change} />
-    : <OneWorkout key={w.ref} w={w} lifts={data.lifts} community={community} change={change} onDid={onDid} onEnd={onEnd} />;
+    : <OneWorkout key={w.ref} w={w} lifts={data.lifts} community={community} change={change} onDid={onDid} />;
 }
 
 const Gone = () => (
@@ -101,7 +101,7 @@ function List({ list, children }: { list: MyWorkout[]; children: ReactNode }) {
 
 // ── one workout ──────────────────────────────────────────────────────────────
 
-function OneWorkout({ w, lifts, community, change, onDid, onEnd }: { w: MyWorkout; lifts: BuiltLift[]; community: boolean; change: Change; onDid: (p: LiftDone) => void; onEnd: (why: string) => void }) {
+function OneWorkout({ w, lifts, community, change, onDid }: { w: MyWorkout; lifts: BuiltLift[]; community: boolean; change: Change; onDid: (p: LiftDone) => void }) {
   const today = todayEt(), [sure, setSure] = useState(false);
   const a = useAction(workoutError);
   const remove = () => void a.run(async () => {
@@ -128,7 +128,7 @@ function OneWorkout({ w, lifts, community, change, onDid, onEnd }: { w: MyWorkou
         <p>Add the workout to your log, so it counts in your weeks and your challenges.</p>
         <button type="button" className="btn-red" onClick={() => onDid({ ref: "", title: w.title, activity: "Strength", minutes: null })}><Icon name="dumbbell" />Add it to my log</button>
       </section>
-      <ShareWorkout w={w} community={community} onEnd={onEnd} />
+      <ShareWorkout w={w} community={community} />
       <Private />
       <Message msg={a.msg} />
       {!sure ? <p><button type="button" className="link-btn" onClick={() => setSure(true)}>Delete this workout</button></p> : (

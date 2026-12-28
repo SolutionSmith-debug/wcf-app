@@ -61,13 +61,18 @@ export default function MemberApp({ page: at, n, event, tab, lift, mine, view, c
     const session = await memberApi.session();
     setState({ kind: "in", session });
   }, []);
+  /** Opens the app for whoever is signed in now. refresh, above, only asks again about the person this page belongs to. */
+  const enter = useCallback(async () => {
+    const session = await memberApi.openSession();
+    setState({ kind: "in", session });
+  }, []);
   const check = useCallback(() => {
     setState({ kind: "loading" });
-    refresh().catch((e) => {
+    enter().catch((e) => {
       const out = e instanceof ApiError && (e.status === 401 || e.code === "not_set_up");
       setState(out ? { kind: "out", ended: e.code === "idle" || e.code === "expired" ? e.code : null } : { kind: "down" });
     });
-  }, [refresh]);
+  }, [enter]);
   useEffect(check, [check]);
 
   // "Sign out" ends the sign-in for every tab of this browser, but only the tab it was pressed in knew. Another tab kept its
@@ -81,17 +86,17 @@ export default function MemberApp({ page: at, n, event, tab, lift, mine, view, c
     const t = new BroadcastChannel("wcf-member-signed-out");
     t.onmessage = () => {
       if (!signedIn.current) return;
-      memberApi.session().catch((e: unknown) => { if (e instanceof ApiError && e.status === 401) setState({ kind: "out", ended: null }); });
+      memberApi.session().catch((e: unknown) => { if (e instanceof ApiError && e.status === 401) setState({ kind: "out", ended: e.code === "someone_else" ? e.code : null }); });
     };
     tabs.current = t;
     return () => { tabs.current = null; t.close(); };
   }, []);
 
   const onIn = useCallback(async () => {
-    await refresh();
+    await enter();
     // Signing in on the application page carries on with the application.
     if (page !== "apply") navigate("/member");
-  }, [refresh, page]);
+  }, [enter, page]);
   const end = useCallback((why: string) => {
     if (why === "out" || why === "everywhere") tabs.current?.postMessage("out");
     setState({ kind: "out", ended: why === "unauthenticated" ? null : why });
@@ -179,7 +184,7 @@ function Pages({ page, n, event, tab, lift, mine, view, command, athlete, post, 
       {page === "checkin" && <CheckinPage onEnd={onEnd} />}
       {page === "checks" && <ChecksPage week={n} onEnd={onEnd} />}
       {page === "graduates" && <GraduatesPage onEnd={onEnd} community={session.communityOpen} />}
-      {page === "help" && <NearbyPage onEnd={onEnd} />}
+      {page === "help" && <NearbyPage />}
       {page === "community" && <ForumPage post={post} onEnd={onEnd} fitness={session.fitnessOpen} />}
       {page === "messages" && <MessagesPage onEnd={onEnd} fitness={session.fitnessOpen} />}
       {page === "fromWcf" && <FromWcfPage onEnd={onEnd} program={me?.program === true} />}

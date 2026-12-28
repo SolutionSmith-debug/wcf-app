@@ -17,6 +17,7 @@ import { Agree, BotAsks, CodeField, EmailField, MemberFrame, Message, NewPasswor
 const ENDED: Record<string, string> = {
   idle: "You were signed out after 30 minutes without activity, to keep your information private.",
   expired: "Your sign-in reached its 12-hour limit. Sign in again to continue.",
+  someone_else: "Someone signed in to another account on this browser, so the page that was open here closed. Sign in to continue.",
   out: "You're signed out.",
   everywhere: "You're signed out on every device.",
 };

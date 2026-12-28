@@ -10,7 +10,8 @@
 
 import { Hono } from "hono";
 import { createMiddleware } from "hono/factory";
-import { open } from "./crypto";
+import { PAGE_MARK } from "../src/lib/page-mark";
+import { open, sameHex } from "./crypto";
 import { useMock } from "./data";
 import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
 import { sendMail, type MailKind } from "./mail";
@@ -18,7 +19,7 @@ import { under } from "./counter";
 import {
   CODE_LIMIT, DAY_MAX, MAIL_ALL_LIMIT, MAIL_LIMIT, MEMBER_ABSOLUTE_S, MEMBER_IDLE_S, NETWORK_LIMIT, PASSWORD_ALL_LIMIT, PASSWORD_LIMIT,
   alreadyJoined, checkCode, checkInvite, cleanEmail, clearSlowDown, countDay, createMemberSession, dropCookie, emailMac, endEverywhere, endMemberSession,
-  keepCode, keepInvite, knownDevice, loadMember, memberKey, openAccount, pendingCode, rememberDevice, renewInvite, slowDown,
+  keepCode, keepInvite, knownDevice, loadMember, memberKey, openAccount, pageMark, pendingCode, rememberDevice, renewInvite, slowDown,
   labelOf, startCode, uncount, useCode, type MC,
 } from "./member-store";
 import {
@@ -64,6 +65,9 @@ export const requireMember = createMiddleware<{ Bindings: Env; Variables: Member
     dropCookie(c, "member");
     return c.json({ error: m === "none" ? "unauthenticated" : m }, 401);
   }
+  // A page someone else left open, after this member signed in on the same browser. Only that page is refused: this sign-in stays.
+  const mark = c.req.header(PAGE_MARK);
+  if (mark !== undefined && !sameHex(mark, await pageMark(c.env, m.memberId))) return c.json({ error: "someone_else" }, 401);
   // One account asking for far too much (flood.ts; sample data on your own computer is never counted, as there). After a very large day each request weighs more, so it slows and never stops.
   const heavy = m.today >= DAY_MAX && !isShared(c.env, m.contactId);
   if (!useMock(c.env, c.req.url) && !(await under(c.env.PERSON_LIMIT, `member ${m.memberId}`, heavy ? 100 : 1))) return wait(c, 60);
@@ -369,8 +373,9 @@ member.get("/sample/supporter", sampleSignIn("sample-supporter", "003SAMPLE00000
  */
 const quietLeft = (seenAt: number): number => Math.max(1, MEMBER_IDLE_S - Math.max(0, now() - seenAt));
 
-member.get("/session", requireMember, noInput, (c) =>
+member.get("/session", requireMember, noInput, async (c) =>
   c.json({
+    page: await pageMark(c.env, c.get("member").memberId),
     idleSeconds: quietLeft(c.get("member").seenAt), expiresAt: c.get("member").createdAt + MEMBER_ABSOLUTE_S, sampleData: useMock(c.env, c.req.url),
     noticesChanged: c.get("member").noticeVersion !== NOTICE_VERSION, applyOpen: applyOpen(c.env, c.req.url),
     communityOpen: communityOpen(c.env, c.req.url), fitnessOpen: fitnessOpen(c.env, c.req.url), labsOpen: labsOpen(c.env, c.req.url), foodOpen: foodOpen(c.env, c.req.url), workbookOpen: workbookOpen(c.env, c.req.url), dogLessonsOpen: handlersMayLook(c.env, c.req.url), shopOpen: shopOpen(c.env, c.req.url), tagOpen: tagOpen(c.env, c.req.url),
