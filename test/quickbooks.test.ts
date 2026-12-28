@@ -176,6 +176,14 @@ describe("the connection", () => {
     expect(await read(on(), cookie)).toEqual({ state: "ready" });
   });
 
+  it("says when the same connection also adds Stripe payments to these books", async () => {
+    world();
+    const live = on({ BOOKS_WRITE: "real", BOOKS_STRIPE_KEY: ["rk", "live", "unit".repeat(4)].join("_") }), cookie = await staff(live);
+    expect(await read(live, cookie)).toEqual({ state: "ready", adds: true });
+    expect(await read((await connected(live)).e, cookie)).toMatchObject({ state: "ok", adds: true });
+    expect(await read(on({ BOOKS_WRITE: "practice", QBO_TEST_CLIENT_ID: "t", QBO_TEST_CLIENT_SECRET: "t", BOOKS_STRIPE_KEY: ["rk", "test", "unit".repeat(4)].join("_") }), cookie)).not.toHaveProperty("adds");
+  });
+
   it("connects through Intuit's page, and keeps the keys encrypted", async () => {
     const seen = world(), e = on(), cookie = await staff(e), u = await ask(e, cookie);
     expect(u.origin + u.pathname).toBe("https://appcenter.intuit.com/connect/oauth2");
