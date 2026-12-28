@@ -35,7 +35,8 @@ export function tagFake(u: URL, init?: RequestInit): Response | undefined {
       insurer: "Sample Mutual", policy: "UMB-000123", passed: [{ kind: "Public Access Test", test: "Sample test", passedOn: "2026-05-20", until: null, score: 91, notes: "staff leak", evaluator: "Pat Staff" }],
       training: [{ kind: "Task Training", earned: null, startedOn: "2026-01-05", endedOn: "2026-05-01", hours: 240, trainer: "Pat Staff" }],
       modules: [{ n: 1, title: "Sample module", passedOn: "2026-07-01", signedOn: null, score: 88 }], papers: [{ kind: "Insurance", what: null, dated: "2026-08-01", due: "2027-08-01", note: "staff leak" }],
-      sessions: [{ day: "2026-12-02", minutes: 20, skills: ["Heel"], note: "private note" }, { day: "2026-12-01", minutes: 45, skills: ["Sit", "Down"], note: "private note" }], more: false,
+      sessions: [{ day: "2026-12-02", minutes: 20, skills: ["Heel"], note: "private note", loggedAt: "2026-12-03T02:00:00.000Z", staffNote: "staff leak",
+        where: { time: "14:05", zone: "America/New_York", place: "Near Sampletown, FL", name: "Hardware store", lat: 26.934, lng: -80.1, weather: { tempF: 72.3, humidity: 64, dewF: 59.4, pressure: 30.05, windMph: 8, windFrom: "ESE", sky: "Partly Cloudy", station: "Sample Airport (KSMP)", miles: 3.2, at: "2026-12-02T18:53:00.000Z" } } }, { day: "2026-12-01", minutes: 45, skills: ["Sit", "Down"], note: "private note" }], more: false,
       levels: [{ skill: "Heel", percent: 80, setOn: "2026-12-02" }] });
   }
   if (route !== "me") {

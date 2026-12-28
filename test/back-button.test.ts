@@ -6,6 +6,12 @@ import { memberParent, memberRecord, staffBackLabel, staffParent } from "../src/
 const ID = "a0YSAMPLE000004";
 
 describe("the Back button", () => {
+  it("goes from a large event's summary to its checklist, and from there to the list", () => {
+    const at = (view: string) => routeAt(`/large-events/a6PSAMPLE000001/${view}`);
+    expect(at("checklist")).toMatchObject({ name: "largeEvent", view: "checklist" });
+    expect(staffParent(at("summary"))?.href).toBe("/large-events/a6PSAMPLE000001/checklist");
+    expect(staffParent(at("checklist"))?.href).toBe("/large-events");
+  });
   it("returns to the page this one was opened from", () => {
     expect(nextCameFrom("/work", "/person/003SAMPLE0000002", null)).toEqual({ from: "/work", steps: 1 });
   });

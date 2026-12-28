@@ -7,13 +7,14 @@ import { addedText, nightsText, peopleHref, personHref, waitingText, type ClassP
 import { peopleApi, peopleErrorText } from "../lib/class-people-api";
 import { shortDate } from "../lib/format";
 import { navigate, onLink } from "../lib/router";
+import { chatApi, chatErrorText } from "../lib/team-chat-api";
 import { useData } from "../lib/useData";
 
 /**
  * The class dashboard (Seth and A.J., Dec 28 2026): whoever runs a class sees a line on each person in it and opens a
  * summary of one. It is the Home page of someone on the Class facilitator track, who does none of the work before a class.
  */
-export function ClassPeoplePage({ cohort }: { cohort: string | null }) {
+export function ClassPeoplePage({ cohort, home = false }: { cohort: string | null; home?: boolean }) {
   const { data: d, err, retry } = useData(() => peopleApi.board(cohort), cohort ?? "", { text: peopleErrorText });
   const c = d?.cohort ?? null;
   return (
@@ -22,6 +23,7 @@ export function ClassPeoplePage({ cohort }: { cohort: string | null }) {
         <h1>Class dashboard</h1>
         <p className="fresh">Everyone in the class: who came, what they asked or wrote, and their intake.</p>
       </div>
+      {home && <AskedOfYou />}
       {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && d.classes.length > 1 && (
@@ -43,6 +45,19 @@ export function ClassPeoplePage({ cohort }: { cohort: string | null }) {
         </Section>
       )}
     </>
+  );
+}
+
+/** Their Home has no list of everything waiting, so what a colleague asked of them in Team chat is said here: how many, never the words. */
+function AskedOfYou() {
+  const { data: d, err } = useData(() => chatApi.list("me", 1), "asked", { text: chatErrorText });
+  if (err) return <p className="hint">Can&rsquo;t check right now whether anyone asked something of you in Team chat.</p>;
+  if (!d || d.waiting === 0) return null;
+  return (
+    <Section id="cp-asked" title="Asked of you" count={d.waiting}>
+      <p>{d.waiting === 1 ? "Something is" : `${d.waiting} things are`} waiting for you in Team chat.</p>
+      <p><a className="go" href="/team-chat?show=me" onClick={onLink}>Open Team chat</a></p>
+    </Section>
   );
 }
 

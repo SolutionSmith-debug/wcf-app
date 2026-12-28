@@ -35,6 +35,8 @@ QBO_TEST_CLIENT_SECRET=
 # Optional: Ads and website results (README). Sample data needs neither.
 GOOGLE_REPORTS_KEY=
 META_ADS_TOKEN=
+# Optional: a free PubMed key for Health studies (README). Sample data needs none.
+PUBMED_KEY=
 # Website events (optional locally; sample mode uses a made-up website). Never real values here.
 # WP_USER=
 # WP_APP_PASSWORD=

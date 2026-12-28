@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>What staff wrote on a large event's checklist: an item, who leads a kind of work, a gate decision, a scorecard line or an open question. The items themselves are in the static resource WCF_EventChecklist.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>true</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <externalSharingModel>ControlledByParent</externalSharingModel>
+    <label>Event Check</label>
+    <nameField>
+        <displayFormat>ECHECK-{00000}</displayFormat>
+        <label>Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Event Checks</pluralLabel>
+    <sharingModel>ControlledByParent</sharingModel>
+</CustomObject>

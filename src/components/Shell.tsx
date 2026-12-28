@@ -5,6 +5,7 @@ import type { SessionInfo } from "../lib/types";
 import { LegalFooter } from "./LegalFooter";
 import { ANNOUNCER_ID } from "../lib/announce";
 import { AlertBell } from "./AlertBell";
+import { ChatBell } from "./ChatBell";
 import { QuickFind } from "./QuickFind";
 import { Icon } from "./Icon";
 import { OwnMenu } from "./OwnMenu";
@@ -27,6 +28,7 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
   { id: "top", label: null, items: [
     { href: "/", label: "Home", route: "home" },
     { href: "/resiliency/run", label: "Run a class", route: "runClass", only: "facilitator" },
+    { href: "/team-chat", label: "Team chat", route: "teamChat" },
     { href: "/alerts", label: "Alerts", route: "alerts" },
     { href: "/summary", label: "Summaries", route: "summary" },
     { href: "/time", label: "My time", route: "time" },
@@ -81,12 +83,12 @@ export const menuFor = (mine: MyTrack): typeof NAV =>
 const asGroups = (nav: typeof NAV): MenuGroup[] => nav.map((g) => ({ ...g, items: g.items.map((x) => ({ id: x.route, href: x.href, label: x.label })) }));
 export const EVERY_PAGE = asGroups(NAV);
 export const ownGroups = (mine: MyTrack): MenuGroup[] => asGroups(menuFor(mine));
-/** Pages reached from the phone's More tab: everything without a tab of its own (Alerts has the bell). */
-const UNDER_MORE = new Set<Route["name"]>(PAGES.map((x) => x.route).filter((r) => r !== "home" && r !== "approvals" && r !== "people" && r !== "alerts" && r !== "runClass"));
+/** Pages reached from the phone's More tab: everything without a tab of its own (Alerts and Team chat are in the header). */
+const UNDER_MORE = new Set<Route["name"]>(PAGES.map((x) => x.route).filter((r) => r !== "home" && r !== "approvals" && r !== "people" && r !== "alerts" && r !== "teamChat" && r !== "runClass"));
 
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
-  home: "Home", work: "Everything waiting", person: "Person", mergePair: "Two records side by side", merge: "Record merge", people: "People", resiliency: "Resiliency", teams: "Resiliency teams", nextClass: "Next class", classNotes: "Class notes", classPeople: "Class dashboard", classPerson: "One person in a class", runClass: "Run a class", missionBrief: "Mission Brief", classSlides: "Class slides", formTime: "Time on forms", k9: "Service Dog", dogReview: "Application review", dogs: "Dogs", dog: "One dog", handlerUploads: "Handler uploads",
+  home: "Home", teamChat: "Team chat", work: "Everything waiting", person: "Person", mergePair: "Two records side by side", merge: "Record merge", people: "People", resiliency: "Resiliency", teams: "Resiliency teams", nextClass: "Next class", classNotes: "Class notes", classPeople: "Class dashboard", classPerson: "One person in a class", runClass: "Run a class", missionBrief: "Mission Brief", classSlides: "Class slides", formTime: "Time on forms", k9: "Service Dog", dogReview: "Application review", dogs: "Dogs", dog: "One dog", handlerUploads: "Handler uploads",
   summary: "Summaries", systems: "Systems & Governance", staffAccess: "Staff access", training: "Handler training", trainingSessions: "One-on-one sessions", trainingSession: "One-on-one session", dogLessons: "3D dog lessons", weeklyChecks: "Weekly checks", workbook: "Workbook questions", time: "My time", finance: "Finances", store: "Shop", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
   approvals: "Approvals", board: "Board review", boardCycle: "Board review", boardRoster: "Board roster", boardRegister: "Governance register",
   alerts: "Alerts", alertSettings: "Alerts and reports settings",
@@ -104,7 +106,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
   const shown = useRef(page);
 
   useEffect(() => {
-    document.title = `${TITLES[route.name] ?? "Staff app"} · WCF`;
+    document.title = `${TITLES[route.name] ?? "Team Room"} · WCF Team Room`;
     return () => { document.title = "WCF"; };
   }, [route.name]);
 
@@ -147,11 +149,13 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
       {/* Not a plain #main link: the browser's own step would make the Back button forget where this page was opened from. */}
       <JumpTo className="skip cut" id="main">Skip to content</JumpTo>
       <header className="top">
-        <a href="/" onClick={onLink} className="brand" aria-label="WCF Home">
+        <a href="/" onClick={onLink} className="brand" aria-label="WCF Team Room, Home">
           <img src="/brand-white.png" alt="Warriors Choice Foundation" width="292" height="38" />
+          <span className="brand-room">Team Room</span>
         </a>
         <div className="top-right">
           {!facilitator && <QuickFind pages={groups.flatMap((g) => g.items)} />}
+          <ChatBell route={route} />
           {!facilitator && <AlertBell route={route} />}
           <span className="org" title="Which Salesforce org this app is reading">{session.org}</span>
           <span className="who">{session.user.name}{mine.track && <span className="who-track">{TRACK_LABEL[mine.track]}</span>}</span>

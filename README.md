@@ -231,6 +231,11 @@ Staff with the Salesforce permission set `WCF_Website_Events` choose on **App ev
 members see in the app, and what it says. Events are Salesforce campaigns (see `salesforce/README.md`, "Volunteers and donors"); a
 volunteer event shows by itself, others only when chosen, and one marked Private never does. This is separate from the website's lists.
 
+## Team chat
+The staff side is called the Team Room. Its chat, `/team-chat`, runs as the signed-in staff member through `WCF_AppTeamChat`; messages are kept in Salesforce
+only. It has no switch: it works once the class, its two objects and the class access in `WCF_App_User` are in the org, and before that the page says it isn't
+available. The page looks for new messages once a minute while someone is using it, and the count in the header every 5 minutes. An ask sends one neutral email through the same mail settings as every other email.
+
 ## Event sign-ups
 Staff with `WCF_Volunteer_Staff` see on **Event sign-ups** who signed up for which events, who came, and who agreed to the volunteer
 policies, and add notes on how each person did and what kinds of event to ask them to first. The kinds are the `Prioritize_For__c` values in
@@ -331,6 +336,16 @@ Stripe's own balance.
 | `BOOKS_ACCOUNTS` (var, in `wrangler.local.jsonc`) | the practice company's accounts: JSON of QuickBooks account ids: `gift`, `puppy`, `dogFee`, `store`, `event`, `training`, `unsorted`, `fees`, `holding`, `bank` |
 | `BOOKS_REAL_ACCOUNTS` (`wrangler secret put`) | the same for WCF's real books. Not a secret, but kept out of this public repository, and a release leaves it as it is |
 | `BOOKS_FROM` (var) | practice only: unix seconds to start from: just after a payout that emptied the Stripe balance |
+
+## Health studies
+A tab on the member Community page with PubMed's newest studies on four fixed subjects (`worker/health-studies.ts`). It updates by
+itself and nobody at WCF reads the studies first: the page says so. WCF's attorney should read its disclaimer before real members see it.
+
+| Setting | What |
+| --- | --- |
+| `HEALTH_STUDIES` (var) | `1` = on. Anything else is off, and the tab isn't there |
+| `PUBMED_CONTACT` (var, in `wrangler.local.jsonc`) | the address PubMed can write to; its rules ask for one |
+| `PUBMED_KEY` (secret, optional) | a free key from an NCBI account. PubMed counts requests by network address, and a Worker shares its address with strangers, so without a key it says "too many" more often. The app asks again twice, then shows the last list |
 
 ## Website events
 Staff with the Salesforce permission set `WCF_Website_Events` post, edit, take down and archive the

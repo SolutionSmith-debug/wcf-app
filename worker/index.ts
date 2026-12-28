@@ -45,6 +45,7 @@ import { memberEvents } from "./member-events";
 import { memberTable } from "./member-table";
 import { eventPlan } from "./event-plan";
 import { dogTag, tagPublic } from "./dog-tag";
+import { eventChecklist } from "./event-checklist";
 import { largeEvents } from "./large-event";
 import { signup } from "./signup";
 import { forum } from "./forum";
@@ -60,6 +61,7 @@ import { leaderboardStaff } from "./leaderboard-staff";
 import { workouts } from "./workouts";
 import { fitnessStaff } from "./fitness-staff";
 import { messages } from "./messages";
+import { healthStudies } from "./health-studies";
 import { nearby } from "./nearby";
 import { access } from "./member-access";
 import { photo } from "./photo";
@@ -114,6 +116,7 @@ import { hoursLink } from "./hours-link";
 import { hoursStaff } from "./hours-staff";
 import { memberPass } from "./member-pass";
 import { todo } from "./todo";
+import { teamChat } from "./team-chat";
 import { websiteEvents } from "./website-events-routes";
 import { mockMyTrack, myTrack } from "./my-track";
 import { appEvents } from "./app-events";
@@ -169,7 +172,8 @@ app.use("*", async (c, next) => {
   // A file someone uploaded (an /api/ answer with Content-Disposition) is never run as a page, whatever is inside it.
   const path = new URL(c.req.url).pathname;
   // The camera only for the event check-in pages, where staff scan volunteer passes (opened with a full page load).
-  h.set("Permissions-Policy", `camera=${path.startsWith("/check-in/") ? "(self)" : "()"}, microphone=(), geolocation=()`);
+  // Location only on the member side, where a dog handler can press a button to log where they trained. The browser still asks them.
+  h.set("Permissions-Policy", `camera=${path.startsWith("/check-in/") ? "(self)" : "()"}, microphone=(), geolocation=${path.startsWith("/member") ? "(self)" : "()"}`);
   // A dog's emergency page is for whoever has the patch, never for a search engine.
   if (path === "/tag" || path.startsWith("/api/tag/")) h.set("X-Robots-Tag", "noindex, nofollow");
   const file = path.startsWith("/api/") && h.has("Content-Disposition");
@@ -550,6 +554,8 @@ member.route("/signup", signup);
 member.route("/hours", memberHours);
 // The member community: class and graduates spaces (forum.ts). Off unless MEMBER_COMMUNITY is "1".
 member.route("/forum", forum);
+// "Health studies" on the same page: new studies from PubMed (health-studies.ts). Off unless HEALTH_STUDIES is "1".
+member.route("/health-studies", healthStudies);
 // Private messages between two classmates or two graduates (messages.ts). Off with the community, and until a super admin switches them on.
 member.route("/messages", messages);
 // Their workout log, and WCF's workouts, challenges and recipes (fitness.ts). Off unless MEMBER_FITNESS is "1".
@@ -622,6 +628,8 @@ app.route("/api/form-time", formTimeStaff);
 app.route("/api/tools", tools);
 // My work: everything waiting on the signed-in staff member, by track (todo.ts).
 app.route("/api/todo", todo);
+// Team chat: staff writing to each other, and asking a person or a responsibility for something (team-chat.ts).
+app.route("/api/team-chat", teamChat);
 // Class attendance and make-ups on the Resiliency page (attendance.ts).
 app.route("/api/attendance", attendanceStaff);
 // Staff time: My time for everyone, Spending for super admins (time.ts).
@@ -677,6 +685,7 @@ app.route("/api/event-signups", eventSignups);
 app.route("/api/event-plan", eventPlan);
 // A large event such as the gala: several events planned together (large-event.ts).
 app.route("/api/large-events", largeEvents);
+app.route("/api/event-checklist", eventChecklist);
 
 // Staff members' own AI agents: sign-in (agent-oauth.ts), their connections, and the MCP endpoint (mcp.ts).
 app.route("/api/agents", agentsApi);

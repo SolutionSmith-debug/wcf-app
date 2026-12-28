@@ -40,7 +40,7 @@ export function staffParent(r: Route, track: TrackKey | null = null): Parent | n
     case "checkinScan": return { href: `/check-in/${r.id}`, label: "the list" };
     case "eventSignupsEvent": case "eventPlan": return { href: "/event-signups", label: "all events" };
     case "eventSignupsPerson": return { href: "/volunteers", label: "Volunteers" };
-    case "largeEvent": return { href: "/large-events", label: "Large events" };
+    case "largeEvent": return r.view === "summary" ? { href: `/large-events/${r.id}/checklist`, label: "the checklist" } : { href: "/large-events", label: "Large events" };
     case "boardCycle": case "boardRoster": case "boardRegister": return { href: "/board", label: "Board review" };
     case "alertSettings": return { href: "/alerts", label: "Alerts" };
     case "givingDonor": return { href: "/development/giving", label: "giving histories" };

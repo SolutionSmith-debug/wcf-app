@@ -23,7 +23,7 @@ export function ConnectAgentPage({ request }: { request: string }) {
   const head = (
     <div className="page-head">
       <h1>Connect an AI agent</h1>
-      <p className="fresh">An AI agent asked to use this dashboard as you.</p>
+      <p className="fresh">An AI agent asked to use the Team Room as you.</p>
     </div>
   );
   const back = <p><a className="go" href="/agents" onClick={onLink}>Go to AI agents</a></p>;
