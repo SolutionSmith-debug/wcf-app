@@ -266,7 +266,7 @@ WCF does every step with a sign-in or a key.
 6. Cloudflare: `wrangler secret put GOOGLE_REPORTS_KEY` (the whole JSON file; then delete the file) and
    `wrangler secret put META_ADS_TOKEN`.
 
-| Setting (in `wrangler.local.jsonc`) | What it is |
+| Account number (set like the keys, in Cloudflare, so a deploy leaves it alone) | What it is |
 |---|---|
 | `GA_PROPERTY` | the Analytics property's number (not the `G-` id) |
 | `GOOGLE_ADS_ACCOUNT`, `GOOGLE_GRANT_ACCOUNT` | the customer number at the top of each Google Ads account |
