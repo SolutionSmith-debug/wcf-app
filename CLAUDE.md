@@ -534,6 +534,12 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - It is not for urgent safety work: the page says nobody watches it, and the Google Chat notices stay apart. Private details about someone WCF serves belong on that person's page.
 - Never an agent tool, no export. The activity log gets the record and the step: never the words, or who wrote to whom.
 
+## Systems & Governance (Seth, Dec 28 2026)
+- `/systems` has two rows of tabs, System and Governance, one block to a tab (`SYSTEMS_TABS` in `src/lib/router.ts`); a tab's count is what needs a look.
+  A new block is a new tab there, never another panel under one.
+- The quarterly access review is a tab of Staff access (`/staff-access?tab=review`), for Salesforce admins; Roles stays for super admins. It lists each person
+  once with all they hold (`byPerson`, `src/lib/governance.ts`), never a list for every permission set. An account to check is always in view.
+
 ## Reaching someone from a follow-up (Seth, Dec 23 2026: "message the user directly and automatically log an outreach")
 - Every open follow-up, wherever it is listed, shows the phone and email with Message and Log a call (`src/components/ReachOut.tsx`, `worker/reach.ts`,
   Apex `WCF_AppReach`). Only someone who may work that follow-up gets them. Five messages a person a day.

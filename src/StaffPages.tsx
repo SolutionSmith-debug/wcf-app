@@ -104,8 +104,8 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "handlerUploads" && <HandlerUploadsPage show={route.show} />}
       {route.name === "handlerPractice" && <HandlerPracticePage weeks={route.weeks} />}
       {route.name === "summary" && <SummaryPage program={route.program} days={route.days} />}
-      {route.name === "systems" && <SystemsPage />}
-      {route.name === "staffAccess" && <StaffAccessPage />}
+      {route.name === "systems" && <SystemsPage tab={route.tab} />}
+      {route.name === "staffAccess" && <StaffAccessPage tab={route.tab} />}
       {route.name === "training" && <TrainingStaffPage />}
       {route.name === "trainingSessions" && <TrainingSessionsPage />}
       {route.name === "trainingSession" && <TrainingSessionPage key={route.id} id={route.id} />}

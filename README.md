@@ -20,7 +20,7 @@ npm run dev                            # open http://localhost:5173
 ```
 For the member side, open `/api/member/sample` (someone in a program) or `/api/member/sample/supporter` (a
 volunteer or donor), both sample data only, or invite someone from a person's
-page and read the code under Systems & Governance > Held account emails.
+page and read the code under Systems & Governance > Held emails.
 
 ## Test
 ```bash

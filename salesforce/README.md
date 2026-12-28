@@ -570,7 +570,8 @@ is not enough, because office staff and read-only profiles have it). Read-only t
   permission set group, plus each profile that gives Modify All Data, View All Data, Manage Users or View Setup, or
   a WCF safety, score, spending or approvals custom permission; who holds each (name, profile, active, last
   sign-in) and flags (switched off, no sign-in for 90 days, never signed in); this quarter (Eastern time) and the
-  last 8 reviews. `POST access {note?}`: records a review. Answers 403 to anyone else.
+  last 8 reviews. The app shows it under Staff access, as one line for each person, with all they hold (`byPerson` in
+  `src/lib/governance.ts`; Seth, Dec 28 2026). `POST access {note?}`: records a review. Answers 403 to anyone else.
 - `objects/WCF_Access_Review__c` — one record per review: who, when, quarter, counts, the note, and a plain-text
   snapshot of the list at that moment. Public Read Only; written and read by the class in system mode after the
   admin check, so admins see each other's reviews. To read these in Salesforce itself, give your profile field

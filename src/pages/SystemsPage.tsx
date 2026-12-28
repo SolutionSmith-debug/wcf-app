@@ -5,7 +5,9 @@ import { useData } from "../lib/useData";
 import { FirstRows } from "../components/FirstRows";
 import { Section } from "../components/Section";
 import { MailSetupPanel } from "../components/MailSetup";
-import { AccessReviewPanel, HealthPanel } from "../components/Governance";
+import { HealthPanel, limitsToCheck, useHealth } from "../components/Governance";
+import { PageTabs } from "../components/PageTabs";
+import type { SystemsTab } from "../lib/router";
 import type { FeedState } from "../lib/types";
 
 const ACTION: Record<string, string> = {
@@ -37,24 +39,54 @@ const STATE: Record<FeedState, string> = {
 };
 
 /**
- * Systems & Governance: form errors for everyone who can see them; for admins, limits and storage, the quarterly
- * access review, background jobs and the app's own log.
+ * Systems & Governance, in two sections with one block to a tab (Seth, Dec 28 2026). System: form errors for everyone who can
+ * see them; for admins, limits and storage, the feeds the app watches, background jobs and email. Governance, for admins:
+ * the app's own log and the emails it held. A tab's number is what needs a look. The access review is under Staff access.
  */
-export function SystemsPage() {
+export function SystemsPage({ tab: asked }: { tab: SystemsTab }) {
   const { data: d, err, retry } = useData(() => api.systems(), "systems");
+  const health = useHealth(d?.admin === true);
   const head = (
     <div className="page-head">
       <h1>Systems &amp; Governance</h1>
-      <p className="fresh">Form errors, limits and storage, access, background jobs and the app&rsquo;s activity log.{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>
+      {d && <p className="fresh">Updated {timeOfDay(d.asOf)}.</p>}
     </div>
   );
   if (err) return <>{head}<LoadError err={err} retry={retry} /></>;
   if (!d) return <>{head}<p className="empty">Loading…</p></>;
 
+  const feeds = d.watch?.feeds.filter((f) => f.state === "quiet" || f.state === "problem").length ?? 0;
+  type Tab = { key: SystemsTab; label: string; count?: number; has: boolean };
+  const system: Tab[] = [
+    { key: "forms", label: "Form errors", count: d.formErrors.count, has: true },
+    { key: "limits", label: "Limits", count: limitsToCheck(health.data), has: d.admin },
+    { key: "feeds", label: "Feeds", count: feeds, has: Boolean(d.watch) },
+    { key: "failed", label: "Failed jobs", count: d.failedJobs?.count, has: Boolean(d.failedJobs) },
+    { key: "jobs", label: "Scheduled jobs", has: Boolean(d.scheduledJobs) },
+    { key: "email", label: "Email", has: d.admin },
+  ];
+  const governance: Tab[] = [
+    { key: "activity", label: "Activity log", has: Boolean(d.appLog) },
+    { key: "held", label: "Held emails", count: d.outbox?.length, has: Boolean(d.outbox) },
+  ];
+  // A tab this person isn't offered opens the first one instead.
+  const tab = [...system, ...governance].find((t) => t.key === asked && t.has)?.key ?? "forms";
+  const row = (label: string, tabs: Tab[]) => tabs.some((t) => t.has) && (
+    <>
+      <h2>{label}</h2>
+      <PageTabs label={label} tabs={tabs.filter((t) => t.has).map((t) => ({
+        href: t.key === "forms" ? "/systems" : `/systems?tab=${t.key}`, label: t.count ? `${t.label} (${t.count})` : t.label, on: t.key === tab,
+      }))} />
+    </>
+  );
+
   return (
     <>
       {head}
-      <Section id="ferr" title="Open form errors" count={d.formErrors.count} available={d.formErrors.available}
+      <div className="sys-tabs">{row("System", system)}{row("Governance", governance)}</div>
+      {!d.admin && <p className="hint">Limits, background jobs, email and the activity log are shown to Salesforce admins only.</p>}
+
+      {tab === "forms" && <Section id="ferr" title="Open form errors" count={d.formErrors.count} available={d.formErrors.available}
         hint="FormAssembly couldn't save these submissions to Salesforce. Fix each one in Salesforce, then mark it resolved there.">
         {d.formErrors.rows.length === 0 ? <p className="empty">No open form errors.</p> : (
           <ul className="rows">
@@ -67,14 +99,11 @@ export function SystemsPage() {
             ))}
           </ul>
         )}
-      </Section>
+      </Section>}
 
-      {!d.admin && <p className="hint">Limits, the access review, background jobs and the activity log are shown to Salesforce admins only.</p>}
+      {tab === "limits" && <HealthPanel {...health} />}
 
-      {d.admin && <HealthPanel />}
-      {d.admin && <AccessReviewPanel />}
-
-      {d.watch && (
+      {tab === "feeds" && d.watch && (
         <Section id="watch" title="Feeds the app watches" count={d.watch.feeds.filter((f) => f.state === "quiet" || f.state === "problem").length}
           hint={"Checked every hour. When one goes quiet or has a problem, staff get an email" + (d.watch.chat.systems ? " and a Google Chat notice" : "") + ", and again when it recovers."
             + (d.watch.checkedAt ? ` Last check ${when(d.watch.checkedAt)}.` : " Not checked yet.")}>
@@ -99,7 +128,7 @@ export function SystemsPage() {
         </Section>
       )}
 
-      {d.failedJobs && (
+      {tab === "failed" && d.failedJobs && (
         <Section id="failed" title="Failed background jobs, last 7 days" count={d.failedJobs.count} available={d.failedJobs.available}>
           {d.failedJobs.rows.length === 0 ? <p className="empty">None failed.</p> : (
             <ul className="rows">
@@ -115,7 +144,7 @@ export function SystemsPage() {
         </Section>
       )}
 
-      {d.scheduledJobs && (
+      {tab === "jobs" && d.scheduledJobs && (
         <Section id="sched" title="Scheduled jobs" count={d.scheduledJobs.count} available={d.scheduledJobs.available}>
           {d.scheduledJobs.rows.length === 0 ? <p className="empty">No scheduled jobs.</p> : (
           <table className="dtable">
@@ -136,11 +165,11 @@ export function SystemsPage() {
         </Section>
       )}
 
-      {d.admin && <MailSetupPanel />}
+      {tab === "email" && <MailSetupPanel />}
 
-      {d.outbox && (
+      {tab === "held" && d.outbox && (
         <Section id="mail" title="Held emails, last 24 hours" count={d.outbox.length}
-          hint="Emails that aren't really sent from here wait in this list instead. Anyone with a code below could use it: keep it to yourself.">
+          hint="Emails that aren't really sent from here wait in this list instead. Anyone with a code here could use it: keep it to yourself.">
           {d.outbox.length === 0 ? <p className="empty">None held.</p> : (
             <ul className="rows">
               {d.outbox.map((m) => (
@@ -155,7 +184,7 @@ export function SystemsPage() {
         </Section>
       )}
 
-      {d.appLog && (
+      {tab === "activity" && d.appLog && (
         <Section id="log" title="App activity, latest 100" count={d.appLog.length} hint="Sign-ins and changes made in this app. Kept 12 months. No notes or scores are stored.">
           {d.appLog.length === 0 ? <p className="empty">Nothing yet.</p> : (
             <FirstRows rows={d.appLog} what="entries">
