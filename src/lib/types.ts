@@ -299,6 +299,10 @@ export interface MemberSessionInfo {
   communityOpen: boolean;
   /** The Fitness page is in the app here. */
   fitnessOpen: boolean;
+  /** Blood work is in the app here (MEMBER_LABS). */
+  labsOpen: boolean;
+  /** The dog food guide is in the app here (DOG_FOOD). */
+  foodOpen: boolean;
   /** Dogs' emergency pages are switched on (DOG_EMERGENCY). */
   tagOpen: boolean;
   /** Notes, questions and thoughts in the lessons are in the app here. */

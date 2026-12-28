@@ -4,6 +4,7 @@
 import { SAME_HEAT_DAYS } from "./dog-health";
 import { mockHasPhoto } from "./dog-photo";
 import { etToday } from "./handler-data";
+import { SAMPLE_DNA, SAMPLE_DOG_LINES, SAMPLE_DOG_LINES_BEFORE } from "./labs-sample";
 import { SalesforceError } from "./salesforce";
 import { daysApart, plusDays } from "../src/lib/dog-health";
 
@@ -56,6 +57,15 @@ function heats(): Heat[] {
   ]);
 }
 
+/** Invented reports, kept as staff would save them. */
+const none = { father: "Not tested", mother: "Not tested", reportNumber: null };
+const dna = new Map<string, Record<string, unknown>>([
+  [id(9001), { ...SAMPLE_DNA, reportNumber: "SAMPLE-0001", father: "Confirmed", mother: "Confirmed" }],
+  [id(9010), { ...SAMPLE_DNA, ...none, reportNumber: "SAMPLE-0002", inbreeding: 3, markers: [{ name: "Sample marker A", result: "Carrier" }, { name: "Sample marker B", result: "Clear" }] }],
+  [id(9003), { ...SAMPLE_DNA, ...none, reportNumber: "SAMPLE-0003", father: "Does not match" }],
+]);
+const markersOf = (x: unknown) => dna.get(String(x))?.markers ?? null;
+
 const find = (x: unknown) => DOGS.find((d) => d.id === x);
 const facts = (d: Dog) => ({ id: d.id, name: d.name, sex: d.sex, status: d.status, breed: "Belgian Malinois", bornOn: plusDays(etToday(), -d.ageDays) });
 const node = (x: unknown) => { const d = find(x); return d ? facts(d) : null; };
@@ -96,16 +106,24 @@ export function mockDog(x: string): Record<string, unknown> | null {
   const paper = (n: number, category: string, ago: number, more: Record<string, unknown> = {}) => ({ id: id(9500 + n), category, takenOn: plusDays(today, -ago), handlerName: d.handler?.name, tests: [], ...more });
   return {
     ...facts(d), photo: mockHasPhoto(d.id), chip: "985000000000000", programId: `WCF-${d.id.slice(-4)}`, mayChange: true, family: family(d),
+    dna: dna.get(d.id) ?? null, familyDna: { sire: markersOf(litterOf(d)?.sire), dam: markersOf(litterOf(d)?.dam), onFile: [...dna.keys()] },
     handlers: d.handler ? [{ personId: d.handler.id, name: d.handler.name, status: "Active", on: plusDays(today, -300), now: true }] : [],
     heats: heatsOf(d.id).map((h) => ({ ...h, byStaff: h.byHandler === null })),
     papers: d.handler ? [
-      paper(1, "Lab result", 40, { tests: [{ test: "Heartworm", result: "Negative" }, { test: "Lyme disease", result: "Negative" }, { test: "Giardia", result: null }] }),
+      paper(1, "Lab result", 40, { tests: SAMPLE_DOG_LINES }),
+      paper(5, "Lab result", 400, { tests: SAMPLE_DOG_LINES_BEFORE }),
       paper(2, "Vaccination record", 345, { dueFor: "Rabies", dueOn: plusDays(today, 20) }),
       paper(3, "License or registration", 380, { dueFor: "County license", dueOn: plusDays(today, -3) }),
       paper(4, "Travel form", 60, { note: "Flight in the fall" }),
     ] : [],
   };
 }
+
+/** Every sample dog that is with a handler has the same two invented papers. */
+export const mockDogLabs = (): Record<string, unknown> => ({
+  rows: DOGS.filter((d) => d.handler).flatMap((d) => (mockDog(d.id)!.papers as Record<string, unknown>[]).filter((p) => p.category === "Lab result").map((p): Record<string, unknown> => ({ ...p, dogId: d.id, dogName: d.name })))
+    .sort((a, b) => String(b.takenOn).localeCompare(String(a.takenOn))).map((p, i) => ({ ...p, id: id(8000 + i) })),
+});
 
 export function mockDogChange(path: string, b: Record<string, unknown>): Record<string, unknown> {
   const gone = () => new SalesforceError("not_found", "not found");
@@ -135,6 +153,13 @@ export function mockDogChange(path: string, b: Record<string, unknown>): Record<
     }
     l.sire = sire?.id ?? null;
     l.dam = dam?.id ?? null;
+    return mockDog(d.id)!;
+  }
+  if (path === "/dna" || path === "/dna/remove") {
+    const d = find(b.dog);
+    if (!d) throw gone();
+    if (path === "/dna") dna.set(d.id, b);
+    else dna.delete(d.id);
     return mockDog(d.id)!;
   }
   const h = heats().find((x) => x.id === b.heat);

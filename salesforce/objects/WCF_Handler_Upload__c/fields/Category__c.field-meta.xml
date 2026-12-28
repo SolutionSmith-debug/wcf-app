@@ -75,6 +75,11 @@
                 <label>Lab result</label>
             </value>
             <value>
+                <fullName>DNA report</fullName>
+                <default>false</default>
+                <label>DNA report</label>
+            </value>
+            <value>
                 <fullName>Travel form</fullName>
                 <default>false</default>
                 <label>Travel form</label>

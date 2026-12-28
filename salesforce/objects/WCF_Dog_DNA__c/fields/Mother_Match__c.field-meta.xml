@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Mother_Match__c</fullName>
+    <description>Whether the report confirms the mother on record.</description>
+    <label>Confirms Mother</label>
+    <required>false</required>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Confirmed</fullName>
+                <default>false</default>
+                <label>Confirmed</label>
+            </value>
+            <value>
+                <fullName>Does not match</fullName>
+                <default>false</default>
+                <label>Does not match</label>
+            </value>
+            <value>
+                <fullName>Not tested</fullName>
+                <default>false</default>
+                <label>Not tested</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+    <type>Picklist</type>
+</CustomField>

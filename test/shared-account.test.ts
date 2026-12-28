@@ -55,6 +55,20 @@ describe("the shared test account", () => {
     }
   });
 
+  it("can be several people, and only the ones named", async () => {
+    await join(CONTACT_B, BEN);
+    const both = makeEnv({ ...base, SHARED_MEMBER: ` ${CONTACT_A}, ${CONTACT_B} ` });
+    expect((await signIn(both)).r.body).toEqual({ next: "home" });
+    expect((await signIn(both, BEN)).r.body).toEqual({ next: "home" });
+    // Each is only ever their own account, and a bad entry beside a good one opens nobody else.
+    expect((await signIn(both, BEN, "not-the-password-1")).r.body).toEqual({ error: "bad_signin" });
+    const one = makeEnv({ ...base, SHARED_MEMBER: `*,,${CONTACT_B.slice(0, 14)},${CONTACT_A}` });
+    expect((await signIn(one)).r.body).toEqual({ next: "home" });
+    expect((await signIn(one, BEN)).r.body).toEqual({ next: "code" });
+    // More than the limit is a mistake: nobody is shared.
+    expect((await signIn(makeEnv({ ...base, SHARED_MEMBER: Array(21).fill(CONTACT_A).join(",") }))).r.body).toEqual({ next: "code" });
+  });
+
   it("can't be taken over, sign other people out, or send staff a notice", async () => {
     const { b } = await signIn(e);
     const other = (await signIn(e)).b;

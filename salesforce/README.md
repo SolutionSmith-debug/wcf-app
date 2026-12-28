@@ -78,14 +78,18 @@ Sandbox (LetterFix) first; Production only after sign-off.
     "Dog photo (WCF app)" on the Dog. Deploy it before those two classes. Delete the File to take a photo down.
   - Heats, lab results and family (Seth and A.J., Dec 24 2026): `objects/WCF_Dog_Heat__c` is one heat a handler or staff marked: the dog,
     who marked it, the day of the first signs, what was seen, a note, and whether staff have seen it. `objects/WCF_Dog_Test__c` is one
-    line of a lab result, under its upload: what was tested for and what the paper says. No accepted values anywhere until WCF brings
-    them. Two new values in `Category__c`: Lab result and Travel form. `classes/WCF_DogHealth.cls` holds the rules both sides share (one heat
+    line of a lab result, under its upload: what was tested for and what the paper says, with its unit and range
+    (Dec 28 2026). Two new values in `Category__c`: Lab result and Travel form. `classes/WCF_DogHealth.cls` holds the rules both sides share (one heat
     in six weeks, none for a male dog). `WCF_MemberDogHealth` (`/services/apexrest/wcfmemberdoghealth/v1/*`) is the member service user's:
     a handler's own dogs, heats and papers. `WCF_AppDogs` (`/services/apexrest/wcfappdogs/v1/*`) is the staff Dogs pages: every dog, one
     dog with its handlers, heats, papers and family. The family comes from the litters: a dog's parents are its litter's Sire and Dam, so
     setting them sets them for the whole litter. Whoever may mark a heat seen (`WCF_Handler_Uploads`) may add heats and set parents.
     Deploy order: the two objects and the Category values, `WCF_MemberHandler`, `WCF_DogHealth`, `WCF_MemberDogHealth`, `WCF_AppDogs`,
     `WCF_AppTodo`, `WCF_BoardShare`, the tests, `WCF_Handler_Uploads`, then class access for the two routes.
+  - DNA reports (Seth and A.J., Dec 28 2026): `objects/WCF_Dog_DNA__c` is one report for each dog, typed by staff (`WCF_Handler_Uploads`): breeds and
+    health markers as lines of text, the inbreeding number, and whether it confirms the parents on record. `WCF_DogHealth` holds the rules, `WCF_AppDogs`
+    saves and removes it, `WCF_MemberDogHealth` gives the handler the breeds, markers and inbreeding number. New `Category__c` value: DNA report.
+    Deploy order: the object, the fields on `WCF_Dog_Test__c` and the Category value, `WCF_Labs`, then the dog classes, tests and `WCF_Handler_Uploads`.
   - Deploy order for these: the two fields and the Practice Session, Command Level and Command Lesson objects, the classes, the tests, then
     `WCF_Handler_Uploads`.
 - `classes/WCF_MemberPostClass.cls` + `WCF_MemberPostClassTest.cls` — `/services/apexrest/wcfmember/v1/postclass/*`
@@ -633,6 +637,14 @@ placed service dog, at each check-in point.
 - Merging two records keeps both logs. If the two disagree about sharing, the log is not shared until the member turns it on again.
 - To turn it on in an org: deploy all of the above with `WCF_AppAccess`, `WCF_AppApi` and the newest `WCF_Member_Service`, run `WCF_FitnessTest`,
   `WCF_LeaderboardTest` and `WCF_PersonMergeTest`, then set `MEMBER_FITNESS` to "1" on the Worker, and `WORKOUT_MAIL` to the address members send their own workouts to.
+
+## Blood work (Seth and A.J., Dec 28 2026)
+- `objects/WCF_Lab_Report__c` is one blood test a member saved (day, lab, how many lines, how many outside the paper's own range), `WCF_Lab_Line__c` one line of it. Private, opened by no
+  profile or permission set. There is no field for the paper: it is read on the member's device and never sent.
+- `classes/WCF_Labs.cls` has the rules both sides and the dogs' lab results share (not a REST class). `WCF_MemberLabs` (`/wcfmemberlabs/v1/*`, class access in `WCF_Member_Service`) answers for the
+  signed-in member. `WCF_AppLabs` (`/wcfapplabs/v1/*`, class access in `WCF_App_User`) answers only holders of `WCF_Lab_Viewer` ("Blood work" on Staff access), never about themselves. View only. `WCF_LabsTest` covers them.
+- To turn it on in an org: deploy the objects, the custom permission and `WCF_Lab_Viewer`, the classes with `WCF_AppAccess` and `WCF_AppApi`, give the two REST classes their class access, run
+  `WCF_LabsTest`, `WCF_AppAccessTest`, `WCF_AppDogsTest`, `WCF_MemberDogHealthTest` and `WCF_PersonMergeTest`, then set `MEMBER_LABS` to "1" on the Worker. No records to load.
 
 ## The workbook in the lessons (Seth and A.J., Dec 24 2026)
 - `objects/WCF_Workbook_Entry__c` is one thing a member wrote: Note, Question, Thought or Answer. Private, opened by no profile or permission set. `Shared__c` says the member was told that staff can read it, and

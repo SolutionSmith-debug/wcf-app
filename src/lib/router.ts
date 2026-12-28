@@ -23,16 +23,16 @@ export type EventView = "door" | "costs";
 export type LargeView = "plan" | "checklist" | "summary" | "tables" | "costs";
 /** A sealed handle for one community post (worker/forum-refs.ts): the Worker decides what it opens. */
 const POST_REF = /^[\w-]{20,600}$/;
-export type MemberPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "practice" | "fitness" | "leaderboard" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
+export type MemberPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "dogFood" | "labs" | "practice" | "fitness" | "leaderboard" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
 
 /**
  * Signed-in member pages, in menu order. programOnly pages are for people WCF has in a program (GET /api/member/me):
  * a volunteer or donor who isn't never sees them, and their first page is "Home" instead of "My steps".
  * handlerOnly pages show only to dog handlers (GET /api/member/handler); communityOnly pages show only where the member
  * community is switched on (the session's communityOpen), fitnessOnly the same for the Fitness page (fitnessOpen),
- * and shopOnly where the members' shop is (shopOpen).
+ * labsOnly for Blood work (labsOpen), and shopOnly where the members' shop is (shopOpen).
  */
-export const MEMBER_MENU: { page: MemberPage; href: string; label: string; programOnly?: boolean; handlerOnly?: boolean; communityOnly?: boolean; fitnessOnly?: boolean; shopOnly?: boolean }[] = [
+export const MEMBER_MENU: { page: MemberPage; href: string; label: string; programOnly?: boolean; handlerOnly?: boolean; communityOnly?: boolean; fitnessOnly?: boolean; labsOnly?: boolean; shopOnly?: boolean }[] = [
   { page: "home", href: "/member", label: "My steps" },
   { page: "class", href: "/member/class", label: "My class", programOnly: true },
   { page: "checkin", href: "/member/checkin", label: "Check-in", programOnly: true },
@@ -42,6 +42,7 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; progr
   { page: "fitness", href: "/member/fitness", label: "Fitness", fitnessOnly: true },
   // A tab of Fitness with a menu line of its own (Seth and A.J., Dec 24 2026: people couldn't find it). Its pages are Fitness pages.
   { page: "leaderboard", href: "/member/fitness/leaderboard", label: "Leaderboard", fitnessOnly: true },
+  { page: "labs", href: "/member/blood-work", label: "Blood work", programOnly: true, labsOnly: true },
   { page: "events", href: "/member/events", label: "Events" },
   { page: "volunteer", href: "/member/volunteer", label: "Volunteer" },
   { page: "giving", href: "/member/giving", label: "My giving" },
@@ -104,8 +105,8 @@ export type Route =
   /** Group averages of the check-in scores. group: null = everyone, or a cohort. */
   | { name: "progress"; group: string | null; area: AreaKey | null; point: PointKey }
   | { name: "k9"; stage: string | null }
-  /** Every dog, or the heat calendar; and one dog with its family. */
-  | { name: "dogs"; tab: "list" | "heat" }
+  /** Every dog, the heat calendar, everyone's lab papers, or the food guide; and one dog with its family. */
+  | { name: "dogs"; tab: "list" | "heat" | "labs" | "food" }
   | { name: "dog"; id: string }
   | { name: "handlerUploads"; show: "new" | "all" | "media" }
   | { name: "handlerPractice"; weeks: PracticeSpan }
@@ -163,6 +164,9 @@ export type Route =
   /** Photos and a caption for a sponsor to post. */
   | { name: "sponsorShare" }
   /** What WCF shows on the member's Fitness page, and the logs members share. */
+  /** Members' blood work, for the role; id: one person's. */
+  | { name: "labs" }
+  | { name: "personLabs"; id: string }
   | { name: "fitness"; tab: FitnessKind | "shared" | "leaderboard" | "first" }
   /** Who signed up for which events, one event's list, and one person's events and staff notes. */
   | { name: "eventSignups" }
@@ -221,7 +225,7 @@ export function parse(loc: Location): Route {
   if (p === "/service-dog") return { name: "k9", stage: q.get("stage") };
   const da = /^\/service-dog\/application\/([A-Za-z0-9]{15,18})$/.exec(p);
   if (da) return { name: "dogReview", id: da[1] };
-  if (p === "/service-dog/dogs") return { name: "dogs", tab: q.get("tab") === "heat" ? "heat" : "list" };
+  if (p === "/service-dog/dogs") return { name: "dogs", tab: (["heat", "labs", "food"] as const).find((t) => t === q.get("tab")) ?? "list" };
   const od = /^\/service-dog\/dogs\/([A-Za-z0-9]{15,18})$/.exec(p);
   if (od) return { name: "dog", id: od[1] };
   if (p === "/service-dog/uploads") return { name: "handlerUploads", show: q.get("show") === "all" ? "all" : q.get("show") === "media" ? "media" : "new" };
@@ -306,6 +310,9 @@ export function parse(loc: Location): Route {
   if (p === "/app-events") return { name: "appEvents" };
   if (p === "/sponsor-share") return { name: "sponsorShare" };
   if (p === "/donor-pages") return { name: "donorPages", tab: q.get("tab") === "sponsor" ? "sponsor" : "money" };
+  if (p === "/blood-work") return { name: "labs" };
+  const bw = /^\/blood-work\/([A-Za-z0-9]{15,18})$/.exec(p);
+  if (bw) return { name: "personLabs", id: bw[1] };
   if (p === "/fitness") {
     const t = q.get("tab");
     return { name: "fitness", tab: t === "challenges" ? "Challenge" : t === "recipes" ? "Recipe" : t === "programs" ? "Program" : t === "exercises" ? "Exercise" : t === "shared" || t === "leaderboard" ? t : t === "workouts" ? "Workout" : "first" };
@@ -344,6 +351,8 @@ export function parse(loc: Location): Route {
   if (p === "/member/one-on-one") return { name: "member", page: "oneOnOne" };
   // Not in the menu: reached from My dog.
   if (p === "/member/dog-health") return { name: "member", page: "dogHealth" };
+  // Not in the menu: reached from My dog.
+  if (p === "/member/dog-food") return { name: "member", page: "dogFood" };
   // Not in the menu: a tab of Training. The 3D dog's own page links back to this address.
   if (p === "/member/dog-lessons") return { name: "member", page: "dogLessons" };
   // Not in the menu: reached from My dog.
