@@ -44,6 +44,7 @@ import { memberEvents } from "./member-events";
 import { memberTable } from "./member-table";
 import { eventPlan } from "./event-plan";
 import { dogTag, tagPublic } from "./dog-tag";
+import { eventChecklist } from "./event-checklist";
 import { largeEvents } from "./large-event";
 import { signup } from "./signup";
 import { forum } from "./forum";
@@ -678,6 +679,7 @@ app.route("/api/event-signups", eventSignups);
 app.route("/api/event-plan", eventPlan);
 // A large event such as the gala: several events planned together (large-event.ts).
 app.route("/api/large-events", largeEvents);
+app.route("/api/event-checklist", eventChecklist);
 
 // Staff members' own AI agents: sign-in (agent-oauth.ts), their connections, and the MCP endpoint (mcp.ts).
 app.route("/api/agents", agentsApi);

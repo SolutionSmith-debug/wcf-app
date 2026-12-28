@@ -1,5 +1,6 @@
 // The staff calls for planning an event (worker/event-plan.ts).
 import { ApiError, SIGNED_OUT_EVENT, errorText, send } from "./api";
+import type { CheckPage, CheckRow, CheckSave } from "./event-checklist";
 import type { EventPlan, LargeDetails, LargeEvent, LargeList, LargeRemove, LargeSave, PlanPart, PlanSave } from "./event-plan";
 
 async function ask<T>(url: string, init: RequestInit = {}): Promise<T> {
@@ -35,6 +36,14 @@ export const largeApi = {
   addFile: (id: string, f: Blob, name: string, cost?: string) =>
     ask<LargeEvent>(`/api/large-events${one(id)}/file?${new URLSearchParams({ name, ...(cost ? { cost } : {}) })}`, { method: "POST", body: f, headers: { "Content-Type": "application/octet-stream" } }),
 };
+const checks = (id: string) => `/api/event-checklist/${encodeURIComponent(id)}`;
+/** The checklist on a large event (worker/event-checklist.ts). Each change answers with every row again. */
+export const checkApi = {
+  page: (id: string) => ask<CheckPage>(checks(id)),
+  save: (id: string, s: CheckSave) => ask<{ rows: CheckRow[] }>(`${checks(id)}/save`, { method: "POST", body: JSON.stringify(s) }),
+  /** Only an open question can be taken off. */
+  remove: (id: string, key: string) => ask<{ rows: CheckRow[] }>(`${checks(id)}/remove`, { method: "POST", body: JSON.stringify({ what: "decision", key }) }),
+};
 export const largeFileUrl = (id: string, f: string): string => `/api/large-events/${encodeURIComponent(id)}/file/${encodeURIComponent(f)}`;
 export const planFileUrl = (event: string, id: string): string => `/api/event-plan/${encodeURIComponent(event)}/file/${encodeURIComponent(id)}`;
 export const eventPhotoUrl = (event: string, person: string): string => `/api/event-plan/${encodeURIComponent(event)}/photo/${encodeURIComponent(person)}`;
@@ -56,10 +65,21 @@ export function planErrorText(e: unknown): string {
     case "bad_headline": case "bad_bio": case "bad_notes": case "bad_note": case "bad_vendor": return "That's too long. Shorten it and try again.";
     case "bad_start": return "Pick the first day, within three years of today.";
     case "bad_end": return "Pick a last day on or after the first, no more than a month later.";
+    case "no_checklist": return "WCF's event checklist isn't in this Salesforce yet. A Salesforce administrator adds it.";
+    case "needs_words": return "Say what shows it's done, or why it isn't needed. An item can't be marked without it.";
+    case "needs_person": return "Name who decided, and the day.";
+    case "needs_note": return "Say what was decided, or what has to happen first.";
+    case "item_blocked": return "Something here is blocked, so this can't be a go. Clear it first, or record a hold. A blocked safety or legal item can only be a hold.";
+    case "bad_status": return "Pick one of the choices.";
+    case "bad_person": case "bad_backup": return "That name is too long. Use up to 80 characters.";
+    case "bad_words": return "That's too long. Use up to 1,000 characters.";
+    case "bad_target": case "bad_current": return "That's too long. Use up to 80 characters.";
+    case "bad_due": return "Pick a day within three years of the event.";
+    case "bad_day": return "Pick the day: today or earlier.";
     case "bad_place": return "That place is too long. Shorten it and try again.";
     case "in_another": return "That event is already part of another large event. Take it out there first.";
     case "too_many": return "A large event can hold up to 30 events.";
-    case "not_empty": return "This can't be deleted. Take out any events and pictures first. If a cost or money was ever added, WCF keeps it on record, even after it's removed from the page.";
+    case "not_empty": return "This can't be deleted. Take out any events and pictures first. If anything on the checklist was marked or decided, or a cost or money was ever added, WCF keeps it on record, even after it's removed from the page.";
     case "not_large": return "Tables and plans are for events in a large event. Add this event to one first.";
     case "they_said_no": return "They chose to keep their card private in the app, so only they can change that.";
     case "no_card": return "WCF only has this guest's name, so nothing about them shows to other guests.";

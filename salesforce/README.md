@@ -893,6 +893,11 @@ Anyone can have an account, not only people in a program, and people in a progra
 - `classes/WCF_AppLargeEvent.cls` (tested in `WCF_AppEventPlanTest`) — `/services/apexrest/wcflargeevent/v1/*`, same access: large events such as the gala weekend. `GET list`, `one`,
   `file`; `POST save` (`what`: large, event, notes, role, cost, income), `remove`, `file`. A large event is a `WCF_Event_Plan__c` with a `Title__c` and no campaign; the plans of the events in it
   point to it with `Part_Of__c`. Taking an event out hides its tables from guests and keeps everything else. One can be deleted only while it is empty.
+- `classes/WCF_AppEventChecklist.cls` + test — `/services/apexrest/wcfeventchecklist/v1/*`, same access: the checklist on a large event. `GET one`; `POST save` (`what`: task, lead, gate,
+  measure, decision, section, about) and `remove` (an open question). What staff wrote is `WCF_Event_Check__c`, one row for each thing, with history on its status and person. An item is Verified or
+  Not applicable only with words; a gate can't be a go while something in it is blocked, and only a hold over a blocked safety or legal item. Who marked it, and the day, come from Salesforce.
+- Static resource `WCF_EventChecklist` (JSON): the items, parts, gates and usual leads. It is WCF's internal template, so it is kept in Salesforce and the project files, never in this repository.
+  Added by hand in each org (Setup, Static Resources, private cache). Without it the page says the checklist isn't there yet. A new version keeps an item's `id`, so what was written about it stays.
 - `objects/WCF_Event_Plan__c` (one per campaign, and one for each large event) with `WCF_Event_Table__c`, `WCF_Event_Guest__c`, `WCF_Event_Role__c`, `WCF_Event_Cost__c` and `WCF_Event_Income__c` under
   it. A cost or income taken off is marked `Removed__c`, never deleted. Receipts and pictures are Salesforce Files. The kinds of cost come from the
   `Category__c` picklist, so WCF can change them in Setup.
