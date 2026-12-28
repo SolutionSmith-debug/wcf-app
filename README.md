@@ -345,7 +345,7 @@ itself and nobody at WCF reads the studies first: the page says so. WCF's attorn
 | --- | --- |
 | `HEALTH_STUDIES` (var) | `1` = on. Anything else is off, and the tab isn't there |
 | `PUBMED_CONTACT` (var, in `wrangler.local.jsonc`) | the address PubMed can write to; its rules ask for one |
-| `PUBMED_KEY` (secret, optional) | a free key from an NCBI account. PubMed counts requests by network address, and a Worker shares its address with strangers, so without a key it says "too many" more often. The app asks again twice, then shows the last list |
+| `PUBMED_KEY` (secret, optional) | a free key from an NCBI account. PubMed counts requests by network address, and a Worker shares its address with strangers, so without a key it says "too many" more often. The app asks again three times, then shows the last list |
 
 ## Website events
 Staff with the Salesforce permission set `WCF_Website_Events` post, edit, take down and archive the

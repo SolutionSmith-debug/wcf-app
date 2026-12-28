@@ -31,8 +31,10 @@ const FRESH_MS = 3_600_000;
 const STALE_MS = 24 * 3_600_000;
 /** After a failure PubMed is left alone for a moment, however many people press Try again. */
 const REST_MS = 60_000;
+/** "Too many" passes in seconds, so Try again works soon after one. */
+const BUSY_REST_MS = 5_000;
 /** When PubMed says "too many", ask again after each of these. */
-const BUSY_WAITS = [1100, 2500];
+const BUSY_WAITS = [1100, 1700, 2600];
 const LOOK_LIMIT: Limit = { free: 120, capS: 600 };
 
 const TERMS: Record<HealthSubject, string> = {
@@ -130,16 +132,16 @@ async function fromPubMed(env: Env, subject: HealthSubject): Promise<HealthStudy
 }
 
 interface Kept { at: number; studies: HealthStudy[] }
-const kept = new Map<HealthSubject, Kept>(), failed = new Map<HealthSubject, number>(), asking = new Map<HealthSubject, Promise<HealthStudy[]>>();
+const kept = new Map<HealthSubject, Kept>(), restUntil = new Map<HealthSubject, number>(), asking = new Map<HealthSubject, Promise<HealthStudy[]>>();
 /** For tests. */
-export const forgetStudies = (): void => [kept, failed, asking].forEach((m) => m.clear());
+export const forgetStudies = (): void => [kept, restUntil, asking].forEach((m) => m.clear());
 
 /** A whole class opening the page at once asks PubMed once. */
 export async function studiesOn(env: Env, subject: HealthSubject, now = Date.now()): Promise<HealthStudy[]> {
   const have = kept.get(subject);
   if (have && now - have.at < FRESH_MS) return have.studies;
   const old = have && now - have.at < STALE_MS ? have.studies : null;
-  if (now - (failed.get(subject) ?? -Infinity) < REST_MS) {
+  if (now < (restUntil.get(subject) ?? 0)) {
     if (old) return old;
     throw new PubMedError("resting");
   }
@@ -151,10 +153,10 @@ export async function studiesOn(env: Env, subject: HealthSubject, now = Date.now
   try {
     const studies = await p;
     kept.set(subject, { at: now, studies });
-    failed.delete(subject);
+    restUntil.delete(subject);
     return studies;
   } catch (e) {
-    failed.set(subject, now);
+    restUntil.set(subject, now + (e instanceof PubMedError && e.message === "http_429" ? BUSY_REST_MS : REST_MS));
     if (!old) throw e;
     console.error("health_studies_stale", e instanceof PubMedError ? e.message : "error");
     return old;
