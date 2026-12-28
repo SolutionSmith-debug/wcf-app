@@ -18,6 +18,7 @@ import { CLASS_A, CLASS_B, FORUM_PATH, choicesOf, ff, fileId, forumFake, group, 
 import { FITNESS_BASE, shapeLifting } from "../worker/fitness";
 import { BUDDIES_BASE } from "../worker/member-buddies";
 import { WORKBOOK_BASE } from "../worker/workbook";
+import { LABS_BASE } from "../worker/labs";
 import { LEADER_BASE, leaderFake, leaderId, lf, resetLeaders } from "./leader-fake";
 import { resetTags, tagFake, tf } from "./dog-tag-fake";
 import { TAG_TERMS, type MemberTags } from "../src/lib/dog-tag";
@@ -399,6 +400,8 @@ function salesforce() {
     if (u.pathname.startsWith(`${FITNESS_BASE}/`)) return fitnessFake(u, init);
     // Battle buddies in a class (WCF_MemberBuddies).
     if (u.pathname.startsWith(`${BUDDIES_BASE}/`)) return buddiesFake(u, init);
+    // A member's own blood tests (WCF_MemberLabs).
+    if (u.pathname.startsWith(`${LABS_BASE}/`)) return labsFake(u, init);
     // The workbook in the lessons (WCF_MemberWorkbook).
     if (u.pathname.startsWith(`${WORKBOOK_BASE}/`)) return workbookFake(u, init);
     // The graduates' leaderboard (WCF_MemberLeaderboard).
@@ -420,6 +423,7 @@ function salesforce() {
 }
 let fitnessFake: (u: URL, init?: RequestInit) => Response = () => json({ error: "not_found" }, 404);
 let buddiesFake: (u: URL, init?: RequestInit) => Response = () => json({ error: "not_found" }, 404);
+let labsFake: (u: URL, init?: RequestInit) => Response = () => json({ error: "not_found" }, 404);
 let workbookFake: (u: URL, init?: RequestInit) => Response = () => json({ error: "not_found" }, 404);
 let staffItems: unknown[] = [];
 let staffDue: unknown[] = [], staffHandlers: unknown[] = [], staffSessions: unknown[] = [];
@@ -2220,6 +2224,9 @@ describe("a dog handler's uploads are theirs alone", () => {
     const own = (await read(a)).dogs[0];
     expect((await read(b)).dogs[0]).toMatchObject({ heats: [], papers: [] });
     expect(JSON.stringify(own)).not.toMatch(/a0X|003WK|leak/i);
+    // A handler reads what the DNA report says about their dog, never the report number or what it says about the parents.
+    expect(own).toMatchObject({ dna: { breeds: [{ name: "Belgian Malinois", percent: 100 }], staff: null } });
+    expect(JSON.stringify(own)).not.toContain("Does not match");
 
     const asked = fake.asked.length;
     expect((await b.post(`${H}/heat`, heat(own.ref))).body).toEqual({ error: "bad_dog" });
@@ -4196,6 +4203,84 @@ describe("the workbook: a member reaches only what they wrote", () => {
     for (const x of [good, { ...good, kind: "Note" }, { ...good, kind: "Thought", topic: "What stood out" }]) expect((await a.post(`${W}/save`, x)).status).toBe(200);
     const { results } = await env.DB.prepare("SELECT detail FROM audit_log WHERE action = 'member.workbook'").all<{ detail: string }>();
     expect(results.map((x) => x.detail)).toEqual(["question asked", "note saved", "thought sent"]);
+  });
+});
+
+describe("blood work: a member reaches only their own", () => {
+  const el: Env = { ...e, MEMBER_LABS: "1", DOG_FOOD: "1" };
+  const L = "/api/member/labs", LAB_A = "a5BWK0000000B1AAAA", LAB_B = "a5BWK0000000B2AAAA";
+  let calls: { route: string; contact: string; body: Record<string, unknown> }[] = [], answerFor: string | null = null, full = false;
+  type Page = { reports: { ref: string; date: string; lab: string | null; lines: Record<string, unknown>[] }[] };
+  const fakeLabs = (u: URL, init?: RequestInit): Response => {
+    const get = (init?.method ?? "GET") === "GET", b = get ? {} : (JSON.parse(String(init?.body)) as Record<string, unknown>), contact = get ? u.searchParams.get("contact") ?? "" : String(b.contact);
+    const route = u.pathname.slice(LABS_BASE.length + 1), own = contact === CONTACT_A ? LAB_A : LAB_B;
+    calls.push({ route, contact, body: b });
+    if (route === "save" && full) return json({ error: "full" }, 409);
+    if (route === "remove" && b.report !== own) return json({ error: "not_found" }, 404);
+    return json({ contactId: answerFor ?? contact, reports: route === "remove" ? [] : [{ id: own, date: "2026-12-01", lab: "Made-up Lab", createdBy: "Pat Staff", lines: [{ test: "Glucose", result: contact === CONTACT_A ? "91" : "102", unit: "mg/dL", low: 70, high: 99, secret: "leak" }] }] });
+  };
+  const good = { date: "2026-12-01", lab: "Made-up Lab", lines: [{ test: "Glucose", result: "91", unit: "mg/dL", low: 70, high: 99 }] };
+  const world = () => { labsFake = fakeLabs; salesforce(); };
+  const page = async (b: Browser) => (await b.go(L)).json<Page>();
+  beforeEach(() => { calls = []; answerFor = null; full = false; part[CONTACT_A] = { ...part[CONTACT_A], program: true }; part[CONTACT_B] = { ...part[CONTACT_B], program: true }; });
+
+  it("isn't in the app unless it is switched on, and is for people in a program", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org");
+    expect(await (await a.go("/api/member/session")).json()).toMatchObject({ labsOpen: false, foodOpen: false });
+    expect((await a.go(L)).status).toBe(503);
+    expect((await a.post(L, good)).status).toBe(503);
+    expect((await a.post(`${L}/remove`, { report: "x" })).status).toBe(503);
+    expect((await a.post("/api/member/dog-food", { code: "012345678905" })).status).toBe(503);
+    expect((await new Browser(el).go(L)).status).toBe(401);
+    expect((await new Browser(el).post("/api/member/dog-food", { code: "012345678905" })).status).toBe(401);
+    part[CONTACT_B] = { ...part[CONTACT_B], program: false };
+    const b = await join(CONTACT_B, "bo@example.org", el);
+    expect((await b.go(L)).status).toBe(404);
+    expect((await b.post(L, good)).status).toBe(404);
+    expect((await b.post("/api/member/dog-food", { code: "012345678905" })).status).toBe(404);
+    expect(calls).toEqual([]);
+  });
+
+  it("shows their own results re-shaped, and refuses an answer about someone else", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org", el), mine = await page(a);
+    expect(mine.reports.map(({ ref: _, ...r }) => r)).toEqual([good]);
+    expect(JSON.stringify(mine)).not.toMatch(/a5BWK|003WK|Pat Staff|leak|102/);
+    answerFor = CONTACT_B;
+    expect((await a.go(L)).status).toBe(502);
+    expect((await a.post(L, good)).status).toBe(502);
+  });
+
+  it("refuses someone else's paper, a made-up record, and anything that names a record or a person", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org", el), b = await join(CONTACT_B, "bo@example.org", el);
+    const [pa] = (await page(a)).reports, [pb] = (await page(b)).reports;
+    calls = [];
+    for (const report of [pb.ref, LAB_B, LAB_A, null, 7]) expect((await a.post(`${L}/remove`, { report })).status).toBe(404);
+    for (const extra of [{ contact: CONTACT_B }, { contactId: CONTACT_B }, { member: CONTACT_B }, { id: LAB_B }]) {
+      expect((await a.post(L, { ...good, ...extra })).status).toBe(400);
+      expect((await a.post(`${L}/remove`, { report: pa.ref, ...extra })).status).toBe(400);
+    }
+    expect((await a.go(`${L}?contact=${CONTACT_B}`)).status).toBe(400);
+    const line = good.lines[0];
+    for (const bad of [{ date: "2999-01-01" }, { date: "1990-01-01" }, { date: "2026-02-30" }, { lines: [] }, { lines: [{ ...line, low: 100 }] }, { lines: [{ ...line, note: "x" }] }, { lines: [{ ...line, test: " " }] }, { lab: "x".repeat(81) }, { lines: Array(121).fill(line) }])
+      expect((await a.post(L, { ...good, ...bad })).status, JSON.stringify(bad).slice(0, 60)).toBe(400);
+    expect(calls).toEqual([]);
+    expect((await a.post(`${L}/remove`, { report: pa.ref })).body).toEqual({ reports: [] });
+    expect(calls).toEqual([{ route: "remove", contact: CONTACT_A, body: { contact: CONTACT_A, report: LAB_A } }]);
+  });
+
+  it("saves for the signed-in person, says when there is no room, and logs the step without a word of it", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org", el);
+    expect((await a.post(L, good)).status).toBe(200);
+    expect(calls.at(-1)).toMatchObject({ route: "save", contact: CONTACT_A, body: good });
+    full = true;
+    expect(await a.post(L, good)).toEqual({ status: 409, body: { error: "labs_full" } });
+    const rows = (await env.DB.prepare("SELECT * FROM audit_log WHERE action = 'member.labs'").all<{ detail: string }>()).results;
+    expect(rows.map((r) => r.detail)).toEqual(["blood test saved"]);
+    expect(JSON.stringify(rows)).not.toMatch(/Glucose|91|2026-12-01|Made-up/);
   });
 });
 

@@ -205,9 +205,15 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   an agent tool. The audit log gets the step and session only.
 - Heats, labs and travel (Seth and A.J., Dec 24 2026): the handler's "Health and travel" (`/member/dog-health`, `worker/dog-health.ts`, Apex `WCF_MemberDogHealth`) has no
   menu line: My dog links to it. Files still go in through My dog's record form. Staff: `/service-dog/dogs` (`worker/dogs.ts`, Apex `WCF_AppDogs`), with a heat calendar and a
-  page for each dog with its family. The expected date is worked out only in `src/lib/dog-health.ts`, shown 2 and 3 weeks either side, always called an estimate. No
-  accepted or "normal" lab value anywhere until WCF brings them, and the app never says what a result means. A dog's parents are its litter's, so changing
+  page for each dog with its family. The expected date is worked out only in `src/lib/dog-health.ts`, shown 2 and 3 weeks either side, always called an estimate. The
+  app never says what a lab result means (see "Blood work" below for ranges). A dog's parents are its litter's, so changing
   them changes the whole litter. Someone who has a dog later sees the days of its heats only. A handler can change or take off a heat they marked at any time (Seth, Dec 24 2026), and a changed one goes back to staff to look at. Staff can take off any heat. Never an agent tool. The log gets the step and record, never a sign, note or result.
+- Dog DNA (Seth and A.J., Dec 28 2026; `src/lib/dog-dna.ts`, `WCF_Dog_DNA__c`): one report for each dog, typed by staff on the dog's page, next to its parents' in the family tree. The handler
+  sees the breeds, health markers and inbreeding number, never the report number or what it says about the parents. Never say what a marker means or which dogs to breed. No national
+  or outside DNA list, and no access for other agencies: parked. The log gets the dog only.
+- Dog food (same call; `/member/dog-food` from My dog, a tab on the staff Dogs page; `src/lib/dog-food.ts`, `worker/dog-food.ts`): off for handlers unless `DOG_FOOD` is "1", and not in Production before a
+  vet reads it. Every line has a public source listed on the page. Never a brand to buy, an amount for one dog, or a dose. A barcode is read on the device; only its number goes to Open
+  Pet Food Facts, from the Worker, never who asked. Anyone can edit that list, so the page says to go by the bag. Nothing looked up is kept.
 - Red here is only a main button, where you are, or late. Totals, week bars and done ticks are grey or black.
 
 ## Emergency patch (Seth and A.J., Dec 24 2026)
@@ -384,10 +390,20 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   never show. Staff look for other people and private things before approving one. Videos shown share `SHOWN_VIDEO_BYTES` of the storage.
 - Stretch and bands (Seth and A.J., Dec 24 2026; `/member/fitness/stretch`): exercises with an area (`EXERCISE_AREAS`, kept as `Activity__c`) are listed by
   Stretching, Range of motion or Bands. General exercise, never someone's therapy plan or a treatment. The starting set is `worker/stretch-exercises.ts`.
-- Not built, only talked about: blood work, body scans, a 3D person. Don't add them without Seth.
+- Not built, only talked about: body scans, a 3D person. Don't add them without Seth. Blood work has its own page (below).
 - The events, limits and rules are `LEADER_EVENTS` (`src/lib/leaderboard.ts`); `WCF_Leaderboard` has the same list and a test compares them. Each service's test names
   its source and the day it was checked, and always says it isn't an official score. The workout cards for them are `worker/service-workouts.ts`.
 - Never an agent tool, no export. The audit log gets the step only: never what was done, minutes, notes or whose log was looked at.
+
+## Blood work (Seth and A.J., Dec 28 2026: dogs and people, a user side and a back office side)
+- Members: `/member/blood-work` (`worker/labs.ts`, Apex `WCF_MemberLabs`), people in a program only, off unless `MEMBER_LABS` is "1". Staff: `/blood-work` (`worker/labs-staff.ts`, Apex `WCF_AppLabs`).
+  Dogs: on the dog's record and a tab on Dogs. Shared by both: `src/lib/labs.ts`, `lab-ranges.ts`, `lab-read.ts`, `src/member/LabForm.tsx`, `src/components/LabLines.tsx`, `worker/labs-in.ts`, `WCF_Labs`.
+- Seth, Dec 28 2026: a "Named role sees all of it". Whoever holds Blood work (`WCF_Lab_Viewer`) sees every member's results, view only, never their own. There is no sharing switch, so `LAB_READ_BY` stays
+  at the top of the member's page and by Save, and the privacy notice says the same: change all of them together. In no track.
+- The paper is read on the person's own device (Tesseract, pdf.js) and never sent; they check each row before saving. A row that isn't clear is left out, never guessed. No AI service.
+- A result is only ever placed against the range on its own paper. A published range (Merck for dogs, ABIM for people) shows only where the paper prints none and the unit is the same, with its
+  source, and is never compared with the result. Never say what a result means, suggest a treatment, or make a follow-up from one.
+- Nobody's real paper, or a number from one, goes in this repo or in sample data. Never an agent tool, no export. The log gets the step, and whose results staff opened: never a day, test or result.
 
 ## Weekly checks, staff side (Seth, Dec 23 2026)
 - `/weekly-checks` (`worker/weekly-checks.ts`, Apex `WCF_AppWeeklyChecks`): the Weekly checks role (`WCF_Weekly_Checks_Staff`)

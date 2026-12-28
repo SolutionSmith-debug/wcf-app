@@ -1,10 +1,13 @@
+import type { DogFoodAnswer } from "./dog-food";
+import type { LabPeople, PersonLabs } from "./labs";
 import type { AppEvent, AppEventInput, AppEventsData } from "./member-events";
 import type {
   AgentRequestView, AgentsData, AfterCourseData, BindersData, AccountStatus, TeamMove, TeamsData, HomeData, IntakeData, K9Data, PersonData, ResiliencyData, ReviewRow, SearchData, SessionInfo, StaffMember, SummaryData, SummaryDays, SummaryProgram, SystemsData, WorkData, WorkFilter, WorkItem, ScoresData
 } from "./types";
 import type { TrainingOverview, TrainingTryDetail } from "./training-types";
 import type { DogLessons } from "./dog-lessons";
-import type { DogList, DogProfile } from "./dog-health";
+import type { DnaInput } from "./dog-dna";
+import type { DogLabs, DogList, DogProfile } from "./dog-health";
 import type { StaffDue, StaffUploads, UploadsShow } from "./handler";
 import type { DoctorCall, DoctorInput, DoctorPanelData, DoctorSent } from "./doctor";
 import { maybeSaved, saveOnce } from "./save-once";
@@ -150,6 +153,14 @@ export const api = {
   saveAppEvent: (id: string | null, event: AppEventInput) => req<{ event: AppEvent }>("/api/app-events/save", { method: "POST", body: JSON.stringify({ id, event }) }),
   dogs: () => req<DogList>("/api/dogs"),
   dog: (id: string) => req<DogProfile>(`/api/dogs/${encodeURIComponent(id)}`),
+  /** One dog food by its barcode, from Open Pet Food Facts. */
+  dogFood: (code: string) => req<DogFoodAnswer>("/api/dog-food", { method: "POST", body: JSON.stringify({ code }) }),
+  /** Members' blood work, for the Blood work role: the list, and one person's results. */
+  labPeople: () => req<LabPeople>("/api/labs"),
+  personLabs: (id: string) => req<PersonLabs>(`/api/labs/${encodeURIComponent(id)}`),
+  dogLabs: () => req<DogLabs>("/api/dogs/labs"),
+  saveDogDna: (id: string, v: DnaInput) => req<DogProfile>(`/api/dogs/${encodeURIComponent(id)}/dna`, { method: "POST", body: JSON.stringify(v) }),
+  removeDogDna: (id: string) => req<DogProfile>(`/api/dogs/${encodeURIComponent(id)}/dna/remove`, { method: "POST" }),
   addHeat: (id: string, v: { on: string; signs: string[]; note: string }) => req<DogProfile>(`/api/dogs/${encodeURIComponent(id)}/heat`, { method: "POST", body: JSON.stringify(v) }),
   heatStep: (heat: string, step: "seen" | "remove") => req<DogProfile>(`/api/dogs/heat/${encodeURIComponent(heat)}/${step}`, { method: "POST" }),
   dogParents: (id: string, v: { sire: string | null; dam: string | null }) => req<DogProfile>(`/api/dogs/${encodeURIComponent(id)}/parents`, { method: "POST", body: JSON.stringify(v) }),

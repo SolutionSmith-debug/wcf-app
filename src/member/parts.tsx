@@ -19,7 +19,7 @@ import type { MemberPlace } from "../lib/member-events";
 import { memberMenu } from "../lib/useOwnMenu";
 
 /** What the Back button calls the pages that aren't in the menu. */
-const UNLISTED: Partial<Record<MemberPage, string>> = { certificate: "certificate", photo: "photo", messages: "messages", fromWcf: "messages from WCF", pass: "volunteer pass", oneOnOne: "one-on-one training", dogLessons: "3D dog lessons", dogTag: "emergency patch", dogHealth: "health and travel" };
+const UNLISTED: Partial<Record<MemberPage, string>> = { certificate: "certificate", photo: "photo", messages: "messages", fromWcf: "messages from WCF", pass: "volunteer pass", oneOnOne: "one-on-one training", dogLessons: "3D dog lessons", dogTag: "emergency patch", dogHealth: "health and travel", dogFood: "dog food" };
 /** Every member page in its area, whoever it is for. */
 const EVERY_MEMBER_PAGE = memberGroups(MEMBER_MENU);
 /** How much each text size enlarges the page (the same numbers as the zoom rules in app.css). */
@@ -44,7 +44,7 @@ function useMedia(query: string): boolean {
  * Links here don't reload the page, so moving between menu pages moves focus to the new page's content.
  * Pages only for someone matched with a service dog show when `handler` is true (or when that page is open).
  * The Community page shows when `community` is true: the member community is switched on here.
- * The Fitness page shows the same way when `fitness` is true, and Shop when `shop` is.
+ * The Fitness page shows the same way when `fitness` is true, Blood work when `labs` is, and Shop when `shop` is.
  * `program` false = a volunteer or donor who isn't in a program: the menu leaves the program pages out.
  * `place` = where they are in the Resiliency Program: its pages show only when they are for this person (src/lib/member-menu.ts).
  * The menu stands beside the page when the screen has room for both at the member's text size. Otherwise it folds
@@ -54,7 +54,7 @@ function useMedia(query: string): boolean {
  * `narrow` is for the sign-in, join and new-password forms: a shorter line, so the fields aren't stretched.
  * Text size and read-aloud open from the "Reading help" button in the header, on every screen.
  */
-export function MemberFrame({ title, onSignOut, sample, shared = false, menu, handler = false, community = false, fitness = false, shop = false, program = true, place, narrow = false, back = true, children }: { title: string; onSignOut?: () => void; sample?: boolean; shared?: boolean; menu?: MemberPage; handler?: boolean; community?: boolean; fitness?: boolean; shop?: boolean; program?: boolean; place?: MemberPlace | null; narrow?: boolean; back?: boolean; children: ReactNode }) {
+export function MemberFrame({ title, onSignOut, sample, shared = false, menu, handler = false, community = false, fitness = false, labs = false, shop = false, program = true, place, narrow = false, back = true, children }: { title: string; onSignOut?: () => void; sample?: boolean; shared?: boolean; menu?: MemberPage; handler?: boolean; community?: boolean; fitness?: boolean; labs?: boolean; shop?: boolean; program?: boolean; place?: MemberPlace | null; narrow?: boolean; back?: boolean; children: ReactNode }) {
   const shown = useRef(menu);
   useEffect(() => {
     // Neutral on purpose: titles end up in browser history on shared devices.
@@ -90,7 +90,7 @@ export function MemberFrame({ title, onSignOut, sample, shared = false, menu, ha
     document.addEventListener("pointerdown", press);
     return () => { document.removeEventListener("keydown", key); document.removeEventListener("pointerdown", press); };
   }, [open]);
-  const pages = MEMBER_MENU.filter((x) => (!x.programOnly || (program && (fits(x.page, place) || x.page === menu))) && (!x.handlerOnly || handler || x.page === menu) && (!x.communityOnly || community || x.page === menu) && (!x.fitnessOnly || fitness || x.page === menu) && (!x.shopOnly || shop || x.page === menu));
+  const pages = MEMBER_MENU.filter((x) => (!x.programOnly || (program && (fits(x.page, place) || x.page === menu))) && (!x.handlerOnly || handler || x.page === menu) && (!x.communityOnly || community || x.page === menu) && (!x.fitnessOnly || fitness || x.page === menu) && (!x.labsOnly || labs || x.page === menu) && (!x.shopOnly || shop || x.page === menu));
   const labelOf = (x: (typeof MEMBER_MENU)[number]) => (x.page === "home" && !program ? "Home" : x.label);
   const home = program ? "My steps" : "Home";
   const nameOf = (r: Route) => (r.name !== "member" || r.page === "home" ? home : memberRecord(r) ?? UNLISTED[r.page] ?? MEMBER_MENU.find((x) => x.page === r.page)?.label ?? home);

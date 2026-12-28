@@ -1,0 +1,37 @@
+/* Lab results and a dog's DNA report: the lines, the little range bar and the form they are checked on.
+   The middle half of the bar is the range on the paper. The words beside it say the same thing, so the bar is never the only sign. */
+
+.lab-table td { vertical-align: middle; }
+.lab-result strong { font-size: 17px; overflow-wrap: anywhere; }
+.lab-was, .lab-table .typical { display: block; font-size: 14px; color: var(--soft); }
+.lab-range { display: grid; gap: 4px; }
+.lab-bar { position: relative; display: block; width: 100%; max-width: 220px; height: 10px; background: var(--chip); border: 1px solid var(--line); border-radius: var(--r1); }
+.lab-bar::before { content: ""; position: absolute; left: 25%; right: 25%; top: 0; bottom: 0; background: var(--edge); }
+.lab-bar i { position: absolute; top: -4px; width: 6px; height: 16px; margin-left: -3px; background: var(--ink); box-shadow: 0 0 0 2px var(--paper); }
+.lab-table + .hint, .dtable + .hint { margin-top: 12px; }
+details.more + details.more { margin-top: 14px; }
+.lab-side { font-size: 14px; }
+.lab-side.out { font-weight: 700; }
+
+.lab-form { display: grid; gap: 12px; }
+.lab-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.lab-rows > li { border: 1px solid var(--line); border-radius: var(--r2); padding: 12px; display: grid; gap: 8px 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
+.lab-rows .field { margin: 0; }
+.lab-rows .wide { grid-column: 1 / -1; }
+.lab-rows label { font-size: 14px; }
+@media (min-width: 900px) {
+  .lab-rows { gap: 0; }
+  .lab-rows > li { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 10px 0; grid-template-columns: 2.2fr 1.2fr 1fr 1fr 1fr auto; }
+  .lab-rows .wide { grid-column: auto; }
+}
+
+/* What a DNA report says about the breeds. */
+.breeds { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; max-width: 520px; }
+.breeds li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; }
+.breeds .breed-bar { grid-column: 1 / -1; height: 10px; background: var(--chip); border-radius: var(--r1); overflow: hidden; }
+.breeds .breed-bar i { display: block; height: 100%; background: var(--edge); }
+.dna-rows { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
+.dna-rows li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.dna-rows .field { margin: 0; }
+.dna-rows .field input, .dna-rows .field select, .lab-rows .field input { width: 100%; min-width: 0; box-sizing: border-box; }
+@media (max-width: 559px) { .dna-rows li { grid-template-columns: 1fr 1fr; } .dna-rows li .field:first-child { grid-column: 1 / -1; } }

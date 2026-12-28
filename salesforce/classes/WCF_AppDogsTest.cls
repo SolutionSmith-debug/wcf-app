@@ -19,7 +19,7 @@ private class WCF_AppDogsTest {
         WCF_Handler_Upload__c lab = new WCF_Handler_Upload__c(Handler__c = a.Id, Dog__c = girl.Id, Kind__c = 'Dog document', Category__c = 'Lab result', Taken_On__c = Date.today(),
             Stored_In__c = 'Salesforce Files', File_Type__c = 'application/pdf', File_Name__c = 'lab.pdf');
         insert lab;
-        insert new WCF_Dog_Test__c(Upload__c = lab.Id, Tested_For__c = 'Heartworm', Result__c = 'Negative', Line__c = 1);
+        insert new WCF_Dog_Test__c(Upload__c = lab.Id, Tested_For__c = 'Heartworm', Result__c = '2.5', Unit__c = 'g/dL', Low__c = 1, High__c = 3.25, Line__c = 1);
     }
     static User staff() { return WCF_AppTestRoles.staff('dogs', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Handler_Uploads' }); }
     static Id dogId(String name) { return [SELECT Id FROM Dog__c WHERE Name = :name].Id; }
@@ -122,12 +122,51 @@ private class WCF_AppDogsTest {
     }
 
     @IsTest
+    static void labPapersAndDnaOnTheTree() {
+        Id girl = dogId('ZZTEST Girl'), sire = dogId('ZZTEST Sire'), brother = dogId('ZZTEST Brother');
+        Map<String, Object> b = new Map<String, Object>{ 'dog' => sire, 'testedOn' => '2026-01-05', 'lab' => 'ZZ Lab', 'reportNumber' => 'ZZ-1', 'inbreeding' => 4.25, 'father' => 'Not tested', 'mother' => 'Not tested',
+            'breeds' => new List<Object>{ new Map<String, Object>{ 'name' => 'ZZ breed', 'percent' => 99.5 } }, 'markers' => new List<Object>{ new Map<String, Object>{ 'name' => 'ZZ marker', 'result' => 'Carrier' } } };
+        System.runAs(staff()) {
+            Map<String, Object> row;
+            for (Object o : (List<Object>) call('GET', 'labs', null, null).get('rows')) if (((Map<String, Object>) o).get('dogId') == girl) row = (Map<String, Object>) o;
+            Map<String, Object> line = (Map<String, Object>) ((List<Object>) row.get('tests'))[0];
+            System.assertEquals('g/dL', line.get('unit'));
+            System.assertEquals(3.25, (Decimal) line.get('high'));
+
+            Map<String, Object> r = call('POST', 'dna', null, b);
+            System.assertEquals(200, r.get('_status'), r);
+            System.assertEquals('ZZ-1', ((Map<String, Object>) r.get('dna')).get('reportNumber'));
+            b.put('dog', brother);
+            System.assertEquals(200, call('POST', 'dna', null, b).get('_status'));
+            b.put('father', 'Confirmed');
+            System.assertEquals('Confirmed', ((Map<String, Object>) call('POST', 'dna', null, b).get('dna')).get('father'), 'one for each dog, replaced');
+            r = call('GET', 'dog', girl, null);
+            System.assertEquals(null, r.get('dna'));
+            Map<String, Object> kin = (Map<String, Object>) r.get('familyDna');
+            System.assertEquals('Carrier', ((Map<String, Object>) ((List<Object>) kin.get('sire'))[0]).get('result'));
+            System.assertEquals(null, kin.get('dam'));
+            System.assertEquals(2, ((List<Object>) kin.get('onFile')).size());
+            for (String k : new List<String>{ 'father', 'markers', 'breeds', 'testedOn', 'inbreeding', 'lab' }) {
+                Map<String, Object> bad = b.clone();
+                bad.put(k, k == 'inbreeding' ? (Object) 101 : k == 'lab' ? (Object) 5 : (Object) 'maybe');
+                System.assertEquals('bad_request', call('POST', 'dna', null, bad).get('error'), k);
+            }
+            b.put('markers', new List<Object>{ new Map<String, Object>{ 'name' => 'a | b', 'result' => 'Clear' } });
+            System.assertEquals('bad_request', call('POST', 'dna', null, b).get('error'), 'a bar would split the name');
+            System.assertEquals(null, call('POST', 'dna/remove', null, new Map<String, Object>{ 'dog' => brother }).get('dna'));
+        }
+        System.assertEquals(1, [SELECT COUNT() FROM WCF_Dog_DNA__c]);
+    }
+
+    @IsTest
     static void withoutTheRoleNothing() {
         User u = WCF_AppTestRoles.account('dogsno', WCF_AppTestRoles.minimumAccess(), new List<String>{ WCF_AppTestRoles.APP });
         Id girl = dogId('ZZTEST Girl');
         System.runAs(u) {
             System.assertEquals(403, call('GET', 'dogs', null, null).get('_status'));
             System.assertEquals(403, call('GET', 'dog', girl, null).get('_status'));
+            System.assertEquals(403, call('GET', 'labs', null, null).get('_status'));
+            System.assertEquals(403, call('POST', 'dna', null, new Map<String, Object>{ 'dog' => girl }).get('_status'));
             System.assertEquals(403, call('POST', 'heat', null, new Map<String, Object>{ 'dog' => girl }).get('_status'));
         }
     }

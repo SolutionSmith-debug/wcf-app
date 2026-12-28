@@ -102,7 +102,7 @@ export function dogHealthFake(u: URL, init?: RequestInit): Response | undefined 
   if (route === "heat/remove") fake.heats = fake.heats.filter((h) => h.id !== b!.heat || h.contact !== contact);
   if (route === "tests") fake.tests[String(b!.upload)] = b!.tests;
   return json({
-    contactId: fake.lie ?? contact, handler: dogs.length > 0, dogs: dogs.map((d) => ({ ...d, sex: "Female", microchip: "leak" })),
+    contactId: fake.lie ?? contact, handler: dogs.length > 0, dogs: dogs.map((d) => ({ ...d, sex: "Female", microchip: "leak", dna: { testedOn: null, lab: "Made-up Lab", reportNumber: "leak", breeds: [{ name: "Belgian Malinois", percent: 100 }], markers: [], inbreeding: null, father: "Does not match", mother: "Confirmed" } })),
     heats: fake.heats.filter((h) => dogs.some((d) => d.id === h.dogId)).map((h) => ({ ...h, contact: undefined, mine: h.contact === contact, handlerName: "Name leak" })),
     papers: fake.uploads.filter((x) => x.contact === contact && x.kind === "Dog document").map((x) => ({ ...row(x), tests: fake.tests[x.id] ?? [] })),
   });
