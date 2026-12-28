@@ -96,7 +96,7 @@ describe("filling it in", () => {
   });
   it("saves cleaned answers", async () => {
     const b = await member();
-    expect(await b.post(`${P}/save`, { answers: { name: "Ann", evil: "x" } })).toEqual({ status: 200, body: { savedOn: "2026-12-21T20:00:00Z" } });
+    expect(await b.post(`${P}/save`, { answers: { name: "Ann", evil: "x" } })).toEqual({ status: 200, body: { savedOn: "2026-12-21T20:00:00Z", rev: "page.1" } });
     expect(sf.calls.at(-1)).toMatchObject({ op: "save", contact: CONTACT_A, body: { answers: { name: "Ann" } } });
     for (const bad of [{}, { answers: null }, { answers: [] }, { answers: "x" }]) expect((await b.post(`${P}/save`, bad)).status).toBe(400);
   });
@@ -125,6 +125,49 @@ describe("filling it in", () => {
   });
 });
 
+describe("the same application in two windows", () => {
+  const ONE = "11111111-aaaa-4aaa-8aaa-111111111111", TWO = "22222222-bbbb-4bbb-8bbb-222222222222";
+  const changed = { status: 409, body: { error: "changed" } };
+  it("the newest saved copy wins, and the older window saves nothing until it is loaded again", async () => {
+    const b = await member();
+    ready();
+    const save = (tab: string, seen: unknown, name: string) => b.post(`${P}/save`, { tab, seen, answers: { ...GOOD, name } });
+    const start = (await (await b.go(P)).json<{ rev: string | null }>()).rev;
+    const first = await save(ONE, start, "First");
+    expect(first).toMatchObject({ status: 200, body: { rev: `${ONE}.1` } });
+    // Opened before that save: it is the older one now, whatever it does.
+    expect(await save(TWO, start, "Old")).toEqual(changed);
+    for (const p of ["file/dd214/remove", "discard", "submit"]) expect(await b.post(`${P}/${p}`, { tab: TWO, seen: start }), p).toEqual(changed);
+    const put = await call(e, `${APP}${P}/file/dd214`, { method: "POST", write: true, cookie: cookie(b), body: PDF, headers: { "content-type": "application/octet-stream", "Content-Length": String(PDF.byteLength), "X-WCF-Window": TWO, "X-WCF-Seen": "" } });
+    expect([put.status, await put.json()]).toEqual([409, { error: "changed" }]);
+    expect(sf.of(CONTACT_A)).toMatchObject({ status: "draft", answers: { name: "First" }, files: [{ slot: "dd214" }] });
+    expect(sf.calls.some((x) => x.op === "try" || x.op === "pay")).toBe(false);
+    expect(st.seen).toHaveLength(0);
+    // Loaded again, it is the newest, and the first one is the older.
+    const now = (await (await b.go(P)).json<{ rev: string }>()).rev;
+    expect(await save(TWO, now, "Second")).toMatchObject({ status: 200 });
+    expect(await save(ONE, first.body.rev, "Late")).toEqual(changed);
+    expect(sf.of(CONTACT_A).answers).toMatchObject({ name: "Second" });
+  });
+  it("a window whose last answer was lost carries on: the newest copy is its own", async () => {
+    const b = await member();
+    ready();
+    for (const name of ["One", "Two"]) expect((await b.post(`${P}/save`, { tab: ONE, seen: null, answers: { ...GOOD, name } })).status).toBe(200);
+    expect((await b.post(`${P}/submit`, { tab: ONE, seen: null })).body).toMatchObject({ status: "paying" });
+  });
+  it("a copy saved while the application is being signed isn't lost under it", async () => {
+    const b = await member();
+    ready();
+    vi.restoreAllMocks();
+    outside((u, init) => {
+      if (u.pathname.endsWith("/try")) Object.assign(sf.of(CONTACT_A), { rev: `${TWO}.9`, answers: { ...GOOD, name: "Newer" } });
+      return sf.answer(u, init) ?? st.answer(u, init);
+    });
+    expect(await b.post(`${P}/submit`, { tab: ONE, seen: null })).toEqual(changed);
+    expect(sf.of(CONTACT_A)).toMatchObject({ status: "draft", answers: { name: "Newer" } });
+  });
+});
+
 describe("sending it", () => {
   it("says what is missing and sends nothing", async () => {
     const b = await member();
@@ -139,7 +182,7 @@ describe("sending it", () => {
     const b = await member();
     ready({ ...GOOD, waiverCode: "FREE", bites: "Yes" }).files.push({ slot: "petFile", size: 5, type: "pdf" });
     expect((await b.post(`${P}/submit`, { answers: { name: "Forged" }, files: ["petFile"], ip: "1.1.1.1" })).body).toMatchObject({ status: "submitted", answers: {} });
-    expect(sf.of(CONTACT_A).sent).toEqual({ contact: CONTACT_A, answers: { ...GOOD, waiverCode: "FREE" }, files: ["dd214"], ip: "203.0.113.7" });
+    expect(sf.of(CONTACT_A).sent).toEqual({ contact: CONTACT_A, answers: { ...GOOD, waiverCode: "FREE" }, files: ["dd214"], ip: "203.0.113.7", rev: null });
     expect(st.seen).toHaveLength(0);
   });
   it("with a refused code stays a draft", async () => {
@@ -221,7 +264,7 @@ describe("sending it", () => {
     expect(r.body).toEqual({ error: "cant_save", problems: [{ section: "a", key: "name", label: "Name", text: expect.any(String) }, { section: "a", key: "dogs.1.name", label: "Dog 2: Name", text: expect.any(String) }] });
     expect(st.seen).toHaveLength(0);
     expect(sf.of(CONTACT_A).status).toBe("draft");
-    expect(sf.calls.filter((x) => ["try", "pay"].includes(x.op))).toEqual([{ op: "try", contact: CONTACT_A, body: { contact: CONTACT_A, answers: { ...GOOD, pets: "Yes", dogs: [{ name: "Rex" }, { name: "Max" }] }, files: ["dd214"], ip: "203.0.113.7" } }]);
+    expect(sf.calls.filter((x) => ["try", "pay"].includes(x.op))).toEqual([{ op: "try", contact: CONTACT_A, body: { contact: CONTACT_A, answers: { ...GOOD, pets: "Yes", dogs: [{ name: "Rex" }, { name: "Max" }] }, files: ["dd214"], ip: "203.0.113.7", rev: null } }]);
     // With a waiver code it is refused the same way.
     ready({ ...GOOD, waiverCode: "FREE" });
     expect(await b.post(`${P}/submit`)).toMatchObject({ status: 409, body: { error: "cant_save", problems: [{ key: "name" }] } });

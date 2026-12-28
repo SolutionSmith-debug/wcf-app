@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FILE_TYPES, MAX_FILE, fileType, maxOf, type Answer, type Block, type Group, type Note, type Question } from "../lib/form";
-import type { ApplicationView } from "../lib/types";
+import type { AppWindow, ApplicationView } from "../lib/types";
 import { memberApi, memberError } from "./api";
 
 /** The form's own text: **bold** and [links](https://…), and nothing else. */
@@ -168,7 +168,7 @@ async function smaller(file: Blob): Promise<Blob> {
 export function FileField({ q, id, have, error, send, onDone }: {
   q: Question; id: string; have: ApplicationView["files"][number] | undefined; error?: string;
   /** Waits its turn behind anything still being saved. */
-  send: <T>(work: () => Promise<T>) => Promise<T>;
+  send: <T>(work: (w: AppWindow) => Promise<T>) => Promise<T>;
   onDone: (v: ApplicationView) => void;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -198,7 +198,7 @@ export function FileField({ q, id, have, error, send, onDone }: {
     }
     const type = fileType(new Uint8Array(await blob.arrayBuffer()));
     if (!type || !kinds.includes(type)) return "We can't use that kind of file here. Check the kinds listed under the question.";
-    return send(() => memberApi.addFile(q.key, blob));
+    return send((w) => memberApi.addFile(q.key, blob, w));
   });
 
   return (
@@ -214,7 +214,7 @@ export function FileField({ q, id, have, error, send, onDone }: {
           e.target.value = "";
           if (f) void add(f);
         }} />
-      {have && !busy && <button type="button" className="link-btn clear" onClick={() => void run("Removing your file…", () => send(() => memberApi.removeFile(q.key)))}>Remove this file<span className="sr-only">: {q.label}</span></button>}
+      {have && !busy && <button type="button" className="link-btn clear" onClick={() => void run("Removing your file…", () => send((w) => memberApi.removeFile(q.key, w)))}>Remove this file<span className="sr-only">: {q.label}</span></button>}
     </div>
   );
 }

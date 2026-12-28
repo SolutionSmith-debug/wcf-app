@@ -3,7 +3,7 @@ import { ApiError } from "../lib/api";
 import { dollars, easternToday, isQuestion, problems, questions, shows, type Answer, type Answers, type FormDef, type Problem, type Section } from "../lib/form";
 import { shortDate, timeOfDay, titleClass } from "../lib/format";
 import { navigate, onLink } from "../lib/router";
-import type { ApplicationData, ApplicationView, MemberSessionInfo } from "../lib/types";
+import type { AppWindow, ApplicationData, ApplicationView, MemberSessionInfo } from "../lib/types";
 import { useCameBack } from "../lib/useCameBack";
 import { CONTACT_EMAIL } from "../legal/links";
 import { memberApi, memberError, problemsIn } from "./api";
@@ -43,7 +43,7 @@ export function Apply({ session, onEnd, refresh }: { session: MemberSessionInfo;
 
   const merge = useCallback((v: ApplicationView, text: string | null = null) => {
     setNews(text);
-    setData((d) => (d ? { ...d, status: v.status, answers: v.answers, files: v.files, savedOn: v.savedOn, sentOn: v.sentOn } : d));
+    setData((d) => (d ? { ...d, status: v.status, answers: v.answers, files: v.files, savedOn: v.savedOn, rev: v.rev, sentOn: v.sentOn } : d));
   }, []);
   const signOut = useCallback(() => {
     void beforeOut.current().catch(() => undefined).then(() => memberApi.signOut()).catch(() => undefined).then(() => onEnd("out"));
@@ -176,18 +176,33 @@ function Editor({ data, news, onChange, beforeOut, reload }: {
   // ── saving: one thing at a time, in order ──
   const latest = useRef(answers), kept = useRef(JSON.stringify(answers)), line = useRef<Promise<unknown>>(Promise.resolve());
   latest.current = answers;
-  const send = useCallback(<T,>(work: () => Promise<T>): Promise<T> => {
-    const next = line.current.catch(() => undefined).then(work);
+  // The newest saved copy wins (Seth, Dec 28 2026). Once another window has saved a newer one, this one saves nothing more.
+  const here = useRef<AppWindow>({ tab: crypto.randomUUID(), seen: data.rev });
+  const [older, setOlder] = useState(false), stopped = useRef(false);
+  const stop = useCallback(() => { stopped.current = true; setOlder(true); }, []);
+  const send = useCallback(<T,>(work: (w: AppWindow) => Promise<T>): Promise<T> => {
+    const next = line.current.catch(() => undefined).then(async () => {
+      if (stopped.current) throw new ApiError(409, "changed");
+      try {
+        const r = await work(here.current);
+        if (r && typeof r === "object" && "rev" in r) here.current.seen = (r as unknown as ApplicationView).rev;
+        return r;
+      } catch (e) {
+        if (e instanceof ApiError && e.code === "changed") stop();
+        throw e;
+      }
+    });
     line.current = next;
     return next;
-  }, []);
-  const save = useCallback(() => send(async () => {
+  }, [stop]);
+  const save = useCallback(() => send(async (w) => {
     const now = JSON.stringify(latest.current);
     if (now === kept.current) return;
     setSaved((s) => ({ ...s, kind: "saving" }));
     try {
-      const r = await memberApi.saveApplication(latest.current);
+      const r = await memberApi.saveApplication(latest.current, w);
       kept.current = now;
+      w.seen = r.rev;
       setSaved({ kind: "idle", at: r.savedOn });
     } catch (e) {
       setSaved((s) => ({ ...s, kind: "failed", out: isSignedOut(e) ? memberError(e) : undefined }));
@@ -195,14 +210,14 @@ function Editor({ data, news, onChange, beforeOut, reload }: {
     }
   }), [send]);
   useEffect(() => {
-    if (JSON.stringify(answers) === kept.current) return;
+    if (older || JSON.stringify(answers) === kept.current) return;
     const t = window.setTimeout(() => void save().catch(() => undefined), saved.kind === "failed" ? RETRY_MS : SAVE_AFTER_MS);
     return () => window.clearTimeout(t);
-  }, [answers, save, saved]);
+  }, [answers, save, saved, older]);
   useEffect(() => {
     beforeOut.current = save;
     const quietly = () => { if (document.visibilityState === "hidden") void save().catch(() => undefined); };
-    const leaving = (e: BeforeUnloadEvent) => { if (JSON.stringify(latest.current) !== kept.current) e.preventDefault(); };
+    const leaving = (e: BeforeUnloadEvent) => { if (!stopped.current && JSON.stringify(latest.current) !== kept.current) e.preventDefault(); };
     document.addEventListener("visibilitychange", quietly);
     window.addEventListener("beforeunload", leaving);
     return () => {
@@ -261,10 +276,16 @@ function Editor({ data, news, onChange, beforeOut, reload }: {
       <div className="bar" aria-hidden="true"><span style={{ width: `${(step / review) * 100}%` }} /></div>
       <Heading>{section?.title ?? "Check and send"}</Heading>
       {news && <p className="notice-plain" role="status">{news}</p>}
-      <p className={saved.kind === "failed" ? "error" : "hint"} role={saved.kind === "failed" ? "alert" : undefined}>
+      {older && (
+        <div className="error" role="alert">
+          <p>Your application was changed in another window, and that newer copy is the one we keep. Nothing from this window is saved now. If you typed something here that you need, copy it first.</p>
+          <button type="button" className="btn-line" onClick={reload}>Open the newest copy</button>
+        </div>
+      )}
+      {!older && <p className={saved.kind === "failed" ? "error" : "hint"} role={saved.kind === "failed" ? "alert" : undefined}>
         {saved.kind === "failed" ? <>{saved.out ?? "Your latest answers aren’t saved yet. We’ll keep trying."} <button type="button" className="link-btn" onClick={() => void save().catch(() => undefined)}>Try now</button></>
           : saved.kind === "saving" ? "Saving…" : saved.at ? `Saved ${shortDate(saved.at)}, ${timeOfDay(saved.at)}` : "We save your answers as you go."}
-      </p>
+      </p>}
       {parts}
       {section ? (
         <Part key={section.key} form={form} section={section} answers={answers} files={files} email={data.me.email} left={left.filter((p) => p.section === section.key)} checked={checked.has(step)}
@@ -272,7 +293,7 @@ function Editor({ data, news, onChange, beforeOut, reload }: {
           onCheck={() => check(step)} onNext={() => go(step + 1)} onBack={step > 1 ? () => go(step - 1) : undefined} />
       ) : (
         <Review form={form} answers={answers} left={left} canPay={data.canPay} hasDraft={data.status === "draft" || saved.at !== null} go={go} save={save} onChange={onChange} reload={reload} onSent={time.finish}
-          discard={() => send(async () => { await memberApi.discardApplication(); kept.current = JSON.stringify(latest.current); })} />
+          submit={() => send((w) => memberApi.submitApplication(w))} discard={() => send(async (w) => { await memberApi.discardApplication(w); kept.current = JSON.stringify(latest.current); })} />
       )}
     </>
   );
@@ -296,7 +317,7 @@ function Summary({ left }: { left: Problem[] }) {
 
 function Part({ form, section, answers, files, email, left, checked, set, send, onFiles, onCheck, onNext, onBack }: {
   form: FormDef; section: Section; answers: Answers; files: ApplicationView["files"]; email: string; left: Problem[]; checked: boolean;
-  set: (key: string, v: Answer | undefined) => void; send: <T>(work: () => Promise<T>) => Promise<T>; onFiles: (v: ApplicationView) => void;
+  set: (key: string, v: Answer | undefined) => void; send: <T>(work: (w: AppWindow) => Promise<T>) => Promise<T>; onFiles: (v: ApplicationView) => void;
   onCheck: () => void; onNext: () => void; onBack?: () => void;
 }) {
   // Pressing Next with something missing shows what, and gives a way past it for now.
@@ -367,8 +388,8 @@ function Waiver({ code }: { code: string }) {
   );
 }
 
-function Review({ form, answers, left, canPay, hasDraft, go, save, discard, onChange, reload, onSent }: {
-  form: FormDef; answers: Answers; left: Problem[]; canPay: boolean; hasDraft: boolean; go: (n: number, withCheck?: boolean) => void; save: () => Promise<unknown>; discard: () => Promise<unknown>;
+function Review({ form, answers, left, canPay, hasDraft, go, save, submit: sendIt, discard, onChange, reload, onSent }: {
+  form: FormDef; answers: Answers; left: Problem[]; canPay: boolean; hasDraft: boolean; go: (n: number, withCheck?: boolean) => void; save: () => Promise<unknown>; submit: () => Promise<ApplicationView & { url?: string }>; discard: () => Promise<unknown>;
   onChange: (v: ApplicationView, news?: string | null) => void; reload: () => void; onSent: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -396,7 +417,8 @@ function Review({ form, answers, left, canPay, hasDraft, go, save, discard, onCh
     try {
       await work();
     } catch (e) {
-      if (e instanceof ApiError && (e.code === "paying" || e.code === "already" || e.code === "changed")) return reload();
+      if (e instanceof ApiError && (e.code === "paying" || e.code === "already")) return reload();
+      if (e instanceof ApiError && e.code === "changed") return setBusy(false);   // said at the top of the page
       const found = problemsIn(e);
       setSaid(found.length ? `${memberError(e)} Look at: ${found.slice(0, 5).map((p) => p.label).join("; ")}` : memberError(e));
       setBusy(false);
@@ -404,7 +426,7 @@ function Review({ form, answers, left, canPay, hasDraft, go, save, discard, onCh
   };
   const submit = () => run(async () => {
     await save();
-    const r = await memberApi.submitApplication();
+    const r = await sendIt();
     onSent();
     if (r.url) return location.assign(r.url);
     onChange(r);

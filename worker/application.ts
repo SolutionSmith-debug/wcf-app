@@ -6,7 +6,7 @@
 
 import { Hono } from "hono";
 import { FILE_TYPES, MAX_FILE, cleanAnswers, easternToday, fileSlots, fileType, finalAnswers, problemWith, problems, questionsNamed, shows, type Answers, type FormDef, type Problem } from "../src/lib/form";
-import { Refused, applyOpen, payingNow, salesforceApplications, type Applications, type AppState, type Signed } from "./application-data";
+import { Refused, applyOpen, newestIn, payingNow, readWindow, salesforceApplications, type Applications, type AppState, type Signed } from "./application-data";
 import { getState, setState } from "./app-state";
 import { useMock } from "./data";
 import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
@@ -38,9 +38,15 @@ const payments = (c: MC): Payments | null => (useMock(c.env, c.req.url) ? mockPa
 const LIMITS = { save: { free: 1500, capS: 60 }, file: { free: 120, capS: 900 }, submit: { free: 40, capS: 900 }, waiver: { free: 20, capS: 900 } };
 const tooMany = (c: MC, kind: keyof typeof LIMITS) => slowDown(c.env, `app-${kind}`, c.get("member").memberId, LIMITS[kind]);
 
+/** The window a button was pressed in. */
+const windowOf = async (c: MC) => {
+  const b = await jsonObject(c);
+  return readWindow(b?.tab, b?.seen);
+};
+
 /** What the page gets. No Salesforce or Stripe ids. */
 const view = (form: FormDef, s: AppState) => ({
-  status: s.status, savedOn: s.savedOn, sentOn: s.sentOn, answers: s.status === "draft" ? cleanAnswers(form, s.answers) : {},
+  status: s.status, savedOn: s.savedOn, rev: s.rev, sentOn: s.sentOn, answers: s.status === "draft" ? cleanAnswers(form, s.answers) : {},
   files: s.status === "draft" ? s.files.filter((f) => fileSlots(form).some((q) => q.key === f.slot)) : [],
 });
 
@@ -77,8 +83,8 @@ application.post("/save", doing(async (c, apps) => {
   if (w) return wait(c, w);
   const b = await jsonObject(c);
   if (!b || typeof b.answers !== "object" || b.answers === null || Array.isArray(b.answers)) return c.json({ error: "bad_request" }, 400);
-  const s = await apps.save(cleanAnswers(await apps.form(), b.answers));
-  return c.json({ savedOn: s.savedOn });
+  const s = await apps.save(cleanAnswers(await apps.form(), b.answers), readWindow(b.tab, b.seen));
+  return c.json({ savedOn: s.savedOn, rev: s.rev });
 }));
 
 application.post("/file/:slot", doing(async (c, apps) => {
@@ -94,19 +100,19 @@ application.post("/file/:slot", doing(async (c, apps) => {
   if (data.byteLength > MAX_FILE) return c.json({ error: "file_too_big" }, 413);
   const type = fileType(data);
   if (!type || !FILE_TYPES[q.accept ?? "any"].includes(type)) return c.json({ error: "file_type" }, 400);
-  return c.json(view(form, await apps.addFile(q.key, type, data)));
+  return c.json(view(form, await apps.addFile(q.key, type, data, readWindow(c.req.header("X-WCF-Window"), c.req.header("X-WCF-Seen")))));
 }));
 
 application.post("/file/:slot/remove", doing(async (c, apps) => {
   const form = await apps.form();
   const q = fileSlots(form).find((x) => x.key === c.req.param("slot"));
   if (!q) return c.json({ error: "not_found" }, 404);
-  return c.json(view(form, await apps.removeFile(q.key)));
+  return c.json(view(form, await apps.removeFile(q.key, await windowOf(c))));
 }));
 
 /** The member's own choice to start over, from a button on the page. */
 application.post("/discard", doing(async (c, apps) => {
-  const s = await apps.discard();
+  const s = await apps.discard(await windowOf(c));
   await log(c, "member.application", c.get("member").contactId, "ok", "draft deleted by the member");
   return c.json(view(await apps.form(), s));
 }));
@@ -142,16 +148,19 @@ application.post("/submit", doing(async (c, apps) => {
   const w = await tooMany(c, "submit");
   if (w) return wait(c, w);
   const contactId = c.get("member").contactId;
+  const from = await windowOf(c);
   const [form, s] = await Promise.all([apps.form(), apps.state()]);
   if (s.status === "submitted") return c.json(view(form, s));
   if (s.status === "paying") return c.json({ error: "paying" }, 409);
+  // What goes in is the saved copy. An older window shows something else, so it can't sign for it.
+  if (!newestIn(from, s.rev)) return c.json({ error: "changed" }, 409);
 
   const kept = cleanAnswers(form, s.answers), files = new Set(s.files.map((f) => f.slot));
   const left = problems(form, kept, files, easternToday());
   if (left.length || !s.draftId) return c.json({ error: "incomplete", problems: left }, 400);
   const answers = finalAnswers(form, kept);
   const signed: Signed = {
-    answers, ip: c.req.header("CF-Connecting-IP") ?? "",
+    answers, ip: c.req.header("CF-Connecting-IP") ?? "", rev: s.rev,
     files: fileSlots(form).filter((q) => files.has(q.key) && shows(form, q, kept)).map((q) => q.key),
   };
 
