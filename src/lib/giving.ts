@@ -103,8 +103,9 @@ export interface GiftRecord {
 }
 
 export interface DonorRow { id: string; name: string; org: boolean; gifts: number; total: number; waiting: number }
-export interface DonorsData { asOf: string; today: string; year: number; donors: DonorRow[]; toCheck: GiftRecord[]; truncated: boolean }
-export interface DonorData extends GivingHistory { id: string; org: boolean; asOf: string; url: string | null; records: GiftRecord[]; truncated: boolean }
+/** missing: how many more there are than one answer holds. */
+export interface DonorsData { asOf: string; today: string; year: number; donors: DonorRow[]; toCheck: GiftRecord[]; truncated: boolean; missing: { toCheck: number; donors: number } }
+export interface DonorData extends GivingHistory { id: string; org: boolean; asOf: string; url: string | null; records: GiftRecord[]; truncated: boolean; missing: number }
 
 export const THANKS_KINDS = ["Gift to mail", "Email", "Personal thank-you"] as const;
 export type ThanksKind = (typeof THANKS_KINDS)[number];
@@ -140,7 +141,7 @@ export interface ThanksToDo extends ThanksBase {
   warning: boolean;
 }
 export interface ThanksSettled extends ThanksBase { skipped: boolean; doneOn: string | null; doneBy: string | null; tracking: string | null; skipReason: SkipReason | null }
-export interface ThanksData { asOf: string; settledDays: number; toDo: ThanksToDo[]; settled: ThanksSettled[] }
+export interface ThanksData { asOf: string; settledDays: number; toDo: ThanksToDo[]; settled: ThanksSettled[]; missing: { mail: number; own: number; settled: number } }
 
 export interface ThanksRule {
   id: string;

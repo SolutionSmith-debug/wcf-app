@@ -50,6 +50,8 @@ export interface LapsedBlock {
   count: number;
   /** How many of them are left off the list: October 2026 import, deceased, do not contact. */
   leftOff: number;
+  /** Not in count: donors with a payment from the last 12 months that nobody has sorted yet. */
+  waiting: number;
   rows: LapsedRow[];
   priorDonors: number; retained: number; newOrReturning: number;
 }
