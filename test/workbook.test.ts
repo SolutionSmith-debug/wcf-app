@@ -129,6 +129,23 @@ describe("what the member's page sends", () => {
   });
 });
 
+describe("removing something from the workbook", () => {
+  it("says so where it was, in the list whose button was pressed only, until the next change", async () => {
+    const { createElement } = await import("react"), { renderToStaticMarkup } = await import("react-dom/server.edge" as string) as { renderToStaticMarkup: (x: unknown) => string };
+    const { Entries } = (await Object.values(import.meta.glob("../src/member/Workbook.tsx"))[0]!()) as { Entries: Parameters<typeof createElement>[0] };
+    const e = (ref: string) => ({ ref, kind: "Note", topic: null, prompt: null, asked: null, slide: null, text: `words ${ref}`, on: "2026-12-20", answered: false, answer: null, fresh: false });
+    const rows = ["a", "b", "c"].map(e), book = { rows, entries: [rows[0], rows[2]], gone: "b", at: "s2-e-b", msg: { ok: true, text: "Removed." }, busy: false, support: 0, drafts: new Map() };
+    const draw = (spot: string, more: object = {}) => renderToStaticMarkup(createElement(Entries, { book: { ...book, ...more }, spot, pick: () => true } as object));
+    const here = draw("s2");
+    expect(here).not.toContain("words b");
+    expect([here.indexOf("words a") < here.indexOf("Removed."), here.indexOf("Removed.") < here.indexOf("words c")]).toEqual([true, true]);
+    expect(here.match(/Removed\./g)).toHaveLength(1);
+    // A module's page shows the same entry again in its whole workbook.
+    expect(draw("all")).not.toMatch(/Removed|words b/);
+    expect(draw("s2", { msg: null })).not.toMatch(/Removed|words b/);
+  });
+});
+
 describe("the staff page", () => {
   let e: ReturnType<typeof makeEnv>, cookie = "", seen: Seen[], answer: (path: string) => Response;
   const get = (p: string) => call(e, `${APP}/api/workbook${p}`, { cookie });
