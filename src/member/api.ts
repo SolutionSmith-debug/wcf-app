@@ -3,7 +3,9 @@ import { saveOnce } from "../lib/save-once";
 import type { Answers, Problem } from "../lib/form";
 import type { CheckinSave, MemberCheckin } from "../lib/checkin";
 import type { DogLessons } from "../lib/dog-lessons";
-import type { DogTest, MemberDogHealth } from "../lib/dog-health";
+import type { MemberDogHealth } from "../lib/dog-health";
+import type { DogFoodAnswer } from "../lib/dog-food";
+import type { LabLine, MemberLabs } from "../lib/labs";
 import type { HandlerInfo, HandlerUpload, HandlerUploads } from "../lib/handler";
 import type { OwnAnswers } from "../lib/about-you";
 import type { DogInsurance, MemberTags, TagPart, TagText } from "../lib/dog-tag";
@@ -88,6 +90,12 @@ export const memberApi = {
   myClass: () => send<MemberClass>("/api/member/class"),
   course: () => send<MemberCourse>("/api/member/course"),
   attendance: () => send<MemberAttendance>("/api/member/attendance"),
+  /** Their own blood work. Each change answers with the whole list. */
+  labs: () => send<MemberLabs>("/api/member/labs"),
+  saveLab: (v: { date: string; lab: string | null; lines: LabLine[] }) => postOnce<MemberLabs>("/labs", v),
+  removeLab: (report: string) => post<MemberLabs>("/labs/remove", { report }),
+  /** One dog food by its barcode, from Open Pet Food Facts. */
+  dogFood: (code: string) => post<DogFoodAnswer>("/dog-food", { code }),
   makeupLink: (week: number) => post<{ week: number; sent: true }>("/makeup-link", { week }),
   shop: () => send<MemberShop>("/api/member/shop"),
   shopCheckout: (items: CartItem[]) => post<{ url: string | null }>("/shop/checkout", { items }),
@@ -179,7 +187,7 @@ export const memberApi = {
   markHeat: (v: { dog: string; on: string; signs: string[]; note: string }) => post<MemberDogHealth>("/dog-health/heat", { ...v }),
   changeHeat: (v: { heat: string; on: string; signs: string[]; note: string }) => post<MemberDogHealth>("/dog-health/heat/change", { ...v }),
   removeHeat: (heat: string) => post<MemberDogHealth>("/dog-health/heat/remove", { heat }),
-  labTests: (paper: string, tests: DogTest[]) => post<MemberDogHealth>("/dog-health/tests", { paper, tests }),
+  labTests: (paper: string, tests: LabLine[]) => post<MemberDogHealth>("/dog-health/tests", { paper, tests }),
   dogLessons: () => send<DogLessons>("/api/member/handler/dog-lessons"),
   dogTags: () => send<MemberTags>("/api/member/dog-emergency"),
   saveDogTag: (dog: string, shows: TagPart[], text: TagText & { own: OwnAnswers }) => post<MemberTags>("/dog-emergency/save", { dog, shows, ...text }),
@@ -279,6 +287,7 @@ function waitText(seconds: unknown): string {
 export function memberError(e: unknown): string {
   if (!(e instanceof ApiError)) return "We can't reach WCF right now. Check your internet connection and try again.";
   switch (e.code) {
+    case "labs_full": return "You have as many blood tests here as it can hold. Take an old one off first.";
     case "not_available": return "Something in your cart just sold out, or there aren't that many left. We've updated the shop below.";
     case "shop_closed": return "The shop is closed right now. Try again later.";
     case "shop_unavailable": return "The shop didn't answer. Wait a minute and try again.";

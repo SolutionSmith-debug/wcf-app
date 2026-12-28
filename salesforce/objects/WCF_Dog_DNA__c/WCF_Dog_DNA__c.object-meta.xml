@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>What a dog&apos;s DNA report says, typed in by staff in the WCF web app: breeds, health markers, inbreeding, and whether it confirms the parents on record. One for each dog. The report itself is a WCF Handler Upload.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Dog DNA Report</label>
+    <nameField>
+        <displayFormat>DNA-{00000}</displayFormat>
+        <label>Dog DNA Report Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Dog DNA Reports</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

@@ -53,6 +53,7 @@ import { forumNewsHourly } from "./forum-news";
 import { forumStaff } from "./forum-staff";
 import { floodGate } from "./flood";
 import { forumVideo } from "./forum-video";
+import { memberFood, staffFood } from "./dog-food";
 import { fitness } from "./fitness";
 import { workbook } from "./workbook";
 import { workbookStaff } from "./workbook-staff";
@@ -60,6 +61,8 @@ import { leaderboard } from "./leaderboard";
 import { leaderboardStaff } from "./leaderboard-staff";
 import { workouts } from "./workouts";
 import { fitnessStaff } from "./fitness-staff";
+import { labs } from "./labs";
+import { labsStaff } from "./labs-staff";
 import { messages } from "./messages";
 import { healthStudies } from "./health-studies";
 import { nearby } from "./nearby";
@@ -537,6 +540,8 @@ member.route("/handler", handler);
 // A dog's emergency page, insurance, training record and card (dog-tag.ts). Off unless DOG_EMERGENCY is "1".
 member.route("/dog-emergency", dogTag);
 member.route("/dog-health", dogHealth);
+// One dog food by its barcode (dog-food.ts). Off unless DOG_FOOD is "1".
+member.route("/dog-food", memberFood);
 member.route("/checkin", checkin);
 // When they can start a class, and the place held for them (class-dates.ts). How long a form took (form-time.ts).
 member.route("/class-dates", classDates);
@@ -560,6 +565,8 @@ member.route("/health-studies", healthStudies);
 member.route("/messages", messages);
 // Their workout log, and WCF's workouts, challenges and recipes (fitness.ts). Off unless MEMBER_FITNESS is "1".
 member.route("/fitness", fitness);
+// Their own blood work (labs.ts). Off unless MEMBER_LABS is "1".
+member.route("/labs", labs);
 // Notes, questions and thoughts in the class and dog lessons (workbook.ts). Off unless MEMBER_WORKBOOK is "1".
 member.route("/workbook", workbook);
 // Their battle buddy in a Resiliency class, and "We talked this week" (member-buddies.ts).
@@ -603,6 +610,9 @@ app.route("/api/donor-pages/media", donorMedia);
 app.route("/api/donor-pages", donorPages);
 // The Fitness page, staff side: what WCF shows (any admin), and logs members chose to share (Shared workout logs role only).
 app.route("/api/fitness", fitnessStaff);
+// Members' blood work, for the Blood work role only (labs-staff.ts), and one dog food by its barcode for staff.
+app.route("/api/labs", labsStaff);
+app.route("/api/dog-food", staffFood);
 // What members ask and say in the lessons, with the questions WCF keeps getting. Never a private note.
 app.route("/api/workbook", workbookStaff);
 app.route("/api/leaderboard", leaderboardStaff);

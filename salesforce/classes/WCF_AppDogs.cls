@@ -3,6 +3,9 @@
  *
  *   GET  /services/apexrest/wcfappdogs/v1/dogs           every dog, who has it now, and each female's heats
  *   GET  /services/apexrest/wcfappdogs/v1/dog?id=        one dog: facts, handlers, heats, papers with lab results, family
+ *   GET  /services/apexrest/wcfappdogs/v1/labs           every lab paper with its lines typed in, newest first
+ *   POST /services/apexrest/wcfappdogs/v1/dna            {dog, testedOn, lab, reportNumber, breeds, markers, inbreeding, father, mother}
+ *   POST /services/apexrest/wcfappdogs/v1/dna/remove     {dog}
  *   POST /services/apexrest/wcfappdogs/v1/heat           {dog, on, signs, note}   a heat staff saw or were told about
  *   POST /services/apexrest/wcfappdogs/v1/heat/seen      {heat}                   "I've seen it": it leaves Everything waiting
  *   POST /services/apexrest/wcfappdogs/v1/heat/remove    {heat}                   any of them, also one a handler marked by mistake
@@ -25,6 +28,7 @@ global with sharing class WCF_AppDogs {
         try {
             String r = route(req);
             if (r == 'dogs') { send(200, dogs()); return; }
+            if (r == 'labs') { send(200, labs()); return; }
             if (r == 'dog') { send(200, dog(theDog(req.params.get('id')))); return; }
             throw fail(404, 'not_found');
         } catch (StopException s) {
@@ -60,6 +64,12 @@ global with sharing class WCF_AppDogs {
             } else if (r == 'parents') {
                 dogId = theDog(b.get('dog'));
                 new Writer().setParents(dogId, b.get('sire') == null ? null : theDog(b.get('sire')), b.get('dam') == null ? null : theDog(b.get('dam')));
+            } else if (r == 'dna') {
+                dogId = theDog(b.get('dog'));
+                WCF_DogHealth.saveDna(dogId, b);
+            } else if (r == 'dna/remove') {
+                dogId = theDog(b.get('dog'));
+                WCF_DogHealth.removeDna(dogId);
             } else throw fail(404, 'not_found');
             send(200, dog(dogId));
         } catch (StopException s) {
@@ -127,7 +137,7 @@ global with sharing class WCF_AppDogs {
             heats.add(new Map<String, Object>{ 'id' => h.Id, 'on' => WCF_DogHealth.ymd(h.First_Signs_On__c), 'signs' => WCF_DogHealth.parts(h.Signs__c), 'note' => h.Note__c,
                 'seen' => h.Seen_By_Staff__c, 'byHandler' => h.Handler__r?.Name, 'byStaff' => h.Handler__c == null });
         List<WCF_Handler_Upload__c> us = [SELECT Id, Category__c, Taken_On__c, Due_On__c, Due_For__c, Handler_Note__c, Handler__r.Name, CreatedDate,
-                (SELECT Tested_For__c, Result__c FROM WCF_Dog_Tests__r ORDER BY Line__c, Name) FROM WCF_Handler_Upload__c
+                (SELECT Tested_For__c, Result__c, Unit__c, Low__c, High__c FROM WCF_Dog_Tests__r ORDER BY Line__c, Name) FROM WCF_Handler_Upload__c
                 WHERE Dog__c = :dogId AND Kind__c = 'Dog document' WITH USER_MODE ORDER BY Taken_On__c DESC NULLS LAST, CreatedDate DESC LIMIT 200];
         Map<Id, Id> docOf = new Map<Id, Id>();
         Set<Id> upIds = new Map<Id, WCF_Handler_Upload__c>(us).keySet();
@@ -138,12 +148,49 @@ global with sharing class WCF_AppDogs {
         m.put('handlers', handlers);
         m.put('heats', heats);
         m.put('papers', papers);
-        m.put('family', family(d));
+        Map<String, Object> kin = family(d);
+        m.put('family', kin);
+        List<WCF_Dog_DNA__c> own = [SELECT Tested_On__c, Lab__c, Report_Number__c, Breeds__c, Markers__c, Inbreeding__c, Father_Match__c, Mother_Match__c FROM WCF_Dog_DNA__c
+            WHERE Dog__c = :dogId WITH USER_MODE ORDER BY CreatedDate LIMIT 1];
+        m.put('dna', own.isEmpty() ? null : WCF_DogHealth.dna(own[0], true));
+        m.put('familyDna', familyDna(d, kin));
         m.put('mayChange', mayChange());
         return m;
     }
 
+    /** Lab papers with their lines, for every dog. Papers nobody typed the lines of stay on the dog's own page. */
+    static Map<String, Object> labs() {
+        List<Object> rows = new List<Object>();
+        for (WCF_Handler_Upload__c u : [SELECT Id, Dog__c, Dog__r.Name, Handler__r.Name, Taken_On__c, (SELECT Tested_For__c, Result__c, Unit__c, Low__c, High__c FROM WCF_Dog_Tests__r ORDER BY Line__c, Name)
+                FROM WCF_Handler_Upload__c WHERE Kind__c = 'Dog document' AND Category__c = 'Lab result' AND Dog__c != null AND Id IN (SELECT Upload__c FROM WCF_Dog_Test__c)
+                WITH USER_MODE ORDER BY Taken_On__c DESC NULLS LAST, CreatedDate DESC LIMIT 200])
+            rows.add(new Map<String, Object>{ 'id' => u.Id, 'dogId' => u.Dog__c, 'dogName' => u.Dog__r?.Name, 'handlerName' => u.Handler__r?.Name, 'takenOn' => WCF_DogHealth.ymd(u.Taken_On__c), 'tests' => WCF_DogHealth.tests(u.WCF_Dog_Tests__r) });
+        return new Map<String, Object>{ 'rows' => rows };
+    }
+
     // =========================== family ===========================
+    /** The parents' health markers, and which relatives on the tree have a report. */
+    static Map<String, Object> familyDna(Dog__c d, Map<String, Object> kin) {
+        Set<Id> ids = new Set<Id>();
+        idsIn(kin, ids);
+        Map<String, Object> out = new Map<String, Object>{ 'sire' => null, 'dam' => null };
+        List<Object> onFile = new List<Object>();
+        for (WCF_Dog_DNA__c r : [SELECT Dog__c, Markers__c FROM WCF_Dog_DNA__c WHERE Dog__c IN :ids WITH USER_MODE LIMIT 1000]) {
+            onFile.add(r.Dog__c);
+            if (r.Dog__c == d.Litter__r?.Sire__c) out.put('sire', WCF_DogHealth.markers(r));
+            if (r.Dog__c == d.Litter__r?.Dam__c) out.put('dam', WCF_DogHealth.markers(r));
+        }
+        out.put('onFile', onFile);
+        return out;
+    }
+    static void idsIn(Object x, Set<Id> ids) {
+        if (x instanceof List<Object>) for (Object o : (List<Object>) x) idsIn(o, ids);
+        if (!(x instanceof Map<String, Object>)) return;
+        Map<String, Object> m = (Map<String, Object>) x;
+        if (m.get('id') != null) ids.add((Id) m.get('id'));
+        for (Object o : m.values()) if (o instanceof List<Object> || o instanceof Map<String, Object>) idsIn(o, ids);
+    }
+
     static final Integer KIN_MAX = 300;
 
     /** Everyone related to this dog that the litters tell: up two steps, down two, and to the side. */

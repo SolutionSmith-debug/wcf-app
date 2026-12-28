@@ -41,6 +41,7 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
     { href: "/weekly-checks", label: "Weekly checks", route: "weeklyChecks" },
     { href: "/workbook", label: "Workbook questions", route: "workbook" },
     { href: "/fitness", label: "Member fitness", route: "fitness" },
+    { href: "/blood-work", label: "Blood work", route: "labs" },
     { href: "/service-dog", label: "Service Dog", route: "k9" },
     { href: "/service-dog/dogs", label: "Dogs", route: "dogs" },
     { href: "/service-dog/uploads", label: "Handler uploads", route: "handlerUploads" },
@@ -94,12 +95,12 @@ const TITLES: Partial<Record<Route["name"], string>> = {
   alerts: "Alerts", alertSettings: "Alerts and reports settings",
   development: "Development", giving: "Giving histories", givingDonor: "Giving history", thankYous: "Donor thank-yous", geography: "Donor Geography", handlerPractice: "Handler practice",
   checkin: "Event check-in", checkinEvent: "Event check-in", checkinScan: "Scan passes", volunteers: "Volunteers",
-  dropoff: "Where people drop off", progress: "Participant progress", websiteEvents: "Website events", appEvents: "App events", marketing: "Ads and website results", donorPages: "Donor pages", sponsorShare: "Photos for sponsors", fitness: "Member fitness", eventSignups: "Event sign-ups", eventSignupsEvent: "Event sign-ups", eventSignupsPerson: "Event sign-ups", largeEvents: "Large events", largeEvent: "Large event", eventPlan: "Event", forum: "Member community",
+  dropoff: "Where people drop off", progress: "Participant progress", websiteEvents: "Website events", appEvents: "App events", marketing: "Ads and website results", donorPages: "Donor pages", sponsorShare: "Photos for sponsors", fitness: "Member fitness", labs: "Blood work", personLabs: "Blood work", eventSignups: "Event sign-ups", eventSignupsEvent: "Event sign-ups", eventSignupsPerson: "Event sign-ups", largeEvents: "Large events", largeEvent: "Large event", eventPlan: "Event", forum: "Member community",
 };
 
 export function Shell(props: { session: SessionInfo; route: Route; onSignOut: () => void; children: ReactNode }) {
   const { session, route } = props;
-  const page = route.name === "person" ? `person/${route.id}` : route.name === "classPerson" ? `class/${route.id}` : route.name === "boardCycle" ? `board/${route.id}` : route.name === "checkinEvent" ? `checkin/${route.id}` : route.name === "dogReview" ? `application/${route.id}` : route.name === "trainingSession" ? `session/${route.id}` : route.name === "dog" ? `dog/${route.id}` : route.name === "givingDonor" ? `giving/${route.id}`
+  const page = route.name === "person" ? `person/${route.id}` : route.name === "classPerson" ? `class/${route.id}` : route.name === "personLabs" ? `labs/${route.id}` : route.name === "boardCycle" ? `board/${route.id}` : route.name === "checkinEvent" ? `checkin/${route.id}` : route.name === "dogReview" ? `application/${route.id}` : route.name === "trainingSession" ? `session/${route.id}` : route.name === "dog" ? `dog/${route.id}` : route.name === "givingDonor" ? `giving/${route.id}`
     : route.name === "eventSignupsEvent" || route.name === "eventSignupsPerson" ? `${route.name}/${route.id}`
     : route.name === "eventPlan" ? `events/${route.id}/${route.view}` : route.name === "largeEvent" ? `large/${route.id}/${route.view}`
     : route.name === "mergePair" ? `merge/${route.keep}/${route.gone}` : route.name === "merge" ? `merge/${route.id}` : route.name;

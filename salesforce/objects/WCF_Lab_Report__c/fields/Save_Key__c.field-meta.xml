@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Save_Key__c</fullName>
+    <caseSensitive>true</caseSensitive>
+    <description>One press of Save: the member and a random key, so pressing again after a lost answer never saves it twice.</description>
+    <externalId>false</externalId>
+    <label>Save Key</label>
+    <length>80</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>true</unique>
+</CustomField>

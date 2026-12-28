@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>A member&apos;s own blood test, saved from the WCF web app: the day, the lab and its lines. The paper itself is never kept. Read by staff with the WCF Lab Viewer role through the app only. No profile or permission set opens this object.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Blood Test</label>
+    <nameField>
+        <displayFormat>LAB-{000000}</displayFormat>
+        <label>Blood Test Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Blood Tests</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

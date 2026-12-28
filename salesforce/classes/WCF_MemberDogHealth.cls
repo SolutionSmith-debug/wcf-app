@@ -6,19 +6,21 @@
  *   POST /services/apexrest/wcfmemberdoghealth/v1/heat         {contact, dog, on, signs, note}   first signs of a heat
  *   POST /services/apexrest/wcfmemberdoghealth/v1/heat/change  {contact, heat, on, signs, note}   one they marked, put right
  *   POST /services/apexrest/wcfmemberdoghealth/v1/heat/remove  {contact, heat}    one they marked, taken off for good
- *   POST /services/apexrest/wcfmemberdoghealth/v1/tests        {contact, upload, tests: [{test, result}]}   what a lab result
+ *   POST /services/apexrest/wcfmemberdoghealth/v1/tests        {contact, upload, tests: [{test, result, unit, low, high}]}   what a lab result
  *                                                                               they sent was tested for (replaces the list)
  *
  * The same rules as WCF_MemberHandler, whose refs and uploads it works with: run by the one member service user (permission
  * set WCF_Member_Service), "without sharing" on purpose, the Contact from the member's own session, only dogs on a Pending
  * or Active placement, and every answer names the Contact it is for. A heat another handler or staff marked shows its day
- * only, never who marked it or the note. Papers are the ones this person sent. No accepted or normal lab values anywhere.
+ * only, never who marked it or the note. Papers are the ones this person sent. A lab line keeps
+ * the range printed on that paper, and nothing says what a result means. A dog's DNA report comes without its number or what it
+ * says about the parents.
  * Contract mirrored in the app's worker/dog-health.ts.
  */
 @RestResource(urlMapping='/wcfmemberdoghealth/v1/*')
 global without sharing class WCF_MemberDogHealth {
-    public static final Integer TESTS_MAX = 40, TEXT_MAX = 80;
-    static final Set<String> PAPER_KINDS = new Set<String>{ 'Vaccination record', 'License or registration', 'Lab result', 'Travel form' };
+    public static final Integer TESTS_MAX = WCF_Labs.LINES_MAX;
+    static final Set<String> PAPER_KINDS = new Set<String>{ 'Vaccination record', 'License or registration', 'Lab result', 'DNA report', 'Travel form' };
 
     @HttpGet
     global static void doGet() {
@@ -65,8 +67,10 @@ global without sharing class WCF_MemberDogHealth {
         Set<Id> dogIds = new Set<Id>();
         for (Placement__c p : WCF_MemberHandler.placements(cid)) dogIds.add(p.Dog__c);
         List<Object> dogs = new List<Object>(), heats = new List<Object>(), papers = new List<Object>();
+        Map<Id, WCF_Dog_DNA__c> dna = new Map<Id, WCF_Dog_DNA__c>();
+        for (WCF_Dog_DNA__c r : [SELECT Dog__c, Tested_On__c, Lab__c, Breeds__c, Markers__c, Inbreeding__c FROM WCF_Dog_DNA__c WHERE Dog__c IN :dogIds]) dna.put(r.Dog__c, r);
         for (Dog__c d : [SELECT Id, Name, Sex__c FROM Dog__c WHERE Id IN :dogIds ORDER BY Name])
-            dogs.add(new Map<String, Object>{ 'id' => d.Id, 'name' => String.isBlank(d.Name) ? 'Your dog' : d.Name, 'sex' => d.Sex__c });
+            dogs.add(new Map<String, Object>{ 'id' => d.Id, 'name' => String.isBlank(d.Name) ? 'Your dog' : d.Name, 'sex' => d.Sex__c, 'dna' => WCF_DogHealth.dna(dna.get(d.Id), false) });
         for (WCF_Dog_Heat__c h : [SELECT Id, Dog__c, Handler__c, First_Signs_On__c, Signs__c, Note__c FROM WCF_Dog_Heat__c
                 WHERE Dog__c IN :dogIds ORDER BY First_Signs_On__c DESC LIMIT 200]) {
             Boolean mine = h.Handler__c == cid;
@@ -74,7 +78,7 @@ global without sharing class WCF_MemberDogHealth {
                 'signs' => mine ? WCF_DogHealth.parts(h.Signs__c) : new List<String>(), 'note' => mine ? h.Note__c : null });
         }
         for (WCF_Handler_Upload__c u : [SELECT Id, Dog__c, Category__c, Taken_On__c, Due_On__c, Due_For__c, File_Name__c, CreatedDate,
-                (SELECT Tested_For__c, Result__c FROM WCF_Dog_Tests__r ORDER BY Line__c, Name) FROM WCF_Handler_Upload__c
+                (SELECT Tested_For__c, Result__c, Unit__c, Low__c, High__c FROM WCF_Dog_Tests__r ORDER BY Line__c, Name) FROM WCF_Handler_Upload__c
                 WHERE Handler__c = :cid AND Dog__c IN :dogIds AND Kind__c = 'Dog document' AND Category__c IN :PAPER_KINDS
                 ORDER BY Taken_On__c DESC NULLS LAST, CreatedDate DESC LIMIT 200])
             papers.add(new Map<String, Object>{ 'id' => u.Id, 'dogId' => u.Dog__c, 'category' => u.Category__c, 'takenOn' => WCF_DogHealth.ymd(u.Taken_On__c),
@@ -101,10 +105,9 @@ global without sharing class WCF_MemberDogHealth {
         if (rows.size() > TESTS_MAX) throw WCF_MemberHandler.fail(400, 'bad_request');
         List<WCF_Dog_Test__c> fresh = new List<WCF_Dog_Test__c>();
         for (Object o : rows) {
-            Map<String, Object> t = o instanceof Map<String, Object> ? (Map<String, Object>) o : new Map<String, Object>();
-            String name = str(t.get('test')), result = str(t.get('result'));
-            if (String.isBlank(name) || name.length() > TEXT_MAX || (result != null && result.length() > TEXT_MAX)) throw WCF_MemberHandler.fail(400, 'bad_request');
-            fresh.add(new WCF_Dog_Test__c(Upload__c = uid, Tested_For__c = name.trim(), Result__c = String.isBlank(result) ? null : result.trim(), Line__c = fresh.size() + 1));
+            WCF_Dog_Test__c t = new WCF_Dog_Test__c(Upload__c = uid);
+            if (!WCF_Labs.fill(t, o, fresh.size() + 1)) throw WCF_MemberHandler.fail(400, 'bad_request');
+            fresh.add(t);
         }
         delete [SELECT Id FROM WCF_Dog_Test__c WHERE Upload__c = :uid];
         insert fresh;

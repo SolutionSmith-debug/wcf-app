@@ -4,7 +4,8 @@
 //   POST /heat          {dog, on, signs, note}   the first signs of a heat
 //   POST /heat/change   {heat, on, signs, note}  one they marked, put right; staff look at it again
 //   POST /heat/remove   {heat}                   one they marked, taken off for good
-//   POST /tests         {paper, tests}           what a lab result they sent was tested for (the whole list each time)
+//   POST /tests         {paper, tests}           the lines on a lab result they sent: test, result, unit and the paper's own
+//                                                range (the whole list each time). Read on the member's device, checked by them.
 //
 // The rules of handler.ts hold: the Contact comes only from the session, a dog, heat or paper is named by a sealed ref made
 // for this member alone, and every answer must name that same Contact and is re-shaped field by field. A heat somebody else
@@ -18,32 +19,28 @@ import { isSfId, jsonObject, requireAppWrite } from "./guard";
 import { log, noInput, requireMember, wait } from "./member";
 import { MemberServiceOff, serviceFetch } from "./member-data";
 import { isSampleSupporter } from "./member-me";
+import { SAMPLE_DNA, SAMPLE_DOG_LINES } from "./labs-sample";
 import { slowDown, type Limit, type MC } from "./member-store";
 import { SalesforceError } from "./salesforce";
 import type { Env, MemberVars } from "./types";
+import { dnaIn, linesFrom, linesIn, oneLine } from "./labs-in";
 import {
-  HEAT_BACK_YEARS, HEAT_NOTE_MAX, HEAT_SIGNS, PAPER_KINDS, TESTS_MAX, TEST_TEXT_MAX, daysApart, isDogNo, plusDays,
-  type DogTest, type MemberDogHealth, type MemberHeat, type MemberPaper,
+  HEAT_BACK_YEARS, HEAT_NOTE_MAX, HEAT_SIGNS, PAPER_KINDS, daysApart, isDogNo, plusDays,
+  type MemberDogHealth, type MemberHeat, type MemberPaper,
 } from "../src/lib/dog-health";
 import { DUE_FOR_MAX, isDay } from "../src/lib/handler";
+import type { LabLine } from "../src/lib/labs";
 
 export const DOG_HEALTH_BASE = "/services/apexrest/wcfmemberdoghealth/v1";
 
 const obj = (x: unknown): Record<string, unknown> => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : {});
 const list = (x: unknown, max: number): Record<string, unknown>[] => (Array.isArray(x) ? x.filter((i) => i && typeof i === "object" && !Array.isArray(i)).slice(0, max) : []);
-/** One line of text: control characters and runs of spaces become one space. */
-export const oneLine = (x: unknown, max: number): string | null =>
-  (typeof x === "string" ? x.replace(/[\u0000-\u001F\u007F]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max) || null : null);
 const SAMPLE = /^a0XSAMPLE[0-9]{7}$/;
 const isId = (x: unknown): x is string => typeof x === "string" && (isSfId(x) || SAMPLE.test(x));
 
 // ── shared with the staff side (dogs.ts) ─────────────────────────────────────
 
 export const signsIn = (x: unknown): string[] => (Array.isArray(x) ? HEAT_SIGNS.filter((s) => x.includes(s)) : []);
-export const testsIn = (x: unknown): DogTest[] => list(x, TESTS_MAX).flatMap((t) => {
-  const test = oneLine(t.test, TEST_TEXT_MAX);
-  return test ? [{ test, result: oneLine(t.result, TEST_TEXT_MAX) }] : [];
-});
 
 /** What someone sent to mark a heat, checked: a day up to today, signs from the list, a short note. null = refuse it. */
 export function heatFrom(b: Record<string, unknown>, today: string): { on: string; signs: string[]; note: string | null } | null {
@@ -82,8 +79,9 @@ async function shapeHealth(env: Env, contactId: string, o: Record<string, unknow
         return p.dogId === id && isId(p.id) && category ? [{ p, category, id: p.id }] : [];
       }).map(async ({ p, category, id: paper }): Promise<MemberPaper> => ({
         ref: await makeRef(env, { p: "up", c: contactId, i: paper }), category, date: isDay(p.takenOn) ? p.takenOn : null, dueOn: isDay(p.dueOn) ? p.dueOn : null,
-        dueFor: oneLine(p.dueFor, DUE_FOR_MAX), fileName: oneLine(p.fileName, 120) ?? "File", tests: category === "Lab result" ? testsIn(p.tests) : [],
+        dueFor: oneLine(p.dueFor, DUE_FOR_MAX), fileName: oneLine(p.fileName, 120) ?? "File", tests: category === "Lab result" ? linesIn(p.tests) : [],
       }))),
+      dna: dnaIn(d.dna, false),
     });
   }
   return { dogs };
@@ -172,21 +170,15 @@ dogHealth.post("/tests", requireAppWrite, async (c) => {
   if (!only(b, ["paper", "tests"])) return c.json({ error: "bad_request" }, 400);
   const paper = await openUploadRef(c.env, c.get("member").contactId, b.paper);
   if (!paper) return c.json({ error: "bad_request" }, 400);
-  const raw = Array.isArray(b.tests) ? (b.tests as unknown[]) : null;
-  const ok = (t: unknown) => {
-    const { test, result, ...more } = obj(t);
-    return !Object.keys(more).length && typeof test === "string" && test.length <= TEST_TEXT_MAX && oneLine(test, TEST_TEXT_MAX) !== null
-      && (result === null || (typeof result === "string" && result.length <= TEST_TEXT_MAX));
-  };
-  if (!raw || raw.length > TESTS_MAX || !raw.every(ok)) return c.json({ error: "bad_details" }, 400);
-  return change(c, "tests", "/tests", { upload: paper.id, tests: testsIn(raw) });
+  const tests = linesFrom(b.tests);
+  return tests ? change(c, "tests", "/tests", { upload: paper.id, tests }) : c.json({ error: "bad_details" }, 400);
 });
 
 // ── sample data, localhost only ──────────────────────────────────────────────
 
 interface SampleHeat { id: string; dogId: string; on: string; mine: boolean; signs: string[]; note: string | null }
 const sampleHeats = new Map<string, SampleHeat[]>();
-const sampleTests = new Map<string, DogTest[]>();
+const sampleTests = new Map<string, LabLine[]>();
 let seq = 9200;
 function sample(contactId: string, path: string, b: Record<string, unknown>): Record<string, unknown> {
   if (isSampleSupporter(contactId)) return { contactId, handler: false, dogs: [], heats: [], papers: [] };
@@ -214,11 +206,10 @@ function sample(contactId: string, path: string, b: Record<string, unknown>): Re
   const papers = mockPapers(contactId);
   if (path === "/tests") {
     if (!papers.some((p) => p.id === b.upload && p.category === "Lab result")) throw new Refused("bad_request");
-    sampleTests.set(String(b.upload), testsIn(b.tests));
+    sampleTests.set(String(b.upload), linesIn(b.tests));
   }
-  const invented: DogTest[] = [{ test: "Heartworm", result: "Negative" }, { test: "Lyme disease", result: "Negative" }];
   return {
-    contactId, handler: true, dogs: [{ ...SAMPLE_DOG, sex: "Female" }], heats,
-    papers: papers.map((p) => ({ ...p, tests: sampleTests.get(p.id) ?? (p.id === "a0XSAMPLE0000105" ? invented : []) })),
+    contactId, handler: true, dogs: [{ ...SAMPLE_DOG, sex: "Female", dna: SAMPLE_DNA }], heats,
+    papers: papers.map((p) => ({ ...p, tests: sampleTests.get(p.id) ?? (p.id === "a0XSAMPLE0000105" ? SAMPLE_DOG_LINES : []) })),
   };
 }
