@@ -204,6 +204,7 @@ export function parse(loc: Location): Route {
   const q = new URLSearchParams(loc.search);
   if (p === "/") return { name: "home" };
   if (p === "/work") return { name: "work", filter: q.get("filter"), track: TODO_TRACKS.find((t) => t.key === q.get("track"))?.key ?? null };
+  if (p === "/team-chat/all-staff") return { name: "teamChat", show: "board" };
   if (p === "/team-chat") return { name: "teamChat", show: chatView(q.get("show")) };
   if (p === "/people") return { name: "people", stage: stageOf(q.get("stage")) };
   const mg = /^\/merge\/([A-Za-z0-9]{15,18})(?:\/([A-Za-z0-9]{15,18}))?$/.exec(p);
@@ -425,6 +426,7 @@ function pageKey(r: Route): string {
     case "work": return r.filter ? "work/follow-ups" : "work";
     case "development": case "giving": case "thankYous": return "development";
     case "eventSignupsEvent": case "eventPlan": case "checkinEvent": return `event/${r.id}`;
+    case "teamChat": return r.show === "board" ? "teamChat/board" : "teamChat";
     case "geography": return r.state ? "geography/state" : "development";
     default: return "id" in r ? `${r.name}/${r.id}` : "cohort" in r && r.name === "classNotes" ? `${r.name}/${r.cohort}` : r.name;
   }

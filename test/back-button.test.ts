@@ -51,6 +51,8 @@ describe("the Back button", () => {
   it("goes to the page a page belongs to when it was opened from a link", () => {
     expect(staffParent(routeAt(`/resiliency/notes?cohort=${ID}`))?.href).toBe(`/resiliency?cohort=${ID}`);
     expect(staffParent(routeAt("/people"))?.href).toBe("/");
+    expect(staffParent(routeAt("/team-chat/all-staff"))).toEqual({ href: "/team-chat", label: "Team chat" });
+    expect(staffParent(routeAt("/team-chat?show=me"))?.href).toBe("/");
     expect(staffParent(routeAt("/"))).toBeNull();
     expect(memberParent(routeAt("/member/checks/3"), "My steps")?.href).toBe("/member/checks");
     expect(memberParent(routeAt("/member/events"), "Home")).toEqual({ href: "/member", label: "Home" });

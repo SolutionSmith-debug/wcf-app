@@ -556,6 +556,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - `/team-chat` (`src/pages/TeamChatPage.tsx`, `ChatBell.tsx`, `src/lib/team-chat.ts`, `worker/team-chat.ts`, Apex `WCF_AppTeamChat`): staff write to everyone, to a responsibility (a track, or
   leadership) or to one person, with replies under it. Everyone with the staff app has it. `WCF_AppTeamChat` alone decides who sees a message: everyone; the track, leadership and
   the writer; or only the two of them. A responsibility nobody holds falls to leadership.
+- What is written to everyone is the **All staff board** (Seth, Dec 28 2026: "a running message board that is all staff that you can click into and view activity and messages"): `/team-chat/all-staff`, opened from a box on
+  Team chat that says how much is new and who wrote last, never the words. "Everyone" isn't a choice in the To list, those messages aren't in the other lists, and how far someone has read is kept for each of the two.
 - A conversation can hold several tasks (Seth, Dec 28 2026: "a tracked history with open tasks where someone can check off tasks"): the message itself ("This is something to do") and lines
   added with "Add a task", never in one to everyone. Whoever sees one can check it off or open it again, and each time is kept with the name and time (`WCF_Team_Step__c`), under History. Between two people a task waits on the one who didn't ask.
 - "This is something to do" makes it an ask, never to everyone. It waits under "Asked of you" on Home and `/work` (area `asks`) until someone who sees it marks it done: who asked, never the words.
