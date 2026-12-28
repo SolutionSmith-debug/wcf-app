@@ -15,9 +15,9 @@ interface Places { forum: MemberForum; messages: MemberMessages | null }
  * posts"). Nothing is shared until this is sent, and each time is a choice of its own. The plan goes: never what they
  * logged. Who can see it is the post's or the message's own rule, so someone with neither reads why, and what opens it.
  */
-export function ShareWorkout({ w, community, onEnd }: { w: MyWorkout; community: boolean; onEnd: (why: string) => void }) {
+export function ShareWorkout({ w, community }: { w: MyWorkout; community: boolean }) {
   const [to, setTo] = useState<Places | null>(null);
-  const { busy, msg, act } = useActs(forumError, onEnd);
+  const { busy, msg, act } = useActs(forumError);
   const look = () => act(async () => {
     const forum = await memberApi.forum();
     setTo({ forum, messages: forum.open && forum.messages ? await memberApi.messages() : null });
@@ -32,7 +32,7 @@ export function ShareWorkout({ w, community, onEnd }: { w: MyWorkout; community:
       </>
     );
   } else if (!to.forum.spaces.length) body = <p>Sharing happens in the community, which is for people in a class and for alumni. This workout stays with you, and you can use and log it any time.</p>;
-  else body = <Send w={w} to={to} onEnd={onEnd} />;
+  else body = <Send w={w} to={to} />;
   return (
     <section className="panel" aria-labelledby="share-h">
       <div className="panel-head"><h2 id="share-h">Share it</h2></div>
@@ -47,10 +47,10 @@ const sendError = (e: unknown): string => {
   return e instanceof ApiError && ["off", "changed", "not_taking", "wait_reply"].includes(e.code) ? messageError(e) : forumError(e);
 };
 
-function Send({ w, to: { forum, messages }, onEnd }: { w: MyWorkout; to: Places; onEnd: (why: string) => void }) {
+function Send({ w, to: { forum, messages } }: { w: MyWorkout; to: Places }) {
   const id = useId(), graduate = forum.spaces.some((s) => s.kind === "graduates");
   const [where, setWhere] = useState(""), [text, setText] = useState(`Here's a workout I built: ${w.title}.`), [support, setSupport] = useState(false);
-  const { busy, msg, act } = useActs(sendError, onEnd);
+  const { busy, msg, act } = useActs(sendError);
   const [kind, ref] = where.split(":"), people = messages?.takes ? messages.people : [], max = kind === "person" ? MESSAGE_MAX : POST_MAX, left = max - text.trim().length;
   const groups = forum.groups.filter((g) => g.joined), person = people.find((p) => p.ref === ref);
   const send = () => act(async () => {

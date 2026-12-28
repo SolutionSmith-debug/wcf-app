@@ -493,6 +493,42 @@ describe("a member sees their own record and nothing else", () => {
     expect(seen.filter((s) => s.url.includes("/home")).map((s) => new URL(s.url).searchParams.get("contact"))).toEqual([CONTACT_A, CONTACT_B]);
   });
 
+  it("a page left open by one member reads and saves nothing once another signs in on that browser", async () => {
+    const seen = salesforce();
+    const b = await join(CONTACT_A, "ann@example.org");
+    const mark = async () => (await (await b.go("/api/member/session")).json<{ page: string }>()).page;
+    const anns = await mark(), page = { "X-WCF-Page": anns };
+    const hers = new Map(b.jar);
+    expect(anns).toMatch(/^[0-9a-f]{32}$/);
+    expect((await b.go("/api/member/session", { headers: page })).status).toBe(200);
+
+    // Her sign-in ends (here, "Sign out on every device" from her phone) with her page still up, and Bo signs in on that computer.
+    await env.DB.prepare("DELETE FROM member_sessions").run();
+    b.jar = new Map((await join(CONTACT_B, "bo@example.org")).jar);
+    const before = seen.length;
+    for (const r of [
+      await b.go("/api/member/session", { headers: page }),
+      await b.go("/api/member/home", { headers: page }),
+      await b.go("/api/member/call", { method: "POST", body: { about: "class", when: "any" }, headers: page }),
+      await b.go("/api/member/checkin/draft", { method: "POST", body: {}, headers: page }),
+      await b.go("/api/member/session", { headers: { "X-WCF-Page": "" } }),
+    ]) {
+      expect(r.status).toBe(401);
+      expect(await r.json()).toEqual({ error: "someone_else" });
+    }
+    expect(seen.length).toBe(before);
+    expect(calls[CONTACT_B].waiting).toBe(false);
+    // Bo is still signed in, and his own page works.
+    const bos = await mark();
+    expect(bos).not.toBe(anns);
+    expect((await b.go("/api/member/call", { method: "POST", body: { about: "class", when: "any" }, headers: { "X-WCF-Page": bos } })).status).toBe(200);
+
+    // Ann signing in again is still Ann: the page she left open goes on working.
+    b.jar = hers;
+    expect((await b.post("/api/member/signin", { email: "ann@example.org", password: GOOD_PW })).body).toEqual({ next: "home" });
+    expect((await b.go("/api/member/session", { headers: page })).status).toBe(200);
+  });
+
   it("each member gets their own class, re-shaped, with nothing about anyone else", async () => {
     const seen = salesforce();
     const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");

@@ -292,6 +292,8 @@ export interface ApplicationData extends ApplicationView {
 export interface ApplicationPay extends ApplicationView { pay: "sent" | "open" | "closed" | "stuck"; url: string | null; listed?: boolean; cents?: number }
 
 export interface MemberSessionInfo {
+  /** Whose page this is: sent back with every call (page-mark.ts). */
+  page: string;
   idleSeconds: number; expiresAt: number; sampleData: boolean; noticesChanged: boolean;
   /** The service dog application can be opened here. */
   applyOpen: boolean;
