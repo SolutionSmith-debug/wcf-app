@@ -25,6 +25,7 @@ import type { HealthStudies, HealthSubject } from "../lib/health-studies";
 import type { Help, MemberContacts } from "../lib/contacts";
 import { MESSAGE_TERMS, type MemberMessages, type MessageSent, type MessageThread } from "../lib/messages";
 import type { MemberLeaders, ResultInput } from "../lib/leaderboard";
+import { keepPage } from "./keep-page";
 import { sendInPieces } from "./upload";
 import type { MemberBuddies } from "../lib/buddies";
 import type { EntryInput, EntrySaved, MemberWorkbook, Side, WorkbookPage } from "../lib/workbook";
@@ -38,10 +39,13 @@ import type { ClassDates } from "../lib/class-dates";
 import type { MemberTrainingSessions, SessionAsk } from "../lib/training-sessions";
 import type { FormTimeSend } from "../lib/form-time";
 
-const post = <T,>(path: string, body: Record<string, unknown> = {}) => send<T>(`/api/member${path}`, { method: "POST", body: JSON.stringify(body) });
+/** Opens something, and is a POST only to keep what was asked out of the address: signed out, the page goes to sign-in like any other read. */
+const look = <T,>(path: string, body: Record<string, unknown> = {}) => send<T>(`/api/member${path}`, { method: "POST", body: JSON.stringify(body) });
+/** Everything someone presses a button for. Signed out, it is refused and the page stays, with what they typed (keep-page.ts). */
+const post = <T,>(path: string, body: Record<string, unknown> = {}) => keepPage(() => look<T>(path, body));
 /** For something that must not be there twice: the same content sent again after a lost answer is one record. */
 const postOnce = <T,>(path: string, body: Record<string, unknown>) =>
-  saveOnce(path, body, (key) => send<T>(`/api/member${path}`, { method: "POST", body: JSON.stringify(body), headers: { "X-WCF-Save": key } }));
+  keepPage(() => saveOnce(path, body, (key) => send<T>(`/api/member${path}`, { method: "POST", body: JSON.stringify(body), headers: { "X-WCF-Save": key } })));
 
 /** The member's remaining class dates as a calendar file (a plain download, signed in by cookie). */
 export const CALENDAR_URL = "/api/member/class.ics";
@@ -127,7 +131,7 @@ export const memberApi = {
   graduates: () => send<MemberGraduates>("/api/member/graduates"),
   giving: () => send<GivingHistory>("/api/member/giving"),
   photoStatus: () => send<{ photo: boolean }>("/api/member/photo/status"),
-  savePhoto: sendPhoto,
+  savePhoto: (jpeg: Blob) => keepPage(() => sendPhoto(jpeg)),
   call: () => send<MemberCall>("/api/member/call"),
   askCall: (about: CallAbout, when: CallWhen) => post<MemberCall & { created: boolean }>("/call", { about, when }),
   zoomTested: () => post<{ zoomTestedOn: string }>("/zoom-tested"),
@@ -146,12 +150,12 @@ export const memberApi = {
   offer: (skills: string[], zip: string | null, agree: boolean) =>
     post<MemberVolunteering>("/volunteering", { skills, ...(zip ? { zip } : {}), ...(agree ? { agree: VOLUNTEER_TERMS.version } : {}) }),
   forum: () => send<MemberForum>("/api/member/forum"),
-  forumOlder: (more: string) => post<{ posts: ForumPost[]; more: string | null }>("/forum/older", { more }),
+  forumOlder: (more: string) => look<{ posts: ForumPost[]; more: string | null }>("/forum/older", { more }),
   /** One topic in the graduates' space, a group they joined, or a space the page came with, read again. */
-  forumOpen: (what: { topic: string } | { group: string } | { space: string }) => post<ForumSpace>("/forum/open", what),
+  forumOpen: (what: { topic: string } | { group: string } | { space: string }) => look<ForumSpace>("/forum/open", what),
   /** photo: the JPEG as base64, and alt what its writer says is in it. */
   /** One post with every reply under it, by the ref it came with. */
-  forumThread: (ref: string) => post<ForumThread>("/forum/thread", { post: ref }),
+  forumThread: (ref: string) => look<ForumThread>("/forum/thread", { post: ref }),
   forumPost: (space: string, title: string, text: string, more: { topic?: string; photo?: string; alt?: string; workout?: string } = {}) => post<ForumPosted>("/forum/post", { space, title, text, ...more }),
   forumReply: (ref: string, text: string) => post<ForumPosted>("/forum/reply", { post: ref, text }),
   forumReport: (ref: string, reason: ReportReason) => post<{ ok: true }>("/forum/report", { post: ref, reason }),
@@ -172,7 +176,7 @@ export const memberApi = {
   openToContact: (on: boolean, help: Help[]) => post<{ open: boolean; help: Help[] }>("/messages/listed", { on, help }),
   messagesOn: () => post<{ takes: boolean }>("/messages/turn", { on: true, version: MESSAGE_TERMS.version }),
   messagesOff: () => post<{ takes: boolean }>("/messages/turn", { on: false }),
-  openTalk: (what: { talk: string } | { person: string } | { more: string }) => post<MessageThread>("/messages/open", what),
+  openTalk: (what: { talk: string } | { person: string } | { more: string }) => look<MessageThread>("/messages/open", what),
   sendMessage: (to: { talk: string } | { person: string }, text: string, workout?: string) => post<MessageSent>("/messages/send", { ...to, text, ...(workout ? { workout } : {}) }),
   reportMessage: (message: string, reason: ReportReason) => post<{ ok: true }>("/messages/report", { message, reason }),
   removeMessage: (message: string) => post<{ ok: true }>("/messages/remove", { message }),
@@ -181,7 +185,7 @@ export const memberApi = {
   impact: () => send<MemberImpact>("/api/member/impact"),
   sponsor: () => send<MemberSponsor>("/api/member/sponsor"),
   /** "Help near you". The ZIP goes in the body, never the address bar. */
-  healthStudies: (subject: HealthSubject) => post<HealthStudies>("/health-studies", { subject }),
+  healthStudies: (subject: HealthSubject) => look<HealthStudies>("/health-studies", { subject }),
   nearby: (zip: string) => post<MemberNearby>("/nearby", { zip }),
   rate: (week: number, rating: Rating) => post<{ week: number; rating: Rating }>("/rate", { week, rating }),
   checkin: () => send<MemberCheckin>("/api/member/checkin"),
@@ -238,7 +242,7 @@ export const memberApi = {
   leaders: () => send<MemberLeaders>("/api/member/leaderboard"),
   sendPhotoProof: (v: ResultInput, jpeg: string) => post<{ ok: true }>("/leaderboard/photo", { ...v, jpeg }),
   sendVideoProof: (v: ResultInput, video: Blob, type: string, onProgress: (sent: number, total: number) => void, signal: AbortSignal) =>
-    sendInPieces<{ ok: true }>("/api/member/leaderboard/video", video, { ...v, type }, {}, onProgress, signal),
+    keepPage(() => sendInPieces<{ ok: true }>("/api/member/leaderboard/video", video, { ...v, type }, {}, onProgress, signal)),
   removeResult: (result: string) => post<{ ok: true }>("/leaderboard/remove", { result }),
   hideVideo: (result: string) => post<{ ok: true }>("/leaderboard/hide", { result }),
   /** Workouts they built. A saved copy of someone else's is saved as a new one of their own. */
@@ -277,12 +281,12 @@ export const memberApi = {
   application: () => send<ApplicationData>("/api/member/application"),
   saveApplication: (answers: Answers) => post<{ savedOn: string | null }>("/application/save", { answers }),
   addFile: (slot: string, file: Blob) =>
-    send<ApplicationView>(`/api/member/application/file/${encodeURIComponent(slot)}`, { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream" } }),
+    keepPage(() => send<ApplicationView>(`/api/member/application/file/${encodeURIComponent(slot)}`, { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream" } })),
   removeFile: (slot: string) => post<ApplicationView>(`/application/file/${encodeURIComponent(slot)}/remove`),
   discardApplication: () => post<ApplicationView>("/application/discard"),
   checkWaiver: (code: string) => post<{ waiver: string }>("/application/waiver", { code }),
   submitApplication: () => post<ApplicationView & { url?: string }>("/application/submit"),
-  finishPayment: () => post<ApplicationPay>("/application/finish"),
+  finishPayment: () => look<ApplicationPay>("/application/finish"),
   unlockApplication: () => post<ApplicationPay>("/application/unlock"),
   signOut: () => post<{ ok: true }>("/signout"),
   signOutEverywhere: () => post<{ ok: true }>("/signout-everywhere"),

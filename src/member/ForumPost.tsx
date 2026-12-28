@@ -50,7 +50,7 @@ export interface OpenPostProps {
 export function OpenPost({ at, first, d, fitness, since, words, myPhoto, onEnd, reload, changed }: OpenPostProps) {
   const [t, setT] = useState<ForumThread | "gone" | null>(null);
   const [down, setDown] = useState(false);
-  const { busy, msg, act } = useActs(forumError, onEnd);
+  const { busy, msg, act } = useActs(forumError);
   // Where the last thing was done, so what came of it shows there: a reply's handle, the post's, or null for the top of the page.
   const [spot, setSpot] = useState<string | null>(null);
   const [support, setSupport] = useState(false);

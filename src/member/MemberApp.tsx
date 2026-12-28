@@ -184,7 +184,7 @@ function Pages({ page, n, event, tab, lift, mine, view, command, athlete, post, 
       {page === "checkin" && <CheckinPage onEnd={onEnd} />}
       {page === "checks" && <ChecksPage week={n} onEnd={onEnd} />}
       {page === "graduates" && <GraduatesPage onEnd={onEnd} community={session.communityOpen} />}
-      {page === "help" && <NearbyPage onEnd={onEnd} />}
+      {page === "help" && <NearbyPage />}
       {page === "community" && <ForumPage post={post} onEnd={onEnd} fitness={session.fitnessOpen} />}
       {page === "messages" && <MessagesPage onEnd={onEnd} fitness={session.fitnessOpen} />}
       {page === "fromWcf" && <FromWcfPage onEnd={onEnd} program={me?.program === true} />}

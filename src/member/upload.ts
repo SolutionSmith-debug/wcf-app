@@ -5,6 +5,7 @@ import { ApiError } from "../lib/api";
 import type { HandlerUpload } from "../lib/handler";
 import { markFor } from "../lib/page-mark";
 import { saveOnce } from "../lib/save-once";
+import { keepPage } from "./keep-page";
 
 const JSON_HEADERS = { Accept: "application/json", "X-WCF-App": "1" };
 
@@ -158,7 +159,7 @@ export async function sendInPieces<T>(at: string, file: Blob, first: Record<stri
 
 /** A dog handler's training photo or video. */
 export const sendMedia = async (file: Blob, type: string, meta: MediaMeta, onProgress: (sent: number, total: number) => void, signal: AbortSignal, onWait?: (waiting: boolean) => void): Promise<HandlerUpload> =>
-  (await sendInPieces<{ upload: HandlerUpload }>("/api/member/handler/media", file, { ...meta, type }, {}, onProgress, signal, true, onWait)).upload;
+  (await keepPage(() => sendInPieces<{ upload: HandlerUpload }>("/api/member/handler/media", file, { ...meta, type }, {}, onProgress, signal, true, onWait))).upload;
 
 /** A receipt or dog record, whole, with its details. */
 export async function sendFile(fields: Record<string, string>, file: Blob, name: string): Promise<HandlerUpload> {
@@ -166,8 +167,8 @@ export async function sendFile(fields: Record<string, string>, file: Blob, name:
   for (const [k, v] of Object.entries(fields)) form.set(k, v);
   form.set("file", file, name);
   // Sent again after a lost answer, it is still one receipt or record.
-  return saveOnce("file", { ...fields, name, size: file.size }, async (key) => {
+  return keepPage(() => saveOnce("file", { ...fields, name, size: file.size }, async (key) => {
     const res = await fetch("/api/member/handler/file", { method: "POST", credentials: "same-origin", headers: { ...JSON_HEADERS, ...markFor("/api/member/handler/file"), "X-WCF-Save": key }, body: form });
     return (await answer<{ upload: HandlerUpload }>(res)).upload;
-  });
+  }));
 }

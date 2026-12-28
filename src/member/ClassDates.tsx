@@ -29,7 +29,6 @@ export function ClassDatesPanel({ onEnd, onMoved }: { onEnd: (why: string) => vo
       setMsg({ ok: true, text: done });
       if (moved) onMoved();
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) return onEnd(e.code);
       if (e instanceof ApiError && e.code === "class_changed") r.retry();
       setMsg({ ok: false, text: memberError(e) });
     } finally {

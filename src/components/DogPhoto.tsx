@@ -4,6 +4,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ApiError } from "../lib/api";
 import { markFor } from "../lib/page-mark";
+import { keepPage } from "../member/keep-page";
 import { PhotoPicker, photoError, type Picked } from "../member/PhotoPicker";
 import { toJpeg } from "../member/photo-crop";
 
@@ -55,7 +56,7 @@ export function DogPhoto({ url, name, has, staff = false, onSaved }: { url: stri
     try {
       const out = await toJpeg(picked.bmp, picked.frame);
       if (!out) throw new ApiError(0, "cant_draw");
-      await send(url, out.blob);
+      await (staff ? send(url, out.blob) : keepPage(() => send(url, out.blob)));
       setSaved(out.preview);
       close();
       onSaved?.();
