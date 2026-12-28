@@ -4,10 +4,10 @@ import { CONTACT_EMAIL } from "../legal/links";
 import { Icon } from "../components/Icon";
 import { ApiError } from "../lib/api";
 import { monthDay, todayEt } from "../lib/format";
-import { NOTE_MAX, type HandlerDog, type HandlerInfo } from "../lib/handler";
+import { type HandlerDog, type HandlerInfo } from "../lib/handler";
 import { DogFace, memberDogPhoto } from "../components/DogPhoto";
 import {
-  BACK_DAYS, MINUTES_MAX, PRACTICE_WEEKS, REMOVE_DAYS, minutesText, pickedProblem, practiceWeeks, recentSkills, type CommandLevel, type PracticeDog, type PracticeLog, type PracticeSession,
+  BACK_DAYS, MINUTES_MAX, PRACTICE_WEEKS, REMOVE_DAYS, minutesText, missingProblem, pickedProblem, practiceWeeks, recentSkills, type CommandLevel, type PracticeDog, type PracticeLog, type PracticeSession,
   historyFile, type PracticeWeek,
 } from "../lib/practice";
 import { memberApi, memberError } from "./api";
@@ -15,6 +15,7 @@ import { clock } from "../lib/training-weather";
 import { CommandPage } from "./CommandPage";
 import { CommandRow } from "./CommandRow";
 import { Conditions, NO_WHERE, WhereFields, type WhereForm } from "./PracticeWhere";
+import { EarlierNotes, NoteField } from "./PracticeNotes";
 import { Message, longDay, useAction, useMemberRead } from "./parts";
 
 const daysAgo = (n: number) => new Date(Date.parse(`${todayEt()}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -23,7 +24,7 @@ const newestFirst = (list: PracticeSession[]) => [...list].sort((x, y) => y.date
 
 /** What to say when a session can't be logged. */
 export function practiceError(e: unknown): string {
-  if (e instanceof ApiError && e.code === "bad_details") return `Check the details: a day in the last ${BACK_DAYS} days, minutes from 1 to ${MINUTES_MAX}, and at least one skill.`;
+  if (e instanceof ApiError && e.code === "bad_details") return `Check the details: a day in the last ${BACK_DAYS} days, minutes from 1 to ${MINUTES_MAX}, at least one skill, where you trained and a note. If something is missing from this page, reload it.`;
   if (e instanceof ApiError && e.code === "too_old") return `Sessions can be taken back for ${REMOVE_DAYS} days after you log them. Email WCF if this one needs to go.`;
   return memberError(e);
 }
@@ -90,13 +91,14 @@ function LogForm({ log, onLevel, onAdded }: { log: PracticeLog; onLevel: (dog: s
   const [changing, setChanging] = useState(false);
   const [minutes, setMinutes] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
-  const [note, setNote] = useState<string | null>(null);
-  const [where, setWhere] = useState<WhereForm | null>(null);
+  const [note, setNote] = useState("");
+  const [where, setWhere] = useState<WhereForm>(NO_WHERE);
   // The weather is for one day, so another day needs a new look.
-  const pickDay = (d: string) => { setOther(d); setWhere((w) => w && { ...w, got: null }); };
+  const pickDay = (d: string) => { setOther(d); setWhere((w) => ({ ...w, got: null })); };
   const a = useAction(practiceError);
-  const dogId = useId(), dateId = useId(), minId = useId(), noteId = useId(), skillsId = useId();
+  const dogId = useId(), dateId = useId(), minId = useId(), skillsId = useId();
   const date = other ?? todayEt();
+  const name = dogs.find((d) => d.ref === dog)?.name ?? "your dog";
 
   const save = (e: FormEvent) => {
     e.preventDefault();
@@ -104,17 +106,19 @@ function LogForm({ log, onLevel, onAdded }: { log: PracticeLog; onLevel: (dog: s
     if (!Number.isInteger(n) || n < 1 || n > MINUTES_MAX) return a.setMsg({ ok: false, text: `Type how many minutes you practiced, from 1 to ${MINUTES_MAX}.` });
     const wrong = pickedProblem(picked);
     if (wrong) return a.setMsg({ ok: false, text: wrong });
-    if (where && !where.got && (where.time || where.typed)) return a.setMsg({ ok: false, text: "Press Get the weather first, or leave the place out." });
+    const missing = missingProblem({ place: !!where.got, note, dog: name });
+    if (missing || !where.got) return a.setMsg({ ok: false, text: missing ?? "" });
+    const { token } = where.got;
     void a.run(async () => {
       // In the order Salesforce lists them, so the log reads the same every time.
-      const { session } = await memberApi.logPractice({ dog, date, minutes: n, skills: skills.filter((k) => picked.includes(k)), note: note ?? "", ...(where?.got && { where: where.got.token, placeName: where.name }) });
+      const { session } = await memberApi.logPractice({ dog, date, minutes: n, skills: skills.filter((k) => picked.includes(k)), note, where: token, placeName: where.name });
       onAdded(session);
       setOther(null);
       setChanging(false);
       setMinutes("");
       setPicked([]);
-      setNote(null);
-      setWhere(null);
+      setNote("");
+      setWhere(NO_WHERE);
     }, `Logged ${minutesText(n)}${date === todayEt() ? "" : ` for ${longDay(date)}`}. Nice work!`);
   };
 
@@ -150,21 +154,12 @@ function LogForm({ log, onLevel, onAdded }: { log: PracticeLog; onLevel: (dog: s
         </div>
         <div className="field">
           <p className="pick-label" id={skillsId}>What you worked on</p>
-          <p className="hint">Tick what you practiced. Press a name for its lesson. Slide to how often {dogs.find((d) => d.ref === dog)?.name ?? "your dog"} does it when you ask: that saves by itself, and 100% ticks Proficient.</p>
+          <p className="hint">Tick what you practiced. Press a name for its lesson. Slide to how often {name} does it when you ask: that saves by itself, and 100% ticks Proficient.</p>
           <Commands log={log} dog={dogs.find((d) => d.ref === dog)} picked={picked} onChange={setPicked} onLevel={onLevel} labelledBy={skillsId} />
         </div>
-        {where === null ? (
-          <p className="day-line"><button type="button" className="link-btn" onClick={() => setWhere(NO_WHERE)}>Add where you trained and the weather</button></p>
-        ) : <WhereFields date={date} form={where} onChange={setWhere} onClose={() => setWhere(null)} />}
-        {note === null ? (
-          <p className="day-line"><button type="button" className="link-btn" onClick={() => setNote("")}>Add a note for your trainer</button></p>
-        ) : (
-          <div className="field">
-            <label htmlFor={noteId}>Note for your trainer</label>
-            <p className="hint" id={`${noteId}-h`}>How it went. Optional, up to {NOTE_MAX} characters.</p>
-            <textarea id={noteId} rows={3} autoFocus maxLength={NOTE_MAX} aria-describedby={`${noteId}-h`} value={note} onChange={(e) => setNote(e.target.value)} />
-          </div>
-        )}
+        <EarlierNotes sessions={log.sessions} dog={name} picked={picked} />
+        <WhereFields date={date} form={where} onChange={setWhere} />
+        <NoteField dog={name} note={note} onChange={setNote} />
         <button type="submit" className="btn-red" disabled={a.busy}><Icon name="malinois" />{a.busy ? "Saving…" : "Log practice"}</button>
         <Message msg={a.msg} near />
       </form>

@@ -4,7 +4,7 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, makeEnv } from "./helpers";
 import { APP, Browser, CONTACT_A } from "./member-helpers";
-import { CONTACT_C, DOG_A, SF, JPEG, MP4, PDF, cookie, fake, member, putPart, receiptFields, resetFake, salesforce, sendForm, today } from "./handler-fake";
+import { CONTACT_C, DOG_A, SF, JPEG, MP4, PDF, cookie, fake, member, putPart, receiptFields, resetFake, salesforce, sendForm, today, placeToken } from "./handler-fake";
 import { askLater, settleUnsure } from "../worker/storage-unsure";
 import { receiptTotals } from "../worker/handler-data";
 import { expensePdf } from "../worker/expense-pdf";
@@ -317,8 +317,8 @@ describe("training photos and videos", () => {
 
   it("a practice or a receipt sent again with its key is there once, and without one it is a new record", async () => {
     salesforce();
-    const a = await member(e, CONTACT_A, "ann@example.org"), dog = await dogRef(a), key = "press-0000000000000001";
-    const log = (k?: string) => a.go("/api/member/handler/practice", { method: "POST", write: true, body: { dog, date: today(), minutes: 10, skills: ["Sit"], note: "" }, headers: k ? { "X-WCF-Save": k } : {} });
+    const a = await member(e, CONTACT_A, "ann@example.org"), dog = await dogRef(a), key = "press-0000000000000001", where = await placeToken(a, today());
+    const log = (k?: string) => a.go("/api/member/handler/practice", { method: "POST", write: true, body: { dog, date: today(), minutes: 10, skills: ["Sit"], note: "Good focus", where }, headers: k ? { "X-WCF-Save": k } : {} });
     fake.lost = 1;
     expect([(await log(key)).status, (await log(key)).status, fake.sessions.length]).toEqual([502, 200, 1]);
     expect([(await log()).status, (await log("odd key!")).status, fake.sessions.length]).toEqual([200, 200, 3]);

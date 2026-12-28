@@ -1017,6 +1017,8 @@ const memberSteps = (t) => [
     await t.page.click("text=More skills");
     await t.page.click(".today-dog .btn-red"); // no minutes picked: says so
     await t.page.waitForSelector(".today-dog .error");
+    await t.page.click(".today-dog .pick-skills .chip"); // the place and the note open
+    await t.page.waitForSelector(".today-dog textarea");
     await t.page.click(".every-step summary");
     if (await t.page.locator(".ask button").count()) await t.page.click(".ask button");
     await t.page.click("text=Email me my link");
@@ -1618,17 +1620,17 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".cmds");
     await t.page.waitForSelector(".week-lines");
   }],
-  ["/member/practice (missing minutes, another day and a note)", async () => {
+  ["/member/practice (missing minutes, and another day)", async () => {
     await t.page.click("form button:has-text('Change')");
-    await t.page.click("form button:has-text('Add a note')");
     await t.page.click("form button:has-text('More commands')");
     if (await t.page.$(".list-more button")) await t.page.click(".list-more button");
     await t.page.click("form .btn-red");
     await t.page.waitForSelector("form [role=alert], form .error, form .notice-plain");
   }],
-  ["/member/practice (where they trained and the weather)", async () => {
+  ["/member/practice (earlier notes, where they trained and the weather)", async () => {
     await t.go("/member/practice");
-    await t.page.click("form button:has-text('Add where you trained')");
+    await t.page.click(".cmds input[type=checkbox]"); // the last practice's skill: its notes show
+    await t.page.waitForSelector(".earlier");
     await t.page.click(".where button:has-text('Get the weather')");
     await t.page.waitForSelector(".where [role=alert], .where .error");
     await t.page.fill(".where input[type=time]", "00:01");

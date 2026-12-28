@@ -1,5 +1,5 @@
 // "Where you trained" on the Practice log: the start time and the place, and the weather there from the nearest weather
-// station (Seth and A.J., Dec 28 2026). Optional, and seen before anything is saved.
+// station (Seth and A.J., Dec 28 2026). Every practice needs the time and the place, and they see the weather before anything is saved.
 import { useId, type KeyboardEvent } from "react";
 import { todayEt } from "../lib/format";
 import { NO_WEATHER, PLACE_MAX, PLACE_NAME_MAX, WEATHER_DAYS, isTime, measuredText, weatherText, type PracticeWhere, type WhereFound } from "../lib/training-weather";
@@ -20,7 +20,7 @@ const here = () => new Promise<{ lat: number; lng: number }>((ok, no) => {
 
 const errorText = (e: unknown) => (e instanceof Error && e.message === "location" ? "We couldn't get your location from this browser. Type the address or ZIP code instead." : memberError(e));
 
-export function WhereFields({ date, form, onChange, onClose }: { date: string; form: WhereForm; onChange: (f: WhereForm) => void; onClose: () => void }) {
+export function WhereFields({ date, form, onChange }: { date: string; form: WhereForm; onChange: (f: WhereForm) => void }) {
   const a = useAction(errorText);
   const timeId = useId(), placeId = useId(), nameId = useId();
   const change = (f: Partial<WhereForm>) => { a.setMsg(null); onChange({ ...form, got: null, ...f }); };
@@ -36,12 +36,12 @@ export function WhereFields({ date, form, onChange, onClose }: { date: string; f
     <div className="where" role="group" aria-label="Where you trained">
       <div className="field">
         <label htmlFor={timeId}>Time you started</label>
-        <input id={timeId} type="time" className="short" autoFocus disabled={a.busy} value={form.time} onChange={(e) => change({ time: e.target.value.slice(0, 5) })} />
+        <input id={timeId} type="time" className="short" required disabled={a.busy} value={form.time} onChange={(e) => change({ time: e.target.value.slice(0, 5) })} />
       </div>
       <div className="field">
         <label htmlFor={placeId}>Where you were</label>
         <p className="hint" id={`${placeId}-h`}>A street address with the city and state, or a ZIP code. The weather is there for the last {WEATHER_DAYS} days.</p>
-        <input id={placeId} type="text" maxLength={PLACE_MAX} autoComplete="off" disabled={a.busy} aria-describedby={`${placeId}-h`} value={form.typed} onChange={(e) => change({ typed: e.target.value })}
+        <input id={placeId} type="text" required maxLength={PLACE_MAX} autoComplete="off" disabled={a.busy} aria-describedby={`${placeId}-h`} value={form.typed} onChange={(e) => change({ typed: e.target.value })}
           onKeyDown={(e: KeyboardEvent) => { if (e.key === "Enter") { e.preventDefault(); find(false); } }} />
       </div>
       <div className="row-actions">
@@ -62,7 +62,6 @@ export function WhereFields({ date, form, onChange, onClose }: { date: string; f
           <input id={nameId} type="text" maxLength={PLACE_NAME_MAX} autoComplete="off" aria-describedby={`${nameId}-h`} value={form.name} onChange={(e) => onChange({ ...form, name: e.target.value })} />
         </div>
       )}
-      <p className="day-line"><button type="button" className="link-btn" disabled={a.busy} onClick={onClose}>Leave the place out</button></p>
     </div>
   );
 }

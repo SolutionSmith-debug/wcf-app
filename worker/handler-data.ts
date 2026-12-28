@@ -463,12 +463,12 @@ export async function practiceLog(env: Env, contactId: string, mock: boolean, dr
 }
 
 /** The fields of one practice session, already checked by the Worker. */
-export interface PracticeFields { dogId: string; date: string; minutes: number; skills: string[]; note: string | null; where: WhereSaved | null }
+export interface PracticeFields { dogId: string; date: string; minutes: number; skills: string[]; note: string; where: WhereSaved }
 
 export async function addPractice(env: Env, contactId: string, f: PracticeFields, mock: boolean, saveKey: string | null = null): Promise<PracticeSession> {
   const raw = mock
     ? sampleOnce(`practice:${contactId}`, saveKey, () => mockAddPractice(contactId, f))
-    : own(await call(env, "/practice", {}, { type: "application/json", data: JSON.stringify({ contact: contactId, dog: f.dogId, date: f.date, minutes: f.minutes, skills: f.skills, note: f.note, ...(f.where && { where: f.where }), saveKey }) }), contactId);
+    : own(await call(env, "/practice", {}, { type: "application/json", data: JSON.stringify({ contact: contactId, dog: f.dogId, date: f.date, minutes: f.minutes, skills: f.skills, note: f.note, where: f.where, saveKey }) }), contactId);
   const names = new Map(list(raw.dogs).map((d) => [String(d.id), String(d.name).slice(0, 80)]));
   const shaped = await shapeSession(env, contactId, obj(raw.session), names, mock);
   if (!shaped) throw new SalesforceError("upstream", "bad practice answer");
@@ -622,8 +622,8 @@ function mockSessionRows(contactId: string): MockRow[] {
     const at = (n: number) => `${mockDay(-n)}T22:00:00.000Z`;
     rows = [
       { id: "a0XSAMPLE0000401", dogId: SAMPLE_DOG.id, date: mockDay(-1), minutes: 25, skills: ["Heel", "Settle"], note: "Calm at the hardware store", where: sampleWhere(mockDay(-1)), createdDate: at(1) },
-      { id: "a0XSAMPLE0000402", dogId: SAMPLE_DOG.id, date: mockDay(-3), minutes: 15, skills: ["Recall", "Leave it"], note: null, createdDate: at(3) },
-      { id: "a0XSAMPLE0000403", dogId: SAMPLE_DOG.id, date: mockDay(-9), minutes: 40, skills: ["Public places", "Heel"], note: null, createdDate: at(9) },
+      { id: "a0XSAMPLE0000402", dogId: SAMPLE_DOG.id, date: mockDay(-3), minutes: 15, skills: ["Recall", "Leave it"], note: "Came back every time but one, when a squirrel ran past.", createdDate: at(3) },
+      { id: "a0XSAMPLE0000403", dogId: SAMPLE_DOG.id, date: mockDay(-9), minutes: 40, skills: ["Public places", "Heel"], note: "Pulled toward the carts at first. Better after ten minutes.", createdDate: at(9) },
       { id: "a0XSAMPLE0000404", dogId: SAMPLE_DOG.id, date: mockDay(-16), minutes: 20, skills: ["Place", "Stay or wait"], note: null, createdDate: at(16) },
     ];
     mockSessions.set(contactId, rows);
