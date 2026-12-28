@@ -517,15 +517,27 @@ const memberSteps = (t) => [
   }],
   ["/finance/stripe (a payment sorted)", async () => {
     // Answered here, so the sample the other passes share keeps its list.
-    await t.page.route("**/api/finance/stripe/done", (r) => r.fulfill({ json: { state: "on", company: "Sample Company", through: null, unsorted: [], stripe: "https://dashboard.stripe.com/", last: { at: new Date().toISOString(), added: 0, stopped: { day: "2026-12-01", why: "A sample reason" }, trouble: "stripe", agrees: false } } }));
+    await t.page.route("**/api/finance/stripe/done", (r) => r.fulfill({ json: { state: "on", company: "Sample Company", real: false, through: null, unsorted: [], stripe: "https://dashboard.stripe.com/", last: { at: new Date().toISOString(), added: 0, stopped: { day: "2026-12-01", why: "A sample reason" }, trouble: "stripe", agrees: false } } }));
     await t.go("/finance/stripe");
     await t.page.click("[aria-labelledby=sb-left] .btn-line");
     await t.page.waitForSelector("text=Nothing to sort");
   }],
   ["/finance/stripe (not connected)", async () => {
-    await t.page.route("**/api/finance/stripe", (r) => r.fulfill({ json: { state: "connect", lapsed: true } }));
+    await t.page.route("**/api/finance/stripe", (r) => r.fulfill({ json: { state: "connect", lapsed: true, real: false } }));
     await t.go("/finance/stripe?quickbooks=failed");
     await t.page.waitForSelector("text=Connect the practice company again");
+  }],
+  ["/finance/stripe (the real books, not connected)", async () => {
+    await t.page.unroute("**/api/finance/stripe");
+    await t.page.route("**/api/finance/stripe", (r) => r.fulfill({ json: { state: "connect", lapsed: true, real: true } }));
+    await t.go("/finance/stripe");
+    await t.page.waitForSelector("text=Open Spending");
+  }],
+  ["/finance/stripe (the real books)", async () => {
+    await t.page.unroute("**/api/finance/stripe");
+    await t.page.route("**/api/finance/stripe", (r) => r.fulfill({ json: { state: "on", company: "Sample Company", real: true, through: "2026-12-01", unsorted: [], stripe: "https://dashboard.stripe.com/", last: { at: new Date().toISOString(), added: 1, stopped: null, trouble: null, agrees: true } } }));
+    await t.go("/finance/stripe");
+    await t.page.waitForSelector("text=real books, the QuickBooks company");
   }],
   ["/ads (nothing connected)", async () => {
     const off = { state: "off" };

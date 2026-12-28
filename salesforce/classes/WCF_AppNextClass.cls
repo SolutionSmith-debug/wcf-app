@@ -198,7 +198,7 @@ global with sharing class WCF_AppNextClass {
         if (s == null || !s.canMove || s.weeks.isEmpty()) throw stop(409, 'changed');
         List<String> notEmailed = new List<String>();
         if (WCF_ClassRules.roll(new Set<Id>{ seat }, notEmailed).isEmpty()) throw stop(409, 'changed');
-        if (!notEmailed.isEmpty()) WCF_ResiliencyAlert.send('WCF missed sessions: an email did not go out', 'Moved to the next class, but not told by email yet:\n' + String.join(notEmailed, '\n'));
+        if (!notEmailed.isEmpty()) WCF_ResiliencyAlert.sendClass('WCF missed sessions: an email did not go out', 'Moved to the next class, but not told by email yet:\n' + String.join(notEmailed, '\n'));
     }
 
     static void saveRule(Map<String, Object> b) {

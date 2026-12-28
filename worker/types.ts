@@ -44,9 +44,9 @@ export interface Env {
   /** "1" = the members' shop is in the app. It still stays closed until an administrator opens it on the website. */
   MEMBER_SHOP?: string;
   /**
-   * WCF's own Intuit app (worker/quickbooks.ts). Secrets. The first pair is its production keys, for the Spending page: they
-   * read WCF's real books and never write. The TEST pair is the same app's development keys, for Intuit's practice company,
-   * where Stripe entries go (books-post.ts). Without a pair, its page says it isn't set up.
+   * WCF's own Intuit app (worker/quickbooks.ts). Secrets. The first pair is its production keys, for WCF's real books:
+   * the Spending page reads them, and Stripe entries go there when BOOKS_WRITE is "real" (books-post.ts). The TEST pair is
+   * the same app's development keys, for Intuit's practice company. Without a pair, its page says it isn't set up.
    */
   QBO_CLIENT_ID?: string;
   QBO_CLIENT_SECRET?: string;
@@ -76,13 +76,15 @@ export interface Env {
   /** The application fee. Secret, never committed. A live key is refused unless STRIPE_LIVE is "1". */
   STRIPE_KEY?: string;
   STRIPE_LIVE?: string;
-  /** Stripe to QuickBooks (worker/books-post.ts). Off unless "practice": there is no setting that writes to the real books. */
+  /** Stripe to QuickBooks (worker/books-post.ts): "practice", "real" for WCF's real books, or anything else for off. */
   BOOKS_WRITE?: string;
   /** A restricted Stripe key that can only read. Secret, never committed. An ordinary secret key is refused. */
   BOOKS_STRIPE_KEY?: string;
-  /** QuickBooks' id for each account, as JSON: gift, puppy, dogFee, store, event, training, unsorted, fees, holding, bank. */
+  /** QuickBooks' id for each account, as JSON: gift, puppy, dogFee, store, event, training, unsorted, fees, holding, bank. The practice company's. */
   BOOKS_ACCOUNTS?: string;
-  /** Unix seconds: Stripe lines from this moment on. Just after a payout that left nothing behind. */
+  /** The same for WCF's real books. Their start is in the code (REAL_FROM). */
+  BOOKS_REAL_ACCOUNTS?: string;
+  /** Practice only. Unix seconds: Stripe lines from this moment on. Just after a payout that left nothing behind. */
   BOOKS_FROM?: string;
   /** "1" = send the account email when a new interest form arrives. */
   INTEREST_INVITES?: string;

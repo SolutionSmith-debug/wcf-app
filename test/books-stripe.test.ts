@@ -1,12 +1,13 @@
 // Stripe to QuickBooks: every payment placed by its surest mark or left for a person, each day one balanced entry, nothing
-// made twice, only Intuit's practice server ever written to, and no name or address on the way. All data here is made up.
+// made twice, only the company that is switched on ever written to, and no name or address on the way. All data here is made up.
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeEnv } from "./helpers";
 import { json, outside, type Seen } from "./member-helpers";
 import { dayAfter, dayOf, etDay, sortPayment, type Day, type Line, type Marks, type Sorted } from "../worker/books-sort";
-import { accountsFrom, booksWriteOn, runBooks, type PostError } from "../worker/books-post";
+import { accountsFrom, companyRef, REAL_FROM, runBooks, type PostError } from "../worker/books-post";
 import { readLines, stripeBooksReady } from "../worker/books-stripe";
+import { writesTo } from "../worker/quickbooks";
 import { now } from "../worker/session";
 
 /** Shaped like a Stripe key without looking like one to the secret scanner. */
@@ -97,7 +98,7 @@ describe("one day's entry", () => {
   });
 });
 
-const PRACTICE = "https://sandbox-quickbooks.api.intuit.com", COMPANY = "9130000000000009";
+const PRACTICE = "https://sandbox-quickbooks.api.intuit.com", REAL = "https://quickbooks.api.intuit.com", COMPANY = "9130000000000009";
 const ACCOUNTS = { gift: "1", puppy: "2", dogFee: "3", store: "4", event: "5", training: "6", unsorted: "7", fees: "8", holding: "9", bank: "10" };
 const access = { key: "qb-key", company: COMPANY };
 /** Noon Eastern, so many days ago. */
@@ -131,7 +132,7 @@ describe("putting days into the books", () => {
       const hit = more[path === "invoice_payments" ? `ip/${u.searchParams.get("payment[payment_intent]")}` : path];
       return hit ? json(hit) : json({ error: {} }, 404);
     }
-    if (u.origin === PRACTICE && u.pathname.startsWith(`/v3/company/${COMPANY}/`)) {
+    if ((u.origin === PRACTICE || u.origin === REAL) && u.pathname.startsWith(`/v3/company/${COMPANY}/`)) {
       const what = u.pathname.split("/").at(-1)!;
       if (what === "query") {
         const q = u.searchParams.get("query")!;
@@ -148,10 +149,12 @@ describe("putting days into the books", () => {
     }
     return undefined;
   });
+  /** WCF's real books switched on. The practice settings are still there, as they will be on the site. */
+  const real = (over = {}) => on({ BOOKS_WRITE: "real", QBO_CLIENT_ID: "real-id", QBO_CLIENT_SECRET: "real-secret", BOOKS_STRIPE_KEY: unitKey("rk", "live"), BOOKS_ACCOUNTS: "{}", BOOKS_FROM: "", BOOKS_REAL_ACCOUNTS: JSON.stringify(ACCOUNTS), ...over });
   const older = () => env.DB.exec("UPDATE books_entries SET at = at - 1000 WHERE state = 'sending'");
 
   beforeEach(async () => {
-    await env.DB.exec("DELETE FROM books_entries");
+    for (const t of ["books_entries", "books_unsorted", "app_state"]) await env.DB.exec(`DELETE FROM ${t}`);
     made = []; more = {}; answer = () => "ok"; types = { fees: "Expense", holding: "Bank", bank: "Bank" };
     stripe = [
       txn("a", "charge", ago(3), 35000, 1045, charge("ch_a", "WCF Service Dog Application Fee")),
@@ -186,9 +189,57 @@ describe("putting days into the books", () => {
     expect(JSON.stringify([made, (await env.DB.prepare("SELECT * FROM books_entries").all()).results])).not.toMatch(/robin|sample|@/i);
   });
 
-  it("is off unless it is switched to practice with a read-only Stripe key", async () => {
-    for (const over of [{ BOOKS_WRITE: undefined }, { BOOKS_WRITE: "1" }, { BOOKS_WRITE: "live" }, { QBO_TEST_CLIENT_ID: undefined }, { QBO_TEST_CLIENT_SECRET: undefined, QBO_CLIENT_ID: "real", QBO_CLIENT_SECRET: "real" }, { BOOKS_STRIPE_KEY: undefined }, { BOOKS_STRIPE_KEY: unitKey("sk", "live") }]) {
-      expect(booksWriteOn(on(over))).toBe(false);
+  it("writes to WCF's real books only when they are switched on, on their own accounts, and to nothing else", async () => {
+    // As if the days before had gone in, so this test doesn't grow with the calendar.
+    await env.DB.prepare("INSERT INTO books_entries (company_id, kind, ref, request_id, state, at) VALUES (?, 'day', ?, '', 'done', 1)").bind(await companyRef(real(), COMPANY), dayAgo(4)).run();
+    expect(writesTo(real())).toBe("books");
+    expect(await runBooks(real(), access)).toEqual({ days: [dayAgo(3), dayAgo(2), dayAgo(1)], stopped: null, unsorted: [], difference: 0 });
+    const toIntuit = seen.filter((s) => s.url.includes("intuit.com"));
+    expect(toIntuit.every((s) => s.url.startsWith(`${REAL}/v3/company/${COMPANY}/`))).toBe(true);
+    expect(toIntuit.filter((s) => s.method !== "GET").map((s) => new URL(s.url).pathname.split("/").at(-1))).toEqual(["journalentry", "transfer", "journalentry"]);
+    expect(made).toHaveLength(3);
+  });
+
+  it("starts the real books on Nov 20 2026, whatever the settings say: earlier payments were entered by hand", async () => {
+    expect([etDay(REAL_FROM), etDay(REAL_FROM - 1)]).toEqual(["2026-11-20", "2026-11-19"]);
+    stripe = [txn("old", "charge", REAL_FROM - 1, 5000, 175, charge("ch_old", "Gala")), txn("new", "charge", REAL_FROM, 1000, 59, charge("ch_new", "Gala"))];
+    const r = await runBooks(real({ BOOKS_FROM: "1700000001" }), access);
+    expect(r.days[0]).toBe("2026-11-20");
+    expect(made.map((m) => [m.body.TxnDate, (m.body.Line as Row[]).length])).toEqual([["2026-11-20", 3]]);
+  });
+
+  it("never gives the real books Stripe's test payments, or runs them on the practice keys or accounts", async () => {
+    for (const over of [{ BOOKS_STRIPE_KEY: unitKey("rk", "test") }, { BOOKS_STRIPE_KEY: unitKey("sk", "live") }, { QBO_CLIENT_ID: undefined }, { QBO_CLIENT_SECRET: undefined }]) {
+      expect(writesTo(real(over))).toBeNull();
+      await expect(runBooks(real(over), access)).rejects.toMatchObject({ code: "setup" });
+    }
+    await expect(runBooks(real({ BOOKS_REAL_ACCOUNTS: "", BOOKS_ACCOUNTS: JSON.stringify(ACCOUNTS) }), access)).rejects.toMatchObject({ code: "setup" });
+    expect(seen).toHaveLength(0);
+  });
+
+  it("makes nothing twice even if the app has lost its own list", async () => {
+    await runBooks(on(), access);
+    await env.DB.exec("DELETE FROM books_entries");
+    expect(await runBooks(on(), access)).toMatchObject({ days: [dayAgo(3), dayAgo(2), dayAgo(1)], stopped: null, difference: 0 });
+    expect(made).toHaveLength(3);
+  });
+
+  it("keeps a hash in place of QuickBooks' number for the company, and moves older rows over to it", async () => {
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO books_entries (company_id, kind, ref, request_id, state, at) VALUES (?, 'day', ?, '', 'done', 1)").bind(COMPANY, dayAgo(2)),
+      env.DB.prepare("INSERT INTO books_unsorted (company_id, day, payment, why) VALUES (?, '2026-11-06', 'ch_old', 'It has no description')").bind(COMPANY),
+      env.DB.prepare("INSERT INTO app_state (key, value, updated_at) VALUES (?, '{}', 1)").bind(`books_last:${COMPANY}`),
+    ]);
+    expect((await runBooks(on(), access)).days).toEqual([dayAgo(1)]);
+    const kept = JSON.stringify((await env.DB.batch(["books_entries", "books_unsorted", "app_state"].map((t) => env.DB.prepare(`SELECT * FROM ${t}`)))).map((r) => r.results));
+    expect(kept).toContain("ch_old");
+    expect(kept).toContain(`books_last:${await companyRef(on(), COMPANY)}`);
+    expect(kept).not.toContain(COMPANY);
+  });
+
+  it("is off unless it is switched to one of the two with a read-only Stripe key", async () => {
+    for (const over of [{ BOOKS_WRITE: "real" }, { BOOKS_WRITE: "books" }, { BOOKS_WRITE: undefined }, { BOOKS_WRITE: "1" }, { BOOKS_WRITE: "live" }, { QBO_TEST_CLIENT_ID: undefined }, { QBO_TEST_CLIENT_SECRET: undefined, QBO_CLIENT_ID: "real", QBO_CLIENT_SECRET: "real" }, { BOOKS_STRIPE_KEY: undefined }, { BOOKS_STRIPE_KEY: unitKey("sk", "live") }]) {
+      expect(writesTo(on(over))).toBeNull();
       await expect(runBooks(on(over), access)).rejects.toMatchObject({ code: "setup" });
     }
     expect(stripeBooksReady(on())).toBe(true);

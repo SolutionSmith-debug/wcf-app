@@ -9,9 +9,8 @@
 // This file only reads, by our own rule: Intuit has no read-only permission, so read() below is its only call to QuickBooks
 // and it can only GET the two things in READS, the Profit and Loss report and the company's name. A test holds that line.
 //
-// Two connections, each with its own keys, row and Intuit server: "books" is WCF's real company, only ever read, for the
-// Spending page; "practice" is one of Intuit's practice companies, where books-post.ts adds Stripe entries. Nothing that
-// writes asks for the "books" keys.
+// Two connections, each with its own keys, row and Intuit server: "books" is WCF's real company, "practice" is one of
+// Intuit's practice companies. books-post.ts is the only file that writes, and only to the one writesTo() names.
 //
 // Nothing QuickBooks says is saved. What leaves here is account names and monthly totals: never a bill, a payee, a donor or
 // one payment. The connection's keys are in D1, encrypted (migrations/0010). The activity log gets connect and disconnect.
@@ -22,6 +21,7 @@ import { open, randomToken, seal, sha256Hex } from "./crypto";
 import { useMock } from "./data";
 import { todayEt } from "./development";
 import { handleSfError, requireAppWrite, requireSession, type C } from "./guard";
+import { stripeBooksReady } from "./books-stripe";
 import { apex } from "./salesforce";
 import { audit, loadSession, now } from "./session";
 import type { Env, StaffSession, Vars } from "./types";
@@ -50,6 +50,17 @@ export class BooksError extends Error {
 
 const appKeys = (env: Env, w: Which) => (w === "books" ? { id: env.QBO_CLIENT_ID, secret: env.QBO_CLIENT_SECRET } : { id: env.QBO_TEST_CLIENT_ID, secret: env.QBO_TEST_CLIENT_SECRET });
 export const booksConfigured = (env: Env, w: Which): boolean => Boolean(appKeys(env, w).id && appKeys(env, w).secret);
+
+/**
+ * Which company Stripe entries go to (books-post.ts), or null for none. BOOKS_WRITE is "practice", or "real" for WCF's real
+ * books (Seth's separate yes, Dec 28 2026). The real books take Stripe's live payments only, never its test ones.
+ */
+export function writesTo(env: Env): Which | null {
+  const w = env.BOOKS_WRITE === "practice" ? "practice" : env.BOOKS_WRITE === "real" ? "books" : null;
+  if (!w || !booksConfigured(env, w) || !stripeBooksReady(env)) return null;
+  return w === "books" && !env.BOOKS_STRIPE_KEY!.startsWith("rk_live_") ? null : w;
+}
+export const serverOf = (w: Which): string => ABOUT[w].api;
 
 // ── the connection ───────────────────────────────────────────────────────────
 
@@ -265,15 +276,15 @@ books.use("*", async (c, next) => {
 books.get("/", async (c) => {
   if (useMock(c.env, c.req.url)) return c.json(mockAnswer());
   if (!booksConfigured(c.env, "books")) return c.json({ state: "off" } satisfies BooksAnswer);
-  const l = await link(c.env, "books");
-  if (!l) return c.json({ state: "ready" } satisfies BooksAnswer);
+  const l = await link(c.env, "books"), adds = writesTo(c.env) === "books" ? ({ adds: true } as const) : {};
+  if (!l) return c.json({ state: "ready", ...adds } satisfies BooksAnswer);
   try {
     if (l.lapsed) throw new BooksError("lapsed", "lapsed");
-    return c.json({ state: "ok", books: await readBooks(c.env, l, todayEt()) } satisfies BooksAnswer);
+    return c.json({ state: "ok", books: await readBooks(c.env, l, todayEt()), ...adds } satisfies BooksAnswer);
   } catch (e) {
     if (!(e instanceof BooksError)) throw e;
     console.error("quickbooks", e.code, e.message);
-    return c.json({ state: e.code, company: l.company_name } satisfies BooksAnswer);
+    return c.json({ state: e.code, company: l.company_name, ...adds } satisfies BooksAnswer);
   }
 });
 
