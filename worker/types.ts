@@ -93,6 +93,12 @@ export interface Env {
    * their objects are in that org. It still stays closed to members until a WCF super admin opens it.
    */
   MEMBER_COMMUNITY?: string;
+  /** "1" = "Health studies" on the Community page: new studies from PubMed, by themselves (worker/health-studies.ts). */
+  HEALTH_STUDIES?: string;
+  /** The address PubMed can write to if the app asks too much of it. Its rules ask for one. Set by WCF, never in this repo. */
+  PUBMED_CONTACT?: string;
+  /** Secret, optional: WCF's free PubMed key. Without one PubMed counts requests by network address, which a Worker shares with others. */
+  PUBMED_KEY?: string;
   /** "1" = the member's Fitness page is in the app (worker/fitness.ts). Only once WCF_MemberFitness, WCF_MemberWorkouts, WCF_AppFitness and their objects are in that org. */
   MEMBER_FITNESS?: string;
   /** "1" = dogs' emergency pages, opened by the code on a vest patch (worker/dog-tag.ts). Only once WCF_MemberDogTag and WCF_Dog_Emergency__c are in that org. */

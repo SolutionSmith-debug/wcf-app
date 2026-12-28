@@ -1222,6 +1222,11 @@ const memberSteps = (t) => [
     await t.page.locator(".forum-row a").first().click();
     await t.page.waitForSelector(".forum-open .forum-entry");
   }],
+  ["/member/community (health studies)", async () => {
+    await t.go("/member/community");
+    await t.page.locator(".vtabs button", { hasText: "Health studies" }).click();
+    await t.page.waitForSelector(".health-studies li");
+  }],
   ["/member/community (coaches and alumni open to contact)", async () => {
     await t.go("/member/community");
     await t.page.locator(".vtabs button", { hasText: "Coaches" }).click();

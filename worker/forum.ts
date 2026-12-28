@@ -46,6 +46,7 @@ import { useMock } from "./data";
 import { beforeFrom, idIn, isId, moreRef, openMoreRef, openSpaceRef, refTo, spaceBody, spaceRef, type Before, type SpaceAt } from "./forum-refs";
 import { sampleMember, samplePicture, SampleStop } from "./forum-sample";
 import { communityOpen } from "./forum-switch";
+import { healthOpen } from "./health-studies";
 import { CLIP_NAME, isClipKey } from "./forum-clips";
 import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
 import { isVideoType } from "./donor-data";
@@ -198,7 +199,7 @@ async function shapeGroups(env: Env, contactId: string, raw: unknown): Promise<F
   return Promise.all(rows.map(async ({ id, ...g }) => ({ ref: await refTo(env, contactId, "fgroup", id), ...g })));
 }
 
-export async function shapeFeed(env: Env, contactId: string, raw: Record<string, unknown>): Promise<MemberForum> {
+export async function shapeFeed(env: Env, contactId: string, raw: Record<string, unknown>): Promise<Omit<MemberForum, "studies">> {
   const isOpen = raw.open === true;
   const spaces: ForumSpace[] = [];
   for (const s of isOpen ? list(raw.spaces).slice(0, 8) : []) {
@@ -262,7 +263,7 @@ const mustBeOk = (r: Record<string, unknown>, what: string): void => {
   if (r.ok !== true) throw new SalesforceError("upstream", what);
 };
 
-export async function memberForum(env: Env, contactId: string, mock: boolean): Promise<MemberForum> {
+export async function memberForum(env: Env, contactId: string, mock: boolean): Promise<Omit<MemberForum, "studies">> {
   return shapeFeed(env, contactId, await ask(env, mock, "/feed", contactId));
 }
 
@@ -332,7 +333,7 @@ function trouble(c: MC, what: string, e: unknown) {
 
 forum.get("/", async (c) => {
   try {
-    return c.json(await memberForum(c.env, c.get("member").contactId, mock(c)));
+    return c.json({ ...await memberForum(c.env, c.get("member").contactId, mock(c)), studies: healthOpen(c.env, c.req.url) } satisfies MemberForum);
   } catch (e) {
     return trouble(c, "feed", e);
   }

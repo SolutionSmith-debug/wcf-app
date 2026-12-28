@@ -17,6 +17,7 @@ import { VOLUNTEER_TERMS, type MemberEvent, type MemberEvents, type MemberMe, ty
 import type { MyCard, MyTable } from "../lib/event-plan";
 import type { MemberImpact, MemberSponsor, ShownMedia, Sponsorship } from "../lib/donor-pages";
 import type { ForumNew, ForumPost, ForumPosted, ForumSpace, ForumThread, MemberForum, ReportReason } from "../lib/forum";
+import type { HealthStudies, HealthSubject } from "../lib/health-studies";
 import type { Help, MemberContacts } from "../lib/contacts";
 import { MESSAGE_TERMS, type MemberMessages, type MessageSent, type MessageThread } from "../lib/messages";
 import type { MemberLeaders, ResultInput } from "../lib/leaderboard";
@@ -160,6 +161,7 @@ export const memberApi = {
   impact: () => send<MemberImpact>("/api/member/impact"),
   sponsor: () => send<MemberSponsor>("/api/member/sponsor"),
   /** "Help near you". The ZIP goes in the body, never the address bar. */
+  healthStudies: (subject: HealthSubject) => post<HealthStudies>("/health-studies", { subject }),
   nearby: (zip: string) => post<MemberNearby>("/nearby", { zip }),
   rate: (week: number, rating: Rating) => post<{ week: number; rating: Rating }>("/rate", { week, rating }),
   checkin: () => send<MemberCheckin>("/api/member/checkin"),

@@ -10,6 +10,7 @@ import { featureLabel } from "../components/PostFeature";
 import { MY_PHOTO_URL, memberApi, peerPhotoUrl, postPhotoUrl } from "./api";
 import { OpenPost, Words } from "./ForumPost";
 import { SupportNote, Sure, WHO, Write, forumError, spaceTitle, useActs, when, whichDay } from "./forum-parts";
+import { HealthStudies } from "./HealthStudies";
 import { OpenContacts } from "./OpenContacts";
 import { Avatar, Check, Message, useMemberRead } from "./parts";
 import { wholeJpeg } from "./photo-crop";
@@ -25,6 +26,7 @@ import "../styles/forum.css";
  * "From WCF" (a dog or a person for the month, what someone earned, news) and "The standard" (how a dog should do each thing) are
  * written by WCF only, and nobody replies there (Seth and A.J., Dec 24 2026). A post about someone comes to that person first, at
  * the top of this page, and shows to others only after their yes. "Coaches" is who is open to contact (OpenContacts.tsx).
+ * "Health studies" is a list from PubMed that nobody at WCF reads first (HealthStudies.tsx).
  *
  * "No names" is the board (Seth, Dec 24 2026): a post there shows without its writer's name. This page says what other
  * members see and never says or suggests that WCF can't see who wrote it: the member terms and privacy notice say it can.
@@ -38,7 +40,7 @@ import "../styles/forum.css";
  */
 
 /** A tab with nothing to choose inside it. */
-type Plain = "class" | "board" | "wcf" | "standard" | "people";
+type Plain = "class" | "board" | "wcf" | "standard" | "people" | "studies";
 /** What is on the page: one of those, the graduates' space (all of it or one topic), the list of groups, or one group. */
 type View = { tab: Plain } | { tab: "graduates"; topic: string | null } | { tab: "groups"; group: string | null };
 /** Topics and groups are named by their name here: a handle changes each time the page is read, and no two open ones share a name. */
@@ -138,6 +140,7 @@ function Community({ d, post, reload, onEnd, fitness }: { d: MemberForum; post?:
     ...(groups.length ? [{ tab: "groups" as const, label: "Groups", fresh: groups.some((g) => g.fresh) }] : []),
     ...(fromWcf ? [{ tab: "wcf" as const, label: SPACE_NAMES.wcf, fresh: anyNew(fromWcf) }] : []),
     ...(standard ? [{ tab: "standard" as const, label: SPACE_NAMES.standard, fresh: anyNew(standard) }] : []),
+    ...(d.studies ? [{ tab: "studies" as const, label: "Health studies", fresh: false }] : []),
     ...(d.messages ? [{ tab: "people" as const, label: "Coaches", fresh: false }] : []),
     ...(board ? [{ tab: "board" as const, label: "No names", fresh: anyNew(board) }] : []),
   ];
@@ -182,7 +185,8 @@ function Community({ d, post, reload, onEnd, fitness }: { d: MemberForum; post?:
       {view.tab === "groups" && !group && <Groups groups={groups} onOpen={(name) => setView({ tab: "groups", group: name })} onChanged={reload} onEnd={onEnd} />}
       {view.tab === "groups" && group && <p><button type="button" className="link-btn" onClick={() => setView({ tab: "groups", group: null })}>See all groups</button></p>}
       {view.tab === "people" && <OpenContacts onEnd={onEnd} />}
-      {view.tab !== "people" && (view.tab !== "groups" || group) && (
+      {view.tab === "studies" && <HealthStudies onEnd={onEnd} />}
+      {view.tab !== "people" && view.tab !== "studies" && (view.tab !== "groups" || group) && (
         // One Space for every topic, so half-written words stay in the box when the topic is changed.
         <Space key={view.tab === "graduates" ? "graduates" : key} space={space} to={all ?? space} d={d} fitness={fitness} since={since} words={words.current} myPhoto={myPhoto} topic={topic} group={group} onEnd={onEnd}
           pickTopic={(name) => setView({ tab: "graduates", topic: name })} left={() => { setView({ tab: "groups", group: null }); reload(); }} change={change} />
