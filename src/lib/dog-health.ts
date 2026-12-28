@@ -114,7 +114,7 @@ export const paperKeys = (papers: Omit<MemberPaper, "ref" | "tests">[]): string[
 // ── what staff see (GET /api/dogs, /api/dogs/<id>) ───────────────────────────
 
 export interface DogFacts { id: string; name: string; sex: "Male" | "Female" | null; status: string | null; breed: string | null; bornOn: string | null }
-export interface DogRow extends DogFacts { handlerId: string | null; handlerName: string | null; litter: string | null; heats: { on: string; seen: boolean }[] }
+export interface DogRow extends DogFacts { handlerId: string | null; handlerName: string | null; litter: string | null; litterId: string | null; sireId: string | null; damId: string | null; heats: { on: string; seen: boolean }[] }
 export interface DogList { dogs: DogRow[]; mayChange: boolean }
 
 export type Kin = "littermate" | "full" | "half";

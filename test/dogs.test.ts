@@ -210,6 +210,8 @@ describe("sample dogs, on localhost", () => {
     const send = (path: string, b: unknown) => call(e, `${LOCAL}/api/dogs/${path}`, { cookie, write: true, method: "POST", body: JSON.stringify(b) });
     const all = await get<DogList>("");
     const by = Object.fromEntries(all.dogs.map((d) => [d.name, d]));
+    expect([by.Luna.sireId, by.Luna.damId, by.Luna.litterId]).toEqual([by.Duke.id, by.Nova.id, by.Bear.litterId]);
+    expect([by.Scout.sireId, by.Scout.litterId]).toEqual([null, null]);
     const luna = await get<DogProfile>(`/${by.Luna.id}`);
     expect(luna.family.sire?.name).toBe("Duke");
     expect(luna.family.dam?.sire?.name).toBe("Titan");

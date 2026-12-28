@@ -1,7 +1,7 @@
 /**
  * WCF_AppDogs: every dog, for staff in the WCF web app. The list, one dog's page and its family.
  *
- *   GET  /services/apexrest/wcfappdogs/v1/dogs           every dog, who has it now, and each female's heats
+ *   GET  /services/apexrest/wcfappdogs/v1/dogs           every dog, who has it now, its litter and parents, and each female's heats
  *   GET  /services/apexrest/wcfappdogs/v1/dog?id=        one dog: facts, handlers, heats, papers with lab results, family
  *   GET  /services/apexrest/wcfappdogs/v1/labs           every lab paper with its lines typed in, newest first
  *   POST /services/apexrest/wcfappdogs/v1/dna            {dog, testedOn, lab, reportNumber, breeds, markers, inbreeding, father, mother}
@@ -95,7 +95,7 @@ global with sharing class WCF_AppDogs {
         Map<Id, Placement__c> withWhom = new Map<Id, Placement__c>();
         for (Placement__c p : [SELECT Dog__c, Recipient__c, Recipient__r.Name FROM Placement__c WHERE Placement_Status__c IN :HAS_IT AND Dog__c != null
                 AND Recipient__c != null WITH USER_MODE ORDER BY Placement_Date__c ASC NULLS FIRST LIMIT 2000]) withWhom.put(p.Dog__c, p);
-        List<Dog__c> ds = [SELECT Id, Name, Sex__c, Status__c, Breed__c, Date_of_Birth__c, Litter__r.Name FROM Dog__c WITH USER_MODE ORDER BY Name LIMIT 2000];
+        List<Dog__c> ds = [SELECT Id, Name, Sex__c, Status__c, Breed__c, Date_of_Birth__c, Litter__c, Litter__r.Name, Litter__r.Sire__c, Litter__r.Dam__c FROM Dog__c WITH USER_MODE ORDER BY Name LIMIT 2000];
         Map<Id, List<Object>> heats = new Map<Id, List<Object>>();
         for (WCF_Dog_Heat__c h : [SELECT Id, Dog__c, First_Signs_On__c, Seen_By_Staff__c FROM WCF_Dog_Heat__c WHERE Dog__c != null WITH USER_MODE
                 ORDER BY First_Signs_On__c DESC LIMIT 5000]) {
@@ -109,6 +109,9 @@ global with sharing class WCF_AppDogs {
             m.put('handlerId', p?.Recipient__c);
             m.put('handlerName', p?.Recipient__r?.Name);
             m.put('litter', d.Litter__r?.Name);
+            m.put('litterId', d.Litter__c);
+            m.put('sireId', d.Litter__r?.Sire__c);
+            m.put('damId', d.Litter__r?.Dam__c);
             m.put('heats', heats.containsKey(d.Id) ? heats.get(d.Id) : new List<Object>());
             out.add(m);
         }
