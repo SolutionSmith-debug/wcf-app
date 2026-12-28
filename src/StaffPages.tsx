@@ -117,7 +117,7 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "dogLessons" && <DogLessonsPage />}
       {route.name === "donorPages" && <DonorPagesPage tab={route.tab} />}
       {route.name === "sponsorShare" && <SponsorSharePage />}
-      {route.name === "fitness" && <FitnessPage tab={route.tab} />}
+      {route.name === "fitness" && <FitnessPage tab={route.tab} event={route.event} list={route.list} />}
       {route.name === "labs" && <BloodWorkPage />}
       {route.name === "personLabs" && <PersonBloodWorkPage key={route.id} id={route.id} />}
       {route.name === "workbook" && <WorkbookPage tab={route.tab} side={route.side} />}

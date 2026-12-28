@@ -9,7 +9,7 @@ import { call, cookieFrom, makeEnv } from "./helpers";
 import { LEADER_BASE, leaderFake, lf, resetLeaders } from "./leader-fake";
 import { json, outside, type Seen } from "./member-helpers";
 import { itemProblems } from "../src/lib/fitness";
-import { BACK_REASONS, LEADER_BACK_DAYS, LEADER_EVENTS, LEADER_LISTS, clock, eventOf, markOk, markText, placed, type MemberLeaders, type StaffLeaders } from "../src/lib/leaderboard";
+import { BACK_REASONS, LEADER_BACK_DAYS, LEADER_EVENTS, LEADER_LISTS, clock, eventOf, markOk, markText, placed, staffBoardHref, staffBoardOf, type MemberLeaders, type StaffLeaders } from "../src/lib/leaderboard";
 import { TOOLS } from "../worker/agent-tools";
 import { sweepProofs } from "../worker/proof-store";
 import { SERVICE_WORKOUTS } from "../worker/service-workouts";
@@ -54,6 +54,13 @@ describe("the rules", () => {
       expect(w.steps.at(-1), w.title).toMatch(/^Source: .+ Checked /);
       if (w.title !== "Murph") expect(w.about, w.title).toContain("not an official score");
     }
+  });
+
+  it("opens the staff leaderboard at the exercise and list in the address, or at the first", () => {
+    const at = (event: string | null, list: string | null) => { const b = staffBoardOf(event, list); return [b.e.key, b.list]; };
+    expect(staffBoardHref("run1", "Men")).toBe("/fitness?tab=leaderboard&event=run1&list=men");
+    for (const e of LEADER_EVENTS) for (const l of LEADER_LISTS) { const q = new URL(staffBoardHref(e.key, l), LOCAL).searchParams; expect(at(q.get("event"), q.get("list"))).toEqual([e.key, l]); }
+    expect([at(null, null), at("curl", "everyone"), at("bench", null)]).toEqual([["squat", "Women"], ["squat", "Women"], ["bench", "Women"]]);
   });
 
   it("no agent has a tool for it", () => expect(JSON.stringify(TOOLS)).not.toMatch(/leader ?board/i));

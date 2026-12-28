@@ -1,10 +1,13 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { ApiError, SIGNED_OUT_EVENT, errorText, send } from "../lib/api";
 import { etTime, shortDate } from "../lib/format";
-import { BACK_REASONS, eventOf, markText, type BackReason, type StaffLeaders, type StaffResult } from "../lib/leaderboard";
+import { BACK_REASONS, EVENT_GROUPS, LEADER_EVENTS, LEADER_LISTS, eventOf, markText, placed, staffBoardHref, staffBoardOf, type BackReason, type StaffLeaders, type StaffResult } from "../lib/leaderboard";
+import { restate } from "../lib/router";
 import { LoadError } from "./LoadError";
 import { useData } from "../lib/useData";
+import { Filter } from "./Filter";
 import { FirstRows } from "./FirstRows";
+import { PageTabs } from "./PageTabs";
 import { PersonLink, Section } from "./Section";
 
 async function call<T>(path: string, body?: unknown): Promise<T> {
@@ -28,8 +31,9 @@ type Run = (r: StaffResult, act: "approve" | "back" | "down", done: string, reas
 const REASONS = (Object.keys(BACK_REASONS) as BackReason[]).filter((k) => k !== "off");
 const what = (r: StaffResult) => { const e = eventOf(r.event)!; return `${e.label}, ${markText(e, r.mark)}`; };
 
-/** Leaderboard results members sent (Seth, Dec 24 2026: proof is looked at and approved before anything is posted). Any admin, never their own. */
-export function LeaderboardStaff() {
+/** Leaderboard results members sent (Seth, Dec 24 2026: proof is looked at and approved before anything is posted). Any admin, never their own.
+ * What waits is one list, whatever the exercise. What is up has a tab for each exercise, then women or men (Seth, Dec 28 2026). */
+export function LeaderboardStaff({ event, list }: { event: string | null; list: string | null }) {
   const { data: d, err, reload, retry } = useData(read, "leaderboard", { keep: true, text: said });
   const [busy, setBusy] = useState(false), [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null), box = useRef<HTMLParagraphElement>(null);
   useEffect(() => { if (msg) box.current?.focus(); }, [msg]);
@@ -56,10 +60,36 @@ export function LeaderboardStaff() {
         {d.waiting.length === 0 ? <p className="empty">Nothing is waiting.</p> : <ul className="dp-list">{d.waiting.map((r) => <li key={r.id}><Waiting r={r} busy={busy} run={run} /></li>)}</ul>}
       </Section>
       <Section id="lead-posted" title="On the leaderboard" count={d.posted.length}>
-        {d.posted.length === 0 ? <p className="empty">Nothing yet.</p> : (
-          <FirstRows rows={d.posted} what="results">{(shown) => <ul className="dp-list">{shown.map((r) => <li key={r.id}><Posted r={r} busy={busy} run={run} /></li>)}</ul>}</FirstRows>
-        )}
+        <Boards posted={d.posted} event={event} list={list} busy={busy} run={run} />
       </Section>
+    </>
+  );
+}
+
+const counted = (label: string, n: number) => (n ? `${label} (${n})` : label);
+
+function Boards({ posted, event, list, busy, run }: { posted: StaffResult[]; event: string | null; list: string | null; busy: boolean; run: Run }) {
+  const { e, list: on } = staffBoardOf(event, list), here = posted.filter((r) => r.event === e.key), rows = placed(e, here.filter((r) => r.list === on));
+  return (
+    <>
+      <div className="sys-tabs">
+        {EVENT_GROUPS.map((g) => (
+          <Fragment key={g}>
+            <h3>{g}</h3>
+            <PageTabs here label={g} tabs={LEADER_EVENTS.filter((x) => x.group === g).map((x) => ({
+              href: staffBoardHref(x.key, on), label: counted(x.label, posted.filter((r) => r.event === x.key).length), on: x.key === e.key,
+            }))} />
+          </Fragment>
+        ))}
+      </div>
+      <Filter label="List">
+        {LEADER_LISTS.map((l) => <button key={l} type="button" className="chip" aria-pressed={l === on} onClick={() => restate(staffBoardHref(e.key, l))}>{counted(l, here.filter((r) => r.list === l).length)}</button>)}
+      </Filter>
+      <h3 className="lead-title">{e.label}, {on.toLowerCase()}</h3>
+      <p className="hint">Best first. A result of your own isn&rsquo;t listed here or counted in the places.</p>
+      {rows.length === 0 ? <p className="empty">Nobody is on this list yet.</p> : (
+        <FirstRows key={`${e.key}${on}`} rows={rows} what="results">{(shown) => <ol className="dp-list">{shown.map((r) => <li key={r.id}><Posted r={r} busy={busy} run={run} /></li>)}</ol>}</FirstRows>
+      )}
     </>
   );
 }
@@ -104,12 +134,13 @@ function Waiting({ r, busy, run }: { r: StaffResult; busy: boolean; run: Run }) 
   );
 }
 
-function Posted({ r, busy, run }: { r: StaffResult; busy: boolean; run: Run }) {
+function Posted({ r, busy, run }: { r: StaffResult & { place: number }; busy: boolean; run: Run }) {
   const [sure, setSure] = useState(false), [open, setOpen] = useState(false);
   return (
     <div className="lead-row">
-      <div><h3 className="dp-name"><PersonLink id={r.personId} name={r.name} />: {what(r)}</h3>
-      <p className="row-meta">{r.list} · {shortDate(r.date)}{r.shows && " · Members can watch the video"}</p></div>
+      <b className="lead-place"><span className="sr-only">Place </span>{r.place}</b>
+      <div className="lead-who"><h4 className="dp-name"><PersonLink id={r.personId} name={r.name} />: {markText(eventOf(r.event)!, r.mark)}</h4>
+      <p className="row-meta">{shortDate(r.date)}{r.shows && " · Members can watch the video"}</p></div>
       <div className="row-actions">
         {r.shows && !open && <button type="button" className="link-btn" onClick={() => setOpen(true)}>Watch the video<span className="sr-only">: {r.name}, {what(r)}</span></button>}
         {!sure ? <button type="button" className="link-btn" onClick={() => setSure(true)}>Take off<span className="sr-only">: {r.name}, {what(r)}</span></button> : (

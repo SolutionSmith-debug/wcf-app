@@ -226,9 +226,9 @@ section.notice-plain > p { margin: 0 0 12px; }
 .vtabs > :is(a, button):hover:not([aria-current="page"], [aria-pressed="true"]) { color: var(--ink); border-bottom-color: var(--edge); }
 .vtabs > :is([aria-current="page"], [aria-pressed="true"]) { color: var(--ink); font-weight: 700; border-bottom-color: #DB0000; }
 .sys-tabs { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 12px; margin: 0 0 20px; }
-.sys-tabs h2 { margin: 0; font-size: 13px; font-weight: 700; line-height: 1.3; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.sys-tabs > :is(h2, h3) { margin: 0; font-size: 13px; font-weight: 700; line-height: 1.3; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 .sys-tabs .vtabs { margin: 0; }
-@media (max-width: 720px) { .sys-tabs { display: block; } .sys-tabs h2 { margin: 12px 0 0; } .sys-tabs .vtabs { margin-inline: -16px; } }
+@media (max-width: 720px) { .sys-tabs { display: block; } .sys-tabs > :is(h2, h3) { margin: 12px 0 0; } .sys-tabs .vtabs { margin-inline: -16px; } }
 .vtabs > :focus-visible { outline-offset: -3px; }
 .tab-state { font-size: 14px; font-weight: 400; color: var(--soft); }
 .tabs-note { margin: -4px 0 16px; font-size: 14px; color: var(--muted); }
