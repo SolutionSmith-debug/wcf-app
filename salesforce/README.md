@@ -346,6 +346,8 @@ Seth, Dec 23 2026: "We should also have a data display for financials". Read onl
 - Totals are read in system mode, because the Spending role has no access to gift records and doesn't need it. Nothing
   else leaves the class: never a donor's name, a record Id or one payment.
 - `WCF_Giving` sorts the money. A part gift is split: what the donor got back counts with events, the rest with gifts.
+- A service dog application fee that was given back comes off (Seth, Dec 28 2026). Nothing tells Salesforce about a fee given back in
+  Stripe: the donation tracker follows the donation forms only. Staff record it on the fee, as a paid payment with the amount below zero.
 - The website shop's sales are added by the app (`worker/finance.ts`) and are not in Salesforce.
 - `classes/WCF_AppFinanceTest.cls` — both roles, refunds, the split, fees, and refusals.
 - Deploy order: `WCF_Giving` and its fields, `WCF_AppDevelopment`, `WCF_AppFinance`, then the permission sets
