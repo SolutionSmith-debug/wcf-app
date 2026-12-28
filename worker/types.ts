@@ -143,6 +143,8 @@ export interface Env {
   EMAIL?: SendEmail;
   /** R2: dog handlers' training photos and videos (Seth, Dec 21 2026). Receipts and dog records go to Salesforce Files. */
   MEDIA?: R2Bucket;
+  /** This copy's part of Cloudflare's free storage, in percent (worker/storage-budget.ts). */
+  MEDIA_SHARE?: string;
   /** Where storage alerts go (WCF's admin mailbox). Set in wrangler.local.jsonc, never committed. */
   STAFF_ALERT_TO?: string;
   /** USPS developer app (free) for the binder address check. Secrets; without them the check says "not set up". */
