@@ -17,6 +17,7 @@
     "BOOKS_WRITE": "real",
     "MAIL_MODE": "admin",
     "MAIL_ALLOW": "",
-    "WP_EVENTS_LIVE": "0"
+    "WP_EVENTS_LIVE": "0",
+    "MEDIA_SHARE": "20"
   }
 }

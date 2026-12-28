@@ -7,7 +7,7 @@ import { makeEnv } from "./helpers";
 import { APP, Browser, CONTACT_A, mails } from "./member-helpers";
 import { MP4, SF, fake, member, putPart, resetFake, salesforce, today } from "./handler-fake";
 import {
-  STOP_BYTES, STOP_READS, STOP_WRITES, WARN_BYTES, alertMail, checkStorageAlert, dropFile, monthOf, storageDaily, storageUse,
+  STOP_BYTES, STOP_READS, STOP_WRITES, WARN_BYTES, alertMail, checkStorageAlert, dropFile, monthOf, reserve, takeOps, storageDaily, storageUse,
 } from "../worker/storage-budget";
 
 const ALERTS = "alerts@example.org";
@@ -88,6 +88,18 @@ describe("counting", () => {
 });
 
 describe("refusing before the line", () => {
+  it("keeps to its own part of the account's free storage", async () => {
+    const part = { ...env, MEDIA_SHARE: "20" }, u = await storageUse(part);
+    expect([u.stopBytes, u.stopWrites, u.stopReads]).toEqual([STOP_BYTES / 5, STOP_WRITES / 5, STOP_READS / 5]);
+    expect(await reserve(part, "handler/a", STOP_BYTES / 5 + 1)).toBe(false);
+    expect(await reserve(part, "handler/a", STOP_BYTES / 5)).toBe(true);
+    expect(await takeOps(part, 1, 0)).toBe(true);
+    expect(await takeOps(part, STOP_WRITES / 5, 0)).toBe(false);
+    // A setting that makes no sense is never read as the whole allowance.
+    for (const odd of ["0", "101", "all", "-5"]) expect((await storageUse({ ...env, MEDIA_SHARE: odd })).stopBytes).toBe(STOP_BYTES / 100);
+    expect((await storageUse({ ...env, MEDIA_SHARE: "" })).stopBytes).toBe(STOP_BYTES);
+  });
+
   it("refuses a video that would pass the stop line, holding room for one under way", async () => {
     salesforce();
     const a = await member(e, CONTACT_A, "ann@example.org");

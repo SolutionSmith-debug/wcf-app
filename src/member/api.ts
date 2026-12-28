@@ -213,7 +213,7 @@ export const memberApi = {
   amendUpload: (ref: string, v: Record<string, unknown>) => post<{ upload: HandlerUpload }>(`/handler/uploads/${encodeURIComponent(ref)}/amend`, v),
   removeUpload: (ref: string) => post<{ ok: true }>(`/handler/uploads/${encodeURIComponent(ref)}/remove`),
   practice: () => send<PracticeLog>("/api/member/handler/practice"),
-  logPractice: (v: { dog: string; date: string; minutes: number; skills: string[]; note: string; where?: string; placeName?: string }) => postOnce<{ session: PracticeSession }>("/handler/practice", { ...v }),
+  logPractice: (v: { dog: string; date: string; minutes: number; skills: string[]; note: string; where: string; placeName: string }) => postOnce<{ session: PracticeSession }>("/handler/practice", { ...v }),
   /** Where they trained and its weather. Nothing is saved until the practice is. */
   practiceWhere: (v: { date: string; time: string } & ({ place: string } | { lat: number; lng: number })) => post<WhereFound>("/handler/practice/weather", { ...v }),
   setLevel: (v: { dog: string; skill: string; percent: number }) => post<{ level: CommandLevel }>("/handler/practice/level", { ...v }),

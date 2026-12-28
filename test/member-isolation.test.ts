@@ -13,7 +13,7 @@ import { todayEt } from "../worker/member-data";
 import { pollInterest } from "../worker/interest";
 import { mails } from "./member-helpers";
 import { checkinFake, ck, resetCheckins } from "./checkin-fake";
-import { DOG_A, JPEG, MP4, PDF, cookie, dogHealthFake, fake, handlerFake, putPart, receiptFields, resetFake, sendForm, today } from "./handler-fake";
+import { DOG_A, JPEG, MP4, PDF, cookie, dogHealthFake, fake, handlerFake, putPart, receiptFields, resetFake, sendForm, today, placeToken } from "./handler-fake";
 import { PHOTO_PATH, pf, photoDoc, photoFake, resetPhotos, testJpeg } from "./photo-fake";
 import { CLASS_A, CLASS_B, FORUM_PATH, choicesOf, ff, fileId, forumFake, group, resetForum, seed } from "./forum-fake";
 import { FITNESS_BASE, shapeLifting } from "../worker/fitness";
@@ -56,7 +56,7 @@ const record = (contactId: string, firstName: string) => ({
   tracks: [
     { key: "resiliency", label: "forged", steps: [{ label: "Interest form received", done: true, date: "2026-12-01", note: "staff leak", sourceId: "leak" }],
       stage: "finished", followUps: [{ wave: "30-Day", state: "open", resultId: "a0ZWK0000000LEAKAA" }, { wave: "3-Month", state: "open" }, { wave: "60-Day", state: "flagged" }, { wave: "30-Day", state: "done" }] },
-    { key: "k9", label: "forged", steps: [], stage: "declined", followUps: [{ wave: "30-Day", state: "open" }] },
+    { key: "k9", label: "forged", steps: [], stage: "declined", intakeOpen: true, followUps: [{ wave: "30-Day", state: "open" }] },
     { key: "secret", steps: [{ label: "leak", done: true }] },
   ],
 });
@@ -486,8 +486,8 @@ describe("a member sees their own record and nothing else", () => {
     const homeA = await (await a.go("/api/member/home")).json(), homeB = await (await b.go("/api/member/home")).json();
     // The journey stage comes through only when it's one the bar knows (a "declined" never does); follow-ups are the 30 and 60 days only.
     expect(homeA).toEqual({ firstName: "Ann", tracks: [
-      { key: "resiliency", label: "Resiliency Program", steps: [{ label: "Interest form received", done: true, date: "2026-12-01" }], stage: "finished", followUps: [{ wave: "30-Day", state: "open" }] },
-      { key: "k9", label: "Service Dog Program", steps: [], stage: null, followUps: [] },
+      { key: "resiliency", label: "Resiliency Program", steps: [{ label: "Interest form received", done: true, date: "2026-12-01" }], stage: "finished", followUps: [{ wave: "30-Day", state: "open" }], intakeOpen: false },
+      { key: "k9", label: "Service Dog Program", steps: [], stage: null, followUps: [], intakeOpen: false },
     ] });
     expect(homeB).toMatchObject({ firstName: "Bo" });
     expect(seen.filter((s) => s.url.includes("/home")).map((s) => new URL(s.url).searchParams.get("contact"))).toEqual([CONTACT_A, CONTACT_B]);
@@ -2161,7 +2161,7 @@ describe("a dog's emergency page, insurance and training record belong to its ha
     // B sees a page of their own that was never made.
     expect((await mine(b)).dogs.map((d) => [d.name, d.page])).toEqual([["Scout", null]]);
     for (const c of tf.calls) expect([CONTACT_A, CONTACT_B]).toContain(c.body.contact ?? new URL(c.url).searchParams.get("contact"));
-    expect(JSON.stringify(await mine(a))).not.toMatch(/a0X|003WK|leak/i);
+    expect(JSON.stringify(await mine(a))).not.toMatch(/a0X(WK|SA)|003WK|leak/i);
   });
 
   it("an answer about anyone else is refused, and signed out there is nothing", async () => {
@@ -2196,7 +2196,7 @@ describe("a dog handler's uploads are theirs alone", () => {
     expect(fromA.map((x) => x.kind).sort()).toEqual(["receipt", "video"]);
     expect(fromB.map((x) => x.kind)).toEqual(["receipt"]);
     // The refs differ, and none of them is a Salesforce id.
-    expect(JSON.stringify([fromA, fromB])).not.toMatch(/a0X|003WK/);
+    expect(JSON.stringify([fromA, fromB])).not.toMatch(/a0X(WK|SA)|003WK/);
     for (const s of seen.filter((x) => x.url.includes("/wcfmemberhandler/"))) {
       const asked = new URL(s.url).searchParams.get("contact") ?? (s.body ? (JSON.parse(s.body) as { contact?: string }).contact : undefined);
       expect([CONTACT_A, CONTACT_B]).toContain(asked);
@@ -2328,15 +2328,16 @@ describe("a dog handler's uploads are theirs alone", () => {
     const seen = salesforce();
     const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
     const dogA = await dogOf(a), dogB = await dogOf(b);
-    const s = (await a.post("/api/member/handler/practice", { dog: dogA, date: today(), minutes: 20, skills: ["Sit"], note: "" })).body.session as { ref: string };
+    const placeA = await placeToken(a, today()), placeB = await placeToken(b, today());
+    const s = (await a.post("/api/member/handler/practice", { dog: dogA, date: today(), minutes: 20, skills: ["Sit"], note: "Good focus", where: placeA })).body.session as { ref: string };
     const asked = fake.asked.length;
     // Bo can't log against Ann's dog, name a Contact, or take Ann's session back.
-    expect((await b.post("/api/member/handler/practice", { dog: dogA, date: today(), minutes: 20, skills: ["Sit"], note: "" })).body).toEqual({ error: "bad_dog" });
-    expect((await b.post("/api/member/handler/practice", { dog: dogB, date: today(), minutes: 20, skills: ["Sit"], note: "", contact: CONTACT_A })).status).toBe(400);
+    expect((await b.post("/api/member/handler/practice", { dog: dogA, date: today(), minutes: 20, skills: ["Sit"], note: "Good focus", where: placeB })).body).toEqual({ error: "bad_dog" });
+    expect((await b.post("/api/member/handler/practice", { dog: dogB, date: today(), minutes: 20, skills: ["Sit"], note: "Good focus", where: placeB, contact: CONTACT_A })).status).toBe(400);
     expect((await b.post(`/api/member/handler/practice/${s.ref}/remove`)).status).toBe(404);
     // The place and weather Ann looked up are sealed for her and that day: Bo can't log them, and she can't move them to another day.
     const { token } = (await a.post("/api/member/handler/practice/weather", { date: today(), time: "00:00", place: "33458" })).body as { token: string };
-    const plain = { date: today(), minutes: 20, skills: ["Sit"], note: "" };
+    const plain = { date: today(), minutes: 20, skills: ["Sit"], note: "Good focus" };
     expect((await b.post("/api/member/handler/practice", { ...plain, dog: dogB, where: token })).body).toEqual({ error: "place_again" });
     expect((await a.post("/api/member/handler/practice", { ...plain, dog: dogA, date: new Date(Date.parse(today()) - 86_400_000).toISOString().slice(0, 10), where: token })).body).toEqual({ error: "place_again" });
     expect((await a.post("/api/member/handler/practice", { ...plain, dog: dogA, where: dogA })).body).toEqual({ error: "place_again" });
@@ -2355,7 +2356,7 @@ describe("a dog handler's uploads are theirs alone", () => {
     // An answer about someone else is refused.
     fake.lie = CONTACT_B;
     expect((await a.go("/api/member/handler/practice")).status).toBe(502);
-    expect((await a.post("/api/member/handler/practice", { dog: dogA, date: today(), minutes: 5, skills: ["Sit"], note: "" })).status).toBe(502);
+    expect((await a.post("/api/member/handler/practice", { dog: dogA, date: today(), minutes: 5, skills: ["Sit"], note: "Good focus", where: placeA })).status).toBe(502);
     expect((await a.post(`/api/member/handler/practice/${s.ref}/remove`)).status).toBe(502);
   });
 
@@ -2425,7 +2426,7 @@ describe("a dog handler's uploads are theirs alone", () => {
     const dog = await dogOf(a);
     await sendForm(e, a, receiptFields(dog), JPEG);
     const [up] = await uploadsOf(a);
-    const pr = (await a.post("/api/member/handler/practice", { dog, date: today(), minutes: 20, skills: ["Sit"], note: "" })).body.session as { ref: string };
+    const pr = (await a.post("/api/member/handler/practice", { dog, date: today(), minutes: 20, skills: ["Sit"], note: "Good focus", where: await placeToken(a, today()) })).body.session as { ref: string };
     const routes: [string, string][] = [["GET", ""], ["GET", "/uploads"], ["POST", "/file"], ["POST", "/media/start"], ["PUT", "/media/part/1"], ["POST", "/media/finish"],
       ["POST", "/media/abort"], ["GET", `/uploads/${up.ref}/file`], ["POST", `/uploads/${up.ref}/amend`], ["POST", `/uploads/${up.ref}/remove`],
       ["GET", "/practice"], ["POST", "/practice"], ["POST", `/practice/${pr.ref}/remove`],

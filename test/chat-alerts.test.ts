@@ -29,6 +29,8 @@ let feeds: Record<string, unknown> = {};
 let chatStatus = 200;
 let sfStatus = 200;
 let posted: Posted[] = [];
+let handedInAgain: string[] = [];
+let againStatus = 200;
 /** On: answer as Salesforce does, 50 at a time, oldest first, from a time and after a record. */
 let paged = false;
 type Opened = { key: string; openedOn: string };
@@ -44,6 +46,10 @@ function fakes() {
     if (u.href === `${SF}/services/oauth2/token`) return json({ access_token: "svc-1", instance_url: SF });
     if (u.origin === SF && u.pathname === "/services/apexrest/wcfchatalerts/v1/urgent") return sfStatus === 200 ? json({ asOf: "x", items: paged ? onePage(items as Opened[], u) : items }) : json({ error: "x" }, sfStatus);
     if (u.origin === SF && u.pathname === "/services/apexrest/wcfchatalerts/v1/feeds") return sfStatus === 200 ? json(feeds) : json({ error: "x" }, sfStatus);
+    if (u.origin === SF && u.pathname === "/services/apexrest/wcfchatalerts/v1/checkins-again") {
+      handedInAgain.push(`${init?.method} ${String(init?.body)}`);
+      return againStatus === 200 ? json({ asOf: "x", again: 1 }) : json({ error: "server_error" }, againStatus);
+    }
     if (u.hostname === "chat.googleapis.com") {
       posted.push({ space: u.pathname.split("/")[3], text: (JSON.parse(String(init?.body)) as { text: string }).text });
       return new Response(chatStatus === 200 ? "{}" : "nope", { status: chatStatus });
@@ -66,6 +72,8 @@ beforeEach(async () => {
   feeds = {};
   chatStatus = 200;
   sfStatus = 200;
+  handedInAgain = [];
+  againStatus = 200;
   paged = false;
 });
 afterEach(() => vi.restoreAllMocks());
@@ -100,7 +108,7 @@ describe("where a notice may go", () => {
     expect(urgentText([i("high_risk", "lead")], APP)).toBe(
       `<users/all> *1 new urgent follow-up* in the WCF app. It went to the safety lead.\n<${APP}/work?filter=risk|Open urgent follow-ups>`);
     expect(urgentText([i("high_risk", "deputy"), i("high_risk", "deputy")], APP)).toContain("*2 new urgent follow-ups* in the WCF app. They went to the safety deputy.");
-    expect(urgentText([i("high_risk", null)], APP)).toContain("No safety lead or deputy is set up, so it is waiting for any responder.");
+    expect(urgentText([i("high_risk", null)], APP)).toContain("It didn't go to the safety lead or deputy, so it is waiting for any responder.");
     expect(urgentText([i("high_risk", "lead"), i("high_risk", "deputy"), i("high_risk", null)], APP)).toContain("Sent 1 to the safety lead, 1 to the safety deputy, 1 waiting for any responder.");
     // A call request alone doesn't ping everyone.
     const call = urgentText([i("call_request", null)], APP);
@@ -248,7 +256,7 @@ describe("urgent follow-ups to the safety space, every minute", () => {
 describe("the hourly watchdog", () => {
   const sfFeeds = (over: Record<string, Record<string, unknown>> = {}, jobs: string[] = ["Daily wave processor", "Session reminder"]) => ({
     asOf: "x", space: "systems", jobs,
-    feeds: ["zoom", "interest", "checkins", "dog_apps", "form_errors", "jobs", "failed_jobs"].map((key) => ({
+    feeds: ["zoom", "interest", "checkins", "checkins_waiting", "dog_apps", "form_errors", "jobs", "failed_jobs"].map((key) => ({
       key, state: "ok", last: new Date(Date.now() - 3600_000).toISOString(), date: null, count: 0, names: [], ...over[key],
     })),
   });
@@ -286,6 +294,28 @@ describe("the hourly watchdog", () => {
     const after = await mails(e);
     expect(after).toHaveLength(2);
     expect(after[0].subject).toBe("WCF app: Zoom attendance is back to normal");
+  });
+
+  it("counts check-ins handed in and never saved, hands them in again each hour and tells the admin once, never the safety space", async () => {
+    fakes();
+    await healthy();
+    feeds = sfFeeds({ checkins_waiting: { count: 0, last: null } });
+    await runWatch(e);
+    expect((await byKey()).checkins_waiting).toMatchObject({ state: "ok", detail: "Every check-in handed in on the app was saved." });
+    expect(handedInAgain).toEqual([]);
+
+    feeds = sfFeeds({ checkins_waiting: { state: "problem", count: 2, last: "2026-12-29T00:42:00.000Z" } });
+    await runWatch(e);
+    againStatus = 500; // a failed try doesn't stop the look, and the next hour tries again
+    await runWatch(e);
+    expect(handedInAgain).toEqual(["POST {}", "POST {}"]);
+    const w = (await byKey()).checkins_waiting;
+    expect(w.state).toBe("problem");
+    expect(w.detail).toBe("2 check-ins handed in on the app aren't saved yet, the oldest from Dec 28, 7:42 PM. Until then there is no result and no high-risk alert. The app hands them in again every hour.");
+    const m = await mails(e);
+    expect(m).toHaveLength(1);
+    expect(m[0].subject).toBe("WCF app: Check-ins not saved yet needs a look");
+    expect(posted.map((p) => p.space)).toEqual(["TESTSYSTEMS"]);
   });
 
   it("reports a scheduled job that disappears, by job name only", async () => {

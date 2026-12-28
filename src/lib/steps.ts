@@ -49,6 +49,8 @@ export interface StepsFrom {
   /** Dog records due again within 30 days, or past due. */
   reminders?: DueReminder[];
   nights?: { week: number; makeup: { state: string; due: string | null; required: boolean; watchedEnough: boolean } | null }[];
+  /** WCF invited them to the intake check-in and it isn't handed in yet. It has no due day. */
+  intakeOpen?: boolean;
   checkins?: { label: string; due: string | null; state: string }[];
   checks?: { inClass: boolean; finished: boolean; required: boolean; weeks: { week: number; open: boolean; done: boolean }[] } | null;
   modules?: TrainingCard[];
@@ -78,6 +80,7 @@ export function memberSteps(from: StepsFrom, today: string): Step[] {
   for (const { week, makeup: m } of from.nights ?? []) {
     if (m?.state === "open") steps.push({ kind: "makeup", due: dayEt(m.due), week, until: m.due, required: m.required, watchedEnough: m.watchedEnough });
   }
+  if (from.intakeOpen) steps.push({ kind: "checkin", due: null, label: "Intake check-in" });
   for (const c of from.checkins ?? []) if (c.state === "open") steps.push({ kind: "checkin", due: c.due, label: c.label });
   if (from.buddy?.due && !from.buddy.talked) steps.push({ kind: "buddy", due: sundayOf(from.buddy.week), who: buddyNames(from.buddy.people) });
   for (const s of from.sessions ?? []) if (s.state === "set" && s.startsAt && !sessionOver(s)) steps.push({ kind: "session", due: dayEt(s.startsAt)!, at: s.startsAt, dog: s.dog });

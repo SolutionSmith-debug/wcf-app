@@ -32,6 +32,18 @@ const WARN_SHARE = 2 / 3;
 export const RESERVE_S = 2 * 86_400;
 const ALERT_KEY = "media_alert";
 
+/**
+ * The free allowance is for the whole Cloudflare account, and two copies of the app use it: the development site and the live
+ * app, each with its own bucket and its own counts. MEDIA_SHARE is this copy's part in percent, so the two together stay under
+ * the lines above. Unset = all of it; anything that isn't 1 to 100 = the smallest part, never more than was meant.
+ */
+function lines(env: Env): { bytes: number; warn: number; writes: number; reads: number } {
+  const set = (env.MEDIA_SHARE ?? "").trim(), n = /^\d{1,3}$/.test(set) ? Number(set) : 0;
+  const pct = set === "" ? 100 : n >= 1 && n <= 100 ? n : 1;
+  const part = (whole: number) => Math.floor((whole * pct) / 100);
+  return { bytes: part(STOP_BYTES), warn: part(WARN_BYTES), writes: part(STOP_WRITES), reads: part(STOP_READS) };
+}
+
 export const monthOf = (ms = Date.now()) => new Date(ms).toISOString().slice(0, 7);
 
 /** Hold room for an upload before it starts. False when it would pass the stop line. */
@@ -42,7 +54,7 @@ export async function reserve(env: Env, key: string, bytes: number): Promise<boo
      SELECT ?1, ?2, ?3
      WHERE (SELECT COALESCE(SUM(bytes), 0) FROM media_objects)
          + (SELECT COALESCE(SUM(bytes), 0) FROM media_reserved WHERE expires_at > ?4) + ?2 <= ?5`,
-  ).bind(key, bytes, t + RESERVE_S, t, STOP_BYTES).run();
+  ).bind(key, bytes, t + RESERVE_S, t, lines(env).bytes).run();
   return r.meta.changes === 1;
 }
 
@@ -91,11 +103,12 @@ export async function dropFile(env: Env, key: string): Promise<boolean> {
  * stop line. moreWrites: writes that must still fit afterwards (the rest of an upload).
  */
 export async function takeOps(env: Env, writes: number, reads: number, moreWrites = 0): Promise<boolean> {
+  const line = lines(env);
   const r = await env.DB.prepare(
     `INSERT INTO media_ops (month, class_a, class_b, updated_at) VALUES (?1, ?2, ?3, ?4)
      ON CONFLICT (month) DO UPDATE SET class_a = class_a + ?2, class_b = class_b + ?3, updated_at = ?4
      WHERE class_a + ?2 + ?5 <= ?6 AND class_b + ?3 <= ?7`,
-  ).bind(monthOf(), writes, reads, now(), moreWrites, STOP_WRITES, STOP_READS).run();
+  ).bind(monthOf(), writes, reads, now(), moreWrites, line.writes, line.reads).run();
   return r.meta.changes === 1;
 }
 
@@ -110,14 +123,14 @@ export async function storageUse(env: Env): Promise<StorageUse> {
   ]);
   const storedBytes = s.results[0]?.n ?? 0, reservedBytes = r.results[0]?.n ?? 0;
   const writes = o.results[0]?.a ?? 0, reads = o.results[0]?.b ?? 0;
-  const used = storedBytes + reservedBytes;
+  const used = storedBytes + reservedBytes, line = lines(env);
   const level: StorageUse["level"] =
-    used + MAX_VIDEO_BYTES > STOP_BYTES || writes >= STOP_WRITES || reads >= STOP_READS ? "full"
-    : used >= WARN_BYTES || writes >= STOP_WRITES * WARN_SHARE || reads >= STOP_READS * WARN_SHARE ? "near"
+    used + MAX_VIDEO_BYTES > line.bytes || writes >= line.writes || reads >= line.reads ? "full"
+    : used >= line.warn || writes >= line.writes * WARN_SHARE || reads >= line.reads * WARN_SHARE ? "near"
     : "ok";
   return {
-    storedBytes, reservedBytes, files: s.results[0]?.c ?? 0, freeBytes: FREE_BYTES, stopBytes: STOP_BYTES,
-    month, writes, reads, freeWrites: FREE_WRITES, stopWrites: STOP_WRITES, freeReads: FREE_READS, stopReads: STOP_READS, level,
+    storedBytes, reservedBytes, files: s.results[0]?.c ?? 0, freeBytes: FREE_BYTES, stopBytes: line.bytes,
+    month, writes, reads, freeWrites: FREE_WRITES, stopWrites: line.writes, freeReads: FREE_READS, stopReads: line.reads, level,
   };
 }
 
