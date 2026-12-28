@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>High__c</fullName>
+    <description>The high end of the range printed on this paper. Never a range from anywhere else.</description>
+    <label>Range To</label>
+    <precision>18</precision>
+    <required>false</required>
+    <scale>4</scale>
+    <unique>false</unique>
+    <type>Number</type>
+</CustomField>

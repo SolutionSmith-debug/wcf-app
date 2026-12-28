@@ -62,6 +62,7 @@ import { VolunteersPage } from "./pages/VolunteersPage";
 import { EventPlanPage } from "./pages/EventPlanPage";
 import { LargeEventPage, LargeEventsPage } from "./pages/LargeEventsPage";
 import { WebsiteEventsPage } from "./pages/WebsiteEventsPage";
+import { BloodWorkPage, PersonBloodWorkPage } from "./pages/BloodWorkPage";
 import { MarketingPage } from "./pages/MarketingPage";
 import { AppEventsPage } from "./pages/AppEventsPage";
 import { EventSignupsEventPage, EventSignupsPage, EventSignupsPersonPage } from "./pages/EventSignupsPage";
@@ -113,6 +114,8 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "donorPages" && <DonorPagesPage tab={route.tab} />}
       {route.name === "sponsorShare" && <SponsorSharePage />}
       {route.name === "fitness" && <FitnessPage tab={route.tab} />}
+      {route.name === "labs" && <BloodWorkPage />}
+      {route.name === "personLabs" && <PersonBloodWorkPage key={route.id} id={route.id} />}
       {route.name === "workbook" && <WorkbookPage tab={route.tab} side={route.side} />}
       {route.name === "weeklyChecks" && <WeeklyChecksPage tab={route.tab} week={route.week} cohort={route.cohort} />}
       {route.name === "mergePair" && <MergePairPage keep={route.keep} gone={route.gone} />}

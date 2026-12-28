@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <classAccesses>
+        <apexClass>WCF_AppLabs</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <customPermissions>
+        <enabled>true</enabled>
+        <name>WCF_Lab_Viewer</name>
+    </customPermissions>
+    <description>WCF web app Blood work: every blood test members save, with results and ranges. View only, each look is logged, never one&apos;s own. Assign with WCF App User.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>WCF Lab Viewer</label>
+</PermissionSet>

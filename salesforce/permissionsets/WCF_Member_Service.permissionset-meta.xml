@@ -65,6 +65,10 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
+        <apexClass>WCF_MemberLabs</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
         <apexClass>WCF_MemberMakeupLink</apexClass>
         <enabled>true</enabled>
     </classAccesses>

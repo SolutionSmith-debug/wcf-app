@@ -5,7 +5,10 @@
 // about every 7 months on average, normally 4 to 13 (Merck Veterinary Manual, breeding management of bitches); bleeding usually
 // lasts 2 to 3 weeks (Cornell Riney Canine Health Center). Both read Dec 24 2026.
 //
-// No accepted or normal lab values live here or anywhere in the app until WCF brings them.
+// A lab result's lines, and the range printed on its paper, follow src/lib/labs.ts. What a DNA report says is in src/lib/dog-dna.ts.
+
+import type { DogDna, FamilyDna } from "./dog-dna";
+import type { LabLine } from "./labs";
 
 const DAY_MS = 86_400_000;
 const at = (day: string) => Date.parse(`${day}T12:00:00Z`);
@@ -29,8 +32,6 @@ export const HEAT_SIGNS = ["Bleeding", "Swelling", "Male dogs interested", "Acti
 export const HEAT_NOTE_MAX = 500;
 /** How far back a heat can be entered. */
 export const HEAT_BACK_YEARS = 20;
-export const TESTS_MAX = 40;
-export const TEST_TEXT_MAX = 80;
 
 /** Two weeks, then three weeks, on either side of a day. */
 export const NEAR_DAYS = 14;
@@ -75,23 +76,21 @@ export function heatNow(days: string[], today: string): HeatNow {
   return { state: today > next.span.wideTo ? "past" : today >= next.span.wideFrom ? "soon" : "later", next };
 }
 
-/** What a lab result can be for, offered while typing. Names only: any other name can be typed, and none has a "normal" value. */
+/** What a lab result can be for, offered while typing. Any other name can be typed. */
 export const COMMON_TESTS = [
   "Heartworm", "Lyme disease", "Ehrlichia", "Anaplasma", "Giardia", "Roundworm", "Hookworm", "Whipworm", "Brucellosis", "Rabies titer", "Distemper titer", "Parvovirus titer",
   "Complete blood count", "Blood chemistry", "Thyroid (T4)", "Urinalysis", "Hip or elbow X-ray",
 ];
 
 /** Dog records this page shows, as Salesforce names them. The rest stay on My dog. */
-export const PAPER_KINDS = ["Vaccination record", "License or registration", "Lab result", "Travel form"] as const;
+export const PAPER_KINDS = ["Vaccination record", "License or registration", "Lab result", "DNA report", "Travel form"] as const;
 export type PaperKind = (typeof PAPER_KINDS)[number];
-
-export interface DogTest { test: string; result: string | null }
 
 // ── what a handler sees (GET /api/member/dog-health) ─────────────────────────
 
 export interface MemberHeat { ref: string; on: string; mine: boolean; signs: string[]; note: string | null }
-export interface MemberPaper { ref: string; category: PaperKind; date: string | null; dueOn: string | null; dueFor: string | null; fileName: string; tests: DogTest[] }
-export interface MemberDogHealth { dogs: { ref: string; name: string; male: boolean; heats: MemberHeat[]; papers: MemberPaper[] }[] }
+export interface MemberPaper { ref: string; category: PaperKind; date: string | null; dueOn: string | null; dueFor: string | null; fileName: string; tests: LabLine[] }
+export interface MemberDogHealth { dogs: { ref: string; name: string; male: boolean; heats: MemberHeat[]; papers: MemberPaper[]; dna: DogDna | null }[] }
 
 /**
  * What names each heat's row and each lab result's row on Health and travel: the same every time the page is read again. The
@@ -130,7 +129,7 @@ export interface DogFamily {
   grandpuppies: DogFacts[];
 }
 export interface StaffHeat { id: string; on: string; signs: string[]; note: string | null; seen: boolean; byHandler: string | null; byStaff: boolean }
-export interface StaffPaper { id: string; category: string; date: string | null; dueOn: string | null; dueFor: string | null; note: string | null; handlerName: string | null; fileUrl: string | null; tests: DogTest[] }
+export interface StaffPaper { id: string; category: string; date: string | null; dueOn: string | null; dueFor: string | null; note: string | null; handlerName: string | null; fileUrl: string | null; tests: LabLine[] }
 export interface DogProfile extends DogFacts {
   /** Opens this dog's photo for this staff member only. null = no photo. */
   photoRef: string | null;
@@ -140,8 +139,15 @@ export interface DogProfile extends DogFacts {
   heats: StaffHeat[];
   papers: StaffPaper[];
   family: DogFamily;
+  /** What its DNA report says, and what its relatives' reports say. */
+  dna: DogDna | null;
+  familyDna: FamilyDna;
   mayChange: boolean;
 }
+
+/** A dog's lab papers with lines typed in, newest first: the Lab results tab (GET /api/dogs/labs). */
+export interface DogLabRow { id: string; dogId: string; dogName: string; handlerName: string | null; date: string | null; lines: LabLine[] }
+export interface DogLabs { rows: DogLabRow[] }
 
 /** Why Salesforce said no, in plain words. */
 export const DOG_NO: Record<string, string> = {

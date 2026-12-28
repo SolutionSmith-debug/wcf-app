@@ -1,28 +1,33 @@
 // Staff: every dog, one dog's page and its family. /api/dogs/*.
 //   GET  /                        the list, who has each dog now, and the days of each female's heats
-//   GET  /:id                     one dog: facts, handlers, heats, papers with lab results, family
+//   GET  /labs                    every lab paper with its lines typed in, newest first
+//   GET  /:id                     one dog: facts, handlers, heats, papers with lab results, family, DNA
 //   POST /:id/heat                {on, signs, note}   a heat staff saw or were told about
 //   POST /:id/parents             {sire, dam}         the parents of the dog's whole litter (null = not known)
+//   POST /:id/dna                 what its DNA report says (the whole report each time)
+//   POST /:id/dna/remove          taken off for good
 //   POST /heat/:heatId/seen       it leaves Everything waiting
 //   POST /heat/:heatId/remove     any of them, also one a handler marked by mistake
 //
 // Runs as the signed-in staff user through the Apex class WCF_AppDogs, so their permission sets decide what they see and
 // whether they may change anything. A dog is named by its Salesforce Id in the address, like a person's page. The activity
-// log gets the step and the record: never a sign, a note, a result or a name. AI agents have no tool for any of this.
+// log gets the step and the record: never a sign, a note, a result, a breed or a name. AI agents have no tool for any of this.
 
 import { Hono } from "hono";
 import { useMock } from "./data";
-import { heatFrom, oneLine, signsIn, testsIn } from "./dog-health";
-import { mockDog, mockDogChange, mockDogs, SampleDogNo } from "./dogs-sample";
+import { heatFrom, signsIn } from "./dog-health";
+import { mockDog, mockDogChange, mockDogLabs, mockDogs, SampleDogNo } from "./dogs-sample";
 import { handleSfError, isSampleId, isSfId, jsonObject, requireAppWrite, requireSession, validId, type C } from "./guard";
 import { etToday } from "./handler-data";
 import { docUrl, sealDog } from "./handler-staff";
+import { dnaFrom, dnaIn, linesIn, markersIn, oneLine } from "./labs-in";
 import { SalesforceError, apex } from "./salesforce";
 import { audit } from "./session";
 import type { Env, Vars } from "./types";
 import {
-  HEAT_NOTE_MAX, isDogNo, type DogFacts, type DogFamily, type DogList, type DogParent, type DogProfile, type Kin,
+  HEAT_NOTE_MAX, isDogNo, type DogFacts, type DogFamily, type DogLabs, type DogList, type DogParent, type DogProfile, type Kin,
 } from "../src/lib/dog-health";
+import type { FamilyDna } from "../src/lib/dog-dna";
 import { DOCUMENT_CATEGORIES, DUE_FOR_MAX, NOTE_MAX, isDay } from "../src/lib/handler";
 
 export const DOGS_BASE = "/services/apexrest/wcfappdogs/v1";
@@ -78,6 +83,21 @@ function family(x: unknown): DogFamily {
   };
 }
 
+/** What the relatives' reports say: the parents' markers, and who else has a report. */
+function familyDna(x: unknown): FamilyDna {
+  const o = obj(x), markers = (m: unknown) => (Array.isArray(m) ? markersIn(m) : null);
+  return { sire: markers(o.sire), dam: markers(o.dam), onFile: Array.isArray(o.onFile) ? o.onFile.slice(0, 2000).flatMap((i) => idOf(i) ?? []) : [] };
+}
+
+export function shapeDogLabs(raw: unknown): DogLabs {
+  return {
+    rows: list(obj(raw).rows, 500).flatMap((r) => {
+      const id = idOf(r.id), dogId = idOf(r.dogId);
+      return id && dogId ? [{ id, dogId, dogName: oneLine(r.dogName, 80) ?? "Dog", handlerName: oneLine(r.handlerName, 120), date: day(r.takenOn), lines: linesIn(r.tests) }] : [];
+    }),
+  };
+}
+
 /** One dog, without the photo ref: only a route can make that, for the person asking. */
 export function shapeDog(raw: unknown, instanceUrl: string): Omit<DogProfile, "photoRef"> & { photo: boolean } {
   const o = obj(raw), f = facts(o);
@@ -99,10 +119,12 @@ export function shapeDog(raw: unknown, instanceUrl: string): Omit<DogProfile, "p
       const id = idOf(p.id);
       return id ? [{
         id, category: DOCUMENT_CATEGORIES.find((k) => k === p.category) ?? "Other", date: day(p.takenOn), dueOn: day(p.dueOn), dueFor: oneLine(p.dueFor, DUE_FOR_MAX), note: oneLine(p.note, NOTE_MAX),
-        handlerName: oneLine(p.handlerName, 120), fileUrl: docUrl(p.documentId, instanceUrl), tests: testsIn(p.tests),
+        handlerName: oneLine(p.handlerName, 120), fileUrl: docUrl(p.documentId, instanceUrl), tests: linesIn(p.tests),
       }] : [];
     }),
     family: family(o.family),
+    dna: dnaIn(o.dna, true),
+    familyDna: familyDna(o.familyDna),
     mayChange: o.mayChange === true,
   };
 }
@@ -128,6 +150,14 @@ function trouble(c: C, e: unknown) {
 dogs.get("/", async (c) => {
   try {
     return c.json(shapeDogs(useMock(c.env, c.req.url) ? mockDogs() : await apex<unknown>(c.env, c.get("session"), "GET", "/dogs", undefined, undefined, DOGS_BASE)));
+  } catch (e) {
+    return trouble(c, e);
+  }
+});
+
+dogs.get("/labs", async (c) => {
+  try {
+    return c.json(shapeDogLabs(useMock(c.env, c.req.url) ? mockDogLabs() : await apex<unknown>(c.env, c.get("session"), "GET", "/labs", undefined, undefined, DOGS_BASE)));
   } catch (e) {
     return trouble(c, e);
   }
@@ -179,6 +209,17 @@ dogs.post("/:id/heat", requireAppWrite, async (c) => {
   if (!validId(c, id) || !onlyKeys(b, ["on", "signs", "note"])) return c.json({ error: "bad_request" }, 400);
   const h = heatFrom(b, etToday());
   return h ? change(c, "dog.heat_added", "/heat", id, { dog: id, ...h }, id) : c.json({ error: "bad_details" }, 400);
+});
+
+dogs.post("/:id/dna", requireAppWrite, async (c) => {
+  const id = c.req.param("id"), b = await jsonObject(c);
+  if (!validId(c, id)) return c.json({ error: "bad_request" }, 400);
+  const report = dnaFrom(b, etToday());
+  return report ? change(c, "dog.dna", "/dna", id, { dog: id, ...report }, id) : c.json({ error: "bad_details" }, 400);
+});
+dogs.post("/:id/dna/remove", requireAppWrite, async (c) => {
+  const id = c.req.param("id");
+  return validId(c, id) ? change(c, "dog.dna_removed", "/dna/remove", id, { dog: id }, id) : c.json({ error: "bad_request" }, 400);
 });
 
 dogs.post("/:id/parents", requireAppWrite, async (c) => {

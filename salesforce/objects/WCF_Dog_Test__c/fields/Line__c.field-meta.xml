@@ -3,7 +3,7 @@
     <fullName>Line__c</fullName>
     <description>The order on the paper.</description>
     <label>Line</label>
-    <precision>2</precision>
+    <precision>3</precision>
     <required>false</required>
     <scale>0</scale>
     <type>Number</type>

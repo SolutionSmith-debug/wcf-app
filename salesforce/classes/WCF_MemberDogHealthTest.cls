@@ -162,14 +162,21 @@ private class WCF_MemberDogHealthTest {
         Id a = person('Heat A'), girl = dogId('ZZTEST Girl');
         Id lab = [SELECT Id FROM WCF_Handler_Upload__c WHERE Handler__c = :a AND Category__c = 'Lab result'].Id;
         Id shot = [SELECT Id FROM WCF_Handler_Upload__c WHERE Handler__c = :a AND Category__c = 'Vaccination record'].Id;
-        List<Object> rows = new List<Object>{ new Map<String, Object>{ 'test' => ' Heartworm ', 'result' => 'Negative' }, new Map<String, Object>{ 'test' => 'Giardia', 'result' => '' } };
+        List<Object> rows = new List<Object>{ new Map<String, Object>{ 'test' => ' Heartworm ', 'result' => '1.5', 'unit' => 'ng/mL', 'low' => 0, 'high' => 2.75 }, new Map<String, Object>{ 'test' => 'Giardia', 'result' => '' } };
         Map<String, Object> b = new Map<String, Object>{ 'contact' => a, 'upload' => lab, 'tests' => rows };
         System.assertEquals(200, post('tests', b).get('_status'));
         System.assertEquals(200, post('tests', b).get('_status'));
-        List<WCF_Dog_Test__c> kept = [SELECT Tested_For__c, Result__c FROM WCF_Dog_Test__c WHERE Upload__c = :lab ORDER BY Line__c];
+        List<WCF_Dog_Test__c> kept = [SELECT Tested_For__c, Result__c, Unit__c, High__c FROM WCF_Dog_Test__c WHERE Upload__c = :lab ORDER BY Line__c];
         System.assertEquals(2, kept.size(), 'the list is replaced');
         System.assertEquals('Heartworm', kept[0].Tested_For__c);
+        System.assertEquals('ng/mL', kept[0].Unit__c);
+        System.assertEquals(2.75, kept[0].High__c);
         System.assertEquals(null, kept[1].Result__c);
+        // What a DNA report says, never its number or what it says about the parents.
+        insert new WCF_Dog_DNA__c(Dog__c = girl, Report_Number__c = 'ZZ-9', Markers__c = 'ZZ marker | Clear', Father_Match__c = 'Does not match');
+        Map<String, Object> dna = (Map<String, Object>) first(call('GET', 'health', a, null), 'dogs').get('dna');
+        System.assertEquals('Clear', first(dna, 'markers').get('result'));
+        System.assert(!dna.containsKey('reportNumber') && !dna.containsKey('father'), dna);
         b.put('tests', new List<Object>{ new Map<String, Object>{ 'test' => '' } });
         System.assertEquals('bad_request', post('tests', b).get('error'));
         b.put('tests', 'Heartworm');

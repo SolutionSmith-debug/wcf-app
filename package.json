@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@tesseract.js-data/eng": "^1.0.0",
+    "@zxing/library": "^0.23.0",
     "hono": "^4.13.27",
     "jsqr": "1.4.0",
     "pdfjs-dist": "^6.5.438",

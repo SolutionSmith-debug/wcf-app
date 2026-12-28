@@ -40,7 +40,7 @@ function fromHash(hash: string): { choice: Choice; place: number } | null {
  * Receipts are read on this device (no outside service) to fill in the date, amount, store and category, which the
  * handler checks before saving and can correct later.
  */
-export function DogPage({ info, patch = false, onEnd, onChanged }: { info: HandlerInfo | null; patch?: boolean; onEnd: (why: string) => void; onChanged?: (info: HandlerInfo) => void }) {
+export function DogPage({ info, patch = false, food = false, onEnd, onChanged }: { info: HandlerInfo | null; patch?: boolean; food?: boolean; onEnd: (why: string) => void; onChanged?: (info: HandlerInfo) => void }) {
   if (!info) return <><h1>My dog</h1><p className="empty">Loading…</p></>;
   if (!info.handler) {
     return (
@@ -50,10 +50,10 @@ export function DogPage({ info, patch = false, onEnd, onChanged }: { info: Handl
       </>
     );
   }
-  return <HandlerPages info={info} patch={patch} onEnd={onEnd} onChanged={onChanged} />;
+  return <HandlerPages info={info} patch={patch} food={food} onEnd={onEnd} onChanged={onChanged} />;
 }
 
-function HandlerPages({ info, patch, onEnd, onChanged }: { info: HandlerInfo; patch: boolean; onEnd: (why: string) => void; onChanged?: (info: HandlerInfo) => void }) {
+function HandlerPages({ info, patch, food, onEnd, onChanged }: { info: HandlerInfo; patch: boolean; food: boolean; onEnd: (why: string) => void; onChanged?: (info: HandlerInfo) => void }) {
   const { dogs } = info;
   const mediaOpen = info.mediaOpen !== false;
   const r = useMemberRead(memberApi.uploads, onEnd);
@@ -90,7 +90,8 @@ function HandlerPages({ info, patch, onEnd, onChanged }: { info: HandlerInfo; pa
       <div className="dog-photos">{dogs.map((d, i) => <DogPhoto key={`${d.name}-${i}`} url={memberDogPhoto(d.ref)} name={d.name} has={d.photo} onSaved={reload} />)}</div>
       <p className="lede-sub">Send WCF your training photos and videos, dog expense receipts and dog records.</p>
       {patch && <p><a className="go" href="/member/dog-emergency" onClick={onLink}>Emergency patch, insurance and training record</a></p>}
-      <p><a className="go" href="/member/dog-health" onClick={onLink}>Health and travel</a> <span className="muted">Heats, shots, lab results and travel papers.</span></p>
+      <p><a className="go" href="/member/dog-health" onClick={onLink}>Health and travel</a> <span className="muted">Heats, shots, lab results, DNA and travel papers.</span></p>
+      {food && <p><a className="go" href="/member/dog-food" onClick={onLink}>Dog food</a> <span className="muted">What to feed by age, and what&rsquo;s in a bag by its barcode.</span></p>}
       <DueReminders items={info.reminders} onAdd={(due) => show("record", due)} />
       <ul className="dog-btns" aria-label="What do you want to do?">
         {(Object.keys(CHOICES) as Choice[]).map((c) => (

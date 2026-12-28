@@ -103,13 +103,17 @@ export interface Env {
   PUBMED_KEY?: string;
   /** "1" = the member's Fitness page is in the app (worker/fitness.ts). Only once WCF_MemberFitness, WCF_MemberWorkouts, WCF_AppFitness and their objects are in that org. */
   MEMBER_FITNESS?: string;
+  /** "1" = members can keep their blood work in the app (worker/labs.ts). Only once WCF_Labs, WCF_MemberLabs, WCF_AppLabs and their two objects are in that org. */
+  MEMBER_LABS?: string;
+  /** "1" = dog handlers see the dog food guide with its barcode lookup (worker/dog-food.ts). Not in Production until a vet has read it. */
+  DOG_FOOD?: string;
   /** "1" = dogs' emergency pages, opened by the code on a vest patch (worker/dog-tag.ts). Only once WCF_MemberDogTag and WCF_Dog_Emergency__c are in that org. */
   DOG_EMERGENCY?: string;
   /** "1" = members can write in the lessons (worker/workbook.ts). Only once WCF_Workbook, WCF_MemberWorkbook, WCF_AppWorkbook and their objects are in that org. */
   MEMBER_WORKBOOK?: string;
   /** Where members email a workout they want added to Fitness: WCF Admin. Set in wrangler.local.jsonc, never committed. Unset = WCF's info address. */
   WORKOUT_MAIL?: string;
-  /** The Contact Id of the one made-up member whose sign-in is shared, on a sandbox only (worker/shared-account.ts). A secret, not a var. */
+  /** The Contact Ids of the made-up members whose sign-ins are shared, commas between them, on a sandbox only (worker/shared-account.ts). A secret, not a var. */
   SHARED_MEMBER?: string;
   /**
    * "1" = anyone can create a volunteer or donor account at /signup with a code emailed to them (worker/signup.ts; Seth, Dec 23

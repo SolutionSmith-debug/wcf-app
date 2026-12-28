@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Dog__c</fullName>
+    <description>The dog tested.</description>
+    <label>Dog</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>Dog__c</referenceTo>
+    <relationshipLabel>DNA Reports</relationshipLabel>
+    <relationshipName>WCF_Dog_DNA_Reports</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>
