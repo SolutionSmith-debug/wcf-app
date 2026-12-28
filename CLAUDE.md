@@ -132,6 +132,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   take no input, write routes take only their own form fields (anything naming a record is refused),
   and the Worker checks that Salesforce answered for that same Contact. Every new member route gets a
   test in `test/member-isolation.test.ts` that asks for someone else's record.
+- An open page belongs to one member (Seth, Dec 28 2026): it sends the mark it opened with (`src/lib/page-mark.ts`) on every call, and `requireMember` refuses another member's with `someone_else`. A save
+  that doesn't go through `send` adds `markFor`.
 - Sign-in, reset and join answers never reveal whether an address has an account or invitation.
 - An account is bound to one Contact at invitation time. Anything ambiguous waits for staff.
 - Members see plain steps: never notes, scores, flags, staff names, or a decline.

@@ -3,6 +3,7 @@
 
 import { ApiError } from "../lib/api";
 import type { HandlerUpload } from "../lib/handler";
+import { markFor } from "../lib/page-mark";
 import { saveOnce } from "../lib/save-once";
 
 const JSON_HEADERS = { Accept: "application/json", "X-WCF-App": "1" };
@@ -69,11 +70,12 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 /** One piece, with progress. fetch can't report upload progress, so this uses XMLHttpRequest. */
-function putPart(url: string, token: string, body: Blob, onBytes: (n: number) => void, signal: AbortSignal): Promise<string> {
+function putPart(url: string, mark: Record<string, string>, token: string, body: Blob, onBytes: (n: number) => void, signal: AbortSignal): Promise<string> {
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest();
     x.open("PUT", url);
     x.setRequestHeader("X-WCF-App", "1");
+    for (const [k, v] of Object.entries(mark)) x.setRequestHeader(k, v);
     x.setRequestHeader("X-Upload", token);
     x.setRequestHeader("Accept", "application/json");
     x.responseType = "json";
@@ -105,12 +107,14 @@ function putPart(url: string, token: string, body: Blob, onBytes: (n: number) =>
  * finishAgain: only where finishing the same file twice is one record. onWait: true while the connection is down and it will try again.
  */
 export async function sendInPieces<T>(at: string, file: Blob, first: Record<string, unknown>, last: Record<string, unknown>, onProgress: (sent: number, total: number) => void, signal: AbortSignal, finishAgain = false, onWait: (waiting: boolean) => void = () => undefined): Promise<T> {
+  // Taken once: a long video belongs to whoever started it.
+  const mark = markFor(at), headers = { ...JSON_HEADERS, ...mark, "Content-Type": "application/json" };
   const start = await answer<{ token: string; partSize: number }>(await fetch(`${at}/start`, {
-    method: "POST", credentials: "same-origin", headers: { ...JSON_HEADERS, "Content-Type": "application/json" },
+    method: "POST", credentials: "same-origin", headers,
     body: JSON.stringify({ ...first, size: file.size }), signal,
   }));
   const abort = () => fetch(`${at}/abort`, {
-    method: "POST", credentials: "same-origin", headers: { ...JSON_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ token: start.token }),
+    method: "POST", credentials: "same-origin", headers, body: JSON.stringify({ token: start.token }),
   }).catch(() => undefined);
   try {
     const parts: { n: number; etag: string }[] = [];
@@ -119,7 +123,7 @@ export async function sendInPieces<T>(at: string, file: Blob, first: Record<stri
       const piece = file.slice(i * start.partSize, Math.min(file.size, (i + 1) * start.partSize));
       for (let tries = 1; ; tries++) {
         try {
-          const etag = await putPart(`${at}/part/${i + 1}`, start.token, piece, (n) => onProgress(i * start.partSize + n, file.size), signal);
+          const etag = await putPart(`${at}/part/${i + 1}`, mark, start.token, piece, (n) => onProgress(i * start.partSize + n, file.size), signal);
           onWait(false);
           parts.push({ n: i + 1, etag });
           break;
@@ -136,7 +140,7 @@ export async function sendInPieces<T>(at: string, file: Blob, first: Record<stri
     for (let tries = 1; ; tries++) {
       try {
         return await answer<T>(await fetch(`${at}/finish`, {
-          method: "POST", credentials: "same-origin", headers: { ...JSON_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ ...last, token: start.token, parts }),
+          method: "POST", credentials: "same-origin", headers, body: JSON.stringify({ ...last, token: start.token, parts }),
         }));
       } catch (e) {
         // fetch throws a TypeError when the connection drops, which is when the answer is most often the only thing lost.
@@ -163,7 +167,7 @@ export async function sendFile(fields: Record<string, string>, file: Blob, name:
   form.set("file", file, name);
   // Sent again after a lost answer, it is still one receipt or record.
   return saveOnce("file", { ...fields, name, size: file.size }, async (key) => {
-    const res = await fetch("/api/member/handler/file", { method: "POST", credentials: "same-origin", headers: { ...JSON_HEADERS, "X-WCF-Save": key }, body: form });
+    const res = await fetch("/api/member/handler/file", { method: "POST", credentials: "same-origin", headers: { ...JSON_HEADERS, ...markFor("/api/member/handler/file"), "X-WCF-Save": key }, body: form });
     return (await answer<{ upload: HandlerUpload }>(res)).upload;
   });
 }

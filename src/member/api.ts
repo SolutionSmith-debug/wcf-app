@@ -1,4 +1,5 @@
 import { ApiError, send } from "../lib/api";
+import { markFor, setPageMark } from "../lib/page-mark";
 import { saveOnce } from "../lib/save-once";
 import type { Answers, Problem } from "../lib/form";
 import type { CheckinSave, MemberCheckin } from "../lib/checkin";
@@ -72,7 +73,7 @@ export const listingPhotoUrl = (ref: string) => `/api/member/sponsor/photo/${enc
 async function sendPhoto(jpeg: Blob): Promise<{ photo: true }> {
   const res = await fetch(MY_PHOTO_URL, {
     method: "POST", body: jpeg, credentials: "same-origin",
-    headers: { Accept: "application/json", "Content-Type": "image/jpeg", "X-WCF-App": "1" },
+    headers: { Accept: "application/json", "Content-Type": "image/jpeg", "X-WCF-App": "1", ...markFor(MY_PHOTO_URL) },
   });
   let body: Record<string, unknown> = {};
   try {
@@ -84,7 +85,17 @@ async function sendPhoto(jpeg: Blob): Promise<{ photo: true }> {
   return body as { photo: true };
 }
 
+/** The first check of a page, and the one after signing in: whoever is signed in now is whose page this is. */
+async function openSession(): Promise<MemberSessionInfo> {
+  setPageMark(null);
+  const s = await send<MemberSessionInfo>("/api/member/session");
+  setPageMark(s.page);
+  return s;
+}
+
 export const memberApi = {
+  openSession,
+  /** Is this page's own sign-in still on? */
   session: () => send<MemberSessionInfo>("/api/member/session"),
   home: () => send<MemberHome>("/api/member/home"),
   myClass: () => send<MemberClass>("/api/member/class"),
@@ -386,6 +397,7 @@ export function memberError(e: unknown): string {
     case "idle": return "You were signed out after 30 minutes without activity, so that didn't go through. Copy anything you typed, then reload this page and sign in again.";
     case "expired": return "Your sign-in reached its 12-hour limit, so that didn't go through. Copy anything you typed, then reload this page and sign in again.";
     case "unauthenticated": return "You're signed out, so that didn't go through. Copy anything you typed, then reload this page and sign in again.";
+    case "someone_else": return "Someone else has signed in on this browser since you opened this page, so that didn't go through. Copy anything you typed, choose Sign out, then sign in again as yourself.";
     default: return "Something went wrong on our side. Try again in a minute.";
   }
 }

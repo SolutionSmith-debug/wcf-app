@@ -90,6 +90,9 @@ export async function createMemberSession(c: MC, memberId: string, deviceHash: s
   put(c, "member", raw, MEMBER_ABSOLUTE_S);
 }
 
+/** Whose page this is, for a page to send back with every call (src/lib/page-mark.ts). The same each time this member signs in. */
+export const pageMark = async (env: Env, memberId: string): Promise<string> => (await mac(memberKey(env), "page", memberId)).slice(0, 32);
+
 /** The session and the one Contact it belongs to, or why there isn't one. Fails closed. */
 export async function loadMember(c: MC): Promise<MemberSession | "none" | "idle" | "expired"> {
   const hash = (await hasMemberCookie(c)) ? await cookieHash(c, "member") : null;
