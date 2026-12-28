@@ -117,3 +117,13 @@ describe("My time's address", () => {
     for (const w of ["2026-13-45", "2026-02-30", "2026-00-10", "next"]) expect(routeAt(`/time?week=${w}`), w).toEqual({ name: "time", week: null });
   });
 });
+
+describe("a class facilitator", () => {
+  const K = "a0YWK0000000001AAA";
+  it("sends Back somewhere a facilitator can open", () => {
+    expect(staffParent({ name: "classPeople", cohort: K }, "facilitator")).toBeNull();
+    expect(staffParent({ name: "runClass", cohort: K }, "facilitator")?.href).toBe("/");
+    expect(staffParent({ name: "classNotes", cohort: K }, "facilitator")?.href).toBe(`/resiliency/people?cohort=${K}`);
+    expect(staffParent({ name: "classPeople", cohort: K })?.href).toBe(`/resiliency/run?cohort=${K}`);
+  });
+});

@@ -30,6 +30,7 @@ import { readOutbox } from "./mail";
 import { application, settlePayments } from "./application";
 import { checkin } from "./checkin";
 import { classDates } from "./class-dates";
+import { classPeople } from "./class-people";
 import { classNotes } from "./class-notes";
 import { governance } from "./governance";
 import { saveKey } from "./save-key";
@@ -614,6 +615,8 @@ app.route("/api/run-class", runClass);
 // Battle buddies: who in a class calls whom once a week (buddies.ts).
 app.route("/api/buddies", buddies);
 app.route("/api/class-notes", classNotes);
+// The people in a class, for whoever runs it: a line on each, one person's page, and their intake scores (class-people.ts).
+app.route("/api/class-people", classPeople);
 app.route("/api/form-time", formTimeStaff);
 // Quick search key, "since you were last here", one timeline per person, service dog stage moves, USPS check (staff-tools.ts).
 app.route("/api/tools", tools);

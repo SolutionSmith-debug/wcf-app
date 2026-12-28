@@ -6,6 +6,8 @@ import type { AttendanceSession } from "../lib/attendance-types";
 import { longDay, shortDate } from "../lib/format";
 import { navigate, onLink } from "../lib/router";
 import { canStart, easternTime, meetingNumber, nextNight, type ClassNight, type RunClass, type ZoomNeed } from "../lib/run-class";
+import { peopleHref } from "../lib/class-people";
+import { useMyTrack } from "../lib/my-track";
 import { runApi, runErrorText } from "../lib/run-class-api";
 import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
@@ -80,6 +82,7 @@ function Tonight({ d, id, night, now }: { d: RunClass; id: string; night: ClassN
         <button type="button" className="btn-red" disabled={!open || !d.zoom.meeting || busy} aria-describedby="rc-start-h" onClick={() => void start()}>{busy ? "Opening Zoom…" : "Start the class on Zoom"}</button>
         {deck.slides > 0 ? <SlideShowButton week={night.week} label={`Present the Week ${night.week} slides`} /> : <a className="btn-line" href={slidesHref(night.week)} onClick={onLink}>Add the Week {night.week} slides</a>}
         <a className="btn-line" href={briefHref(id, night.week)} onClick={onLink}>Time the Mission Brief</a>
+        <a className="btn-line" href={peopleHref(id)} onClick={onLink}>See who&rsquo;s in the class</a>
       </p>
       <p className="hint" id="rc-start-h">
         {!d.zoom.meeting ? "Zoom isn't set up for this class yet. See the next section."
@@ -142,6 +145,8 @@ function Zoom({ d, id, reload }: { d: RunClass; id: string; reload: () => void }
 const RECORDING: Record<string, string> = { waiting: "Recording waiting to be approved", approved: "Recording approved", sent: "Make-up links sent" };
 
 function Weeks({ d, next }: { d: RunClass; next: ClassNight | null }) {
+  // Approving recordings and the weekly checks are other roles' work: someone who only runs classes gets no link to them.
+  const others = useMyTrack().track !== "facilitator";
   const [nights, setNights] = useState<AttendanceSession[]>([]);
   const id = d.cohort?.id ?? null, over = d.nights.some((n) => n.date && n.date < d.today);
   useEffect(() => {
@@ -166,9 +171,9 @@ function Weeks({ d, next }: { d: RunClass; next: ClassNight | null }) {
                 {past && at && (
                   <p className="run-after">
                     {a?.recorded && <span>{a.present + a.partial} came, {a.absent} missed</span>}
-                    {a?.recording && RECORDING[a.recording] && <a className="link-btn" href={`/resiliency?cohort=${at}#attendance`} onClick={onLink}>{RECORDING[a.recording]}</a>}
+                    {others && a?.recording && RECORDING[a.recording] && <a className="link-btn" href={`/resiliency?cohort=${at}#attendance`} onClick={onLink}>{RECORDING[a.recording]}</a>}
                     <a className="link-btn" href={`/resiliency/notes?cohort=${at}`} onClick={onLink}>Class notes<span className="sr-only"> for week {n.week}</span></a>
-                    <a className="link-btn" href={`/weekly-checks?tab=scores&cohort=${at}&week=${n.week}`} onClick={onLink}>Weekly check<span className="sr-only"> for week {n.week}</span></a>
+                    {others && <a className="link-btn" href={`/weekly-checks?tab=scores&cohort=${at}&week=${n.week}`} onClick={onLink}>Weekly check<span className="sr-only"> for week {n.week}</span></a>}
                     <a className="link-btn" href="/workbook?side=class" onClick={onLink}>Workbook questions<span className="sr-only"> after week {n.week}</span></a>
                   </p>
                 )}

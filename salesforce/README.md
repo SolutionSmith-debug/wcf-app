@@ -669,7 +669,7 @@ their profile allows, as before. Who is on which track is in Salesforce only, ne
   change the name on the user, reset the password and remove the old holder's sign-in verification; (3) clear
   `WCF_Staff_User__c` on the old holder's own Contact and set it on the new holder's, if they have ever been a participant or
   applicant: the account's address isn't theirs, so without it they could open their own record; (4) give the track back.
-- `permissionsetgroups/` — `WCF_Resiliency_Track`, `WCF_Canine_Track`, `WCF_Community_Track`. Each is app sign-in, the track's
+- `permissionsetgroups/` — `WCF_Resiliency_Track`, `WCF_Facilitator_Track`, `WCF_Canine_Track`, `WCF_Community_Track`. Each is app sign-in, the track's
   own permission set (`permissionsets/WCF_Track_*`: the records it opens, API sign-in, its marker) and the app roles that
   belong to it. Never a safety, score, money, board, agent or super admin role (`TRACK_PARTS` in `WCF_AppAccess`, and a test).
   `WCF_Google_Chat` (in the org, not kept here) is part of the Resiliency group, for "Update Google Chat now".
@@ -1047,6 +1047,18 @@ Built on the seat offers for Resiliency classes. Nothing is scheduled and the mi
 - **Who:** `permissionsets/WCF_Class_Staff` ("Class planning" on Staff access; also in the Resiliency track). The member classes are in
   `WCF_Member_Service`: deploy that set only from the newest main.
 - Deploy order: fields and objects, the classes, the permission sets, the track group, then the tests.
+
+## Class facilitator track and the class dashboard (Seth and A.J., Dec 28 2026)
+For someone who runs a Resiliency class and does none of the work before one.
+- `permissionsetgroups/WCF_Facilitator_Track` = `WCF_App_User` + `permissionsets/WCF_Track_Facilitator` (marker `customPermissions/WCF_Track_Facilitator`). It reads people's
+  names, classes, places and attendance, and writes slides and class notes. No contact details, follow-ups, seat offers or score fields.
+- `classes/WCF_AppClassPeople.cls` (`/wcfapp/v1/class-people/*`, GET only): `class`, `person`, `intake`. For this track and `WCF_Class_Staff`; `intake` for this track and the score
+  viewer only. It reads workbook entries and intake scores past the person's own access, after its checks, so neither can be read any other way.
+- `WCF_AppNextClass.runs()` opens running a class, buddies, class notes and the class side of the workbook to the track; `allowed()` (seats, dates, time on forms) does not.
+- `WCF_AppApi`, `WCF_AppTools` and `WCF_AppAlerts` refuse search, the person page and the timeline, and send no alerts, when `WCF_AppTracks.classesOnly()`.
+- Deploy order: the custom permission; `WCF_AppTracks`, `WCF_AppAccess`, `WCF_AppSafety`, `WCF_AppNextClass`, `WCF_AppRunClass`, `WCF_AppBuddies`, `WCF_AppClassNotes`, `WCF_AppWorkbook`,
+  `WCF_AppApi`, `WCF_AppTools`, `WCF_AppAlerts` and `WCF_AppClassPeople` together; the permission sets `WCF_Track_Facilitator` and `WCF_Class_Staff`; the group; then `WCF_AppClassPeopleTest`.
+  Give the track on the Staff access page. The person needs a Salesforce user on a Minimum Access profile first.
 
 ## Running a class (Seth, Dec 23 2026)
 One place for whoever holds the weekly Resiliency class: start it on Zoom, set its Zoom up, change each week's slides.

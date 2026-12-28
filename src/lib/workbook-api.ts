@@ -32,7 +32,7 @@ export const movedOn = (e: unknown): boolean => e instanceof ApiError && (e.code
 export function workbookError(e: unknown): string {
   if (e instanceof ApiError) {
     if (isWorkbookRefusal(e.code)) return WORKBOOK_REFUSALS[e.code];
-    if (e.code === "forbidden") return "This is for staff who run the class (Class planning) or the dog training (Handler training). Super admins and community moderators can read notes too. A super admin gives these roles on Staff access.";
+    if (e.code === "forbidden") return "This is for staff who run the class (Class planning, or the Class facilitator track) or the dog training (Handler training). Super admins and community moderators can read notes too. A super admin gives these roles on Staff access.";
     if (e.code === "not_found") return "That isn't there any more, so it may have been removed. The page now shows how it stands.";
     if (e.code === "rejected" || e.code === "bad_request") return "That can't be saved. Check it isn't empty or too long, then try again.";
     if (e.code === "salesforce_unavailable") return "Salesforce didn't answer, so this may or may not have saved. Refresh the page to see how it stands.";

@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { useMyTrack } from "../lib/my-track";
 import { onLink } from "../lib/router";
 
 interface SectionProps {
@@ -59,5 +60,7 @@ export function JumpTo({ id, className, children }: { id: string; className?: st
 
 /** A person's name, in the cut frame (Seth, Dec 24 2026: "brand the name buttons with our cut rectangle"). */
 export function PersonLink({ id, name }: { id: string | null; name: ReactNode }) {
-  return id ? <a href={`/person/${id}`} className="link-btn plink" onClick={onLink}>{name}</a> : <span>{name}</span>;
+  // Someone who only runs classes has no person page to open: their page on each person is in the class dashboard.
+  const opens = useMyTrack().track !== "facilitator";
+  return id && opens ? <a href={`/person/${id}`} className="link-btn plink" onClick={onLink}>{name}</a> : <span>{name}</span>;
 }

@@ -24,10 +24,10 @@ describe("what the menu offers", () => {
 
   it("offers each track its own pages and not the others'", () => {
     const own: Record<TrackKey, string[]> = {
-      resiliency: ["resiliency", "weeklyChecks"], k9: ["k9", "dogs", "handlerUploads", "handlerPractice", "training", "trainingSessions", "dogLessons"], community: ["largeEvents", "checkin", "eventSignups", "volunteers", "websiteEvents", "appEvents", "store"],
+      resiliency: ["resiliency", "weeklyChecks"], facilitator: ["runClass"], k9: ["k9", "dogs", "handlerUploads", "handlerPractice", "training", "trainingSessions", "dogLessons"], community: ["largeEvents", "checkin", "eventSignups", "volunteers", "websiteEvents", "appEvents", "store"],
     };
     for (const t of TRACK_KEYS) {
-      for (const page of ["home", "work", "alerts", "time", "summary", "people"]) expect(offered(on(t), page)).toBe(true);
+      for (const page of ["home", "work", "alerts", "time", "summary", "people"]) expect([t, page, offered(on(t), page)]).toEqual([t, page, t !== "facilitator" || page === "home" || page === "time"]);
       for (const o of TRACK_KEYS) for (const page of own[o]) expect([t, page, offered(on(t), page)]).toEqual([t, page, o === t]);
       for (const page of ["development", "geography", "finance", "donorPages", "board", "systems", "staffAccess", "forum"]) expect([t, page, offered(on(t), page)]).toEqual([t, page, false]);
     }
@@ -35,6 +35,14 @@ describe("what the menu offers", () => {
     for (const page of ["development", "geography", "finance"]) expect(offered(on("community", { roles: ["WCF_Development"] }), page)).toBe(true);
     expect(offered(on("k9", { roles: ["WCF_Community_Moderator"] }), "forum")).toBe(true);
     expect(offered(on("community", { roles: ["WCF_Donor_Pages"] }), "donorPages")).toBe(true);
+  });
+
+  it("gives someone who only runs classes a short menu, and nobody else a new line in theirs", async () => {
+    // By glob: the test typecheck has no JSX.
+    const { menuFor } = await import.meta.glob("../src/components/Shell.tsx")["../src/components/Shell.tsx"]() as { menuFor: (m: MyTrack) => { items: { route: string }[] }[] };
+    const menu = (m: MyTrack) => menuFor(m).flatMap((g) => g.items.map((x) => x.route));
+    expect(menu(on("facilitator"))).toEqual(["home", "runClass", "time", "workbook"]);
+    for (const m of [NO_TRACK, on("resiliency"), on("k9"), on("community")]) expect(menu(m)).not.toContain("runClass");
   });
 
   it("knows whose every page in the menu is, so a new one isn't silently left out", async () => {
@@ -69,6 +77,18 @@ describe("the Finances tabs", () => {
     expect(tabs("WCF_Super_Admin", "WCF_Spending_Admin")).toHaveLength(5);
   });
   it("shows them all when Salesforce hasn't said which roles someone holds", () => expect(tabs()).toHaveLength(5));
+});
+
+describe("the Class facilitator track", () => {
+  it("opens no score field, contact detail or follow-up in Salesforce itself", async () => {
+    const xml = (await import("../salesforce/permissionsets/WCF_Track_Facilitator.permissionset-meta.xml?raw")).default;
+    const objects = [...xml.matchAll(/<object>(\w+)</g)].map((m) => m[1]);
+    expect(objects.sort()).toEqual(["Account", "Attendance__c", "Cohort__c", "Contact", "Program_Enrollment__c", "WCF_Class_Deck_Version__c", "WCF_Class_Deck__c", "WCF_Class_Note__c"]);
+    expect(xml).not.toMatch(/<field>Contact\./);
+    // People, places in a class and attendance are read only.
+    for (const block of xml.match(/<objectPermissions>[\s\S]*?<\/objectPermissions>/g)!) if (!block.includes("WCF_Class_")) expect(block).not.toMatch(/<allow(Create|Edit)>true/);
+    expect([...xml.matchAll(/<apexClass>(\w+)</g)].map((m) => m[1])).toEqual(["WCF_AppBuddies", "WCF_AppClassNotes", "WCF_AppClassPeople", "WCF_AppRunClass"]);
+  });
 });
 
 describe("what the app is told about the signed-in person", () => {
@@ -171,7 +191,7 @@ describe("kept in step with Salesforce", () => {
 
   it("opens no score, gift or pay field to any track", () => {
     const files = import.meta.glob("../salesforce/permissionsets/WCF_Track_*.xml", { query: "?raw", import: "default", eager: true });
-    expect(Object.keys(files)).toHaveLength(3);
+    expect(Object.keys(files)).toHaveLength(4);
     for (const [f, xml] of Object.entries(files)) {
       const fields = [...xml.matchAll(/<field>([\w.]+)</g)].map((m) => m[1]).filter((x) => !x.startsWith("Dog_Behavior_Assessment__c."));   // a dog's own C-BARQ, not a person's
       expect([f, fields.filter((x) => /PCL|WHO5|WHO_5|CDRISC|CD_RISC|DERS|COPE|PHQ|GAD|Score|Severity|High_Risk|^WCF_Program__c\.(Baseline|Latest|Change)_|^Opportunity|Cost_Rate|Stripe/.test(x))]).toEqual([f, []]);

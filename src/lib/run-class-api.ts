@@ -24,7 +24,7 @@ export const pictureSrc = (id: string): string => `/api/run-class/picture/${enco
 
 export function runErrorText(e: unknown): string {
   switch (e instanceof ApiError ? e.code : "") {
-    case "forbidden": return "This page needs the \"Class planning\" role. A super admin can give it to you on Staff access.";
+    case "forbidden": return "This page is for staff who run classes (the \"Class planning\" role or the Class facilitator track). A super admin can give it to you on Staff access.";
     case "not_found": return "That isn't there any more, or you don't have access to it in Salesforce.";
     case "changed": return "Someone else saved these slides since you opened them, so yours weren't saved over theirs. Your changes are still here.";
     case "too_long": return "That's more than one week can hold. Shorten the longest notes or take out a few slides, then save again.";

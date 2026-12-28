@@ -580,7 +580,7 @@ describe("kept in step with Salesforce", () => {
     const leftOff = [
       "WCF_Member_Service", "WCF_Alert_Service", // the integration user's own
       "WCF_Board_Director", // directors aren't staff, and their sign-in is off
-      "WCF_Track_Resiliency", "WCF_Track_K9", "WCF_Track_Community", // never by themselves: they come with a track
+      "WCF_Track_Resiliency", "WCF_Track_Facilitator", "WCF_Track_K9", "WCF_Track_Community", // never by themselves: they come with a track
       "WCF_Donation_Tracker", "WCF_Donation_Forms", // records in Salesforce itself, nothing in the app
     ];
     const files = Object.keys(import.meta.glob("../salesforce/permissionsets/*.permissionset-meta.xml")).map((f) => /([^/]+)\.permissionset/.exec(f)![1]);

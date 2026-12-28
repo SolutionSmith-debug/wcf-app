@@ -14,7 +14,7 @@
  *   POST /services/apexrest/wcfworkbook/v1/prompts/save {"id","version","side","n","section","text","help","shared","again","order"}
  *   POST /services/apexrest/wcfworkbook/v1/prompts/show | hide | remove   {"id","version"}
  *
- * WHO. The class side: the Class planning role (WCF_Class_Staff). The dogs side: whoever may mark handlers' quizzes
+ * WHO. The class side: the Class planning role (WCF_Class_Staff) and class facilitators. The dogs side: whoever may mark handlers' quizzes
  * (WCF_Training_Staff). A track sees its own side only. Prompts are read by either, and changed by any admin (WCF_Admins).
  *
  * NOTES (Seth, Dec 24 2026: "The back office should be able to read private notes", meaning "super admins, resiliency, program managers /
@@ -75,7 +75,7 @@ global with sharing class WCF_AppWorkbook {
     /** The sides this person works on, as Salesforce keeps them. */
     public static List<String> sides() {
         List<String> out = new List<String>();
-        if (WCF_AppNextClass.allowed()) out.add('Class');
+        if (WCF_AppNextClass.runs()) out.add('Class');
         if (Schema.sObjectType.WCF_Quiz_Attempt__c.fields.Written_1_Points__c.isUpdateable() && !WCF_AppTracks.closed(WCF_AppTracks.K9)) out.add('Dogs');
         return out;
     }

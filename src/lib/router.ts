@@ -86,6 +86,9 @@ export type Route =
   | { name: "teams"; cohort: string }
   | { name: "nextClass"; cohort: string | null }
   | { name: "classNotes"; cohort: string }
+  /** The people in a class, for whoever runs it; and one of them, by their place in the class. */
+  | { name: "classPeople"; cohort: string | null }
+  | { name: "classPerson"; id: string }
   | { name: "formTime" }
   /** Running a class: Zoom and the seven weeks; one week's slides; and the two windows of a slide show. */
   | { name: "runClass"; cohort: string | null }
@@ -190,6 +193,9 @@ export function parse(loc: Location): Route {
   if (p === "/resiliency/teams" && tc && /^[A-Za-z0-9]{15,18}$/.test(tc)) return { name: "teams", cohort: tc };
   if (p === "/resiliency/next") return { name: "nextClass", cohort: tc && /^[A-Za-z0-9]{15,18}$/.test(tc) ? tc : null };
   if (p === "/resiliency/notes" && tc && /^[A-Za-z0-9]{15,18}$/.test(tc)) return { name: "classNotes", cohort: tc };
+  if (p === "/resiliency/people") return { name: "classPeople", cohort: tc && /^[A-Za-z0-9]{15,18}$/.test(tc) ? tc : null };
+  const cp = /^\/resiliency\/people\/([A-Za-z0-9]{15,18})$/.exec(p);
+  if (cp) return { name: "classPerson", id: cp[1] };
   if (p === "/resiliency/time") return { name: "formTime" };
   if (p === "/resiliency/run") return { name: "runClass", cohort: tc && /^[A-Za-z0-9]{15,18}$/.test(tc) ? tc : null };
   const sw = /^[1-7]$/.test(q.get("week") ?? "") ? Number(q.get("week")) : 1;

@@ -1,7 +1,7 @@
 /**
  * WCF_AppRunClass: running a Resiliency class, for staff in the WCF web app (Seth, Dec 23 2026: the instructor who holds the
  * meetings "can quickly and easily set up the Zoom, edit their uploaded slides for each week, all that").
- * Called AS THE SIGNED-IN STAFF USER ("with sharing", USER_MODE), with the WCF_Class_Staff custom permission.
+ * Called AS THE SIGNED-IN STAFF USER ("with sharing", USER_MODE), with the WCF_Class_Staff custom permission or on the Class facilitator track.
  *
  *   GET  /services/apexrest/wcfapp/v1/run-class/class[?id=<Cohort__c Id>]
  *        One class (the one that meets next, if none is named): its seven nights, where Zoom stands, each week's slides in short.
@@ -29,7 +29,7 @@ global with sharing class WCF_AppRunClass {
     global static void doGet() {
         RestRequest req = RestContext.request;
         try {
-            if (!WCF_AppNextClass.allowed()) throw no(403, 'forbidden');
+            if (!WCF_AppNextClass.runs()) throw no(403, 'forbidden');
             String r = route(req);
             if (r == 'class') {
                 Id cid = idOf(req, 'id', Cohort__c.SObjectType);
@@ -50,7 +50,7 @@ global with sharing class WCF_AppRunClass {
         RestRequest req = RestContext.request;
         Savepoint sp;
         try {
-            if (!WCF_AppNextClass.allowed()) throw no(403, 'forbidden');
+            if (!WCF_AppNextClass.runs()) throw no(403, 'forbidden');
             String r = route(req);
             // No savepoint here: Salesforce refuses to call Zoom after one.
             if (r == 'start') { WCF_AppNextClass.send(200, new Map<String, Object>{ 'url' => hostLink(cohortIn(req)) }); return; }
@@ -70,15 +70,10 @@ global with sharing class WCF_AppRunClass {
     static Map<String, Object> board(Id cid) {
         Date today = WCF_AppApi.todayEt();
         List<Object> classes = new List<Object>();
-        Cohort__c c, soonest;
-        Date first;
-        for (Cohort__c k : [SELECT Id, Name, Status__c, Session_1_Date__c, Session_2_Date__c, Session_3_Date__c, Session_4_Date__c, Session_5_Date__c, Session_6_Date__c, Session_7_Date__c
-                FROM Cohort__c WHERE Status__c IN ('Planned', 'Active') WITH USER_MODE ORDER BY Session_1_Date__c ASC NULLS LAST, Name LIMIT 20]) {
-            classes.add(new Map<String, Object>{ 'id' => k.Id, 'name' => k.Name, 'status' => k.Status__c });
-            if (soonest == null) soonest = k;
-            for (Date d : datesOf(k)) if (d != null && d >= today && (first == null || d < first)) { first = d; soonest = k; }
-        }
-        if (cid == null && soonest != null) cid = soonest.Id;
+        Cohort__c c;
+        List<Cohort__c> open = openClasses();
+        for (Cohort__c k : open) classes.add(new Map<String, Object>{ 'id' => k.Id, 'name' => k.Name, 'status' => k.Status__c });
+        if (cid == null && !open.isEmpty()) cid = meetsNext(open).Id;
         if (cid != null) c = cohort(cid);
 
         List<Object> nights = new List<Object>();
@@ -105,6 +100,19 @@ global with sharing class WCF_AppRunClass {
                 'minutes' => c.Session_Length_Minutes__c == null ? null : (Object) minutes(c) },
             'zoom' => new Map<String, Object>{ 'meeting' => c == null ? null : c.Zoom_Meeting_ID__c, 'people' => people, 'linked' => linked, 'needs' => c == null ? new List<String>() : needs(c) }
         };
+    }
+
+    /** The classes being planned or running now. */
+    public static List<Cohort__c> openClasses() {
+        return [SELECT Id, Name, Status__c, Session_1_Date__c, Session_2_Date__c, Session_3_Date__c, Session_4_Date__c, Session_5_Date__c, Session_6_Date__c, Session_7_Date__c
+            FROM Cohort__c WHERE Status__c IN ('Planned', 'Active') WITH USER_MODE ORDER BY Session_1_Date__c ASC NULLS LAST, Name LIMIT 20];
+    }
+    /** The one with the next class night; with no night left, the first of them. */
+    public static Cohort__c meetsNext(List<Cohort__c> open) {
+        Date today = WCF_AppApi.todayEt(), first;
+        Cohort__c soonest = open[0];
+        for (Cohort__c k : open) for (Date d : datesOf(k)) if (d != null && d >= today && (first == null || d < first)) { first = d; soonest = k; }
+        return soonest;
     }
 
     static Cohort__c cohort(Id cid) {

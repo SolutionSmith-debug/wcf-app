@@ -22,7 +22,7 @@ const RAW: Raw[] = [
 const done = new Set<string>();
 const keyOf = (r: Raw) => `${r.kind}:${r.id}:${ymd(Math.floor(r.hoursAgo / 24))}`;
 
-const AREA: Record<TrackKey, string> = { resiliency: "Resiliency", k9: "Service dog", community: "Community" };
+const AREA: Record<TrackKey, string> = { resiliency: "Resiliency", facilitator: "None", k9: "Service dog", community: "Community" };
 
 export function mockAlerts(track: TrackKey | null = null) {
   // Sample data only: once every sample alert is done, they all come back, so there is always something to try.

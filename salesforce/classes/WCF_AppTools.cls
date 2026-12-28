@@ -53,6 +53,7 @@ global with sharing class WCF_AppTools {
                 return;
             }
             if (r == 'timeline') {
+                if (WCF_AppTracks.classesOnly()) { send(403, err('forbidden')); return; }   // a class facilitator sees people in WCF_AppClassPeople
                 Id cid = toId(req.params.get('id'), Contact.SObjectType);
                 if (cid == null || req.params.size() != 1) { send(400, err('bad_id')); return; }
                 if (WCF_AppSafety.isOwn(cid)) { send(403, err('own_record')); return; }
@@ -95,6 +96,7 @@ global with sharing class WCF_AppTools {
             } catch (Exception e) { send(400, err('bad_json')); return; }
             if (body == null) { send(400, err('bad_json')); return; }
             if (r == 'find') {   // POST so the search text never sits in a request address or log
+                if (WCF_AppTracks.classesOnly()) { send(403, err('forbidden')); return; }
                 Map<String, Object> found = quickFind(body.get('q') instanceof String ? (String) body.get('q') : null);
                 if (found == null) { send(400, err('bad_query')); return; }
                 send(200, found);

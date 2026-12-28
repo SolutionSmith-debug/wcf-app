@@ -3,10 +3,10 @@
 // rules); everything here only lays out the app for someone on a track: their menu, their filters, their home page.
 // Leadership holds no track and sees the whole app, as before.
 
-export const TRACK_KEYS = ["resiliency", "k9", "community"] as const;
+export const TRACK_KEYS = ["resiliency", "facilitator", "k9", "community"] as const;
 export type TrackKey = (typeof TRACK_KEYS)[number];
 export const isTrackKey = (x: unknown): x is TrackKey => typeof x === "string" && (TRACK_KEYS as readonly string[]).includes(x);
-export const TRACK_LABEL: Record<TrackKey, string> = { resiliency: "Resiliency", k9: "Canine operations", community: "Community relations" };
+export const TRACK_LABEL: Record<TrackKey, string> = { resiliency: "Resiliency", facilitator: "Class facilitator", k9: "Canine operations", community: "Community relations" };
 
 /** Custom permissions that open a page of their own. Keep in step with WCF_AppApi.MENU_ROLES. */
 export const MENU_ROLES = [
@@ -28,9 +28,12 @@ export const REASON_TRACK: Record<string, TrackKey> = {
 export const mayTake = (track: TrackKey | null, reason: string): boolean => !track || REASON_TRACK[reason] === track;
 
 /** Pages everyone has, and the ones each track adds. By route name; a page left out here is simply not offered. */
+/** Someone who only runs classes (Seth and A.J., Dec 28 2026) does none of the work before one: no follow-ups, people, alerts or approvals. */
+const FACILITATORS = ["home", "time"];
 const EVERYONE = ["home", "work", "alerts", "summary", "people", "time", "approvals", "agents"];
 const PAGES: Record<TrackKey, string[]> = {
   resiliency: ["resiliency", "dropoff", "weeklyChecks", "workbook"],
+  facilitator: ["runClass", "workbook"],
   k9: ["k9", "dropoff", "dogs", "handlerUploads", "handlerPractice", "training", "trainingSessions", "trainingSession", "workbook", "dogLessons"],
   community: ["largeEvents", "checkin", "eventSignups", "volunteers", "websiteEvents", "appEvents", "store", "sponsorShare", "marketing"],
 };
@@ -49,7 +52,7 @@ export const placed = (route: string): boolean =>
 /** Whether the menu offers a page. Opening it by its address still works: Salesforce answers, or says no. */
 export function offered(m: MyTrack, route: string): boolean {
   if (!m.track) return true;
-  return EVERYONE.includes(route) || PAGES[m.track].includes(route) || m.roles.some((r) => BY_ROLE[r]?.includes(route));
+  return (m.track === "facilitator" ? FACILITATORS : EVERYONE).includes(route) || PAGES[m.track].includes(route) || m.roles.some((r) => BY_ROLE[r]?.includes(route));
 }
 
 /** Which roles open each Finances tab. Keep in step with what Salesforce answers: it decides, this only leaves out a tab it would refuse. */
@@ -69,7 +72,7 @@ const SINCE_TRACK: Record<string, TrackKey> = {
 export const sinceLine = (track: TrackKey | null, key: string): boolean => !track || key === "work" || key === "updated" || SINCE_TRACK[key] === track;
 
 /** The program a track's Summaries page opens on, the only one it can read. */
-export const TRACK_SUMMARY: Record<TrackKey, "resiliency" | "service-dog" | "community"> = { resiliency: "resiliency", k9: "service-dog", community: "community" };
+export const TRACK_SUMMARY: Record<TrackKey, "resiliency" | "service-dog" | "community"> = { resiliency: "resiliency", facilitator: "resiliency", k9: "service-dog", community: "community" };
 
 /** The follow-up filters worth offering. A track whose follow-ups are all of one kind needs no filter for that kind. */
 export function workFilter(m: MyTrack, filter: string): boolean {
