@@ -333,20 +333,23 @@ export const BotAsks = ({ on }: { on: boolean }) => <p className={on ? "notice-p
 /** The warning before sign-out. */
 export function StillThere({ minutes, cant, msg, onStay, onOut }: { minutes: number; cant: boolean; msg: { ok: boolean; text: string } | null; onStay: () => void; onOut: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
+  // Each button's trouble is its own: only the last one pressed says something.
+  const [last, setLast] = useState<"stay" | "out">("stay");
+  const stay = () => { setLast("stay"); onStay(); };
   useEffect(() => {
     const d = ref.current;
     d?.showModal();
     return () => d?.close();
   }, []);
   return (
-    <dialog ref={ref} className="still" aria-labelledby="still-h" aria-describedby="still-p" onCancel={(e) => { e.preventDefault(); onStay(); }}>
+    <dialog ref={ref} className="still" aria-labelledby="still-h" aria-describedby="still-p" onCancel={(e) => { e.preventDefault(); stay(); }}>
       <h2 id="still-h">Are you still there?</h2>
       <p id="still-p">To keep your information private, you&rsquo;ll be signed out in about {minutes} minute{minutes === 1 ? "" : "s"}.</p>
-      {cant ? <p className="error" role="alert">We couldn&rsquo;t reach WCF, so that didn&rsquo;t work. Check your internet connection, then press Stay signed in again.</p>
+      {last === "stay" ? cant && <p className="error" role="alert">We couldn&rsquo;t reach WCF, so that didn&rsquo;t work. Check your internet connection, then press Stay signed in again.</p>
         : msg && !msg.ok && <p className="error" role="alert">{msg.text}</p>}
       <div className="search-row">
-        <button type="button" className="btn-red" onClick={onStay}>Stay signed in</button>
-        <button type="button" className="btn-line" onClick={onOut}>Sign out now</button>
+        <button type="button" className="btn-red" onClick={stay}>Stay signed in</button>
+        <button type="button" className="btn-line" onClick={() => { setLast("out"); onOut(); }}>Sign out now</button>
       </div>
     </dialog>
   );

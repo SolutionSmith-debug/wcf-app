@@ -136,6 +136,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   that doesn't go through `send` adds `markFor`.
 - A save after the sign-in ended never leaves the page (same day): it says to copy what was typed and sign in again. `post` in `src/member/api.ts` does it; one of its own takes `keepPage` (`src/member/keep-page.ts`).
   Only a read as something opens goes to the sign-in page.
+- After a quiet sign-out the same person comes back to the page they were on, and anyone else starts at Home (same day): members in `MemberApp.tsx`, staff by the mark sent with `/auth/login`.
+  Agreeing to the notices sends the version the page showed (`versionShown`): never record today's version for them.
 - Sign-in, reset and join answers never reveal whether an address has an account or invitation.
 - An account is bound to one Contact at invitation time. Anything ambiguous waits for staff.
 - Members see plain steps: never notes, scores, flags, staff names, or a decline.
