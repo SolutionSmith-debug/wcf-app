@@ -177,7 +177,7 @@ describe("sending it", () => {
     expect(log).toContain("sent, fee paid");
     expect(log).not.toMatch(/Ann|example\.org|cs_test|ch_1/);
   });
-  it.each([["a different amount", { amount_total: 100 }], ["a live charge", { livemode: true }], ["someone else's draft", { client_reference_id: "a0XWK0000000OTHER1" }], ["another currency", { currency: "cad" }]])(
+  it.each([["nothing", { amount_total: 0 }], ["a live charge", { livemode: true }], ["someone else's draft", { client_reference_id: "a0XWK0000000OTHER1" }], ["another currency", { currency: "cad" }]])(
     "does not send it on a payment for %s", async (_n, over) => {
       const b = await member();
       ready();
@@ -187,6 +187,30 @@ describe("sending it", () => {
       expect(sf.of(CONTACT_A).why).toBe("The payment doesn't match the application");
       expect(sf.calls.some((x) => x.op === "submit")).toBe(false);
     });
+  it("the fee changes while someone pays: what they were shown and paid is recorded, and the next person pays the new one", async () => {
+    const b = await member();
+    ready({ ...GOOD, coverFee: true });
+    await b.post(`${P}/submit`);
+    const was = { ...FORM.fee };
+    try {
+      Object.assign(FORM.fee, { cents: 40000, coverCents: 1229 });
+      forgetForm();
+      // Not paid yet: the page names what the card page asks, not the new fee.
+      expect((await b.post(`${P}/finish`)).body).toMatchObject({ pay: "open", cents: 36079 });
+      st.pay("cs_test_000000000001");
+      expect((await b.post(`${P}/finish`)).body).toMatchObject({ status: "submitted", pay: "sent" });
+      expect(sf.of(CONTACT_A).sent).toMatchObject({ payment: { cents: 36079 } });
+      ready();
+      await b.post(`${P}/submit`);
+      expect(st.sessions.get("cs_test_000000000002")).toMatchObject({ amount_total: 40000 });
+      // Never the same press as at the old price: Stripe refuses one key for two amounts.
+      const keys = st.seen.filter((x) => x.form && x.key).map((x) => x.key!);
+      expect(keys.map((k) => k.split("-").at(-1))).toEqual(["36079", "40000"]);
+    } finally {
+      Object.assign(FORM.fee, was);
+      forgetForm();
+    }
+  });
   it("shows what Salesforce would refuse before the card page, and names the question", async () => {
     const b = await member();
     ready({ ...GOOD, pets: "Yes", dogs: [{ name: "Rex" }, { name: "Max" }] });

@@ -90,19 +90,19 @@ function Sent({ on }: { on: string | null }) {
 
 /** Back from the card page, or still on the way to it. */
 function Paying({ form, onChange, onEnd }: { form: FormDef; onChange: (v: ApplicationView, news?: string | null) => void; onEnd: (why: string) => void }) {
-  const [at, setAt] = useState<{ kind: "checking" } | { kind: "open"; url: string | null } | { kind: "stuck"; listed: boolean } | { kind: "trouble"; text: string }>({ kind: "checking" });
+  const [at, setAt] = useState<{ kind: "checking" } | { kind: "open"; url: string | null; cents: number } | { kind: "stuck"; listed: boolean } | { kind: "trouble"; text: string }>({ kind: "checking" });
   const ask = useCallback(async (how: "finishPayment" | "unlockApplication") => {
     setAt({ kind: "checking" });
     try {
       const r = await memberApi[how]();
-      if (r.pay === "open") return setAt({ kind: "open", url: r.url });
+      if (r.pay === "open") return setAt({ kind: "open", url: r.url, cents: r.cents ?? form.fee.cents });
       if (r.pay === "stuck") return setAt({ kind: "stuck", listed: r.listed === true });
       onChange(r, r.pay === "sent" ? null : "You haven't been charged. Your application is open again, just as you left it.");
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) return onEnd(e.code);
       setAt({ kind: "trouble", text: memberError(e) });
     }
-  }, [onChange, onEnd]);
+  }, [onChange, onEnd, form]);
   const asked = useRef(false);
   useEffect(() => {
     if (asked.current) return;
@@ -136,7 +136,7 @@ function Paying({ form, onChange, onEnd }: { form: FormDef; onChange: (v: Applic
       <Heading>{at.url ? "Your fee isn't paid yet" : "Your payment is going through"}</Heading>
       {at.url ? (
         <>
-          <p>You haven&rsquo;t been charged, and your application hasn&rsquo;t been sent. It&rsquo;s saved, and it goes in as soon as the {dollars(form.fee.cents)} fee is paid.</p>
+          <p>You haven&rsquo;t been charged, and your application hasn&rsquo;t been sent. It&rsquo;s saved, and it goes in as soon as the {dollars(at.cents)} fee is paid.</p>
           <div className="search-row">
             <a className="btn-red" href={at.url}>Go to the card page</a>
             <button type="button" className="btn-line" onClick={() => void ask("unlockApplication")}>Change my application first</button>

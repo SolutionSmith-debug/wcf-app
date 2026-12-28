@@ -170,8 +170,8 @@ application.post("/submit", doing(async (c, apps) => {
   }
   const cover = answers.coverFee === true;
   const lines = [{ name: form.fee.name, cents: form.fee.cents }, ...(cover ? [{ name: form.fee.coverName, cents: form.fee.coverCents }] : [])];
-  // The same draft, saved at the same moment, gets the same card page however often the button is pressed.
-  const checkout = await pay.create({ lines, reference: s.draftId, backUrl: backTo(c, "back"), stopUrl: backTo(c, "stopped"), onceKey: `wcf-app-${s.draftId}-${s.savedOn}-${cover ? 1 : 0}` });
+  // The same draft, saved at the same moment and at the same price, gets the same card page however often the button is pressed.
+  const checkout = await pay.create({ lines, reference: s.draftId, backUrl: backTo(c, "back"), stopUrl: backTo(c, "stopped"), onceKey: `wcf-app-${s.draftId}-${s.savedOn}-${lines.reduce((n, l) => n + l.cents, 0)}` });
   if (checkout.status !== "open" || !checkout.url) throw new StripeError("no card page");
   await apps.pay(signed, checkout.id);
   await log(c, "member.application", contactId, "ok", "card page opened");
@@ -179,7 +179,7 @@ application.post("/submit", doing(async (c, apps) => {
 }));
 
 /** Where the payment stands. "stuck" = paid, and the application hasn't saved yet; listed = it is on staff's list. */
-interface Settled { state: AppState; pay: "sent" | "open" | "closed" | "stuck"; url: string | null; listed?: boolean }
+interface Settled { state: AppState; pay: "sent" | "open" | "closed" | "stuck"; url: string | null; listed?: boolean; cents?: number }
 
 /** Ask Stripe what became of the card page. Paid: the application goes in. Closed unpaid: it is a draft again. */
 async function settle(env: Env, apps: Applications, pay: Payments, contactId: string): Promise<Settled> {
@@ -188,7 +188,7 @@ async function settle(env: Env, apps: Applications, pay: Payments, contactId: st
   if (!isCheckoutId(s.paymentRef)) throw new StripeError("no card page on the draft");
   const k = await pay.get(s.paymentRef);
   if (k.status === "expired") return { state: await apps.unpay(k.id), pay: "closed", url: null };
-  if (!k.paid) return { state: s, pay: "open", url: k.url };
+  if (!k.paid) return { state: s, pay: "open", url: k.url, cents: k.cents };
 
   const note = (outcome: "ok" | "error", detail: string) => audit(env, { actorName: "Member", action: "member.application", recordId: contactId, outcome, detail });
   const sent = async (state: AppState): Promise<Settled> => {
@@ -198,9 +198,9 @@ async function settle(env: Env, apps: Applications, pay: Payments, contactId: st
   // From here on the money has moved, so whatever goes wrong the person is told so, and staff are too.
   let why: string | null = null, matches = true;
   try {
-    const { cents, coverCents } = (await apps.form()).fee;
-    const cover = (s.answers as { coverFee?: unknown } | null)?.coverFee === true;
-    matches = k.cents === cents + (cover ? coverCents : 0) && k.usd && k.live === pay.live && k.reference === s.draftId;
+    // The amount is the one on the card page this app made for this draft: what they were shown and paid is what is recorded, also when
+    // the fee has changed since (Seth, Dec 28 2026). The new fee is for the next card page.
+    matches = k.cents > 0 && k.usd && k.live === pay.live && k.reference === s.draftId;
     // The payer's address comes from the card page, not the form: one Salesforce wouldn't take is left off, never in the way.
     const email = k.email && !problemWith({ type: "email", key: "payer", label: "" }, k.email, easternToday()) ? k.email : null;
     if (matches) return await sent(await apps.submitPaid({ ref: k.id, cents: k.cents, charge: k.charge, email }));
@@ -220,7 +220,7 @@ async function settle(env: Env, apps: Applications, pay: Payments, contactId: st
   if (!s.stuckSince) await note("error", matches ? "fee paid, but the application did not save" : "payment does not match the application");
   return { state, pay: "stuck", url: null, listed: state.stuckSince !== null };
 }
-const settled = (form: FormDef, r: Settled) => ({ ...view(form, r.state), pay: r.pay, url: r.url, ...(r.pay === "stuck" ? { listed: r.listed === true } : {}) });
+const settled = (form: FormDef, r: Settled) => ({ ...view(form, r.state), pay: r.pay, url: r.url, ...(r.pay === "stuck" ? { listed: r.listed === true } : {}), ...(r.pay === "open" && r.cents && r.cents > 0 ? { cents: r.cents } : {}) });
 
 /** Back from the card page, or back another day while the card page is still open. */
 application.post("/finish", doing(async (c, apps) => {
