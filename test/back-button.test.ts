@@ -100,6 +100,8 @@ describe("the Back button", () => {
     expect(["FL", "DC", "PR", "AE", "ZZ", "toString", null].map((x) => onMap(x))).toEqual([true, true, false, false, false, false, false]);
     expect(staffParent(routeAt(mapHref(fl)))?.href).toBe("/donor-geography");
     expect(nextCameFrom("/donor-geography", mapHref(fl), null)).toEqual({ from: "/donor-geography", steps: 1 });
+    // The whole map is a tab of Development, so Back leaves Development instead of stepping through its tabs.
+    expect(nextCameFrom("/development", "/donor-geography", { from: "/people", steps: 1 })).toEqual({ from: "/people", steps: 2 });
   });
 });
 

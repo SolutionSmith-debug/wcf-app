@@ -25,7 +25,7 @@ const VIEWS: { key: View | "giving" | "thanks"; href: string; label: string; wha
   { key: "report", href: "/development/report", label: "Funder report", what: "What WCF\u2019s programs did, in counts, to print for a funder." },
 ];
 
-/** The tabs of Development. The donor map has its own address and menu line, and is one of them. */
+/** The tabs of Development. The donor map has its own address and is one of them, with no menu line (Seth, Dec 28 2026). */
 export function DevelopmentTabs({ view }: { view: View | "giving" | "thanks" | "map" }) {
   return (
     <PageTabs className="no-print wrap" label="Development pages"

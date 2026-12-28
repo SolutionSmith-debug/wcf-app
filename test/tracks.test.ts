@@ -50,6 +50,9 @@ describe("what the menu offers", () => {
     const routes = [...shell.matchAll(/href: "[^"]+", label: "[^"]+", route: "(\w+)"/g)].map((m) => m[1]);
     expect(routes.length).toBeGreaterThan(20);
     expect(routes.filter((r) => !placed(r))).toEqual([]);
+    // The donor map is a tab of Development, not a line of its own (Seth, Dec 28 2026).
+    expect(routes).toContain("development");
+    expect(routes).not.toContain("geography");
   });
 
   it("offers only work filters that can hold something", () => {
