@@ -225,6 +225,10 @@ section.notice-plain > p { margin: 0 0 12px; }
 .vtabs > :is(a, button) { display: inline-flex; align-items: center; flex: none; min-height: 48px; padding: 8px 14px; background: none; border: 0; border-bottom: var(--bar) solid transparent; color: var(--soft); font-size: 16px; line-height: 1.25; white-space: nowrap; text-decoration: none; cursor: pointer; }
 .vtabs > :is(a, button):hover:not([aria-current="page"], [aria-pressed="true"]) { color: var(--ink); border-bottom-color: var(--edge); }
 .vtabs > :is([aria-current="page"], [aria-pressed="true"]) { color: var(--ink); font-weight: 700; border-bottom-color: #DB0000; }
+.sys-tabs { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 12px; margin: 0 0 20px; }
+.sys-tabs h2 { margin: 0; font-size: 13px; font-weight: 700; line-height: 1.3; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.sys-tabs .vtabs { margin: 0; }
+@media (max-width: 720px) { .sys-tabs { display: block; } .sys-tabs h2 { margin: 12px 0 0; } .sys-tabs .vtabs { margin-inline: -16px; } }
 .vtabs > :focus-visible { outline-offset: -3px; }
 .tab-state { font-size: 14px; font-weight: 400; color: var(--soft); }
 .tabs-note { margin: -4px 0 16px; font-size: 14px; color: var(--muted); }
@@ -374,10 +378,10 @@ details[open] > summary:not(:has(h2, h3)) { margin-bottom: 8px; }
 .log { margin: 6px 0; padding-left: 18px; font-size: 14px; color: var(--soft); }
 .log li { margin: 2px 0; overflow-wrap: anywhere; }
 /* A boxed group of fields: one frame everywhere. */
-.update fieldset, .written, .due-fields, .pick, .gov-form fieldset, .move-form fieldset, .set-people, .report-card fieldset, .row-form fieldset, .ev-form fieldset, .group-row, .mark-form {
+.update fieldset, .written, .due-fields, .pick, .move-form fieldset, .set-people, .report-card fieldset, .row-form fieldset, .ev-form fieldset, .group-row, .mark-form {
   border: 1px solid var(--line); border-radius: var(--r3); padding: 12px 14px 14px; margin: 10px 0 0; min-width: 0;
 }
-.update legend, .written legend, .due-fields legend, .pick legend, .gov-form legend, .move-form legend, .set-people legend, .report-card legend, .ev-form legend, .group-row legend, fieldset.skills legend { font-weight: 700; padding: 0 6px; }
+.update legend, .written legend, .due-fields legend, .pick legend, .move-form legend, .set-people legend, .report-card legend, .ev-form legend, .group-row legend, fieldset.skills legend { font-weight: 700; padding: 0 6px; }
 .update fieldset { display: flex; flex-direction: column; gap: 10px; }
 .radios { display: flex; flex-wrap: wrap; gap: 8px; }
 /* A long choice wraps beside its circle: the circle keeps its size. */
@@ -942,14 +946,21 @@ table.scores .muted.small { display: block; font-weight: 400; }
 .gov-bar.high span { background: #DB0000; }
 .gov-level { font-size: 14px; font-weight: 700; white-space: nowrap; }
 .gov-warn { margin: 6px 0 0; padding-left: 20px; }
-.gov-facts { margin: 12px 0; }
 .grant-group h3 { margin: 20px 0 6px; }
 .grant { border: 1px solid var(--line); border-radius: var(--r3); padding: 6px 12px; margin: 8px 0; }
 .grant[open] { padding-bottom: 10px; }
 .grant > summary:not(:has(h2, h3)) { --frame: transparent; width: auto; padding: 0; font-size: 16px; gap: 8px; }
 .grant-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 4px 0 8px; }
 .grant .tag-miss { display: inline-block; margin: 0 4px 4px 0; }
-.gov-form fieldset { margin: 18px 0 0; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.gov-people { list-style: none; margin: 0; padding: 0; }
+.gov-people .grant { margin: 6px 0; }
+.gov-people .grant > summary:not(:has(h2, h3)) { padding: 4px 0; }
+.gov-who { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; font-weight: 400; }
+.gov-who .tag-miss { margin: 0; }
+.gov-held { margin: 0 0 8px; padding-left: 20px; }
+.gov-other { margin: 0 0 4px; }
+.gov-fold { margin-top: 14px; }
+.gov-form { margin: 18px 0 0; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .gov-form .note { align-self: stretch; }
 
 /* staff access (super admins) */

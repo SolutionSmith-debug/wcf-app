@@ -9,12 +9,15 @@ import { useBotCheck } from "./botcheck";
 import { StepHeading, go } from "./forms";
 import { toJpeg } from "./photo-crop";
 import { PhotoPicker, PhotoWho, photoError, type Picked } from "./PhotoPicker";
-import { Check, CodeField, EmailField, MemberFrame, Message, OutLink, PasswordField, SharedDevice, useAction } from "./parts";
+import { boxProblems } from "../lib/new-account";
+import { Agree, BotAsks, CodeField, EmailField, MemberFrame, Message, NewPassword, OutLink, SharedDevice, Wrong, useBoxes, wrongProps } from "./parts";
 
 const RESILIENCY = "https://warriorschoice.org/resiliency-program/";
 
 function signupError(e: unknown): string {
   if (e instanceof ApiError) {
+    if (e.code === "first_missing") return "Type your first name.";
+    if (e.code === "last_missing") return "Type your last name.";
     if (e.code === "bad_name") return "Type your first and last name, using letters.";
     if (e.code === "not_open") return "New accounts aren't open here right now. If WCF sent you a code, you can still use it.";
     if (e.code === "signup_unfinished") return "We couldn't finish your account just now. Your code still works. Try again in a few minutes.";
@@ -27,9 +30,14 @@ export function SignUp({ onIn }: { onIn: () => Promise<void> }) {
   const [step, setStep] = useState<"email" | "you" | "review">("email");
   const [email, setEmail] = useState("");
   const [v, setV] = useState({ code: "", first: "", last: "", password: "", accept: false, shared: false });
-  const set = <K extends keyof typeof v>(k: K) => (x: (typeof v)[K]) => setV((o) => ({ ...o, [k]: x }));
+  const [again, setAgain] = useState("");
   const [picked, setPicked] = useState<Picked | null>(null);
-  const a = useAction(signupError);
+  const a = useBoxes(signupError, ["code", "first", "last", "password", "again", "photo", "accept"]);
+  const set = <K extends keyof typeof v>(k: K) => (x: (typeof v)[K]) => {
+    setV((o) => ({ ...o, [k]: x }));
+    if (k === "password") a.fixed("password", "again");
+    else if (k !== "shared") a.fixed(k);
+  };
   const bot = useBotCheck("signup");
   useEffect(() => {
     let live = true;
@@ -64,10 +72,11 @@ export function SignUp({ onIn }: { onIn: () => Promise<void> }) {
         <h1>Create an account</h1>
         <p>For volunteers, donors and anyone who&rsquo;d like to come to a WCF event. Sign up for events with one tap, offer to help, and see the hours you&rsquo;ve given.</p>
         <form className="stack" onSubmit={go(() => void a.run(async () => { await memberApi.signupStart(email, await bot.token()); setStep("you"); }))}>
-          <Message msg={a.msg} />
           <EmailField value={email} onChange={setEmail} />
           <p className="hint">We&rsquo;ll send a 6-digit code to this address, to check it&rsquo;s yours.</p>
+          <BotAsks on={bot.asking} />
           <div ref={bot.box} className="bot-box" />
+          <Message near msg={a.msg} />
           <button type="submit" className="btn-red" disabled={a.busy}>Send the code</button>
         </form>
         <p className="after">
@@ -79,7 +88,7 @@ export function SignUp({ onIn }: { onIn: () => Promise<void> }) {
     );
   }
 
-  const create = go(() => void a.run(async () => {
+  const create = go(() => a.submit(boxProblems({ code: v.code, first: v.first, last: v.last, password: v.password, again, photo: picked !== null, accept: v.accept }, email), async () => {
     if (!picked) throw new ApiError(0, "photo_required");
     const out = await toJpeg(picked.bmp, picked.frame);
     if (!out) throw new ApiError(0, "cant_draw");
@@ -91,25 +100,23 @@ export function SignUp({ onIn }: { onIn: () => Promise<void> }) {
     <MemberFrame title="Create an account" narrow>
       <StepHeading move>Check your email</StepHeading>
       <p>We sent an email to <strong className="wrap">{email.trim()}</strong>. Type the 6-digit code from it here. It works for 15 minutes.</p>
-      <form className="stack" onSubmit={create}>
-        <Message msg={a.msg} />
-        <CodeField value={v.code} onChange={set("code")} />
-        <NameField label="First name" name="given-name" max={40} value={v.first} onChange={set("first")} />
-        <NameField label="Last name" name="family-name" max={80} value={v.last} onChange={set("last")} />
-        <PasswordField fresh value={v.password} onChange={set("password")} />
+      <form ref={a.ref} className="stack" noValidate onSubmit={create}>
+        <CodeField value={v.code} wrong={a.wrong("code")} onChange={set("code")} />
+        <NameField label="First name" name="given-name" max={40} value={v.first} wrong={a.wrong("first")} onChange={set("first")} />
+        <NameField label="Last name" name="family-name" max={80} value={v.last} wrong={a.wrong("last")} onChange={set("last")} />
+        <NewPassword value={v.password} again={again} wrong={a.wrong("password")} wrongAgain={a.wrong("again")} onChange={set("password")} onAgain={(x) => { setAgain(x); a.fixed("again"); }} />
         <section className="panel" aria-labelledby="signup-photo-h">
           <div className="panel-head"><h2 id="signup-photo-h">Your photo</h2></div>
           <p>Every account needs one, so WCF staff know who you are when you come to an event.</p>
           <PhotoWho supporter />
-          <PhotoPicker label="Photo of you" required supporter picked={picked} onPick={setPicked} disabled={a.busy} />
+          <PhotoPicker label="Photo of you" required supporter picked={picked} wrong={a.wrong("photo")} onPick={(p) => { setPicked(p); a.fixed("photo"); }} disabled={a.busy} />
         </section>
-        <Check checked={v.accept} onChange={set("accept")}>
-          I agree to the <a href="/member/terms" target="_blank" rel="noopener">terms<span className="sr-only"> (opens in a new tab)</span></a> and
-          have read the <a href="/member/privacy" target="_blank" rel="noopener">privacy notice<span className="sr-only"> (opens in a new tab)</span></a>.
-        </Check>
+        <Agree checked={v.accept} wrong={a.wrong("accept")} onChange={set("accept")} />
         <SharedDevice checked={v.shared} onChange={set("shared")} />
+        <Message near msg={a.msg} />
         <button type="submit" className="btn-red" disabled={a.busy}>{a.busy ? "Creating…" : "Create account"}</button>
       </form>
+      <BotAsks on={bot.asking} />
       <div ref={bot.box} className="bot-box" />
       <p className="after">
         <button type="button" className="link-btn" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.signupStart(email, await bot.token()); set("code")(""); }, "We sent another email. Older codes no longer work.")}>Send the code again</button>
@@ -121,12 +128,13 @@ export function SignUp({ onIn }: { onIn: () => Promise<void> }) {
   );
 }
 
-function NameField({ label, name, max, value, onChange }: { label: string; name: string; max: number; value: string; onChange: (v: string) => void }) {
+function NameField({ label, name, max, value, wrong, onChange }: { label: string; name: string; max: number; value: string; wrong?: string; onChange: (v: string) => void }) {
   const id = useId();
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      <input id={id} name={name} autoComplete={name} autoCapitalize="words" spellCheck={false} required maxLength={max} value={value} onChange={(e) => onChange(e.target.value)} />
+      <Wrong id={id} text={wrong} />
+      <input id={id} {...wrongProps(id, wrong)} name={name} autoComplete={name} autoCapitalize="words" spellCheck={false} required maxLength={max} value={value} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
 }

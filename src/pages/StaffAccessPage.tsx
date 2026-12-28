@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ago, timeOfDay } from "../lib/format";
-import { onLink } from "../lib/router";
 import {
   APP_ROLE, AREAS, REASON_MAX, REASON_MIN, REFUSALS, ROLE_NAMES, SUPER_ROLE, TRACK_NAMES, aloneIn, cleanReason, draftBlocked, drafted, formStays, groupChanges, hasTickAll, holders, holds,
   inArea, isItem, isRefusal, isSensitive, isTrack, itemTitle, notAlone, offTrack, roleInfo, stepsOf, tickAll, trackBlocked, trackInfo, trackStep, whyNot, withTrack,
   type AccessChange, type AccessItem, type AccessStep, type Area, type Draft, type RoleName, type StaffAccessData, type StaffPerson, type TrackName,
 } from "../lib/staff-access";
 import { accessErrorText, changeAccess, getStaffAccess, resultErrorText, saveSteps } from "../lib/staff-access-api";
+import { AccessReviewPanel } from "../components/Governance";
+import { PageTabs } from "../components/PageTabs";
 import { Section } from "../components/Section";
 
 const roleCount = (n: number) => `${n} ${n === 1 ? "role" : "roles"}`;
@@ -20,11 +21,37 @@ const SENSITIVE = ROLE_NAMES.filter((r) => roleInfo(r).sensitive);
 /** Everything but the everyday roles, one fold for each kind. */
 const FOLDS = (Object.keys(AREAS) as Area[]).filter((a) => a !== "everyday");
 
+const TabRow = ({ tab }: { tab: "roles" | "review" }) => (
+  <PageTabs label="Staff access" tabs={[
+    { href: "/staff-access", label: "Roles", on: tab === "roles" },
+    { href: "/staff-access?tab=review", label: "Quarterly access review", on: tab === "review" },
+  ]} />
+);
+
 /**
- * Staff access: a super admin gives and takes away the app's own roles for other staff. Salesforce decides everything
+ * Staff access: the app's roles (super admins), and the quarterly access review of everything everyone holds in Salesforce
+ * (Salesforce admins; Seth, Dec 28 2026: "should be moved under staff access"). Each tab keeps its own rule, so one can be
+ * closed to somebody who may open the other.
+ */
+export function StaffAccessPage({ tab }: { tab: "roles" | "review" }) {
+  if (tab === "roles") return <Roles />;
+  return (
+    <>
+      <div className="page-head">
+        <h1>Staff access</h1>
+        <p className="fresh">Once a quarter, check that everyone still needs what they can use.</p>
+      </div>
+      <TabRow tab="review" />
+      <AccessReviewPanel />
+    </>
+  );
+}
+
+/**
+ * The roles: a super admin gives and takes away the app's own roles for other staff. Salesforce decides everything
  * (Apex class WCF_AppAccess); this page explains the rules before you press, and never offers your own row.
  */
-export function StaffAccessPage() {
+function Roles() {
   const [d, setD] = useState<StaffAccessData | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -91,6 +118,7 @@ export function StaffAccessPage() {
   };
 
   const head = (
+    <>
     <div className="page-head">
       <h1>Staff access</h1>
       <p className="fresh">
@@ -98,6 +126,8 @@ export function StaffAccessPage() {
         {d && <> Updated {timeOfDay(d.asOf)}. <button type="button" className="link-btn" onClick={() => void load()}>Refresh</button></>}
       </p>
     </div>
+    <TabRow tab="roles" />
+    </>
   );
   if (!d) return <>{head}{err ? <p className="error" role="alert">{err}</p> : <p className="empty">Loading…</p>}</>;
 
@@ -185,7 +215,7 @@ export function StaffAccessPage() {
       <Section id="sa-log" title="Changes, latest 50" count={d.changes.length} hint="Kept in Salesforce. Changes made directly in Salesforce Setup aren't listed here: they are in Salesforce's own Setup Audit Trail.">
         {d.changes.length === 0 ? <p className="empty">No changes yet.</p> : <Changes rows={d.changes} />}
       </Section>
-      <p className="hint">Salesforce admins can still change these roles in Salesforce Setup. The quarterly access review lists everything everyone holds. <a className="link-btn" href="/systems" onClick={onLink}>Open the access review</a></p>
+      <p className="hint">Salesforce admins can still change these roles in Salesforce Setup. The quarterly access review lists everything everyone holds.</p>
     </>
   );
 }

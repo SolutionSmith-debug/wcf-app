@@ -1,8 +1,9 @@
-// Systems & Governance for Salesforce admins (Seth, Dec 21 2026): limits and storage meters, and the quarterly
-// access review (who holds which permission set). Shared by the Worker (worker/governance.ts) and the Systems page.
+// For Salesforce admins (Seth, Dec 21 2026): limits and storage meters (Systems & Governance), and the quarterly access
+// review of who holds what (a tab of Staff access). Shared by the Worker (worker/governance.ts) and those pages.
 // Salesforce answers both only for users with "Modify All Data" (Apex class WCF_AppGovernance).
 
 import type { StorageUse } from "./handler";
+import { isRole, isTrack, roleInfo, trackInfo } from "./staff-access";
 
 /** Salesforce org limits shown, in this order, with what each one covers. */
 export const SF_LIMITS = {
@@ -60,7 +61,7 @@ export const REASONS = {
   modifyAll: "Modify all data",
   viewAll: "View all data",
   manageUsers: "Manage users",
-  viewSetup: "Setup (and this page)",
+  viewSetup: "Look at Salesforce Setup",
   scores: "Assessment scores",
   safety: "High-risk follow-ups",
   spending: "What staff cost",
@@ -129,6 +130,59 @@ export interface AccessData {
   done: AccessReviewRow | null;
   /** The last 8 reviews, newest first. */
   history: AccessReviewRow[];
+}
+
+/** One thing a person holds, in the words the Staff access page uses where there are any. */
+export interface HeldItem { key: string; label: string; reasons: Reason[]; expires: string | null }
+
+/** Where a person comes in the review: something to check, private or admin access, everyday access only, or not a person at all. */
+export type ReviewGroup = "check" | "private" | "everyday" | "system";
+export interface ReviewPerson extends Pick<AccessHolder, "userId" | "name" | "profile" | "lastLogin" | "type" | "flags" | "url"> {
+  group: ReviewGroup;
+  /** Every reason their access matters, once each. */
+  reasons: Reason[];
+  /** What brings those reasons, then everything else. */
+  sensitive: HeldItem[];
+  other: HeldItem[];
+}
+
+const REASON_ORDER = Object.keys(REASONS) as Reason[];
+/** Salesforce's own accounts for a public website or its automation. Nobody signs in as these, so "never signed in" says nothing. */
+const SYSTEM_TYPE = /^(Guest|AutomatedProcess|CloudIntegrationUser)$/;
+
+function itemLabel(g: AccessGrant): string {
+  if (g.kind === "profile") return `${g.label} (Salesforce profile)`;
+  if (isTrack(g.name)) return `${trackInfo(g.name).title} track`;
+  return isRole(g.name) ? roleInfo(g.name).title : g.label;
+}
+
+/**
+ * The review by person (Seth, Dec 28 2026: "far too cluttered. We need to consolidate"): everyone once, with all they
+ * hold, instead of a list of people for every permission set. Looking at Setup changes nothing and Salesforce gives it to
+ * most office staff, so by itself it doesn't make someone's access private.
+ */
+export function byPerson(grants: AccessGrant[]): ReviewPerson[] {
+  const people = new Map<string, ReviewPerson>();
+  for (const g of grants) {
+    const reasons = REASON_ORDER.filter((r) => r !== "viewSetup" && g.sensitive.includes(r));
+    for (const h of g.holders) {
+      let p = people.get(h.userId);
+      if (!p) {
+        p = { userId: h.userId, name: h.name, profile: h.profile, lastLogin: h.lastLogin, type: h.type, flags: h.flags, url: h.url, group: "everyday", reasons: [], sensitive: [], other: [] };
+        people.set(h.userId, p);
+      }
+      // Their profile is already said beside their last sign-in, so it is listed only when it brings something private.
+      if (g.kind === "profile" && !reasons.length) continue;
+      (reasons.length ? p.sensitive : p.other).push({ key: g.kind + g.id, label: itemLabel(g), reasons, expires: h.expires });
+    }
+  }
+  for (const p of people.values()) {
+    p.reasons = REASON_ORDER.filter((r) => p.sensitive.some((i) => i.reasons.includes(r)));
+    // A website's own account with private access is something to check, never something to fold away.
+    p.group = p.type && SYSTEM_TYPE.test(p.type) ? (p.reasons.length ? "check" : "system")
+      : p.flags.length ? "check" : p.reasons.length ? "private" : "everyday";
+  }
+  return [...people.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export const NOTE_MAX = 1000;

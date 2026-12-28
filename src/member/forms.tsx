@@ -11,7 +11,8 @@ import { useBotCheck } from "./botcheck";
 import { getPasskey, passkeysWork } from "./passkey";
 import { toJpeg } from "./photo-crop";
 import { PhotoPicker, PhotoWho, photoError, type Picked } from "./PhotoPicker";
-import { Check, CodeField, EmailField, MemberFrame, Message, PasswordField, SharedDevice, useAction } from "./parts";
+import { boxProblems } from "../lib/new-account";
+import { Agree, BotAsks, CodeField, EmailField, MemberFrame, Message, NewPassword, PasswordField, SharedDevice, useAction, useBoxes } from "./parts";
 
 const ENDED: Record<string, string> = {
   idle: "You were signed out after 30 minutes without activity, to keep your information private.",
@@ -123,8 +124,9 @@ export function Reset({ onIn }: { onIn: () => Promise<void> }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
+  const [again, setAgain] = useState("");
   const [shared, setShared] = useState(false);
-  const a = useAction(memberError);
+  const a = useBoxes(memberError, ["code", "password", "again"]);
   const bot = useBotCheck("reset");
 
   if (step === "email") {
@@ -133,9 +135,10 @@ export function Reset({ onIn }: { onIn: () => Promise<void> }) {
         <h1>Choose a new password</h1>
         <p>Type your email address and we&rsquo;ll send you a 6-digit code.</p>
         <form className="stack" onSubmit={go(() => void a.run(async () => { await memberApi.reset(email, await bot.token()); setStep("code"); }))}>
-          <Message msg={a.msg} />
           <EmailField value={email} onChange={setEmail} />
+          <BotAsks on={bot.asking} />
           <div ref={bot.box} className="bot-box" />
+          <Message near msg={a.msg} />
           <button type="submit" className="btn-red" disabled={a.busy}>Send the code</button>
         </form>
         <p className="after"><a className="go" href="/member/signin" onClick={onLink}>Back to sign-in</a></p>
@@ -146,13 +149,15 @@ export function Reset({ onIn }: { onIn: () => Promise<void> }) {
     <MemberFrame title="Choose a new password" narrow>
       <StepHeading move>Check your email</StepHeading>
       <p>If <strong className="wrap">{email.trim()}</strong> has a WCF account, a 6-digit code is on its way. It works for 15 minutes. Your new password signs you out everywhere else and removes any passkeys.</p>
-      <form className="stack" onSubmit={go(() => void a.run(async () => { await memberApi.finishReset(code, password, shared); await onIn(); }))}>
-        <Message msg={a.msg} />
-        <CodeField value={code} onChange={setCode} />
-        <PasswordField fresh value={password} onChange={setPassword} />
+      <form ref={a.ref} className="stack" noValidate onSubmit={go(() => a.submit(boxProblems({ code, password, again }, email), async () => { await memberApi.finishReset(code, password, shared); await onIn(); }))}>
+        <CodeField value={code} wrong={a.wrong("code")} onChange={(x) => { setCode(x); a.fixed("code"); }} />
+        <NewPassword value={password} again={again} wrong={a.wrong("password")} wrongAgain={a.wrong("again")}
+          onChange={(x) => { setPassword(x); a.fixed("password", "again"); }} onAgain={(x) => { setAgain(x); a.fixed("again"); }} />
         <SharedDevice checked={shared} onChange={setShared} />
+        <Message near msg={a.msg} />
         <button type="submit" className="btn-red" disabled={a.busy}>Save and sign in</button>
       </form>
+      <BotAsks on={bot.asking} />
       <div ref={bot.box} className="bot-box" />
       <p className="after">
         <button type="button" className="link-btn" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.reset(email, await bot.token()); setCode(""); }, "If that address has an account, a new code is on its way. Older codes no longer work.")}>Send the code again</button>
@@ -165,12 +170,17 @@ export function Reset({ onIn }: { onIn: () => Promise<void> }) {
 
 export function Join({ onIn }: { onIn: () => Promise<void> }) {
   const [v, setV] = useState({ email: "", code: "", password: "", accept: false, shared: false });
-  const set = <K extends keyof typeof v>(k: K) => (x: (typeof v)[K]) => setV((o) => ({ ...o, [k]: x }));
+  const [again, setAgain] = useState("");
   const [picked, setPicked] = useState<Picked | null>(null);
-  const a = useAction(photoError);
+  const a = useBoxes(photoError, ["email", "code", "password", "again", "photo", "accept"]);
+  const set = <K extends keyof typeof v>(k: K) => (x: (typeof v)[K]) => {
+    setV((o) => ({ ...o, [k]: x }));
+    if (k === "password") a.fixed("password", "again");
+    else if (k !== "shared") a.fixed(k);
+  };
   const bot = useBotCheck("join");
 
-  const create = go(() => void a.run(async () => {
+  const create = go(() => a.submit(boxProblems({ email: v.email, code: v.code, password: v.password, again, photo: picked !== null, accept: v.accept }), async () => {
     if (!picked) throw new ApiError(0, "photo_required");
     const out = await toJpeg(picked.bmp, picked.frame);
     if (!out) throw new ApiError(0, "cant_draw");
@@ -182,24 +192,22 @@ export function Join({ onIn }: { onIn: () => Promise<void> }) {
     <MemberFrame title="Create your account" narrow>
       <h1>Create your account</h1>
       <p>Use the email address and the 6-digit code from the email WCF sent you. You&rsquo;ll also need a photo of yourself.</p>
-      <form className="stack" onSubmit={create}>
-        <Message msg={a.msg} />
-        <EmailField value={v.email} onChange={set("email")} />
-        <CodeField value={v.code} onChange={set("code")} />
-        <PasswordField fresh value={v.password} onChange={set("password")} />
+      <form ref={a.ref} className="stack" noValidate onSubmit={create}>
+        <EmailField value={v.email} wrong={a.wrong("email")} onChange={set("email")} />
+        <CodeField value={v.code} wrong={a.wrong("code")} onChange={set("code")} />
+        <NewPassword value={v.password} again={again} wrong={a.wrong("password")} wrongAgain={a.wrong("again")} onChange={set("password")} onAgain={(x) => { setAgain(x); a.fixed("again"); }} />
         <section className="panel" aria-labelledby="join-photo-h">
           <div className="panel-head"><h2 id="join-photo-h">Your photo</h2></div>
           <p>Every account needs one, so WCF staff and the people in your class know who you are.</p>
           <PhotoWho />
-          <PhotoPicker label="Photo of you" required picked={picked} onPick={setPicked} disabled={a.busy} />
+          <PhotoPicker label="Photo of you" required picked={picked} wrong={a.wrong("photo")} onPick={(p) => { setPicked(p); a.fixed("photo"); }} disabled={a.busy} />
         </section>
-        <Check checked={v.accept} onChange={set("accept")}>
-          I agree to the <a href="/member/terms" target="_blank" rel="noopener">terms<span className="sr-only"> (opens in a new tab)</span></a> and
-          have read the <a href="/member/privacy" target="_blank" rel="noopener">privacy notice<span className="sr-only"> (opens in a new tab)</span></a>.
-        </Check>
+        <Agree checked={v.accept} wrong={a.wrong("accept")} onChange={set("accept")} />
         <SharedDevice checked={v.shared} onChange={set("shared")} />
+        <BotAsks on={bot.asking} />
         <div ref={bot.box} className="bot-box" />
-        <button type="submit" className="btn-red" disabled={a.busy}>Create account</button>
+        <Message near msg={a.msg} />
+        <button type="submit" className="btn-red" disabled={a.busy}>{a.busy ? "Creating…" : "Create account"}</button>
       </form>
       <p className="after">
         <button type="button" className="link-btn" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.resendInvite(v.email, await bot.token()); set("code")(""); }, "If WCF has an invitation for that address, a new code is on its way. Older codes no longer work.")}>Send the code again</button>

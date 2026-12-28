@@ -94,6 +94,14 @@ describe("asking PubMed", () => {
     expect(seen.map((s) => new URL(s.url).searchParams.get("api_key"))).toEqual(["k1", "k1", "k1"]);
   });
 
+  it("lets Try again work a few seconds after PubMed was too busy", async () => {
+    const state = { busy: 4 }, seen = pubmed(state);
+    await expect(studiesOn(e, "sleep", 1000)).rejects.toThrow("http_429");
+    expect(seen).toHaveLength(4);
+    await expect(studiesOn(e, "sleep", 3000)).rejects.toThrow("resting");
+    expect(await studiesOn(e, "sleep", 6000)).toHaveLength(2);
+  }, 15_000);
+
   it("shows the last list for a day when PubMed is down, and leaves PubMed alone for a minute", async () => {
     const state: { down?: boolean } = {}, seen = pubmed(state);
     vi.spyOn(console, "error").mockImplementation(() => undefined);

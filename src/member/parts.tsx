@@ -17,6 +17,7 @@ import { useMenuHidden } from "../lib/useMenuHidden";
 import { fits, memberGroups } from "../lib/member-menu";
 import type { MemberPlace } from "../lib/member-events";
 import { memberMenu } from "../lib/useOwnMenu";
+import { PASSWORD_MIN, boxOf, type Box, type Problems } from "../lib/new-account";
 
 /** What the Back button calls the pages that aren't in the menu. */
 const UNLISTED: Partial<Record<MemberPage, string>> = { certificate: "certificate", photo: "photo", messages: "messages", fromWcf: "messages from WCF", pass: "volunteer pass", oneOnOne: "one-on-one training", dogLessons: "3D dog lessons", dogTag: "emergency patch", dogHealth: "health and travel", dogFood: "dog food" };
@@ -184,49 +185,84 @@ export function Message({ msg, near = false }: { msg: { ok: boolean; text: strin
   return msg ? <p ref={ref} tabIndex={-1} className={msg.ok ? "notice-ok" : "error"} role={msg.ok ? "status" : "alert"}>{msg.text}</p> : null;
 }
 
-export function EmailField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+/** What is wrong with one box, right above it. */
+export const Wrong = ({ id, text, alert = false }: { id: string; text?: string; alert?: boolean }) => (text ? <p className="field-error" id={`${id}-e`} role={alert ? "alert" : undefined}><span aria-hidden="true">! </span>{text}</p> : null);
+/** What a box with a problem carries, so it is found, read out and moved to. `hint` is the id of any words that always describe it. */
+export const wrongProps = (id: string, text?: string, hint?: string) =>
+  ({ "aria-invalid": text ? true : undefined, "aria-describedby": [text && `${id}-e`, hint].filter(Boolean).join(" ") || undefined });
+
+export function EmailField({ value, onChange, wrong }: { value: string; onChange: (v: string) => void; wrong?: string }) {
   const id = useId();
   return (
     <div className="field">
       <label htmlFor={id}>Email address</label>
-      <input id={id} type="email" name="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={254} value={value} onChange={(e) => onChange(e.target.value)} />
+      <Wrong id={id} text={wrong} />
+      <input id={id} {...wrongProps(id, wrong)} type="email" name="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={254} value={value} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
 }
 
-export function PasswordField({ value, onChange, fresh = false }: { value: string; onChange: (v: string) => void; fresh?: boolean }) {
+/** The password someone already has. A new one is NewPassword. */
+export function PasswordField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const id = useId();
   const [show, setShow] = useState(false);
   return (
     <div className="field">
-      <label htmlFor={id}>{fresh ? "Choose a password" : "Password"}</label>
-      {fresh && <p className="hint" id={`${id}-h`}>At least 12 characters, with no spaces. A few words run together work well.</p>}
+      <label htmlFor={id}>Password</label>
       <div className="field-row">
-        <input id={id} type={show ? "text" : "password"} name="password" autoComplete={fresh ? "new-password" : "current-password"} autoCapitalize="none" spellCheck={false}
-          required maxLength={600} aria-describedby={fresh ? `${id}-h` : undefined} value={value} onChange={(e) => onChange(e.target.value)} />
+        <input id={id} type={show ? "text" : "password"} name="password" autoComplete="current-password" autoCapitalize="none" spellCheck={false}
+          required maxLength={600} value={value} onChange={(e) => onChange(e.target.value)} />
         <button type="button" className="btn-line" aria-pressed={show} onClick={() => setShow(!show)}>{show ? "Hide" : "Show"}<span className="sr-only"> password</span></button>
       </div>
     </div>
   );
 }
 
-export function CodeField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+/** A new password, typed twice (Seth, Dec 28 2026: "add a second password block to make sure they match"). One button shows or hides both. */
+export function NewPassword({ value, again, onChange, onAgain, wrong, wrongAgain }: { value: string; again: string; onChange: (v: string) => void; onAgain: (v: string) => void; wrong?: string; wrongAgain?: string }) {
+  const id = useId(), id2 = useId();
+  const [show, setShow] = useState(false);
+  const box = { type: show ? "text" : "password", autoComplete: "new-password", autoCapitalize: "none", spellCheck: false, required: true, maxLength: 600 };
+  return (
+    <>
+      <div className="field">
+        <label htmlFor={id}>Choose a password</label>
+        <p className="hint" id={`${id}-h`}>At least {PASSWORD_MIN} characters, with no spaces. A few words run together work well.</p>
+        <Wrong id={id} text={wrong} />
+        <div className="field-row">
+          <input id={id} {...wrongProps(id, wrong, `${id}-h`)} {...box} name="password" value={value} onChange={(e) => onChange(e.target.value)} />
+          <button type="button" className="btn-line" aria-pressed={show} onClick={() => setShow(!show)}>{show ? "Hide" : "Show"}<span className="sr-only"> both passwords</span></button>
+        </div>
+      </div>
+      <div className="field">
+        <label htmlFor={id2}>Type the password again</label>
+        <Wrong id={id2} text={wrongAgain} />
+        <input id={id2} {...wrongProps(id2, wrongAgain)} {...box} name="password-again" value={again} onChange={(e) => onAgain(e.target.value)} />
+      </div>
+    </>
+  );
+}
+
+export function CodeField({ value, onChange, wrong }: { value: string; onChange: (v: string) => void; wrong?: string }) {
   const id = useId();
   return (
     <div className="field">
       <label htmlFor={id}>6-digit code from the email</label>
-      <input id={id} className="code-input" type="text" name="code" inputMode="numeric" autoComplete="one-time-code" required maxLength={9} value={value} onChange={(e) => onChange(e.target.value)} />
+      <Wrong id={id} text={wrong} />
+      <input id={id} {...wrongProps(id, wrong)} className="code-input" type="text" name="code" inputMode="numeric" autoComplete="one-time-code" required maxLength={9} value={value} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
 }
 
-export function Check({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
-  return (
+export function Check({ checked, onChange, wrong, children }: { checked: boolean; onChange: (v: boolean) => void; wrong?: string; children: ReactNode }) {
+  const id = useId();
+  const box = (
     <label className="check">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" {...wrongProps(id, wrong)} checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <span>{children}</span>
     </label>
   );
+  return wrong ? <div className="field"><Wrong id={id} text={wrong} alert />{box}</div> : box;
 }
 
 export const SharedDevice = ({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) => (
@@ -253,6 +289,47 @@ export function useAction(errorText: (e: unknown) => string) {
   return { busy, msg, setMsg, run };
 }
 
+/**
+ * A form that says everything wrong with it at once, each problem beside its box, and moves to the first one. An answer from the
+ * Worker about one box goes beside that box too; anything else is `msg`, which goes right above the button that was pressed.
+ * The form needs `ref` and noValidate: the browser's own bubble names one box, then disappears.
+ */
+export function useBoxes(errorText: (e: unknown) => string, boxes: readonly Box[]) {
+  const a = useAction(errorText);
+  const [problems, setProblems] = useState<Problems>({});
+  const ref = useRef<HTMLFormElement>(null);
+  const move = useRef(false);
+  // After the button is back: a box that is switched off while sending can't be moved to.
+  useEffect(() => {
+    if (!move.current || a.busy) return;
+    move.current = false;
+    ref.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
+  }, [problems, a.busy]);
+  const point = (p: Problems) => { move.current = true; setProblems(p); };
+  const submit = (found: Problems, work: () => Promise<unknown>) => {
+    if (a.busy) return;
+    if (Object.keys(found).length) { a.setMsg(null); return point(found); }
+    setProblems({});
+    void a.run(async () => {
+      try {
+        await work();
+      } catch (e) {
+        const box = e instanceof ApiError ? boxOf(e.code) : null;
+        if (!box || !boxes.includes(box)) throw e;
+        point({ [box]: (e as ApiError).code });
+      }
+    });
+  };
+  /** The words for a box with a problem. */
+  const wrong = (b: Box) => (problems[b] ? errorText(new ApiError(0, problems[b])) : undefined);
+  /** Changing a box takes its problem away. */
+  const fixed = (...b: Box[]) => setProblems((p) => (b.some((x) => p[x]) ? Object.fromEntries(Object.entries(p).filter(([k]) => !b.includes(k as Box))) : p));
+  return { ...a, ref, submit, wrong, fixed };
+}
+
+/** Under a form while Cloudflare's check wants an answer, so a waiting button is never a mystery. */
+export const BotAsks = ({ on }: { on: boolean }) => <p className={on ? "notice-plain" : "sr-only"} role="status">{on ? "One more step: finish the security check here to carry on." : ""}</p>;
+
 /** The warning before sign-out. */
 export function StillThere({ minutes, onStay, onOut }: { minutes: number; onStay: () => void; onOut: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -273,14 +350,46 @@ export function StillThere({ minutes, onStay, onOut }: { minutes: number; onStay
   );
 }
 
+/**
+ * The terms and the privacy notice have to be opened before anyone can agree to them (Seth, Dec 28 2026: "it should pull up the
+ * agreement page first"). Which ones were opened is known only while this page is open, and is never sent.
+ */
+function useNotices() {
+  const [seen, setSeen] = useState({ terms: false, privacy: false });
+  const link = (which: "terms" | "privacy", words: string, className?: string) => {
+    const opened = () => setSeen((o) => ({ ...o, [which]: true }));
+    return <a className={className} href={`/member/${which}`} target="_blank" rel="noopener" onClick={opened} onAuxClick={(e) => { if (e.button === 1) opened(); }}>{words}<span className="sr-only"> (opens in a new tab)</span></a>;
+  };
+  /** What still has to be opened, as the code the page has words for. */
+  const missing = !seen.terms && !seen.privacy ? "open_both" : !seen.terms ? "open_terms" : !seen.privacy ? "open_privacy" : null;
+  return { link, missing };
+}
+
+/** The box to agree on the forms that create an account. It can't be checked until both notices were opened, and says so. */
+export function Agree({ checked, onChange, wrong }: { checked: boolean; onChange: (v: boolean) => void; wrong?: string }) {
+  const n = useNotices();
+  const [early, setEarly] = useState(false);
+  return (
+    <Check checked={checked} wrong={early && n.missing ? memberError(new ApiError(0, n.missing)) : wrong} onChange={(on) => { if (on && n.missing) setEarly(true); else onChange(on); }}>
+      I agree to the {n.link("terms", "terms")} and have read the {n.link("privacy", "privacy notice")}.
+    </Check>
+  );
+}
+
 /** The terms or privacy notice changed since this member last agreed to them. */
 export function NoticesChanged({ refresh }: { refresh: () => Promise<void> }) {
   const a = useAction(memberError);
+  const n = useNotices();
   return (
     <section className="notice-plain" aria-label="Changed notices">
-      <Message msg={a.msg} />
-      <p>We changed our <a href="/member/terms" target="_blank" rel="noopener">terms<span className="sr-only"> (opens in a new tab)</span></a> or <a href="/member/privacy" target="_blank" rel="noopener">privacy notice<span className="sr-only"> (opens in a new tab)</span></a> since you last agreed to them. Please read what&rsquo;s new.</p>
-      <button type="button" className="btn-line" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.acceptNotices(); await refresh(); })}>I&rsquo;ve read them and agree</button>
+      <p>We changed our terms or privacy notice since you last agreed to them. Open both and read what&rsquo;s new, then agree.</p>
+      <p className="after">{n.link("terms", "Read the terms", "go")} {n.link("privacy", "Read the privacy notice", "go")}</p>
+      <Message near msg={a.msg} />
+      <button type="button" className="btn-line" disabled={a.busy} onClick={() => void a.run(async () => {
+        if (n.missing) throw new ApiError(0, n.missing);
+        await memberApi.acceptNotices();
+        await refresh();
+      })}>I&rsquo;ve read them and agree</button>
     </section>
   );
 }

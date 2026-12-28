@@ -1,15 +1,16 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ApiError, SIGNED_OUT_EVENT, errorText, send } from "../lib/api";
 import { dueDate, shortDate } from "../lib/format";
 import {
-  FLAGS, NOTE_MAX, REASONS, SF_LIMITS, levelOf, quarterLabel,
-  type AccessData, type AccessGrant, type HealthData, type Level,
+  FLAGS, NOTE_MAX, REASONS, SF_LIMITS, byPerson, levelOf, quarterLabel,
+  type AccessData, type HealthData, type HeldItem, type Level, type ReviewGroup, type ReviewPerson,
 } from "../lib/governance";
+import { FirstRows } from "./FirstRows";
 import { LoadError } from "./LoadError";
 import { useData } from "../lib/useData";
 import { Section } from "./Section";
 
-// Systems & Governance panels for Salesforce admins: limits and storage meters, and the quarterly access review.
+// Panels for Salesforce admins: limits and storage meters (Systems & Governance), and the quarterly access review (Staff access).
 // Salesforce answers both only for users with "Modify All Data" (WCF_AppGovernance).
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -57,9 +58,12 @@ function meters(d: HealthData): Meter[] {
   return out;
 }
 
+/** The limits, for a Salesforce admin. Loaded by the page, so the Limits tab can say how many need a look. */
+export const useHealth = (admin: boolean) => useData(() => (admin ? health() : Promise.resolve(null)), `gov-health-${admin}`);
+export const limitsToCheck = (d: HealthData | null): number => (d ? meters(d).filter((m) => m.level !== "ok").length : 0);
+
 /** Salesforce's limits and the app's own storage, each against its line. */
-export function HealthPanel() {
-  const { data: d, err, retry } = useData(health, "gov-health");
+export function HealthPanel({ data: d, err, retry }: ReturnType<typeof useHealth>) {
   const rows = d ? meters(d) : [];
   const warn = rows.filter((m) => m.level !== "ok");
   return (
@@ -97,126 +101,131 @@ export function HealthPanel() {
   );
 }
 
-const RANK_HEAD = ["Sensitive access", "The WCF app's permission sets", "Everything else assigned"];
-const rank = (g: AccessGrant) => (g.sensitive.length ? 0 : g.wcf ? 1 : 2);
-const KIND = { set: "Permission set", group: "Permission set group", profile: "Profile" } as const;
+const GROUPS: { key: ReviewGroup; title: string; fold?: true }[] = [
+  { key: "check", title: "Check these first" },
+  { key: "private", title: "Private or admin access" },
+  { key: "everyday", title: "Everyday access only", fold: true },
+  { key: "system", title: "Website and system accounts", fold: true },
+];
 
-function Grant({ g }: { g: AccessGrant }) {
-  const flagged = g.holders.filter((h) => h.flags.length).length;
+const ends = (i: HeldItem) => (i.expires ? ` (ends ${shortDate(i.expires)})` : "");
+
+/** One person, shut to a line: their name, anything to check, and the private things they can open. */
+function Person({ p }: { p: ReviewPerson }) {
+  const first = p.reasons.slice(0, 3).map((r) => REASONS[r]).join(", ");
+  const more = p.reasons.length - 3;
   return (
-    <details className="grant" open={g.sensitive.length > 0}>
-      <summary>
-        <span>{g.label} <span className="muted">({g.holders.length} {g.holders.length === 1 ? "person" : "people"}{flagged ? `, ${flagged} flagged` : ""})</span></span>
-      </summary>
-      <p className="grant-meta">
-        <span className="muted small">{KIND[g.kind]}{g.name && g.name !== g.label ? ` · ${g.name}` : ""}</span>
-        {g.sensitive.map((r) => <span key={r} className="tag">{REASONS[r]}</span>)}
-        {g.url && <a href={g.url} target="_blank" rel="noopener noreferrer" className="link-btn">Open in Salesforce<span className="sr-only"> (opens a new tab)</span></a>}
-      </p>
-      <table className="dtable">
-        <thead><tr><th scope="col">Person</th><th scope="col">Profile</th><th scope="col">Last sign-in</th><th scope="col">Check</th></tr></thead>
-        <tbody>
-          {g.holders.map((h) => (
-            <tr key={h.userId}>
-              <td data-label="Person">
-                {h.url ? <a className="link-btn plink" href={h.url} target="_blank" rel="noopener noreferrer">{h.name}<span className="sr-only"> in Salesforce (opens a new tab)</span></a> : h.name}
-                {h.type && <span className="muted small"> · {h.type}</span>}
-              </td>
-              <td data-label="Profile">{h.profile ?? "–"}</td>
-              <td data-label="Last sign-in">{h.lastLogin ? shortDate(h.lastLogin) : "Never"}{h.expires && <span className="muted small gov-sub">Access ends {shortDate(h.expires)}</span>}</td>
-              <td data-label="Check">{h.flags.length ? h.flags.map((f) => <span key={f} className="tag tag-miss">{FLAGS[f]}</span>) : <span className="muted">–</span>}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </details>
+    <li>
+      <details className="grant">
+        <summary>
+          <span className="gov-who">
+            <strong>{p.name}</strong>
+            {p.flags.map((f) => <span key={f} className="tag tag-miss">{FLAGS[f]}</span>)}
+            {first && <span className="muted small">{first}{more > 0 && ` and ${more} more`}</span>}
+          </span>
+        </summary>
+        <p className="grant-meta">
+          <span className="muted small">
+            {p.profile && <>{p.profile} profile · </>}{p.type && <>{p.type} account · </>}{p.lastLogin ? `Last sign-in ${shortDate(p.lastLogin)}` : "Never signed in"}
+          </span>
+          {p.url && <a href={p.url} target="_blank" rel="noopener noreferrer" className="link-btn">Open in Salesforce<span className="sr-only">: {p.name} (opens a new tab)</span></a>}
+        </p>
+        {p.sensitive.length > 0 && (
+          <ul className="gov-held">
+            {p.sensitive.map((i) => <li key={i.key}><strong>{i.label}</strong>{ends(i)}: {i.reasons.map((r) => REASONS[r]).join(", ")}</li>)}
+          </ul>
+        )}
+        {p.other.length > 0 && <p className="gov-other">{p.sensitive.length > 0 ? "Also has: " : "Has: "}{p.other.map((i) => i.label + ends(i)).join(", ")}</p>}
+      </details>
+    </li>
   );
 }
 
-/** Who holds which permission set, flags, and this quarter's sign-off. Nothing here changes anyone's access. */
+function People({ rows, what }: { rows: ReviewPerson[]; what?: string }) {
+  const list = (shown: ReviewPerson[]) => <ul className="gov-people">{shown.map((p) => <Person key={p.userId} p={p} />)}</ul>;
+  return what ? <FirstRows rows={rows} what={what}>{list}</FirstRows> : list(rows);
+}
+
+/** Everyone who holds access, once each, and this quarter's sign-off. Nothing here changes anyone's access. */
 export function AccessReviewPanel() {
   const { data, err, retry } = useData(access, "gov-access");
   const [saved, setSaved] = useState<AccessData | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [failed, setFailed] = useState("");
+  const said = useRef<HTMLParagraphElement>(null);
   const d = saved ?? data;
+  const people = useMemo(() => (d ? byPerson(d.grants) : []), [d]);
+  const check = people.filter((p) => p.group === "check").length;
+
+  // The form folds away once the review is saved, so the focus goes to the line that says it was.
+  useEffect(() => { if (saved) said.current?.focus(); }, [saved]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    setMsg(null);
+    setFailed("");
     try {
       setSaved(await review(note.trim()));
       setNote("");
-      setMsg({ ok: true, text: "Saved. The list as it stands now is kept with your review in Salesforce." });
     } catch (x) {
-      setMsg({ ok: false, text: errorText(x) });
+      setFailed(errorText(x));
     } finally {
       setBusy(false);
     }
   }
 
+  const form = d && (
+    <form className="gov-form" onSubmit={submit}>
+      <label className="note">
+        What did you change? (optional)
+        <textarea value={note} maxLength={NOTE_MAX} rows={2} disabled={busy} onChange={(e) => setNote(e.target.value)} />
+      </label>
+      <button type="submit" className="btn-red" disabled={busy}>{busy ? "Saving…" : `Mark ${quarterLabel(d.quarter)} reviewed`}</button>
+      {failed && <p className="error" role="alert">{failed}</p>}
+    </form>
+  );
+
   return (
-    <Section id="access" title="Quarterly access review"
-      hint="Who holds which permission set in Salesforce. Once a quarter, an admin looks down each list, takes off access people no longer need (in Salesforce Setup, or on the Staff access page for the app's own roles), then marks the review done here. Nothing on this page changes anyone's access.">
+    <Section id="access" title="Quarterly access review">
       {err ? <LoadError err={err} retry={retry} /> : !d ? <p className="empty">Loading…</p> : (
         <>
-          {d.done ? (
-            <p className="notice-ok">Reviewed for {quarterLabel(d.quarter)} by {d.done.by ?? "an admin"}{d.done.on && <> on {shortDate(d.done.on)}</>}.</p>
+          {!d.done ? (
+            <p className="notice-plain"><strong>{quarterLabel(d.quarter)} review due {dueDate(d.dueBy)}.</strong>{check > 0 && ` ${check} to check first.`}</p>
           ) : (
-            <p className="notice-plain"><strong>{quarterLabel(d.quarter)} review not done yet.</strong> Due by {dueDate(d.dueBy)}.</p>
+            <p ref={said} tabIndex={-1} className="notice-ok">
+              {saved ? "Saved. " : ""}Reviewed for {quarterLabel(d.quarter)} by {d.done.by ?? "an admin"}{d.done.on && <> on {shortDate(d.done.on)}</>}.
+            </p>
           )}
-          <dl className="facts gov-facts">
-            <div><dt>Active users on these lists</dt><dd>{num(d.people)}</dd></div>
-            <div><dt>Users flagged (switched-off users too)</dt><dd>{num(d.flagged)}</dd></div>
-            <div><dt>Lists</dt><dd>{num(d.grants.length)}</dd></div>
-          </dl>
-          <p className="hint">Flags: {FLAGS.inactive.toLowerCase()} (access left on), no sign-in for {d.staleDays} days, or never signed in. Profiles are listed only when they give admin powers or a WCF safety, score, spending or approvals permission.</p>
+          <p className="hint">Open a person to see everything they can use. If they no longer need something, take it off under Roles or in Salesforce, then mark the review done.</p>
 
-          {[0, 1, 2].map((r) => {
-            const gs = d.grants.filter((g) => rank(g) === r);
-            if (!gs.length) return null;
-            return (
-              <div key={r} className="grant-group">
-                <h3>{RANK_HEAD[r]}</h3>
-                {gs.map((g) => <Grant key={g.kind + g.id} g={g} />)}
-              </div>
+          {GROUPS.map(({ key, title, fold }) => {
+            const rows = people.filter((p) => p.group === key);
+            if (!rows.length) return null;
+            const head = `${title} (${num(rows.length)})`;
+            return fold ? (
+              <details key={key} className="gov-fold"><summary>{head}</summary><People rows={rows} what="accounts" /></details>
+            ) : (
+              <div key={key} className="grant-group"><h3>{head}</h3><People rows={rows} /></div>
             );
           })}
-          {d.grants.length === 0 && <p className="empty">Nothing is assigned.</p>}
+          {people.length === 0 && <p className="empty">Nobody has been given any access.</p>}
 
-          <form className="update gov-form" onSubmit={submit}>
-            <fieldset disabled={busy}>
-              <legend>{d.done ? `Record another review for ${quarterLabel(d.quarter)}` : `Mark ${quarterLabel(d.quarter)} reviewed`}</legend>
-              <label className="note">
-                What did you change? (optional)
-                <textarea value={note} maxLength={NOTE_MAX} rows={3} onChange={(e) => setNote(e.target.value)} placeholder="For example: took the score viewer off someone who left" />
-              </label>
-              <button type="submit" className="btn-red" disabled={busy}>{busy ? "Saving…" : "Mark reviewed"}</button>
-            </fieldset>
-            {msg && <p className={msg.ok ? "notice-ok" : "error"} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
-          </form>
+          {d.done ? <details className="gov-fold"><summary>Record another review</summary>{form}</details> : form}
 
           {d.history.length > 0 && (
-            <>
-              <h3>Past reviews</h3>
-              <table className="dtable">
-                <thead><tr><th scope="col">Quarter</th><th scope="col">When</th><th scope="col">Who</th><th scope="col">People</th><th scope="col">Flagged</th><th scope="col">Note</th></tr></thead>
-                <tbody>
-                  {d.history.map((h, i) => (
-                    <tr key={(h.on ?? "") + i}>
-                      <td data-label="Quarter">{quarterLabel(h.quarter)}</td>
-                      <td data-label="When">{h.on ? shortDate(h.on) : "–"}</td>
-                      <td data-label="Who">{h.by ?? "–"}</td>
-                      <td data-label="People">{num(h.people)}</td>
-                      <td data-label="Flagged">{num(h.flagged)}</td>
-                      <td data-label="Note">{h.note ? <span className="details-text">{h.note}</span> : <span className="muted">–</span>}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </>
+            <details className="gov-fold">
+              <summary>Past reviews ({d.history.length})</summary>
+              <ul className="rows">
+                {d.history.map((h, i) => (
+                  <li key={(h.on ?? "") + i}>
+                    <strong>{quarterLabel(h.quarter)}</strong>
+                    <span className="row-meta">{h.by ?? "An admin"}{h.on && ` · ${shortDate(h.on)}`}</span>
+                    {h.note && <span className="row-note details-text">{h.note}</span>}
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
         </>
       )}

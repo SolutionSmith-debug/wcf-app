@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ApiError } from "../lib/api";
 import { memberError } from "./api";
+import { Wrong, wrongProps } from "./parts";
 import { MAX_ZOOM, draw, openPicture, startFraming, type Framing } from "./photo-crop";
 
 /** A picture opened on this device, and how the square sits on it. */
@@ -28,8 +29,8 @@ export const PhotoWho = ({ supporter = false }: { supporter?: boolean }) => supp
 );
 
 /** children: what goes under the preview once there is one (a Save button). tips: for a picture that isn't of a member. */
-export function PhotoPicker({ label, picked, onPick, disabled, required = false, supporter = false, tips, children }: {
-  label: string; picked: Picked | null; onPick: (p: Picked) => void; disabled: boolean; required?: boolean; supporter?: boolean; tips?: string[]; children?: ReactNode;
+export function PhotoPicker({ label, picked, onPick, disabled, required = false, supporter = false, tips, wrong, children }: {
+  label: string; picked: Picked | null; onPick: (p: Picked) => void; disabled: boolean; required?: boolean; supporter?: boolean; tips?: string[]; wrong?: string; children?: ReactNode;
 }) {
   const id = useId();
   const [problem, setProblem] = useState<string | null>(null);
@@ -71,7 +72,8 @@ export function PhotoPicker({ label, picked, onPick, disabled, required = false,
       <div className="field">
         <label htmlFor={id}>{label}</label>
         <p className="hint" id={`${id}-h`}>On a phone you can take one now or pick one you have. We make it smaller on this device before it&rsquo;s sent, which also leaves out where it was taken.</p>
-        <input ref={input} id={id} type="file" accept="image/*" required={required && !picked} aria-describedby={`${id}-h`} disabled={disabled} onChange={(e) => void pick(e.target.files?.[0])} />
+        {!problem && <Wrong id={id} text={wrong} />}
+        <input ref={input} id={id} {...wrongProps(id, problem ? undefined : wrong, `${id}-h`)} type="file" accept="image/*" required={required && !picked} disabled={disabled} onChange={(e) => void pick(e.target.files?.[0])} />
         {problem && <p className="error" role="alert">{problem}</p>}
       </div>
       {picked && (
