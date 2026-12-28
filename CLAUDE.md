@@ -93,7 +93,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   goals and the filed figures on how WCF used its money, each with its years and source: never added to or compared with the other views.
 - QuickBooks (`worker/quickbooks.ts`; Seth, Dec 23 2026): this file is read only by our own rule, because Intuit has no read-only permission. One
   function there talks to QuickBooks: GET only, the Profit and Loss report and the company's name. Account names and monthly totals leave the
-  Worker, nothing is saved, and the keys are encrypted in D1. The books aren't split by program: never show a split no record holds.
+  Worker, nothing is saved, and the keys are encrypted in D1. Only `books-post.ts` (below) writes. The books aren't split by program: never show a split no record holds.
 - Ads and website results (`/ads`, `worker/marketing.ts`; Seth and A.J., Dec 24 2026): Meta ads, Google Ads, the Google Ad Grant and Google
   Analytics, for super admins and the community relations track; if Salesforce can't say who someone is, the answer is no. It only reads: ads are
   changed in Meta and Google. Totals and campaign names only, never a person or a page address. The Ad Grant is free advertising, never added to what
@@ -120,12 +120,12 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   never in a track. The add-on has its own key and two switches of its own, off until WCF turns them on; it can hide a product, never delete one.
   Members-only products are private in WordPress. Members pay on the website, which is told what they picked and never who they are: no name, account or
   program ever goes with an order, and there is no member discount. The live shop is changed only with Seth's OK.
-- Stripe to QuickBooks (`/finance/stripe`, `worker/books-sort.ts`, `books-stripe.ts`, `books-post.ts`, `books-page.ts`; Seth, Dec 23 2026): **practice company only**, on its own
-  connection and keys (`QBO_TEST_…`), never the read-only one to WCF's real company. Writing to
-  WCF's real books needs Seth's separate yes. Creates one journal entry a day and one transfer a payout, never edits or deletes.
+- Stripe to QuickBooks (`/finance/stripe`, `worker/books-sort.ts`, `books-stripe.ts`, `books-post.ts`, `books-page.ts`; Seth, Dec 23 2026): `BOOKS_WRITE` is "practice" (a
+  practice company, own connection and `QBO_TEST_…` keys) or "real" (WCF's real books, over the Spending page's connection; Seth's yes, Dec 28 2026: "once
+  practice checks out"). The real books start on Nov 20 2026 and never earlier: those days were entered by hand. One journal entry a day and one transfer a payout, never edits or deletes.
   Stripe is read with a restricted key. A payment it can't place goes to "unsorted" with a reason, never to a guess. No donor or
   buyer name goes to QuickBooks. No second connector for the shop: its orders are already in Stripe. D1 keeps ids, days and
-  reasons, no amounts. Runs daily; the page is for the Spending role and never an agent tool.
+  reasons, no amounts, and a hash of the company's number. Runs daily; the page is for the Spending role and never an agent tool.
 
 ## Member side rules
 - The Contact comes only from the signed-in session, never from the request. Member data routes
