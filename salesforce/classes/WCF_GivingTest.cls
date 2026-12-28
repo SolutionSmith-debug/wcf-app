@@ -447,7 +447,7 @@ private class WCF_GivingTest {
         Test.stopTest();
         System.assertEquals('You did that', WCF_Thanks.testSent[0].getSubject());
         System.assertEquals(200, call(dev(), 'POST', 'sample', null, new Map<String, Object>{ 'subject' => '', 'message' => 'Hi.' }).get('_status'));
-        System.assertEquals(WCF_Thanks.SUBJECT, WCF_Thanks.testSent[1].getSubject());
+        System.assertEquals(WCF_Thanks.USUAL_SUBJECT, WCF_Thanks.testSent[1].getSubject());
         System.assertEquals(new List<String>{ dev().Email }, WCF_Thanks.testSent[1].getToAddresses());
     }
 

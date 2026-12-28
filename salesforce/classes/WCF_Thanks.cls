@@ -35,7 +35,7 @@ public without sharing class WCF_Thanks implements Callable {
     /** More than this in one day waits for the next run. */
     static final Integer MAX_PER_RUN = 150;
 
-    public static final String SUBJECT = 'Thank you from Warriors Choice Foundation';
+    public static final String USUAL_SUBJECT = 'Thank you from Warriors Choice Foundation';   // not SUBJECT: Apex ignores case, so a "subject" passed in would hide it
     static final String FROM_ADDRESS = 'info@warriorschoice.org';
     static final String CONTACT_ADDRESS = 'communityrelations@warriorschoice.org';
     static final String LOGO = 'https://warriorschoice.org/wp-content/uploads/2025/04/WCF-Landing-Page-Script_-e1743697050452-1024x132.png';
@@ -231,7 +231,7 @@ public without sharing class WCF_Thanks implements Callable {
         Id sender = senderId();
         if (sender != null) m.setOrgWideEmailAddressId(sender);
         m.setToAddresses(new List<String>{ toAddress });
-        m.setSubject(String.isBlank(subject) ? SUBJECT : subject);
+        m.setSubject(String.isBlank(subject) ? USUAL_SUBJECT : subject);
         m.setHtmlBody(html(firstName, words, gift));
         m.setPlainTextBody(text(firstName, words, gift));
         m.setSaveAsActivity(false);
@@ -277,8 +277,8 @@ public without sharing class WCF_Thanks implements Callable {
         }
         body += p('Questions? Just reply to this email, or write to us at <a href="mailto:' + CONTACT_ADDRESS + '" style="color:#1B1E22;text-decoration:underline;">' + CONTACT_ADDRESS + '</a>.')
             + '<p style="color:#1B1E22;font-size:16px;line-height:1.6;margin-bottom:0;">Thank you,<br/><strong>Warriors Choice Foundation</strong></p>';
-        String preview = gift == null ? (paragraphs(words).isEmpty() ? SUBJECT : paragraphs(words)[0].abbreviate(100)) : 'Thank you for your gift of ' + money(gift.amount) + '.';
-        return WCF_EmailLayout.darkSafe('<!DOCTYPE html><html lang="en">' + WCF_EmailLayout.head().replace('</head>', '<title>' + SUBJECT + '</title></head>') + '<body style="margin:0;padding:0;background-color:#f4f5f6;">'
+        String preview = gift == null ? (paragraphs(words).isEmpty() ? USUAL_SUBJECT : paragraphs(words)[0].abbreviate(100)) : 'Thank you for your gift of ' + money(gift.amount) + '.';
+        return WCF_EmailLayout.darkSafe('<!DOCTYPE html><html lang="en">' + WCF_EmailLayout.head().replace('</head>', '<title>' + USUAL_SUBJECT + '</title></head>') + '<body style="margin:0;padding:0;background-color:#f4f5f6;">'
             + '<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#f4f5f6;">' + e(preview) + '</div>'
             + '<div style="background:#f4f5f6;padding:24px 0;font-family:Arial,Helvetica,sans-serif;"><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border:1px solid #e3e5e8;border-radius:8px;">'
             + '<tr><td style="background:#0D0E10;padding:18px 24px;text-align:center;"><img src="' + LOGO + '" alt="Warriors Choice Foundation" width="260" style="max-width:260px;height:auto;border:0;"/></td></tr>'
