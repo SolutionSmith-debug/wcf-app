@@ -464,7 +464,7 @@ describe("sample data (localhost)", () => {
     // A super admin closes it: members see that, and can't post.
     const closed = await say("settings", { ...o.settings, open: false }, staff, "/api/forum/");
     expect(closed.status).toBe(200);
-    expect(await feed()).toEqual({ open: false, posting: false, photos: false, messages: false, spaces: [], asks: [], topics: [], groups: [], since: null, notices: null });
+    expect(await feed()).toEqual({ open: false, posting: false, photos: false, messages: false, spaces: [], asks: [], topics: [], groups: [], since: null, notices: null, studies: true });
     expect([(await say("post", { space: f.spaces[0].ref, title: "Hello", text: "Still there?" })).status]).toEqual([409]);
   });
 

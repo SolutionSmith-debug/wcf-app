@@ -60,6 +60,7 @@ import { leaderboardStaff } from "./leaderboard-staff";
 import { workouts } from "./workouts";
 import { fitnessStaff } from "./fitness-staff";
 import { messages } from "./messages";
+import { healthStudies } from "./health-studies";
 import { nearby } from "./nearby";
 import { access } from "./member-access";
 import { photo } from "./photo";
@@ -552,6 +553,8 @@ member.route("/signup", signup);
 member.route("/hours", memberHours);
 // The member community: class and graduates spaces (forum.ts). Off unless MEMBER_COMMUNITY is "1".
 member.route("/forum", forum);
+// "Health studies" on the same page: new studies from PubMed (health-studies.ts). Off unless HEALTH_STUDIES is "1".
+member.route("/health-studies", healthStudies);
 // Private messages between two classmates or two graduates (messages.ts). Off with the community, and until a super admin switches them on.
 member.route("/messages", messages);
 // Their workout log, and WCF's workouts, challenges and recipes (fitness.ts). Off unless MEMBER_FITNESS is "1".

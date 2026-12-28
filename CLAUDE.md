@@ -348,6 +348,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   (`worker/forum-staff.ts`, `forum-video.ts`, `src/components/WcfPostForm.tsx`, Apex `WCF_ForumFeatures`). Members see them once something is there. Never fill The standard with a method nobody at WCF wrote.
 - A post about a person shows to that person first, whole, and to nobody else before their own yes (`answer`; under To do as well). They can take it back at any time; a moderator can't show
   it without a yes, and nobody writes one about themselves. Staff decide who earned something: never counted from a workout log, no trips. The log never gets who a post is about.
+- "Health studies" (Seth, Dec 28 2026: "Send the live feed to members"; `worker/health-studies.ts`, `src/lib/health-studies.ts`, `src/member/HealthStudies.tsx`): a tab on Community with PubMed's newest
+  studies on four fixed subjects. Off unless `HEALTH_STUDIES` is "1". Nobody at WCF reads them first and the page says so: never take that line or the disclaimer away while it is true. Titles, journal, day, sort
+  of study and PubMed's link only: never an abstract, a summary, a dose, a seller or a WCF opinion. A sort of study is shown only when PubMed or the title says it. Titles naming suicide or self-harm are left out.
+  People in a program only. Kept in memory for an hour, nowhere else, and nobody records who looked. Never an agent tool. PubMed's terms stay linked. A peptide calculator is not part of this.
 - Their videos are MP4 or MOV in R2 by the same rules as a sponsorship's, saved in the same step as the post, and Salesforce is asked again each time one plays.
 
 ## Fitness page (Seth and A.J., Dec 23 2026: built in instead of connecting Fitbit or similar)

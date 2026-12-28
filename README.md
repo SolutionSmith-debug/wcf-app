@@ -337,6 +337,16 @@ Stripe's own balance.
 | `BOOKS_REAL_ACCOUNTS` (`wrangler secret put`) | the same for WCF's real books. Not a secret, but kept out of this public repository, and a release leaves it as it is |
 | `BOOKS_FROM` (var) | practice only: unix seconds to start from: just after a payout that emptied the Stripe balance |
 
+## Health studies
+A tab on the member Community page with PubMed's newest studies on four fixed subjects (`worker/health-studies.ts`). It updates by
+itself and nobody at WCF reads the studies first: the page says so. WCF's attorney should read its disclaimer before real members see it.
+
+| Setting | What |
+| --- | --- |
+| `HEALTH_STUDIES` (var) | `1` = on. Anything else is off, and the tab isn't there |
+| `PUBMED_CONTACT` (var, in `wrangler.local.jsonc`) | the address PubMed can write to; its rules ask for one |
+| `PUBMED_KEY` (secret, optional) | a free key from an NCBI account. PubMed counts requests by network address, and a Worker shares its address with strangers, so without a key it says "too many" more often. The app asks again twice, then shows the last list |
+
 ## Website events
 Staff with the Salesforce permission set `WCF_Website_Events` post, edit, take down and archive the
 events on warriorschoice.org from **Website events**. The lists stay WordPress content: the app reads
