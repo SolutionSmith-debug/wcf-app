@@ -237,8 +237,8 @@ describe("sample data", () => {
 });
 
 describe("undoing a merge where Salesforce has duplicate rules", () => {
-  // An Apex test can't switch a duplicate rule on, so this reads the class: the two saves on a person must pass one.
-  it("lets both saves on a person pass a duplicate rule", () => {
+  // An Apex test can't switch a duplicate rule on, so this reads the class: the two saves on a person must pass one that warns.
+  it("lets both saves on a person pass a duplicate rule that warns", () => {
     const part = (from: string, to: string) => apex.slice(apex.indexOf(from), apex.indexOf(to, apex.indexOf(from)));
     expect(part("static Database.DMLOptions pastDuplicates(", "return o;")).toContain("o.DuplicateRuleHeader.allowSave = true;");
     expect(part("static void restoreKept(", "\n    }\n")).toContain("Database.update(fix, pastDuplicates(true))");

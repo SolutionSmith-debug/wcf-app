@@ -710,7 +710,7 @@ public without sharing class WCF_PersonMerge {
         if (touched) Database.update(fix, pastDuplicates(true));
     }
 
-    /** Two records an undo separates look alike by nature, so a duplicate rule must not refuse either one. */
+    /** Two records an undo separates look alike by nature, so a duplicate rule that warns must not refuse either one. One set to Block still does. */
     static Database.DMLOptions pastDuplicates(Boolean allOrNone) {
         Database.DMLOptions o = new Database.DMLOptions();
         o.DuplicateRuleHeader.allowSave = true;

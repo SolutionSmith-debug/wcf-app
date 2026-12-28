@@ -1266,7 +1266,8 @@ Finds records that may be the same person, asks for the merge, carries it out on
   (or makes them again if the recycle bin was emptied), moves each record back if it is still on the kept record, makes
   again the few kinds that can't be moved (notes, attachments, campaign sign-ups, relationships, affiliations), and
   restores the kept record's fields unless someone changed them since. Anything that couldn't go back is listed on the page.
-  Both of those saves on a person pass a duplicate rule that would warn or block. Still read the org's Contact duplicate rules before merging goes live there.
+  Both of those saves on a person pass a duplicate rule that warns. Nothing in Apex passes one set to Block (tried in LetterFix, Dec 28 2026): the undo is refused and nothing
+  changes. So read the org's Contact duplicate rules before merging goes live there, and don't merge while an active one blocks.
 - If the app is not available, an admin can still get a person back: Recycle Bin (15 days) for the person, then the Ids in
   the merge's `Rows__c` for what belonged to them.
 - The copy is personal data: when WCF deletes someone's data on request, delete their `WCF_Merge__c` rows too.
