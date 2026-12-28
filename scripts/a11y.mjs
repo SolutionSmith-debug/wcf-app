@@ -1041,6 +1041,9 @@ const memberSteps = (t) => [
     await t.go("/member/apply?step=3");
     await t.page.check("#q-pets");
     await t.page.click("text=Add another pet");
+    await t.page.click("button:has-text('Remove pet 2')");
+    await t.page.waitForSelector("fieldset.group-row:focus", { timeout: 2000 }).catch(() => fail("apply: the keyboard lost its place after a set was removed"));
+    await t.page.click("text=Add another pet");
     await t.page.click("button[type=submit]");
     await t.page.waitForSelector("#left-h");
   }],

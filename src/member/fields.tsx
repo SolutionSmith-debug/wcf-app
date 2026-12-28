@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FILE_TYPES, MAX_FILE, fileType, maxOf, type Answer, type Block, type Group, type Note, type Question } from "../lib/form";
 import type { ApplicationView } from "../lib/types";
 import { memberApi, memberError } from "./api";
@@ -112,10 +112,18 @@ export function Field({ q, id, value, error, onChange, children }: FieldProps) {
 export function GroupField({ g, id, rows, errors, onChange }: { g: Group; id: string; rows: Record<string, string>[]; errors: Map<string, string>; onChange: (rows: Record<string, string>[]) => void }) {
   // There is always one set to fill in. It only counts once something is typed.
   const shown = rows.length ? rows : [{}];
+  // The button that was pressed goes away with its set, so the keyboard moves to the set now in its place, or the one before it.
+  const box = useRef<HTMLDivElement>(null);
+  const [removed, setRemoved] = useState<{ n: number } | null>(null);
+  useEffect(() => {
+    if (!removed) return;
+    const sets = box.current?.querySelectorAll<HTMLElement>("fieldset.group-row");
+    sets?.[Math.min(removed.n, sets.length - 1)]?.focus();
+  }, [removed]);
   return (
-    <div className="stack group">
+    <div className="stack group" ref={box}>
       {shown.map((row, n) => (
-        <fieldset key={n} className="group-row">
+        <fieldset key={n} className="group-row" tabIndex={-1}>
           <legend>{g.label} {n + 1}</legend>
           {g.items.map((q) => (
             <Field key={q.key} q={q} id={`${id}.${n}.${q.key}`} value={row[q.key]} error={errors.get(`${g.key}.${n}.${q.key}`)}
@@ -125,7 +133,7 @@ export function GroupField({ g, id, rows, errors, onChange }: { g: Group; id: st
                 return typeof v === "string" ? { ...rest, [q.key]: v } : rest;
               }))} />
           ))}
-          {shown.length > 1 && <button type="button" className="btn-line" onClick={() => onChange(shown.filter((_, k) => k !== n))}>Remove {g.label.toLowerCase()} {n + 1}</button>}
+          {shown.length > 1 && <button type="button" className="btn-line" onClick={() => { onChange(shown.filter((_, k) => k !== n)); setRemoved({ n }); }}>Remove {g.label.toLowerCase()} {n + 1}</button>}
         </fieldset>
       ))}
       {shown.length < g.max && <button type="button" className="btn-line" onClick={() => onChange([...shown, {}])}>{g.add}</button>}
