@@ -17,6 +17,9 @@ import {
   commandLesson, openPracticeRef, openUploadRef, practiceLog, removePractice, removeUpload, setLevel, uploadFile, type UploadFields,
 } from "./handler-data";
 import { expensePdf } from "./expense-pdf";
+import { dogRecord } from "./dog-tag-data";
+import { trainingHistoryPdf } from "./training-history-pdf";
+import { PlaceNo, cleanPoint, findWhere, openWhere } from "./training-weather";
 import { asItComes, cleanFileName, fileHeaders, serveStored, sniff, storedHead } from "./media";
 import { PHOTO_CHANGE_LIMIT, picture } from "./photo-data";
 import { log, noInput, requireMember, wait } from "./member";
@@ -31,7 +34,8 @@ import {
   addYears, categoriesFor, daysBetween, expenseFile, expensePeriod, isAmount, isDay, type UploadKind,
 } from "../src/lib/handler";
 import { typedAmount } from "../src/lib/format";
-import { BACK_DAYS, MINUTES_MAX, SKILLS_MAX, SKILL_MAX_LEN, hasLevel, isPercent } from "../src/lib/practice";
+import { BACK_DAYS, MINUTES_MAX, SKILLS_MAX, SKILL_MAX_LEN, hasLevel, historyAsk, isPercent } from "../src/lib/practice";
+import { PLACE_MAX, PLACE_NAME_MAX, isTime } from "../src/lib/training-weather";
 
 export const handler = new Hono<{ Bindings: Env; Variables: MemberVars }>();
 handler.use("*", requireMember);
@@ -47,6 +51,9 @@ const slowPieces = (c: MC) => slowDown(c.env, "handler-pieces", c.get("member").
 const CHANGE_LIMIT: Limit = { free: 60, capS: 600, quietS: NIGHT_S };
 /** Practice sessions: a few a day is normal; this only stops a script. */
 const PRACTICE_LIMIT: Limit = { free: 30, capS: 3600, quietS: NIGHT_S };
+/** Looking up a place and its weather: a few tries for one practice is normal. */
+const WHERE_LIMIT: Limit = { free: 30, capS: 600, quietS: NIGHT_S };
+const HISTORY_LIMIT: Limit = { free: 10, capS: 600, quietS: NIGHT_S };
 /** The sliders save by themselves, so someone going down the whole list sends one for each command. */
 const LEVEL_LIMIT: Limit = { free: 120, capS: 600, quietS: NIGHT_S };
 const MEDIA_TOKEN_S = 6 * 3600;
@@ -503,27 +510,53 @@ handler.get("/practice", noInput, async (c) => {
   }
 });
 
-const PRACTICE_KEYS = ["dog", "date", "minutes", "skills", "note"];
+const PRACTICE_KEYS = ["dog", "date", "minutes", "skills", "note", "where", "placeName"];
+/** A day a practice can be logged for: today or up to 30 days back. */
+const practiceDay = (x: unknown): string | null => { const today = etToday(); return isDay(x) && x <= today && daysBetween(x, today) <= BACK_DAYS ? x : null; };
 
-/** Log one session: which dog, the day (up to 30 days back), whole minutes, the skills, and a note. Nothing else. */
+/** Where they trained, from the browser's location or a typed address or ZIP code, and the weather there at that time. Saves nothing. */
+handler.post("/practice/weather", noInput, requireAppWrite, async (c) => {
+  const m = c.get("member");
+  const b = await jsonObject(c);
+  if (!b || Object.keys(b).some((k) => !["date", "time", "place", "lat", "lng"].includes(k))) return c.json({ error: "bad_request" }, 400);
+  const date = practiceDay(b.date), typed = text(b.place, PLACE_MAX), here = "lat" in b || "lng" in b, at = here ? cleanPoint(b.lat, b.lng) : null;
+  if (!date || !isTime(b.time) || typed === "bad" || (here ? !at || typed : !typed)) return c.json({ error: "bad_place" }, 400);
+  const wait_s = await slowDown(c.env, "handler-where", m.memberId, WHERE_LIMIT);
+  if (wait_s) return wait(c, wait_s);
+  try {
+    return c.json(await findWhere(c.env, m.contactId, { date, time: b.time, typed, at }, mock(c)));
+  } catch (e) {
+    if (e instanceof PlaceNo) return c.json({ error: e.code }, e.code === "place_down" ? 502 : 400);
+    return trouble(c, "practice_where", e);
+  }
+});
+
+/**
+ * Log one session: which dog, the day (up to 30 days back), whole minutes, the skills, and a note. Nothing else, except where
+ * they trained: the sealed answer from the route above, and what they call the place.
+ */
 handler.post("/practice", noInput, requireAppWrite, async (c) => {
   const m = c.get("member");
   const b = await jsonObject(c);
   if (!b || Object.keys(b).some((k) => !PRACTICE_KEYS.includes(k))) return c.json({ error: "bad_request" }, 400);
   const dog = await openDogRef(c.env, m.contactId, b.dog);
   if (!dog) return c.json({ error: "bad_dog" }, 400);
-  const today = etToday();
-  const date = isDay(b.date) && b.date <= today && daysBetween(b.date, today) <= BACK_DAYS ? b.date : null;
+  const date = practiceDay(b.date);
   const minutes = typeof b.minutes === "number" && Number.isInteger(b.minutes) && b.minutes >= 1 && b.minutes <= MINUTES_MAX ? b.minutes : null;
   const raw = Array.isArray(b.skills) ? (b.skills as unknown[]) : null;
   const skills = raw?.filter((k): k is string => typeof k === "string" && k.length > 0 && k.length <= SKILL_MAX_LEN) ?? [];
   const note = text(b.note, NOTE_MAX);
   if (!date || minutes === null || !raw || skills.length !== raw.length || !skills.length || skills.length > SKILLS_MAX
     || new Set(skills).size !== skills.length || note === "bad") return c.json({ error: "bad_details" }, 400);
+  const placeName = text(b.placeName, PLACE_NAME_MAX);
+  if (placeName === "bad" || (placeName && b.where === undefined)) return c.json({ error: "bad_details" }, 400);
+  const found = b.where === undefined ? null : await openWhere(c.env, m.contactId, date, b.where);
+  if (b.where !== undefined && !found) return c.json({ error: "place_again" }, 400);
+  const where = found && { ...found, name: placeName };
   const wait_s = await slowDown(c.env, "handler-practice", m.memberId, PRACTICE_LIMIT);
   if (wait_s) return wait(c, wait_s);
   try {
-    const session = await addPractice(c.env, m.contactId, { dogId: dog.id, date, minutes, skills, note }, mock(c), saveKey(c));
+    const session = await addPractice(c.env, m.contactId, { dogId: dog.id, date, minutes, skills, note, where }, mock(c), saveKey(c));
     await log(c, "handler.practice", m.contactId, "ok");
     return c.json({ session });
   } catch (e) {
@@ -563,6 +596,21 @@ handler.get("/practice/lesson/:skill", noInput, async (c) => {
     return c.json({ lesson: await commandLesson(c.env, c.get("member").contactId, skill, mock(c)) });
   } catch (e) {
     return trouble(c, "practice_lesson", e);
+  }
+});
+
+/** The training history for one of their dogs, as a PDF made now and kept nowhere. The file's name says the days, and whether their notes go in. */
+handler.get("/practice/history/:dog/:file", noInput, async (c) => {
+  const m = c.get("member"), dog = await openDogRef(c.env, m.contactId, c.req.param("dog")), today = etToday(), want = historyAsk(c.req.param("file"), today);
+  if (!dog || !want) return c.json({ error: "not_found" }, 404);
+  const wait_s = await slowDown(c.env, "handler-history", m.memberId, HISTORY_LIMIT);
+  if (wait_s) return wait(c, wait_s);
+  try {
+    const bytes = trainingHistoryPdf(await dogRecord(c.env, m.contactId, dog.id, mock(c), want), want, today);
+    await log(c, "handler.training_history", m.contactId, "ok");
+    return new Response(bytes, { headers: { "Content-Type": "application/pdf", "Content-Disposition": 'attachment; filename="WCF-dog-training-history.pdf"', "Content-Length": String(bytes.length) } });
+  } catch (e) {
+    return trouble(c, "practice_history", e);
   }
 });
 

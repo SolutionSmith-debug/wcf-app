@@ -9,6 +9,7 @@ import type { OwnAnswers } from "../lib/about-you";
 import type { DogInsurance, MemberTags, TagPart, TagText } from "../lib/dog-tag";
 import type { FromWcf } from "../lib/reach";
 import type { CommandLevel, PracticeLog, PracticeSession } from "../lib/practice";
+import type { WhereFound } from "../lib/training-weather";
 import type { Lesson } from "../lib/training-types";
 import type { ApplicationData, ApplicationPay, ApplicationView, BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberDevice, MemberGraduates, MemberHome, MemberNearby, MemberPasskeys, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
 import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
@@ -187,7 +188,9 @@ export const memberApi = {
   amendUpload: (ref: string, v: Record<string, unknown>) => post<{ upload: HandlerUpload }>(`/handler/uploads/${encodeURIComponent(ref)}/amend`, v),
   removeUpload: (ref: string) => post<{ ok: true }>(`/handler/uploads/${encodeURIComponent(ref)}/remove`),
   practice: () => send<PracticeLog>("/api/member/handler/practice"),
-  logPractice: (v: { dog: string; date: string; minutes: number; skills: string[]; note: string }) => postOnce<{ session: PracticeSession }>("/handler/practice", { ...v }),
+  logPractice: (v: { dog: string; date: string; minutes: number; skills: string[]; note: string; where?: string; placeName?: string }) => postOnce<{ session: PracticeSession }>("/handler/practice", { ...v }),
+  /** Where they trained and its weather. Nothing is saved until the practice is. */
+  practiceWhere: (v: { date: string; time: string } & ({ place: string } | { lat: number; lng: number })) => post<WhereFound>("/handler/practice/weather", { ...v }),
   setLevel: (v: { dog: string; skill: string; percent: number }) => post<{ level: CommandLevel }>("/handler/practice/level", { ...v }),
   commandLesson: (skill: string) => send<{ lesson: Lesson | null }>(`/api/member/handler/practice/lesson/${encodeURIComponent(skill)}`),
   removePractice: (ref: string) => post<{ ok: true }>(`/handler/practice/${encodeURIComponent(ref)}/remove`),
@@ -334,6 +337,11 @@ export function memberError(e: unknown): string {
     case "nothing_shown": return "Tick and fill in what to do with your dog, who to call, or something about your health. Without one of them the page can't help anyone.";
     case "agree_first": return "Read what changed and tick that you understand first.";
     case "bad_phone": return "Check the phone numbers. Use digits, like (555) 010-0101.";
+    case "bad_place": return "Type the time you started and where you were.";
+    case "place_not_found": return "We couldn't find that address. Type the street, city and state, or just the ZIP code.";
+    case "place_down": return "The address search isn't answering right now. Type the ZIP code instead, or try again in a few minutes.";
+    case "not_yet_time": return "That start time hasn't come yet where you are. Check the day and the time.";
+    case "place_again": return "The place and weather were looked up too long ago. Get the weather again, then log the practice.";
     case "bad_dog": case "not_your_dog": return "That dog isn't on your account. Reload the page and try again.";
     case "not_handler": return "This page is for service dog handlers. If you have a WCF dog, email WCF and we'll fix your account.";
     case "too_old": return "That can't be taken back any more. Email WCF if it needs to go.";

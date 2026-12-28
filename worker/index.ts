@@ -169,7 +169,8 @@ app.use("*", async (c, next) => {
   // A file someone uploaded (an /api/ answer with Content-Disposition) is never run as a page, whatever is inside it.
   const path = new URL(c.req.url).pathname;
   // The camera only for the event check-in pages, where staff scan volunteer passes (opened with a full page load).
-  h.set("Permissions-Policy", `camera=${path.startsWith("/check-in/") ? "(self)" : "()"}, microphone=(), geolocation=()`);
+  // Location only on the member side, where a dog handler can press a button to log where they trained. The browser still asks them.
+  h.set("Permissions-Policy", `camera=${path.startsWith("/check-in/") ? "(self)" : "()"}, microphone=(), geolocation=${path.startsWith("/member") ? "(self)" : "()"}`);
   // A dog's emergency page is for whoever has the patch, never for a search engine.
   if (path === "/tag" || path.startsWith("/api/tag/")) h.set("X-Robots-Tag", "noindex, nofollow");
   const file = path.startsWith("/api/") && h.has("Content-Disposition");

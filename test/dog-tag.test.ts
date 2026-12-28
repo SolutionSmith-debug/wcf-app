@@ -4,7 +4,7 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import apex from "../salesforce/classes/WCF_MemberDogTag.cls?raw";
 import { call, makeEnv, pdfWords } from "./helpers";
-import { APP, CONTACT_A, SF_SERVICE, json, type Browser } from "./member-helpers";
+import { APP, CONTACT_A, CONTACT_B, SF_SERVICE, json, type Browser } from "./member-helpers";
 import { member, resetFake, salesforce } from "./handler-fake";
 import { resetTags, tagFake, tf } from "./dog-tag-fake";
 import { dogCardPdf } from "../worker/dog-card-pdf";
@@ -162,6 +162,37 @@ describe("the papers", () => {
     const { words } = pdfWords(new Uint8Array(await r.arrayBuffer()));
     for (const s of ["Training record: Ranger", "Handler of Ranger", "Sample Mutual", "UMB-000123", "Public Access Test", "May 20, 2026", "Module 1: Sample module", "Sit, Down", "2 sessions", "80%", "Only evaluations with a plain pass"]) expect(words).toContain(s);
     expect(words).not.toMatch(/leak|Pat Staff|private note|\b91\b|\b88\b/);
+  });
+
+  it("the training history has the days asked for, with the place, the weather and where it came from", async () => {
+    const get = (file: string, b = a) => b.go(`/api/member/handler/practice/history/${dog}/${file}`);
+    const r = await get("2026-12-02_2026-12-20.pdf");
+    expect([r.status, r.headers.get("content-type")]).toEqual([200, "application/pdf"]);
+    const asked = new URL(tf.calls.find((c) => c.route === "record")!.url).searchParams;
+    expect([asked.get("contact"), asked.get("from"), asked.get("to"), asked.get("notes")]).toEqual([CONTACT_A, "2026-12-02", "2026-12-20", null]);
+    const { words } = pdfWords(new Uint8Array(await r.arrayBuffer()));
+    for (const s of ["Training history: Ranger", "December 2, 2026 to December 20, 2026", "1. December 2, 2026, 20 min", "2:05 PM, Eastern Time", "Hardware store (Near Sampletown, FL)", "humidity 64%", "dew point 59°F",
+      "pressure 30.05 inHg", "Sample Airport (KSMP), 3 miles away, at 1:53 PM EST", "The handler chose to leave their own notes out", "Handler of Ranger, handler", "Public Access Test"]) expect(words).toContain(s);
+    // A day outside the ones asked for is left out even if Salesforce sends it, and so are notes nobody asked for.
+    expect(words).not.toMatch(/Sit, Down|private note|leak|Pat Staff|UMB-000123/);
+    const all = pdfWords(new Uint8Array(await (await get("2026-12-01_2026-12-20_notes.pdf")).arrayBuffer())).words;
+    for (const s of ["private note", "2 sessions, oldest first", "Not recorded"]) expect(all).toContain(s);
+    expect(all).not.toContain("leave their own notes out");
+    // Logged at 9 PM Eastern on the 2nd, which is the 3rd in UTC.
+    expect(all).toMatch(/Logged on December 2, 2026/);
+    for (const bad of ["2026-12-20_2026-12-02.pdf", "2026-12-01_2099-01-01.pdf", "2026-02-30_2026-12-01.pdf", "2026-12-01.pdf", "all.pdf"]) expect((await get(bad)).status, bad).toBe(404);
+    const audit = await env.DB.prepare("SELECT detail FROM audit_log WHERE action = 'handler.training_history'").all();
+    expect(JSON.stringify(audit.results)).not.toMatch(/2026-12|Ranger/);
+    expect(audit.results).toHaveLength(2);
+  });
+
+  it("nobody else can make it, and an answer about someone else makes none", async () => {
+    const b = await member(e, CONTACT_B, "bo@example.org"), url = `/api/member/handler/practice/history/${dog}/2026-12-01_2026-12-20.pdf`;
+    const n = tf.calls.length;
+    expect((await b.go(url)).status).toBe(404);
+    expect(tf.calls.length).toBe(n);
+    tf.lie = CONTACT_B;
+    expect((await a.go(url)).status).toBe(502);
   });
 
   it("the card names nobody and says it isn't proof", async () => {

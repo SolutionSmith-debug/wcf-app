@@ -59,6 +59,12 @@ Sandbox (LetterFix) first; Production only after sign-off.
     the handler's note. Private sharing. Member routes `GET practice`, `POST practice`, `POST practice/remove`
     (the handler's own, for 14 days); staff `GET practice?weeks=1..26` (the "Handler practice" page).
     `WCF_Handler_Uploads` gives staff read and View All on it.
+  - Where they trained and the weather there (Seth and A.J., Dec 28 2026): 16 optional fields on `WCF_Practice_Session__c`, from Start Time and
+    Place to Weather Reading Taken. The app looks the weather up at the National Weather Service and sends it with `POST practice`;
+    `WCF_PracticePlace` checks every value and reads it back. Staff see the fields in Salesforce only. `GET record?from=&to=&notes=1` on
+    `WCF_MemberDogTag` gives the same for the training history PDF. Deploy order: the fields, `WCF_PracticePlace` together with
+    `WCF_MemberHandler`, `WCF_MemberDogTag`, their two tests, then the permission set `WCF_Handler_Uploads`. No new class access: the
+    member service user already runs both. Deploy Salesforce before the app, or a practice saves without its place.
   - Commands on the practice log (Seth, Dec 23 2026): `objects/WCF_Command_Level__c` holds how often a handler says a dog does
     a command when asked (0 to 100, 100 is proficient), one record for each handler, dog and command, with history on the
     number. `POST practice/level` sets it; staff see it on "Handler practice". `objects/WCF_Command_Lesson__c` is what a
