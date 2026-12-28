@@ -9,7 +9,8 @@
     "MEDIA_SHARE": "80",
     "AGENTS": "1",
     "MEMBER_COMMUNITY": "1",
-    "HEALTH_STUDIES": "1",
+    // Off until WCF's attorney has read its disclaimer.
+    "HEALTH_STUDIES": "0",
     "MEMBER_FITNESS": "1",
     "MEMBER_LABS": "1",
     "MEMBER_WORKBOOK": "1",
