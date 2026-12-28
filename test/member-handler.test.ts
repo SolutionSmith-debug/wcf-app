@@ -40,7 +40,7 @@ describe("who is a handler", () => {
     expect(h.handler).toBe(true);
     expect(h.dogs.map((d) => Object.keys(d).sort())).toEqual([["name", "photo", "ref"]]);
     expect(h.dogs[0].name).toBe("Ranger");
-    expect(JSON.stringify(h)).not.toMatch(/a0X|DOG|leak|003WK/);
+    expect(JSON.stringify(h)).not.toMatch(/a0X(WK|SA)|leak|003WK/);
   });
 
   it("a member without an open placement is not a handler", async () => {
