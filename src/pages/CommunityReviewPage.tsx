@@ -162,7 +162,7 @@ function Standing({ d }: { d: ForumOverview }) {
         <li>{d.builtIn ? "Nobody has saved the settings yet, so the built-in ones apply." : `Settings last changed${d.changedBy ? ` by ${d.changedBy}` : ""}${d.changedOn ? `, ${etTime(d.changedOn)}` : ""}.`}</li>
       </ul>
       <p className="hint">
-        Nothing here watches the community for you. A post is read when a moderator opens this page. Watch phrases and members&rsquo; reports only decide which posts are on the list below and which come first: they
+        Nothing here watches the community for you. A post is read when a moderator opens this page. Watch phrases and members&rsquo; reports only decide which posts are under To read and which come first: they
         never replace reading the posts, and they say nothing certain about the person who wrote one.
       </p>
     </Section>
