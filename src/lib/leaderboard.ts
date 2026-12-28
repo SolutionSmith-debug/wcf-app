@@ -119,6 +119,11 @@ export interface ResultInput { event: string; list: LeaderList; mark: number; da
 export interface StaffResult { id: string; name: string; personId: string | null; event: string; list: LeaderList; mark: number; date: string; proof: "photo" | "video" | null; shows: boolean; sentOn: string | null }
 export interface StaffLeaders { waiting: StaffResult[]; posted: StaffResult[]; own: number }
 
+/** The staff leaderboard, open at one event and one list. An address that names neither, or one that isn't there, opens the first. */
+export const staffBoardHref = (event: string, list: LeaderList): string => `/fitness?tab=leaderboard&event=${event}&list=${list.toLowerCase()}`;
+export const staffBoardOf = (event: string | null, list: string | null): { e: LeaderEvent; list: LeaderList } =>
+  ({ e: eventOf(event) ?? LEADER_EVENTS[0]!, list: LEADER_LISTS.find((l) => l.toLowerCase() === list) ?? LEADER_LISTS[0] });
+
 /** The refusal when the videos already shown fill their share of the storage. */
 export const SHOW_FULL = "There's no room to show more videos right now. Uncheck the box to show it, and send it for WCF staff only.";
 

@@ -406,6 +406,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Stretch and bands (Seth and A.J., Dec 24 2026; `/member/fitness/stretch`): exercises with an area (`EXERCISE_AREAS`, kept as `Activity__c`) are listed by
   Stretching, Range of motion or Bands. General exercise, never someone's therapy plan or a treatment. The starting set is `worker/stretch-exercises.ts`.
 - Not built, only talked about: body scans, a 3D person. Don't add them without Seth. Blood work has its own page (below).
+- Staff (Seth, Dec 28 2026: "different tabs for each different exercise and men or women"): what waits is one list for every exercise, never split up. What is up has a tab for each exercise, then Women or Men, best first.
 - The events, limits and rules are `LEADER_EVENTS` (`src/lib/leaderboard.ts`); `WCF_Leaderboard` has the same list and a test compares them. Each service's test names
   its source and the day it was checked, and always says it isn't an official score. The workout cards for them are `worker/service-workouts.ts`.
 - Never an agent tool, no export. The audit log gets the step only: never what was done, minutes, notes or whose log was looked at.
