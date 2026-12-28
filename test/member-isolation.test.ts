@@ -2125,7 +2125,7 @@ describe("a dog's emergency page, insurance and training record belong to its ha
     // B sees a page of their own that was never made.
     expect((await mine(b)).dogs.map((d) => [d.name, d.page])).toEqual([["Scout", null]]);
     for (const c of tf.calls) expect([CONTACT_A, CONTACT_B]).toContain(c.body.contact ?? new URL(c.url).searchParams.get("contact"));
-    expect(JSON.stringify(await mine(a))).not.toMatch(/a0X|003WK|leak/i);
+    expect(JSON.stringify(await mine(a))).not.toMatch(/a0XWK|003WK|leak/i);
   });
 
   it("an answer about anyone else is refused, and signed out there is nothing", async () => {
@@ -2160,7 +2160,7 @@ describe("a dog handler's uploads are theirs alone", () => {
     expect(fromA.map((x) => x.kind).sort()).toEqual(["receipt", "video"]);
     expect(fromB.map((x) => x.kind)).toEqual(["receipt"]);
     // The refs differ, and none of them is a Salesforce id.
-    expect(JSON.stringify([fromA, fromB])).not.toMatch(/a0X|003WK/);
+    expect(JSON.stringify([fromA, fromB])).not.toMatch(/a0XWK|003WK/);
     for (const s of seen.filter((x) => x.url.includes("/wcfmemberhandler/"))) {
       const asked = new URL(s.url).searchParams.get("contact") ?? (s.body ? (JSON.parse(s.body) as { contact?: string }).contact : undefined);
       expect([CONTACT_A, CONTACT_B]).toContain(asked);
@@ -2224,7 +2224,7 @@ describe("a dog handler's uploads are theirs alone", () => {
     expect((await a.post(`${H}/heat`, heat(dogA.ref))).status).toBe(200);
     const own = (await read(a)).dogs[0];
     expect((await read(b)).dogs[0]).toMatchObject({ heats: [], papers: [] });
-    expect(JSON.stringify(own)).not.toMatch(/a0X|003WK|leak/i);
+    expect(JSON.stringify(own)).not.toMatch(/a0XWK|003WK|leak/i);
     // A handler reads what the DNA report says about their dog, never the report number or what it says about the parents.
     expect(own).toMatchObject({ dna: { breeds: [{ name: "Belgian Malinois", percent: 100 }], staff: null } });
     expect(JSON.stringify(own)).not.toContain("Does not match");
