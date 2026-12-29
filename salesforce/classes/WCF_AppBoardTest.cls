@@ -228,6 +228,47 @@ private class WCF_AppBoardTest {
     }
 
     @IsTest
+    static void anItemTheBoardWillNotDecideClosesItsRequest() {
+        insert new WCF_Decision_Authority__c(Request_Type__c = 'K9 operating cost', Active__c = true, Approver__c = u('Approver').Id, Max_Amount__c = 500);
+        List<WCF_Approval_Request__c> asked = new List<WCF_Approval_Request__c>();
+        System.runAs(u('Requester')) {
+            for (String t : new List<String>{ 'Vet surgery', 'Kennel fence', 'Van repair' })
+                asked.add(new WCF_Approval_Request__c(Request_Type__c = 'K9 operating cost', Title__c = t, Reason__c = 'Needed', Amount__c = 1200));
+            insert asked;
+        }
+        System.runAs(u('Approver')) {
+            for (WCF_Approval_Request__c r : asked) update new WCF_Approval_Request__c(Id = r.Id, Status__c = 'Awaiting board', Decision_Note__c = 'Above the staff limit');
+        }
+        List<WCF_Board_Item__c> items = new List<WCF_Board_Item__c>();
+        for (WCF_Approval_Request__c r : asked) items.add(new WCF_Board_Item__c(Id = [SELECT Board_Item__c FROM WCF_Approval_Request__c WHERE Id = :r.Id].Board_Item__c));
+        Id cid = ready('Board').get('cycle');
+        System.runAs(u('Secretary')) {
+            List<WCF_Board_Revision__c> words = new List<WCF_Board_Revision__c>();
+            for (WCF_Board_Item__c i : items) {
+                i.Cycle__c = cid;
+                words.add(new WCF_Board_Revision__c(Item__c = i.Id, Resolution_Text__c = 'RESOLVED, that the board approves the cost of $1,200.'));
+            }
+            update items;
+            insert words;
+        }
+        System.runAs(u('Chair')) { update new WCF_Board_Cycle__c(Id = cid, Chair_Release_OK__c = true); }
+        issue(cid, null);
+        Test.startTest();
+        System.assertEquals('Closed', call('Secretary', 'POST', 'close', new Map<String, Object>{ 'id' => cid }).get('status'));
+        List<String> outcomes = new List<String>{ 'Withdrawn', 'Information only', 'Deferred' };
+        for (Integer k = 0; k < 3; k++) {
+            Map<String, Object> b = new Map<String, Object>{ 'itemId' => items[k].Id, 'disposition' => outcomes[k] };
+            if (outcomes[k] == 'Deferred') b.put('carryForwardOn', String.valueOf(Date.today().addDays(30)));
+            Map<String, Object> r = call('Secretary', 'POST', 'closeout', b);
+            System.assertEquals(200, r.get('_status'), String.valueOf(r));
+        }
+        Test.stopTest();
+        List<String> now = new List<String>();
+        for (WCF_Approval_Request__c r : asked) now.add([SELECT Status__c FROM WCF_Approval_Request__c WHERE Id = :r.Id].Status__c);
+        System.assertEquals(new List<String>{ 'Withdrawn', 'Withdrawn', 'Awaiting board' }, now, 'a deferred item is still to be decided');
+    }
+
+    @IsTest
     static void committeesNameTheirAuthorityAndOnlyRecommend() {
         System.assertEquals('committee_authority_required', call('Secretary', 'POST', 'cycle', new Map<String, Object>{ 'packetId' => '2027-Q1-FC02',
             'kind' => 'Committee', 'committee' => 'Finance Committee' }).get('error'));

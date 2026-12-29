@@ -121,15 +121,17 @@ function RequestDetail({ r, onChanged }: { r: ApprovalRequest; onChanged: (text:
         {r.approvals.map((a, k) => <div key={k}><dt>{a.part === "second" ? "Second approval" : "Approved"}</dt><dd>{a.by ?? "Approver"}, {shortDate(a.on)}</dd></div>)}
         {r.needsSecond && !r.approvals.some((a) => a.part === "second") && <div><dt>Second approval</dt><dd>Still needed</dd></div>}
         {r.decidedBy && r.status !== "Approved" && <div><dt>Decided by</dt><dd>{r.decidedBy}, {shortDate(r.decidedOn)}</dd></div>}
-        {r.note && <div><dt>{r.status === "Awaiting board" ? "Why it went to the board" : "Reason given"}</dt><dd className="details-text">{r.note}</dd></div>}
+        {r.note && <div><dt>{r.status === "Awaiting board" || r.status === "Withdrawn" ? "Why it went to the board" : "Reason given"}</dt><dd className="details-text">{r.note}</dd></div>}
         {r.expiresOn && (r.status === "Approved" || r.status === "Expired") && <div><dt>Approval lasts to</dt><dd>{dueDate(r.expiresOn)}</dd></div>}
         {r.doneOn && <div><dt>Done</dt><dd>{r.doneBy ?? "Staff"}, {shortDate(r.doneOn)}{r.doneEvidence ? `: ${r.doneEvidence}` : ""}</dd></div>}
       </dl>
       {r.overLimit && <p className="notice">This is over the amount staff can approve, so it can only go to the board.</p>}
+      {r.status === "Withdrawn" && r.note && <p className="small">The board&rsquo;s Secretary recorded it as withdrawn or for information only, so nothing was decided. If it is still needed, ask again.</p>}
       {r.status === "Awaiting board" && <p className="small">The board&rsquo;s Secretary has it as a draft decision item. It moves once the board&rsquo;s formal action is recorded.</p>}
       {r.canDecide && <DecideForm r={r} onChanged={onChanged} />}
       {r.mergeId && <div className="row-actions"><a className="btn-line" href={`/merge/${r.mergeId}`} onClick={onLink}>{r.status === "Approved" ? "Open the merge to carry it out" : "See the two records side by side"}</a></div>}
       {r.canMarkDone && <DoneForm id={r.id} onChanged={onChanged} />}
+      {r.canWithdraw && r.status === "Approved" && <p className="small">If this merge no longer fits, withdraw it. Then you can look at the two records and ask again.</p>}
       {r.canWithdraw && <WithdrawButton id={r.id} onChanged={onChanged} />}
     </div>
   );

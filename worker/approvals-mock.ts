@@ -106,7 +106,7 @@ function shape(r: Req, me: string): Record<string, unknown> {
     needsSecond: !!a && needsSecond(a, r), decidedBy: r.decidedBy, decidedOn: iso(r.decidedOn), note: r.note, expiresOn: r.expires,
     doneOn: iso(r.done?.on), doneBy: r.done?.by ?? null, doneEvidence: r.done?.evidence ?? null, boardItemId: r.boardItemId, mergeId: r.mergeId ?? null,
     blocked: r.status === "Waiting" ? blocked(a, r) : null, overLimit: overLimit(a, r), part, canDecide: part !== null,
-    canWithdraw: mine && r.status === "Waiting", canMarkDone: !r.mergeId && (mine || decides(a, r, me)) && status === "Approved",
+    canWithdraw: mine && (r.status === "Waiting" || (status === "Approved" && !!r.mergeId)), canMarkDone: !r.mergeId && (mine || decides(a, r, me)) && status === "Approved",
   };
 }
 
@@ -180,7 +180,7 @@ export function mockWithdraw(me: string, rid: string): unknown {
   ready();
   const r = find(rid);
   if (r.by !== me) refuse("not_yours");
-  if (r.status !== "Waiting") refuse("bad_change");
+  if (r.status !== "Waiting" && !(r.status === "Approved" && r.mergeId)) refuse("bad_change");
   r.status = "Withdrawn";
   return shape(r, me);
 }
@@ -196,6 +196,8 @@ export function mockDone(me: string, rid: string, evidence: string): unknown {
   return shape(r, me);
 }
 
+/** Whether the request behind a sample merge was withdrawn: the merge page reads it from here, as Salesforce does. */
+export const mockMergeWithdrawn = (mergeId: string): boolean => { ready(); return reqs.some((x) => x.mergeId === mergeId && x.status === "Withdrawn"); };
 /** A sample merge was carried out in the app: its request is used up. */
 export function mockMergeDone(mergeId: string, by: string): void {
   ready();

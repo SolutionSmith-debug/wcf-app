@@ -74,6 +74,8 @@ private class WCF_AppApprovalsTest {
         System.assertEquals(u('Approver').Id, row.Decided_By__c);
         System.assertEquals(Date.today().addDays(7), row.Expires_On__c);
         System.runAs(u('Requester')) {
+            // Only a merge that hasn't run can be withdrawn after its approval (WCF_PersonMergeTest).
+            System.assertEquals('bad_change', call('POST', 'withdraw', new Map<String, Object>{ 'id' => id }).get('error'));
             System.assertEquals('evidence_required', call('POST', 'done', new Map<String, Object>{ 'id' => id }).get('error'));
             Map<String, Object> d = call('POST', 'done', new Map<String, Object>{ 'id' => id, 'evidence' => 'Sent from Mailchimp, campaign 123' });
             System.assertEquals('Done', d.get('status'), String.valueOf(d));

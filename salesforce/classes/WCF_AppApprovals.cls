@@ -7,7 +7,7 @@
  *   GET  /services/apexrest/wcfapprovals/v1/queue                   the authority table, and every request this user can see
  *   POST /services/apexrest/wcfapprovals/v1/request  {type, title, reason, ...}       ask for an approval
  *   POST /services/apexrest/wcfapprovals/v1/decide   {"id","decision":"approve|decline|board","note"}
- *   POST /services/apexrest/wcfapprovals/v1/withdraw {"id"}         the person who asked takes it back while it waits
+ *   POST /services/apexrest/wcfapprovals/v1/withdraw {"id"}         the person who asked takes it back while it waits, or an approved merge that hasn't run
  *   POST /services/apexrest/wcfapprovals/v1/done     {"id","evidence"}   the approved action happened; here is the result
  *
  * Payments are not a request type: all payments are final, and nothing here releases or refunds one.
@@ -155,7 +155,7 @@ global with sharing class WCF_AppApprovals {
             'blocked' => r.Status__c == WCF_Approvals.WAITING ? (a == null ? 'type_not_open' : WCF_Approvals.blocked(a, r)) : null,
             'overLimit' => a != null && WCF_Approvals.overLimit(a, r),
             'part' => part, 'canDecide' => part != null,
-            'canWithdraw' => mine && r.Status__c == WCF_Approvals.WAITING,
+            'canWithdraw' => mine && (r.Status__c == WCF_Approvals.WAITING || (status == WCF_Approvals.APPROVED && merges.containsKey(r.Id))),
             'canMarkDone' => actor && status == WCF_Approvals.APPROVED && !merges.containsKey(r.Id), 'mergeId' => merges.get(r.Id)
         };
     }

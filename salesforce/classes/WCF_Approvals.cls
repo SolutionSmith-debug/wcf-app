@@ -12,7 +12,10 @@
  *  - A second qualified person approves as well when the table says so (always, or for exports with clinical data).
  *  - What was asked cannot change after it is sent, so the approver approves exactly that.
  *  - Above the table's amount limit staff cannot approve: the request is sent to the board, which makes a draft
- *    Decision item for the Secretary. Only a verified board disposition brings it back (WCF_Board sets fromBoard).
+ *    Decision item for the Secretary. Only a verified board disposition brings it back (WCF_Board sets fromBoard). When the
+ *    Secretary records the item as Withdrawn or Information only, the request closes as Withdrawn.
+ *  - The person who asked can withdraw a request while it waits. A merge the app carries out can be withdrawn after its
+ *    approval as well, until it is done: when a record changed since, that approval no longer fits and they ask again.
  *  - An approval expires; the action is recorded as Done with its evidence before then.
  *  - Payments are not a request type: all payments are final and the app never releases or refunds one.
  *  - Nothing is deleted outside a sandbox.
@@ -240,10 +243,15 @@ public without sharing class WCF_Approvals {
             return null;
         }
         if (o.Status__c == BOARD) {
-            if (!fromBoard || (r.Status__c != APPROVED && r.Status__c != DECLINED)) return 'awaiting_board';
+            if (!fromBoard || (r.Status__c != APPROVED && r.Status__c != DECLINED && r.Status__c != WITHDRAWN)) return 'awaiting_board';
             stampDecision(r, uid);
             if (r.Status__c == APPROVED) r.Expires_On__c = Date.today().addDays(a == null || a.Expires_After_Days__c == null ? 14 : a.Expires_After_Days__c.intValue());
             return null;
+        }
+        // An approved merge that hasn't run: once it has, its request is Done, so this can't take back a merge.
+        if (o.Status__c == APPROVED && r.Status__c == WITHDRAWN) {
+            if (!requester) return 'not_yours';
+            return keyOf(o.Request_Type__c) == 'merge' && WCF_PersonMerge.ownsRequest(o.Id) ? null : 'bad_change';
         }
         if (o.Status__c == APPROVED && r.Status__c == DONE) {
             if (!requester && !decides(a, o.Requested_By__c, uid)) return 'not_yours';

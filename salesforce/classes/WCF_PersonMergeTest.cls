@@ -297,6 +297,26 @@ private class WCF_PersonMergeTest {
         System.assertEquals('Approved', [SELECT Request__r.Status__c FROM WCF_Merge__c WHERE Id = :mid].Request__r.Status__c, 'a merge that stops uses up nothing');
     }
 
+    /** A merge that was approved and can't run no longer shuts the pair until the approval runs out. */
+    @IsTest
+    static void whoAskedCanWithdrawAnApprovedMergeAndAskAgain() {
+        Id k = keep().Id, g = gone().Id;
+        Id mid = (Id) ask(k, g, null).get('id');
+        approve(mid);
+        Id req = [SELECT Request__c FROM WCF_Merge__c WHERE Id = :mid].Request__c;
+        update new Contact(Id = g, Email = 'someone.else@example.org');
+        Test.startTest();
+        System.assertEquals('already_asked', ask(k, g, null).get('error'));
+        System.runAs(u('Decider')) {
+            try { update new WCF_Approval_Request__c(Id = req, Status__c = 'Withdrawn'); System.assert(false, 'someone else withdrew it'); }
+            catch (DmlException e) { System.assertEquals('not_yours', e.getDmlMessage(0)); }
+        }
+        System.runAs(u('Asker')) { update new WCF_Approval_Request__c(Id = req, Status__c = 'Withdrawn'); }
+        System.assertEquals('not_approved', post('Asker', 'run', new Map<String, Object>{ 'id' => mid }).get('error'));
+        System.assertEquals('waiting', ask(k, g, null).get('state'));
+        Test.stopTest();
+    }
+
     @IsTest
     static void refusesPairsThatShouldNotBeMerged() {
         Id k = keep().Id, g = gone().Id, kin = [SELECT Id FROM Contact WHERE LastName = 'ZZTEST Kin'].Id;
