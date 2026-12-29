@@ -25,8 +25,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   `.chip`: no ovals (Seth, Dec 24 2026: "switch those ovals out"). An answer with its circle (a radio button anywhere) has the same shape: `.answer`, or a label in `.radios`. A whole box or row that presses (a number tile, a chart's line, Search, Alerts, a menu's buttons) is a `.cut`, and the footer's links are `.link-btn` (Seth, Dec 25 2026: "all of the unbranded buttons found and covered"). A page's style never takes away a button's own padding, and a row of buttons has a gap: `npm run a11y` measures both on every page (`scripts/button-space.mjs`; Seth, Dec 28 2026). Dog pages have their own button, a Malinois from the front (`.dog-btn`, `DogHead.tsx`).
 - Marks (Seth, Dec 24 2026: "We should brand other pages as well"): each page's area has one line drawing (`src/lib/marks.ts`), in the menu, in a tile before the
   page's title (the frames put it there, so a page never adds its own) and on a main button through `Icon`. A new page needs its line there; a test checks the menus.
-- The red Back button (Seth, Dec 24 2026) is drawn by the frames (`src/components/BackButton.tsx`), so a page never adds its own. It returns to the page this
-  one was opened from; opened from a link, to its parent in `src/lib/back.ts`. A new page inside another needs its line there.
+- The red Back button (Seth, Dec 24 2026) is drawn by the frames (`src/components/BackButton.tsx`), so a page never adds its own. It goes up one
+  level, to the page's parent in `src/lib/back.ts`, wherever the page was opened from (Seth, Dec 29 2026: "the back button should not go to the previous page. It should just go back up one in the directory").
+  Opened from that parent, it returns to it as it was left (`asLeft`). A page in the menu goes to Home, and a tab counts as its page. A new page inside another needs its line there.
 - Side menus (Seth, Dec 23 2026): both can be hidden with "Hide menu" (`src/lib/useMenuHidden.ts`, `MenuFold`), remembered in that browser only;
   the cookies and member privacy notices say so. Phones keep their own menus.
 - Both menus are the person's own (Seth, Dec 23 2026; `src/components/OwnMenu.tsx`, `src/lib/own-menu.ts`): every group starts folded on
