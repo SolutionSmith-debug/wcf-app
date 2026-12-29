@@ -323,6 +323,21 @@ private class WCF_AppAlertsTest {
     }
 
     @IsTest
+    static void anEmailStillGoesOutOnceEveryoneChosenHasLeft() {
+        List<String> defaults = WCF_Inquiry.ALERT_KEYS;
+        WCF_Alert_Setting__c s = new WCF_Alert_Setting__c(Name = 'ZZTEST', Key__c = 'report.cr.alert', Kind__c = WCF_AlertSettings.KIND_REPORT, Active__c = true);
+        insert s;
+        insert new WCF_Alert_Recipient__c(Setting__c = s.Id, Staff_Key__c = 'zz-left');
+        WCF_AlertSettings.forget();
+        System.assert(!defaults.isEmpty());
+        System.assertEquals(defaults, WCF_AlertSettings.recipients('cr.alert', defaults), 'nobody chosen is left, so it goes where it went before anyone was chosen');
+        // Someone chosen is still here: it stays with them.
+        insert new WCF_Alert_Recipient__c(Setting__c = s.Id, Staff_Key__c = 'admin');
+        WCF_AlertSettings.forget();
+        System.assertEquals(new List<String>{ 'admin' }, WCF_AlertSettings.recipients('cr.alert', defaults));
+    }
+
+    @IsTest
     static void routesAndKeys() {
         System.assertEquals('feed', WCF_AppAlerts.route('/services/apexrest/wcfalerts/v1/feed/?x=1'));
         System.assertEquals(null, WCF_AppAlerts.keysFrom(new List<Object>{ 1 }));

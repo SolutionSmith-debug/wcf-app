@@ -331,6 +331,41 @@ describe("the hourly watchdog", () => {
     expect((await mails(e))[0].subject).toBe("WCF app: Scheduled jobs needs a look");
   });
 
+  it("never calls a deleted job back to normal: after two weeks it says it stops looking, until that has gone out", async () => {
+    fakes();
+    await healthy();
+    feeds = sfFeeds();
+    await runWatch(e);
+    feeds = sfFeeds({}, ["Daily wave processor"]);
+    await runWatch(e);
+    expect(await mails(e)).toHaveLength(1);
+    // Two weeks and a day later.
+    const kept = JSON.parse((await getState(e, "watch_state"))!.value) as { jobsSeen: Record<string, number> };
+    kept.jobsSeen["Session reminder"] -= 15 * 86400;
+    await setState(e, "watch_state", JSON.stringify(kept));
+    await env.DB.exec("DELETE FROM outbox");
+    posted = [];
+    const nowhere = { ...e, STAFF_ALERT_TO: "" };
+    chatStatus = 500; // nothing gets out this hour
+    await runWatch(nowhere);
+    chatStatus = 200;
+    posted = [];
+    await runWatch(e);
+    await runWatch(e);
+    const m = await mails(e);
+    expect(m.map((x) => x.subject)).toEqual(["WCF app: a scheduled job never came back"]);
+    expect(m[0].text).toContain("Not scheduled for two weeks, so this check stops looking for it: Session reminder. If WCF still needs it, schedule it again in Salesforce.");
+    expect(m[0].text).not.toMatch(/back to normal|working again/i);
+    expect(posted).toHaveLength(1);
+    expect((await byKey()).jobs.state).toBe("ok");
+    // A job that comes back in time is still back to normal.
+    feeds = sfFeeds({}, []);
+    await runWatch(e);
+    feeds = sfFeeds({}, ["Daily wave processor"]);
+    await runWatch(e);
+    expect((await mails(e))[0].subject).toBe("WCF app: Scheduled jobs is back to normal");
+  });
+
   it("cleans what Salesforce sends: unknown feeds and states, markup in job names", async () => {
     fakes();
     await healthy();

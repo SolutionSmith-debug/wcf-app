@@ -188,6 +188,15 @@ describe("staff: limits, storage and the access review", () => {
     expect(JSON.stringify(log.results)).not.toMatch(/Lee|Took/);
   });
 
+  it("passes the key of the press on, so Salesforce can tell a second try from a second review", async () => {
+    salesforce();
+    const cookie = await staff();
+    const post = (key: string) => call(e, `${APP}/api/governance/access`, { cookie, method: "POST", write: true, headers: { "X-WCF-Save": key }, body: "{}" });
+    expect((await post("press-0000000000000001")).status).toBe(200);
+    expect((await post("not a key")).status).toBe(200);
+    expect(posted).toEqual([{ key: "press-0000000000000001" }, {}]);
+  });
+
   it("needs staff sign-in", async () => {
     for (const p of ["health", "access"]) expect((await call(e, `${APP}/api/governance/${p}`)).status).toBe(401);
     expect((await call(e, `${APP}/api/governance/access`, { method: "POST", write: true, body: "{}" })).status).toBe(401);
@@ -203,5 +212,8 @@ describe("staff: limits, storage and the access review", () => {
     const after = await (await call(m, `${LOCAL}/api/governance/access`, { cookie, method: "POST", write: true, body: JSON.stringify({ note: "Sample" }) })).json<AccessData>();
     expect(after.done?.note).toBe("Sample");
     expect(after.history[0].quarter).toBe(after.quarter);
+    const again = async (key: string) => (await (await call(m, `${LOCAL}/api/governance/access`, { cookie, method: "POST", write: true, headers: { "X-WCF-Save": key }, body: JSON.stringify({ note: "Sample twice" }) })).json<AccessData>())
+      .history.filter((h) => h.note === "Sample twice").length;
+    expect([await again("press-0000000000000001"), await again("press-0000000000000001"), await again("press-0000000000000002")]).toEqual([1, 1, 2]);
   });
 });

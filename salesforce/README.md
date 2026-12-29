@@ -603,14 +603,15 @@ is not enough, because office staff and read-only profiles have it). Read-only t
   a WCF safety, score, spending or approvals custom permission; who holds each (name, profile, active, last
   sign-in) and flags (switched off, no sign-in for 90 days, never signed in); this quarter (Eastern time) and the
   last 8 reviews. The app shows it under Staff access, as one line for each person, with all they hold (`byPerson` in
-  `src/lib/governance.ts`; Seth, Dec 28 2026). `POST access {note?}`: records a review. Answers 403 to anyone else.
+  `src/lib/governance.ts`; Seth, Dec 28 2026). `POST access {note?, key?}`: records a review, once for each
+  press (`Save_Key__c`, `WCF_SaveOnce`). Answers 403 to anyone else.
 - `objects/WCF_Access_Review__c` — one record per review: who, when, quarter, counts, the note, and a plain-text
   snapshot of the list at that moment. Public Read Only; written and read by the class in system mode after the
   admin check, so admins see each other's reviews. To read these in Salesforce itself, give your profile field
   access first (the app shows the last 8).
 - `classes/WCF_AppGovernanceTest.cls` — limits, holders and flags, a review with its snapshot, bad input, refused
-  for a non-admin profile, Eastern quarters.
-- Deploy order: the object and its fields, `WCF_AppGovernance`, the test, then `WCF_App_User` (class access).
+  for a non-admin profile, Eastern quarters, one press sent twice.
+- Deploy order: the object and its fields, `WCF_SaveOnce`, `WCF_AppGovernance`, the test, then `WCF_App_User` (class access).
 - The app adds its own storage beside Salesforce's numbers (dog handlers' photos and videos in R2, and the D1
   database size), only after Salesforce has answered for an admin.
 
