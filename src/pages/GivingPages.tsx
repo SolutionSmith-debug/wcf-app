@@ -6,13 +6,14 @@ import { Section } from "../components/Section";
 import { money, plural } from "../lib/development-api";
 import { fullDay, shortDate, timeOfDay, typedAmount } from "../lib/format";
 import {
-  RULE_MAX, SKIP_REASONS, THANKS_KINDS, THANKS_KIND_TEXT, THANKS_WHENS, TOKEN_ITEM, exact, givingYear, givingYears, historyFile, ruleWhen, yearOf,
+  CANT_EMAIL_TEXT, RULE_MAX, SKIP_REASONS, THANKS_KINDS, THANKS_KIND_TEXT, THANKS_SUBJECT, THANKS_WHENS, TOKEN_ITEM, exact, givingYear, givingYears, historyFile, ruleWhen, yearOf,
   type DonorData, type DonorsData, type GiftAnswer, type GiftRecord, type RuleInput, type RulesData, type SkipReason, type ThanksData, type ThanksKind,
   type ThanksRule, type ThanksSettled, type ThanksToDo, type ThanksWhen,
 } from "../lib/giving";
 import { donorPdf, givingApi, givingErrorText } from "../lib/giving-api";
 import { onLink, restate } from "../lib/router";
 import { LoadError } from "../components/LoadError";
+import { SavedThankYous, StartFrom, ThanksEmail } from "../components/ThanksWords";
 import { useData } from "../lib/useData";
 import { useKeepPlace } from "../lib/useKeepPlace";
 
@@ -214,6 +215,8 @@ function GiftRow({ r, who, onSaved }: { r: GiftRecord; who?: boolean; onSaved: (
 export function GivingDonorPage({ id }: { id: string }) {
   const { data: d, err, reload, retry } = useData(() => givingApi.donor(id), id, { keep: true, text: givingErrorText });
   const [msg, setMsg] = useState<Msg>(null);
+  /** Each email sent starts a fresh form. */
+  const [writes, setWrites] = useState(0);
   const saved = (text: string) => { setMsg({ ok: true, text }); reload(); };
   return (
     <>
@@ -231,6 +234,10 @@ export function GivingDonorPage({ id }: { id: string }) {
           <Section id="donor-records" title="Every payment on record" count={d.records.length + d.missing} hint="Newest first. The donor sees gifts and part gifts only. &ldquo;Auto&rdquo; means the app worked it out from the record: change it if that&rsquo;s wrong.">
             {d.records.length === 0 ? <p className="empty">Nothing on record.</p> : <GiftList rows={d.records} onSaved={reload} />}
             <Missing n={d.missing} these={`These are the newest ${d.records.length}.`} kind="older" />
+          </Section>
+          <Section id="donor-write" title="Write a thank-you email">
+            {d.cantEmail ? <p className="empty">{CANT_EMAIL_TEXT[d.cantEmail]}</p>
+              : <ThanksEmail key={writes} donor={d.id} name={d.name} firstName={d.firstName} onSent={() => { setWrites((n) => n + 1); saved(`Your email to ${d.name} is on its way.`); }} />}
           </Section>
           <AddThanks donor={d.id} name={d.name} onAdded={saved} />
         </>
@@ -324,6 +331,7 @@ export function ThankYousPage() {
       setBusy(false);
     }
   };
+  const sent: Sent = (now, text) => { setFresh(now); setMsg({ ok: true, text }); };
   const mail = d?.toDo.filter((t) => t.kind === "Gift to mail") ?? [], own = d?.toDo.filter((t) => t.kind !== "Gift to mail") ?? [];
   const pack = new Map<string, number>(), held = mail.filter(toFix).length;
   for (const t of mail) if (t.item && !toFix(t)) pack.set(t.item, (pack.get(t.item) ?? 0) + 1);
@@ -345,15 +353,15 @@ export function ThankYousPage() {
                   {pack.size > 0 && <>To pack: {[...pack].map(([item, n]) => `${n} × ${item}`).join(", ")}. </>}
                   {held > 0 && <>{pack.size > 0 ? `${held} more ${held === 1 ? "needs" : "need"}` : held === 1 ? "This one needs" : "These need"} a look before mailing.</>}
                 </p>
-                <ul className="gift-list">{mail.map((t) => <ToDo key={t.id} t={t} busy={busy} step={step} />)}</ul>
+                <ul className="gift-list">{mail.map((t) => <ToDo key={t.id} t={t} busy={busy} step={step} sent={sent} />)}</ul>
                 <Missing n={d.missing.mail} these={`These are the ${mail.length} that have waited longest.`} kind="newer" then="as these are done" />
               </>
             )}
           </Section>
-          <Section id="thanks-own" title="Personal thank-yous" count={own.length + d.missing.own} hint="A call or a handwritten note. Thank-you emails that couldn’t go by themselves land here too.">
+          <Section id="thanks-own" title="Personal thank-yous" count={own.length + d.missing.own} hint="A call, a handwritten note, or an email you write here. Automatic emails that couldn’t go by themselves land here too.">
             {own.length === 0 ? <Nobody missing={d.missing.own} text="Nobody waiting." /> : (
               <>
-                <ul className="gift-list">{own.map((t) => <ToDo key={t.id} t={t} busy={busy} step={step} />)}</ul>
+                <ul className="gift-list">{own.map((t) => <ToDo key={t.id} t={t} busy={busy} step={step} sent={sent} />)}</ul>
                 <Missing n={d.missing.own} these={`These are the ${own.length} that have waited longest.`} kind="newer" then="as these are done" />
               </>
             )}
@@ -364,6 +372,7 @@ export function ThankYousPage() {
           </Section>
         </>
       )}
+      {!err && <SavedThankYous />}
       {!err && <Rules />}
     </>
   );
@@ -376,11 +385,14 @@ const Nobody = ({ missing: n, text }: { missing: number; text: string }) => (
 
 type Step = (work: () => Promise<ThanksData>, text: string, undo?: string) => Promise<void>;
 
+type Sent = (now: ThanksData, text: string) => void;
+
 /** Something to put right before this one is done: the gift may not count any more, or there is nowhere to mail it. */
 const toFix = (t: ThanksToDo): boolean => t.warning || (t.kind === "Gift to mail" && t.address.length === 0);
 
-function ToDo({ t, busy, step }: { t: ThanksToDo; busy: boolean; step: Step }) {
+function ToDo({ t, busy, step, sent }: { t: ThanksToDo; busy: boolean; step: Step; sent: Sent }) {
   const [skipping, setSkipping] = useState(false);
+  const [writing, setWriting] = useState(false);
   const [reason, setReason] = useState<SkipReason>("Already thanked");
   const [tracking, setTracking] = useState("");
   const id = useId();
@@ -409,7 +421,12 @@ function ToDo({ t, busy, step }: { t: ThanksToDo; busy: boolean; step: Step }) {
           <button type="button" className="link-btn" disabled={busy} onClick={() => setAnyway(true)}>{mail ? "Mail it anyway" : "Thank them anyway"}<span className="sr-only">: {t.donor}</span></button>
         </div>
       )}
-      {!skipping && !fix && (
+      {!mail && t.cantEmail && !t.problem && <p className="row-meta">{CANT_EMAIL_TEXT[t.cantEmail]}</p>}
+      {writing && t.donorId && (
+        <ThanksEmail donor={t.donorId} thanks={t.id} name={t.org && t.attention ? t.attention : t.donor} firstName={t.firstName} onCancel={() => setWriting(false)}
+          onSent={(now) => sent(now, `Your email to ${t.org && t.attention ? t.attention : t.donor} is on its way.`)} />
+      )}
+      {!skipping && !writing && !fix && (
         <form key="do" className="inline-form" onSubmit={(e) => { e.preventDefault(); void step(() => givingApi.done(t.id, mail ? tracking : ""), mail ? `Marked mailed to ${t.donor}.` : `${t.donor} marked thanked.`, t.id); }}>
           {mail && (
             <>
@@ -417,6 +434,7 @@ function ToDo({ t, busy, step }: { t: ThanksToDo; busy: boolean; step: Step }) {
               <input id={`${id}-t`} maxLength={60} autoComplete="off" value={tracking} onChange={(e) => setTracking(e.target.value)} />
             </>
           )}
+          {!mail && !t.cantEmail && t.donorId && <button type="button" className="btn-line" disabled={busy} onClick={() => setWriting(true)}>Write an email<span className="sr-only"> to {t.donor}</span></button>}
           <button type="submit" className="btn-line" disabled={busy}>{mail ? "Mark mailed" : "Mark thanked"}<span className="sr-only">: {t.donor}</span></button>
           <button type="button" className="link-btn" disabled={busy} onClick={() => setSkipping(true)}>Skip<span className="sr-only"> {t.donor}</span></button>
         </form>
@@ -441,7 +459,7 @@ function Settled({ rows, busy, step }: { rows: ThanksSettled[]; busy: boolean; s
         {rows.map((t) => (
           <tr key={t.id}>
             <th scope="row" data-label="Donor"><DonorLink id={t.donorId} name={t.donor} /></th>
-            <td data-label="What">{t.item ?? THANKS_KIND_TEXT[t.kind]}</td>
+            <td data-label="What">{t.item ?? THANKS_KIND_TEXT[t.kind]}{t.subject && <span className="muted small"> · {t.subject}</span>}</td>
             <td data-label="For">{t.reason}</td>
             <td data-label="How it ended">
               {t.skipped ? "Skipped" : t.kind === "Email" ? "Emailed" : t.kind === "Gift to mail" ? "Mailed" : "Thanked"}
@@ -457,7 +475,7 @@ function Settled({ rows, busy, step }: { rows: ThanksSettled[]; busy: boolean; s
 
 // ── the rules ────────────────────────────────────────────────────────────────
 
-const BLANK: RuleInput = { name: "", kind: "Gift to mail", when: "One gift", minimum: 0, item: "", itemCost: null, message: "", active: false };
+const BLANK: RuleInput = { name: "", kind: "Gift to mail", when: "One gift", minimum: 0, item: "", itemCost: null, subject: "", message: "", active: false };
 const KIND_TEXT: Record<ThanksKind, string> = { "Gift to mail": "Mail them something", Email: "Send an email by itself", "Personal thank-you": "Put a call or note on the list" };
 const WHEN_TEXT: Record<ThanksWhen, string> = { "First gift": "Their first gift", "One gift": "One gift of at least", "Year total": "Their gifts in a calendar year add up to" };
 /** The daily job marks each rule it looked at. More than this many hours without it means the job isn't running. */
@@ -496,10 +514,10 @@ function Rules() {
             <li key={r.id}>
               <h3>{r.name}<span className="tag">{r.active ? "On" : "Off"}</span></h3>
               <p className="row-meta">
-                {ruleWhen(r)} · {r.kind === "Gift to mail" ? `mail: ${r.item}${r.itemCost !== null ? ` (costs WCF ${exact(r.itemCost)})` : ""}` : r.kind === "Email" ? "email from info@" : "a call or note"}
+                {ruleWhen(r)} · {r.kind === "Gift to mail" ? `mail: ${r.item}${r.itemCost !== null ? ` (costs WCF ${exact(r.itemCost)})` : ""}` : r.kind === "Email" ? `email: ${r.subject ?? THANKS_SUBJECT}` : "a call or note"}
                 {r.active && r.since && <> · for gifts since {shortDate(r.since)}</>}
               </p>
-              {d.canChange && edit?.id !== r.id && <button type="button" className="link-btn" onClick={() => { setMsg(null); setEdit({ ...r, item: r.item ?? "", message: r.message ?? "" }); }}>Change<span className="sr-only"> {r.name}</span></button>}
+              {d.canChange && edit?.id !== r.id && <button type="button" className="link-btn" onClick={() => { setMsg(null); setEdit({ ...r, item: r.item ?? "", subject: r.subject ?? "", message: r.message ?? "" }); }}>Change<span className="sr-only"> {r.name}</span></button>}
               {edit?.id === r.id && <RuleForm start={edit} year={yearOf(d.today)} onSaved={saved} onCancel={() => setEdit(null)} />}
             </li>
           ))}
@@ -515,7 +533,7 @@ function Rules() {
 const dollars = (s: string): number | null => (s.trim() === "" ? null : typedAmount(s));
 
 function RuleForm({ start, year, onSaved, onCancel }: { start: RuleInput; year: number; onSaved: (d: RulesData, text: string) => void; onCancel: () => void }) {
-  const [r, setR] = useState({ ...start, item: start.item ?? "", message: start.message ?? "", minimum: start.minimum ? String(start.minimum) : "", itemCost: start.itemCost === null ? "" : String(start.itemCost) });
+  const [r, setR] = useState({ ...start, item: start.item ?? "", subject: start.subject ?? "", message: start.message ?? "", minimum: start.minimum ? String(start.minimum) : "", itemCost: start.itemCost === null ? "" : String(start.itemCost) });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);
   const id = useId();
@@ -536,7 +554,7 @@ function RuleForm({ start, year, onSaved, onCancel }: { start: RuleInput; year: 
     const minimum = dollars(r.minimum) ?? 0, itemCost = dollars(r.itemCost);
     if (!Number.isFinite(minimum) || (itemCost !== null && !Number.isFinite(itemCost))) return setMsg({ ok: false, text: "Type amounts as numbers, like 250." });
     void run(async () => {
-      const x: RuleInput = { ...(start.id ? { id: start.id } : {}), name: r.name, kind: r.kind, when: r.when, minimum, item: r.item, itemCost, message: r.message, active: r.active };
+      const x: RuleInput = { ...(start.id ? { id: start.id } : {}), name: r.name, kind: r.kind, when: r.when, minimum, item: r.item, itemCost, subject: r.subject, message: r.message, active: r.active };
       onSaved(await givingApi.saveRule(x), `${r.name}: saved, and it is ${r.active ? "on" : "off"}.`);
     });
   };
@@ -577,16 +595,28 @@ function RuleForm({ start, year, onSaved, onCancel }: { start: RuleInput; year: 
         </>
       )}
       {r.kind === "Email" && (
+        <>
+          <StartFrom words={r} onPick={(w) => setR((x) => ({ ...x, ...w }))} hint="Copies its words here. Changing the saved one later doesn’t change this rule." />
+          <div className="field">
+            <label htmlFor={`${id}-s`}>Subject <span className="muted">(blank for the usual one)</span></label>
+            <input id={`${id}-s`} maxLength={RULE_MAX.subject} autoComplete="off" placeholder={THANKS_SUBJECT} value={r.subject} onChange={(e) => set("subject", e.target.value)} />
+          </div>
+        </>
+      )}
+      {r.kind === "Email" && (
         <div className="field">
           <label htmlFor={`${id}-t`}>Message</label>
           <textarea id={`${id}-t`} rows={6} required maxLength={RULE_MAX.message} value={r.message} onChange={(e) => set("message", e.target.value)} />
           <p className="hint">
             Starts &ldquo;Dear&rdquo; and their first name, and is signed Warriors Choice Foundation. {r.when === "Year total" ? "It thanks them for the year and lists no amounts." : "The gift’s date and amount and the tax wording are added under your message."}
           </p>
-          <button type="button" className="btn-line" disabled={busy || !r.message.trim()} onClick={() => void run(async () => { await givingApi.sample(r.when, r.message); setMsg({ ok: true, text: "A sample is on its way to your own email address." }); })}>Send me a sample</button>
+          <button type="button" className="btn-line" disabled={busy || !r.message.trim()} onClick={() => void run(async () => { await givingApi.sample(r.when, r.subject, r.message); setMsg({ ok: true, text: "A sample is on its way to your own email address." }); })}>Send me a sample</button>
         </div>
       )}
-      <div className="field"><label className="check"><input type="checkbox" checked={r.active} onChange={(e) => set("active", e.target.checked)} /> On, for gifts from today forward</label></div>
+      <div className="field">
+        <label className="check"><input type="checkbox" checked={r.active} onChange={(e) => set("active", e.target.checked)} /> {start.active ? "On" : "On, for gifts from today forward"}</label>
+        {start.active && r.active && <p className="hint">If you change when it applies, the amount or what happens, it starts again with gifts from today forward.</p>}
+      </div>
       <div className="row-actions">
         <button type="submit" className="btn-red" disabled={busy}>Save rule</button>
         <button type="button" className="link-btn" onClick={onCancel}>Cancel</button>

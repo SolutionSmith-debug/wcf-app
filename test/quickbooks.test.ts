@@ -45,6 +45,14 @@ describe("shaping the report", () => {
     expect(d).toMatchObject({ basis: "cash", addsUp: true });
   });
 
+  it("takes an account's number off, and keeps a number that is part of its name", () => {
+    const names = ["503 Trainers", "600.01 Advertising", "6100 · Rent", "2025 Gala", "2026 Gala", "1099 Contractors"];
+    const r = report();
+    r.Rows.Row[1].Rows!.Row = names.map((n) => ({ ...line(n, "10.00", "", "10.00"), type: "Data" }));
+    const got = new Set(shapeReport(r).spent.map((s) => s.name));
+    for (const n of ["Trainers", "Advertising", "Rent", "2025 Gala", "2026 Gala", "1099 Contractors"]) expect(got).toContain(n);
+  });
+
   it("notices when what it read isn't what QuickBooks says is left", () => {
     expect(shapeReport(report(["6.00", "-60.00", "-54.00"])).addsUp).toBe(false);
   });
