@@ -193,13 +193,15 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   never in the app or its answers; the route takes the week only.
 
 ## Dog handler pages (Seth, Dec 23 2026)
-- Practice log: today unless they press Change, recent skills first (`src/member/SkillPills.tsx` on My steps), three sessions shown. Every practice needs the start time, the place
+- It is the Training log, never "practice", in words people read (Seth, Dec 28 2026: "It's not practice, it's training"); code, addresses and Salesforce names still say practice.
+  The menu line with the modules is "Training lessons", so the two are told apart. On My steps the dog buttons are one short row each (`.today-dog .dog-btn`); My dog keeps the big ones.
+- Training log: today unless they press Change, recent skills first (`src/member/SkillPills.tsx` on My steps), three sessions shown. Every practice needs the start time, the place
   and a note about how the dog did (Seth, Dec 28 2026; `missingProblem` in `src/lib/practice.ts`, and the Worker refuses one without them). Picking a skill shows the last notes from working on it (`src/member/PracticeNotes.tsx`).
 - Where they trained and the weather there (Seth and A.J., Dec 28 2026; `worker/training-weather.ts`, `src/member/PracticeWhere.tsx`, Apex `WCF_PracticePlace`): part of every practice, from the
   browser's location or a typed address or ZIP code. The weather is the nearest National Weather Service station's own reading, sealed until the save: never typed, changed or guessed, and a
   missing one says why. Those services never learn who asked. The training history (`worker/training-history-pdf.ts`) is a PDF for the days the handler picks, for a court or a department: it says who
   wrote each part, when it was logged and what is left out, and never that it will be accepted. Suggesting places to train isn't wanted.
-- Commands on the Practice log (Seth, Dec 23 2026: "the text of every command should be hyperlinked to its lesson"): each has a box for "practiced", its
+- Commands on the Training log (Seth, Dec 23 2026: "the text of every command should be hyperlinked to its lesson"): each has a box for "practiced", its
   name (`/member/practice/<command>`, `src/member/CommandPage.tsx`) and a slider for how often the dog does it when asked. 100 ticks Proficient. The
   slider saves by itself, apart from any session. It is the handler's word, never a trainer's sign-off, and staff pages say so. A command without a
   lesson says so: never fill one in. Lessons are in Salesforce only and show once WCF ticks Show to Handlers.
@@ -216,7 +218,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   quiz opens after the last slide and Sign after passing. Once a quiz was sent, every slide and the next try are open. How many slides were
   seen stays in that browser (`src/member/slides-kept.ts`; the notices say so), so it is a guide, not proof: the quiz is what checks.
 - A dog has one photo (Seth, Dec 23 2026: "The dogs should have pictures too"; `worker/dog-photo.ts`, `src/components/DogPhoto.tsx`, Apex `WCF_DogPhoto`): a
-  Salesforce File on the Dog, not R2. Its handler changes it on My dog; staff who look after handlers' uploads do on Handler practice, by a sealed ref. It
+  Salesforce File on the Dog, not R2. Its handler changes it on My dog; staff who look after handlers' uploads do on Handler training logs, by a sealed ref. It
   stays with the dog, so it must never show a person.
 - One-on-one sessions (Seth, Dec 24 2026; `/member/one-on-one`, `/training/one-on-one`, `worker/training-sessions.ts`, `training-sessions-staff.ts`, Apex
   `WCF_MemberTrainingSessions`, `WCF_AppTrainingSessions`): a handler asks for a Zoom session about their dog; whoever holds Handler training sets the time, pastes

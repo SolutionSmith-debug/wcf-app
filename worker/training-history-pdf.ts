@@ -32,16 +32,16 @@ function session(p: Pages, s: DogRecord["sessions"][number], n: number): void {
 /** made: the day it is made, YYYY-MM-DD Eastern. */
 export function trainingHistoryPdf(r: DogRecord, ask: HistoryAsk, made: string): Uint8Array {
   const title = `Training history: ${r.dogName}`, p = firstPage(title), days = `${longDate(ask.from)} to ${longDate(ask.to)}`;
-  note(p, `Practice from ${days}. Made on ${longDate(made)} from Warriors Choice Foundation's records. To check it, email ${CONTACT_EMAIL}.`);
+  note(p, `Training logged from ${days}. Made on ${longDate(made)} from Warriors Choice Foundation's records. To check it, email ${CONTACT_EMAIL}.`);
   dogAndHandler(p, r);
 
   // Oldest first: it reads as a history.
   const all = [...r.sessions].reverse().sort((a, b) => a.day.localeCompare(b.day)), minutes = all.reduce((n, s) => n + s.minutes, 0);
-  p.heading("Practice in these days", 13);
+  p.heading("Training logged in these days", 13);
   if (all.length) {
     p.field("Sessions", all.length.toLocaleString("en-US"));
     p.field("Time in all", minutesText(minutes));
-    p.field("Days practiced", new Set(all.map((s) => s.day)).size.toLocaleString("en-US"));
+    p.field("Days trained", new Set(all.map((s) => s.day)).size.toLocaleString("en-US"));
     p.field("First and last", `${longDate(all[0].day)} and ${longDate(all[all.length - 1].day)}`);
     p.field("With a place", `${all.filter((s) => s.where).length} of ${all.length}`);
     p.field("With weather", `${all.filter((s) => s.where?.weather).length} of ${all.length}`);
@@ -51,7 +51,7 @@ export function trainingHistoryPdf(r: DogRecord, ask: HistoryAsk, made: string):
     p.y -= 6;
     table(p, [{ head: "Worked on", x: M, width: 220 }, { head: "Last on", x: M + 240, width: 130 }, { head: "Sessions", x: RIGHT, width: 80, figure: true }],
       [...of].sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0])).map(([k, v]) => [k, longDate(v.last), String(v.n)]));
-  } else note(p, "No practice was logged in these days.");
+  } else note(p, "No training was logged in these days.");
 
   p.ensure(110);
   note(p, "The next four parts are everything on record, whatever the day.", 9.5, GREY);
@@ -69,7 +69,7 @@ export function trainingHistoryPdf(r: DogRecord, ask: HistoryAsk, made: string):
   note(p, `The handler logs each session: the day, the time, what they worked on and any note. A session can be logged up to 30 days after it happened, and "Logged on" shows the day it was. The handler can't change a session once it is saved. They can take one back for ${REMOVE_DAYS} days after logging it, and one taken back isn't in this document.`);
   note(p, "The handler gives the place and the start time. The weather is a reading by the National Weather Service station named beside it, looked up when the session was logged. The handler can't type or change it. Conditions where they trained may have been different. A session without a place or weather says \"Not recorded\".");
   p.heading("What this doesn't include", 13);
-  note(p, `${ask.notes ? "" : "The handler chose to leave their own notes out of this copy. "}Only evaluations with a plain pass are listed. Evaluations with any other result, incident reports, staff notes and vet visits aren't in this document. Ask WCF for those. Practice that was never logged isn't here either.`);
+  note(p, `${ask.notes ? "" : "The handler chose to leave their own notes out of this copy. "}Only evaluations with a plain pass are listed. Evaluations with any other result, incident reports, staff notes and vet visits aren't in this document. Ask WCF for those. Training that was never logged isn't here either.`);
 
   p.ensure(120);
   p.heading("Signature", 13);

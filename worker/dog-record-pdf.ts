@@ -83,7 +83,7 @@ export function trainingOnRecord(p: Pages, r: DogRecord): void {
 /** made: the day it is made, YYYY-MM-DD Eastern. */
 export function dogRecordPdf(r: DogRecord, made: string): Uint8Array {
   const title = `Training record: ${r.dogName}`, p = firstPage(title);
-  note(p, `Made on ${longDate(made)} from Warriors Choice Foundation's records. It lists the training, sign-offs and practice on record for this dog and handler. To check it, email ${CONTACT_EMAIL}.`);
+  note(p, `Made on ${longDate(made)} from Warriors Choice Foundation's records. It lists the training, sign-offs and training log on record for this dog and handler. To check it, email ${CONTACT_EMAIL}.`);
 
   dogAndHandler(p, r);
 
@@ -105,7 +105,7 @@ export function dogRecordPdf(r: DogRecord, made: string): Uint8Array {
 
   trainingOnRecord(p, r);
 
-  p.heading("Practice log", 13);
+  p.heading("Training log", 13);
   if (r.sessions.length) {
     const first = r.sessions[r.sessions.length - 1].day, minutes = r.sessions.reduce((n, s) => n + s.minutes, 0);
     note(p, `${plural(r.sessions.length, "session")}, ${minutesText(minutes)} in all, from ${longDate(first)} to ${longDate(r.sessions[0].day)}. Logged by the handler.`);

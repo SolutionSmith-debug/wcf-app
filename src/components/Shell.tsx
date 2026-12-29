@@ -45,7 +45,7 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
     { href: "/service-dog", label: "Service Dog", route: "k9" },
     { href: "/service-dog/dogs", label: "Dogs", route: "dogs" },
     { href: "/service-dog/uploads", label: "Handler uploads", route: "handlerUploads" },
-    { href: "/service-dog/practice", label: "Handler practice", route: "handlerPractice" },
+    { href: "/service-dog/practice", label: "Handler training logs", route: "handlerPractice" },
     { href: "/training", label: "Handler training", route: "training" },
     { href: "/dog-lessons", label: "3D dog lessons", route: "dogLessons" },
   ] },
@@ -94,7 +94,7 @@ const TITLES: Partial<Record<Route["name"], string>> = {
   approvals: "Approvals", board: "Board review", boardCycle: "Board review", boardRoster: "Board roster", boardRegister: "Governance register",
   registrations: "State registrations", registration: "State registration",
   alerts: "Alerts", alertSettings: "Alerts and reports settings",
-  development: "Development", giving: "Giving histories", givingDonor: "Giving history", thankYous: "Donor thank-yous", geography: "Donor Geography", handlerPractice: "Handler practice",
+  development: "Development", giving: "Giving histories", givingDonor: "Giving history", thankYous: "Donor thank-yous", geography: "Donor Geography", handlerPractice: "Handler training logs",
   checkin: "Event check-in", checkinEvent: "Event check-in", checkinScan: "Scan passes", volunteers: "Volunteers",
   dropoff: "Where people drop off", progress: "Participant progress", websiteEvents: "Website events", appEvents: "App events", marketing: "Ads and website results", donorPages: "Donor pages", sponsorShare: "Photos for sponsors", fitness: "Member fitness", labs: "Blood work", personLabs: "Blood work", eventSignups: "Event sign-ups", eventSignupsEvent: "Event sign-ups", eventSignupsPerson: "Event sign-ups", largeEvents: "Large events", largeEvent: "Large event", eventPlan: "Event", forum: "Member community",
 };

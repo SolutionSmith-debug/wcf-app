@@ -185,7 +185,7 @@ function OneDog({ dog, fullName, onTags }: { dog: TagDog; fullName: string | nul
       <Insurance dog={dog} onTags={onTags} />
       <section className="panel" aria-labelledby="tag-record-h">
         <div className="panel-head"><h2 id="tag-record-h">After an incident</h2></div>
-        <p>A PDF you can hand to police, animal control or your insurance company: {dog.name}&rsquo;s training and sign-offs, shots, your insurance, and every practice you&rsquo;ve logged. It has your full name on it. Nobody else can open it from here.</p>
+        <p>A PDF you can hand to police, animal control or your insurance company: {dog.name}&rsquo;s training and sign-offs, shots, your insurance, and every training session you&rsquo;ve logged. It has your full name on it. Nobody else can open it from here.</p>
         <p className="hint">Think about asking a lawyer before you hand it over.</p>
         <p><a className="btn-line" href={`/api/member/dog-emergency/record/${encodeURIComponent(dog.ref)}.pdf`} download="WCF-dog-training-record.pdf">Download {dog.name}&rsquo;s training record</a></p>
       </section>

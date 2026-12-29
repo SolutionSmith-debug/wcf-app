@@ -12,7 +12,7 @@ export function CommandPage({ slug, log, onLevel, onEnd }: {
   slug: string; log: PracticeLog; onLevel: (dog: string, skill: string, level: CommandLevel) => void; onEnd: (why: string) => void;
 }) {
   const skill = log.skills.find((k) => commandSlug(k) === slug);
-  if (!skill) return <><h1>Practice log</h1><p className="notice-plain">That command isn&rsquo;t on WCF&rsquo;s list any more.</p></>;
+  if (!skill) return <><h1>Training log</h1><p className="notice-plain">That command isn&rsquo;t on WCF&rsquo;s list any more.</p></>;
   const info = log.commands[skill];
   const times = log.sessions.filter((s) => s.skills.includes(skill));
   return (
@@ -38,7 +38,7 @@ export function CommandPage({ slug, log, onLevel, onEnd }: {
             ))}
           </>
         )}
-        <p>{times.length === 0 ? "Not practiced in the last 13 weeks." : `Practiced ${times.length === 1 ? "once" : `${times.length} times`} in the last 13 weeks, last on ${longDay(times[0].date)}.`}</p>
+        <p>{times.length === 0 ? "Not worked on in the last 13 weeks." : `Worked on ${times.length === 1 ? "once" : `${times.length} times`} in the last 13 weeks, last on ${longDay(times[0].date)}.`}</p>
         {log.dogs.map((d) => <EarlierNotes key={d.ref} sessions={log.sessions} dog={d.name} picked={[skill]} />)}
       </section>
     </>

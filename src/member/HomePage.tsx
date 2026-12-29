@@ -119,13 +119,18 @@ const journeyOf = (t: Track, training: TrainingCount | null): Journey | null =>
 
 /** A bar for each program, one line for a program that's finished, and every step with its date one press away. */
 function WhereYouAre({ tracks, training }: { tracks: Track[]; training: TrainingCount | null }) {
-  const all = tracks.map((t) => ({ t, j: journeyOf(t, training) }));
+  // What is still going comes first; a finished program is one line under it.
+  const all = tracks.map((t) => ({ t, j: journeyOf(t, training) })), over = (x: (typeof all)[number]) => (x.j && x.j.now === null ? 1 : 0);
+  all.sort((a, b) => over(a) - over(b));
   const several = tracks.length > 1;
   return (
     <section className="panel" aria-labelledby="where-h">
       <div className="panel-head"><h2 id="where-h">Where you are</h2></div>
       {all.map(({ t, j }) => (j && j.now === null ? (
-        <p key={t.key} className="track-done"><strong>{t.label}:</strong> every step is done. {j.link && <a className="go" href={j.link.href} onClick={onLink}>{j.link.text}</a>}</p>
+        <div key={t.key} className="track track-done">
+          <div><h3>{t.label}</h3><p>Every step is done.</p></div>
+          {j.link && <a className="go" href={j.link.href} onClick={onLink}>{j.link.text}</a>}
+        </div>
       ) : (
         <div key={t.key} className="track">
           <h3>{t.label}</h3>
