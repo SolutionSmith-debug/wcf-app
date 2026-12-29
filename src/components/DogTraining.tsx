@@ -6,6 +6,7 @@ import { minutesText } from "../lib/practice";
 import { clock, measuredText, placeText, weatherText } from "../lib/training-weather";
 import { useData } from "../lib/useData";
 import { FirstRows } from "./FirstRows";
+import { LinkCaution } from "./LinkCaution";
 import { LoadError } from "./LoadError";
 import { PersonLink, Section } from "./Section";
 
@@ -94,6 +95,7 @@ function Record({ t }: { t: Training }) {
                     <p className="sent-head"><strong>{shortDate(s.on)}, {minutesText(s.minutes)}</strong>{s.skills.length > 0 && `: ${s.skills.join(", ")}`}</p>
                     {s.note && <p className="sent-note">{s.note}</p>}
                     <p className="sent-meta">{dots(s.handlerName && `Logged by ${s.handlerName}`, s.where && `${clock(s.where.time)} at ${placeText(s.where)}`)}</p>
+                    <LinkCaution text={`${s.note ?? ""}\n${s.where ? placeText(s.where) : ""}`} staff />
                     {s.where?.weather && <p className="sent-meta">{weatherText(s.where.weather)}. {measuredText(s.where.weather, s.where.zone)}.</p>}
                   </li>
                 ))}
@@ -117,6 +119,7 @@ function Evaluation({ e }: { e: DogEvaluation }) {
       <p className="sent-head"><strong>{e.kind ?? "Evaluation"}</strong> <span className="tag">{e.result ?? "No result recorded"}</span></p>
       <p className="sent-meta">{dots(e.on ? shortDate(e.on) : "No date recorded", e.test, until(e.until))}<InSalesforce url={e.url} what={e.kind ?? "Evaluation"} /></p>
       {e.conditions && <p className="sent-note">Conditions: {e.conditions}</p>}
+      <LinkCaution text={e.conditions} staff />
     </li>
   );
 }
