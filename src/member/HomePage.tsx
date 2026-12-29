@@ -6,7 +6,7 @@ import { onLink } from "../lib/router";
 import { memberSteps, opensWithFinish } from "../lib/steps";
 import type { MemberTrainingSessions } from "../lib/training-sessions";
 import type { MemberTraining } from "../lib/training-types";
-import type { MemberWorkbook } from "../lib/workbook";
+import { lessonHref, type MemberWorkbook } from "../lib/workbook";
 import type { HandlerInfo } from "../lib/handler";
 import { foldOnce } from "../lib/own-menu";
 import { memberMenu } from "../lib/useOwnMenu";
@@ -89,7 +89,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
   return (
     <>
       <h1 className={titleClass(data?.firstName)}>{data?.firstName ? `Hello, ${data.firstName}` : "Hello"}</h1>
-      {finish ? <Finish cert={cert.data} community={community} onEnd={onEnd} /> : <ComingUp k={k} binder={settled && binderNeeded(cert.data)} />}
+      {finish ? <Finish cert={cert.data} community={community} onEnd={onEnd} /> : <ComingUp k={k} book={book} binder={settled && binderNeeded(cert.data)} />}
       {dog?.handler && <QuickPractice info={dog} onEnd={onEnd} />}
       {home.problem !== "off" && (
         <ToDo steps={steps} rate={rate} loading={reads.some((r) => !r.data && !r.problem) || (!dog && !dogDown) || (dog?.handler === true && ((training.data === NOT_A_HANDLER && !training.problem) || (oneOnOne.data === NO_SESSIONS && !oneOnOne.problem)))}
@@ -168,7 +168,7 @@ const noSessions = () => Promise.resolve(NO_SESSIONS);
 const noNews = () => Promise.resolve({ replies: 0, messages: 0, asks: 0 });
 
 /** The one black box: class today with its Zoom button, else the next class, and the binder address when WCF needs it. */
-function ComingUp({ k, binder }: { k: Cohort | null; binder: boolean }) {
+function ComingUp({ k, book, binder }: { k: Cohort | null; book: boolean; binder: boolean }) {
   const on = k && k.state !== "finished" ? k.sessions : [];
   const today = on.find((s) => s.when === "today" && !s.canRate), next = on.find((s) => s.when === "next");
   const s = today ?? next;
@@ -183,8 +183,11 @@ function ComingUp({ k, binder }: { k: Cohort | null; binder: boolean }) {
           {!today ? <p><a className="go" href="/member/class" onClick={onLink}>See your class</a></p>
             : k.joinUrl ? (
               <>
-                <OutLink href={k.joinUrl} className="btn-red" what="opens Zoom in a new tab">Join on Zoom</OutLink>
-                <p className="coming-small">This link is yours alone. Please don&rsquo;t share it.</p>
+                <p className="row-actions">
+                  <OutLink href={k.joinUrl} className="btn-red" what="opens Zoom in a new tab">Join on Zoom</OutLink>
+                  {book && <a className="go" href={lessonHref("class", s.week)} onClick={onLink}>Open the Week {s.week} workbook</a>}
+                </p>
+                <p className="coming-small">Your Zoom link is yours alone. Please don&rsquo;t share it.</p>
               </>
             ) : <p>Use the personal link Zoom emailed you.</p>}
         </>

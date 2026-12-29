@@ -6,16 +6,21 @@
  *   GET  /services/apexrest/wcfworkbook/v1/questions    questions, unanswered first, and the common questions with how often each was asked
  *   GET  /services/apexrest/wcfworkbook/v1/said         thoughts, and answers to the prompts WCF asked to hear about
  *   GET  /services/apexrest/wcfworkbook/v1/notes        members' notes, and their answers to every other prompt
+ *   GET  /services/apexrest/wcfworkbook/v1/said/<side>/<n>, notes/<side>/<n>   the same for one week or module only
  *   GET  /services/apexrest/wcfworkbook/v1/prompts      every prompt, drafts included
+ *   GET  /services/apexrest/wcfworkbook/v1/cues         every service branch cue for the class, drafts included
  *   POST /services/apexrest/wcfworkbook/v1/answer       {"id","answer":"..."|null,"change"}   null = answered in person. change = it was answered before
  *   POST /services/apexrest/wcfworkbook/v1/faq/link     {"id","faq"}                          put a question with a common one, or take it off (null)
  *   POST /services/apexrest/wcfworkbook/v1/faq/save     {"id","side","question","answer","link"}   link = the member question it was made from
  *   POST /services/apexrest/wcfworkbook/v1/faq/remove   {"id"}
- *   POST /services/apexrest/wcfworkbook/v1/prompts/save {"id","version","side","n","section","text","help","shared","again","order"}
+ *   POST /services/apexrest/wcfworkbook/v1/prompts/save {"id","version","side","n","section","text","help","shared","again","carry","order"}
  *   POST /services/apexrest/wcfworkbook/v1/prompts/show | hide | remove   {"id","version"}
+ *   POST /services/apexrest/wcfworkbook/v1/cues/save    {"id","version","branch","week","cue","meaning","use","goesWith","order"}
+ *   POST /services/apexrest/wcfworkbook/v1/cues/show | hide   {"branch"}   a whole branch at a time
+ *   POST /services/apexrest/wcfworkbook/v1/cues/remove  {"id","version"}
  *
  * WHO. The class side: the Class planning role (WCF_Class_Staff) and class facilitators. The dogs side: whoever may mark handlers' quizzes
- * (WCF_Training_Staff). A track sees its own side only. Prompts are read by either, and changed by any admin (WCF_Admins).
+ * (WCF_Training_Staff). A track sees its own side only. Prompts are read by either, the class's branch cues by its own side, and both are changed by any admin (WCF_Admins).
  *
  * NOTES (Seth, Dec 24 2026: "The back office should be able to read private notes", meaning "super admins, resiliency, program managers /
  * facilitators, and moderators", and "service dogs staff should absolutely have dog lesson notes"): super admins and community moderators read
@@ -35,7 +40,7 @@
 @RestResource(urlMapping='/wcfworkbook/v1/*')
 global with sharing class WCF_AppWorkbook {
     static final String BASE = '/wcfworkbook/v1/';
-    static final Integer FAQ_MAX = 300, PROMPTS_MAX = 600;
+    static final Integer FAQ_MAX = 300, PROMPTS_MAX = 600, CUES_MAX = 400;
     @TestVisible static Integer OPEN_MAX = 500, DONE_MAX = 200, SAID_MAX = 600;
 
     @HttpGet
@@ -46,9 +51,10 @@ global with sharing class WCF_AppWorkbook {
             if (!req.params.isEmpty()) throw WCF_Fitness.stop(400, 'bad_request');
             if (r == 'tabs') WCF_Fitness.send(200, tabs());
             else if (r == 'questions') WCF_Fitness.send(200, questions());
-            else if (r == 'said') WCF_Fitness.send(200, said());
-            else if (r == 'notes') WCF_Fitness.send(200, notes());
+            else if (r == 'said' || r.startsWith('said/')) WCF_Fitness.send(200, said(new Lesson(r)));
+            else if (r == 'notes' || r.startsWith('notes/')) WCF_Fitness.send(200, notes(new Lesson(r)));
             else if (r == 'prompts') WCF_Fitness.send(200, prompts());
+            else if (r == 'cues') WCF_Fitness.send(200, cues());
             else throw WCF_Fitness.stop(404, 'not_found');
         } catch (Exception e) { WCF_Fitness.failed('WCF_AppWorkbook', e); }
     }
@@ -67,6 +73,9 @@ global with sharing class WCF_AppWorkbook {
             else if (r == 'prompts/save') out = savePrompt(b);
             else if (r == 'prompts/show' || r == 'prompts/hide') out = turn(b, r == 'prompts/show');
             else if (r == 'prompts/remove') out = removePrompt(b);
+            else if (r == 'cues/save') out = saveCue(b);
+            else if (r == 'cues/show' || r == 'cues/hide') out = turnCues(b, r == 'cues/show');
+            else if (r == 'cues/remove') out = removeCue(b);
             else throw WCF_Fitness.stop(404, 'not_found');
             WCF_Fitness.send(200, out);
         } catch (Exception e) {
@@ -123,14 +132,14 @@ global with sharing class WCF_AppWorkbook {
         List<Object> rows = new List<Object>();
         for (WCF_Workbook_Entry__c e : all) if (!WCF_AppSafety.isOwn(e.Member__c)) rows.add(question(e, titles, people));
         return new Map<String, Object>{ 'sides' => named(s), 'questions' => rows, 'faqs' => faqs(s), 'missing' => new Map<String, Object>{
-            'open' => missing(s, waiting, OPEN_MAX, 'open'), 'done' => missing(s, done, DONE_MAX, 'done') } };
+            'open' => missing(s, null, waiting, OPEN_MAX, 'open'), 'done' => missing(s, null, done, DONE_MAX, 'done') } };
     }
     /** How many more there are on each side than the list read, without this person's own. Counted only when the list is full. */
-    static Map<String, Object> missing(List<String> s, List<WCF_Workbook_Entry__c> got, Integer most, String kind) {
+    static Map<String, Object> missing(List<String> s, Integer lesson, List<WCF_Workbook_Entry__c> got, Integer most, String kind) {
         Map<String, Integer> n = new Map<String, Integer>();
         for (String side : s) n.put(side, 0);
         if (got.size() >= most) {
-            n.putAll(REC.count(s, kind, WCF_AppSafety.ownContacts()));
+            n.putAll(REC.count(s, lesson, kind, WCF_AppSafety.ownContacts()));
             for (WCF_Workbook_Entry__c e : got) if (!WCF_AppSafety.isOwn(e.Member__c)) n.put(e.Side__c, n.get(e.Side__c) - 1);
         }
         Map<String, Object> out = new Map<String, Object>();
@@ -138,26 +147,43 @@ global with sharing class WCF_AppWorkbook {
         return out;
     }
 
-    static Map<String, Object> said() {
-        List<String> s = mine();
-        return written('said', s, REC.said(s, SAID_MAX));
+    /** The one week or module a list was asked for: "notes/class/3". Every lesson when it names none. */
+    class Lesson {
+        String side;
+        Integer n;
+        Lesson(String route) {
+            List<String> at = route.split('/');
+            if (at.size() == 1) return;
+            if (at.size() != 3 || !Pattern.matches('\\d{1,2}', at[2])) throw WCF_Fitness.stop(400, 'bad_details');
+            side = WCF_Workbook.sideIn(at[1]);
+            n = WCF_Workbook.lesson(side, Integer.valueOf(at[2]));
+        }
+        /** This person's sides, or the one asked for if it is theirs. */
+        List<String> among(List<String> theirs) {
+            if (theirs.isEmpty() || (side != null && !theirs.contains(side))) throw WCF_Fitness.stop(403, 'forbidden');
+            return side == null ? theirs : new List<String>{ side };
+        }
     }
-    static Map<String, Object> notes() {
-        List<String> s = noteSides();
-        if (s.isEmpty()) throw WCF_Fitness.stop(403, 'forbidden');
-        return written('notes', s, REC.notes(s, SAID_MAX));
+    static Map<String, Object> said(Lesson l) {
+        List<String> s = l.among(sides());
+        return written('said', sides(), l.n, REC.said(s, l.n, SAID_MAX), s);
     }
-    static Map<String, Object> written(String name, List<String> s, List<WCF_Workbook_Entry__c> all) {
+    static Map<String, Object> notes(Lesson l) {
+        List<String> s = l.among(noteSides());
+        return written('notes', noteSides(), l.n, REC.notes(s, l.n, SAID_MAX), s);
+    }
+    /** theirs: every side this person reads, for the page's choices. s: the ones this list is about. */
+    static Map<String, Object> written(String name, List<String> theirs, Integer lesson, List<WCF_Workbook_Entry__c> all, List<String> s) {
         Map<String, String> titles = WCF_Workbook.titles();
         Map<Id, Contact> people = people(all);
         List<Object> rows = new List<Object>();
         for (WCF_Workbook_Entry__c e : all) {
             if (WCF_AppSafety.isOwn(e.Member__c)) continue;
             Map<String, Object> v = row(e, titles, people);
-            v.putAll(new Map<String, Object>{ 'kind' => e.Kind__c, 'topic' => e.Topic__c, 'asked' => e.Prompt_Text__c });
+            v.putAll(new Map<String, Object>{ 'kind' => e.Kind__c, 'topic' => e.Topic__c, 'asked' => e.Prompt_Text__c, 'place' => e.Prompt__r == null ? null : WCF_Workbook.whole(e.Prompt__r.Place__c) });
             rows.add(v);
         }
-        return new Map<String, Object>{ 'sides' => named(s), name => rows, 'missing' => missing(s, all, SAID_MAX, name) };
+        return new Map<String, Object>{ 'sides' => named(theirs), name => rows, 'missing' => missing(s, lesson, all, SAID_MAX, name) };
     }
 
     static Map<Id, Contact> people(List<WCF_Workbook_Entry__c> es) {
@@ -263,13 +289,14 @@ global with sharing class WCF_AppWorkbook {
     static Map<String, Object> view(WCF_Workbook_Prompt__c p, List<Integer> n) {
         Map<String, Object> v = WCF_Workbook.view(p);
         v.putAll(new Map<String, Object>{ 'version' => version(p), 'side' => WCF_Workbook.side(p.Side__c), 'n' => WCF_Workbook.whole(p.Number__c), 'order' => WCF_Workbook.whole(p.Place__c),
-            'shown' => p.Shown__c, 'answers' => n == null ? 0 : n[1], 'used' => n != null });
+            'shown' => p.Shown__c, 'carry' => p.Carry__c, 'answers' => n == null ? 0 : n[1], 'used' => n != null });
         return v;
     }
     static String version(WCF_Workbook_Prompt__c p) {
-        List<Object> parts = new List<Object>{ p.Side__c, p.Number__c, p.Section__c, p.Text__c, p.Help__c, p.Shared__c, p.Again__c, p.Place__c, p.Shown__c };
-        return EncodingUtil.convertToHex(Crypto.generateDigest('SHA-256', Blob.valueOf(JSON.serialize(parts)))).left(32);
+        List<Object> parts = new List<Object>{ p.Side__c, p.Number__c, p.Section__c, p.Text__c, p.Help__c, p.Shared__c, p.Again__c, p.Carry__c, p.Place__c, p.Shown__c };
+        return version(parts);
     }
+    static String version(List<Object> parts) { return EncodingUtil.convertToHex(Crypto.generateDigest('SHA-256', Blob.valueOf(JSON.serialize(parts)))).left(32); }
     static WCF_Workbook_Prompt__c load(Id pid) {
         if (pid != null) for (WCF_Workbook_Prompt__c p : WCF_Workbook.prompts(false)) if (p.Id == pid) return p;
         throw WCF_Fitness.stop(404, 'not_found');
@@ -289,8 +316,8 @@ global with sharing class WCF_AppWorkbook {
         String side = b.get('side') == null ? null : WCF_Workbook.sideIn(b.get('side'));
         WCF_Workbook_Prompt__c p = new WCF_Workbook_Prompt__c(Id = was == null ? null : was.Id, Side__c = side, Number__c = b.get('n') == null ? null : WCF_Workbook.lesson(side, b.get('n')),
             Section__c = WCF_Fitness.text(b.get('section'), WCF_Workbook.SECTION_MAX), Text__c = WCF_Fitness.text(b.get('text'), WCF_Workbook.PROMPT_MAX),
-            Help__c = WCF_Fitness.text(b.get('help'), WCF_Workbook.HELP_MAX), Shared__c = b.get('shared') == true, Again__c = b.get('again') == true, Place__c = WCF_Fitness.whole(b.get('order'), 1, 999));
-        if (p.Text__c == null || (side == null && p.Number__c != null)) throw WCF_Fitness.stop(400, 'bad_details');
+            Help__c = WCF_Fitness.text(b.get('help'), WCF_Workbook.HELP_MAX), Shared__c = b.get('shared') == true, Again__c = b.get('again') == true, Carry__c = b.get('carry') == true, Place__c = WCF_Fitness.whole(b.get('order'), 1, 999));
+        if (p.Text__c == null || (side == null && p.Number__c != null) || (p.Carry__c && (side != 'Class' || p.Number__c == null || p.Number__c > 6))) throw WCF_Fitness.stop(400, 'bad_details');
         if (was == null && WCF_Workbook.prompts(false).size() >= PROMPTS_MAX) throw WCF_Fitness.stop(409, 'full');
         REC.save(p);
         return nowPrompt(p.Id);
@@ -310,6 +337,59 @@ global with sharing class WCF_AppWorkbook {
         return new Map<String, Object>{ 'removed' => true };
     }
 
+    // =========================== service branch cues ===========================
+    static Map<String, Object> cues() {
+        Boolean admin = WCF_Admins.me();
+        if (!admin && !sides().contains('Class')) throw WCF_Fitness.stop(403, 'forbidden');
+        List<Object> out = new List<Object>();
+        for (WCF_Workbook_Cue__c c : WCF_Workbook.cues()) {
+            Map<String, Object> v = WCF_Workbook.view(c);
+            v.putAll(new Map<String, Object>{ 'version' => version(c), 'order' => WCF_Workbook.whole(c.Place__c), 'shown' => c.Shown__c });
+            out.add(v);
+        }
+        return new Map<String, Object>{ 'admin' => admin, 'cues' => out };
+    }
+    static String version(WCF_Workbook_Cue__c c) {
+        return version(new List<Object>{ c.Branch__c, c.Week__c, c.Cue__c, c.Meaning__c, c.Use__c, c.Goes_With__c, c.Place__c, c.Shown__c });
+    }
+    static WCF_Workbook_Cue__c holdCue(Map<String, Object> b) {
+        Id cid = WCF_Fitness.idOf(b.get('id'), WCF_Workbook_Cue__c.SObjectType);
+        if (cid != null && REC.holdCue(cid)) for (WCF_Workbook_Cue__c c : WCF_Workbook.cues()) if (c.Id == cid) {
+            if (version(c) != b.get('version')) throw WCF_Fitness.stop(409, 'changed');
+            return c;
+        }
+        throw WCF_Fitness.stop(404, 'not_found');
+    }
+    static String branch(Object raw) {
+        if (!(raw instanceof String) || !WCF_Workbook.BRANCHES.contains((String) raw)) throw WCF_Fitness.stop(400, 'bad_details');
+        return (String) raw;
+    }
+    /** A changed one stays as it was, shown or hidden. A new one is hidden until an admin shows its branch. */
+    static Map<String, Object> saveCue(Map<String, Object> b) {
+        admin();
+        WCF_Workbook_Cue__c was = b.get('id') == null ? null : holdCue(b);
+        WCF_Workbook_Cue__c c = new WCF_Workbook_Cue__c(Id = was == null ? null : was.Id, Branch__c = branch(b.get('branch')), Week__c = b.get('week') == null ? null : WCF_Fitness.whole(b.get('week'), 1, 7),
+            Cue__c = WCF_Fitness.text(b.get('cue'), 40), Meaning__c = WCF_Fitness.text(b.get('meaning'), 255), Use__c = WCF_Fitness.text(b.get('use'), 255), Goes_With__c = WCF_Fitness.text(b.get('goesWith'), 20),
+            Place__c = WCF_Fitness.whole(b.get('order'), 1, 999));
+        if (c.Cue__c == null || c.Meaning__c == null) throw WCF_Fitness.stop(400, 'bad_details');
+        if (was == null && WCF_Workbook.cues().size() >= CUES_MAX) throw WCF_Fitness.stop(409, 'full');
+        REC.save(c);
+        return cues();
+    }
+    static Map<String, Object> turnCues(Map<String, Object> b, Boolean toShown) {
+        admin();
+        String branch = branch(b.get('branch'));
+        List<WCF_Workbook_Cue__c> cs = new List<WCF_Workbook_Cue__c>();
+        for (WCF_Workbook_Cue__c c : WCF_Workbook.cues()) if (c.Branch__c == branch && c.Shown__c != toShown) cs.add(new WCF_Workbook_Cue__c(Id = c.Id, Shown__c = toShown));
+        REC.saveAll(cs);
+        return cues();
+    }
+    static Map<String, Object> removeCue(Map<String, Object> b) {
+        admin();
+        REC.drop(holdCue(b));
+        return cues();
+    }
+
     static final Records REC = new Records();
     /** The workbook objects, which nobody has access to of their own. Reached only after the checks above, and never a private entry's words. */
     without sharing class Records {
@@ -322,21 +402,27 @@ global with sharing class WCF_AppWorkbook {
             return [SELECT Id, Member__c, Side__c, Number__c, Slide_Number__c, Slide_Title__c, Body__c, CreatedDate, Answered__c, Answer__c, Answered_On__c, Answered_By__r.Name, Faq__c
                 FROM WCF_Workbook_Entry__c WHERE Shared__c = true AND Kind__c = :WCF_Workbook.QUESTION AND Answered__c = true AND Side__c IN :s ORDER BY Answered_On__c DESC, Name DESC LIMIT :most];
         }
-        List<WCF_Workbook_Entry__c> said(List<String> s, Integer most) {
-            return [SELECT Id, Member__c, Side__c, Number__c, Slide_Number__c, Slide_Title__c, Kind__c, Topic__c, Prompt_Text__c, Body__c, CreatedDate
-                FROM WCF_Workbook_Entry__c WHERE Shared__c = true AND (Kind__c = :WCF_Workbook.THOUGHT OR (Kind__c = :WCF_Workbook.ANSWER AND Prompt__r.Shared__c = true)) AND Side__c IN :s ORDER BY CreatedDate DESC, Name DESC LIMIT :most];
+        /** n null = every lesson: the numbers on both sides run from 0 to 19. */
+        List<Integer> lessons(Integer n) {
+            List<Integer> out = new List<Integer>();
+            for (Integer i = 0; i < 20; i++) if (n == null || i == n) out.add(i);
+            return out;
         }
-        List<WCF_Workbook_Entry__c> notes(List<String> s, Integer most) {
-            return [SELECT Id, Member__c, Side__c, Number__c, Slide_Number__c, Slide_Title__c, Kind__c, Topic__c, Prompt_Text__c, Body__c, CreatedDate
-                FROM WCF_Workbook_Entry__c WHERE Shared__c = true AND (Kind__c = :WCF_Workbook.NOTE OR (Kind__c = :WCF_Workbook.ANSWER AND (Prompt__c = null OR Prompt__r.Shared__c = false))) AND Side__c IN :s
+        List<WCF_Workbook_Entry__c> said(List<String> s, Integer n, Integer most) {
+            return [SELECT Id, Member__c, Side__c, Number__c, Slide_Number__c, Slide_Title__c, Kind__c, Topic__c, Prompt_Text__c, Prompt__r.Place__c, Body__c, CreatedDate
+                FROM WCF_Workbook_Entry__c WHERE Shared__c = true AND (Kind__c = :WCF_Workbook.THOUGHT OR (Kind__c = :WCF_Workbook.ANSWER AND Prompt__r.Shared__c = true)) AND Side__c IN :s AND Number__c IN :lessons(n) ORDER BY CreatedDate DESC, Name DESC LIMIT :most];
+        }
+        List<WCF_Workbook_Entry__c> notes(List<String> s, Integer n, Integer most) {
+            return [SELECT Id, Member__c, Side__c, Number__c, Slide_Number__c, Slide_Title__c, Kind__c, Topic__c, Prompt_Text__c, Prompt__r.Place__c, Body__c, CreatedDate
+                FROM WCF_Workbook_Entry__c WHERE Shared__c = true AND (Kind__c = :WCF_Workbook.NOTE OR (Kind__c = :WCF_Workbook.ANSWER AND (Prompt__c = null OR Prompt__r.Shared__c = false))) AND Side__c IN :s AND Number__c IN :lessons(n)
                 ORDER BY CreatedDate DESC, Name DESC LIMIT :most];
         }
         /** How many there are on each side of what open, done, said and notes read, without these people's: the same rules as those four. */
-        Map<String, Integer> count(List<String> s, String kind, Set<Id> own) {
+        Map<String, Integer> count(List<String> s, Integer n, String kind, Set<Id> own) {
             List<AggregateResult> all;
             if (kind == 'open' || kind == 'done') all = [SELECT Side__c s, COUNT(Id) n FROM WCF_Workbook_Entry__c WHERE Shared__c = true AND Kind__c = :WCF_Workbook.QUESTION AND Answered__c = :(kind == 'done') AND Side__c IN :s AND Member__c NOT IN :own GROUP BY Side__c];
-            else if (kind == 'said') all = [SELECT Side__c s, COUNT(Id) n FROM WCF_Workbook_Entry__c WHERE Shared__c = true AND (Kind__c = :WCF_Workbook.THOUGHT OR (Kind__c = :WCF_Workbook.ANSWER AND Prompt__r.Shared__c = true)) AND Side__c IN :s AND Member__c NOT IN :own GROUP BY Side__c];
-            else all = [SELECT Side__c s, COUNT(Id) n FROM WCF_Workbook_Entry__c WHERE Shared__c = true AND (Kind__c = :WCF_Workbook.NOTE OR (Kind__c = :WCF_Workbook.ANSWER AND (Prompt__c = null OR Prompt__r.Shared__c = false))) AND Side__c IN :s AND Member__c NOT IN :own GROUP BY Side__c];
+            else if (kind == 'said') all = [SELECT Side__c s, COUNT(Id) n FROM WCF_Workbook_Entry__c WHERE Shared__c = true AND (Kind__c = :WCF_Workbook.THOUGHT OR (Kind__c = :WCF_Workbook.ANSWER AND Prompt__r.Shared__c = true)) AND Side__c IN :s AND Number__c IN :lessons(n) AND Member__c NOT IN :own GROUP BY Side__c];
+            else all = [SELECT Side__c s, COUNT(Id) n FROM WCF_Workbook_Entry__c WHERE Shared__c = true AND (Kind__c = :WCF_Workbook.NOTE OR (Kind__c = :WCF_Workbook.ANSWER AND (Prompt__c = null OR Prompt__r.Shared__c = false))) AND Side__c IN :s AND Number__c IN :lessons(n) AND Member__c NOT IN :own GROUP BY Side__c];
             Map<String, Integer> out = new Map<String, Integer>();
             for (AggregateResult a : all) out.put((String) a.get('s'), (Integer) a.get('n'));
             return out;
@@ -370,6 +456,8 @@ global with sharing class WCF_AppWorkbook {
             return out;
         }
         Boolean hold(Id pid) { return ![SELECT Id FROM WCF_Workbook_Prompt__c WHERE Id = :pid FOR UPDATE].isEmpty(); }
+        Boolean holdCue(Id cid) { return ![SELECT Id FROM WCF_Workbook_Cue__c WHERE Id = :cid FOR UPDATE].isEmpty(); }
+        void saveAll(List<WCF_Workbook_Cue__c> cs) { update cs; }
         void save(SObject r) { if (r.Id == null) insert r; else update r; }
         void drop(SObject r) { delete r; }
     }

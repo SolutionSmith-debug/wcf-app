@@ -14,6 +14,7 @@ import { ClassDatesPanel } from "./ClassDates";
 import { Classmates } from "./Classmates";
 import { OutLink, longDay, useMemberRead } from "./parts";
 import { SessionRow } from "./SessionRow";
+import { lessonHref } from "../lib/workbook";
 import { WeekBookPage, WorkbookPanel } from "./Workbook";
 import { ZoomTest } from "./ZoomTest";
 
@@ -75,6 +76,9 @@ function CohortParts({ k, workbook, book, buddy, onEnd }: { k: Cohort; workbook:
   const done = k.state === "finished";
   const ahead = k.sessions.some((s) => s.when !== "past");
   const rateable = k.sessions.some(ask);
+  // The week they are in or about to start: the instructor says "write this down", and its workbook is right beside Zoom.
+  const now = k.sessions.find((s) => s.when === "today") ?? k.sessions.find((s) => s.when === "next");
+  const bookLink = book && now && <a className="btn-line" href={lessonHref("class", now.week)} onClick={onLink}>Open the Week {now.week} workbook</a>;
   return (
     <>
       <p className="lede">{k.name}</p>
@@ -87,11 +91,17 @@ function CohortParts({ k, workbook, book, buddy, onEnd }: { k: Cohort; workbook:
           {k.time && <p>Sessions run <strong>{k.time}</strong>, once a week, on Zoom.</p>}
           {k.joinUrl ? (
             <>
-              <p>This link is yours alone. Please don&rsquo;t share it.</p>
-              <OutLink href={k.joinUrl} className="btn-red" what="opens Zoom in a new tab">Join on Zoom</OutLink>
+              <p>Your Zoom link is yours alone. Please don&rsquo;t share it.</p>
+              <p className="form-actions">
+                <OutLink href={k.joinUrl} className="btn-red" what="opens Zoom in a new tab">Join on Zoom</OutLink>
+                {bookLink}
+              </p>
             </>
           ) : (
-            <p>Zoom emails you a personal link before your first session. It will show here too.</p>
+            <>
+              <p>Zoom emails you a personal link before your first session. It will show here too.</p>
+              {bookLink && <p>{bookLink}</p>}
+            </>
           )}
           <p className="hint after">WCF also emails you a reminder two hours before each session.</p>
         </section>

@@ -22,12 +22,32 @@ export const THOUGHT_TOPICS = ["What stood out", "What was unclear", "How I'll u
 export type ThoughtTopic = (typeof THOUGHT_TOPICS)[number];
 
 /** Said once, at the top of a workbook. Staff must never be able to read notes without it. It never says when anyone will read. */
-export const READ_BY = "WCF staff can read what you write here, with your name. It isn’t watched, so if you need help now, call 988 and press 1.";
+export const READ_BY = "WCF staff can read what you write here, with your name, and use it to make the lessons better. It isn’t watched, so if you need help now, call 988 and press 1.";
 
-export const WORKBOOK_MAX = { text: 2000, slide: 200, prompt: 400, help: 600, section: 80, question: 300, answer: 2000 } as const;
+export const WORKBOOK_MAX = { text: 2000, slide: 200, prompt: 400, help: 600, section: 80, question: 300, answer: 2000, cue: 40, meaning: 255, use: 255, goesWith: 20 } as const;
 
-/** One question or exercise WCF put in a lesson's workbook. shared: WCF asked to hear about it, so staff find the answers under What they said, not Notes. again: it can be written more than once, such as a weekly report. */
-export interface WorkbookPrompt { ref: string; section: string | null; text: string; help: string | null; shared: boolean; again: boolean }
+/** The service branches with cues in the class workbook, as a person's record names them (Contact.Branch_or_Service__c). */
+export const BRANCHES = ["Army", "Marines", "Navy", "Air Force", "Space Force", "Coast Guard"] as const;
+export type Branch = (typeof BRANCHES)[number];
+export const isBranch = (x: unknown): x is Branch => typeof x === "string" && (BRANCHES as readonly string[]).includes(x);
+export const branchName = (b: Branch): string => (b === "Marines" ? "Marine Corps" : b);
+/**
+ * A familiar term from one branch and what WCF uses it for (A.J.'s participant workbook, Dec 29 2026): WCF's own meaning, never the
+ * military's. week null = part of the branch's full list, which any week can open and Week 7 shows.
+ */
+export interface WorkbookCue { branch: Branch; week: number | null; cue: string; meaning: string; use: string | null; goesWith: string | null }
+/** "3/4" as a list names it: "Weeks 3 and 4", and "1-6": "Weeks 1 to 6". Anything else stays as typed. */
+export const cueWeeks = (goesWith: string): string => {
+  const [, from, to] = /^([1-7])[-\u2013]([1-7])$/.exec(goesWith) ?? [];
+  if (from && to) return `Weeks ${from} to ${to}`;
+  const n = /^[1-7]([/,][1-7])*$/.test(goesWith) ? goesWith.split(/[/,]/).sort() : null;
+  return !n ? goesWith : n.length === 1 ? `Week ${n[0]}` : `Weeks ${n.slice(0, -1).join(", ")} and ${n.at(-1)}`;
+};
+/** What someone wrote in an earlier week to carry forward, for Week 7. text null = nothing yet. */
+export interface Carried { n: number; asked: string; text: string | null }
+
+/** One question or exercise WCF put in a lesson's workbook. shared: WCF asked to hear about it, so staff find the answers under What they said, not Notes. again: it can be written more than once, such as a weekly report. every: it is in every week or module, not only this one. */
+export interface WorkbookPrompt { ref: string; section: string | null; text: string; help: string | null; shared: boolean; again: boolean; every: boolean }
 export interface WorkbookEntry {
   ref: string;
   kind: EntryKind;
@@ -47,7 +67,8 @@ export interface WorkbookEntry {
   /** An answer they haven't had on their screen yet. */
   fresh: boolean;
 }
-export interface WorkbookPage { side: Side; n: number; title: string | null; prompts: WorkbookPrompt[]; entries: WorkbookEntry[] }
+/** cues, branches (the ones on the member's own record) and carried are the class's only: empty for a dog module. */
+export interface WorkbookPage { side: Side; n: number; title: string | null; prompts: WorkbookPrompt[]; entries: WorkbookEntry[]; cues: WorkbookCue[]; branches: Branch[]; carried: Carried[] }
 /** Where a member has written, and answers from WCF they haven't opened. */
 export interface WorkbookPlace { side: Side; n: number; written: number; news: number }
 export interface MemberWorkbook { places: WorkbookPlace[] }
@@ -72,6 +93,8 @@ export function entryInput(side: Side, n: number, v: EntryBox): EntryInput {
   return { side, n, kind: v.kind, topic: v.topic ?? null, prompt: v.prompt?.ref ?? v.entry?.prompt ?? null, entry: v.entry?.ref ?? null, slide: v.slide ?? null, text: v.text, shared: v.entry?.shared ?? true };
 }
 
+/** A report that is the same every week, such as a weekly plan: it folds under the week's own questions. One WCF asked to hear about stays in view. */
+export const everyWeek = (p: WorkbookPrompt): boolean => p.every && !p.shared;
 /** The prompts under their headings, in WCF's order. */
 export function bySection(prompts: WorkbookPrompt[]): { section: string | null; prompts: WorkbookPrompt[] }[] {
   const out: { section: string | null; prompts: WorkbookPrompt[] }[] = [];
@@ -95,7 +118,7 @@ export interface StaffQuestion extends StaffEntry {
   /** The question on the list below that this one was put with. */
   faq: string | null;
 }
-export interface StaffThought extends StaffEntry { kind: "Note" | "Thought" | "Answer"; topic: ThoughtTopic | null; asked: string | null }
+export interface StaffThought extends StaffEntry { kind: "Note" | "Thought" | "Answer"; topic: ThoughtTopic | null; asked: string | null; /** Where the question it answers stands in the workbook. */ place: number | null }
 /** One question WCF keeps getting, with the answer staff agreed on. Staff only: members never see this list. */
 export interface Faq { id: string; side: Side | null; question: string; answer: string | null; asked: number; lastOn: string | null }
 /** How many more there are on each side than the list holds. */
@@ -108,40 +131,62 @@ export interface StaffTabs { sides: Side[]; notes: Side[]; admin: boolean }
 export interface StaffNotes { sides: Side[]; notes: StaffThought[]; missing: Missing }
 export interface StaffPrompt {
   id: string; version: string; side: Side | null; n: number | null; section: string | null; text: string; help: string | null; shared: boolean; again: boolean;
+  /** Week 7 shows the member's own answer again. Only for a question in one class week, 1 to 6. */
+  carry: boolean;
   order: number; shown: boolean;
   /** Answers staff can read. used: somebody answered it, so it can only be hidden. */
   answers: number; used: boolean;
 }
 export interface StaffPrompts { sides: Side[]; admin: boolean; prompts: StaffPrompt[] }
-export type PromptWords = Pick<StaffPrompt, "side" | "n" | "section" | "text" | "help" | "shared" | "again" | "order">;
+export type PromptWords = Pick<StaffPrompt, "side" | "n" | "section" | "text" | "help" | "shared" | "again" | "carry" | "order">;
+export interface StaffCue extends WorkbookCue { id: string; version: string; order: number; shown: boolean }
+export interface StaffCues { admin: boolean; cues: StaffCue[] }
+export type CueWords = WorkbookCue & Pick<StaffCue, "order">;
 
 export function promptProblems(p: PromptWords): string[] {
   const out: string[] = [];
   if (!p.text.trim()) out.push("Write the question.");
   if (p.n !== null && p.side === null) out.push("Choose the class or the dog training before a week or module.");
   if (p.n !== null && p.side !== null && !isLesson(p.side, p.n)) out.push("Choose a week or module from the list.");
-  if (!Number.isInteger(p.order) || p.order < 1 || p.order > 999) out.push("Its place in the list is a number from 1 to 999.");
+  if (p.carry && (p.side !== "class" || p.n === null || p.n > 6)) out.push("Only a question for one class week, 1 to 6, can show again in Week 7.");
+  if (!isPlace(p.order)) out.push(PLACE);
+  return out;
+}
+const PLACE = "Its place in the list is a number from 1 to 999.";
+const isPlace = (n: number): boolean => Number.isInteger(n) && n >= 1 && n <= 999;
+export function cueProblems(c: CueWords): string[] {
+  const out: string[] = [];
+  if (!c.cue.trim()) out.push("Write the cue.");
+  if (!c.meaning.trim()) out.push("Write what it means here.");
+  if (c.week !== null && !isLesson("class", c.week)) out.push("Choose a week from the list.");
+  if (!isPlace(c.order)) out.push(PLACE);
   return out;
 }
 
-export interface SaidGroup { key: string; side: Side; n: number; title: string | null; topics: { topic: string; count: number }[]; rows: StaffThought[] }
-/** What people said, lesson by lesson, with how many said each kind of thing. The lesson with the most first. */
+export interface SaidGroup { key: string; side: Side; n: number; title: string | null; rows: StaffThought[] }
+/** What people said, lesson by lesson. The lesson with the most first. */
 export function saidByLesson(said: StaffThought[]): SaidGroup[] {
   const groups = new Map<string, SaidGroup>();
   for (const s of said) {
     const key = `${s.side}-${s.n}`;
-    const g = groups.get(key) ?? { key, side: s.side, n: s.n, title: s.title, topics: [], rows: [] };
+    const g = groups.get(key) ?? { key, side: s.side, n: s.n, title: s.title, rows: [] };
     groups.set(key, g);
     g.rows.push(s);
-    if (s.topic) {
-      const t = g.topics.find((x) => x.topic === s.topic);
-      if (t) t.count += 1;
-      else g.topics.push({ topic: s.topic, count: 1 });
-    }
   }
-  const all = [...groups.values()];
-  for (const g of all) g.topics.sort((a, b) => b.count - a.count);
-  return all.sort((a, b) => b.rows.length - a.rows.length || a.key.localeCompare(b.key));
+  return [...groups.values()].sort((a, b) => b.rows.length - a.rows.length || a.key.localeCompare(b.key));
+}
+export interface QuestionGroup { title: string; rows: StaffThought[] }
+/** One lesson's rows under what each one answers: thoughts by topic, then notes, then each question in the workbook's order. */
+export function byQuestion(rows: StaffThought[]): QuestionGroup[] {
+  const groups = new Map<string, QuestionGroup & { at: number }>();
+  for (const r of rows) {
+    const title = r.topic ?? r.asked ?? (r.kind === "Note" ? "Notes" : "Something else");
+    const at = r.topic ? THOUGHT_TOPICS.indexOf(r.topic) - 10 : r.asked ? r.place ?? 1000 : 0;
+    const g = groups.get(title) ?? { title, rows: [], at };
+    groups.set(title, g);
+    g.rows.push(r);
+  }
+  return [...groups.values()].sort((a, b) => a.at - b.at || a.title.localeCompare(b.title)).map(({ title, rows: all }) => ({ title, rows: all }));
 }
 /** The most asked first, then the latest. */
 export const byAsked = (a: Faq, b: Faq): number => b.asked - a.asked || (b.lastOn ?? "").localeCompare(a.lastOn ?? "") || a.question.localeCompare(b.question);

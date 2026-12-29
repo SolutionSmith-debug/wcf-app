@@ -9,19 +9,22 @@ import { navigate } from "../lib/router";
 import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import {
-  SIDE_LABEL, SIDES, WORKBOOK_MAX, lessonName, lessonsOf, missingOn, promptProblems, saidByLesson,
-  type Faq, type Missing, type PromptWords, type Side, type StaffEntry, type StaffPrompt, type StaffQuestion, type StaffThought,
+  BRANCHES, SIDE_LABEL, SIDES, WORKBOOK_MAX, branchName, byQuestion, cueProblems, cueWeeks, lessonName, lessonsOf, missingOn, promptProblems, saidByLesson,
+  type Branch, type CueWords, type Faq, type Missing, type PromptWords, type Side, type StaffCue, type StaffCues, type StaffEntry, type StaffPrompt, type StaffQuestion, type StaffThought,
 } from "../lib/workbook";
-import { answerQuestion, getNotes, getPrompts, getQuestions, getSaid, getTabs, putWith, removeFaq, saveFaq, savePrompt, movedOn, turnPrompt, workbookError } from "../lib/workbook-api";
+import { answerQuestion, getCues, getNotes, getPrompts, getQuestions, getSaid, getTabs, putWith, removeCue, removeFaq, saveCue, saveFaq, savePrompt, movedOn, turnCues, turnPrompt, workbookError } from "../lib/workbook-api";
 
-export type WorkbookTab = "questions" | "said" | "notes" | "faq" | "prompts";
+export type WorkbookTab = "questions" | "said" | "notes" | "faq" | "prompts" | "cues";
 const TABS: { key: WorkbookTab; label: string }[] = [
-  { key: "questions", label: "Questions" }, { key: "said", label: "What they said" }, { key: "notes", label: "Notes" }, { key: "faq", label: "Questions we get" }, { key: "prompts", label: "Prompts" },
+  { key: "questions", label: "Questions" }, { key: "said", label: "What they said" }, { key: "notes", label: "Notes" }, { key: "faq", label: "Questions we get" }, { key: "prompts", label: "Prompts" }, { key: "cues", label: "Branch cues" },
 ];
-const href = (tab: WorkbookTab, side: Side | null) => {
-  const q = new URLSearchParams({ ...(tab === "questions" ? {} : { tab }), ...(side ? { side } : {}) }).toString();
+const href = (tab: WorkbookTab, side: Side | null, n: number | null = null) => {
+  const q = new URLSearchParams({ ...(tab === "questions" ? {} : { tab }), ...(side ? { side } : {}), ...(side && n !== null ? { n: String(n) } : {}) }).toString();
   return `/workbook${q ? `?${q}` : ""}`;
 };
+
+/** The tabs that can show one week or module alone. */
+const LESSONS: WorkbookTab[] = ["said", "notes", "prompts"];
 
 /**
  * Workbook questions (staff): what members ask and say in the class and dog lessons, together in one place, the questions WCF
@@ -29,9 +32,9 @@ const href = (tab: WorkbookTab, side: Side | null) => {
  * dogs' side for the Handler training role, and any admin keeps the prompts. Notes are for super
  * admins, community moderators and whoever works on that side (Seth, Dec 24 2026); each look is logged, and the member's own page says that staff can read them.
  */
-export function WorkbookPage({ tab, side }: { tab: WorkbookTab; side: Side | null }) {
+export function WorkbookPage({ tab, side, n }: { tab: WorkbookTab; side: Side | null; n: number | null }) {
   const { data: mine, err, retry } = useData(getTabs, "workbook-tabs", { text: workbookError });
-  const tabs = TABS.filter(({ key }) => mine && (key === "notes" ? mine.notes.length : mine.sides.length || (key === "prompts" && mine.admin)));
+  const tabs = TABS.filter(({ key }) => mine && (key === "notes" ? mine.notes.length : key === "cues" ? mine.admin || mine.sides.includes("class") : mine.sides.length || (key === "prompts" && mine.admin)));
   const now = tabs.find((t) => t.key === tab)?.key ?? tabs[0]?.key;
   return (
     <>
@@ -40,8 +43,8 @@ export function WorkbookPage({ tab, side }: { tab: WorkbookTab; side: Side | nul
         <p className="fresh">What members ask, say and write down in their lessons.</p>
       </div>
       {!mine && <Waiting err={err} retry={retry} />}
-      {tabs.length > 0 && <PageTabs label="Workbook questions" tabs={tabs.map((t) => ({ href: href(t.key, side), label: t.label, on: t.key === now }))} />}
-      {now === "questions" ? <Questions side={side} /> : now === "said" || now === "notes" ? <Said key={now} tab={now} side={side} /> : now === "faq" ? <Common side={side} /> : now === "prompts" ? <Prompts side={side} /> : null}
+      {tabs.length > 0 && <PageTabs label="Workbook questions" tabs={tabs.map((t) => ({ href: href(t.key, side, LESSONS.includes(t.key) ? n : null), label: t.label, on: t.key === now }))} />}
+      {now === "questions" ? <Questions side={side} /> : now === "said" || now === "notes" ? <Said key={now} tab={now} side={side} n={n} /> : now === "faq" ? <Common side={side} /> : now === "prompts" ? <Prompts side={side} n={n} /> : now === "cues" ? <Cues /> : null}
     </>
   );
 }
@@ -231,33 +234,57 @@ function Group({ q, faqs, onNow, onNew, onMoved, onClose }: QuestionProps & { on
 // ── what they said ───────────────────────────────────────────────────────────
 
 type Wrote = { sides: Side[]; rows: StaffThought[]; missing: Missing };
-const readSaid = async (): Promise<Wrote> => { const d = await getSaid(); return { ...d, rows: d.said }; };
-const readNotes = async (): Promise<Wrote> => { const d = await getNotes(); return { ...d, rows: d.notes }; };
+const readSaid = async (side: Side | null, n: number | null): Promise<Wrote> => { const d = await getSaid(side, n); return { ...d, rows: d.said }; };
+const readNotes = async (side: Side | null, n: number | null): Promise<Wrote> => { const d = await getNotes(side, n); return { ...d, rows: d.notes }; };
 
-/** By lesson: thoughts and the answers WCF asked to hear about, or notes and every other answer. */
-function Said({ tab, side }: { tab: "said" | "notes"; side: Side | null }) {
-  const { data: d, err, retry } = useData(tab === "said" ? readSaid : readNotes, `workbook-${tab}`, { text: workbookError });
+/**
+ * Thoughts and the answers WCF asked to hear about, or notes and every other answer: by lesson, then by the question each one answers,
+ * so what a whole class said to one question stands together. One week or module is read on its own, open; all of them, folded.
+ */
+function Said({ tab, side, n }: { tab: "said" | "notes"; side: Side | null; n: number | null }) {
+  const { data: d, err, retry } = useData(() => (tab === "said" ? readSaid : readNotes)(n === null ? null : side, n), `workbook-${tab}-${n === null ? "all" : `${side}-${n}`}`, { text: workbookError });
   if (!d) return <Waiting err={err} retry={retry} />;
   const rows = d.rows.filter((s) => !side || s.side === side), groups = saidByLesson(rows), older = missingOn(d.missing, side);
+  // Someone who reads one side never has to choose it first.
+  const one = side ?? (d.sides.length === 1 ? d.sides[0]! : null);
   return (
     <>
       <Sides sides={d.sides} side={side} tab={tab} />
+      {one && <LessonPick tab={tab} side={one} n={n} />}
       {tab === "notes" && <p className="hint">Notes and worksheet answers. Members are told that staff can read them. Each time this page is opened, it is logged.</p>}
-      {older > 0 && <p className="hint">These are the newest {rows.length.toLocaleString("en-US")}. {older.toLocaleString("en-US")} older {older === 1 ? "one isn\u2019t" : "ones aren\u2019t"} listed, and the numbers below leave {older === 1 ? "it" : "them"} out.</p>}
-      {groups.length === 0 && older === 0 && <p className="notice-plain">Nobody has written anything here yet.</p>}
+      {older > 0 && <p className="hint">These are the newest {rows.length.toLocaleString("en-US")}. {older.toLocaleString("en-US")} older {older === 1 ? "one isn\u2019t" : "ones aren\u2019t"} listed, and the numbers below leave {older === 1 ? "it" : "them"} out.{n === null && " Pick a week or module to see more of it."}</p>}
+      {groups.length === 0 && older === 0 && <p className="notice-plain">{side && n !== null ? `Nothing here in ${lessonName(side, n)} yet.` : "Nobody has written anything here yet."}</p>}
       {groups.map((g) => (
         <Section key={g.key} id={`wb-${g.key}`} title={`${lessonName(g.side, g.n)}${g.title ? `: ${g.title}` : ""}`} count={g.rows.length}>
-          {g.topics.length > 0 && <ul className="book-counts">{g.topics.map((t) => <li key={t.topic}><b>{t.count}</b> {t.topic.replace("'", "’")}</li>)}</ul>}
-          <FirstRows rows={g.rows} what="entries" first={8}>
-            {(shown) => (
-              <ul className="book-list">
-                {shown.map((s) => <li key={s.id} className="book-entry"><Head e={s} lesson={false} /><p className="book-topic">{(s.topic ?? s.asked ?? s.kind).replace("'", "’")}</p><Lines text={s.text} /></li>)}
-              </ul>
-            )}
-          </FirstRows>
+          {byQuestion(g.rows).map((q) => (
+            <details key={q.title} className="book-group" open={n !== null}>
+              <summary><h3>{q.title.replace("'", "’")}</h3><span className="head-count">({q.rows.length})</span></summary>
+              <FirstRows rows={q.rows} what="entries" first={8}>
+                {(shown) => <ul className="book-list">{shown.map((s) => <li key={s.id} className="book-entry"><Head e={s} lesson={false} /><Lines text={s.text} /></li>)}</ul>}
+              </FirstRows>
+            </details>
+          ))}
         </Section>
       ))}
     </>
+  );
+}
+/** All of one side, or one week or module of it. */
+function LessonPick({ tab, side, n }: { tab: WorkbookTab; side: Side; n: number | null }) {
+  const id = useId();
+  if (side === "class") return (
+    <Filter label="Week">
+      {[null, ...lessonsOf("class")].map((w) => <button key={w ?? "all"} type="button" className="chip" aria-pressed={n === w} onClick={() => navigate(href(tab, side, w))}>{w === null ? "All" : <><span className="sr-only">Week </span>{w}</>}</button>)}
+    </Filter>
+  );
+  return (
+    <div className="filter">
+      <label className="filter-label" htmlFor={id}>Module</label>
+      <select id={id} value={n ?? ""} onChange={(e) => navigate(href(tab, side, e.target.value === "" ? null : Number(e.target.value)))}>
+        <option value="">All modules</option>
+        {lessonsOf("dogs").map((m) => <option key={m} value={m}>{lessonName("dogs", m)}</option>)}
+      </select>
+    </div>
   );
 }
 
@@ -353,20 +380,23 @@ function SidePick({ id, side, sides, onPick }: { id: string; side: Side | ""; si
 const whereOf = (p: Pick<StaffPrompt, "side" | "n">): string =>
   p.side === null ? "Every week and module" : p.n === null ? (p.side === "class" ? "Every week" : "Every module") : lessonName(p.side, p.n);
 
-function Prompts({ side }: { side: Side | null }) {
+function Prompts({ side, n }: { side: Side | null; n: number | null }) {
   const { data: d, err, reload, retry } = useData(getPrompts, "workbook-prompts", { keep: true, text: workbookError });
   const [done, setDone] = useState<string | null>(null);
   const [moved, setMoved] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   if (!d) return <Waiting err={err} retry={retry} />;
-  const list = d.prompts.filter((p) => !side || !p.side || p.side === side);
+  // One week shows everything a member finds there: its own questions first, then the ones in every week.
+  const list = d.prompts.filter((p) => (!side || !p.side || p.side === side) && (n === null || p.n === null || p.n === n));
+  const place = (p: StaffPrompt) => rank(p) + (n !== null && p.n === null ? 300 : 0);
   const groups = [...new Set(list.map(whereOf))].map((where) => ({ where, rows: list.filter((p) => whereOf(p) === where) }))
-    .sort((a, b) => rank(a.rows[0]!) - rank(b.rows[0]!));
+    .sort((a, b) => place(a.rows[0]!) - place(b.rows[0]!));
   const onDone = (text: string) => { setMoved(null); setDone(text); setAdding(false); reload(); };
   const onMoved = (why: string) => { setDone(null); setMoved(why); reload(); };
   return (
     <>
       <Sides sides={["class", "dogs"]} side={side} tab="prompts" />
+      {side && <LessonPick tab="prompts" side={side} n={n} />}
       {err && <LoadError err={err} retry={retry} />}
       <Done text={done} />
       {moved && <p className="error" role="alert">{moved}</p>}
@@ -375,7 +405,7 @@ function Prompts({ side }: { side: Side | null }) {
         : <p className="book-add"><button type="button" className="btn-line" onClick={() => { setDone(null); setAdding(true); }}>Add a prompt</button></p>)}
       {groups.length === 0 && <p className="notice-plain">No prompts yet.</p>}
       {groups.map((g) => (
-        <Section key={`${g.where}-${g.rows[0]!.side}`} id={`wb-p-${rank(g.rows[0]!)}`} title={`${g.where}${g.rows[0]!.side && g.rows[0]!.n === null ? `, ${SIDE_LABEL[g.rows[0]!.side].toLowerCase()}` : ""}`} count={g.rows.length} fold={[...new Set(g.rows.map((p) => p.section ?? "No heading"))].join(", ")}>
+        <Section key={`${g.where}-${g.rows[0]!.side}`} id={`wb-p-${rank(g.rows[0]!)}`} title={`${g.where}${g.rows[0]!.side && g.rows[0]!.n === null ? `, ${SIDE_LABEL[g.rows[0]!.side].toLowerCase()}` : ""}`} count={g.rows.length} fold={n !== null && g.rows[0]!.n === n ? undefined : [...new Set(g.rows.map((p) => p.section ?? "No heading"))].join(", ")}>
           <ul className="book-list">{g.rows.map((p) => <PromptRow key={p.id} p={p} admin={d.admin} onDone={onDone} onMoved={onMoved} />)}</ul>
         </Section>
       ))}
@@ -396,6 +426,7 @@ function PromptRow({ p, admin, onDone, onMoved }: { p: StaffPrompt; admin: boole
         <strong>{p.shown ? "Shown" : "Hidden"}</strong>
         <span>{p.shared ? "Answers go to What they said" : "Answers go to Notes"}</span>
         {p.again && <span>Can be answered again</span>}
+        {p.carry && <span>Shows again in Week 7</span>}
         {p.answers > 0 && <span>{p.answers} {p.answers === 1 ? "answer" : "answers"}</span>}
       </p>
       {p.section && <p className="book-topic">{p.section}</p>}
@@ -419,9 +450,11 @@ function PromptRow({ p, admin, onDone, onMoved }: { p: StaffPrompt; admin: boole
   );
 }
 
+/** A question for one class week before the last. */
+const canCarry = (side: Side | null, n: number | null): boolean => side === "class" && n !== null && n < 7;
 function PromptForm({ p, onDone, onMoved, onCancel }: { p: StaffPrompt | null; onDone: (text: string) => void; onMoved?: (why: string) => void; onCancel: () => void }) {
-  const [v, setV] = useState<PromptWords>(() => (p ? { side: p.side, n: p.n, section: p.section, text: p.text, help: p.help, shared: p.shared, again: p.again, order: p.order }
-    : { side: "class", n: null, section: null, text: "", help: null, shared: false, again: false, order: 100 }));
+  const [v, setV] = useState<PromptWords>(() => (p ? { side: p.side, n: p.n, section: p.section, text: p.text, help: p.help, shared: p.shared, again: p.again, carry: p.carry, order: p.order }
+    : { side: "class", n: null, section: null, text: "", help: null, shared: false, again: false, carry: false, order: 100 }));
   const { busy, run, problem } = useChange(onMoved);
   const [tried, setTried] = useState(false);
   const id = useId(), wrong = promptProblems(v);
@@ -433,11 +466,11 @@ function PromptForm({ p, onDone, onMoved, onCancel }: { p: StaffPrompt | null; o
   };
   return (
     <form className="book-box" onSubmit={save}>
-      <SidePick id={`${id}-s`} side={v.side ?? ""} sides={["class", "dogs"]} onPick={(s) => set({ side: s || null, n: null })} />
+      <SidePick id={`${id}-s`} side={v.side ?? ""} sides={["class", "dogs"]} onPick={(s) => set({ side: s || null, n: null, carry: false })} />
       {v.side && (
         <div className="field">
           <label htmlFor={`${id}-n`}>{v.side === "class" ? "Week" : "Module"}</label>
-          <select id={`${id}-n`} value={v.n ?? ""} onChange={(e) => set({ n: e.target.value === "" ? null : Number(e.target.value) })}>
+          <select id={`${id}-n`} value={v.n ?? ""} onChange={(e) => { const at = e.target.value === "" ? null : Number(e.target.value); set({ n: at, ...(canCarry(v.side, at) ? {} : { carry: false }) }); }}>
             <option value="">{v.side === "class" ? "Every week" : "Every module"}</option>
             {lessonsOf(v.side).map((n) => <option key={n} value={n}>{lessonName(v.side!, n)}</option>)}
           </select>
@@ -449,6 +482,119 @@ function PromptForm({ p, onDone, onMoved, onCancel }: { p: StaffPrompt | null; o
       <div className="field"><label htmlFor={`${id}-o`}>Place in the list</label><input id={`${id}-o`} type="number" min={1} max={999} value={Number.isNaN(v.order) ? "" : v.order} onChange={(e) => set({ order: e.target.valueAsNumber })} /></div>
       <label className="check" htmlFor={`${id}-r`}><input id={`${id}-r`} type="checkbox" checked={v.shared} onChange={(e) => set({ shared: e.target.checked })} /><span>Show the answers under What they said. Otherwise they are under Notes.</span></label>
       <label className="check" htmlFor={`${id}-g`}><input id={`${id}-g`} type="checkbox" checked={v.again} onChange={(e) => set({ again: e.target.checked })} /><span>Members can answer it more than once.</span></label>
+      {canCarry(v.side, v.n) && <label className="check" htmlFor={`${id}-k`}><input id={`${id}-k`} type="checkbox" checked={v.carry} onChange={(e) => set({ carry: e.target.checked })} /><span>Show the member&rsquo;s own answer again in Week 7.</span></label>}
+      {tried && wrong.length > 0 && <div className="error" role="alert">{wrong.map((w) => <p key={w}>{w}</p>)}</div>}
+      {problem}
+      <div className="row-actions">
+        <button type="submit" className="btn-red" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
+        <button type="button" className="link-btn" onClick={onCancel}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
+// ── service branch cues ──────────────────────────────────────────────────────
+
+/** The class workbook's service branch cues, one branch at a time. Members see a branch once an admin shows it. */
+function Cues() {
+  const { data, err, retry } = useData(getCues, "workbook-cues", { text: workbookError });
+  const [now, setNow] = useState<StaffCues | null>(null);
+  const [branch, setBranch] = useState<Branch>(BRANCHES[0]);
+  const [done, setDone] = useState<string | null>(null);
+  const [moved, setMoved] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const { busy, run, problem } = useChange();
+  const d = now ?? data;
+  if (!d) return <Waiting err={err} retry={retry} />;
+  const rows = d.cues.filter((c) => c.branch === branch), hidden = rows.filter((c) => !c.shown).length;
+  const lists = [{ title: "With each week", rows: rows.filter((c) => c.week !== null).sort((a, b) => a.week! - b.week!) }, { title: "The full list", rows: rows.filter((c) => c.week === null) }];
+  const onDone = (all: StaffCues, text: string) => { setNow(all); setMoved(null); setDone(text); setAdding(false); };
+  const onMoved = (why: string) => { setDone(null); setMoved(why); setNow(null); retry?.(); };
+  const turn = (to: "show" | "hide") => void run(async () => onDone(await turnCues(branch, to), to === "show" ? `Members can see the ${branchName(branch)} cues now.` : `The ${branchName(branch)} cues are hidden.`));
+  return (
+    <>
+      <p className="hint">Familiar words from each service branch, shown beside each week of the class workbook. Members are told these are WCF&rsquo;s own meanings, not official military definitions.</p>
+      <Filter label="Branch">
+        {BRANCHES.map((b) => <button key={b} type="button" className="chip" aria-pressed={branch === b} onClick={() => { setBranch(b); setAdding(false); setDone(null); }}>{branchName(b)}</button>)}
+      </Filter>
+      <Done text={done} />
+      {moved && <p className="error" role="alert">{moved}</p>}
+      {problem}
+      {adding && <Section id="wb-cue-new" title="New cue"><CueForm c={null} branch={branch} onDone={onDone} onCancel={() => setAdding(false)} /></Section>}
+      {d.admin && !adding && (
+        <div className="row-actions book-add">
+          {hidden > 0 && <button type="button" className="btn-line" disabled={busy} onClick={() => turn("show")}>Show {hidden === rows.length ? "these" : `the ${hidden} hidden ${hidden === 1 ? "one" : "ones"}`} to members</button>}
+          {hidden < rows.length && <button type="button" className="btn-line" disabled={busy} onClick={() => turn("hide")}>Hide the {branchName(branch)} cues</button>}
+          <button type="button" className="btn-line" onClick={() => { setDone(null); setAdding(true); }}>Add a cue</button>
+        </div>
+      )}
+      {rows.length === 0 && <p className="notice-plain">No {branchName(branch)} cues yet.</p>}
+      {lists.map((l) => l.rows.length > 0 && (
+        <Section key={l.title} id={l.title === "The full list" ? "wb-cues-all" : "wb-cues-week"} title={l.title} count={l.rows.length}>
+          <ul className="book-list">{l.rows.map((c) => <CueRow key={`${c.id}-${c.version}`} c={c} admin={d.admin} onDone={onDone} onMoved={onMoved} />)}</ul>
+        </Section>
+      ))}
+    </>
+  );
+}
+
+function CueRow({ c, admin, onDone, onMoved }: { c: StaffCue; admin: boolean; onDone: (all: StaffCues, text: string) => void; onMoved: (why: string) => void }) {
+  const [doing, setDoing] = useState<"edit" | "remove" | null>(null);
+  const { busy, run, problem } = useChange(onMoved);
+  const name = <span className="sr-only">: {c.cue}{c.week !== null && `, Week ${c.week}`}</span>;
+  if (doing === "edit") return <li className="book-entry"><CueForm c={c} branch={c.branch} onDone={onDone} onMoved={onMoved} onCancel={() => setDoing(null)} /></li>;
+  return (
+    <li className="book-entry">
+      <p className="book-meta">
+        <strong>{c.cue}</strong>
+        {c.week !== null && <span>Week {c.week}</span>}
+        {c.goesWith && <span>{cueWeeks(c.goesWith)}</span>}
+        {!c.shown && <strong>Hidden</strong>}
+      </p>
+      <Lines text={c.meaning} />
+      {c.use && <p className="book-text book-help">{c.use}</p>}
+      {problem}
+      {admin && (doing === "remove" ? (
+        <div className="row-actions">
+          <button type="button" className="btn-stop" disabled={busy} onClick={() => void run(async () => onDone(await removeCue(c), "Deleted."))}>Delete it</button>
+          <button type="button" className="link-btn" onClick={() => setDoing(null)}>Keep it</button>
+        </div>
+      ) : (
+        <div className="row-actions">
+          <button type="button" className="link-btn" onClick={() => setDoing("edit")}>Change{name}</button>
+          <button type="button" className="link-btn" onClick={() => setDoing("remove")}>Delete{name}</button>
+        </div>
+      ))}
+    </li>
+  );
+}
+
+function CueForm({ c, branch, onDone, onMoved, onCancel }: { c: StaffCue | null; branch: Branch; onDone: (all: StaffCues, text: string) => void; onMoved?: (why: string) => void; onCancel: () => void }) {
+  const [v, setV] = useState<CueWords>(() => (c ? { branch: c.branch, week: c.week, cue: c.cue, meaning: c.meaning, use: c.use, goesWith: c.goesWith, order: c.order }
+    : { branch, week: 1, cue: "", meaning: "", use: null, goesWith: null, order: 100 }));
+  const { busy, run, problem } = useChange(onMoved);
+  const [tried, setTried] = useState(false);
+  const id = useId(), wrong = cueProblems(v);
+  const set = (x: Partial<CueWords>) => setV((was) => ({ ...was, ...x }));
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    setTried(true);
+    if (!wrong.length) void run(async () => onDone(await saveCue(c, v), c ? "Saved." : "Added. Members see it once you show it."));
+  };
+  return (
+    <form className="book-box" onSubmit={save}>
+      <div className="field">
+        <label htmlFor={`${id}-w`}>Where it shows</label>
+        <select id={`${id}-w`} value={v.week ?? ""} onChange={(e) => set({ week: e.target.value === "" ? null : Number(e.target.value) })}>
+          {lessonsOf("class").map((n) => <option key={n} value={n}>With {lessonName("class", n)}</option>)}
+          <option value="">In the branch&rsquo;s full list</option>
+        </select>
+      </div>
+      <div className="field"><label htmlFor={`${id}-c`}>Cue</label><input id={`${id}-c`} value={v.cue} maxLength={WORKBOOK_MAX.cue} onChange={(e) => set({ cue: e.target.value })} /></div>
+      <div className="field"><label htmlFor={`${id}-m`}>What it means here</label><input id={`${id}-m`} value={v.meaning} maxLength={WORKBOOK_MAX.meaning} onChange={(e) => set({ meaning: e.target.value })} /></div>
+      <div className="field"><label htmlFor={`${id}-u`}>How to use it (optional)</label><input id={`${id}-u`} value={v.use ?? ""} maxLength={WORKBOOK_MAX.use} onChange={(e) => set({ use: e.target.value || null })} /></div>
+      <div className="field"><label htmlFor={`${id}-g`}>Weeks it goes with (optional)</label><input id={`${id}-g`} value={v.goesWith ?? ""} maxLength={WORKBOOK_MAX.goesWith} aria-describedby={`${id}-gh`} onChange={(e) => set({ goesWith: e.target.value || null })} /><p className="hint" id={`${id}-gh`}>For example 3/4.</p></div>
+      <div className="field"><label htmlFor={`${id}-o`}>Place in the list</label><input id={`${id}-o`} type="number" min={1} max={999} value={Number.isNaN(v.order) ? "" : v.order} onChange={(e) => set({ order: e.target.valueAsNumber })} /></div>
       {tried && wrong.length > 0 && <div className="error" role="alert">{wrong.map((w) => <p key={w}>{w}</p>)}</div>}
       {problem}
       <div className="row-actions">
