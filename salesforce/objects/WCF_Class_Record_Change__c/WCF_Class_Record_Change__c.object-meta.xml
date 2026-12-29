@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>One thing that changed on a Class Record after it was filed: what it said, what it says now, why, and who changed it (WCF_AppClassRecords). Never edited. No permission set opens this object.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Class Record Change</label>
+    <nameField>
+        <displayFormat>CRCH-{000000}</displayFormat>
+        <label>Change</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Class Record Changes</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

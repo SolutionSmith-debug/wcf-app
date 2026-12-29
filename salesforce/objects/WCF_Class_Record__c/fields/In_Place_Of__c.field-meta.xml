@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>In_Place_Of__c</fullName>
+    <description>The record of the class that was missed or cut short, when this one was held in its place.</description>
+    <label>In Place Of</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>WCF_Class_Record__c</referenceTo>
+    <relationshipLabel>Held In Its Place</relationshipLabel>
+    <relationshipName>Held_In_Its_Place</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

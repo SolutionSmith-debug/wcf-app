@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Slides__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Taught from the slides in the app.</description>
+    <label>Slides In The App</label>
+    <type>Checkbox</type>
+</CustomField>

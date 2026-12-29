@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Back_Name__c</fullName>
+    <description>The name typed when someone sent it back for a fix.</description>
+    <label>Sent Back Name</label>
+    <externalId>false</externalId>
+    <length>80</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

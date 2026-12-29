@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Session_Id__c</fullName>
+    <description>The ID of this class night, such as 2027-Q1-C01-W03, or 2027-Q1-C01-W03-M01 for the class held in place of a missed one.</description>
+    <label>Session ID</label>
+    <caseSensitive>true</caseSensitive>
+    <externalId>false</externalId>
+    <length>24</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>true</unique>
+</CustomField>
