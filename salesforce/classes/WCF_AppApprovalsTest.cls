@@ -143,6 +143,22 @@ private class WCF_AppApprovalsTest {
         System.assertEquals('not_approver', decide('Second', id, 'board', 'Too big for staff').get('error'));
     }
 
+    /** A full list keeps what still waits, and says how many it left out. */
+    @IsTest
+    static void aFullListSaysHowManyAreMissing() {
+        String waits = ask('Requester', message());
+        for (Integer k = 0; k < 2; k++) decide('Approver', ask('Requester', message()), 'approve', null);
+        System.runAs(u('Requester')) {
+            System.assertEquals(0, call('GET', 'queue', null).get('missing'));
+            WCF_AppApprovals.maxRows = 2;
+            Map<String, Object> q = call('GET', 'queue', null);
+            List<Object> rows = (List<Object>) q.get('requests');
+            System.assertEquals(2, rows.size());
+            System.assertEquals(waits, ((Map<String, Object>) rows[0]).get('id'));
+            System.assertEquals(1, q.get('missing'));
+        }
+    }
+
     @IsTest
     static void aRequestWaitsWhileNobodyIsNamed() {
         String id = ask('Requester', new Map<String, Object>{ 'type' => 'merge', 'title' => 'Merge two records', 'reason' => 'Same person',

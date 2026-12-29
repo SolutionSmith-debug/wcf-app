@@ -85,6 +85,7 @@ export function shapeQueue(raw: unknown): ApprovalQueue {
     asOf: iso(o.asOf),
     rules: list(o.types, APPROVAL_TYPES.length).flatMap((t) => (shapeRule(t) ? [shapeRule(t)!] : [])),
     requests: list(o.requests, 300).flatMap((r) => (shapeRequest(r) ? [shapeRequest(r)!] : [])),
+    missing: num(o.missing, 0, 1e7) ?? 0,
   };
 }
 

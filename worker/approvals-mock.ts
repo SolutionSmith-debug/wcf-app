@@ -128,6 +128,7 @@ export function mockQueue(me: string): unknown {
         maxAmount: a.max, days: a.days, status: a.status, basis: a.basis, requirements: a.requirements } : { key, label, open: false };
     }),
     requests: [...reqs].sort((x, y) => y.on - x.on).map((r) => shape(r, me)),
+    missing: 0,
   };
 }
 

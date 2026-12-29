@@ -11,7 +11,7 @@ import { resetBoardMock } from "../worker/board-mock";
 import { etTime, packetPdf } from "../worker/board-pdf";
 import { wrapText } from "../worker/pdf-pages";
 import { STANDARD_REGISTER } from "../worker/board-register";
-import { waitingForMe } from "../src/lib/approvals";
+import { cutShort, newestFirst, waitingForMe } from "../src/lib/approvals";
 import { OUTCOME_KEYS, followThroughOpen, outcomeStart, recipientBody, signing } from "../src/lib/board";
 import type { ApprovalQueue, ApprovalRequest } from "../worker/approvals-types";
 import type { BoardCycle, BoardOverview, Register, Roster } from "../worker/board-types";
@@ -70,11 +70,22 @@ describe("approval requests: what the app accepts", () => {
 describe("the Approvals page", () => {
   it("lists what waits for a decision oldest first, as it says it does", () => {
     const at = (day: number) => `2026-12-${day}T15:00:00.000Z`;
-    // Salesforce sends the newest request first (WCF_AppApprovals: ORDER BY Requested_On__c DESC), and so does the sample data.
+    // The answer comes in whatever order Salesforce has it: the page puts it in its own.
     const q = shapeQueue({ asOf: at(21), me: STAFF, types: [], requests: [20, 18, 12].map((day, k) => (
       { id: `a2AWK0000000AAAAA${k}`, type: "message", status: "Waiting", title: `Asked on the ${day}th`, requestedOn: at(day), part: day === 18 ? null : "approver", canDecide: day !== 18, needsYes: day !== 18 })) });
     expect(q.requests.map((r) => r.title)).toEqual(["Asked on the 20th", "Asked on the 18th", "Asked on the 12th"]);
     expect(waitingForMe(q.requests).map((r) => r.title)).toEqual(["Asked on the 12th", "Asked on the 20th"]);
+  });
+});
+
+describe("a list of requests that didn't all fit", () => {
+  const row = (k: number, status: string, day: number) => ({ id: `a2AWK0000000AAAAA${k}`, type: "message", status, title: `T${k}`, requestedOn: `2026-12-${day}T15:00:00.000Z`, mine: true });
+  it("says how many are missing, and lists the newest first", () => {
+    const q = shapeQueue({ requests: [row(0, "Waiting", 12), row(1, "Done", 20)], missing: 4 });
+    expect(newestFirst(q.requests).map((r) => r.title)).toEqual(["T1", "T0"]);
+    expect([cutShort(q, "mine"), cutShort(q, "all"), cutShort(q, "waiting")]).toEqual(["4 older requests aren't in this list.", "4 older requests aren't in this list.", null]);
+    expect(cutShort(shapeQueue({ requests: [row(0, "Waiting", 12)], missing: 1 }), "waiting")).toMatch(/^1 more request didn't fit here\./);
+    expect(cutShort(shapeQueue({ requests: [row(0, "Waiting", 12)] }), "all")).toBeNull();
   });
 });
 

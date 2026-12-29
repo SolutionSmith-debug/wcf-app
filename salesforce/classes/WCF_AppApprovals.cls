@@ -84,6 +84,8 @@ global with sharing class WCF_AppApprovals {
     }
 
     // =========================== reading ===========================
+    @TestVisible static Integer maxRows = 300;
+
     static Map<String, Object> queue() {
         Id uid = UserInfo.getUserId();
         WCF_Approvals.catchUp();
@@ -114,12 +116,19 @@ global with sharing class WCF_AppApprovals {
             types.add(t);
         }
         List<Object> rows = new List<Object>();
+        // What still waits comes first, the longest wait first, so a full list never drops one of those. The newest of the rest fill it up.
+        Integer most = maxRows;
+        List<String> waits = new List<String>{ WCF_Approvals.WAITING, WCF_Approvals.BOARD };
         List<String> open = new List<String>{ WCF_Approvals.WAITING, WCF_Approvals.APPROVED, WCF_Approvals.BOARD };
-        List<WCF_Approval_Request__c> found = Database.query(fields() + 'WHERE Status__c IN :open OR LastModifiedDate = LAST_N_DAYS:60 '
-            + 'ORDER BY Requested_On__c DESC LIMIT 300', AccessLevel.USER_MODE);
+        List<WCF_Approval_Request__c> found = Database.query(fields() + 'WHERE Status__c IN :waits ORDER BY Requested_On__c ASC NULLS LAST LIMIT :most', AccessLevel.USER_MODE);
+        Integer room = most - found.size();
+        if (room > 0) found.addAll((List<WCF_Approval_Request__c>) Database.query(fields() + 'WHERE Status__c NOT IN :waits AND (Status__c IN :open OR LastModifiedDate = LAST_N_DAYS:60) '
+            + 'ORDER BY Requested_On__c DESC NULLS LAST LIMIT :room', AccessLevel.USER_MODE));
+        Integer missing = found.size() < most ? 0
+            : Database.countQuery('SELECT COUNT() FROM WCF_Approval_Request__c WHERE Status__c IN :open OR LastModifiedDate = LAST_N_DAYS:60', AccessLevel.USER_MODE) - found.size();
         merges = WCF_PersonMerge.forRequests(new Map<Id, WCF_Approval_Request__c>(found).keySet());
         for (WCF_Approval_Request__c r : found) rows.add(shape(r, auth.get(r.Authority__c), uid));
-        return new Map<String, Object>{ 'asOf' => System.now(), 'me' => uid, 'types' => types, 'requests' => rows };
+        return new Map<String, Object>{ 'asOf' => System.now(), 'me' => uid, 'types' => types, 'requests' => rows, 'missing' => Math.max(0, missing) };
     }
 
     static Map<String, Object> one(Id rid) {

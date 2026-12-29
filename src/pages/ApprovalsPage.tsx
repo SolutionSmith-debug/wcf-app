@@ -5,7 +5,7 @@ import { ago, dueDate, money, shortDate, timeOfDay } from "../lib/format";
 import { navigate, onLink } from "../lib/router";
 import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
-import { waitingForMe } from "../lib/approvals";
+import { cutShort, newestFirst, waitingForMe } from "../lib/approvals";
 import { ASK_LIMITS, REQUIRED, type ApprovalAsk, type ApprovalQueue, type ApprovalRequest, type ApprovalRule, type ApprovalType, type Blocked } from "../lib/approvals-types";
 import { Section } from "../components/Section";
 import { Filter } from "../components/Filter";
@@ -56,8 +56,8 @@ export function ApprovalsPage({ show }: { show: "waiting" | "mine" | "all" }) {
   if (err) return <>{head}<LoadError err={err} retry={retry} /></>;
   if (!d) return <>{head}<p className="empty">Loading…</p></>;
   const waiting = waitingForMe(d.requests);
-  const mine = d.requests.filter((r) => r.mine);
-  const list = show === "waiting" ? waiting : show === "mine" ? mine : d.requests;
+  const every = newestFirst(d.requests), mine = every.filter((r) => r.mine), cut = cutShort(d, show);
+  const list = show === "waiting" ? waiting : show === "mine" ? mine : every;
   const tab = (k: typeof show, label: string, n: number) => (
     <button type="button" className="chip" aria-pressed={show === k} onClick={() => navigate(k === "waiting" ? "/approvals" : `/approvals?show=${k}`)}>{label} ({n})</button>
   );
@@ -81,6 +81,7 @@ export function ApprovalsPage({ show }: { show: "waiting" | "mine" | "all" }) {
             {list.map((r) => <RequestRow key={r.id} r={r} rule={d.rules.find((x) => x.key === r.type)} onChanged={changed} />)}
           </ul>
         )}
+        {cut && <p className="small">{cut}</p>}
       </Section>
       <Rules d={d} />
     </>

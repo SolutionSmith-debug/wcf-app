@@ -90,7 +90,10 @@ export interface ApprovalRequest {
 export interface ApprovalQueue {
   asOf: string | null;
   rules: ApprovalRule[];
+  /** What still waits, longest wait first, then the newest of the rest. */
   requests: ApprovalRequest[];
+  /** How many more this person can see that didn't fit in the list. */
+  missing: number;
 }
 
 /** What a request needs before it can be sent, by type (Salesforce checks the same). */
