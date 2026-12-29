@@ -550,6 +550,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - High-risk flags: responders only. Scores: the score viewer only (what a class facilitator sees of both is under "Running a class"), view only (totals and categories, never answers,
   no export, no print), every look logged in the activity log without the scores. No staff member opens their own
   participant record, flags or scores.
+- Salesforce also emails check-in results to staff mailboxes, and those emails stay as they are (Seth, Dec 29 2026: "we are going to keep the emails that contain scores going to the mailboxes
+  that they are currently going to"). Both privacy notices say only that results are summarized and sent to appropriate personnel, never who or how (Seth, same day). So neither notice may
+  say or suggest that nothing is sent, or that no AI service is used.
 - Member-facing copy never calls WCF crisis care or monitored, and never promises a response time while
   `COVERAGE_VERIFIED` in `src/legal/coverage.ts` is false. Crisis lines show 988 press 1, text 838255 and 911.
 
