@@ -16,6 +16,11 @@ const SHAPES = {
   pin: <><path d="M12 21.5c4.5-5 7-8.6 7-11.7a7 7 0 1 0-14 0c0 3.1 2.5 6.7 7 11.7Z" /><circle cx="12" cy="9.8" r="2.3" /></>,
   ticket: <path d="M3 7h18v3.5a1.5 1.5 0 0 0 0 3V17H3v-3.5a1.5 1.5 0 0 0 0-3zM14.5 7v10" />,
   back: <path d="m15 5-7 7 7 7" />,
+  /** The buttons of a phone's own browser, as they look there (PhoneIconPage). */
+  share: <path d="M8 9.5H5V21h14V9.5h-3M12 15V3M8 6.5 12 2.5l4 4" />,
+  dotsRow: <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3.4" />,
+  dotsUp: <path d="M12 5h.01M12 12h.01M12 19h.01" strokeWidth="3.4" />,
+  plusBox: <path d="M4 4h16v16H4zM12 8v8M8 12h8" />,
   /** Six dots: something you can drag. */
   dots: <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" strokeWidth="3.4" />,
   /** Pinned to the top of the menu ("pin" is a place on a map). */

@@ -5,6 +5,7 @@ import { ApiError } from "../lib/api";
 import { titleClass } from "../lib/format";
 import { onLink } from "../lib/router";
 import { CONTACT_EMAIL } from "../legal/links";
+import { PHONE_ICON } from "../lib/phone-icon";
 import { REAL_WCF } from "../lib/real-wcf";
 import { memberApi, memberError } from "./api";
 import { useBotCheck } from "./botcheck";
@@ -109,12 +110,7 @@ export function SignIn({ ended, onIn }: { ended: string | null; onIn: () => Prom
         <p>Did WCF send you an email with a code? <a className="go" href="/join" onClick={onLink}>Create your account</a></p>
         {open && <p>Want to volunteer, give, or hear about WCF events? You don&rsquo;t need a code. <a className="go" href="/signup" onClick={onLink}>Create a volunteer or donor account</a></p>}
       </div>
-      <details className="tip">
-        <summary>Put WCF on your phone&rsquo;s home screen</summary>
-        <p><strong>iPhone:</strong> open this page in Safari, tap the Share button, then &ldquo;Add to Home Screen&rdquo;.</p>
-        <p><strong>Android:</strong> open this page in Chrome, tap the three-dot menu, then &ldquo;Add to Home screen&rdquo;.</p>
-        <p>It&rsquo;s a bookmark. Nothing is installed.</p>
-      </details>
+      <p>Want WCF one tap away? <a className="go" href={PHONE_ICON.member} onClick={onLink}>{PHONE_ICON.label}</a></p>
       <p className="hint">WCF staff? <a className="link-btn" href="/login" onClick={onLink}>Go to the Team Room</a></p>
     </MemberFrame>
   );

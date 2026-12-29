@@ -178,7 +178,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   member's name sees their photo; another member's photo is reached only by a sealed ref made for the viewer, and
   Salesforce re-checks `WCF_MemberApi.canSee`. It shows wherever a name does except under No names posts (Seth, Dec 27 2026). Staff see it on
   `/person/:id`, by the page's own access rule, and on an event's pages; other staff lists are names only. Every JPEG is taken apart again in the Worker (`worker/jpeg.ts`).
-- A web page in a browser only: not installable, no push.
+- A website, never an app from a store, and no push. WCF's icon goes on a phone's home screen (Seth, Dec 29 2026: "instructions in the app on how to create a icon and the web app from the website
+  for iPhones and Androids"): `/member/add-to-phone` and, for staff, `/add-to-phone` (`src/pages/PhoneIconPage.tsx`), linked from every footer, the member sign-in and Account. The icon opens the
+  side it was made on, in its own window (Seth, same day; `src/lib/icon-side.ts`, `public/*.webmanifest`). Phone makers rename their buttons: check the steps on Apple's and Google's own help before changing them.
 - Account security (Dec 22 2026): Turnstile on join and new password (off until `TURNSTILE_SITE_KEY` +
   `TURNSTILE_SECRET` are set; fails closed), optional passkeys (`worker/webauthn.ts`, no attestation, user
   verification required; adding one asks for the password again), a devices list with "sign out this device"

@@ -431,6 +431,18 @@ details[open] > summary:not(:has(h2, h3)) { margin-bottom: 8px; }
 .legal-body h2 { margin: 28px 0 6px; font-weight: 700; letter-spacing: .04em; }
 .legal-body li { margin: 6px 0; }
 .legal-body code { overflow-wrap: anywhere; }
+/* Putting the icon on a phone (PhoneIconPage). */
+.phone-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin: 16px 0 20px; }
+.phone-top > p { flex: 1 1 260px; margin: 0; }
+.phone-icon { margin: 0; text-align: center; font-size: 13px; }
+.phone-icon img { display: block; margin: 0 auto 4px; border-radius: 16px; }
+.phone-steps { margin: 12px 0 28px; padding: 0; list-style: none; counter-reset: step; }
+.phone-steps > li { counter-increment: step; position: relative; padding: 12px 0 12px 48px; border-top: 1px solid var(--line); min-height: 56px; }
+.phone-steps > li::before { content: counter(step); position: absolute; left: 0; top: 12px; width: 32px; height: 32px; line-height: 32px; text-align: center; font-weight: 700; background: var(--ink); color: var(--paper); }
+.phone-steps .hint { display: block; margin: 6px 0 0; }
+.phone-key { display: inline-flex; vertical-align: middle; padding: 4px; border: 1px solid var(--edge); border-radius: var(--r2); color: var(--ink); }
+.phone-notes { padding-left: 20px; }
+.phone-notes li { margin: 8px 0; }
 .legal-table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 15px; }
 .legal-table th, .legal-table td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
 .legal-table th { background: var(--chip); }
@@ -628,8 +640,6 @@ fieldset.field { border: 0; margin: 0; padding: 0; }
 :is(.hint, .fresh, .fine) > .link-btn { color: var(--ink); margin: 3px 0 3px 4px; }
 .wrap { overflow-wrap: anywhere; }
 .stack .error, .stack .notice-ok { margin: 0; }
-.tip { margin: 16px 0; }
-.tip p { margin: 6px 0; }
 .still { border: 1px solid var(--line); border-top: var(--bar) solid #DB0000; border-radius: var(--r3); padding: 20px; max-width: min(440px, calc(100vw - 32px)); background: var(--paper); color: var(--ink); box-shadow: var(--shadow); }
 .still::backdrop { background: rgba(0, 0, 0, .7); }
 .top-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; justify-content: flex-end; }
