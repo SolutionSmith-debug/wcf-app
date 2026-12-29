@@ -28,7 +28,7 @@ private class WCF_FeedbackTest {
         String k = key();
         return new Map<String, Object>{ 'kind' => kind, 'about' => 'Fitness', 'text' => text, 'device' => kind == 'bug' ? 'Safari on iPhone' : null, 'key' => k, 'saveKey' => k };
     }
-    static Map<String, Object> from(Id c, Map<String, Object> f) { f.put('contact', c); return f; }
+    static Map<String, Object> sentBy(Id c, Map<String, Object> f) { f.put('contact', c); return f; }
     static Map<String, Object> memberSend(Map<String, Object> f, Integer expected) { return call('POST', '/wcfmemberfeedback/v1/send', null, f, expected); }
     static Map<String, Object> memberMine(Id c) { return call('GET', '/wcfmemberfeedback/v1/mine', new Map<String, String>{ 'contact' => c }, null, 200); }
     static Map<String, Object> staffSend(Map<String, Object> f, Integer expected) { return call('POST', '/wcfapp/v1/feedback/send', null, f, expected); }
@@ -41,7 +41,7 @@ private class WCF_FeedbackTest {
 
     @IsTest static void aMemberReachesOnlyTheirOwn() {
         Id one = who('One'), two = who('Two');
-        Map<String, Object> f = from(one, form('bug', 'The page went back to the top.\n\nTwice.')), r = memberSend(f, 200);
+        Map<String, Object> f = sentBy(one, form('bug', 'The page went back to the top.\n\nTwice.')), r = memberSend(f, 200);
         System.assertEquals(one, r.get('contactId'));
         System.assertEquals(false, r.get('support'));
         Map<String, Object> sent = at(mine(r), 0);
@@ -55,7 +55,7 @@ private class WCF_FeedbackTest {
         System.assertEquals(1, mine(memberSend(f, 200)).size(), 'someone else with the same key gets a record of their own');
         System.assertEquals(1, mine(memberMine(one)).size());
         WCF_Feedback.mineMax = 1;
-        System.assertEquals(1, memberSend(from(one, form('feedback', 'It helps.')), 200).get('more'), 'a list that is cut short says so');
+        System.assertEquals(1, memberSend(sentBy(one, form('feedback', 'It helps.')), 200).get('more'), 'a list that is cut short says so');
 
         call('GET', '/wcfmemberfeedback/v1/mine', new Map<String, String>{ 'contact' => 'nope' }, null, 400);
         call('GET', '/wcfmemberfeedback/v1/all', new Map<String, String>{ 'contact' => one }, null, 404);
@@ -71,16 +71,16 @@ private class WCF_FeedbackTest {
         device.put('device', 'Safari on iPhone');   // kept for a bug report only
         bad.add(longAbout);
         bad.add(device);
-        for (Map<String, Object> f : bad) memberSend(from(one, f), 400);
+        for (Map<String, Object> f : bad) memberSend(sentBy(one, f), 400);
         System.assertEquals(0, [SELECT COUNT() FROM WCF_App_Feedback__c]);
 
         WCF_Feedback.memberDay = 2;
-        memberSend(from(one, form('feedback', 'One')), 200);
-        Map<String, Object> second = from(one, form('feedback', 'Two'));
+        memberSend(sentBy(one, form('feedback', 'One')), 200);
+        Map<String, Object> second = sentBy(one, form('feedback', 'Two'));
         memberSend(second, 200);
-        System.assertEquals('enough', memberSend(from(one, form('feedback', 'Three')), 409).get('error'));
+        System.assertEquals('enough', memberSend(sentBy(one, form('feedback', 'Three')), 409).get('error'));
         memberSend(second, 200);   // the answer was lost: still theirs, limit or not
-        memberSend(from(who('Two'), form('feedback', 'One')), 200);
+        memberSend(sentBy(who('Two'), form('feedback', 'One')), 200);
         System.assertEquals(3, [SELECT COUNT() FROM WCF_App_Feedback__c]);
     }
 
@@ -88,14 +88,14 @@ private class WCF_FeedbackTest {
         delete [SELECT Id FROM WCF_Community_Setting__c];
         WCF_Forum.Config c = WCF_Forum.config();
         System.assert(!c.phrases.isEmpty() && c.supportNote);
-        System.assertEquals(true, memberSend(from(who('One'), form('feedback', 'Well, ' + c.phrases[0] + '.')), 200).get('support'));
+        System.assertEquals(true, memberSend(sentBy(who('One'), form('feedback', 'Well, ' + c.phrases[0] + '.')), 200).get('support'));
         System.assertEquals('new', [SELECT State__c FROM WCF_App_Feedback__c].State__c, 'like any other');
     }
 
     @IsTest static void onlyAdminsReadWhatEveryoneSent() {
         User boss = WCF_AppTestRoles.staff('fbboss', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Super_Admin' }), other = WCF_AppTestRoles.onTrack('fbtrack', 'WCF_Facilitator_Track');
         Id one = who('One');
-        memberSend(from(one, form('suggestion', 'Show the drive.')), 200);
+        memberSend(sentBy(one, form('suggestion', 'Show the drive.')), 200);
         Object id;
         Test.startTest();
         System.runAs(other) {
@@ -130,7 +130,7 @@ private class WCF_FeedbackTest {
     @IsTest static void whereOneStands() {
         User boss = WCF_AppTestRoles.staff('fbmove', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Super_Admin' });
         Id one = who('One');
-        memberSend(from(one, form('bug', 'It jumps.')), 200);
+        memberSend(sentBy(one, form('bug', 'It jumps.')), 200);
         Id id = [SELECT Id FROM WCF_App_Feedback__c].Id;
         Test.startTest();
         System.runAs(boss) {

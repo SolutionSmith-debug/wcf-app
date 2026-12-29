@@ -10,9 +10,9 @@ public without sharing class WCF_Feedback {
     public static final Set<String> KINDS = new Set<String>{ 'bug', 'feedback', 'suggestion' }, STATES = new Set<String>{ 'new', 'working', 'closed' };
     public static final Integer TEXT_MAX = 2000, ABOUT_MAX = 120, DEVICE_MAX = 60;
     /** How many of their own a person sees, newest first. */
-    @TestVisible static Integer mineMax = 100;
+    public static Integer mineMax = 100;
     /** How many in 24 hours: one member, and one staff login, which several people may share. */
-    @TestVisible static Integer memberDay = 10, staffDay = 50;
+    public static Integer memberDay = 10, staffDay = 50;
 
     /** The record for what a form sent, not saved yet. Anything a form doesn't send is refused. */
     public static WCF_App_Feedback__c fresh(Map<String, Object> b) {
