@@ -25,7 +25,8 @@ export default function RealWcfPage({ signedIn }: { signedIn: boolean }) {
         </ul>
         <h2>Before you type a password or a code</h2>
         <ul>
-          <li>Open this website from your own bookmark, or type its address yourself. Don&rsquo;t start from a link in a message.</li>
+          <li>The safest way in is your own bookmark, or typing this website&rsquo;s address yourself.</li>
+          <li>An email about your WCF account can have a button. It only ever opens this website. Look at the address at the top of your browser before you type anything, because a fake email can have a button too.</li>
           <li>Our emails with a code say the one address to type it at. Check that it matches the top of your browser.</li>
           <li>A name or address in &ldquo;From&rdquo; can be faked, so it doesn&rsquo;t prove an email is from WCF.</li>
           <li>If a code comes and you didn&rsquo;t ask for one, don&rsquo;t type it anywhere.</li>

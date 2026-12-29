@@ -162,6 +162,10 @@ It goes out through Google as WCF's info address (`worker/google-mail.ts`):
 4. A Salesforce admin presses Connect Google on Systems & Governance, signs in to Google as the info address, and presses Send
    test emails. An address missing from "Send mail as" shows the info address as its sender instead.
 
+Every email has one look (`layout` in `worker/mail.ts`): WCF's header, a heading and cut-corner buttons. The header and the buttons are
+pictures in `public/email/`, because Gmail's dark mode repaints colors and would turn WCF's red pink. Someone whose mail app hides
+pictures sees the same words as links. `worker/email-buttons.json` lists the buttons; `npm run email-pictures` draws them again.
+
 Google allows about 2,000 emails a day from one mailbox. Without Google's keys the app falls back to a Cloudflare `send_email`
 binding named `EMAIL` with `MAIL_FROM`.
 
