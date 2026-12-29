@@ -37,7 +37,7 @@ public without sharing class WCF_BoardShare {
         'WCF_Lift_Log__c', 'WCF_Member_Workout__c', 'WCF_Challenge_Entry__c', 'WCF_Fitness_Choice__c', 'WCF_Leader_Result__c',
         // Money, donors and volunteers.
         'Opportunity', 'npe01__OppPayment__c', 'npe03__Recurring_Donation__c', 'npsp__Grant_Deadline__c', 'WCF_Donation__c',
-        'WCF_Donation_Config__c', 'WCF_Stripe_Event__c', 'WCF_Donor_Thanks__c', 'Fee_Waiver_Code__c', 'GW_Volunteers__Volunteer_Hours__c',
+        'WCF_Donation_Config__c', 'WCF_Stripe_Event__c', 'WCF_Donor_Thanks__c', 'WCF_Saved_Thanks__c', 'Fee_Waiver_Code__c', 'GW_Volunteers__Volunteer_Hours__c',
         'GW_Volunteers__Volunteer_Job__c', 'GW_Volunteers__Volunteer_Shift__c', 'WCF_Volunteer_Agreement__c', 'WCF_Event_Plan__c',
         'WCF_Event_Guest__c', 'WCF_Event_Table__c', 'WCF_Event_Role__c', 'WCF_Event_Note__c', 'WCF_Event_Check__c', 'WCF_Event_Cost__c',
         'WCF_Event_Income__c',
