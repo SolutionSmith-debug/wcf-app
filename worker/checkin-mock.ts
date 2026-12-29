@@ -36,6 +36,8 @@ export function mockCheckin(contactId: string): Record<string, unknown> {
   };
 }
 
-export function mockSaveCheckin(contactId: string, kind: "draft" | "submit", _v: CheckinSave): Record<string, unknown> {
-  return { contactId, ok: true, state: kind === "submit" ? "received" : "open" };
+export function mockSaveCheckin(contactId: string, kind: "draft" | "submit", v: CheckinSave): Record<string, unknown> {
+  // A made-up rule, to look at the support words: the last choice on every question of part G. The real rule is in Salesforce.
+  const support = v.answers.gad7.every((a) => a === 3);
+  return { contactId, ok: true, state: kind === "submit" ? "received" : "open", support };
 }

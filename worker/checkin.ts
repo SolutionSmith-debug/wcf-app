@@ -6,7 +6,8 @@
 //
 // The Contact comes only from the session. A request names nothing but the check-in it is for (the wave),
 // which Salesforce checks is the one open for this member. Answers are bounds-checked here and again there.
-// The audit log records that a check-in was saved or handed in, and which one: never an answer or a score.
+// The audit log records that a check-in was saved or handed in, and which one: never an answer or a score, or that the
+// support words were shown.
 
 import { Hono } from "hono";
 import { CheckinRefused, memberCheckin, saveCheckin } from "./checkin-data";

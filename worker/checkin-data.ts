@@ -13,7 +13,7 @@ import { SalesforceError } from "./salesforce";
 import type { Env } from "./types";
 import {
   BASELINE, MAX_STEP, SCALES, cleanAnswers, cleanIntake, isWave, waveLabel,
-  type Answers, type CheckinConsent, type CheckinSave, type CheckinSection, type Intake, type MemberCheckin,
+  type Answers, type CheckinConsent, type CheckinSave, type CheckinSaved, type CheckinSection, type Intake, type MemberCheckin,
 } from "../src/lib/checkin";
 
 export const CHECKIN_BASE = "/services/apexrest/wcfmembercheckin/v1";
@@ -117,13 +117,16 @@ function shapeDraft(x: unknown, intake: boolean, consent: CheckinConsent | null)
   return { step, answers, intake: i };
 }
 
+/** Only a plain true from Salesforce. Anything else is left out, and the member gets the usual thanks, crisis lines included. */
+const support = (raw: Record<string, unknown>): { support?: true } => (raw.support === true ? { support: true } : {});
+
 /** Field by field: the state, which check-in, its wording, and the member's own saved answers. */
 export function shapeCheckin(raw: Record<string, unknown>): MemberCheckin {
   const state = raw.state;
   if (state === "none" || state === "unavailable") return { state };
   if ((state !== "open" && state !== "received") || !isWave(raw.wave)) throw new SalesforceError("upstream", "check-in answer out of shape");
   const wave = raw.wave, label = waveLabel(wave);
-  if (state === "received") return { state, wave, label };
+  if (state === "received") return { state, wave, label, ...support(raw) };
   const intake = wave === BASELINE;
   try {
     const sections = shapeSections(raw.sections);
@@ -150,11 +153,11 @@ export async function memberCheckin(env: Env, contactId: string, mock: boolean):
  * Keeps the answers so far ("draft") or hands the check-in in ("submit"). Salesforce checks the wave is the one open
  * for this member now, the intake is complete before it is handed in, and the branches are on its list.
  */
-export async function saveCheckin(env: Env, contactId: string, kind: "draft" | "submit", v: CheckinSave, mock: boolean): Promise<{ state: "open" | "received" }> {
+export async function saveCheckin(env: Env, contactId: string, kind: "draft" | "submit", v: CheckinSave, mock: boolean): Promise<CheckinSaved> {
   const body: Record<string, unknown> = { contact: contactId, wave: v.wave, step: v.step, answers: v.answers };
   if (v.wave === BASELINE) body.intake = v.intake;
   const raw = mock ? mockSaveCheckin(contactId, kind, v) : own(await call(env, `/${kind}`, {}, body), contactId);
   const want = kind === "submit" ? "received" : "open";
   if (raw.ok !== true || raw.state !== want) throw new SalesforceError("upstream", "check-in save answer did not match");
-  return { state: want };
+  return { state: want, ...(kind === "submit" ? support(raw) : {}) };
 }
