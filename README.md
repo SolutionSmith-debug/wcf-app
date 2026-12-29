@@ -373,7 +373,7 @@ Nov 20 2026 (`REAL_FROM` in `books-post.ts`): payments before that were entered 
 - `worker/books-stripe.ts`: reads Stripe. It takes a restricted key only (`rk_...`) with read access to Balance, Balance
   transaction sources, Charges and Refunds, Disputes, PaymentIntents, Invoices and Subscriptions, and Payouts.
 - `worker/books-post.ts`: one journal entry for each finished day (Eastern) and one transfer for each payout, never twice, in
-  order. The first run for a company looks for entries it already made there. It stops at a day it can't put in whole and says why. It never changes or deletes anything in QuickBooks.
+  order. Every run first looks for entries it already made there. It stops at a day it can't put in whole and says why. It never changes or deletes anything in QuickBooks.
 - `worker/books-page.ts`: runs it once a day (the 9:00 UTC job), and **Finances > Stripe to QuickBooks** for the Spending role:
   how far the books are, why a run stopped, whether QuickBooks and Stripe agree, and the payments someone has to sort by hand.
   The practice company has its own connection there; WCF's real company is connected on the Spending page. D1 keeps days, Stripe's

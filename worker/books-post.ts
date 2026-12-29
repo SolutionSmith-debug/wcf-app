@@ -9,8 +9,8 @@
 // even its own entries. If someone deletes or edits one, it stays so.
 //
 // Never twice: each entry is claimed in D1 first and carries a request id that QuickBooks answers only once. If a send ended
-// without an answer, the next run looks for the entry in QuickBooks before sending again. The first run for a company looks
-// for all of them, so a lost list in D1 can't put the same days in again.
+// without an answer, the next run looks for the entry in QuickBooks before sending again. Every run first looks for what is
+// already there from its first day on, so a lost or shorter list in D1 can't put the same days in again.
 //
 // Run by worker/books-page.ts: once a day, and when someone with the Spending role asks.
 
@@ -131,7 +131,7 @@ async function find(a: To, kind: Makes, day: string, ref: string): Promise<strin
 }
 
 const MOST = 1000;
-/** What this app already made in a company D1 has no days for, by document number or note. */
+/** What this app already made in a company from this day on, by document number or note. */
 async function alreadyThere(a: To, from: string): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   for (const [kind, by] of [["activity", "DocNumber"], ["payout", "PrivateNote"]] as const) {
@@ -208,7 +208,8 @@ export async function runBooks(env: Env, access: Access): Promise<Run> {
   const start = last?.day ? dayAfter(last.day) : etDay(from), today = etDay(now());
   // Midnight UTC comes before midnight Eastern, so this asks for a few hours too many; the day check drops them.
   const lines = (await readLines(env, Math.max(from, Date.parse(`${start}T00:00:00Z`) / 1000))).filter((l) => etDay(l.created) >= start);
-  const there = last?.day ? new Map<string, string>() : await alreadyThere(a, start);
+  // Looked up on every run, not only the first: another copy of the app may have made later days this one has no list of (the move to the live app).
+  const there = start < today ? await alreadyThere(a, start) : new Map<string, string>();
   const run: Run = { days: [], stopped: null, unsorted: [], difference: null };
   let day = start;
   for (; day < today && run.days.length < DAYS; day = dayAfter(day)) {
