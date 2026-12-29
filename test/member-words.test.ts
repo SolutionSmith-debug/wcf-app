@@ -44,4 +44,24 @@ describe("what a member reads when an answer is refused", () => {
     expect(read("idle")).toMatch(/30 minutes/);
     expect(read("expired")).toMatch(/12-hour/);
   });
+
+  it("refused in a word an older open page doesn't know, says to reload, and keeps the usual words for a failure on WCF's side", () => {
+    // Seth, Dec 29 2026: a page opened before an update got a new answer and read "Something went wrong on our side".
+    const ours = "Something went wrong on our side. Try again in a minute.";
+    for (const status of [400, 403, 404, 409, 413]) {
+      const words = memberError(new ApiError(status, "a_word_from_a_newer_app"));
+      expect(words, String(status)).toMatch(/out of date/);
+      expect(words, String(status)).toMatch(/Copy anything you typed, then reload the page/);
+    }
+    for (const [status, code] of [[500, "internal_error"], [502, "http_502"], [503, "a_word_from_a_newer_app"], [429, "http_429"], [408, "http_408"]] as const)
+      expect(memberError(new ApiError(status, code)), code).toBe(ours);
+    // Not an answer at all is still about the connection.
+    expect(memberError(new TypeError("offline"))).toMatch(/internet connection/);
+  });
+
+  it("when an invitation doesn't match, points to signing in too, never saying whether there is an account", () => {
+    const words = memberError(new ApiError(400, "bad_invite"));
+    expect(words).toMatch(/If you already have an account, sign in instead\.$/);
+    expect(words).not.toMatch(/you have an account|there is (already )?an account/i);
+  });
 });

@@ -317,7 +317,7 @@ export function memberError(e: unknown): string {
     case "bad_code": return "That code isn't right. Check the latest email from WCF and type the 6 digits again.";
     case "code_expired": return "That code has run out. Choose \"Send the code again\" for a new one.";
     case "signin_again": return "That code has run out, and it's too late to send it again. Type your password and sign in again: we'll email you a new code.";
-    case "bad_invite": return "That email address and code don't match, or the code has run out. Check the email from WCF, or choose \"Send the code again\".";
+    case "bad_invite": return "That email address and code don't match, or the code has run out. Check the email from WCF, or choose \"Send the code again\". If you already have an account, sign in instead.";
     case "already_joined": return "There is already an account for you. Try signing in instead.";
     case "slow_down": return `That's a lot of tries. For your safety, wait ${waitText(e.body.seconds)} and try again. You are not locked out.`;
     case "busy": return "The app is very busy right now. Wait a minute, then try again. You are not locked out.";
@@ -415,7 +415,12 @@ export function memberError(e: unknown): string {
     case "expired": return "Your sign-in reached its 12-hour limit, so that didn't go through. Copy anything you typed, then reload this page and sign in again.";
     case "unauthenticated": return "You're signed out, so that didn't go through. Copy anything you typed, then reload this page and sign in again.";
     case "someone_else": return "Someone else has signed in on this browser since you opened this page, so that didn't go through. Copy anything you typed, choose Sign out, then sign in again as yourself.";
-    default: return "Something went wrong on our side. Try again in a minute.";
+    default:
+      // A refusal in a word this page doesn't know: most likely WCF updated the app after the page opened. Trying again gives the
+      // same answer, so it says to reload. 408 and 429 are about the moment, not the page.
+      if (e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429)
+        return "This page may be out of date, so that didn't go through. Copy anything you typed, then reload the page and try again.";
+      return "Something went wrong on our side. Try again in a minute.";
   }
 }
 
