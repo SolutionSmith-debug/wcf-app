@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react"
 import { ApiError, api, SIGNED_OUT_EVENT } from "./lib/api";
 import { navigate, useRoute, type Route } from "./lib/router";
 import { useIdleLogout } from "./lib/useIdleLogout";
+import { iconSide, setSideIcon } from "./lib/icon-side";
 import { setStaffPageMark } from "./lib/page-mark";
 import { forgetSaves } from "./lib/save-once";
 import type { SessionInfo } from "./lib/types";
@@ -17,6 +18,7 @@ const TagPage = lazy(() => import("./tag/TagPage"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage"));
 const LegalPage = lazy(() => import("./pages/LegalPage"));
 const RealWcfPage = lazy(() => import("./pages/RealWcfPage"));
+const PhoneIconPage = lazy(() => import("./pages/PhoneIconPage"));
 
 const boot = <div className="boot" aria-busy="true" />;
 
@@ -24,6 +26,9 @@ type State = { kind: "loading" } | { kind: "down" } | { kind: "out"; reason: str
 
 export function App() {
   const route = useRoute();
+  // An icon added to a phone from here opens this side of the app.
+  const side = iconSide(route);
+  useEffect(() => setSideIcon(side), [side]);
   // Members and staff are separate sign-ins, so a member page never asks about a staff session.
   return (
     <PageGuard at={location.pathname}>
@@ -37,7 +42,7 @@ export function App() {
 function StaffApp({ route }: { route: Exclude<Route, { name: "member" | "tag" }> }) {
   const [state, setState] = useState<State>({ kind: "loading" });
 
-  const notice = route.name === "legal" || route.name === "realWcf";
+  const notice = route.name === "legal" || route.name === "realWcf" || route.name === "phoneIcon";
   useEffect(() => {
     // The staff pages download while Salesforce answers, not after. A failed download is caught when they are shown.
     if (!notice) loadStaffPages().catch(() => undefined);
@@ -93,6 +98,7 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" | "tag" }>
   // The notices are public: readable before signing in, and without waiting for the session check.
   if (route.name === "legal") return <LegalPage doc={route.doc} signedIn={state.kind === "in"} />;
   if (route.name === "realWcf") return <RealWcfPage signedIn={state.kind === "in"} />;
+  if (route.name === "phoneIcon") return <PhoneIconPage member={route.member} phone={route.phone} signedIn={state.kind === "in"} />;
 
   if (state.kind === "loading") return boot;
 

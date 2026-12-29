@@ -185,6 +185,18 @@ export const needsToday = (d: TodoData): WorkItem[] => d.work.filter(callToday);
 /** How many people that is: someone with two follow-ups is one person. An inquiry with no person's record counts on its own. */
 export const peopleIn = (work: WorkItem[]): number => new Set(work.map((w) => w.personId ?? w.id)).size;
 
+/** What was on that list when someone folded it away. A follow-up that has since turned late or high-risk counts as a new one. */
+const foldKey = (w: WorkItem): string => `${w.id}|${w.overdue}|${w.priority}`;
+export const foldedWith = (work: WorkItem[]): ReadonlySet<string> => new Set(work.map(foldKey));
+/** A folded list stays folded only while everything on it was there when it was folded: nobody new is ever behind the fold. */
+export const staysFolded = (seen: ReadonlySet<string> | null, work: WorkItem[]): boolean => seen !== null && work.every((w) => seen.has(foldKey(w)));
+
+/** The one line beside the list's title, folded or open: how many people, and how many of the follow-ups are high-risk or late. */
+export function todaySaid(work: WorkItem[]): string {
+  const n = peopleIn(work), risk = work.filter((w) => w.priority === 1).length, late = work.filter((w) => w.overdue).length;
+  return [`${n} ${n === 1 ? "person" : "people"}`, risk > 0 && `${risk} high-risk`, late > 0 && `${late} late`].filter(Boolean).join(", ");
+}
+
 /** What a follow-up that can wait is called after a number, by its reason. Two inquiries read as two inquiries, whichever form they used. */
 const REASON_WORDS: Record<string, [one: string, many: string]> = {
   "New Interest": ["new interest form", "new interest forms"],

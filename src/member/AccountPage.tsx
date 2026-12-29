@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { CONTACT_EMAIL } from "../legal/links";
+import { PHONE_ICON } from "../lib/phone-icon";
 import { onLink } from "../lib/router";
 import type { MemberDevice, MemberPasskeys } from "../lib/types";
 import { MY_PHOTO_URL, memberApi, memberError } from "./api";
@@ -35,6 +36,11 @@ export function AccountPage({ onEnd, supporter }: { onEnd: (why: string) => void
       <section className="panel" aria-labelledby="wrote-h">
         <div className="panel-head"><h2 id="wrote-h">Messages from WCF</h2></div>
         <p><a className="go" href="/member/from-wcf" onClick={onLink}>Read what WCF has sent you here</a></p>
+      </section>
+      <section className="panel" aria-labelledby="phone-h">
+        <div className="panel-head"><h2 id="phone-h">WCF on your phone</h2></div>
+        <p><a className="go" href={PHONE_ICON.member} onClick={onLink}>{PHONE_ICON.label}</a></p>
+        <p className="hint">An icon on your home screen that opens WCF with one tap. Steps for iPhone and Android.</p>
       </section>
       <Passkeys onEnd={onEnd} />
       <Devices onEnd={onEnd} />

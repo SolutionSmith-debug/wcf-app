@@ -17,5 +17,5 @@
     "noEmit": true,
     "types": []
   },
-  "include": ["src", "test/back-button.test.ts"]
+  "include": ["src", "test/back-button.test.ts", "test/phone-icon.test.ts", "test/raw.d.ts"]
 }

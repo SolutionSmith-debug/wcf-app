@@ -6,7 +6,8 @@ export const CONTACT_EMAIL = "info@warriorschoice.org";
 export const SITE = "https://warriorschoice.org";
 
 import { REAL_WCF } from "../lib/real-wcf";
+import { PHONE_ICON } from "../lib/phone-icon";
 
 const SHARED = [REAL_WCF, { href: "/cookies", label: "Cookies" }, { href: "/accessibility", label: "Accessibility" }];
-export const STAFF_DOCS = [{ href: "/privacy", label: "Privacy" }, { href: "/terms", label: "Terms of use" }, ...SHARED];
-export const MEMBER_DOCS = [{ href: "/member/privacy", label: "Privacy" }, { href: "/member/terms", label: "Terms" }, ...SHARED];
+export const STAFF_DOCS = [{ href: "/privacy", label: "Privacy" }, { href: "/terms", label: "Terms of use" }, ...SHARED, { href: PHONE_ICON.staff, label: PHONE_ICON.label }];
+export const MEMBER_DOCS = [{ href: "/member/privacy", label: "Privacy" }, { href: "/member/terms", label: "Terms" }, ...SHARED, { href: PHONE_ICON.member, label: PHONE_ICON.label }];

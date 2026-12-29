@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { LegalDoc } from "../legal/content";
 import { REAL_WCF } from "./real-wcf";
+import { PHONE_ICON, type Phone } from "./phone-icon";
 import { isPeriod } from "./finance";
 import type { SummaryDays, SummaryProgram } from "./types";
 import { WINDOWS, type WindowKey } from "./path";
@@ -206,6 +207,8 @@ export type Route =
   | { name: "login"; error: string | null }
   | { name: "legal"; doc: LegalDoc }
   | { name: "realWcf" }
+  /** How to put the icon on a phone. phone: the one picked; null = whichever they are holding. */
+  | { name: "phoneIcon"; member: boolean; phone: Phone | null }
   /** n: a training module on /member/training/<n>, or a week on /member/checks/<n> or /member/class/workbook/<n>. event: one event on /member/events/<its day>. tab: one page of Fitness. lift: a program, a day, or an exercise under it. mine: one of their own workouts. checkin: a tab of the Check-in page. lesson: one short course lesson on /member/checkin/lessons/<name>. */
   | { name: "member"; page: MemberPage; n?: number; event?: string; tab?: FitnessTab; lift?: LiftPlace; mine?: MinePlace; view?: ModuleView; command?: string; athlete?: string; post?: string; checkin?: CheckinTab; lesson?: string }
   | { name: "notfound" };
@@ -358,6 +361,10 @@ export function parse(loc: Location): Route {
   if (p === "/login") return { name: "login", error: q.get("error") };
   if (p === "/privacy" || p === "/terms" || p === "/cookies" || p === "/accessibility") return { name: "legal", doc: p.slice(1) as LegalDoc };
   if (p === REAL_WCF.href) return { name: "realWcf" };
+  if (p === PHONE_ICON.member || p === PHONE_ICON.staff) {
+    const f = q.get("phone");
+    return { name: "phoneIcon", member: p === PHONE_ICON.member, phone: f === "iphone" || f === "android" ? f : null };
+  }
   if (p === "/member/privacy" || p === "/member/terms") return { name: "legal", doc: p === "/member/privacy" ? "member-privacy" : "member-terms" };
   if (p === "/join") return { name: "member", page: "join" };
   if (p === "/tag") return { name: "tag" };
@@ -431,17 +438,17 @@ export function parse(loc: Location): Route {
   return { name: "notfound" };
 }
 
-/** Where the Back button goes: the page this one was opened from, and how many steps back in the browser it is. */
+/** The page this one was opened from, and how many steps back in the browser it is. Back opens the parent as it was left when they are the same page (asLeft in back.ts). */
 export type CameFrom = { from: string; steps: number };
 
 const at = (path: string): Route => {
   const u = new URL(path, "https://app.invalid");
   return parse({ pathname: u.pathname, search: u.search } as Location);
 };
-/** The next day or the next exercise is one more look at the same page, so Back goes up to the program or the day. */
+/** The next day or the next exercise is one more look at the same page, so it still counts as opened from the program or the day. */
 const liftKey = (l: LiftPlace): string => (l.at ? `${l.at.program}/${l.at.slot ? "exercise" : l.at.day ? "day" : ""}` : l.exercise ? "how-to" : "exercises");
 const mineKey = (m: MinePlace): string => (m.build ? `build/${m.workout ?? ""}` : m.workout ? `mine/${m.workout}/${m.slot ? "exercise" : ""}` : "");
-/** Tabs and filters of one page share a key, so Back leaves the page instead of stepping through them. */
+/** Tabs and filters of one page share a key: moving between them isn't opening another page. */
 function pageKey(r: Route): string {
   switch (r.name) {
     case "member": return `member/${r.page}/${r.n ?? ""}/${r.event ?? ""}/${r.command ?? ""}/${r.athlete ?? ""}/${r.post ?? ""}/${r.lift ? liftKey(r.lift) : r.mine ? mineKey(r.mine) : ""}`;
@@ -453,8 +460,10 @@ function pageKey(r: Route): string {
     default: return "id" in r ? `${r.name}/${r.id}` : "cohort" in r && r.name === "classNotes" ? `${r.name}/${r.cohort}` : r.name;
   }
 }
-/** Pages nobody should be sent back to: signing in, joining, a notice, and the page that allows an AI agent. */
-const noReturn = (r: Route) => r.name === "tag" || r.name === "login" || r.name === "legal" || r.name === "realWcf" || r.name === "connectAgent" || r.name === "notfound"
+/** Read by both sides, signed in or not. */
+const isPublic = (r: Route) => r.name === "legal" || r.name === "realWcf" || r.name === "phoneIcon";
+/** Pages that never count as the one a page was opened from: signing in, joining, a notice, and the page that allows an AI agent. */
+const noReturn = (r: Route) => r.name === "tag" || r.name === "login" || isPublic(r) || r.name === "connectAgent" || r.name === "notfound"
   || (r.name === "member" && (r.page === "signin" || r.page === "reset" || r.page === "join" || r.page === "signup" || r.page === "hours"));
 
 /** What the browser remembers with this page, if it was opened from another page of the app. */
@@ -465,13 +474,13 @@ export function readCameFrom(state: unknown = history.state): CameFrom | null {
 export function nextCameFrom(here: string, to: string, now: CameFrom | null): CameFrom | null {
   const a = at(here), b = at(to);
   if (pageKey(a) === pageKey(b)) return now && { from: now.from, steps: now.steps + 1 };
-  if (noReturn(a) || (b.name !== "legal" && b.name !== "realWcf" && (a.name === "member") !== (b.name === "member"))) return null;
+  if (noReturn(a) || (!isPublic(b) && (a.name === "member") !== (b.name === "member"))) return null;
   return { from: here, steps: 1 };
 }
 const cameFrom = (to: string) => nextCameFrom(location.pathname + location.search, to, readCameFrom());
 export const routeAt = at;
 
-/** up: a step up to the page this one belongs to. That page then doesn't offer to go "back" down again. */
+/** up: a step up to the page this one belongs to. That page then doesn't count as opened from the one below it. */
 export function navigate(to: string, up = false): void {
   if (to === location.pathname + location.search) return;
   history.pushState(up ? null : cameFrom(to), "", to);

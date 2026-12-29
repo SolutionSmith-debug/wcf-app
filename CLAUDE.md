@@ -25,8 +25,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   `.chip`: no ovals (Seth, Dec 24 2026: "switch those ovals out"). An answer with its circle (a radio button anywhere) has the same shape: `.answer`, or a label in `.radios`. A whole box or row that presses (a number tile, a chart's line, Search, Alerts, a menu's buttons) is a `.cut`, and the footer's links are `.link-btn` (Seth, Dec 25 2026: "all of the unbranded buttons found and covered"). A page's style never takes away a button's own padding, and a row of buttons has a gap: `npm run a11y` measures both on every page (`scripts/button-space.mjs`; Seth, Dec 28 2026). Dog pages have their own button, a Malinois from the front (`.dog-btn`, `DogHead.tsx`).
 - Marks (Seth, Dec 24 2026: "We should brand other pages as well"): each page's area has one line drawing (`src/lib/marks.ts`), in the menu, in a tile before the
   page's title (the frames put it there, so a page never adds its own) and on a main button through `Icon`. A new page needs its line there; a test checks the menus.
-- The red Back button (Seth, Dec 24 2026) is drawn by the frames (`src/components/BackButton.tsx`), so a page never adds its own. It returns to the page this
-  one was opened from; opened from a link, to its parent in `src/lib/back.ts`. A new page inside another needs its line there.
+- The red Back button (Seth, Dec 24 2026) is drawn by the frames (`src/components/BackButton.tsx`), so a page never adds its own. It goes up one
+  level, to the page's parent in `src/lib/back.ts`, wherever the page was opened from (Seth, Dec 29 2026: "the back button should not go to the previous page. It should just go back up one in the directory").
+  Opened from that parent, it returns to it as it was left (`asLeft`). A page in the menu goes to Home, and a tab counts as its page. A new page inside another needs its line there.
 - Side menus (Seth, Dec 23 2026): both can be hidden with "Hide menu" (`src/lib/useMenuHidden.ts`, `MenuFold`), remembered in that browser only;
   the cookies and member privacy notices say so. Phones keep their own menus.
 - Both menus are the person's own (Seth, Dec 23 2026; `src/components/OwnMenu.tsx`, `src/lib/own-menu.ts`): every group starts folded on
@@ -182,7 +183,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   member's name sees their photo; another member's photo is reached only by a sealed ref made for the viewer, and
   Salesforce re-checks `WCF_MemberApi.canSee`. It shows wherever a name does except under No names posts (Seth, Dec 27 2026). Staff see it on
   `/person/:id`, by the page's own access rule, and on an event's pages; other staff lists are names only. Every JPEG is taken apart again in the Worker (`worker/jpeg.ts`).
-- A web page in a browser only: not installable, no push.
+- A website, never an app from a store, and no push. WCF's icon goes on a phone's home screen (Seth, Dec 29 2026: "instructions in the app on how to create a icon and the web app from the website
+  for iPhones and Androids"): `/member/add-to-phone` and, for staff, `/add-to-phone` (`src/pages/PhoneIconPage.tsx`), linked from every footer, the member sign-in and Account. The icon opens the
+  side it was made on, in its own window (Seth, same day; `src/lib/icon-side.ts`, `public/*.webmanifest`). Phone makers rename their buttons: check the steps on Apple's and Google's own help before changing them.
 - Account security (Dec 22 2026): Turnstile on join and new password (off until `TURNSTILE_SITE_KEY` +
   `TURNSTILE_SECRET` are set; fails closed), optional passkeys (`worker/webauthn.ts`, no attestation, user
   verification required; adding one asks for the password again), a devices list with "sign out this device"
@@ -600,7 +603,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 
 ## Home and everything waiting on staff (Seth, Dec 23 2026)
 - Home opens on who needs a call today: high-risk results (responders only), people who asked for a call, and anything late (`needsToday`). Every one
-  shows, never shortened. The rest is one line for each kind of work, by track (`restByTrack`), linked to its page. My work has no menu line of its own.
+  shows, never shortened. The list can be folded (Seth, Dec 29 2026): its count stays in view, and it opens by itself for anyone new, or who turned late or high-risk. The rest is one line for each kind of work, by track (`restByTrack`), linked to its page. My work has no menu line of its own.
 - `/work` ("Everything waiting"; `worker/todo.ts`, `src/lib/todo.ts`, Apex `WCF_AppTodo`): everything waiting on the signed-in person, grouped by
   track (Resiliency, Service dog, Community relations, Fundraising, Leadership), not by named staff. `/work?filter=…` is the
   follow-ups alone. A new kind of work gets its area in both `todo.ts` files (with its words for Home) and `WCF_AppTodo`.
