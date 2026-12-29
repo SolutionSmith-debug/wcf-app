@@ -286,6 +286,16 @@ private class WCF_GivingTest {
         System.assertEquals(0, made().size(), 'the gift of ten days ago is not thanked late');
     }
 
+    @IsTest static void onePressIsOneRule() {
+        Map<String, Object> r = new Map<String, Object>{ 'name' => 'Coin', 'kind' => 'Gift to mail', 'when' => 'One gift', 'minimum' => 250, 'item' => 'Challenge coin', 'itemCost' => null, 'message' => null, 'active' => true, 'key' => '11111111-2222-4333-8444-555555555555' };
+        System.assertEquals(1, l(call(boss(), 'POST', 'rule', null, r).get('rules')).size());
+        System.assertEquals(1, l(call(boss(), 'POST', 'rule', null, r).get('rules')).size(), 'the answer was lost, and they pressed again');
+        r.put('key', '99999999-2222-4333-8444-555555555555');
+        System.assertEquals(2, l(call(boss(), 'POST', 'rule', null, r).get('rules')).size(), 'pressed again on purpose');
+        r.put('key', 'short');
+        System.assertEquals('bad_request', call(boss(), 'POST', 'rule', null, r).get('error'));
+    }
+
     // ── the daily run ───────────────────────────────────────────────────────
 
     static WCF_Thanks_Rule__c rule(String kind, String whenIs, Decimal least, String words) {

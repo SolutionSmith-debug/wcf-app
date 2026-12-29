@@ -417,7 +417,8 @@ giving.get("/rules", async (c) => {
 giving.post("/rules", requireAppWrite, async (c) => {
   const a = checkRule(await jsonObject(c));
   if (isBad(a)) return bad(c, a.error);
-  return write(c, "thanks.rule", a.id ?? null, `${a.kind}, ${a.active ? "on" : "off"}`, "rule", a, cleanRules);
+  const key = saveKey(c);   // a new rule: a second press never adds a second one, which would thank everyone twice
+  return write(c, "thanks.rule", a.id ?? null, `${a.kind}, ${a.active ? "on" : "off"}`, "rule", a.id || !key ? a : { ...a, key }, cleanRules);
 });
 
 giving.post("/sample", requireAppWrite, async (c) => {

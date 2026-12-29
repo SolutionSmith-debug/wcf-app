@@ -21,7 +21,7 @@ export const givingApi = {
     return saveOnce(`thank-you:${donor}`, body, (key) => call<{ ok: true }>("add", body, key));
   },
   rules: () => call<RulesData>("rules"),
-  saveRule: (r: RuleInput) => call<RulesData>("rules", r),
+  saveRule: (r: RuleInput) => saveOnce("thank-you-rule", r, (key) => call<RulesData>("rules", r, key)),
   /** when: the rule it is for, or null for an email someone writes by hand. */
   sample: (when: ThanksWhen | null, subject: string, message: string) => call<{ ok: true }>("sample", { ...(when ? { when } : {}), subject, message }),
   saved: () => call<SavedData>("saved"),
