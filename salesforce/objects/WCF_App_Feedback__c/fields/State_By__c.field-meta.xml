@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>State_By__c</fullName>
+    <description>The admin who last changed where it stands. The person who sent it never sees who.</description>
+    <label>State Changed By</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>User</referenceTo>
+    <relationshipName>WCF_Feedback_Handled</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

@@ -23,7 +23,7 @@ export type EventView = "door" | "costs";
 export type LargeView = "plan" | "checklist" | "summary" | "tables" | "costs";
 /** A sealed handle for one community post (worker/forum-refs.ts): the Worker decides what it opens. */
 const POST_REF = /^[\w-]{20,600}$/;
-export type MemberPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "dogFood" | "labs" | "practice" | "fitness" | "leaderboard" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
+export type MemberPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "feedback" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "dogFood" | "labs" | "practice" | "fitness" | "leaderboard" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
 
 /**
  * Signed-in member pages, in menu order. programOnly pages are for people WCF has in a program (GET /api/member/me):
@@ -43,6 +43,8 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; progr
   // A tab of Fitness with a menu line of its own (Seth and A.J., Dec 24 2026: people couldn't find it). Its pages are Fitness pages.
   { page: "leaderboard", href: "/member/fitness/leaderboard", label: "Leaderboard", fitnessOnly: true },
   { page: "labs", href: "/member/blood-work", label: "Blood work", programOnly: true, labsOnly: true },
+  // Everyone with an account (Seth, Dec 29 2026).
+  { page: "feedback", href: "/member/feedback", label: "Feedback" },
   { page: "events", href: "/member/events", label: "Events" },
   { page: "volunteer", href: "/member/volunteer", label: "Volunteer" },
   { page: "giving", href: "/member/giving", label: "My giving" },
@@ -92,6 +94,8 @@ export type Route =
   | { name: "work"; filter: string | null; track: TodoTrack | null }
   /** Staff writing to each other. show: every message, or the asks that are theirs to do, theirs to wait for, or done. */
   | { name: "teamChat"; show: ChatView }
+  /** Sending feedback, or what everyone sent (admins). */
+  | { name: "feedback"; tab: "send" | "all" }
   | { name: "person"; id: string }
   /** Two records of one person side by side (keep stays), and one merge from the request to undoing it. */
   | { name: "mergePair"; keep: string; gone: string }
@@ -212,6 +216,7 @@ export function parse(loc: Location): Route {
   if (p === "/work") return { name: "work", filter: q.get("filter"), track: TODO_TRACKS.find((t) => t.key === q.get("track"))?.key ?? null };
   if (p === "/team-chat/all-staff") return { name: "teamChat", show: "board" };
   if (p === "/team-chat") return { name: "teamChat", show: chatView(q.get("show")) };
+  if (p === "/feedback") return { name: "feedback", tab: q.get("tab") === "all" ? "all" : "send" };
   if (p === "/people") return { name: "people", stage: stageOf(q.get("stage")) };
   const mg = /^\/merge\/([A-Za-z0-9]{15,18})(?:\/([A-Za-z0-9]{15,18}))?$/.exec(p);
   if (mg) return mg[2] ? { name: "mergePair", keep: mg[1], gone: mg[2] } : { name: "merge", id: mg[1] };

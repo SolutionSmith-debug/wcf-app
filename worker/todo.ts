@@ -28,6 +28,7 @@ import { shopConfigured } from "./shop";
 import { openOrders } from "./store";
 import { sampleRecordsWaiting } from "./class-records-sample";
 import { sampleCardsWaiting } from "./cards-sample";
+import { sampleFeedbackWaiting } from "./feedback-sample";
 import { sampleRegistrationsWaiting } from "./registrations-sample";
 import { sampleAsks } from "./team-chat-sample";
 import type { TrackKey } from "../src/lib/tracks";
@@ -120,6 +121,11 @@ const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
   registrations: (r, ok) => (isPlace(r.place) && ok(r.id) ? {
     title: placeName(r.place), detail: `${r.kind === "corporate" ? "Corporate filing" : "Charity registration"}${r.why === "answer" ? ": filed, and the state hasn’t answered" : ""}`, href: regHref(ok(r.id)!),
   } : null),
+  // How many, never a word of it or who sent it.
+  feedback: (r) => {
+    const n = count(r.n), bugs = Math.min(count(r.bugs), n);
+    return n ? { title: some(n, "thing people sent", "things people sent"), detail: bugs ? `${bugs === n ? (n === 1 ? "It’s a bug report" : "All bug reports") : some(bugs, "is a bug report", "are bug reports")}` : null, n } : null;
+  },
   // Which card, never how much.
   cards: (r) => (/^\d{4}$/.test(line(r.end, 10)) ? {
     title: cardLabel(line(r.card, 60) || "A credit card", line(r.end, 4)), detail: r.why === "add" ? "The next statement should be out: add it" : "Pay the statement, then record it",
@@ -314,6 +320,7 @@ function mockLists(track: TrackKey | null) {
       ],
       giftCheck: [{ id: "giftCheck", n: 4 }],
       registrations: sampleRegistrationsWaiting(),
+      feedback: sampleFeedbackWaiting(),
       cards: sampleCardsWaiting(),
     },
   };

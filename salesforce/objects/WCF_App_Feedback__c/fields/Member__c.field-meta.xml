@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Member__c</fullName>
+    <description>The member who sent it. Comes from their own app session. Empty when staff sent it: Created By says who.</description>
+    <label>Member</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>Contact</referenceTo>
+    <relationshipLabel>App Feedback</relationshipLabel>
+    <relationshipName>WCF_App_Feedback</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

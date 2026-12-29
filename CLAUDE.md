@@ -626,6 +626,14 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Each place links to its state's own pages (`src/lib/reg-links.ts`, public addresses only, with the day they were read). Never a link that signs someone in, and never say what a state's law asks of WCF.
 - Never an agent tool, no export, no emails. The audit log gets the record and the step: never a number, a note or a place.
 
+## Feedback (Seth, Dec 29 2026: "a feedback tab where people can submit a bug report, feedback, or suggestions", "for all users")
+- One form (`src/components/FeedbackForm.tsx`, `src/lib/feedback.ts`) on `/member/feedback` (`worker/member-feedback.ts`, Apex `WCF_MemberFeedback`), for every account, volunteers and donors too, and on `/feedback` for all staff,
+  whatever their track (`worker/feedback.ts`, Apex `WCF_AppFeedback`). Shared rules: `WCF_Feedback`. It has no switch. It starts with the name of the page they came from, never its address.
+- Any admin reads it all under "What people sent", with the sender's name; the page and both privacy notices say so: change them together. What is new waits in `/work` (area `feedback`), a count only.
+- The sender sees Sent, Being worked on or Closed: never who is on it. Closed never says something was fixed or turned down. Never a promise of an answer. The member page says it isn't for a crisis, and a watch phrase
+  only shows the writer the crisis lines.
+- Under a shared login, "What you sent" goes by the activity log, so the `feedback.send` line needs the record's Id. Nothing is deleted. Never an agent tool, no export. The log gets the record and the step: never the words.
+
 ## Reaching someone from a follow-up (Seth, Dec 23 2026: "message the user directly and automatically log an outreach")
 - Every open follow-up, wherever it is listed, shows the phone and email with Message and Log a call (`src/components/ReachOut.tsx`, `worker/reach.ts`,
   Apex `WCF_AppReach`). Only someone who may work that follow-up gets them. Five messages a person a day.

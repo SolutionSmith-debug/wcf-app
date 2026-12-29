@@ -21,6 +21,11 @@ import { PASSWORD_MIN, boxOf, type Box, type Problems } from "../lib/new-account
 
 /** What the Back button calls the pages that aren't in the menu. */
 const UNLISTED: Partial<Record<MemberPage, string>> = { certificate: "certificate", photo: "photo", messages: "messages", fromWcf: "messages from WCF", pass: "volunteer pass", oneOnOne: "one-on-one training", dogLessons: "3D dog lessons", dogTag: "emergency patch", dogHealth: "health and travel", dogFood: "dog food" };
+/** A page by its name. home: what this person's first page is called. */
+const pageName = (r: Route, home: string): string =>
+  r.name !== "member" || r.page === "home" ? home : memberRecord(r) ?? UNLISTED[r.page] ?? MEMBER_MENU.find((x) => x.page === r.page)?.label ?? home;
+/** The same as the first words of a line, for Feedback. */
+export const memberPageName = (r: Route, home: string): string => { const n = pageName(r, home); return n[0].toUpperCase() + n.slice(1); };
 /** Every member page in its area, whoever it is for. */
 const EVERY_MEMBER_PAGE = memberGroups(MEMBER_MENU);
 /** How much each text size enlarges the page (the same numbers as the zoom rules in app.css). */
@@ -94,7 +99,6 @@ export function MemberFrame({ title, onSignOut, sample, shared = false, menu, ha
   const pages = MEMBER_MENU.filter((x) => (!x.programOnly || (program && (fits(x.page, place) || x.page === menu))) && (!x.handlerOnly || handler || x.page === menu) && (!x.communityOnly || community || x.page === menu) && (!x.fitnessOnly || fitness || x.page === menu) && (!x.labsOnly || labs || x.page === menu) && (!x.shopOnly || shop || x.page === menu));
   const labelOf = (x: (typeof MEMBER_MENU)[number]) => (x.page === "home" && !program ? "Home" : x.label);
   const home = program ? "My steps" : "Home";
-  const nameOf = (r: Route) => (r.name !== "member" || r.page === "home" ? home : memberRecord(r) ?? UNLISTED[r.page] ?? MEMBER_MENU.find((x) => x.page === r.page)?.label ?? home);
   const now = pages.find((x) => x.page === menu), here = now ? labelOf(now) : title;
   const at = routeAt(location.pathname + location.search);
   return (
@@ -130,7 +134,7 @@ export function MemberFrame({ title, onSignOut, sample, shared = false, menu, ha
       {sample && <div className="sample" role="region" aria-label="Sample data notice">Sample data. This person is made up.</div>}
       {shared && <div className="sample" role="region" aria-label="Shared test account notice">Shared test account. Everyone here is made up, and other people use this sign-in too. Don&rsquo;t type anything real or private.</div>}
       <main id="main" tabIndex={-1} className={narrow ? "member-main narrow" : "member-main"} {...titleMark(menu && memberMark(at.name === "member" ? at.page : menu))}>
-        {back && <BackButton parent={memberParent(at, home)} name={nameOf} />}
+        {back && <BackButton parent={memberParent(at, home)} name={(r) => pageName(r, home)} />}
         {children}
       </main>
       <LegalFooter member />

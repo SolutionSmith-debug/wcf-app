@@ -1,0 +1,5 @@
+/* Feedback: the member page, the Team Room page and the list admins read (src/components/FeedbackForm.tsx, src/pages/FeedbackPage.tsx). */
+.fb-form { max-width: 760px; }
+.fb-form textarea { width: 100%; }
+.fb-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; max-width: 72ch; }
+.fb-list .row-actions { margin-top: 10px; }

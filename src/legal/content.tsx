@@ -65,13 +65,18 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             far you have read, so the app can count what is new.
           </li>
           <li>
+            <strong>Feedback</strong>: a bug report, feedback or a suggestion you send is kept in WCF&rsquo;s Salesforce with your name and the day, and
+            a bug report with a rough name for what you were using, such as &ldquo;Chrome on Windows&rdquo;. Admins read it. You see what you sent and
+            whether someone is working on it.
+          </li>
+          <li>
             <strong>AI agents you connect</strong> (see below): the name the agent gives, the address it returns to, whether
             you let it record changes, when it was connected and last used, and its own Salesforce access keys, stored
             encrypted. A connection ends after 12 hours at most, when you disconnect it, or when WCF takes away your
             permission, and is then deleted.
           </li>
           <li>
-            <strong>An activity log</strong>, under your own name: when you sign in or out, give your PIN or a wrong one, set a new PIN, hand the login to someone else, add or change a colleague&rsquo;s profile, save an update, message someone or log a call from a follow-up (which follow-up, how, and whether it went, never the words), log or change your time, write, answer or take back a message in Team chat, or add a task to one or check it off (which one, never the words), invite someone to
+            <strong>An activity log</strong>, under your own name: when you sign in or out, give your PIN or a wrong one, set a new PIN, hand the login to someone else, add or change a colleague&rsquo;s profile, save an update, message someone or log a call from a follow-up (which follow-up, how, and whether it went, never the words), log or change your time, write, answer or take back a message in Team chat, or add a task to one or check it off (which one, never the words), send feedback or change where a piece of it stands (which one, never the words), invite someone to
             create an account, open or mark seen a dog handler's upload, open a person's assessment scores, open a person's page, scores or intake answers in the class dashboard, open the Participant progress page, open a class's
             weekly check scores or a person's weekly check answers, change, approve or hide weekly check questions (which week,
             never the words, answers or scores), move a service
@@ -496,6 +501,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>Your program records stay in WCF's Salesforce, including the answers you send here. This website shows you your steps, your class and your certificate, and does not keep a copy. A mailing address you give for your binder is saved straight to Salesforce.</li>
           <li>When you ask WCF to call you, rate a session, say Zoom works, sign up for a WCF event, offer to volunteer or log volunteer hours, that goes to WCF's Salesforce. Session ratings don't carry your name.</li>
           <li>Your Resiliency check-in results are summarized and sent, with your name, to appropriate WCF personnel. You get a letter about them by email.</li>
+          <li>When you send feedback here, it is saved with your record in WCF&rsquo;s Salesforce, and WCF&rsquo;s admins read it with your name.</li>
           <li>WCF staff can write to you here. Their messages are kept with your record in WCF&rsquo;s Salesforce, and no other member sees them.</li>
           <li>In the Resiliency Program, WCF keeps your primary care doctor&rsquo;s name and contact details with your record in Salesforce once you give them to us. WCF staff who work with the program can see them and, with your signed permission, email or call your doctor.</li>
           <li>If you post in the community, the people in that space see what you wrote beside your first name, last initial and photo, and WCF staff who look after the community can read it with your full name. If you post without your name, other members don&rsquo;t see who wrote it, but WCF staff can, to keep people safe.</li>
@@ -567,6 +573,12 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             the best time to call, from the choices on the page. WCF staff who work with your program see it and call you back during
             business hours. The page shows the last 4 digits of the phone number WCF has for you, so you can check it. This is not
             crisis care.
+          </li>
+          <li>
+            <strong>Feedback</strong> (a bug report, feedback or a suggestion) is saved with your record in Salesforce: what you wrote, the page you say
+            it&rsquo;s about, the day and, for a bug report, a rough name for what you were using, such as &ldquo;Safari on iPhone&rdquo;. WCF&rsquo;s
+            admins read it with your name. You can see what you sent and whether someone is working on it. Please leave out health details,
+            passwords and card numbers. If the words match a phrase WCF looks for, the page shows you the crisis lines, and nothing is kept about that.
           </li>
           <li>
             <strong>Your class dates</strong>: the days you say you can start a class, and your answer when we hold a place for you, are
