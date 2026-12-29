@@ -176,6 +176,12 @@ export function sampleSendBack(id: string, seen: string, name: string, fix: stri
   return answer(r, who);
 }
 
+/** For the sample invoices (invoices-sample.ts), as WCF_AppClassRecords.forInvoices answers: each class and where the record of each night stands. */
+export const sampleNights = (who: string) => CLASSES.map((c) => ({
+  id: c.id, name: c.name,
+  nights: slots(c).map(({ week, again, date, stage, sessionId, r }) => ({ week, again, date, stage, sessionId: r && sessionId, happened: r?.happened ?? null, heldOn: r?.heldOn ?? null, taught: r?.taught ?? null, mine: !!r && mine(r, who) })),
+}));
+
 /** For Home and Everything waiting, as WCF_AppClassRecords.waiting answers. */
 export function sampleRecordsWaiting(who: string): Record<string, unknown>[] {
   return CLASSES.flatMap((c) => {

@@ -27,12 +27,12 @@
     "MEMBER_APPLY": "0",
     "BOARD_DIRECTOR_SIGNIN": "0",
     // These four reach real people or WCF's real books, so each is changed only with Seth's yes. "admin" emails STAFF_ALERT_TO
-    // and nobody else. BOOKS_WRITE goes on here in the same step as it goes off in dev-site.jsonc: two copies would enter every payment twice.
+    // and nobody else. BOOKS_WRITE is on here and off in dev-site.jsonc: two copies would enter every payment twice.
     "INTEREST_INVITES": "0",
     "SUPPORTER_SIGNUP": "0",
     "MAIL_MODE": "admin",
     "MAIL_ALLOW": "",
-    "BOOKS_WRITE": "0",
+    "BOOKS_WRITE": "real",
     "WP_EVENTS_LIVE": "0"
   }
 }

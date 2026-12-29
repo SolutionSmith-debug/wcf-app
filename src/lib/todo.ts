@@ -56,6 +56,7 @@ const AREAS = {
   boardNotes: { track: "leadership", label: "Board questions to answer", one: "board question to answer", many: "board questions to answer", page: "Board review", href: "/board" },
   registrations: { track: "leadership", label: "State registrations due", one: "state registration due", many: "state registrations due", page: "State registrations", href: "/state-registrations" },
   cards: { track: "leadership", label: "Card statements", one: "card statement to pay or add", many: "card statements to pay or add", page: "Card statements", href: "/finance/cards" },
+  invoices: { track: "leadership", label: "Instructor invoices", one: "instructor invoice to settle", many: "instructor invoices to settle", page: "Instructor invoices", href: "/finance/invoices" },
   formErrors: { track: "leadership", label: "Website form problems", one: "website form problem", many: "website form problems", page: "Systems", href: "/systems#ferr" },
 } as const satisfies Record<string, AreaInfo>;
 export type TodoArea = keyof typeof AREAS;

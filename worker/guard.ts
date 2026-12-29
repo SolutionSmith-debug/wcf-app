@@ -65,6 +65,9 @@ export const profilesOn = (env: Env): boolean => env.STAFF_PROFILES === "1";
 /** Signed in with Salesforce, but nobody has said who they are yet. */
 export const needsProfile = (env: Env, s: StaffSession): boolean => profilesOn(env) && !s.profileId;
 
+/** The person at the screen, for a form that asks for a typed name. null when only the login is known, and several people may share it. */
+export const signerOf = (c: C): string | null => { const s = c.get("session"); return s.profileId ? s.displayName : null; };
+
 /** Signed in with Salesforce. Only for the check a page opens with and the PIN screen: everything else takes requireSession. */
 export const requireLogin = createMiddleware<{ Bindings: Env; Variables: Vars }>(async (c, next) => {
   const r = await loadSession(c);

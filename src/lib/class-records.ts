@@ -75,6 +75,8 @@ export interface RecordChange { id: string; what: string; was: string | null; no
 /** What the app knows about that night. people: null when nothing was recorded, which is never "nobody came". */
 export interface AppSays { on: string | null; expected: number; people: { present: number; part: number; absent: number } | null; start: string | null; end: string | null }
 export interface RecordDetail {
+  /** Who is signed in, when people have a name and PIN of their own under this login. null: the login is all that is known. */
+  signer: string | null;
   today: string; cohort: { id: string; name: string }; night: Night; planned: { date: string | null; at: string | null; minutes: number | null };
   app: AppSays; deck: { number: string; title: string | null; on: string } | null; record: ClassRecord | null; changes: RecordChange[];
   /** What this person may do now. why: what stands in the way of checking it themselves. */

@@ -478,6 +478,7 @@ mark.hit { background: color-mix(in srgb, currentColor 16%, transparent); color:
   .dtable tr { border-bottom: 1px solid var(--line); padding: 8px 0; }
   .dtable td { border: 0; padding: 2px 0; }
   .dtable td::before { content: attr(data-label) ": "; font-size: 13px; font-weight: 700; color: var(--muted); }
+  .dtable td:not([data-label])::before { content: none; }
 }
 /* attendance and make-ups (Resiliency page) */
 .att-sub { margin: 20px 0 6px; }
