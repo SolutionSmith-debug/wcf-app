@@ -8,7 +8,7 @@ import { useAtHash } from "../lib/useAtHash";
 import { CALENDAR_URL, memberApi } from "./api";
 import { BuddyPanel } from "./Buddies";
 import { CallMe } from "./CallMe";
-import { CertificateNote, SinceYouStarted } from "./AfterCourse";
+import { CertificateNote } from "./AfterCourse";
 import { nightOf } from "./Attendance";
 import { ClassDatesPanel } from "./ClassDates";
 import { Classmates } from "./Classmates";
@@ -51,7 +51,6 @@ function MyClass({ book, onEnd }: { book: boolean; onEnd: (why: string) => void 
       {c?.cohort && <CohortParts k={c.cohort} workbook={c.workbookUrl} book={book} buddy={<BuddyPanel read={buddies} book={book} />} onEnd={onEnd} />}
       {c && <AboutCourse open={!c.cohort} scheduled={(c.cohort?.sessions.length ?? 0) > 0} onEnd={onEnd} />}
       {c && c.checkins.length > 0 && <Checkins list={c.checkins} />}
-      {c && <SinceYouStarted onEnd={onEnd} />}
       {c && <CallMe onEnd={onEnd} />}
       {c && <p className="hint after">Can&rsquo;t make a session, or something here looks wrong? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>}
     </>
@@ -171,7 +170,7 @@ function Checkins({ list }: { list: MemberClass["checkins"] }) {
   return (
     <section className="panel" aria-labelledby="checkins-h">
       <div className="panel-head"><h2 id="checkins-h">Check-ins</h2></div>
-      <p className="hint">Short check-ins show how you&rsquo;re doing over time. WCF emails you when each one opens. <a className="link-btn" href="/member/checkin" onClick={onLink}>Open your Check-in page</a></p>
+      <p className="hint">Short check-ins show how you&rsquo;re doing over time. WCF emails you when each one opens. <a className="link-btn" href="/member/checkin" onClick={onLink}>Check-ins and past results</a></p>
       <ul className="rows">
         {list.map((x, i) => (
           <li key={i}>

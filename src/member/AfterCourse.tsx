@@ -1,9 +1,10 @@
 import { CONTACT_EMAIL } from "../legal/links";
 import { onLink } from "../lib/router";
 import type { MemberCertificate, MemberProgress } from "../lib/types";
-import { useAtHash } from "../lib/useAtHash";
+import type { CourseLesson } from "../lib/checkin";
 import { memberApi } from "./api";
 import { fullDate, useMemberRead } from "./parts";
+import { LessonLinks } from "./PastCheckins";
 
 /** On My class: a way to the certificate once WCF has issued it. Nothing before then. */
 export function CertificateNote({ onEnd }: { onEnd: (why: string) => void }) {
@@ -22,23 +23,19 @@ export function CertificateNote({ onEnd }: { onEnd: (why: string) => void }) {
 export const binderNeeded = (c: MemberCertificate | null): boolean => Boolean(c?.certificate && c.binder?.status === "needed");
 
 /**
- * "Since you started": each later check-in compared with the answers they gave when they started, in the same words
- * as the comparison email (WCF_BaselineComparison). The areas that improved, or a supportive line. Never a score and
- * never an area that moved the wrong way (Seth, Dec 7 2026).
+ * "Since you started", a tab on the Check-in page since Dec 29 2026: each later check-in compared with the answers they gave when
+ * they started, in the same words as the comparison email (WCF_BaselineComparison). The areas that improved, or a supportive line.
+ * Never a score and never an area that moved the wrong way (Seth, Dec 7 2026). Off until a clinical reviewer signs off
+ * (MEMBER_PROGRESS): then there is nothing to compare, and the page has no such tab.
  */
-export function SinceYouStarted({ onEnd }: { onEnd: (why: string) => void }) {
-  const r = useMemberRead(memberApi.progress, onEnd);
-  const items = r.data?.items ?? [];
-  // It arrives after the rest of the page, so a link to it waits for it here.
-  useAtHash(items.length > 0 && location.hash === "#since-h");
-  if (items.length === 0) return null;
+export function SinceYouStarted({ items, lessons }: { items: MemberProgress["items"]; lessons: CourseLesson[] }) {
   const hard = items.some((i) => i.result !== "improved");
   return (
     <section className="panel" aria-labelledby="since-h">
       <div className="panel-head"><h2 id="since-h">Since you started</h2></div>
-      <p className="hint">We compare each check-in with the answers you gave when you started the program. Your results letter for each check-in comes by email.</p>
+      <p className="hint">We compare each check-in with the answers you gave when you started the program.</p>
       <ul className="progress-list">
-        {items.map((i, k) => <li key={k}><Item i={i} /></li>)}
+        {items.map((i, k) => <li key={k}><Item i={i} lessons={lessons} /></li>)}
       </ul>
       <p className="hint after">
         {hard ? "If you would like to talk anything through" : "If you ever want to talk"}, email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> and someone from our team will reach out to you.
@@ -47,14 +44,14 @@ export function SinceYouStarted({ onEnd }: { onEnd: (why: string) => void }) {
   );
 }
 
-function Item({ i }: { i: MemberProgress["items"][number] }) {
+function Item({ i, lessons }: { i: MemberProgress["items"][number]; lessons: CourseLesson[] }) {
   return (
     <>
       <h3>{i.label}{i.on ? `, ${fullDate(i.on)}` : ""}</h3>
       {i.result === "improved" && (
         <>
           <p>{i.improved.length === 1 ? "You have made real progress in this area since you started:" : "You have made real progress in these areas since you started:"}</p>
-          <ul>{i.improved.map((a) => <li key={a}>{a}</li>)}</ul>
+          <ul>{i.improved.map((a) => <li key={a}>{a}<LessonLinks area={a} lessons={lessons} /></li>)}</ul>
           <p>That progress is yours. You put in the work, and the skills you practiced are paying off. Keep using them.</p>
           {i.othersSteady && <p>Your other areas are holding steady.</p>}
         </>

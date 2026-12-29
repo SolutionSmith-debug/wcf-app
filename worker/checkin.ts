@@ -1,6 +1,7 @@
 // Resiliency check-ins: /api/member/checkin. The intake (Baseline) and every follow-up, taken in the app.
 //
 //   GET  /api/member/checkin         the check-in open for the signed-in member now, its wording, their saved answers
+//   GET  /api/member/checkin/past    their past check-ins with the results letters they were emailed, and the course lessons
 //   POST /api/member/checkin/draft   keep the answers so far (in Salesforce, never here)
 //   POST /api/member/checkin/submit  hand it in: Salesforce turns it into an Assessment Result
 //
@@ -11,6 +12,7 @@
 
 import { Hono } from "hono";
 import { CheckinRefused, memberCheckin, saveCheckin } from "./checkin-data";
+import { pastCheckins } from "./checkin-past";
 import { useMock } from "./data";
 import { requireAppWrite, sfAnswer } from "./guard";
 import { log, noInput, requireMember, wait } from "./member";
@@ -69,6 +71,14 @@ checkin.get("/", noInput, async (c) => {
     return c.json(await memberCheckin(c.env, c.get("member").contactId, mock(c)));
   } catch (e) {
     return trouble(c, "read", e);
+  }
+});
+
+checkin.get("/past", noInput, async (c) => {
+  try {
+    return c.json(await pastCheckins(c.env, c.get("member").contactId, mock(c)));
+  } catch (e) {
+    return trouble(c, "past", e);
   }
 });
 

@@ -157,7 +157,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Agreeing to the notices sends the version the page showed (`versionShown`): never record today's version for them.
 - Sign-in, reset and join answers never reveal whether an address has an account or invitation.
 - An account is bound to one Contact at invitation time. Anything ambiguous waits for staff.
-- Members see plain steps: never notes, scores, flags, staff names, or a decline. The one exception is the support words after a check-in ("Safety and scores").
+- Members see plain steps: never notes, scores, flags, staff names, or a decline. The exceptions are the support words after a check-in ("Safety and scores") and a person's own results letters ("Past results").
 - Emails never name a program and carry a code, not a link that signs in.
 - How emails look (Seth, Dec 29 2026: "branded emails with branded buttons" and "a short description of the app"): one layout, `layout` in `worker/mail.ts`, for members and staff. The header and buttons are pictures
   (`npm run email-pictures`), because Gmail's dark mode turns CSS red pink: never red in an email's own styles. A page to open is a button, never an address in a sentence; its words are in `worker/email-buttons.json`.
@@ -590,6 +590,12 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Salesforce also emails check-in results to staff mailboxes, and those emails stay as they are (Seth, Dec 29 2026: "we are going to keep the emails that contain scores going to the mailboxes
   that they are currently going to"). Both privacy notices say only that results are summarized and sent to appropriate personnel, never who or how (Seth, same day). So neither notice may
   say or suggest that nothing is sent, or that no AI service is used.
+- Past results (Seth, Dec 29 2026: "We should be able to see the past summaries and progress under the check-in page", "It should have tabs and have deep links into lessons"; `worker/checkin-past.ts`,
+  `src/member/PastCheckins.tsx`): tabs on `/member/checkin` with each check-in's results letter, whole and scores included (Seth, same day: "Show the whole letter"), one area at a time. It is the letter WCF emailed
+  them and nothing else about the result. Only "What happens next" is left out, because its days are over. One still with staff shows as no letter. Never on the screen after a hand-in.
+- "Since you started" is a tab there too, off unless `MEMBER_PROGRESS` is "1": not for real members before a clinical reviewer signs off. Still never a score or a decline.
+- Each area links to its lessons (`/member/checkin/lessons/<name>`): short lessons on what the class teaches, in Salesforce only (`WCF_Form_Text__c`, `lesson.<name>.…`), never in this repo (the samples are about a
+  hike). Written from the slides, Weeks 1 to 6. With none loaded there is no Lessons tab. Real members see none before A.J. approves them. Never treatment or advice about a score.
 - After a check-in whose answers make a high-risk follow-up, the member reads `SupportWords` (`src/member/SupportWords.tsx`; Seth, Dec 29 2026: "approved as written"): never change a word without a new yes. `WCF_MemberCheckin.support`
   asks the same rule that makes the follow-up, so "someone from WCF will also reach out" stays true. The page never says which answers led to it, and the log never says it showed.
 - Member-facing copy never calls WCF crisis care or monitored, and never promises a response time while

@@ -48,6 +48,7 @@ const SF = "https://example--sandbox.sandbox.my.salesforce.com";
 /** The website: event pictures may come from its media library only. */
 const SITE = "https://site.example.org";
 const e = makeEnv({
+  MEMBER_PROGRESS: "1",
   DEV_MOCK: "0", APP_ORIGIN: APP, SF_ORG_ID: ORG, INTEREST_INVITES: "1",
   SF_MEMBER_URL: SF, SF_MEMBER_CLIENT_ID: "svc-id", SF_MEMBER_CLIENT_SECRET: "svc-secret", WP_SITE: SITE,
 });
@@ -666,12 +667,12 @@ describe("a member sees their own record and nothing else", () => {
     const seen = salesforce();
     const a = await join(CONTACT_A, "ann@example.org");
     for (const k of ["contact", "contactId", "contact_id", "id", "Contact", "contact%5B%5D"]) {
-      for (const p of ["home", "session", "class", "course", "classmates", "graduates", "call", "class.ics", "checkin", "photo", "photo/status", "me", "events", "volunteering", "table", "hours", "hours/certificate/all.pdf"]) expect((await a.go(`/api/member/${p}?${k}=${CONTACT_B}`)).status, `${p} ${k}`).toBe(400);
+      for (const p of ["home", "session", "class", "course", "classmates", "graduates", "call", "class.ics", "checkin", "checkin/past", "photo", "photo/status", "me", "events", "volunteering", "table", "hours", "hours/certificate/all.pdf"]) expect((await a.go(`/api/member/${p}?${k}=${CONTACT_B}`)).status, `${p} ${k}`).toBe(400);
     }
     for (const p of [`/api/member/home/${CONTACT_B}`, `/api/member/${CONTACT_B}`, `/api/member/person/${CONTACT_B}`, `/api/member/home/../person/${CONTACT_B}`,
       `/api/member/class/${CONTACT_B}`, `/api/member/course/${CONTACT_B}`, `/api/member/classmates/${CONTACT_B}`, `/api/member/graduates/${CONTACT_B}`,
       `/api/member/call/${CONTACT_B}`, `/api/member/rate/${CONTACT_B}`, `/api/member/class.ics/${CONTACT_B}`, `/api/member/checkin/${CONTACT_B}`,
-      `/api/member/checkin/form/${CONTACT_B}`, `/api/member/checkin/draft/${CONTACT_B}`, `/api/member/me/${CONTACT_B}`, `/api/member/events/${CONTACT_B}`, `/api/member/volunteering/${CONTACT_B}`, `/api/member/table/${CONTACT_B}`, `/api/member/table/photo/${CONTACT_B}`, `/api/member/hours/${CONTACT_B}`,
+      `/api/member/checkin/form/${CONTACT_B}`, `/api/member/checkin/past/${CONTACT_B}`, `/api/member/checkin/draft/${CONTACT_B}`, `/api/member/me/${CONTACT_B}`, `/api/member/events/${CONTACT_B}`, `/api/member/volunteering/${CONTACT_B}`, `/api/member/table/${CONTACT_B}`, `/api/member/table/photo/${CONTACT_B}`, `/api/member/hours/${CONTACT_B}`,
       `/api/member/photo/${CONTACT_B}`, `/api/member/photo/status/${CONTACT_B}`, `/api/member/photo/of/${CONTACT_B}`, `/api/member/photo/of/${photoDoc(1)}`]) {
       expect([401, 404], p).toContain((await a.go(p)).status);
     }
@@ -748,6 +749,33 @@ describe("a member sees their own record and nothing else", () => {
       expect((await new Browser(e).go(r, r.endsWith("checkin") ? {} : { method: "POST", body: { wave: "3-Month", step: 0, answers: {} } })).status, r).toBe(401);
     // Writes need the app's header, like every other write.
     expect((await a.go("/api/member/checkin/draft", { method: "POST", body: { wave: "3-Month", step: 0, answers: {} }, write: false })).status).toBe(403);
+  });
+
+  it("past check-ins are the session's own Contact's, re-shaped to the letter and nothing else", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    const raw = await (await a.go("/api/member/checkin/past")).text();
+    expect(JSON.parse(raw)).toEqual({
+      checkins: [
+        { label: "30-day check-in", on: "2026-12-30", shortened: true, parts: [
+          { title: null, area: null, blocks: [{ p: "Hello Ann," }] }, { title: "Resilience", area: "Resilience", blocks: [{ p: "Made-up line for Ann." }] },
+        ] },
+        { label: "Starting check-in", on: "2026-10-01", shortened: false, parts: null },
+      ],
+      lessons: [{ key: "sample-lesson", title: "Sample lesson", week: 1, areas: ["Resilience"], parts: [{ title: null, area: null, blocks: [{ p: "Made-up words." }] }] }],
+    });
+    expect(raw).not.toMatch(/LEAK|leak|High Risk|call within/);
+    const bo = await (await b.go("/api/member/checkin/past", { headers: { "X-Contact-Id": CONTACT_A } })).text();
+    expect(bo).toContain("Hello Bo.");
+    expect(bo).not.toContain("Ann");
+    expect(ck.asked).toEqual([CONTACT_A, CONTACT_B]);
+    expect((await a.go("/api/member/checkin/past", { method: "POST", body: { contact: CONTACT_B } })).status).toBe(404);
+    expect((await new Browser(e).go("/api/member/checkin/past")).status).toBe(401);
+    for (const lie of [CONTACT_B, ""]) {
+      ck.lie = lie;
+      const r = await a.go("/api/member/checkin/past");
+      expect([r.status, await r.json()]).toEqual([502, { error: "salesforce_unavailable" }]);
+    }
   });
 
   it("shows and saves no check-in when Salesforce answers for a different or unnamed record", async () => {

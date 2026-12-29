@@ -7,15 +7,15 @@ const STILL_MS = 120_000;
 
 /**
  * Counts the seconds someone spends on each part of a check-in or application, and sends them with every page turn, when
- * they leave, and when they hand it in (finish). Only while the page is on screen and in use. Seconds and the part's
+ * they leave, and when they hand it in (finish). Only while the form is on screen (shown) and in use. Seconds and the part's
  * short name, never an answer. A lost send is dropped quietly: it must never get in the way of the form.
  */
-export function useFormTime(form: string, part: string): { finish: () => void } {
+export function useFormTime(form: string, part: string, shown = true): { finish: () => void } {
   const spent = useRef<Record<string, number>>({});
-  const now = useRef({ form, part });
+  const now = useRef({ form, part, shown });
   const done = useRef(false);
   const touched = useRef(Date.now());
-  now.current = { form, part };
+  now.current = { form, part, shown };
 
   const send = useCallback((last: boolean) => {
     if (done.current) return;
@@ -29,7 +29,7 @@ export function useFormTime(form: string, part: string): { finish: () => void } 
   useEffect(() => {
     const touch = () => { touched.current = Date.now(); };
     const tick = window.setInterval(() => {
-      if (document.visibilityState !== "visible" || Date.now() - touched.current > STILL_MS) return;
+      if (!now.current.shown || document.visibilityState !== "visible" || Date.now() - touched.current > STILL_MS) return;
       const k = now.current.part;
       spent.current[k] = (spent.current[k] ?? 0) + 1;
     }, 1000);

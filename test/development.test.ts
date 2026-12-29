@@ -92,7 +92,10 @@ describe("shaping", () => {
     expect(shapeOrder(wooOrder({ status: "cancelled" }))).toBeNull();
     const s = shopSummary([o, shapeOrder(wooOrder({ number: "5402", status: "processing", total: 10 }))!], "2026-12-22", false);
     expect(s).toMatchObject({ waitingToShip: 1, yearToDate: { orders: 2, sales: 41 } });
-    const text = JSON.stringify(s);
+    // The time it was read is left out of the search: at 23:30:55.555 the clock itself holds "555".
+    const { asOf, ...rest } = s;
+    expect(asOf).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    const text = JSON.stringify(rest);
     for (const leak of ["Pat", "Buyer", "example.org", "555", "Main", "Jupiter", "33458", "door", "Blue"]) expect(text).not.toContain(leak);
   });
 

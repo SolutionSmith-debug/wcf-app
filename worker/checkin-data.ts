@@ -50,6 +50,10 @@ async function call(env: Env, path: string, query: Record<string, string>, body?
   return res.json();
 }
 
+/** One read of the signed-in member's own check-ins (checkin-past.ts). */
+export const ownCheckin = async (env: Env, path: string, contactId: string): Promise<Record<string, unknown>> =>
+  own(await call(env, path, { contact: contactId }), contactId);
+
 // ── the form ─────────────────────────────────────────────────────────────────
 
 /** Wording problems: the form is not offered at all rather than shown half-worded. */

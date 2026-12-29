@@ -115,6 +115,8 @@ export interface Env {
   DOG_EMERGENCY?: string;
   /** "1" = members can write in the lessons (worker/workbook.ts). Only once WCF_Workbook, WCF_MemberWorkbook, WCF_AppWorkbook and their objects are in that org. */
   MEMBER_WORKBOOK?: string;
+  /** "1" = "Since you started" shows on the Check-in page (worker/postclass.ts). Only once a clinical reviewer has signed off on the comparison. */
+  MEMBER_PROGRESS?: string;
   /** Where members email a workout they want added to Fitness: WCF Admin. Set in wrangler.local.jsonc, never committed. Unset = WCF's info address. */
   WORKOUT_MAIL?: string;
   /** The Contact Ids of the made-up members whose sign-ins are shared, commas between them, on a sandbox only (worker/shared-account.ts). A secret, not a var. */

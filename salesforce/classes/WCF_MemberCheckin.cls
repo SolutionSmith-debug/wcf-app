@@ -3,6 +3,8 @@
  *
  *   GET  /services/apexrest/wcfmembercheckin/v1/form?contact=<Contact Id>
  *        the check-in open for that person now (if any), its wording, and the answers they saved so far
+ *   GET  /services/apexrest/wcfmembercheckin/v1/past?contact=<Contact Id>
+ *        their own past check-ins with the results letter WCF emailed for each, and the short lessons on what the course teaches
  *   POST /services/apexrest/wcfmembercheckin/v1/draft   {contact, wave, step, answers, intake}   keep the answers so far
  *   POST /services/apexrest/wcfmembercheckin/v1/submit  {contact, wave, answers, intake}         hand it in
  *
@@ -21,7 +23,8 @@
  * Handing in marks the WCF_Checkin_Draft__c Submitted and publishes WCF_Checkin_Submitted__e. The trigger
  * WCF_CheckinSubmitted (WCF_CheckinProcessor) then writes the Assessment Result as the user the website forms'
  * connector uses, so the high-risk alert, results letter, wave schedule and reports run exactly as after a website form.
- * Members never see scores, flags or which answers mattered. One thing is told: when the answers handed in meet the rule
+ * The form never shows scores, flags or which answers mattered. Past check-ins show the person's own results letter, as it was
+ * emailed to them (Seth, Dec 29 2026), and nothing else from the result: see past(). After a hand-in one thing is told: when the answers handed in meet the rule
  * that makes a high-risk follow-up, the answer says support: true and the app shows the words Seth approved on Dec 29 2026
  * (the crisis lines, and that someone from WCF will reach out). See support().
  */
@@ -44,10 +47,11 @@ global without sharing class WCF_MemberCheckin {
     global static void doGet() {
         RestRequest req = RestContext.request;
         try {
-            if (route(req) != 'form') { send(404, err('not_found')); return; }
+            String r = route(req);
+            if (r != 'form' && r != 'past') { send(404, err('not_found')); return; }
             Id cid = contactId(req.params.get('contact'));
             if (cid == null || req.params.size() != 1) { send(400, err('bad_id')); return; }
-            Map<String, Object> f = form(cid);
+            Map<String, Object> f = r == 'form' ? form(cid) : past(cid);
             if (f == null) { send(404, err('not_found')); return; }
             send(200, f);
         } catch (Exception e) {
@@ -134,6 +138,43 @@ global without sharing class WCF_MemberCheckin {
 
     static Map<String, Object> received(Id cid, WCF_Checkin_Draft__c d) {
         return new Map<String, Object>{ 'contactId' => cid, 'ok' => true, 'state' => 'received', 'support' => support(d) };
+    }
+
+    // =========================== past check-ins ===========================
+    @TestVisible static final Integer MAX_PAST = 24;
+    static final List<String> LESSON_PARTS = new List<String>{ 'title', 'week', 'areas', 'body' };
+
+    /**
+     * Their own past check-ins, newest first: which one, its day, and the results letter WCF emailed them for it. No letter
+     * (text null) while one is still being written, when staff have it to look at first, or when there never was one.
+     * Nothing else about a result leaves here: no answer, total, flag or staff summary.
+     *
+     * lessons: a short lesson on each thing the course teaches, kept with the other wording (WCF_Form_Text__c) under
+     * lesson.<name>.title, .week (1 to 7), .areas (the letters' area names, commas between them) and .body. One with a part
+     * missing is left out.
+     */
+    static Map<String, Object> past(Id cid) {
+        if ([SELECT COUNT() FROM Contact WHERE Id = :cid] == 0) return null;
+        List<Object> letters = new List<Object>();
+        for (Assessment_Result__c r : [SELECT Assessment_Wave__c, Administration_Date__c, Interpretation_Status__c, Participant_Interpretation__c
+                                       FROM Assessment_Result__c WHERE Contact__c = :cid
+                                       ORDER BY Administration_Date__c DESC NULLS LAST, CreatedDate DESC LIMIT :MAX_PAST]) {
+            Boolean ready = r.Interpretation_Status__c == 'Success' && String.isNotBlank(r.Participant_Interpretation__c);
+            letters.add(new Map<String, Object>{
+                'wave' => r.Assessment_Wave__c, 'on' => r.Administration_Date__c == null ? null : String.valueOf(r.Administration_Date__c),
+                'text' => ready ? r.Participant_Interpretation__c : null
+            });
+        }
+        Map<String, Map<String, Object>> lessons = new Map<String, Map<String, Object>>();
+        for (WCF_Form_Text__c t : [SELECT Key__c, Text__c FROM WCF_Form_Text__c WHERE Key__c LIKE 'lesson.%' ORDER BY Key__c LIMIT 400]) {
+            List<String> k = t.Key__c.split('\\.');
+            if (k.size() != 3 || !LESSON_PARTS.contains(k[2]) || String.isBlank(t.Text__c)) continue;
+            if (!lessons.containsKey(k[1])) lessons.put(k[1], new Map<String, Object>{ 'key' => k[1] });
+            lessons.get(k[1]).put(k[2], t.Text__c);
+        }
+        List<Object> whole = new List<Object>();
+        for (Map<String, Object> i : lessons.values()) if (i.size() == LESSON_PARTS.size() + 1) whole.add(i);
+        return new Map<String, Object>{ 'contactId' => cid, 'letters' => letters, 'lessons' => whole };
     }
 
     // =========================== the words after worrying answers ===========================
