@@ -47,7 +47,14 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             deleted.
           </li>
           <li>
-            <strong>When you were last here</strong>: the time you were last active in the app, kept with your Salesforce
+            <strong>Your own profile</strong>: several people can share one Salesforce login, so after Salesforce you sign in with your
+            last name and a PIN you set. Your name, the login you are under and, if WCF linked it, your own participant or volunteer
+            record are kept in the app, not in Salesforce. What you save in Salesforce is saved there under the login, and the app keeps whose it
+            is: which Team chat messages and time entries are yours, and the activity log below. The app keeps your PIN only in a scrambled form that can&rsquo;t be read back, so nobody at WCF can look it up. When you leave, your
+            profile is turned off, your PIN is deleted, and what you did keeps your name.
+          </li>
+          <li>
+            <strong>When you were last here</strong>: the time you were last active in the app, kept with your profile&rsquo;s or your Salesforce
             user ID so the home page can show what changed since then. Deleted after 12 months without a visit.
           </li>
           <li>
@@ -64,7 +71,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             permission, and is then deleted.
           </li>
           <li>
-            <strong>An activity log</strong>: when you sign in or out, save an update, message someone or log a call from a follow-up (which follow-up, how, and whether it went, never the words), log or change your time, write, answer or take back a message in Team chat, or add a task to one or check it off (which one, never the words), invite someone to
+            <strong>An activity log</strong>, under your own name: when you sign in or out, give your PIN or a wrong one, set a new PIN, hand the login to someone else, add or change a colleague&rsquo;s profile, save an update, message someone or log a call from a follow-up (which follow-up, how, and whether it went, never the words), log or change your time, write, answer or take back a message in Team chat, or add a task to one or check it off (which one, never the words), invite someone to
             create an account, open or mark seen a dog handler's upload, open a person's assessment scores, open a person's page, scores or intake answers in the class dashboard, open the Participant progress page, open a class's
             weekly check scores or a person's weekly check answers, change, approve or hide weekly check questions (which week,
             never the words, answers or scores), move a service
@@ -94,7 +101,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             the app.
           </li>
         </ul>
-        <p>This app does not store your password. You sign in on Salesforce's own page.</p>
+        <p>This app does not store your Salesforce password. You type it on Salesforce's own page.</p>
         <h2>Safety flags and assessment scores</h2>
         <ul>
           <li>
@@ -297,7 +304,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>Your time log</h2>
         <p>
           Time you log on My time (the day, how long, the activity and program, a short note, and the person it was for when
-          you log it after outreach) is saved in Salesforce under your own user. You see only your own time and can change it
+          you log it after outreach) is saved in Salesforce under the login you use, and the app keeps which entries are yours. You see only your own time and can change it
           for 14 days. WCF&rsquo;s super admins see everyone&rsquo;s time and what it costs, worked out from an hourly cost they
           keep for each person. Other staff can&rsquo;t see hourly costs. The app counts only the time you log: it doesn&rsquo;t
           work out your hours from when you sign in.
@@ -319,7 +326,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         </p>
         <h2>Use</h2>
         <ul>
-          <li>Use the app only for WCF work, and only with your own Salesforce login. Never share a login or let someone else use your session.</li>
+          <li>Use the app only for WCF work, and only with the Salesforce login WCF gave you and your own profile. Several people may share a login only when a WCF super admin has given each of them a profile under it. Never tell anyone your PIN, use someone else&rsquo;s profile or let someone else use yours. Choose Switch person before you hand over a computer.</li>
           <li>Treat everything you see as confidential. Veterans' and first responders' information, including health and program details, stays inside WCF.</li>
           <li>Do not copy, export, photograph or forward records outside WCF's systems unless WCF has approved it.</li>
           <li>Sign out on shared devices. The app signs you out after 30 minutes without activity.</li>

@@ -4,9 +4,15 @@
 
 export const PAGE_MARK = "X-WCF-Page";
 let mark: string | null = null;
+let staff: string | null = null;
 
 /** From the check a page opens with. Kept in this page's memory only, also after sign-out: a last save still on its way carries it. */
 export const setPageMark = (m: string | null): void => { mark = m; };
 export const pageMark = (): string | null => mark;
-/** What a call to `path` carries. Nothing for staff calls, or before the first check. */
-export const markFor = (path: string): Record<string, string> => (mark && path.startsWith("/api/member/") ? { [PAGE_MARK]: mark } : {});
+/** The same for the Team Room, where people share a login: the mark is the person's (requireSession, worker/guard.ts). */
+export const setStaffPageMark = (m: string | null): void => { staff = m; };
+/** What a call to `path` carries. Nothing before the first check. */
+export const markFor = (path: string): Record<string, string> => {
+  const m = path.startsWith("/api/member/") ? mark : path.startsWith("/api/") ? staff : null;
+  return m ? { [PAGE_MARK]: m } : {};
+};

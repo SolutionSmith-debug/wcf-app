@@ -31,6 +31,7 @@ const AREAS = {
   recordings: { track: "resiliency", label: "Make-up recordings to approve", one: "make-up recording to approve", many: "make-up recordings to approve", page: "Resiliency", href: "/resiliency" },
   weeklyChecks: { track: "resiliency", label: "Weekly checks to approve", one: "weekly check to approve", many: "weekly checks to approve", page: "Weekly checks", href: "/weekly-checks" },
   classQuestions: { track: "resiliency", label: "Workbook questions to answer", one: "workbook question to answer", many: "workbook questions to answer", page: "Workbook questions", href: "/workbook?side=class" },
+  classRecords: { track: "resiliency", label: "Class records", one: "class record to file or check", many: "class records to file or check", page: "Class records", href: "/resiliency/records" },
   leaderboard: { track: "resiliency", label: "Leaderboard results to check", one: "leaderboard result to check", many: "leaderboard results to check", page: "Member fitness", href: "/fitness?tab=leaderboard" },
   binders: { track: "resiliency", label: "Binders to mail", one: "binder to mail", many: "binders to mail", page: "Resiliency", href: "/resiliency#binders" },
   paidApps: { track: "k9", label: "Paid applications that haven’t saved", one: "paid application that hasn’t saved", many: "paid applications that haven’t saved", page: "Service dog", href: "/service-dog" },

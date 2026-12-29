@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { nextCameFrom, readCameFrom, routeAt } from "../src/lib/router";
+import { recordHref } from "../src/lib/class-records";
 import { mapHref, onMap } from "../src/lib/donor-map";
 import { memberParent, memberRecord, staffBackLabel, staffParent } from "../src/lib/back";
 
@@ -18,6 +19,13 @@ describe("the Back button", () => {
     expect(at("checklist")).toMatchObject({ name: "largeEvent", view: "checklist" });
     expect(staffParent(at("summary"))?.href).toBe("/large-events/a6PSAMPLE000001/checklist");
     expect(staffParent(at("checklist"))?.href).toBe("/large-events");
+  });
+  it("goes from the record of one class to all of them, and from there to Run a class", () => {
+    const one = routeAt(recordHref(ID, { week: 4, again: 1 }));
+    expect(one).toEqual({ name: "classRecord", cohort: ID, week: 4, again: 1 });
+    expect(staffParent(one)?.href).toBe(`/resiliency/records?cohort=${ID}`);
+    expect(staffParent(routeAt(`/resiliency/records?cohort=${ID}&view=summary`), "facilitator")?.href).toBe(`/resiliency/run?cohort=${ID}`);
+    expect(routeAt("/resiliency/record?week=4").name).toBe("notfound");
   });
   it("returns to the page this one was opened from", () => {
     expect(nextCameFrom("/work", "/person/003SAMPLE0000002", null)).toEqual({ from: "/work", steps: 1 });

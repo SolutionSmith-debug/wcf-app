@@ -39,6 +39,7 @@ export default function RealWcfPage({ signedIn }: { signedIn: boolean }) {
         <h2>For staff</h2>
         <ul>
           <li>Type your Salesforce password only on a page whose address ends in <strong>.salesforce.com</strong>, just before the first slash. Your password manager won&rsquo;t fill it in on a fake one: if it doesn&rsquo;t offer, stop.</li>
+          <li>After Salesforce, the Team Room may ask for your last name and the PIN you set. Type that PIN only there, on the app&rsquo;s own address. Nobody at WCF will ask you for it by email, text or phone.</li>
           <li>Sign in with a passkey, a security key, or your computer&rsquo;s fingerprint or PIN when Salesforce or Google offers it. A fake page can pass on a code, but not these.</li>
           <li>Never approve a sign-in or allow an AI agent you didn&rsquo;t start yourself.</li>
           <li>A file from an applicant, a member or a vendor should just open. If it asks you to sign in, download something or turn something on, close it.</li>

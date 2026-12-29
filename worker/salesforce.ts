@@ -3,6 +3,7 @@
 // Salesforce applies their own profile, permission sets and sharing: the app never sees
 // more than that person could see in Salesforce itself.
 
+import { namesOwn, withoutOwn } from "./own-record";
 import { REFRESH_LEASE, currentAccessToken, now, updateTokens } from "./session";
 import type { Env, StaffSession } from "./types";
 
@@ -249,7 +250,11 @@ export async function apex<T>(
   timeoutMs: number = TIMEOUT_MS,
 ): Promise<T> {
   const res = await staffCall(env, s, method, base + path, query, body === undefined ? undefined : { type: "application/json", data: JSON.stringify(body) }, timeoutMs);
-  return (await res.json()) as T;
+  const answer: unknown = await res.json();
+  if (!s.ownContact) return answer as T;
+  const rest = withoutOwn(answer, s.ownContact);
+  if (rest === null && answer !== null) throw new SalesforceError("forbidden", OWN_RECORD, OWN_RECORD);
+  return rest as T;
 }
 
 /** The same call where the body or the answer is a file. The caller checks the bytes. */
@@ -261,6 +266,7 @@ async function staffCall(
   env: Env, s: StaffSession, method: "GET" | "POST", path: string, query: Record<string, string> | undefined, body: { type: string; data: string | Uint8Array } | undefined, timeoutMs: number,
 ): Promise<Response> {
   if (!isSalesforceHost(s.instanceUrl)) throw new SalesforceError("auth", "bad instance url");
+  if (s.ownContact && namesOwn(s.ownContact, path, ...Object.values(query ?? {}), typeof body?.data === "string" ? body.data : undefined)) throw new SalesforceError("forbidden", OWN_RECORD, OWN_RECORD);
   const u = new URL(path, s.instanceUrl);
   for (const [k, v] of Object.entries(query ?? {})) u.searchParams.set(k, v);
   const go = (token: string) =>
