@@ -1081,8 +1081,23 @@ const memberSteps = (t) => [
     await t.go("/member/apply?step=3");
     await t.page.check("#q-pets");
     await t.page.click("text=Add another pet");
+    await t.page.click("button:has-text('Remove pet 2')");
+    await t.page.waitForSelector("fieldset.group-row:focus", { timeout: 2000 }).catch(() => fail("apply: the keyboard lost its place after a set was removed"));
+    await t.page.click("text=Add another pet");
     await t.page.click("button[type=submit]");
     await t.page.waitForSelector("#left-h");
+  }],
+  ["/member/apply (changed in another window)", async () => {
+    await t.go("/member/apply?step=2");
+    // Another window saves a newer copy.
+    await t.page.evaluate(async () => {
+      const head = { "X-WCF-App": "1", "Content-Type": "application/json" };
+      const { answers, rev } = await (await fetch("/api/member/application")).json();
+      await fetch("/api/member/application/save", { method: "POST", headers: head, body: JSON.stringify({ answers, tab: crypto.randomUUID(), seen: rev }) });
+    });
+    await t.page.fill("#q-zip", "32801");
+    await t.page.click("button[type=submit]");
+    await t.page.waitForSelector("button:has-text('Open the newest copy')");
   }],
   ["/member/apply (files)", async () => {
     await t.go("/member/apply?step=4");
