@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Carry__c</fullName>
+    <description>On = Week 7 shows the member&apos;s own answer to this again. Only for a question in one class week, 1 to 6.</description>
+    <label>Show Again in Week 7</label>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+</CustomField>

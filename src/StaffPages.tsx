@@ -126,7 +126,7 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "fitness" && <FitnessPage tab={route.tab} event={route.event} list={route.list} />}
       {route.name === "labs" && <BloodWorkPage />}
       {route.name === "personLabs" && <PersonBloodWorkPage key={route.id} id={route.id} />}
-      {route.name === "workbook" && <WorkbookPage tab={route.tab} side={route.side} />}
+      {route.name === "workbook" && <WorkbookPage tab={route.tab} side={route.side} n={route.n} />}
       {route.name === "weeklyChecks" && <WeeklyChecksPage tab={route.tab} week={route.week} cohort={route.cohort} />}
       {route.name === "mergePair" && <MergePairPage keep={route.keep} gone={route.gone} />}
       {route.name === "merge" && <MergePage id={route.id} />}

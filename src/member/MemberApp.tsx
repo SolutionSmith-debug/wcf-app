@@ -10,6 +10,7 @@ import { forgetSaves } from "../lib/save-once";
 import type { MemberSessionInfo } from "../lib/types";
 import type { MemberMe } from "../lib/member-events";
 import { memberApi, memberError } from "./api";
+import { forgetDrafts, keepOwnDrafts } from "./book-drafts";
 import { Join, Reset, SignIn } from "./forms";
 import { MemberFrame, Message, NoticesChanged, StillThere, useAction, useMemberRead } from "./parts";
 import { useStaySignedIn } from "./useStaySignedIn";
@@ -43,7 +44,6 @@ import { GivingPage } from "./GivingPage";
 import { ImpactPage } from "./ImpactPage";
 import { SignUp } from "./SignUp";
 import { ShopPage, forgetCart } from "./ShopPage";
-import { forgetDrafts } from "./Workbook";
 import { SponsorPage } from "./SponsorPage";
 import { SupporterHome } from "./SupporterHome";
 import { TrainingPage } from "./TrainingPage";
@@ -98,6 +98,10 @@ export default function MemberApp({ page: at, n, event, tab, lift, mine, view, c
   const left = useRef<{ mark: string; path: string } | null>(null);
   const mark = useRef<string | null>(null);
   if (state.kind === "in") mark.current = state.session.page;
+
+  // Unsaved workbook words outlast a quiet sign-out, for the same person. Any other end of a sign-in, in whichever tab, drops them.
+  const quiet = state.kind === "out" && (state.ended === "idle" || state.ended === "expired");
+  useEffect(() => { if (state.kind === "out" && !quiet) forgetDrafts(); }, [state.kind, quiet]);
 
   const onIn = useCallback(async () => {
     const was = left.current;
@@ -154,8 +158,8 @@ function SignedIn({ page, n, event, tab, lift, mine, view, command, athlete, pos
   const handler = changed ?? dog.data ?? (dog.problem === "off" ? NO_DOG : null);
   const dogDown = !handler && dog.problem === "down" && (page === "dog" || page === "dogHealth" || page === "dogFood" || page === "practice" || page === "oneOnOne" || page === "dogLessons");
 
-  // The next person to sign in here starts with an empty cart, nothing left from a save and nobody's unsaved notes.
-  useEffect(() => () => { forgetCart(); forgetSaves(); forgetDrafts(); }, []);
+  // The next person to sign in here starts with an empty cart, nothing left from a save and nobody's unsaved words.
+  useEffect(() => { keepOwnDrafts(); return () => { forgetCart(); forgetSaves(); }; }, []);
 
   // In a program or not: which home and menu they get. Asked once per visit. Without an answer nothing about a program shows.
   const who = useMe(onEnd);

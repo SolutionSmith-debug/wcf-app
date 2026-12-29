@@ -4207,7 +4207,10 @@ describe("the workbook: a member reaches only what they wrote", () => {
     if (route === "all") return json({ contactId, places: [{ side: "class", n: 3, written: 1, news: 1, who: "Ann Example" }] });
     if (route === "lesson") return json({
       contactId, side: u.searchParams.get("side"), n: Number(u.searchParams.get("n")), title: "Weather", waiting: 4,
-      prompts: [{ id: PROMPT, section: null, text: "What does it mean to you?", help: null, shared: true, again: false, answers: 12 }],
+      prompts: [{ id: PROMPT, section: null, text: "What does it mean to you?", help: null, shared: true, again: false, every: true, answers: 12 }],
+      cues: [{ id: "a5SWK0000000C1AAAA", branch: "Navy", week: 3, cue: "BUOY", meaning: "Rest, then row", use: null, goesWith: null, order: 1 }, { branch: "Pirates", week: 3, cue: "x", meaning: "x" }],
+      branches: contact === CONTACT_A ? ["Navy", "First Responder"] : ["Army"],
+      carried: [{ n: 2, asked: "What did you keep?", text: own === NOTE_A ? "ann's words" : "bo's words", id: own, createdById: STAFF }, { n: 7, asked: "x", text: "x" }],
       entries: [row(own), row(own, { kind: "Answer", prompt: PROMPT, asked: "What does it mean to you?", answered: false, answer: null }), row(own, { kind: "Diary" })],
     });
     if (route === "save") return json({ contactId, entry: row(own, { kind: b.kind, topic: b.topic, text: b.text, shared: b.shared, answered: false, answer: null }), support: false });
@@ -4240,9 +4243,15 @@ describe("the workbook: a member reaches only what they wrote", () => {
     const x = await join(CONTACT_A, "ann@example.org", ew), a = await page(x);
     expect(a.entries.map((w) => w.text)).toEqual(["ann's words", "ann's words"]); // a kind nobody knows is left out
     expect(Object.keys(a.entries[0]).sort()).toEqual(["answer", "answered", "asked", "fresh", "kind", "on", "prompt", "ref", "shared", "slide", "text", "topic"]);
-    expect(Object.keys(a.prompts[0]).sort()).toEqual(["again", "help", "ref", "section", "shared", "text"]);
+    expect(Object.keys(a.prompts[0]).sort()).toEqual(["again", "every", "help", "ref", "section", "shared", "text"]);
+    // The branch cues and what they carried forward: their own, no Id, and a branch or a week nobody knows left out.
+    expect(a).toMatchObject({ cues: [{ branch: "Navy", week: 3, cue: "BUOY", meaning: "Rest, then row", use: null, goesWith: null }], branches: ["Navy"], carried: [] });
+    expect(Object.keys((a as unknown as { cues: object[] }).cues[0]!).sort()).toEqual(["branch", "cue", "goesWith", "meaning", "use", "week"]);
+    const seven = await (await x.go(`${W}/class/7`)).json<{ carried: object[] }>();
+    expect(seven.carried).toEqual([{ n: 2, asked: "What did you keep?", text: "ann's words" }]);
+    expect(await (await x.go(`${W}/dogs/1`)).json()).toMatchObject({ cues: [], branches: [], carried: [] });
     expect(a.entries[1].prompt).toBe(a.prompts[0].ref);
-    expect(JSON.stringify(a)).not.toMatch(/a5[NQR]WK|003WK|005WK|Pat Staff|Ann Example|bo's|faq|answers|waiting/);
+    expect(JSON.stringify(a)).not.toMatch(/a5[NQRS]WK|003WK|005WK|Pat Staff|Ann Example|bo's|faq|answers|waiting/);
     expect(await (await x.go(W)).json()).toEqual({ places: [{ side: "class", n: 3, written: 1, news: 1 }] });
   });
 

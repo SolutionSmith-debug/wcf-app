@@ -8,6 +8,7 @@ let staff: string | null = null;
 
 /** From the check a page opens with. Kept in this page's memory only, also after sign-out: a last save still on its way carries it. */
 export const setPageMark = (m: string | null): void => { mark = m; };
+export const pageMark = (): string | null => mark;
 /** The same for the Team Room, where people share a login: the mark is the person's (requireSession, worker/guard.ts). */
 export const setStaffPageMark = (m: string | null): void => { staff = m; };
 /** What a call to `path` carries. Nothing before the first check. */

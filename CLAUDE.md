@@ -470,6 +470,13 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - The class side is for the Class planning role, the dog side for the Handler training role, any admin keeps the prompts. Nobody sees or answers their own. A member never learns who answered.
 - "Questions we get" is staff only: no member route may give it. Staff put questions together by hand and thoughts are counted by the topic tapped: no AI (Seth).
 - Prompts are WCF's course material: in Salesforce only, never in this repo (the samples are invented). A prompt never asks someone to report that they need help now, because nobody is watching.
+- Each class week is its own tool (Seth and A.J., Dec 29 2026: "the workbook will be pulled up right there"): "Open the Week N workbook" stands beside Join on Zoom, and the page opens with the note box ready.
+  Words not saved yet stay in that browser tab for that member only (`src/member/book-drafts.ts`), because a phone drops the page while Zoom is open; the notices say so. Signing out clears them, a quiet sign-out keeps them.
+- The questions come from A.J.'s participant workbook of Dec 29 2026, except Week 4, which follows the slides (Seth: "Let's stick with the slides"). A prompt with `Carry__c` shows the member their own answer again in
+  Week 7, where they write their own summary: nothing is written, summed up or suggested for them (Seth, Dec 29 2026, about a written overview with recommendations: "I'm not doing that").
+- Service branch cues (`src/member/WeekParts.tsx`, `WCF_Workbook_Cue__c`; staff tab Branch cues, any admin) open on the branch in the member's record, every branch one press away, and Week 7 has the full lists. Which
+  one they look at is kept nowhere. The page says they are WCF's own meanings, not official military definitions: never take that away. In Salesforce only, like the prompts.
+- Staff read answers by week and by question (`byQuestion`), and `/resiliency/run` links to the week's.
 - A watch phrase only shows the writer the crisis lines. Never an agent tool, no export. The audit log gets the step and record: never the words, the lesson or the topic.
 
 ## Classes: dates, the next class, notes, time on forms (Seth and A.J., Dec 23 2026)
