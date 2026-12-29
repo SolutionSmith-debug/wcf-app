@@ -315,6 +315,28 @@ describe("names on what Salesforce has under the login", () => {
   });
 });
 
+describe("feedback", () => {
+  it("shows each person on a login only what they sent", async () => {
+    salesforce();
+    const { pat, code } = await both(), { ck } = await login();
+    await post(ck, "/api/profile/pin", { name: "Jones", secret: code, pin: OTHER });
+    const PATS = "a5FWK0000000001AAA", ALEXS = "a5FWK0000000002AAA", BEFORE = "a5FWK0000000003AAA", on = new Date(Date.now() - 1000).toISOString();
+    const row = (id: string, text: string) => ({ id, kind: "feedback", about: null, text, state: "new", on }), all = [row(PATS, "From Pat"), row(ALEXS, "From Alex"), row(BEFORE, "Before profiles")];
+    const send = async (cookie: string, id: string) => {
+      answers["feedback/send"] = { admin: false, mine: all, more: 0, id };
+      return (await post(cookie, "/api/feedback", { kind: "feedback", about: null, text: "x" }, { "X-WCF-Save": "press-0000000000000001" })).json<{ mine: { text: string }[] }>();
+    };
+    expect((await send(pat, PATS)).mine.map((x) => x.text)).toEqual(["From Pat"]);
+    expect((await send(ck, ALEXS)).mine.map((x) => x.text)).toEqual(["From Alex"]);
+    // Salesforce's own count is for the whole login, so a list it cut short is counted again for this person.
+    answers["feedback/mine"] = { admin: false, mine: [all[0]], more: 2 };
+    expect(await (await get(ck, "/api/feedback")).json()).toEqual({ admin: false, mine: [], more: 1 });
+    // An admin reads who it was, not the login's name.
+    answers["feedback/all"] = { show: "open", items: [{ ...all[1], member: false, by: "Community Relations" }], more: 0 };
+    expect((await (await get(pat, "/api/feedback/all/open")).json<{ items: { by: string }[] }>()).items[0].by).toBe("Alex Jones");
+  });
+});
+
 describe("their own record", () => {
   it("leaves them out of lists and refuses the page", () => {
     expect(withoutOwn({ rows: [{ id: "x", personId: OWN }, { id: "y", personId: "003WK000000OTHERAA" }], n: 2 }, OWN)).toEqual({ rows: [{ id: "y", personId: "003WK000000OTHERAA" }], n: 2 });

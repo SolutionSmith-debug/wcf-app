@@ -12,6 +12,7 @@ import type { HandlerInfo, HandlerUpload, HandlerUploads } from "../lib/handler"
 import type { OwnAnswers } from "../lib/about-you";
 import type { DogInsurance, MemberTags, TagPart, TagText } from "../lib/dog-tag";
 import type { FromWcf } from "../lib/reach";
+import type { FeedbackSend, MemberFeedback } from "../lib/feedback";
 import type { CommandLevel, PracticeLog, PracticeSession } from "../lib/practice";
 import type { WhereFound } from "../lib/training-weather";
 import type { Lesson } from "../lib/training-types";
@@ -112,6 +113,9 @@ export const memberApi = {
   removeLab: (report: string) => post<MemberLabs>("/labs/remove", { report }),
   /** One dog food by its barcode, from Open Pet Food Facts. */
   dogFood: (code: string) => post<DogFoodAnswer>("/dog-food", { code }),
+  /** A bug report, feedback or a suggestion, and what they sent before. */
+  feedback: () => send<MemberFeedback>("/api/member/feedback"),
+  sendFeedback: (f: FeedbackSend) => postOnce<MemberFeedback>("/feedback", { ...f }),
   makeupLink: (week: number) => post<{ week: number; sent: true }>("/makeup-link", { week }),
   shop: () => send<MemberShop>("/api/member/shop"),
   shopCheckout: (items: CartItem[]) => post<{ url: string | null }>("/shop/checkout", { items }),
@@ -304,6 +308,7 @@ function waitText(seconds: unknown): string {
 export function memberError(e: unknown): string {
   if (!(e instanceof ApiError)) return "We can't reach WCF right now. Check your internet connection and try again.";
   switch (e.code) {
+    case "enough": return "That's the most you can send in one day. Try again tomorrow, or email info@warriorschoice.org.";
     case "labs_full": return "You have as many blood tests here as it can hold. Take an old one off first.";
     case "not_available": return "Something in your cart just sold out, or there aren't that many left. We've updated the shop below.";
     case "shop_closed": return "The shop is closed right now. Try again later.";

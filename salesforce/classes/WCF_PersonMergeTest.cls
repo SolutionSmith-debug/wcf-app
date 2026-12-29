@@ -287,6 +287,24 @@ private class WCF_PersonMergeTest {
         System.assertEquals('not_merged', post('Asker', 'undo', new Map<String, Object>{ 'id' => mid, 'reason' => 'They are two people after all' }).get('error'));
     }
 
+    /** On its own: allOn already holds as many kinds of record as one query may, and that test is near the query limit. */
+    @IsTest
+    static void whatTheySentAsFeedbackGoesAlongAndComesBack() {
+        Id k = keep().Id, g = gone().Id;
+        WCF_App_Feedback__c f = new WCF_App_Feedback__c(Member__c = g, From_Member__c = true, Kind__c = 'bug', Body__c = 'The page jumps', State__c = 'new');
+        insert f;
+        Id mid = (Id) ask(k, g, new Map<String, Object>()).get('id');
+        approve(mid);
+        Test.startTest();
+        Map<String, Object> r = post('Asker', 'run', new Map<String, Object>{ 'id' => mid });
+        System.assertEquals(200, r.get('_status'), String.valueOf(r));
+        System.assertEquals(k, [SELECT Member__c FROM WCF_App_Feedback__c WHERE Id = :f.Id].Member__c);
+        r = post('Asker', 'undo', new Map<String, Object>{ 'id' => mid, 'reason' => 'They are two people after all' });
+        Test.stopTest();
+        System.assertEquals(200, r.get('_status'), String.valueOf(r));
+        System.assertEquals(g, [SELECT Member__c FROM WCF_App_Feedback__c WHERE Id = :f.Id].Member__c);
+    }
+
     @IsTest
     static void makesThePersonAgainWhenTheRecycleBinIsEmpty() {
         Id k = keep().Id, g = gone().Id;

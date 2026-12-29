@@ -523,6 +523,13 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - `Save_Key__c` keeps a press that was sent twice from being saved twice. Taking words back deletes the record; a message with replies stays, empty, until the last reply goes.
 - Deploy order: the three objects, `WCF_AppTeamChat` with `WCF_AppTodo`, `WCF_AppTeamChatTest` and `WCF_AppTodoTest`, then the class access in `permissionsets/WCF_App_User`.
 
+## Feedback (Seth, Dec 29 2026)
+- **WCF_AppFeedback**: `/wcfapp/v1/feedback/*`. GET `mine`, `all?show=open|closed`; POST `send`, `state`. Everyone with the app sends and sees their own; `all` and `state` are for any admin (`WCF_Admins`), checked on every call.
+- **WCF_MemberFeedback**: `/wcfmemberfeedback/v1/*`. GET `mine`; POST `send`. The member service user only. **WCF_Feedback** holds what both share: the kinds, the lengths and the day's limit (10 a member, 50 a staff login).
+- **WCF_App_Feedback__c**: private, and no permission set opens it, so it is reached through the classes only. `Member__c` follows a record merge and its undo (`WCF_PersonMergeTest`).
+- `WCF_AppTodo` shows admins how many are new (area `feedback`).
+- Deploy order: the object, the three classes with `WCF_AppTodo`, `WCF_FeedbackTest`, `WCF_AppTodoTest` and `WCF_PersonMergeTest`, then the class access in `permissionsets/WCF_App_User` and `permissionsets/WCF_Member_Service`.
+
 ## State registrations (Seth and A.J., Dec 28 2026)
 - **WCF_AppRegistrations**: `/wcfapp/v1/registrations/*`. GET `list`, `one?id=`; POST `save`, `filed`, `unfile`. Super admins only (`WCF_Admins.SUPER_PERM`), checked on every call.
   `waiting()` gives `WCF_AppTodo` the area `registrations`, and is null for everyone else.

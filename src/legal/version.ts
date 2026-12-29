@@ -6,7 +6,7 @@ export const NOTICE_DATE = "2026-12-29";
  * the same date with ".2", ".3" for a second change that day. Members are asked to accept it again when it differs.
  * Used by the page and by the Worker.
  */
-export const NOTICE_VERSION: string = `${NOTICE_DATE}.4`;
+export const NOTICE_VERSION: string = `${NOTICE_DATE}.5`;
 
 /**
  * The version a page says it showed, as it is recorded. A page opened before a release can still show the older notices, so its

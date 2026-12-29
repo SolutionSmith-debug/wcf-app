@@ -269,6 +269,10 @@ and what they do is saved under their name (`worker/staff-profiles.ts`, Staff ac
 - Forgotten PIN: a super admin makes a new start code. If every super admin's PIN is lost, delete their login's rows in `staff_pins`: the next super admin to log in types the name on their profile and sets a new PIN.
 - Turned off or given a new start code: that person's open pages go back to the PIN screen and their AI agents end at once.
 
+## Feedback
+Everyone can report a bug, give feedback or make a suggestion: members at `/member/feedback`, staff at `/feedback`. Admins read all of it there and say whether it is being worked on or closed. It has no switch: it
+works once `WCF_App_Feedback__c`, `WCF_Feedback`, `WCF_AppFeedback`, `WCF_MemberFeedback` and the class access in `WCF_App_User` and `WCF_Member_Service` are in that org. Until then the page says it can't be reached.
+
 ## State registrations
 Super admins keep one list at `/state-registrations` of where WCF is registered to ask for gifts and where it files corporate reports, with due dates, next steps and
 what was filed. Home and Everything waiting show a place from 60 days before it is due. It has no switch: it works once `WCF_AppRegistrations`, its two objects and the class access in

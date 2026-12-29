@@ -20,6 +20,7 @@ import { FITNESS_BASE, shapeLifting } from "../worker/fitness";
 import { BUDDIES_BASE } from "../worker/member-buddies";
 import { WORKBOOK_BASE } from "../worker/workbook";
 import { LABS_BASE } from "../worker/labs";
+import { FEEDBACK_BASE } from "../worker/member-feedback";
 import { LEADER_BASE, leaderFake, leaderId, lf, resetLeaders } from "./leader-fake";
 import { resetTags, tagFake, tf } from "./dog-tag-fake";
 import { TAG_TERMS, type MemberTags } from "../src/lib/dog-tag";
@@ -403,6 +404,8 @@ function salesforce() {
     if (u.pathname.startsWith(`${BUDDIES_BASE}/`)) return buddiesFake(u, init);
     // A member's own blood tests (WCF_MemberLabs).
     if (u.pathname.startsWith(`${LABS_BASE}/`)) return labsFake(u, init);
+    // Bug reports, feedback and suggestions (WCF_MemberFeedback).
+    if (u.pathname.startsWith(`${FEEDBACK_BASE}/`)) return feedbackFake(u, init);
     // The workbook in the lessons (WCF_MemberWorkbook).
     if (u.pathname.startsWith(`${WORKBOOK_BASE}/`)) return workbookFake(u, init);
     // The graduates' leaderboard (WCF_MemberLeaderboard).
@@ -425,6 +428,7 @@ function salesforce() {
 let fitnessFake: (u: URL, init?: RequestInit) => Response = () => json({ error: "not_found" }, 404);
 let buddiesFake: (u: URL, init?: RequestInit) => Response = () => json({ error: "not_found" }, 404);
 let labsFake: (u: URL, init?: RequestInit) => Response = () => json({ error: "not_found" }, 404);
+let feedbackFake: (u: URL, init?: RequestInit) => Response = () => json({ error: "not_found" }, 404);
 let workbookFake: (u: URL, init?: RequestInit) => Response = () => json({ error: "not_found" }, 404);
 let staffItems: unknown[] = [];
 let staffDue: unknown[] = [], staffHandlers: unknown[] = [], staffSessions: unknown[] = [];
@@ -4293,6 +4297,63 @@ describe("the workbook: a member reaches only what they wrote", () => {
     for (const x of [good, { ...good, kind: "Note" }, { ...good, kind: "Thought", topic: "What stood out" }]) expect((await a.post(`${W}/save`, x)).status).toBe(200);
     const { results } = await env.DB.prepare("SELECT detail FROM audit_log WHERE action = 'member.workbook'").all<{ detail: string }>();
     expect(results.map((x) => x.detail)).toEqual(["question asked", "note saved", "thought sent"]);
+  });
+});
+
+describe("feedback: a member reaches only their own", () => {
+  const F = "/api/member/feedback", FB_A = "a5FWK0000000B1AAAA", FB_B = "a5FWK0000000B2AAAA", IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1";
+  let calls: { route: string; contact: string; body: Record<string, unknown> }[] = [], answerFor: string | null = null, refuse: [number, string] | null = null;
+  const fake = (u: URL, init?: RequestInit): Response => {
+    const get = (init?.method ?? "GET") === "GET", b = get ? {} : (JSON.parse(String(init?.body)) as Record<string, unknown>), contact = get ? u.searchParams.get("contact") ?? "" : String(b.contact);
+    calls.push({ route: u.pathname.slice(FEEDBACK_BASE.length + 1), contact, body: b });
+    if (refuse) return json({ error: refuse[1] }, refuse[0]);
+    const mine = [{ id: contact === CONTACT_A ? FB_A : FB_B, kind: "bug", about: "Fitness", text: `Sent by ${contact === CONTACT_A ? "A" : "B"}.`, state: "working", on: "2026-12-28T15:00:00Z", by: "Pat Staff", changedBy: "Pat Staff", device: "Safari on iPhone" }, { id: "odd" }];
+    return json({ contactId: answerFor ?? contact, mine, more: 0, ...(get ? {} : { support: String(b.text).includes("made-up phrase") }) });
+  };
+  const good = { kind: "bug", about: "Fitness", text: "The page jumps.\n\nTwice." };
+  beforeEach(() => { calls = []; answerFor = null; refuse = null; feedbackFake = fake; salesforce(); });
+
+  it("shows what they sent, never who at WCF is on it, and refuses an answer about someone else", async () => {
+    expect((await new Browser(e).go(F)).status).toBe(401);
+    expect((await new Browser(e).post(F, good)).status).toBe(401);
+    expect(calls).toEqual([]);
+    // Volunteers and donors have it too.
+    part[CONTACT_A] = { ...part[CONTACT_A], program: false };
+    const a = await join(CONTACT_A, "ann@example.org"), text = await (await a.go(F)).text();
+    expect(JSON.parse(text)).toEqual({ mine: [{ kind: "bug", about: "Fitness", text: "Sent by A.", state: "working", on: "2026-12-28T15:00:00.000Z" }], more: 0, support: false });
+    expect(calls).toEqual([{ route: "mine", contact: CONTACT_A, body: {} }]);
+    answerFor = CONTACT_B;
+    expect((await a.go(F)).status).toBe(502);
+    expect((await a.post(F, good)).status).toBe(502);
+    part[CONTACT_A] = { ...part[CONTACT_A], program: true };
+  });
+
+  it("sends as the person signed in, and refuses anything that names a record or a person", async () => {
+    const a = await join(CONTACT_A, "ann@example.org");
+    for (const extra of [{ contact: CONTACT_B }, { contactId: CONTACT_B }, { member: CONTACT_B }, { id: FB_B }, { device: "Mine" }, { state: "closed" }]) expect((await a.post(F, { ...good, ...extra })).status).toBe(400);
+    for (const p of [`?contact=${CONTACT_B}`, `/${FB_B}`]) expect((await a.go(F + p)).status).not.toBe(200);
+    for (const bad of [{ ...good, kind: "praise" }, { ...good, text: "  " }, { ...good, text: "x".repeat(2001) }, { ...good, about: "x".repeat(121) }, { ...good, about: 7 }, { kind: "bug", text: "x" }, [], null]) expect((await a.post(F, bad)).status).toBe(400);
+    expect(calls).toEqual([]);
+    expect((await a.go(F, { body: good, headers: { "User-Agent": IPHONE, "X-WCF-Save": "press-0000000000000001" } })).status).toBe(200);
+    expect(calls).toEqual([{ route: "send", contact: CONTACT_A, body: { contact: CONTACT_A, ...good, device: "Safari on iPhone", saveKey: "press-0000000000000001" } }]);
+    // What someone is on is for a bug report only, and a watch phrase only shows the writer the crisis lines.
+    expect((await a.post(F, { kind: "feedback", about: null, text: "A made-up phrase." })).body).toMatchObject({ support: true });
+    expect(calls[1].body).toEqual({ contact: CONTACT_A, kind: "feedback", about: null, text: "A made-up phrase.", device: null, saveKey: null });
+  });
+
+  it("logs that something was sent and nothing else, says the day's limit, and slows down a flood", async () => {
+    const a = await join(CONTACT_A, "ann@example.org");
+    expect((await a.post(F, good)).status).toBe(200);
+    refuse = [409, "enough"];
+    expect(await a.post(F, good)).toEqual({ status: 409, body: { error: "enough" } });
+    refuse = [500, "server_error"];
+    expect((await a.post(F, good)).status).toBe(502);
+    refuse = null;
+    const { results } = await env.DB.prepare("SELECT * FROM audit_log WHERE action LIKE '%feedback%'").all<Record<string, unknown>>();
+    expect(results.map((x) => [x.action, x.record_id, x.outcome, x.detail])).toEqual([["member.feedback", CONTACT_A, "ok", "feedback sent"]]);
+    let last = 200;
+    for (let i = 0; i < 14 && last === 200; i++) last = (await a.post(F, good)).status;
+    expect(last).toBe(429);
   });
 });
 
