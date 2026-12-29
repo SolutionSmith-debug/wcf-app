@@ -49,7 +49,7 @@ export function TrainingPage({ n, view, drafts, book, onEnd }: { n?: number; vie
 /** Training's tabs, for a dog handler. The 3D dog has one only where its drafts can be seen. */
 export function TrainingTabs({ on, drafts }: { on: "modules" | "one" | "dog"; drafts: boolean }) {
   return (
-    <PageTabs label="Training" tabs={[
+    <PageTabs label="Training lessons" tabs={[
       { href: "/member/training", label: "Modules", on: on === "modules" },
       { href: "/member/one-on-one", label: "One-on-one", on: on === "one" },
       ...(drafts ? [{ href: "/member/dog-lessons", label: "3D dog (draft)", on: on === "dog" }] : []),
@@ -84,7 +84,7 @@ function ModuleList({ drafts, onEnd }: { drafts: boolean; onEnd: (why: string) =
   const next = t ? nextModule(t.modules) : null;
   return (
     <>
-      <h1>Training</h1>
+      <h1>Training lessons</h1>
       {t?.handler && <TrainingTabs on="modules" drafts={drafts} />}
       {!t && !r.problem && <p className="empty">Loading…</p>}
       <Problem problem={r.problem} retry={r.retry} what="your training" />

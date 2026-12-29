@@ -51,8 +51,8 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; progr
   { page: "shop", href: "/member/shop", label: "Shop", shopOnly: true },
   { page: "help", href: "/member/help", label: "Help near you" },
   { page: "dog", href: "/member/dog", label: "My dog", programOnly: true, handlerOnly: true },
-  { page: "practice", href: "/member/practice", label: "Practice log", programOnly: true, handlerOnly: true },
-  { page: "training", href: "/member/training", label: "Training", programOnly: true, handlerOnly: true },
+  { page: "practice", href: "/member/practice", label: "Training log", programOnly: true, handlerOnly: true },
+  { page: "training", href: "/member/training", label: "Training lessons", programOnly: true, handlerOnly: true },
   { page: "account", href: "/member/account", label: "Account" },
 ];
 

@@ -100,7 +100,7 @@ export const TRACKS = {
   },
   WCF_Canine_Track: {
     title: "Canine operations", roles: ["WCF_App_User", "WCF_Training_Staff", "WCF_Handler_Uploads", "WCF_Service_Dog_Health"],
-    opens: "Service dog applications and stages, the health answers on them, handler training, uploads and practice logs. Follow-ups from service dog applications.",
+    opens: "Service dog applications and stages, the health answers on them, handler training, uploads and training logs. Follow-ups from service dog applications.",
     closed: "Assessment scores, high-risk flags, Resiliency classes, gifts and spending.",
   },
   WCF_Community_Track: {

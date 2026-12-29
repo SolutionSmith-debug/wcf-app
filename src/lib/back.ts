@@ -94,9 +94,9 @@ export function memberParent(r: Route, home: string): Parent | null {
     case "checks": return r.n === undefined ? { href: "/member", label: home } : { href: "/member/checks", label: "all weeks" };
     case "class": return r.n === undefined ? { href: "/member", label: home } : { href: "/member/class", label: "My class" };
     case "events": return r.event === undefined ? { href: "/member", label: home } : { href: "/member/events", label: "all events" };
-    case "practice": return r.command === undefined ? { href: "/member", label: home } : { href: "/member/practice", label: "Practice log" };
+    case "practice": return r.command === undefined ? { href: "/member", label: home } : { href: "/member/practice", label: "Training log" };
     case "dogHealth": case "dogFood": return { href: "/member/dog", label: "My dog" };
-    case "dogLessons": case "oneOnOne": return { href: "/member/training", label: "Training" };
+    case "dogLessons": case "oneOnOne": return { href: "/member/training", label: "Training lessons" };
     case "dogTag": return { href: "/member/dog", label: "My dog" };
     case "fitness": return r.athlete !== undefined ? { href: "/member/fitness/leaderboard", label: "Leaderboard" } : liftParent(r.lift) ?? mineParent(r.mine) ?? { href: "/member", label: home };
     case "certificate": return { href: "/member/class", label: "My class" };

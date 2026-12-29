@@ -15,7 +15,7 @@ export const SKILLS_MAX = 12;
 /** Why the skills picked can't be logged as one practice, or null. */
 export const pickedProblem = (picked: readonly string[]): string | null =>
   !picked.length ? "Pick at least one skill you worked on."
-    : picked.length > SKILLS_MAX ? `One practice holds up to ${SKILLS_MAX} skills, and you picked ${picked.length}. Untick ${picked.length - SKILLS_MAX}, or log the rest as a second practice.`
+    : picked.length > SKILLS_MAX ? `One training session holds up to ${SKILLS_MAX} skills, and you picked ${picked.length}. Untick ${picked.length - SKILLS_MAX}, or log the rest as a second session.`
       : null;
 export const SKILL_MAX_LEN = 60;
 /** Weeks shown to handlers and trainers. */

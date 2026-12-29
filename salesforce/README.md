@@ -54,10 +54,10 @@ Sandbox (LetterFix) first; Production only after sign-off.
     Email; the app's daily run checks each one again and emails only when that address is the one the
     member signs in with. Staff: `GET due` on `WCF_AppHandler` (the "Dog records coming due" list on
     Handler uploads).
-  - Practice log: `objects/WCF_Practice_Session__c` — handler (Contact), dog, placement, day, minutes (1 to
+  - Training log: `objects/WCF_Practice_Session__c` — handler (Contact), dog, placement, day, minutes (1 to
     300), skills (restricted multi-select; edit the values in Setup to change the list handlers pick from),
     the handler's note. Private sharing. Member routes `GET practice`, `POST practice`, `POST practice/remove`
-    (the handler's own, for 14 days); staff `GET practice?weeks=1..26` (the "Handler practice" page).
+    (the handler's own, for 14 days); staff `GET practice?weeks=1..26` (the "Handler training logs" page).
     `WCF_Handler_Uploads` gives staff read and View All on it.
   - Where they trained and the weather there (Seth and A.J., Dec 28 2026): 16 optional fields on `WCF_Practice_Session__c`, from Start Time and
     Place to Weather Reading Taken. The app looks the weather up at the National Weather Service and sends it with `POST practice`;
@@ -67,7 +67,7 @@ Sandbox (LetterFix) first; Production only after sign-off.
     member service user already runs both. Deploy Salesforce before the app, or a practice saves without its place.
   - Commands on the practice log (Seth, Dec 23 2026): `objects/WCF_Command_Level__c` holds how often a handler says a dog does
     a command when asked (0 to 100, 100 is proficient), one record for each handler, dog and command, with history on the
-    number. `POST practice/level` sets it; staff see it on "Handler practice". `objects/WCF_Command_Lesson__c` is what a
+    number. `POST practice/level` sets it; staff see it on "Handler training logs". `objects/WCF_Command_Lesson__c` is what a
     command's name links to: a record named exactly as the command, with its lesson (the same JSON as a module's), Show to
     Handlers once it's approved, and the module and part that are about it. A command with no record still opens a page that
     says the lesson isn't there yet. `WCF_Training_Staff` adds and edits these. After a deploy, add Crate (module 0, part 20),
