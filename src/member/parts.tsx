@@ -19,7 +19,7 @@ import type { MemberPlace } from "../lib/member-events";
 import { memberMenu } from "../lib/useOwnMenu";
 import { PASSWORD_MIN, boxOf, type Box, type Problems } from "../lib/new-account";
 
-/** What the Back button calls the pages that aren't in the menu. */
+/** What the pages that aren't in the menu are called. */
 const UNLISTED: Partial<Record<MemberPage, string>> = { certificate: "certificate", photo: "photo", messages: "messages", fromWcf: "messages from WCF", pass: "volunteer pass", oneOnOne: "one-on-one training", dogLessons: "3D dog lessons", dogTag: "emergency patch", dogHealth: "health and travel", dogFood: "dog food" };
 /** A page by its name. home: what this person's first page is called. */
 const pageName = (r: Route, home: string): string =>
@@ -134,7 +134,7 @@ export function MemberFrame({ title, onSignOut, sample, shared = false, menu, ha
       {sample && <div className="sample" role="region" aria-label="Sample data notice">Sample data. This person is made up.</div>}
       {shared && <div className="sample" role="region" aria-label="Shared test account notice">Shared test account. Everyone here is made up, and other people use this sign-in too. Don&rsquo;t type anything real or private.</div>}
       <main id="main" tabIndex={-1} className={narrow ? "member-main narrow" : "member-main"} {...titleMark(menu && memberMark(at.name === "member" ? at.page : menu))}>
-        {back && <BackButton parent={memberParent(at, home)} name={(r) => pageName(r, home)} />}
+        {back && <BackButton parent={memberParent(at, home)} />}
         {children}
       </main>
       <LegalFooter member />

@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import { nextCameFrom, readCameFrom, routeAt } from "../src/lib/router";
 import { recordHref } from "../src/lib/class-records";
 import { mapHref, onMap } from "../src/lib/donor-map";
-import { memberParent, memberRecord, staffBackLabel, staffParent } from "../src/lib/back";
+import { asLeft, memberParent, memberRecord, staffPageLabel, staffParent } from "../src/lib/back";
+import { NAV } from "../src/components/Shell";
+import { MEMBER_MENU } from "../src/lib/router";
+import { TRACK_KEYS, offered } from "../src/lib/tracks";
 
 const ID = "a0YSAMPLE000004";
 
@@ -27,7 +30,7 @@ describe("the Back button", () => {
     expect(staffParent(routeAt(`/resiliency/records?cohort=${ID}&view=summary`), "facilitator")?.href).toBe(`/resiliency/run?cohort=${ID}`);
     expect(routeAt("/resiliency/record?week=4").name).toBe("notfound");
   });
-  it("returns to the page this one was opened from", () => {
+  it("remembers the page this one was opened from", () => {
     expect(nextCameFrom("/work", "/person/003SAMPLE0000002", null)).toEqual({ from: "/work", steps: 1 });
   });
 
@@ -54,6 +57,49 @@ describe("the Back button", () => {
     for (const from of ["//example.org", "https://example.org", 5]) expect(readCameFrom({ from, steps: 1 })).toBeNull();
     expect(readCameFrom({ from: "/work", steps: 0 })).toBeNull();
     expect(readCameFrom(null)).toBeNull();
+  });
+
+  it("goes up one level, never to the page someone happened to come from", () => {
+    const person = staffParent(routeAt("/person/003SAMPLE0000002"))!;
+    expect(person).toEqual({ href: "/people", label: "People" });
+    for (const from of ["/", "/work?filter=mine", "/person/003SAMPLE0000004", "/finance"]) expect(asLeft(person, { from, steps: 1 }), from).toBeNull();
+    expect(asLeft(person, null)).toBeNull();
+    expect(staffParent(routeAt("/work?filter=mine"))?.href).toBe("/work");
+    expect(staffParent(routeAt("/work?track=k9"))?.href).toBe("/");
+  });
+
+  it("opens the page above as it was left when the page was opened from it", () => {
+    const person = staffParent(routeAt("/person/003SAMPLE0000002"))!;
+    expect(asLeft(person, { from: "/people?stage=waiting", steps: 2 })).toEqual({ from: "/people?stage=waiting", steps: 2 });
+    const run = staffParent(routeAt(`/resiliency/run?cohort=${ID}`))!;
+    expect(asLeft(run, { from: `/resiliency?cohort=${ID}`, steps: 1 })?.steps).toBe(1);
+    // Another class was picked on the page since: up goes to that class, not to the one it was opened from.
+    expect(asLeft(run, { from: "/resiliency?cohort=a0YSAMPLE000009", steps: 2 })).toBeNull();
+    // An old address that opens Volunteers now is not the list of events.
+    expect(asLeft({ href: "/event-signups", label: "all events" }, { from: "/event-signups?tab=people", steps: 1 })).toBeNull();
+  });
+
+  it("climbs from every page to a first page, through pages the person is offered", () => {
+    const staff = ["/work?filter=all", "/person/" + ID, `/merge/${ID}`, `/merge/${ID}/a0YSAMPLE000009`, `/resiliency/teams?cohort=${ID}`, "/resiliency/next", `/resiliency/notes?cohort=${ID}`, "/resiliency/people", `/resiliency/people/${ID}`, "/resiliency/time", "/resiliency/run", `/resiliency/brief?cohort=${ID}`, "/resiliency/records", `/resiliency/record?cohort=${ID}&week=2`, "/resiliency/slides", `/service-dog/application/${ID}`, `/service-dog/dogs/${ID}`, `/training/one-on-one/${ID}`, `/blood-work/${ID}`, `/check-in/${ID}/scan`, `/event-signups/${ID}`, `/event-signups/person/${ID}`, `/events/${ID}/costs`, `/large-events/${ID}/summary`, `/board/cycle/${ID}`, "/board/roster", `/state-registrations/${ID}`, "/team-chat/all-staff", "/alerts/settings", `/development/giving/${ID}`, "/donor-geography?state=FL", "/connect-agent"];
+    const climb = (href: string, track: (typeof TRACK_KEYS)[number] | null) => {
+      const seen: string[] = [];
+      for (let r = routeAt(href), up = staffParent(r, track); up; r = routeAt(up.href), up = staffParent(r, track)) {
+        expect(seen, href).not.toContain(up.href);
+        expect(routeAt(up.href).name, up.href).not.toBe("notfound");
+        seen.push(up.href);
+      }
+      return seen;
+    };
+    for (const href of staff) expect(climb(href, null).at(-1), href).toBe("/");
+    for (const x of NAV.flatMap((g) => g.items)) if (x.href !== "/" && !x.only) expect(climb(x.href, null), x.href).toEqual(["/"]);
+    const inside = { k9: [`/service-dog/application/${ID}`, `/service-dog/dogs/${ID}`, `/training/one-on-one/${ID}`], community: [`/check-in/${ID}/scan`, `/event-signups/${ID}`, `/event-signups/person/${ID}`, `/large-events/${ID}/summary`], resiliency: ["/resiliency/slides", `/resiliency/people/${ID}`, "/resiliency/next"], facilitator: ["/resiliency/slides", `/resiliency/record?cohort=${ID}&week=2`] };
+    const last = { k9: "k9", community: "eventSignups", resiliency: "resiliency", facilitator: "runClass" };
+    for (const track of TRACK_KEYS) {
+      const top = inside[track].map((href) => climb(href, track).at(-2)!);
+      for (const href of top) expect(offered({ track, roles: [], flags: false }, routeAt(href).name), `${track} ${href}`).toBe(true);
+      expect(top.map((href) => routeAt(href).name)).toContain(last[track]);
+    }
+    for (const x of MEMBER_MENU) if (x.page !== "home") expect(memberParent(routeAt(x.href), "My steps")?.href, x.href).toBe("/member");
   });
 
   it("goes to the page a page belongs to when it was opened from a link", () => {
@@ -109,7 +155,7 @@ describe("the Back button", () => {
   });
 
   it("names a record in plain words, never whose it is", () => {
-    expect(staffBackLabel(routeAt("/person/003SAMPLE0000002"), {})).toBe("person");
+    expect(staffPageLabel(routeAt("/person/003SAMPLE0000002"), {})).toBe("person");
   });
 
   it("keeps the state and county in the address, and Back goes up to the whole map", () => {
@@ -127,9 +173,9 @@ describe("the Back button", () => {
 
 // Here because this is the one test that may load the router (it needs the browser's types). The Worker's half is in test/time.test.ts.
 describe("Skip to content", () => {
-  it("jumps without a new step in the browser's history, so Back still knows where the page was opened from", () => {
-    // A plain link to #main is a step of its own that carries nothing: after it the Back button went to the page this one
-    // belongs to instead of the page it was opened from. All three frames jump with JumpTo, which adds no step.
+  it("jumps without a new step in the browser's history, so Back can still open the page above as it was left", () => {
+    // A plain link to #main is a step of its own that carries nothing: after it the Back button opened the page above afresh
+    // instead of as it was left. All three frames jump with JumpTo, which adds no step.
     const frames = import.meta.glob(["../src/components/Shell.tsx", "../src/member/parts.tsx", "../src/pages/LegalPage.tsx"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
     expect(Object.keys(frames)).toHaveLength(3);
     for (const [file, text] of Object.entries(frames)) {

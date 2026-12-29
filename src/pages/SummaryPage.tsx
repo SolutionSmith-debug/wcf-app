@@ -343,7 +343,7 @@ function lastOutreach(o: LastOutreach): string {
   return `${o.outreachStatus}${o.outreachBy ? ` by ${o.outreachBy}` : ""}${o.outreachOn ? `, ${shortDate(o.outreachOn)}` : ""}`;
 }
 
-/** The numbers at the top. Each one jumps to its list below, without a step of its own: the Back button still knows where this page was opened from. */
+/** The numbers at the top. Each one jumps to its list below, without a step of its own: the Back button can still open the page above as it was left. */
 function Glance({ items }: { items: { to: string; label: string; n: { available: boolean; count: number }; urgent?: boolean }[] }) {
   return (
     <section aria-labelledby="glance">

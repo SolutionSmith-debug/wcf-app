@@ -425,17 +425,17 @@ export function parse(loc: Location): Route {
   return { name: "notfound" };
 }
 
-/** Where the Back button goes: the page this one was opened from, and how many steps back in the browser it is. */
+/** The page this one was opened from, and how many steps back in the browser it is. Back opens the parent as it was left when they are the same page (asLeft in back.ts). */
 export type CameFrom = { from: string; steps: number };
 
 const at = (path: string): Route => {
   const u = new URL(path, "https://app.invalid");
   return parse({ pathname: u.pathname, search: u.search } as Location);
 };
-/** The next day or the next exercise is one more look at the same page, so Back goes up to the program or the day. */
+/** The next day or the next exercise is one more look at the same page, so it still counts as opened from the program or the day. */
 const liftKey = (l: LiftPlace): string => (l.at ? `${l.at.program}/${l.at.slot ? "exercise" : l.at.day ? "day" : ""}` : l.exercise ? "how-to" : "exercises");
 const mineKey = (m: MinePlace): string => (m.build ? `build/${m.workout ?? ""}` : m.workout ? `mine/${m.workout}/${m.slot ? "exercise" : ""}` : "");
-/** Tabs and filters of one page share a key, so Back leaves the page instead of stepping through them. */
+/** Tabs and filters of one page share a key: moving between them isn't opening another page. */
 function pageKey(r: Route): string {
   switch (r.name) {
     case "member": return `member/${r.page}/${r.n ?? ""}/${r.event ?? ""}/${r.command ?? ""}/${r.athlete ?? ""}/${r.post ?? ""}/${r.lift ? liftKey(r.lift) : r.mine ? mineKey(r.mine) : ""}`;
@@ -447,7 +447,7 @@ function pageKey(r: Route): string {
     default: return "id" in r ? `${r.name}/${r.id}` : "cohort" in r && r.name === "classNotes" ? `${r.name}/${r.cohort}` : r.name;
   }
 }
-/** Pages nobody should be sent back to: signing in, joining, a notice, and the page that allows an AI agent. */
+/** Pages that never count as the one a page was opened from: signing in, joining, a notice, and the page that allows an AI agent. */
 const noReturn = (r: Route) => r.name === "tag" || r.name === "login" || r.name === "legal" || r.name === "realWcf" || r.name === "connectAgent" || r.name === "notfound"
   || (r.name === "member" && (r.page === "signin" || r.page === "reset" || r.page === "join" || r.page === "signup" || r.page === "hours"));
 
@@ -465,7 +465,7 @@ export function nextCameFrom(here: string, to: string, now: CameFrom | null): Ca
 const cameFrom = (to: string) => nextCameFrom(location.pathname + location.search, to, readCameFrom());
 export const routeAt = at;
 
-/** up: a step up to the page this one belongs to. That page then doesn't offer to go "back" down again. */
+/** up: a step up to the page this one belongs to. That page then doesn't count as opened from the one below it. */
 export function navigate(to: string, up = false): void {
   if (to === location.pathname + location.search) return;
   history.pushState(up ? null : cameFrom(to), "", to);
