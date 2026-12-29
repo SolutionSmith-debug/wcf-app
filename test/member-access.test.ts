@@ -373,12 +373,12 @@ describe("passkeys", () => {
     await addPasskey(phone, key);
     const other = new Browser(plain);
     await other.post("/api/member/reset", { email: ANN });
-    expect((await other.post("/api/member/reset/finish", { code: await lastCode(plain, ANN), password: "another-quiet-river-77" })).status).toBe(200);
+    expect((await other.post("/api/member/reset/finish", { code: await lastCode(plain, ANN), password: "Another-quiet-river-77" })).status).toBe(200);
     expect(await count("SELECT COUNT(*) n FROM member_passkeys")).toBe(0);
     expect((await passkeySignIn(new Browser(plain), key)).body.error).toBe("passkey_unknown");
 
     const key2 = await SoftPasskey.make();
-    const start = await other.post("/api/member/passkeys/add/start", { email: ANN, password: "another-quiet-river-77" });
+    const start = await other.post("/api/member/passkeys/add/start", { email: ANN, password: "Another-quiet-river-77" });
     await other.post("/api/member/passkeys/add/finish", { credential: await key2.create(start.body.options as Record<string, unknown>, APP) });
     expect(await count("SELECT COUNT(*) n FROM member_passkeys")).toBe(1);
     await other.post("/api/member/signout-everywhere");

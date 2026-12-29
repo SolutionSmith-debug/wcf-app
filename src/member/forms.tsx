@@ -12,6 +12,7 @@ import { getPasskey, passkeysWork } from "./passkey";
 import { toJpeg } from "./photo-crop";
 import { PhotoPicker, PhotoWho, photoError, type Picked } from "./PhotoPicker";
 import { boxProblems } from "../lib/new-account";
+import { OfferPasskey, offersPasskey } from "./OfferPasskey";
 import { Agree, BotAsks, CodeField, EmailField, MemberFrame, Message, NewPassword, PasswordField, SharedDevice, useAction, useBoxes } from "./parts";
 
 const ENDED: Record<string, string> = {
@@ -173,6 +174,7 @@ export function Join({ onIn }: { onIn: () => Promise<void> }) {
   const [v, setV] = useState({ email: "", code: "", password: "", accept: false, shared: false });
   const [again, setAgain] = useState("");
   const [picked, setPicked] = useState<Picked | null>(null);
+  const [made, setMade] = useState(false);
   const a = useBoxes(photoError, ["email", "code", "password", "again", "photo", "accept"]);
   const set = <K extends keyof typeof v>(k: K) => (x: (typeof v)[K]) => {
     setV((o) => ({ ...o, [k]: x }));
@@ -186,9 +188,11 @@ export function Join({ onIn }: { onIn: () => Promise<void> }) {
     const out = await toJpeg(picked.bmp, picked.frame);
     if (!out) throw new ApiError(0, "cant_draw");
     await memberApi.join({ ...v, photo: out.preview.slice(out.preview.indexOf(",") + 1) }, await bot.token());
+    if (offersPasskey(v.shared)) return setMade(true);
     await onIn();
   }));
 
+  if (made) return <OfferPasskey email={v.email} password={v.password} onIn={onIn} />;
   return (
     <MemberFrame title="Create your account" narrow>
       <h1>Create your account</h1>

@@ -2,12 +2,19 @@
 // tell someone looking at the phone that the person is in one.
 //
 // Emails carry a 6-digit code to type, never a one-time link: some mail filters open links first.
+//
+// One look for every email (Seth, Dec 29 2026: "branded emails with branded buttons"): layout() below. The header and the buttons are pictures,
+// because Gmail's dark mode repaints colors and WCF's red has to stay #DB0000: never put red in an email's own styles. They come from the app's
+// own address and say nothing about who opened them. A button opens one of the app's own pages and signs nobody in (one goes to a volunteer's
+// hours link). An email whose code belongs to the page they asked from has no main button: it would open a second page the code doesn't work on.
 // Real sending goes through Google as WCF's info address (google-mail.ts), or Cloudflare's email binding where Google's keys
 // aren't set. MAIL_MODE=send reaches the addresses on MAIL_ALLOW; MAIL_MODE=admin reaches WCF's admin mailbox and nobody else.
 // Everything else goes to the encrypted outbox that Salesforce admins can read in Systems & Governance.
 
+import { REAL_WCF } from "../src/lib/real-wcf";
 import type { SenderKey } from "../src/lib/mail-setup";
 import { open, seal } from "./crypto";
+import BUTTONS from "./email-buttons.json";
 import { GoogleMailError, adminBox, googleMail, mailState, sendByGoogle, senderAddress } from "./google-mail";
 import { now } from "./session";
 import type { Env, OutboxMail } from "./types";
@@ -23,35 +30,60 @@ const longDate = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateStrin
 
 export const OUTBOX_S = 24 * 3600;
 
-/** button: one page to open. Only for something that signs nobody in (a volunteer's hours link). */
-interface Copy { subject: string; hello?: string; lead: string; steps?: string[]; code?: string; button?: { text: string; url: string }; after: string[] }
+/** The words of every button there is a picture of. A new one: scripts/build-email-pictures.mjs. */
+export type ButtonText = keyof typeof BUTTONS;
+export interface MailButton { text: ButtonText; url: string }
+
+/**
+ * title: the heading; left out = the subject. button: one page to open; under: the small line below it. about: the few words on what the app is.
+ * code: the code, and beside it where to type it. last: a page only some people need, as a quiet button after everything else.
+ */
+interface Copy { subject: string; title?: string; hello?: string; lead: string; steps?: string[]; code?: string; only?: string; button?: MailButton; under?: string; about?: string; after: string[]; last?: MailButton }
+
+/** What the app is, for someone who has never seen it. True for everyone with an account, and it names no program. */
+const ABOUT = "It's your own place with Warriors Choice Foundation. See what's next for you, read messages from WCF, and find events and ways to help. It opens in the web browser on your phone, tablet or computer, and it's free.";
+
+/** The button to the sign-in page, with what to look at before typing a password there. */
+export const signInButton = (origin: string): { button: MailButton; under: string } => ({
+  button: { text: "Sign in to WCF", url: `${origin}/member/signin` }, under: `Before you type your password, check that the page is at ${new URL(origin).host}.`,
+});
 
 function copy(kind: MailKind, origin: string, code: string, given?: ReminderFacts | DeviceFacts): Copy {
   const facts = given && "dueOn" in given ? given : undefined, device = given && "device" in given ? given.device : null;
   // Where the code goes: a fake page asks for it too, and the real one is easiest to check against the email.
-  const only = `Type it only at ${new URL(origin).host}, on the page where you asked for it. Any other page asking for it is fake.`;
+  const host = new URL(origin).host;
+  const only = `Type it only at ${host}, on the page where you asked for it. Any other page asking for it is fake.`;
   const ignore = "If you weren't expecting this, you can ignore it. WCF will never ask you to tell anyone this code.";
+  const signIn = signInButton(origin);
+  const newPassword = { text: "Choose a new password" as const, url: `${origin}/member/reset` };
   switch (kind) {
     case "invite":
       return {
         subject: "You have something waiting from WCF",
+        title: "Create your WCF account",
         lead: "Create your WCF account to continue. It takes about two minutes.",
-        steps: [`Go to ${origin}/join`, "Enter this email address and the code below", "Choose a password and add a photo of yourself"],
+        steps: ["Open the page to create your account", "Enter this email address and your code", "Choose a password and add a photo of yourself"],
         code,
-        after: [`Type the code only at ${new URL(origin).host}. Any other page asking for it is fake.`, "The code works for 7 days. If it runs out, use \"Send the code again\" on that page.", ignore],
+        only: `Type the code only at ${host}. Any other page asking for it is fake.`,
+        button: { text: "Create your account", url: `${origin}/join` },
+        under: `You can also type the address yourself: ${host}/join`,
+        about: ABOUT,
+        after: ["The code works for 7 days. If it runs out, use \"Send the code again\" on that page.", ignore],
       };
     case "signup":
       return {
         subject: "Your WCF account code",
         lead: "Type this code to finish creating your WCF account.",
         code,
-        after: [only, "The code works for 15 minutes.", ignore],
+        only,
+        after: ["The code works for 15 minutes.", ignore],
       };
     case "exists":
       return {
         subject: "You have something waiting from WCF",
-        lead: "You already have a WCF account with this email address.",
-        steps: [`Go to ${origin}/member/signin`, "Sign in with this email address and your password", "If you don't remember the password, choose \"Forgot your password?\""],
+        title: "You already have an account",
+        lead: "You already have a WCF account with this email address. Sign in with it and your password. If you don't remember the password, choose \"Forgot your password?\" on that page.",
+        ...signIn,
         after: ["If you weren't expecting this, you can ignore it."],
       };
     case "device":
@@ -59,20 +91,24 @@ function copy(kind: MailKind, origin: string, code: string, given?: ReminderFact
         subject: "Your WCF sign-in code",
         lead: device ? `Type this code to finish signing in on a new device: ${device}.` : "Type this code to finish signing in on a new device.",
         code,
-        after: [only, "The code works for 15 minutes.", `If ${device ? "that isn't your device, or " : ""}you aren't signing in right now, don't type the code anywhere: someone may know your password. Change it at ${origin}/member/reset. WCF will never ask you to tell anyone this code.`],
+        only,
+        after: ["The code works for 15 minutes.", `If ${device ? "that isn't your device, or " : ""}you aren't signing in right now, don't type the code anywhere: someone may know your password. Choose a new password instead. WCF will never ask you to tell anyone this code.`],
+        last: newPassword,
       };
     case "reset":
       return {
         subject: "Your WCF password code",
         lead: "Type this code to choose a new password.",
         code,
-        after: [only, "The code works for 15 minutes.", ignore],
+        only,
+        after: ["The code works for 15 minutes.", ignore],
       };
     case "changed":
       return {
         subject: "Your WCF password was changed",
         lead: "The password for your WCF account was just changed. Every other device was signed out, and any passkeys were removed.",
-        after: [`If this wasn't you, choose a new password at ${origin}/member/reset and email info@warriorschoice.org.`],
+        after: ["If this was you, there's nothing to do.", "If this wasn't you, choose a new password now, then email info@warriorschoice.org."],
+        last: newPassword,
       };
     case "passkey":
       return {
@@ -80,8 +116,9 @@ function copy(kind: MailKind, origin: string, code: string, given?: ReminderFact
         lead: "A passkey was just added to your WCF account. The device it's on can now sign in with a face, fingerprint or PIN instead of the password.",
         after: [
           "If this was you, there's nothing to do.",
-          `If this wasn't you, choose a new password at ${origin}/member/reset. That removes every passkey and signs out every device. Then email info@warriorschoice.org.`,
+          "If this wasn't you, choose a new password now. That removes every passkey and signs out every device. Then email info@warriorschoice.org.",
         ],
+        last: newPassword,
       };
     case "reminder": {
       // Says only that something is due and when: not the dog, the record or a program.
@@ -89,7 +126,8 @@ function copy(kind: MailKind, origin: string, code: string, given?: ReminderFact
       return {
         subject: "You have a reminder from WCF",
         lead: facts?.past ? `Something in your WCF account was due on ${day}.` : `Something in your WCF account is due on ${day}.`,
-        steps: [`Go to ${origin}/member/signin`, "Sign in with this email address and your password", "Open My steps to see what it is"],
+        steps: ["Sign in with this email address and your password", "Open My steps to see what it is"],
+        ...signIn,
         after: ["If you've already taken care of it, you can ignore this email.", "Questions? Email info@warriorschoice.org."],
       };
     }
@@ -98,7 +136,8 @@ function copy(kind: MailKind, origin: string, code: string, given?: ReminderFact
       return {
         subject: "Something new is in your WCF account",
         lead: "Something new has come in to your WCF account since your last visit.",
-        steps: [`Go to ${origin}/member/signin`, "Sign in with this email address and your password", "Open My steps to see what it is"],
+        steps: ["Sign in with this email address and your password", "Open My steps to see what it is"],
+        ...signIn,
         after: ["We won't send another of these until you've been back.", "Don't want them? Sign in, open Community, and switch them off there."],
       };
     case "message":
@@ -106,7 +145,8 @@ function copy(kind: MailKind, origin: string, code: string, given?: ReminderFact
       return {
         subject: "You have a message from WCF",
         lead: "WCF sent you a message. You can read it in your WCF account.",
-        steps: [`Go to ${origin}/member/signin`, "Sign in with this email address and your password", "Open \"Messages from WCF\" on your first page"],
+        steps: ["Sign in with this email address and your password", "Open \"Messages from WCF\" on your first page"],
+        ...signIn,
         after: ["Questions? Email info@warriorschoice.org."],
       };
   }
@@ -115,26 +155,53 @@ function copy(kind: MailKind, origin: string, code: string, given?: ReminderFact
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 export function render(kind: MailKind, origin: string, code = "", facts?: ReminderFacts | DeviceFacts): { subject: string; text: string; html: string } {
-  return layout(copy(kind, origin, code, facts));
+  return layout(copy(kind, origin, code, facts), origin);
 }
 
-function layout(m: Copy): { subject: string; text: string; html: string } {
+/** Where the emails' pictures are (scripts/build-email-pictures.mjs). A new design is a new folder: mail services keep the old ones, and so do sent emails. */
+export const PICTURES = "/email/1";
+
+/** Apple's and some other mail apps ask for these when the phone is in dark mode. Gmail makes its own. Neither one touches a picture. */
+const STYLE = `:root{color-scheme:light dark;supported-color-schemes:light dark}a{color:inherit}
+@media (max-width:480px){.in{padding:24px 20px 28px!important}}
+@media (prefers-color-scheme:dark){.page{background:#0D0D0D!important}.card{background:#1C1C1C!important;border-color:#3A3A3A!important}.ink{color:#FFFFFF!important}.soft{color:#C9C9C9!important}.box{background:#2A2A2A!important;border-color:#4A4A4A!important}}`;
+const FONT = "font-family:'Proxima Nova',Helvetica,Arial,sans-serif";
+
+function layout(m: Copy, origin: string): { subject: string; text: string; html: string } {
+  const title = m.title ?? m.subject.replace(/^WCF app: ./, (x) => x.slice(-1).toUpperCase()), real = `${origin}${REAL_WCF.href}`, hello = m.hello ?? "Hello,";
+  const link = (b: MailButton) => `${b.text}: ${b.url}`;
   const text = [
-    m.hello ?? "Hello,", m.lead, ...(m.steps ? [m.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")] : []),
-    ...(m.code ? [`Your code: ${m.code}`] : []), ...(m.button ? [`${m.button.text}: ${m.button.url}`] : []), ...m.after, "Warriors Choice Foundation",
+    hello, m.lead, ...(m.steps ? [m.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")] : []),
+    ...(m.code ? [`Your code: ${m.code}`] : []), ...(m.only ? [m.only] : []), ...(m.button ? [link(m.button)] : []), ...(m.under ? [m.under] : []),
+    ...(m.about ? [`About the WCF app: ${m.about}`] : []), ...m.after, ...(m.last ? [link(m.last)] : []), "Warriors Choice Foundation", `${REAL_WCF.label} ${real}`,
   ].join("\n\n");
-  const p = (s: string) => `<p style="margin:0 0 16px;font-size:17px;line-height:1.5">${esc(s).replace(/\n/g, "<br>")}</p>`;
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(m.subject)}</title></head>
-<body style="margin:0;background:#FFFFFF;color:#0D0D0D;font-family:'Proxima Nova',Helvetica,Arial,sans-serif">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 16px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px"><tr><td align="left">
-<p style="margin:0 0 10px;font-size:20px;font-weight:bold">Warriors Choice Foundation</p>
-<div style="height:5px;width:72px;background:#DB0000;margin:0 0 22px;font-size:0;line-height:0">&nbsp;</div>
-${p(m.hello ?? "Hello,")}${p(m.lead)}
-${m.steps ? `<ol style="margin:0 0 16px;padding-left:24px;font-size:17px;line-height:1.6">${m.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}
-${m.code ? `<p style="margin:0 0 16px;font-size:15px">Your code</p><p style="margin:0 0 20px;font-size:36px;font-weight:bold;letter-spacing:6px">${m.code}</p>` : ""}
-${m.button ? `<p style="margin:0 0 20px"><a href="${esc(m.button.url)}" style="display:inline-block;background:#DB0000;color:#FFFFFF;font-size:17px;font-weight:bold;text-decoration:none;padding:13px 22px;border-radius:4px">${esc(m.button.text)}</a></p>` : ""}
-${m.after.map(p).join("")}
+
+  // The app's address never breaks across two lines: people are asked to compare it.
+  const host = origin && new URL(origin).host;
+  const words = (s: string) => { const w = esc(s).replace(/\n/g, "<br>"); return host ? w.replaceAll(host, `<span style="white-space:nowrap">${host}</span>`) : w; };
+  const p = (s: string) => `<p class="ink" style="margin:0 0 16px;font-size:17px;line-height:1.5;color:#0D0D0D">${words(s)}</p>`;
+  const small = (s: string) => `<p class="soft" style="margin:0 0 20px;font-size:15px;line-height:1.5;color:#4A4A4A">${words(s)}</p>`;
+  // With pictures switched off, a button shows its words, bold and underlined, and still works.
+  const button = (b: MailButton) => `<p class="ink" style="margin:8px 0 14px;color:#0D0D0D"><a class="ink" href="${esc(b.url)}" style="display:inline-block;color:#0D0D0D;font-size:18px;font-weight:bold;line-height:1.4;text-decoration:underline"><img src="${origin}${PICTURES}/${BUTTONS[b.text].file}.png" width="${BUTTONS[b.text].w}" alt="${esc(b.text)}" style="display:block;width:${BUTTONS[b.text].w}px;max-width:100%;height:auto;border:0"></a></p>`;
+  const box = (inside: string) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px"><tr><td class="box ink" style="padding:16px 18px;background:#F4F4F4;border:1px solid #D0D0D0;color:#0D0D0D">${inside}</td></tr></table>`;
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${esc(m.subject)}</title><style>${STYLE}</style></head>
+<body class="page" style="margin:0;padding:0;background:#EDEDED;${FONT}">
+<div style="display:none;max-height:0;overflow:hidden">${esc(m.lead.replace(/\s+/g, " ").slice(0, 140))}${"&#8199;&#847; ".repeat(60)}</div>
+<table role="presentation" class="page" width="100%" cellpadding="0" cellspacing="0" style="background:#EDEDED"><tr><td align="center" style="padding:20px 10px;${FONT}">
+<table role="presentation" class="card" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#FFFFFF;border:1px solid #D0D0D0">
+<tr><td class="ink" align="center" style="padding:0;color:#0D0D0D;font-size:20px;font-weight:bold"><img src="${origin}${PICTURES}/header.png" width="600" alt="Warriors Choice Foundation" style="display:block;width:100%;height:auto;border:0"></td></tr>
+<tr><td class="in" align="left" style="padding:32px 36px;${FONT}">
+<h1 class="ink" style="margin:0 0 18px;font-size:25px;line-height:1.25;font-weight:bold;color:#0D0D0D">${esc(title)}</h1>
+${p(hello)}${p(m.lead)}
+${m.steps ? `<ol class="ink" style="margin:0 0 18px;padding-left:26px;font-size:17px;line-height:1.6;color:#0D0D0D">${m.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}
+${m.code ? box(`<p style="margin:0 0 4px;font-size:15px">Your code</p><p style="margin:0;font-size:36px;line-height:1.2;font-weight:bold;letter-spacing:6px">${m.code}</p>${m.only ? `<p style="margin:8px 0 0;font-size:15px;line-height:1.5">${words(m.only)}</p>` : ""}`) : ""}
+${m.button ? button(m.button) : ""}${m.under ? small(m.under) : ""}
+${m.about ? box(`<p style="margin:0 0 6px;font-size:17px;font-weight:bold">About the WCF app</p><p style="margin:0;font-size:16px;line-height:1.5">${esc(m.about)}</p>`) : ""}
+${m.after.map(p).join("")}${m.last ? button(m.last) : ""}
+</td></tr>
+<tr><td class="in" align="left" style="padding:18px 36px 24px;border-top:1px solid #D0D0D0;${FONT}">
+<p class="soft" style="margin:0 0 10px;font-size:14px;line-height:1.5;color:#4A4A4A">Warriors Choice Foundation</p>
+<p class="soft" style="margin:0;font-size:14px;line-height:1.5;color:#4A4A4A"><a class="soft" href="${esc(real)}" style="display:inline-block;padding:6px 12px;border:1px solid #767676;color:#4A4A4A;font-weight:bold;text-decoration:none">${esc(REAL_WCF.label)}</a></p>
 </td></tr></table></td></tr></table></body></html>`;
   return { subject: m.subject, text, html };
 }
@@ -152,15 +219,15 @@ export async function sendMail(env: Env, origin: string, kind: MailKind, to: str
 }
 
 /** from: whose address it goes out from (src/lib/mail-setup.ts). Left out = WCF's info address. */
-interface Note { subject: string; hello?: string; lead: string; button?: { text: string; url: string }; after: string[]; from?: SenderKey; replyTo?: string }
+export interface Note { subject: string; hello?: string; lead: string; button?: MailButton; under?: string; after: string[]; from?: SenderKey; replyTo?: string }
 
-/** Any other note, such as one to WCF staff: a subject, a first line, a button if there is a page to open, and the lines after it, in the same plain layout. */
+/** Any other note, such as one to WCF staff: a subject, a first line, a button if there is a page to open, and the lines after it, in the same layout. */
 export async function deliver(env: Env, kind: string, to: string, m: Note): Promise<"sent" | "outbox" | "failed"> {
   return deliverOnce(env, kind, to, m).catch(notSure);
 }
 /** The same, but throws MailUnsure when the email may have gone: for whoever must never send it twice. */
 export async function deliverOnce(env: Env, kind: string, to: string, m: Note): Promise<"sent" | "outbox" | "failed"> {
-  return send(env, kind, to, layout({ subject: m.subject, hello: m.hello, lead: m.lead, button: m.button, after: m.after }), m.from ?? "info", m.replyTo);
+  return send(env, kind, to, layout({ subject: m.subject, hello: m.hello, lead: m.lead, button: m.button, under: m.under, after: m.after }, env.APP_ORIGIN || (m.button ? new URL(m.button.url).origin : "")), m.from ?? "info", m.replyTo);
 }
 /** The mail service never said whether it took the email. */
 export class MailUnsure extends Error {}

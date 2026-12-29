@@ -5,14 +5,14 @@ import { readOutbox } from "../worker/mail";
 import type { Env, OutboxMail } from "../worker/types";
 
 export const APP = "https://app.warriorschoice.org";
-export const GOOD_PW = "quiet-river-lantern-42";
+export const GOOD_PW = "Quiet-river-lantern-42";
 /** The photo every create-account form carries, as the page sends it. */
 export const GOOD_PHOTO = btoa(String.fromCharCode(...testJpeg(480, 480)));
 /** The Salesforce service user's settings: creating an account saves the photo there. */
 export const SF_SERVICE = { SF_MEMBER_URL: "https://example--sandbox.sandbox.my.salesforce.com", SF_MEMBER_CLIENT_ID: "svc-id", SF_MEMBER_CLIENT_SECRET: "svc-secret" };
 export const CONTACT_A = "003WK0000000AAAAAA";
 export const CONTACT_B = "003WK0000000BBBBBB";
-const BREACHED = "password-password-password";
+const BREACHED = "Password-password-1";
 
 export const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
 export async function sha1(s: string): Promise<string> {

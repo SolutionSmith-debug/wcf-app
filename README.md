@@ -119,7 +119,8 @@ Cloudflare absorbs large network attacks for every site on it. The app adds its 
    (`INTEREST_INVITES="1"`, checked every minute). It is bound to the exact Contact. Forms that match
    more than one Contact, or a Contact that already has program records, wait under People.
 2. **Create the account** at `/join`: email address, 6-digit code (7 days, can be sent again),
-   password typed twice (12+ characters, no spaces, checked against known data leaks), photo, terms. Every problem shows beside its box.
+   password typed twice (8+ characters with a number and a capital letter, no spaces, checked against known data leaks), photo, terms. Every problem
+   shows beside its box. Then a passkey is offered, with "Not now" beside it; not on a shared device.
 3. **Sign in** at `/member/signin`. A new device needs an emailed code (15 minutes). Wrong guesses
    slow down and never lock out. 30 minutes idle with a warning, 12 hours at most.
 4. **Reset** at `/member/reset` by emailed code; it signs out every other device and removes passkeys.
@@ -161,6 +162,10 @@ It goes out through Google as WCF's info address (`worker/google-mail.ts`):
    uses the info address. In the info mailbox's Gmail settings, add each one (and the admin one) under "Send mail as".
 4. A Salesforce admin presses Connect Google on Systems & Governance, signs in to Google as the info address, and presses Send
    test emails. An address missing from "Send mail as" shows the info address as its sender instead.
+
+Every email has one look (`layout` in `worker/mail.ts`): WCF's header, a heading and cut-corner buttons. The header and the buttons are
+pictures in `public/email/`, because Gmail's dark mode repaints colors and would turn WCF's red pink. Someone whose mail app hides
+pictures sees the same words as links. `worker/email-buttons.json` lists the buttons; `npm run email-pictures` draws them again.
 
 Google allows about 2,000 emails a day from one mailbox. Without Google's keys the app falls back to a Cloudflare `send_email`
 binding named `EMAIL` with `MAIL_FROM`.
