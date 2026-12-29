@@ -68,10 +68,13 @@ private class WCF_MemberSignupTest {
 
     @IsTest static void anAddressInAnyEmailFieldIsFound() {
         // The address is only in the home, work or alternate field: the search brings the record, and it is matched.
+        // The nonprofit package copies the preferred address into Email, so the preferred one is always another field here.
         for (SObjectField f : new List<SObjectField>{ Contact.npe01__HomeEmail__c, Contact.npe01__WorkEmail__c, Contact.npe01__AlternateEmail__c }) {
+            Boolean home = f == Contact.npe01__HomeEmail__c;
             String email = 'zz.' + String.valueOf(f).toLowerCase().replaceAll('[^a-z]', '') + '@example.com';
             Contact c = person('Robert', 'SignupField', 'zz.main.' + email);
-            Contact other = new Contact(Id = c.Id);
+            Contact other = new Contact(Id = c.Id, npe01__Preferred_Email__c = home ? 'Work' : 'Personal');
+            other.put(home ? Contact.npe01__WorkEmail__c : Contact.npe01__HomeEmail__c, 'zz.main.' + email);
             other.put(f, email);
             update other;
             System.assertEquals(0, [SELECT COUNT() FROM Contact WHERE Email = :email], 'only in ' + f);
