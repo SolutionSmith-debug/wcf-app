@@ -359,6 +359,23 @@ Stripe's own balance.
 | `BOOKS_REAL_ACCOUNTS` (`wrangler secret put`) | the same for WCF's real books. Not a secret, but kept out of this public repository, and a release leaves it as it is |
 | `BOOKS_FROM` (var) | practice only: unix seconds to start from: just after a payout that emptied the Stripe balance |
 
+## The application fee
+The service dog application's fee is paid on Stripe's own page, cards only. The amount and its name are in the form in Salesforce
+(`WCF_DogApplicationForm`), never here. There is no webhook to set up: the app asks Stripe when the person comes back, and every 10
+minutes for anyone who paid and closed the page. The payment carries the draft's id, so the QuickBooks page files it as a service dog
+application fee by itself.
+
+| Setting | What |
+| --- | --- |
+| `STRIPE_KEY` (secret) | a restricted key of its own, never the one for QuickBooks: Checkout Sessions **Write**, PaymentIntents **Read**, everything else None. It can't refund, pay out or read donors |
+| `STRIPE_LIVE` (var) | `1` = real cards, and only a live key counts. Anything else: only a test key does. The dev site refuses `1` |
+| `MEMBER_APPLY` | `1` = the application is open. A var in `live-site.jsonc`, a secret on the dev site |
+
+To open it in the live app, in this order: Production Salesforce has `WCF_MemberApplication`, its objects and the form; the live key is
+saved with `wrangler secret put STRIPE_KEY --config wrangler.live.jsonc`; `MEMBER_APPLY` goes to `1` in `live-site.jsonc` and the live app is sent.
+Then one real application is paid and refunded in Stripe before anyone is told. To close it, set `MEMBER_APPLY` to `0` and send again:
+drafts stay in Salesforce. Close it only when nobody is on the card page, because a closed app doesn't finish their application.
+
 ## Health studies
 A tab on the member Community page with PubMed's newest studies on four fixed subjects (`worker/health-studies.ts`). It updates by
 itself and nobody at WCF reads the studies first: the page says so. WCF's attorney should read its disclaimer before real members see it.

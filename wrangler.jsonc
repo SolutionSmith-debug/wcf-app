@@ -35,6 +35,10 @@
   //   BOOKS_REAL_ACCOUNTS              the accounts Stripe payments go to in WCF's real books, as JSON (same README section)
   //   TURNSTILE_SECRET                 Cloudflare Turnstile secret (bot check on join and new password).
   //                                    Its site key goes in wrangler.local.jsonc vars as TURNSTILE_SITE_KEY.
+  //   STRIPE_KEY                       a restricted Stripe key for the service dog application fee only (README "The application
+  //                                    fee"). A live one counts only where STRIPE_LIVE is "1", a test one only where it isn't.
+  //   MEMBER_APPLY                     "1" = the application is open. A secret on the dev site and a var in live-site.jsonc,
+  //                                    so it has no default here: a var and a secret can't share a name.
   //   BOOKS_STRIPE_KEY                 a restricted Stripe key that can only read, for Stripe payments in QuickBooks
   //   GOOGLE_REPORTS_KEY               the key file (JSON) of WCF's Google service account, for Ads and website results
   //   META_ADS_TOKEN                   Meta system user token with ads_read only, for the same page (README)
