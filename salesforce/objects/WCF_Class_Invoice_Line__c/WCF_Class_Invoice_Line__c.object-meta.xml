@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>One class on an instructor's invoice, as the invoice says it (WCF_AppInvoices). Which class record it belongs to is looked up each time, never kept here. No permission set opens this object.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Class Invoice Line</label>
+    <nameField>
+        <displayFormat>CINL-{00000}</displayFormat>
+        <label>Line</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Class Invoice Lines</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

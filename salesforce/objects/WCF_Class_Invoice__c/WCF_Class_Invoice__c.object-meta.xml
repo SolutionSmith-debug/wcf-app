@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>An invoice from whoever taught a class, typed in from the invoice itself, and what a check of it found (WCF_AppInvoices). It approves and pays nothing. Never a bank account, a tax number or the invoice file. No permission set opens this object.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Class Invoice</label>
+    <nameField>
+        <displayFormat>CINV-{0000}</displayFormat>
+        <label>Invoice</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Class Invoices</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

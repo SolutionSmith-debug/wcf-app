@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Checked_By__c</fullName>
+    <description>The sign-in used for the check.</description>
+    <label>Checked By</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Class Invoices Checked</relationshipLabel>
+    <relationshipName>WCF_Class_Invoices_Checked</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

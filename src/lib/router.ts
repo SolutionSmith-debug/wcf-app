@@ -149,7 +149,7 @@ export type Route =
   /** week: the Monday shown, YYYY-MM-DD; null = this week. */
   | { name: "time"; week: string | null }
   /** Finances: money received (a period, and the source picked in the chart), or spending (how many months back). */
-  | { name: "finance"; view: "received" | "use" | "spending" | "cards" | "stripe" | "time"; period: string; source: string | null; months: 6 | 12 | 18 }
+  | { name: "finance"; view: "received" | "use" | "spending" | "cards" | "invoices" | "stripe" | "time"; period: string; source: string | null; months: 6 | 12 | 18 }
   | { name: "store"; tab: "orders" | "products" }
   | { name: "dogReview"; id: string }
   /** The member community for staff: moderators' waiting list and spaces, super admins' settings. */
@@ -284,10 +284,10 @@ export function parse(loc: Location): Route {
     const w = q.get("week"), t = w && /^\d{4}-\d{2}-\d{2}$/.test(w) ? Date.parse(`${w}T12:00:00Z`) : NaN;
     return { name: "time", week: w && !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === w ? w : null };
   }
-  if (p === "/finance" || p === "/finance/use" || p === "/finance/spending" || p === "/finance/cards" || p === "/finance/stripe" || p === "/finance/staff-time") {
+  if (p === "/finance" || p === "/finance/use" || p === "/finance/spending" || p === "/finance/cards" || p === "/finance/invoices" || p === "/finance/stripe" || p === "/finance/staff-time") {
     const m = q.get("months"), period = q.get("period");
     return {
-      name: "finance", view: p === "/finance" ? "received" : p === "/finance/use" ? "use" : p === "/finance/spending" ? "spending" : p === "/finance/cards" ? "cards" : p === "/finance/stripe" ? "stripe" : "time", months: m === "6" ? 6 : m === "18" ? 18 : 12,
+      name: "finance", view: p === "/finance" ? "received" : p === "/finance/use" ? "use" : p === "/finance/spending" ? "spending" : p === "/finance/cards" ? "cards" : p === "/finance/invoices" ? "invoices" : p === "/finance/stripe" ? "stripe" : "time", months: m === "6" ? 6 : m === "18" ? 18 : 12,
       // What is picked in the chart: where money came from, or an account in the books. The page checks it against its own list.
       period: isPeriod(period) ? period : "12m", source: (q.get("source") ?? q.get("account"))?.slice(0, 100) || null,
     };
