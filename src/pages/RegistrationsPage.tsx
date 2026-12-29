@@ -7,6 +7,7 @@ import { LoadError } from "../components/LoadError";
 import { OpForm } from "../components/OpForm";
 import { PageTabs } from "../components/PageTabs";
 import { REG_FIELDS, REG_NEW, DueCell, StandingTag } from "../components/RegistrationParts";
+import { RegMap } from "../components/RegMap";
 import { Section } from "../components/Section";
 import { shortDate, timeOfDay } from "../lib/format";
 import {
@@ -46,6 +47,7 @@ export function RegistrationsPage({ kind }: { kind: RegKind }) {
 function Places({ kind, rows, today }: { kind: RegKind; rows: Registration[]; today: string }) {
   const [view, setView] = useState<RegView>("all");
   const [text, setText] = useState("");
+  const [adding, setAdding] = useState<string | null>(null);
   const t = text.trim().toLowerCase();
   const inView = (v: RegView) => rows.filter((r) => v === "all" || viewOf(r) === v);
   const shown = inView(view).filter((r) => !t || r.place.toLowerCase() === t || placeName(r.place).toLowerCase().split(" ").some((w) => w.startsWith(t)) || placeName(r.place).toLowerCase().startsWith(t)).sort(byNeed);
@@ -54,6 +56,11 @@ function Places({ kind, rows, today }: { kind: RegKind; rows: Registration[]; to
   const late = rows.filter((r) => isLate(r, today)).length;
   return (
     <>
+      {kind === "charity" && rows.length > 0 && (
+        <Section id="map" title="The map" hint="The number is the days left until a state's date. Press a state to open it.">
+          <RegMap rows={rows} today={today} onAdd={setAdding} />
+        </Section>
+      )}
       <Section id="places" title={WORDS[kind].title} count={shown.length} hint={WORDS[kind].hint}>
         {late > 0 && <p className="reg-late">{late} {late === 1 ? "date has" : "dates have"} passed. {late === 1 ? "It stays" : "They stay"} at the top until someone settles {late === 1 ? "it" : "them"}.</p>}
         <Filter label="Show" wrap>
@@ -80,7 +87,7 @@ function Places({ kind, rows, today }: { kind: RegKind; rows: Registration[]; to
       <Section id="add" title="Add a place" fold="For a state that isn't on this list yet.">
         <Adder label="Add a place">
           {() => (
-            <OpForm fields={[...REG_NEW, ...REG_FIELDS]} initial={{ standing: "none" }} submit="Add it" red text={regErrorText}
+            <OpForm key={adding} fields={[...REG_NEW, ...REG_FIELDS]} initial={{ place: adding ?? "", standing: "none" }} submit="Add it" red text={regErrorText}
               run={(b) => regApi.save({ ...(b as unknown as RegistrationSave), id: null, kind, seen: null })} onDone={(x) => navigate(regHref(x.registration.id))} />
           )}
         </Adder>

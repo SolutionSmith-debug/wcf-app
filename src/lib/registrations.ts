@@ -61,10 +61,11 @@ export interface FilingSave { on: string; confirmation: string | null; standing:
 /** Sign-in details typed as "Password: ..." or "User name = ...". They belong in a password manager, never here. */
 export const holdsLogin = (text: string | null): boolean => !!text && /\b(pass ?word|pass ?code|pwd|pw|user ?name|user ?id|log-?in|pin)\s*(is\b|[:=])\s*\S/i.test(text);
 
-const days = (a: string, b: string): number => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+/** Days from today to a date: below 0 once it has passed. */
+export const daysUntil = (due: string, today: string): number => Math.round((Date.parse(`${due}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
 /** "35 days left", "Due today", "181 days late". */
 export function daysLeft(due: string, today: string): string {
-  const n = days(today, due), some = (x: number) => `${x.toLocaleString("en-US")} ${x === 1 ? "day" : "days"}`;
+  const n = daysUntil(due, today), some = (x: number) => `${x.toLocaleString("en-US")} ${x === 1 ? "day" : "days"}`;
   return n === 0 ? "Due today" : n > 0 ? `${some(n)} left` : `${some(-n)} late`;
 }
 export const isLate = (r: Registration, today: string): boolean => r.remind === "due" && r.due !== null && r.due < today;

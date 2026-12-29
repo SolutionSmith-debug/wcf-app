@@ -1,5 +1,6 @@
 import { shortDate } from "../lib/format";
 import { REG_MAX as MAX, REG_PLACES, REVIEWS, STANDINGS, daysLeft, isLate, standingLabel, type Registration, type Standing } from "../lib/registrations";
+import type { StateLink } from "../lib/reg-links";
 import type { Field } from "./OpForm";
 
 /** The pieces the list of state registrations and one place's page share. */
@@ -29,3 +30,10 @@ export function DueCell({ r, today }: { r: Registration; today: string }) {
     </>
   );
 }
+
+/** A state's own pages. */
+export const StateLinks = ({ links, place }: { links: StateLink[]; place: string }) => (
+  <ul className="reg-links">
+    {links.map((l) => <li key={l.label}><a className="go" href={l.href} target="_blank" rel="noopener noreferrer">{l.label}<span className="sr-only"> ({place}, opens in a new tab)</span></a></li>)}
+  </ul>
+);

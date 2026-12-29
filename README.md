@@ -256,6 +256,7 @@ What is for everyone goes on the All staff board (`/team-chat/all-staff`), a pag
 Super admins keep one list at `/state-registrations` of where WCF is registered to ask for gifts and where it files corporate reports, with due dates, next steps and
 what was filed. Home and Everything waiting show a place from 60 days before it is due. It has no switch: it works once `WCF_AppRegistrations`, its two objects and the class access in
 `WCF_Super_Admin` are in the org. It starts empty: the rows are added in the app, by a super admin, and are never in this repo.
+The links to each state's own pages are in `src/lib/reg-links.ts`. States move their pages: check them each year and change `LINKS_READ` with them.
 
 ## Event sign-ups
 Staff with `WCF_Volunteer_Staff` see on **Event sign-ups** who signed up for which events, who came, and who agreed to the volunteer
