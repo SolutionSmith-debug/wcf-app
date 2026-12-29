@@ -11,6 +11,7 @@
 
 import { THANKS_KIND_TEXT } from "../src/lib/giving";
 import { Hono } from "hono";
+import { weekList } from "../src/lib/class-plan";
 import { eventOf } from "../src/lib/leaderboard";
 import { isPlace, placeName, regHref } from "../src/lib/registrations";
 import { GROUP_LABEL, isTo } from "../src/lib/team-chat";
@@ -59,6 +60,11 @@ const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
   boardNotes: (r, ok) => ({ title: line(r.packet, 40) || "Board review", detail: `${some(count(r.n), "question", "questions")} from directors`, n: count(r.n), ...cycle(ok(r.id)) }),
   formErrors: (r) => counted(r, "form answer that didn’t reach Salesforce", "form answers that didn’t reach Salesforce"),
   binders: (r) => ({ title: line(r.who, 160) || "Unknown person", detail: ["Certificate binder", line(r.cohort, 120)].filter(Boolean).join(" · ") }),
+  // Flagged by WCF_ClassRules: nobody is moved until someone reviews it.
+  missedSessions: (r) => ({
+    title: line(r.who, 160) || "Unknown person",
+    detail: [line(r.cohort, 120), missedWeeks(r.weeks) && `missed ${missedWeeks(r.weeks)}`, r.week1 === true && "Week 1 make-up not finished"].filter(Boolean).join(" · "),
+  }),
   // Approved on the class's own page, beside attendance (POST /api/attendance/recording).
   recordings: (r, ok) => ({
     title: [line(r.cohort, 120) || "A class", count(r.week) && `week ${count(r.week)}`].filter(Boolean).join(", "), detail: "Watch it, then approve it so make-up links go out",
@@ -99,6 +105,7 @@ const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
     title: placeName(r.place), detail: `${r.kind === "corporate" ? "Corporate filing" : "Charity registration"}${r.why === "answer" ? ": filed, and the state hasn’t answered" : ""}`, href: regHref(ok(r.id)!),
   } : null),
 };
+const missedWeeks = (x: unknown): string => { const w = Array.isArray(x) ? x.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= 7) : []; return w.length ? weekList(w) : ""; };
 const cycle = (id: string | null) => (id ? { href: `/board/cycle/${id}` } : {});
 const counted = (r: Raw, one: string, many: string): Said | null => (count(r.n) ? { title: some(count(r.n), one, many), n: count(r.n) } : null);
 
@@ -235,7 +242,7 @@ todo.get("/shop", async (c) => {
 function mockTodo(track: TrackKey | null): unknown {
   const all = mockLists(track);
   if (!track) return all;
-  const open: Record<TrackKey, TodoArea[]> = { resiliency: ["recordings", "weeklyChecks", "classQuestions", "binders"], facilitator: ["classQuestions"], k9: ["quizzes", "dogQuestions", "sessions", "uploads", "heats", "paidApps"], community: ["volunteerHours", "hoursToApprove"] };
+  const open: Record<TrackKey, TodoArea[]> = { resiliency: ["missedSessions", "recordings", "weeklyChecks", "classQuestions", "binders"], facilitator: ["classQuestions"], k9: ["quizzes", "dogQuestions", "sessions", "uploads", "heats", "paidApps"], community: ["volunteerHours", "hoursToApprove"] };
   return { ...all, tracks: [track], store: track === "community", areas: Object.fromEntries(Object.entries(all.areas).filter(([a]) => ["asks", "approvals", "approved", ...open[track]].includes(a))) };
 }
 function mockLists(track: TrackKey | null) {
@@ -256,6 +263,7 @@ function mockLists(track: TrackKey | null) {
         { id: "a0XSAMPLE0000711", who: "Tom Okafor", cohort: "Sample Cohort 3", since: d(-6) },
         { id: "a0XSAMPLE0000712", who: "Alicia Moreno", cohort: "Sample Cohort 3", since: d(-2) },
       ],
+      missedSessions: [{ id: "a0XSAMPLE0004901", who: "Nia Torres", cohort: "Cohort 7 (sample, Wednesdays)", weeks: [1, 3], week1: false, since: d(-6) }, { id: "a0XSAMPLE0004903", who: "Peter Lund", cohort: "Cohort 5 (sample, in progress)", weeks: [1], week1: true, since: d(-9) }],
       recordings: [{ id: "a0XSAMPLE0000721", cohortId: "a0YSAMPLE000005", cohort: "Cohort 5 (sample, in progress)", week: 3, since: d(-1) }],
       weeklyChecks: [{ n: 2 }],
       quizzes: [{ id: "a0XSAMPLE0000731", who: "Sample Handler", module: "Reading your dog", since: d(-3) }],

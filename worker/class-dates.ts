@@ -22,7 +22,6 @@ import { sampleTime } from "./next-class";
 import { SalesforceError } from "./salesforce";
 import type { Env, MemberVars } from "./types";
 import { DATE_STATES, datesProblem, type ClassDates } from "../src/lib/class-dates";
-import { MAX_MISSES } from "../src/lib/class-plan";
 
 export const classDates = new Hono<{ Bindings: Env; Variables: MemberVars }>();
 classDates.use("*", requireMember, noInput, programOnly);
@@ -34,12 +33,9 @@ const safeDay = (x: unknown): string | null => { try { return day(x); } catch { 
 export function shapeDates(raw: Record<string, unknown>): ClassDates {
   const state = DATE_STATES.find((s) => s === raw.state) ?? "none";
   const picks = state === "early" || state === "waiting" || state === "offered", seat = state === "offered" || state === "booked";
-  const r = raw.rule as Record<string, unknown> | null | undefined;
-  const n = r?.misses;
   return {
     state, from: picks ? ymd(raw.from) : null, to: picks ? ymd(raw.to) : null, start: seat ? ymd(raw.start) : null, dayTime: seat ? line(raw.dayTime, 80) || null : null,
     classes: picks ? list(raw.classes).slice(0, 6).flatMap((c) => { const start = ymd(c.start); return start ? [{ start, dayTime: line(c.dayTime, 80) || null }] : []; }) : [],
-    rule: state !== "none" && typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= MAX_MISSES ? { misses: n, inARow: r?.inARow === true } : null,
   };
 }
 
@@ -108,8 +104,8 @@ const samples = new Map<string, ClassDates>();
 function sampleDates(id: string): ClassDates {
   const classes = [sampleStart(25), sampleStart(95)];
   return samples.get(id) ?? (id.endsWith("2")
-    ? { state: "offered", from: sampleDay(10), to: sampleDay(60), ...classes[0], classes, rule: { misses: 2, inARow: false } }
-    : { state: "running", from: null, to: null, start: null, dayTime: null, classes: [], rule: { misses: 2, inARow: false } });
+    ? { state: "offered", from: sampleDay(10), to: sampleDay(60), ...classes[0], classes }
+    : { state: "running", from: null, to: null, start: null, dayTime: null, classes: [] });
 }
 function sampleStep(id: string, step: string, body: Record<string, unknown>): ClassDates {
   const d = sampleDates(id), open = d.state === "offered" || d.state === "waiting" || d.state === "early";

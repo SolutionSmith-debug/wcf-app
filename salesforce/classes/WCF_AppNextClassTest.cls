@@ -100,28 +100,75 @@ private class WCF_AppNextClassTest {
             Map<String, Object> m = row(call('GET', 'list', null), 'missed', ps[0].Id);
             System.assertEquals(new List<Object>{ 1, 2 }, m.get('weeks'));
             System.assertEquals(true, m.get('atLimit'));
+            System.assertEquals(true, m.get('flagged'));
+            List<Object> todo = (List<Object>) ((Map<String, Object>) WCF_AppTodo.everything().get('areas')).get('missedSessions');
+            System.assertEquals(1, todo.size(), JSON.serialize(todo));
+            System.assertEquals(String.valueOf(d.addDays(7)), ((Map<String, Object>) todo[0]).get('since'));
             Map<String, Object> a = call('POST', 'keep', new Map<String, Object>{ 'enrollment' => pes[0].Id, 'keep' => true });
             System.assertEquals(true, row(a, 'missed', ps[0].Id).get('keep'), JSON.serialize(a));
+            System.assertEquals(false, row(a, 'missed', ps[0].Id).get('flagged'));
+            System.assertEquals(0, WCF_AppNextClass.toReview().size(), 'reviewed');
             says(409, 'changed', call('POST', 'roll', new Map<String, Object>{ 'enrollment' => pes[1].Id }));
             a = call('POST', 'roll', new Map<String, Object>{ 'enrollment' => pes[0].Id });
             System.assertEquals(200, a.get('_status'), JSON.serialize(a));
             System.assertEquals(null, row(a, 'missed', ps[0].Id));
-            says(403, 'super_only', call('POST', 'rule', new Map<String, Object>{ 'on' => true, 'misses' => 2, 'inARow' => false }));
+            says(403, 'super_only', call('POST', 'rule', new Map<String, Object>{ 'misses' => 2, 'inARow' => false }));
         }
         Test.stopTest();
         System.assertEquals('Withdrawn', [SELECT Status__c FROM Program_Enrollment__c WHERE Id = :pes[0].Id].Status__c);
     }
 
+    /** Seth, Dec 29 2026: flagged "for review. By AJ and the resiliency facilitator". They review, and get nothing about seats. */
+    @IsTest static void theFacilitatorReviewsAndGetsNothingElse() {
+        Date d = WCF_AppApi.todayEt().addDays(-15);
+        Cohort__c c = new Cohort__c(Name = 'ZZTEST Next Fac', Status__c = 'Active', Start_Date__c = d, Session_1_Date__c = d, Session_2_Date__c = d.addDays(7), Session_3_Date__c = d.addDays(21));
+        insert c;
+        List<Contact> ps = new List<Contact>();
+        for (String n : new List<String>{ 'Ava', 'Bo', 'Cy', 'Own' }) ps.add(new Contact(FirstName = n, LastName = 'ZZTEST Fac'));
+        insert ps;
+        List<Program_Enrollment__c> pes = new List<Program_Enrollment__c>();
+        for (Contact k : ps) pes.add(new Program_Enrollment__c(Contact__c = k.Id, Cohort__c = c.Id, Status__c = 'Active'));
+        insert pes;
+        for (Program_Enrollment__c pe : pes) Test.setCreatedDate(pe.Id, System.now().addDays(-30));
+        insert new List<Attendance__c>{ new Attendance__c(Enrollment__c = pes[1].Id, Session_Date__c = d, Present__c = true), new Attendance__c(Enrollment__c = pes[1].Id, Session_Date__c = d.addDays(7), Present__c = true) };
+        User u = WCF_AppTestRoles.onTrack('fac', 'WCF_Facilitator_Track');
+        update new Contact(Id = ps[3].Id, WCF_Staff_User__c = u.Id);
+        WCF_AppSafety.reset();
+        Test.setMock(HttpCalloutMock.class, new WCF_AppTestRoles.QuietZoom());
+        Test.startTest();
+        System.runAs(u) {
+            Map<String, Object> a = call('GET', 'missed', null);
+            System.assertEquals(200, a.get('_status'), JSON.serialize(a));
+            System.assertEquals(true, row(a, 'missed', ps[0].Id).get('flagged'));
+            System.assertEquals(null, row(a, 'missed', ps[3].Id), 'never their own');
+            System.assert(!a.containsKey('waiting') && !a.containsKey('expected') && a.get('canSetRule') == false);
+            a = call('POST', 'keep', new Map<String, Object>{ 'enrollment' => pes[2].Id, 'keep' => true });
+            System.assertEquals(200, a.get('_status'), JSON.serialize(a));
+            System.assertEquals(false, row(a, 'missed', ps[2].Id).get('flagged'));
+            a = call('POST', 'roll', new Map<String, Object>{ 'enrollment' => pes[0].Id });
+            System.assertEquals(200, a.get('_status'), JSON.serialize(a));
+            System.assertEquals(null, row(a, 'missed', ps[0].Id));
+            says(403, 'own_record', call('POST', 'roll', new Map<String, Object>{ 'enrollment' => pes[3].Id }));
+            says(403, 'forbidden', call('GET', 'list', null));
+            says(403, 'forbidden', call('POST', 'change', new Map<String, Object>{ 'cohort' => c.Id, 'out' => pes[1].Id, 'person' => null, 'reason' => null }));
+            says(403, 'forbidden', call('POST', 'rule', new Map<String, Object>{ 'misses' => 2, 'inARow' => false }));
+            System.assertEquals(null, WCF_AppNextClass.toReview());
+        }
+        Test.stopTest();
+        System.assertEquals('Withdrawn', [SELECT Status__c FROM Program_Enrollment__c WHERE Id = :pes[0].Id].Status__c);
+        System.assertEquals('Awaiting Cohort', [SELECT Interest_Status__c FROM Contact WHERE Id = :ps[0].Id].Interest_Status__c);
+        System.assertEquals(true, [SELECT Keep_In_Cohort__c FROM Program_Enrollment__c WHERE Id = :pes[2].Id].Keep_In_Cohort__c);
+    }
+
     @IsTest static void theRuleIsASuperAdmins() {
         User boss = WCF_AppTestRoles.staff('boss', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Class_Staff', 'WCF_Super_Admin' });
         System.runAs(boss) {
-            Map<String, Object> a = call('POST', 'rule', new Map<String, Object>{ 'on' => true, 'misses' => 3, 'inARow' => true });
+            Map<String, Object> a = call('POST', 'rule', new Map<String, Object>{ 'misses' => 3, 'inARow' => true });
             System.assertEquals(200, a.get('_status'), JSON.serialize(a));
             Map<String, Object> r = (Map<String, Object>) a.get('rule');
-            System.assertEquals(true, r.get('on'));
             System.assertEquals(3, r.get('misses'));
             System.assertEquals(true, a.get('canSetRule'));
-            says(400, 'bad_request', call('POST', 'rule', new Map<String, Object>{ 'on' => true, 'misses' => 0, 'inARow' => true }));
+            says(400, 'bad_request', call('POST', 'rule', new Map<String, Object>{ 'misses' => 0, 'inARow' => true }));
         }
     }
 
@@ -131,6 +178,7 @@ private class WCF_AppNextClassTest {
         Id offer = [SELECT Id FROM WCF_Seat_Offer__c WHERE Cohort__c = :c.Id].Id;
         System.runAs(WCF_AppTestRoles.staff('plain', new List<String>{ WCF_AppTestRoles.APP })) {
             says(403, 'forbidden', call('GET', 'list', null));
+            says(403, 'forbidden', call('GET', 'missed', null));
             says(403, 'forbidden', call('POST', 'confirm', new Map<String, Object>{ 'offer' => offer }));
         }
         User u = WCF_AppTestRoles.staff('next', PERMS);
