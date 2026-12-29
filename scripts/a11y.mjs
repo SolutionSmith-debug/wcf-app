@@ -1338,6 +1338,19 @@ const memberSteps = (t) => [
     await t.page.locator(".reach-form textarea").fill("Your assessment is back.");
     await t.page.waitForSelector(".reach-form .field-error");
   }],
+  ["/ (Needs you today folded, and still folded after another page)", async () => {
+    await t.go("/");
+    const box = t.page.locator("details", { has: t.page.locator("#today-h") });
+    if (!(await box.evaluate((d) => d.open))) fail("Needs you today starts folded");
+    await box.locator("> summary").click();
+    await box.locator(".today-row").first().waitFor({ state: "hidden" });
+    await t.page.locator(".rest a").first().click();
+    await t.page.waitForSelector("#today-h", { state: "detached" });
+    await t.page.goBack();
+    await box.waitFor();
+    if (await box.evaluate((d) => d.open)) fail("Needs you today opened by itself with nobody new on it");
+    if (!/^\d+ (person|people)/.test(await box.locator(".fold-said").innerText())) fail("a folded Needs you today doesn't say how many people");
+  }],
   ["/ (how did the call go, on a row that is a link)", async () => {
     await t.go("/");
     await t.page.locator(".today-row .reach button", { hasText: "Log a call" }).first().click();
