@@ -97,7 +97,7 @@ function One({ m, onDone }: { m: MergeOne; onDone: (m: MergeOne, said: string) =
         {m.state === "withdrawn" && <p>The request was withdrawn, so nothing was merged.</p>}
         {m.state === "approved" && !m.changed && !c?.refusal && <p>{m.request?.decidedBy ? `Approved by ${m.request.decidedBy}` : "Approved"}{m.request?.decidedOn ? `, ${shortDate(m.request.decidedOn)}` : ""}. Nothing has been merged yet.{m.request?.expiresOn ? ` The approval lasts to ${dueDate(m.request.expiresOn)}.` : ""}</p>}
         <Asked m={m} />
-        {live && m.changed && <p className="notice-plain">{changedText(m.state, m.request?.expiresOn ? dueDate(m.request.expiresOn) : null)}</p>}
+        {live && m.changed && <p className="notice-plain">{changedText(m.state)}{m.state !== "board" && <> <a className="go" href="/approvals?show=mine" onClick={onLink}>Requests I made</a></>}</p>}
         {live && !m.changed && c?.refusal && <p className="notice-plain">{REFUSAL_TEXT[c.refusal]}</p>}
         {m.canMerge && !m.changed && c && !c.refusal && <MergeNow m={m} c={c} onDone={onDone} />}
         {m.state === "approved" && !m.canMerge && <p className="hint">The person who asked, or the person who decides merges, can carry it out.</p>}

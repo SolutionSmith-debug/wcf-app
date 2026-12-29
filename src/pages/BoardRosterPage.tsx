@@ -25,7 +25,7 @@ const SEAT_FIELDS: Field[] = [
 /** The verified roster: who receives packets, and whose board-only sign-in has been checked. Secretary and Chair. */
 export function BoardRosterPage() {
   const { data, err, retry } = useData(() => api.boardRoster(), "roster", { keep: true, text: refusalText });
-  const { data: me } = useData(() => api.boardMe(), "board-me", { keep: true, text: refusalText });
+  const { data: me, err: meErr, retry: meRetry } = useData(() => api.boardMe(), "board-me", { keep: true, text: refusalText });
   const [fresh, setFresh] = useState<Roster | null>(null);
   const [adding, setAdding] = useState(false);
   const d = fresh ?? data;
@@ -37,6 +37,7 @@ export function BoardRosterPage() {
     </div>
   );
   if (err) return <>{head}<LoadError err={err} retry={retry} /></>;
+  if (meErr) return <>{head}<LoadError err={meErr} retry={meRetry} /></>;
   if (!d || !me) return <>{head}<p className="empty">Loading…</p></>;
   const sec = me.secretary;
   return (

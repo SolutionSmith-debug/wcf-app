@@ -1318,9 +1318,12 @@ anyone editing records in Salesforce.
     refuses to open that way (`named_only`). `setup/approval-rows.apex` makes the rows; then enter the person
     leadership picked for exports on that row. K9 costs have no limit for now, so any admin can approve a cost of any size
     (Seth, Dec 23 2026); to set one, fill in `Max_Amount__c` on the row. Payments are not a kind: all payments
-    are final and the app never releases or refunds one.
+    are final and the app never releases or refunds one. The second person can't be the approver or the alternate
+    (`second_same_person`), and their yes is always the second part, even when they are an admin.
   - `objects/WCF_Approval_Request__c` — one exact action asked for. What was asked can't change once sent; the
     asker can't approve it; over the limit it can only go to the board ("Awaiting board" makes a draft board item).
+    The asker can withdraw it while it waits, or an approved merge the app hasn't carried out yet. A board item recorded as
+    Withdrawn or Information only withdraws the request behind it, so it can be asked again.
   - `classes/WCF_Admins.cls` — the one place that says who an admin of the app is: an active user with the app sign-in, on
     no track, who has "Modify All Data" (a Salesforce administrator) or holds `WCF_Super_Admin`. A request of an any-admin kind is shared with
     every admin when it is sent; someone made an admin later gets the waiting ones when they next open Approvals or My work.

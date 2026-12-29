@@ -22,6 +22,14 @@ export function signing<S extends { id: string }>(docId: string, executions: Exe
   return { rows, current: now.length, signed: now.filter((e) => e.signature === "Signed").length, notYet: seats.filter((s) => !now.some((e) => e.seatId === s.id)) };
 }
 
+/**
+ * Whether the Secretary can still change who follows through on an item, and by when. The outcome itself is final once it is
+ * formal, but people leave and dates move: until the work is marked done, these two can change on what was approved.
+ */
+export function followThroughOpen(i: Pick<BoardItem, "disposition" | "completedOn">): boolean {
+  return (i.disposition === "Approved" || i.disposition === "Approved within committee authority") && !i.completedOn;
+}
+
 /** The boxes of the Secretary's "Record the outcome" form, by the names the app sends. */
 export const OUTCOME_KEYS = ["disposition", "actionPath", "verifiedBy", "verifiedOn", "basis", "recordUrl", "meetingSummary", "effectiveAt", "revision", "recusals",
   "ownerId", "dueOn", "carryForwardOn"] as const;
