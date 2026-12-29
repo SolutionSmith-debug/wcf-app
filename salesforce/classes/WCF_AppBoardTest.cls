@@ -214,6 +214,11 @@ private class WCF_AppBoardTest {
         Map<String, Object> done = call('Secretary', 'POST', 'closeout', closeout(fromReq, 'Approved', 2));
         System.assertEquals('Approved', itemIn(done, fromReq).get('disposition'), String.valueOf(done));
         System.assertEquals('decision_is_final', call('Secretary', 'POST', 'closeout', closeout(fromReq, 'Not approved', 2)).get('error'));
+        // Who follows through, and by when, can still change. The outcome can't.
+        Map<String, Object> moved = itemIn(call('Secretary', 'POST', 'closeout', new Map<String, Object>{ 'itemId' => fromReq, 'ownerId' => String.valueOf(u('Chair').Id),
+            'dueOn' => String.valueOf(Date.today().addDays(45)) }), fromReq);
+        System.assertEquals(String.valueOf(Date.today().addDays(45)), moved.get('dueOn'));
+        System.assertEquals('Approved', moved.get('disposition'));
         System.assertEquals('lane_cannot_decide', call('Secretary', 'POST', 'closeout', closeout(ids.get('info'), 'Approved', 0)).get('error'));
         System.assertEquals('evidence_required', call('Secretary', 'POST', 'complete', new Map<String, Object>{ 'itemId' => fromReq,
             'completedOn' => String.valueOf(Date.today()) }).get('error'));
@@ -225,6 +230,47 @@ private class WCF_AppBoardTest {
         WCF_Approval_Request__c req = [SELECT Status__c, Expires_On__c FROM WCF_Approval_Request__c WHERE Id = :reqId];
         System.assertEquals('Approved', req.Status__c);
         System.assertNotEquals(null, req.Expires_On__c);
+    }
+
+    @IsTest
+    static void anItemTheBoardWillNotDecideClosesItsRequest() {
+        insert new WCF_Decision_Authority__c(Request_Type__c = 'K9 operating cost', Active__c = true, Approver__c = u('Approver').Id, Max_Amount__c = 500);
+        List<WCF_Approval_Request__c> asked = new List<WCF_Approval_Request__c>();
+        System.runAs(u('Requester')) {
+            for (String t : new List<String>{ 'Vet surgery', 'Kennel fence', 'Van repair' })
+                asked.add(new WCF_Approval_Request__c(Request_Type__c = 'K9 operating cost', Title__c = t, Reason__c = 'Needed', Amount__c = 1200));
+            insert asked;
+        }
+        System.runAs(u('Approver')) {
+            for (WCF_Approval_Request__c r : asked) update new WCF_Approval_Request__c(Id = r.Id, Status__c = 'Awaiting board', Decision_Note__c = 'Above the staff limit');
+        }
+        List<WCF_Board_Item__c> items = new List<WCF_Board_Item__c>();
+        for (WCF_Approval_Request__c r : asked) items.add(new WCF_Board_Item__c(Id = [SELECT Board_Item__c FROM WCF_Approval_Request__c WHERE Id = :r.Id].Board_Item__c));
+        Id cid = ready('Board').get('cycle');
+        System.runAs(u('Secretary')) {
+            List<WCF_Board_Revision__c> words = new List<WCF_Board_Revision__c>();
+            for (WCF_Board_Item__c i : items) {
+                i.Cycle__c = cid;
+                words.add(new WCF_Board_Revision__c(Item__c = i.Id, Resolution_Text__c = 'RESOLVED, that the board approves the cost of $1,200.'));
+            }
+            update items;
+            insert words;
+        }
+        System.runAs(u('Chair')) { update new WCF_Board_Cycle__c(Id = cid, Chair_Release_OK__c = true); }
+        issue(cid, null);
+        Test.startTest();
+        System.assertEquals('Closed', call('Secretary', 'POST', 'close', new Map<String, Object>{ 'id' => cid }).get('status'));
+        List<String> outcomes = new List<String>{ 'Withdrawn', 'Information only', 'Deferred' };
+        for (Integer k = 0; k < 3; k++) {
+            Map<String, Object> b = new Map<String, Object>{ 'itemId' => items[k].Id, 'disposition' => outcomes[k] };
+            if (outcomes[k] == 'Deferred') b.put('carryForwardOn', String.valueOf(Date.today().addDays(30)));
+            Map<String, Object> r = call('Secretary', 'POST', 'closeout', b);
+            System.assertEquals(200, r.get('_status'), String.valueOf(r));
+        }
+        Test.stopTest();
+        List<String> now = new List<String>();
+        for (WCF_Approval_Request__c r : asked) now.add([SELECT Status__c FROM WCF_Approval_Request__c WHERE Id = :r.Id].Status__c);
+        System.assertEquals(new List<String>{ 'Withdrawn', 'Withdrawn', 'Awaiting board' }, now, 'a deferred item is still to be decided');
     }
 
     @IsTest

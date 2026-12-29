@@ -48,6 +48,15 @@ export function sfAnswer(e: unknown): { error: string; status: 400 | 403 | 404 |
   throw e;
 }
 
+/** What went wrong, for the log only. Unlike sfAnswer it never throws, so a dropped connection still gets the page's own answer. */
+export function troubleName(e: unknown): string {
+  try {
+    return sfAnswer(e).error;
+  } catch {
+    return e instanceof Error ? e.name : "unknown";
+  }
+}
+
 export const requireSession = createMiddleware<{ Bindings: Env; Variables: Vars }>(async (c, next) => {
   const r = await loadSession(c);
   if (!r.ok) {

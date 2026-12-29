@@ -38,7 +38,7 @@ export function QuickFind({ pages }: { pages: { href: string; label: string }[] 
   const results = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLElement | null>(null);
   const [q, setQ] = useState("");
-  const { term, answer, busy } = useLiveSearch<FindData>(q, api.find);
+  const { term, answer, busy, now } = useLiveSearch<FindData>(q, api.find);
   const data = answer?.data ?? null, err = answer?.err ?? null, shown = answer?.q ?? "";
   const [slash, setSlash] = useState(slashAllowed);
   const ids = useId();
@@ -123,7 +123,7 @@ export function QuickFind({ pages }: { pages: { href: string; label: string }[] 
             <h2 id={`${ids}-h`}>Search</h2>
             <button type="button" className="link-btn" onClick={hide}>Close</button>
           </div>
-          <form role="search" onSubmit={(e) => { e.preventDefault(); results.current?.querySelector<HTMLAnchorElement>("a[href]")?.focus(); }}>
+          <form role="search" onSubmit={(e) => { e.preventDefault(); if (err) now(); else results.current?.querySelector<HTMLAnchorElement>("a[href]")?.focus(); }}>
             <label htmlFor={`${ids}-q`} className="find-label">Name, email or phone, a cohort, a dog, or a page</label>
             <input
               ref={input} id={`${ids}-q`} type="search" value={q} maxLength={80} autoComplete="off" spellCheck={false}

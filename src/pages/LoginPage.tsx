@@ -11,9 +11,9 @@ const REASONS: Record<string, string> = {
   invalid: "The sign-in link wasn't valid. Try again.",
 };
 
-export function LoginPage({ reason, returnTo }: { reason: string | null; returnTo: string }) {
+export function LoginPage({ reason, returnTo, whose }: { reason: string | null; returnTo: string; whose: string | null }) {
   const msg = reason ? REASONS[reason] ?? null : null;
-  const href = `/auth/login?return=${encodeURIComponent(returnTo)}`;
+  const href = `/auth/login?return=${encodeURIComponent(returnTo)}${whose ? `&for=${whose}` : ""}`;
   return (
     <main className="login" id="main">
       <div className="login-card">

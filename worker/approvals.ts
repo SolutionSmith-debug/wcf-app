@@ -7,6 +7,7 @@
 import { Hono } from "hono";
 import { useMock } from "./data";
 import { handleSfError, jsonObject, requireAppWrite, requireSession, validId, type C } from "./guard";
+import { sampleOnce, saveKey } from "./save-key";
 import { SalesforceError, apex } from "./salesforce";
 import { audit } from "./session";
 import { mockAsk, mockDecide, mockDone, mockQueue, mockWithdraw } from "./approvals-mock";
@@ -74,7 +75,8 @@ export function shapeRequest(r: Record<string, unknown>): ApprovalRequest | null
     expiresOn: ymd(r.expiresOn), doneOn: iso(r.doneOn), doneBy: str(r.doneBy, 121), doneEvidence: str(r.doneEvidence, 255),
     boardItemId: id(r.boardItemId), mergeId: id(r.mergeId),
     blocked: pick(r.blocked, BLOCKED), overLimit: r.overLimit === true,
-    part, canDecide: r.canDecide === true && part !== null, canWithdraw: r.canWithdraw === true, canMarkDone: r.canMarkDone === true,
+    part, canDecide: r.canDecide === true && part !== null, canRefer: r.canRefer === true && part !== null, needsYes: r.needsYes === true && part !== null,
+    canWithdraw: r.canWithdraw === true, canMarkDone: r.canMarkDone === true,
   };
 }
 
@@ -84,6 +86,7 @@ export function shapeQueue(raw: unknown): ApprovalQueue {
     asOf: iso(o.asOf),
     rules: list(o.types, APPROVAL_TYPES.length).flatMap((t) => (shapeRule(t) ? [shapeRule(t)!] : [])),
     requests: list(o.requests, 300).flatMap((r) => (shapeRequest(r) ? [shapeRequest(r)!] : [])),
+    missing: num(o.missing, 0, 1e7) ?? 0,
   };
 }
 
@@ -160,11 +163,11 @@ approvals.get("/", async (c) => {
 });
 
 approvals.post("/request", requireAppWrite, async (c) => {
-  const ask = readAsk(await jsonObject(c));
+  const ask = readAsk(await jsonObject(c)), key = saveKey(c), me = c.get("session").displayName;
   if (typeof ask === "string") return c.json({ error: ask }, 400);
   const log = logger(c, "approvals.request");
   try {
-    const r = oneRequest(mock(c) ? mockAsk(c.get("session").displayName, ask) : await sf(c, "POST", "/request", ask));
+    const r = oneRequest(mock(c) ? sampleOnce(`approval:${me}`, key, () => mockAsk(me, ask)) : await sf(c, "POST", "/request", key ? { ...ask, saveKey: key } : ask));
     await audit(c.env, { sfUserId: c.get("session").sfUserId, actorName: c.get("session").displayName, action: "approvals.request", recordId: r.id, outcome: "ok", detail: ask.type });
     return c.json(r);
   } catch (e) {

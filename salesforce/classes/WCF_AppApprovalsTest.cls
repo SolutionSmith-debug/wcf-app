@@ -74,6 +74,8 @@ private class WCF_AppApprovalsTest {
         System.assertEquals(u('Approver').Id, row.Decided_By__c);
         System.assertEquals(Date.today().addDays(7), row.Expires_On__c);
         System.runAs(u('Requester')) {
+            // Only a merge that hasn't run can be withdrawn after its approval (WCF_PersonMergeTest).
+            System.assertEquals('bad_change', call('POST', 'withdraw', new Map<String, Object>{ 'id' => id }).get('error'));
             System.assertEquals('evidence_required', call('POST', 'done', new Map<String, Object>{ 'id' => id }).get('error'));
             Map<String, Object> d = call('POST', 'done', new Map<String, Object>{ 'id' => id, 'evidence' => 'Sent from Mailchimp, campaign 123' });
             System.assertEquals('Done', d.get('status'), String.valueOf(d));
@@ -102,6 +104,82 @@ private class WCF_AppApprovalsTest {
         b.put('clinical', false);
         String id2 = ask('Requester', b);
         System.assertEquals('Approved', decide('Approver', id2, 'approve', null).get('status'));
+    }
+
+    static Map<String, Object> clinicalExport() {
+        return new Map<String, Object>{ 'type' => 'export', 'title' => 'Outcomes for the clinic', 'reason' => 'Partner report', 'purpose' => 'Program evaluation',
+            'scope' => 'Scores only, no names', 'audience' => 'Partner clinic', 'delivery' => 'Encrypted share link', 'touches' => 40, 'clinical' => true };
+    }
+
+    /** The named second person may be an admin too: their yes is always the second part, whichever comes first. */
+    @IsTest
+    static void theNamedSecondPersonAlwaysGivesTheSecondPart() {
+        update new WCF_Decision_Authority__c(Id = [SELECT Id FROM WCF_Decision_Authority__c WHERE Request_Type__c = 'K9 operating cost'].Id, Approver__c = null, Any_Admin__c = true,
+            Second_Review__c = 'Always', Second_Approver__c = u('Second').Id);
+        String id = ask('Requester', new Map<String, Object>{ 'type' => 'k9cost', 'title' => 'Vet visit', 'reason' => 'Annual check', 'amount' => 400 });
+        Test.startTest();
+        Map<String, Object> r = decide('Second', id, 'approve', null);
+        System.assertEquals('Waiting', r.get('status'), String.valueOf(r));
+        System.assertEquals('second', ((Map<String, Object>) ((List<Object>) r.get('approvals'))[0]).get('part'));
+        // They gave theirs: nothing more is asked of them, and they can't give the other part as well.
+        System.assertEquals(false, r.get('needsYes'));
+        System.assertEquals(true, r.get('canRefer'));
+        System.assertEquals('same_person', decide('Second', id, 'approve', null).get('error'));
+        System.assertEquals('Approved', decide('Approver', id, 'approve', null).get('status'));
+        Test.stopTest();
+    }
+
+    @IsTest
+    static void theSecondPersonIsNeverTheApproverOrTheAlternate() {
+        Id row = [SELECT Id FROM WCF_Decision_Authority__c WHERE Request_Type__c = 'Personal-data export'].Id;
+        for (WCF_Decision_Authority__c a : new List<WCF_Decision_Authority__c>{ new WCF_Decision_Authority__c(Id = row, Approver__c = u('Second').Id),
+                new WCF_Decision_Authority__c(Id = row, Alternate__c = u('Second').Id) }) {
+            try { update a; System.assert(false, 'should refuse'); }
+            catch (DmlException e) { System.assert(e.getMessage().contains('second_same_person'), e.getMessage()); }
+        }
+        // Someone who gave the approver's part isn't asked again while the second one is missing.
+        String id = ask('Requester', clinicalExport());
+        System.assertEquals(false, decide('Approver', id, 'approve', null).get('needsYes'));
+        System.assertEquals('not_approver', decide('Second', id, 'board', 'Too big for staff').get('error'));
+    }
+
+    /** A full list keeps what still waits, and says how many it left out. */
+    @IsTest
+    static void aFullListSaysHowManyAreMissing() {
+        String waits = ask('Requester', message());
+        for (Integer k = 0; k < 2; k++) decide('Approver', ask('Requester', message()), 'approve', null);
+        System.runAs(u('Requester')) {
+            System.assertEquals(0, call('GET', 'queue', null).get('missing'));
+            WCF_AppApprovals.maxRows = 2;
+            Map<String, Object> q = call('GET', 'queue', null);
+            List<Object> rows = (List<Object>) q.get('requests');
+            System.assertEquals(2, rows.size());
+            System.assertEquals(waits, ((Map<String, Object>) rows[0]).get('id'));
+            System.assertEquals(1, q.get('missing'));
+        }
+    }
+
+    /** Pressing Send again after the answer was lost gives back the request the first press made. */
+    @IsTest
+    static void onePressIsOneRequest() {
+        Map<String, Object> b = message();
+        b.put('saveKey', 'press-0000000000000001');
+        String id = ask('Requester', b);
+        System.assertEquals(id, ask('Requester', b));
+        System.assertEquals(1, [SELECT COUNT() FROM WCF_Approval_Request__c]);
+        System.assertNotEquals(id, ask('Alternate', b), 'the key is only ever this person\'s own');
+        b.put('saveKey', 'press-0000000000000002');
+        System.assertNotEquals(id, ask('Requester', b));
+        System.assertNotEquals(ask('Requester', message()), ask('Requester', message()), 'a save without a key goes on as before');
+        // The field takes a key once, whatever finds nothing first.
+        System.runAs(u('Requester')) {
+            WCF_Approvals.saveKey = u('Requester').Id + ':press-0000000000000001';
+            try {
+                insert new WCF_Approval_Request__c(Request_Type__c = 'K9 operating cost', Title__c = 'Vet', Reason__c = 'Care', Amount__c = 5);
+                System.assert(false, 'should refuse');
+            } catch (DmlException e) { System.assertEquals(StatusCode.DUPLICATE_VALUE, e.getDmlType(0)); }
+            WCF_Approvals.saveKey = null;
+        }
     }
 
     @IsTest

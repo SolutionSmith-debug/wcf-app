@@ -99,8 +99,14 @@ const BINDER_TEXT: Record<string, string> = {
 
 /** On a person's page: their certificate and binder, and how each check-in compared with their start (category only, no scores). */
 export function AfterCoursePanel({ personId }: { personId: string }) {
-  const { data: d } = useData<AfterCourseData>(() => api.afterCourse(personId), personId);
-  if (!d) return null;
+  const { data: d, err, retry } = useData<AfterCourseData>(() => api.afterCourse(personId), personId);
+  // No retry means it was refused: someone who may not see this reads nothing about it, as when there is nothing to show.
+  if (!d) return err && retry ? (
+    <section className="panel" aria-labelledby="after-h">
+      <div className="panel-head"><h2 id="after-h">After the course</h2></div>
+      <LoadError err={err} retry={retry} />
+    </section>
+  ) : null;
   const cert = d.certificate.value;
   const rows = d.comparisons.rows;
   if (!cert?.certificateOn && rows.length === 0) return null;

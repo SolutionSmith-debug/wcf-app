@@ -54,7 +54,7 @@ export const TOOLS: ToolDef[] = [
   read("dashboard_home", "Dashboard home",
     "Counts of the signed-in staff member's open work by kind, and the most urgent open work items (outreach records)."),
   read("list_work", "List open work",
-    "Open follow-ups (outreach records): the follow-ups on the staff Home page, not its other lists. Filters: all, mine (assigned to me), unassigned, overdue, interest (new Resiliency interest), calls (people who asked WCF to call them), k9 (service dog), community (website and partner inquiries, volunteers).",
+    "Open follow-ups (outreach records): the follow-ups on the staff Home page, not its other lists. Filters: all, mine (assigned to me), unassigned, overdue, interest (new Resiliency interest), calls (people who asked WCF to call them), k9 (service dog), community (website and partner inquiries, volunteers). A note says so when there are more than the list shows.",
     {
       type: "object", additionalProperties: false,
       properties: { filter: { type: "string", enum: AGENT_FILTERS, default: "all", description: "Which list" } },
@@ -155,8 +155,11 @@ export async function agentHome(src: DataSource) {
   }
   return { asOf: h.asOf, tiles, work };
 }
+/** What a work list says when it was cut short. */
+export const MORE_WORK = "There are more. This list is too long to show whole: a filter gives a shorter one, and the staff member can see the rest in the app.";
 export function agentWork(w: WorkData) {
-  return { asOf: w.asOf, items: w.items.filter((i) => !flagged(i.reason)).map(agentItem) };
+  // Never how many: the number can count follow-ups an agent never gets.
+  return { asOf: w.asOf, items: w.items.filter((i) => !flagged(i.reason)).map(agentItem), ...(w.more > 0 ? { note: MORE_WORK } : {}) };
 }
 export function agentPerson(p: PersonData) {
   const { id, name, email, phone, city, state } = p.person;

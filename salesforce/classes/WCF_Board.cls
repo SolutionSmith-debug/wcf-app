@@ -336,7 +336,10 @@ public without sharing class WCF_Board {
         List<WCF_Board_Item__c> recommended = new List<WCF_Board_Item__c>();
         for (WCF_Board_Item__c i : rows) {
             WCF_Board_Item__c o = old.get(i.Id);
-            if (i.Disposition__c == o.Disposition__c || !FORMAL.contains(i.Disposition__c)) continue;
+            if (i.Disposition__c == o.Disposition__c) continue;
+            // No decision is coming, so the staff request behind it closes too and can be asked again. Left open, it waited for good.
+            if (i.From_Request__c != null && (i.Disposition__c == 'Withdrawn' || i.Disposition__c == 'Information only')) back.put(i.From_Request__c, WCF_Approvals.WITHDRAWN);
+            if (!FORMAL.contains(i.Disposition__c)) continue;
             WCF_Board_Cycle__c c = cycles.get(i.Cycle__c);
             if (c != null && c.Kind__c == 'Board' && i.From_Request__c != null && (i.Disposition__c == 'Approved' || i.Disposition__c == 'Not approved')) {
                 back.put(i.From_Request__c, i.Disposition__c == 'Approved' ? WCF_Approvals.APPROVED : WCF_Approvals.DECLINED);
