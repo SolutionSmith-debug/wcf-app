@@ -92,6 +92,9 @@ Sandbox (LetterFix) first; Production only after sign-off.
     health markers as lines of text, the inbreeding number, and whether it confirms the parents on record. `WCF_DogHealth` holds the rules, `WCF_AppDogs`
     saves and removes it, `WCF_MemberDogHealth` gives the handler the breeds, markers and inbreeding number. New `Category__c` value: DNA report.
     Deploy order: the object, the fields on `WCF_Dog_Test__c` and the Category value, `WCF_Labs`, then the dog classes, tests and `WCF_Handler_Uploads`.
+  - Training record on a dog's page (Seth, Dec 28 2026): `WCF_AppDogs` `/training` reads `Evaluation__c` (every result), `Training_Record__c`, command
+    levels, the training log and, for whoever holds `WCF_Training_Staff`, the modules its handlers passed. `WCF_Handler_Uploads` now reads the two
+    older objects, without scores or notes. Deploy: `WCF_AppDogs`, its test and `WCF_Handler_Uploads` together. No new objects or class access.
   - Deploy order for these: the two fields and the Practice Session, Command Level and Command Lesson objects, the classes, the tests, then
     `WCF_Handler_Uploads`.
 - `classes/WCF_MemberPostClass.cls` + `WCF_MemberPostClassTest.cls` — `/services/apexrest/wcfmember/v1/postclass/*`

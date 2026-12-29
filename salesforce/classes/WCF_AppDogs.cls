@@ -3,6 +3,7 @@
  *
  *   GET  /services/apexrest/wcfappdogs/v1/dogs           every dog, who has it now, its litter and parents, and each female's heats
  *   GET  /services/apexrest/wcfappdogs/v1/dog?id=        one dog: facts, handlers, heats, papers with lab results, family
+ *   GET  /services/apexrest/wcfappdogs/v1/training?id=   one dog's evaluations, training, commands, training log and its handlers' modules
  *   GET  /services/apexrest/wcfappdogs/v1/labs           every lab paper with its lines typed in, newest first
  *   POST /services/apexrest/wcfappdogs/v1/dna            {dog, testedOn, lab, reportNumber, breeds, markers, inbreeding, father, mother}
  *   POST /services/apexrest/wcfappdogs/v1/dna/remove     {dog}
@@ -30,6 +31,7 @@ global with sharing class WCF_AppDogs {
             if (r == 'dogs') { send(200, dogs()); return; }
             if (r == 'labs') { send(200, labs()); return; }
             if (r == 'dog') { send(200, dog(theDog(req.params.get('id')))); return; }
+            if (r == 'training') { send(200, training(theDog(req.params.get('id')))); return; }
             throw fail(404, 'not_found');
         } catch (StopException s) {
             send(s.status, err(s.code));
@@ -159,6 +161,66 @@ global with sharing class WCF_AppDogs {
         m.put('familyDna', familyDna(d, kin));
         m.put('mayChange', mayChange());
         return m;
+    }
+
+    // =========================== one dog's training record ===========================
+    /** How many sessions the page gets: the newest. The totals beside them count every one. */
+    @TestVisible static Integer SESSIONS_MAX = 300;
+
+    /**
+     * Everything on record about this dog's training, whoever had it at the time. A part this user's role doesn't open is null,
+     * so the page can say so instead of "none". Never a score, a summary or who evaluated: those stay in Salesforce.
+     */
+    static Map<String, Object> training(Id dogId) {
+        List<Object> evaluations, courses, handlers, levels = new List<Object>(), sessions = new List<Object>();
+        if (Schema.SObjectType.Evaluation__c.isAccessible()) {
+            evaluations = new List<Object>();
+            for (Evaluation__c e : [SELECT Id, Evaluation_Type__c, Evaluation_Standard_Test_Name__c, Result__c, Restrictions_Conditions__c, Evaluation_Date__c, Expiration_Date__c FROM Evaluation__c
+                    WHERE Dog__c = :dogId WITH USER_MODE ORDER BY Evaluation_Date__c DESC NULLS LAST, CreatedDate DESC LIMIT 100])
+                evaluations.add(new Map<String, Object>{ 'id' => e.Id, 'kind' => e.Evaluation_Type__c, 'test' => e.Evaluation_Standard_Test_Name__c, 'result' => e.Result__c,
+                    'conditions' => e.Restrictions_Conditions__c, 'on' => WCF_DogHealth.ymd(e.Evaluation_Date__c), 'until' => WCF_DogHealth.ymd(e.Expiration_Date__c) });
+        }
+        if (Schema.SObjectType.Training_Record__c.isAccessible()) {
+            courses = new List<Object>();
+            for (Training_Record__c t : [SELECT Id, Training_Type__c, Certification_Qualification__c, Certification_Date__c, Expiration_Date__c, Start_Date__c, End_Date__c, Hours__c FROM Training_Record__c
+                    WHERE Dog__c = :dogId WITH USER_MODE ORDER BY Start_Date__c DESC NULLS LAST, CreatedDate DESC LIMIT 200])
+                courses.add(new Map<String, Object>{ 'id' => t.Id, 'kind' => t.Training_Type__c, 'earned' => t.Certification_Qualification__c, 'earnedOn' => WCF_DogHealth.ymd(t.Certification_Date__c),
+                    'until' => WCF_DogHealth.ymd(t.Expiration_Date__c), 'startedOn' => WCF_DogHealth.ymd(t.Start_Date__c), 'endedOn' => WCF_DogHealth.ymd(t.End_Date__c), 'hours' => t.Hours__c });
+        }
+        // Modules are the Handler training role's to see. WCF_Training reads in system mode, so the role is checked here.
+        if (Schema.SObjectType.WCF_Module_Progress__c.isAccessible()) {
+            handlers = new List<Object>();
+            Set<Id> had = new Set<Id>();
+            for (Placement__c p : [SELECT Recipient__c, Recipient__r.Name FROM Placement__c WHERE Dog__c = :dogId AND Recipient__c != null AND Placement_Status__c IN :HAS_IT
+                    WITH USER_MODE ORDER BY Placement_Date__c DESC NULLS LAST LIMIT 5])
+                if (had.add(p.Recipient__c)) handlers.add(new Map<String, Object>{ 'personId' => p.Recipient__c, 'name' => p.Recipient__r?.Name, 'modules' => modulesPassed(p.Recipient__c) });
+        }
+        Set<String> skills = new Set<String>();
+        for (WCF_Command_Level__c l : [SELECT Skill__c, Percent__c, Set_On__c, Handler__r.Name FROM WCF_Command_Level__c WHERE Dog__c = :dogId
+                WITH USER_MODE ORDER BY Set_On__c DESC, CreatedDate DESC LIMIT 2000])
+            if (skills.add(l.Skill__c)) levels.add(new Map<String, Object>{ 'skill' => l.Skill__c, 'percent' => l.Percent__c, 'on' => WCF_DogHealth.etDay(l.Set_On__c), 'handlerName' => l.Handler__r?.Name });
+        for (WCF_Practice_Session__c s : [SELECT Id, Practice_Date__c, Minutes__c, Skills__c, Handler_Note__c, Handler__r.Name, Start_Time__c, Time_Zone__c, Place__c, Place_Name__c, Temperature_F__c,
+                Humidity__c, Dew_Point_F__c, Pressure_InHg__c, Wind_Mph__c, Wind_From__c, Sky__c, Weather_Station__c, Station_Miles__c, Weather_At__c FROM WCF_Practice_Session__c
+                WHERE Dog__c = :dogId WITH USER_MODE ORDER BY Practice_Date__c DESC, CreatedDate DESC LIMIT :SESSIONS_MAX])
+            sessions.add(new Map<String, Object>{ 'id' => s.Id, 'on' => WCF_DogHealth.ymd(s.Practice_Date__c), 'minutes' => s.Minutes__c, 'skills' => String.isBlank(s.Skills__c) ? new List<String>() : s.Skills__c.split(';'),
+                'note' => s.Handler_Note__c, 'handlerName' => s.Handler__r?.Name, 'where' => WCF_PracticePlace.out(s) });
+        AggregateResult every = [SELECT COUNT(Id) n, SUM(Minutes__c) minutes, MIN(Practice_Date__c) firstOn, MAX(Practice_Date__c) lastOn FROM WCF_Practice_Session__c WHERE Dog__c = :dogId WITH USER_MODE];
+        return new Map<String, Object>{
+            'dogId' => dogId, 'evaluations' => evaluations, 'courses' => courses, 'handlers' => handlers, 'levels' => levels, 'sessions' => sessions,
+            'logged' => new Map<String, Object>{ 'sessions' => every.get('n'), 'minutes' => every.get('minutes'), 'first' => WCF_DogHealth.ymd((Date) every.get('firstOn')), 'last' => WCF_DogHealth.ymd((Date) every.get('lastOn')) }
+        };
+    }
+    static List<Object> modulesPassed(Id person) {
+        List<Object> out = new List<Object>();
+        WCF_Training.Person who = WCF_Training.load(person);
+        for (WCF_Training_Module__c m : who.modules) {
+            WCF_Quiz_Attempt__c q = who.passedTry(m);
+            if (q == null) continue;
+            WCF_Module_Progress__c g = who.progress.get(m.Id);
+            out.add(new Map<String, Object>{ 'n' => m.Number__c.intValue(), 'title' => m.Title__c, 'passedOn' => g != null && g.Passed_On__c != null ? String.valueOf(g.Passed_On__c).left(10) : WCF_DogHealth.etDay(q.Submitted_At__c),
+                'signedOn' => who.ackSigned(m) ? WCF_DogHealth.etDay(g.Ack_At__c) : null });
+        }
+        return out;
     }
 
     /** Lab papers with their lines, for every dog. Papers nobody typed the lines of stay on the dog's own page. */

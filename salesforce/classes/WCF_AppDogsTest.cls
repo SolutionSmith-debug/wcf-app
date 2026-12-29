@@ -161,6 +161,64 @@ private class WCF_AppDogsTest {
         System.assertEquals(1, [SELECT COUNT() FROM WCF_Dog_DNA__c]);
     }
 
+    static Map<String, Object> first(Object rows) { return (Map<String, Object>) ((List<Object>) rows)[0]; }
+
+    @IsTest
+    static void theTrainingRecordOfOneDog() {
+        Id girl = dogId('ZZTEST Girl'), loner = dogId('ZZTEST Loner'), a = [SELECT Id FROM Contact WHERE LastName = 'Dog Handler' LIMIT 1].Id;
+        String skill = WCF_Practice_Session__c.Skills__c.getDescribe().getPicklistValues()[0].getValue();
+        insert new List<Evaluation__c>{
+            new Evaluation__c(Dog__c = girl, Evaluation_Type__c = 'Public Access Test', Result__c = 'Conditional Pass', Restrictions_Conditions__c = 'Again in a store', Evaluation_Date__c = Date.today(),
+                Score__c = '51', Summary_Notes__c = 'SECRET NOTE'),
+            new Evaluation__c(Dog__c = girl, Evaluation_Type__c = 'Temperament', Result__c = 'Fail', Evaluation_Date__c = Date.today().addDays(-200)),
+            new Evaluation__c(Dog__c = loner, Evaluation_Type__c = 'Other', Result__c = 'Pass')
+        };
+        insert new Training_Record__c(Dog__c = girl, Training_Type__c = 'Task Training', Hours__c = 12.5, Notes__c = 'SECRET NOTE');
+        insert new List<WCF_Practice_Session__c>{
+            new WCF_Practice_Session__c(Handler__c = a, Dog__c = girl, Practice_Date__c = Date.today(), Minutes__c = 20, Skills__c = skill, Handler_Note__c = 'Calm'),
+            new WCF_Practice_Session__c(Handler__c = a, Dog__c = girl, Practice_Date__c = Date.today().addDays(-300), Minutes__c = 30, Skills__c = skill)
+        };
+        insert new List<WCF_Command_Level__c>{
+            new WCF_Command_Level__c(Handler__c = a, Dog__c = girl, Skill__c = skill, Percent__c = 40, Set_On__c = System.now().addDays(-9)),
+            new WCF_Command_Level__c(Handler__c = a, Dog__c = girl, Skill__c = skill, Percent__c = 70, Set_On__c = System.now())
+        };
+        WCF_Training_Module__c m = new WCF_Training_Module__c(Number__c = 19, Title__c = 'ZZTEST module', Active__c = true, Course__c = WCF_Training.COURSE, Pass_Mark__c = 80);
+        insert m;
+        insert new WCF_Quiz_Attempt__c(Contact__c = a, Module__c = m.Id, Status__c = 'Passed', Submitted_At__c = System.now());
+        WCF_AppDogs.SESSIONS_MAX = 1;
+
+        // A trainer on the least profile: the two roles alone open every part.
+        User trainer = WCF_AppTestRoles.account('dogstr', WCF_AppTestRoles.minimumAccess(), new List<String>{ WCF_AppTestRoles.APP, 'WCF_Track_K9', 'WCF_Handler_Uploads', 'WCF_Training_Staff' });
+        System.runAs(trainer) {
+            Map<String, Object> r = call('GET', 'training', girl, null);
+            System.assertEquals(200, r.get('_status'), r);
+            System.assertEquals(girl, r.get('dogId'));
+            System.assertEquals(2, ((List<Object>) r.get('evaluations')).size(), 'every result, and only this dog');
+            System.assertEquals('Again in a store', first(r.get('evaluations')).get('conditions'));
+            System.assertEquals(12.5, (Decimal) first(r.get('courses')).get('hours'));
+            System.assertEquals(1, ((List<Object>) r.get('levels')).size(), 'the newest answer only');
+            System.assertEquals(70, (Decimal) first(r.get('levels')).get('percent'));
+            System.assertEquals(1, ((List<Object>) r.get('sessions')).size());
+            System.assertEquals('Calm', first(r.get('sessions')).get('note'));
+            Map<String, Object> logged = (Map<String, Object>) r.get('logged');
+            System.assertEquals(2, (Decimal) logged.get('sessions'), 'the totals count every session');
+            System.assertEquals(50, (Decimal) logged.get('minutes'));
+            System.assertEquals('ZZTEST module', first(first(r.get('handlers')).get('modules')).get('title'));
+            System.assert(!JSON.serialize(r).contains('SECRET'), 'staff notes stay in Salesforce');
+
+            r = call('GET', 'training', loner, null);
+            System.assertEquals(0, (Decimal) ((Map<String, Object>) r.get('logged')).get('sessions'));
+            System.assertEquals(null, ((Map<String, Object>) r.get('logged')).get('last'));
+            System.assertEquals(400, call('GET', 'training', 'nope', null).get('_status'));
+        }
+        User uploadsOnly = WCF_AppTestRoles.account('dogsup', WCF_AppTestRoles.minimumAccess(), new List<String>{ WCF_AppTestRoles.APP, 'WCF_Track_K9', 'WCF_Handler_Uploads' });
+        System.runAs(uploadsOnly) {
+            Map<String, Object> r = call('GET', 'training', girl, null);
+            System.assertEquals(200, r.get('_status'), r);
+            System.assertEquals(null, r.get('handlers'), 'modules are for the Handler training role');
+        }
+    }
+
     @IsTest
     static void withoutTheRoleNothing() {
         User u = WCF_AppTestRoles.account('dogsno', WCF_AppTestRoles.minimumAccess(), new List<String>{ WCF_AppTestRoles.APP });
@@ -169,6 +227,7 @@ private class WCF_AppDogsTest {
             System.assertEquals(403, call('GET', 'dogs', null, null).get('_status'));
             System.assertEquals(403, call('GET', 'dog', girl, null).get('_status'));
             System.assertEquals(403, call('GET', 'labs', null, null).get('_status'));
+            System.assertEquals(403, call('GET', 'training', girl, null).get('_status'));
             System.assertEquals(403, call('POST', 'dna', null, new Map<String, Object>{ 'dog' => girl }).get('_status'));
             System.assertEquals(403, call('POST', 'heat', null, new Map<String, Object>{ 'dog' => girl }).get('_status'));
         }
