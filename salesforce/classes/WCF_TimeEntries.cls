@@ -73,8 +73,12 @@ public with sharing class WCF_TimeEntries {
         return t.Started_At__c != null && t.Minutes__c == null;
     }
 
+    /** The press of Save the app is adding time for (WCF_SaveOnce.key). Put on the new record here, because staff have no access to the field. */
+    public static String pressKey;
+
     public static void beforeSave(List<WCF_Time_Entry__c> rows, Map<Id, WCF_Time_Entry__c> old) {
         if (WCF_PersonMerge.moving) return;   // two records of one person merged or taken apart again: only who it is about changes
+        if (old == null && pressKey != null && rows.size() == 1) rows[0].Save_Key__c = pressKey;
         Date today = todayEt();
         Set<Id> startingFor = new Set<Id>();
         for (WCF_Time_Entry__c t : rows) {

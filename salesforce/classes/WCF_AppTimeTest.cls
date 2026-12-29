@@ -90,6 +90,31 @@ private class WCF_AppTimeTest {
     }
 
     @IsTest
+    static void onePressOfSaveIsOneEntry() {
+        Map<String, Object> once = entry(today(), 25, 'Grants', 'General');
+        once.put('key', 'press-0000000000000001');
+        Id first;
+        System.runAs(staff()) {
+            first = (Id) ((Map<String, Object>) call('POST', 'save', null, once).get('entry')).get('id');
+            Map<String, Object> again = call('POST', 'save', null, once);
+            System.assertEquals(200, again.get('_status'), again);
+            System.assertEquals(first, ((Map<String, Object>) again.get('entry')).get('id'), 'the answer was lost and it was sent again');
+            Id me = UserInfo.getUserId();
+            System.assertEquals(1, [SELECT COUNT() FROM WCF_Time_Entry__c WHERE OwnerId = :me]);
+            // The same words without a key, or with the next press's, are more time.
+            System.assertEquals(200, call('POST', 'save', null, entry(today(), 25, 'Grants', 'General')).get('_status'));
+            once.put('key', 'press-0000000000000002');
+            System.assertEquals(200, call('POST', 'save', null, once).get('_status'));
+            System.assertEquals(3, [SELECT COUNT() FROM WCF_Time_Entry__c WHERE OwnerId = :me]);
+        }
+        // Someone else's press with the same key is their own entry.
+        System.runAs(admin()) {
+            once.put('key', 'press-0000000000000001');
+            System.assertNotEquals(first, (Id) ((Map<String, Object>) call('POST', 'save', null, once).get('entry')).get('id'));
+        }
+    }
+
+    @IsTest
     static void refusesBadInput() {
         System.runAs(staff()) {
             System.assertEquals(400, call('POST', 'save', null, entry(today(), 0, 'Grants', 'General')).get('_status'));
@@ -213,6 +238,9 @@ private class WCF_AppTimeTest {
             System.assertEquals('Outreach and follow-up', e.get('activity'));
             System.assertEquals(c.Id, e.get('personId'));
             System.assertEquals('After outreach', e.get('source'));
+            Map<String, Object> tap = new Map<String, Object>{ 'outreachId' => (String) o.Id, 'minutes' => 5, 'key' => 'press-0000000000000003' };
+            Object once = ((Map<String, Object>) call('POST', 'outreach', null, tap).get('entry')).get('id');
+            System.assertEquals(once, ((Map<String, Object>) call('POST', 'outreach', null, tap).get('entry')).get('id'), 'one tap is one entry');
             System.assertEquals(400, call('POST', 'outreach', null, new Map<String, Object>{ 'outreachId' => (String) o.Id, 'minutes' => 481 }).get('_status'));
             System.assertEquals(400, call('POST', 'outreach', null, new Map<String, Object>{ 'outreachId' => (String) c.Id, 'minutes' => 5 }).get('_status'));
         }
