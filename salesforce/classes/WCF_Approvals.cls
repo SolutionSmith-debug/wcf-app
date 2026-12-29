@@ -12,7 +12,10 @@
  *  - A second qualified person approves as well when the table says so (always, or for exports with clinical data).
  *  - What was asked cannot change after it is sent, so the approver approves exactly that.
  *  - Above the table's amount limit staff cannot approve: the request is sent to the board, which makes a draft
- *    Decision item for the Secretary. Only a verified board disposition brings it back (WCF_Board sets fromBoard).
+ *    Decision item for the Secretary. Only a verified board disposition brings it back (WCF_Board sets fromBoard). When the
+ *    Secretary records the item as Withdrawn or Information only, the request closes as Withdrawn.
+ *  - The person who asked can withdraw a request while it waits. A merge the app carries out can be withdrawn after its
+ *    approval as well, until it is done: when a record changed since, that approval no longer fits and they ask again.
  *  - An approval expires; the action is recorded as Done with its evidence before then.
  *  - Payments are not a request type: all payments are final and the app never releases or refunds one.
  *  - Nothing is deleted outside a sandbox.
@@ -30,7 +33,9 @@ public without sharing class WCF_Approvals {
     public static Boolean fromBoard = false;
 
     /** What was asked: fixed once sent. */
-    static final List<String> CONTENT = new List<String>{
+    /** The key of the press this insert comes from (WCF_AppApprovals), so pressing Send again after a lost answer finds this request. */
+    public static String saveKey;
+    static final List<String> CONTENT = new List<String>{ 'Save_Key__c',
         'Request_Type__c', 'Title__c', 'Reason__c', 'Before__c', 'After__c', 'Touches__c', 'Audience__c', 'Purpose__c', 'Scope__c',
         'Delivery__c', 'Clinical_Data__c', 'Evidence__c', 'Recovery_Path__c', 'Amount__c', 'Requested_By__c', 'Requested_On__c', 'Authority__c'
     };
@@ -91,11 +96,18 @@ public without sharing class WCF_Approvals {
     public static String partFor(WCF_Decision_Authority__c a, WCF_Approval_Request__c r, Id uid) {
         if (a == null || uid == r.Requested_By__c) return null;
         Boolean decides = decides(a, r.Requested_By__c, uid);
-        if (decides && r.First_Approved_By__c == null) return 'approver';
+        // The named second person's part comes first, even when any admin may give the other one: otherwise their yes could
+        // land as the approver's, and nobody would be left to give theirs.
         if (needsSecond(a, r) && a.Second_Approver__c == uid && r.Second_Approved_By__c == null && r.First_Approved_By__c != uid) return 'second';
         // Someone who already gave their part can still refuse or refer it.
         if (decides) return 'approver';
         return null;
+    }
+
+    /** Is this user's own yes still needed? Someone who gave theirs, or whose part another admin gave, can only refuse or refer it. */
+    public static Boolean needsYes(String part, WCF_Approval_Request__c r, Id uid) {
+        if (part == null || r.First_Approved_By__c == uid || r.Second_Approved_By__c == uid) return false;
+        return part == 'second' || r.First_Approved_By__c == null;
     }
 
     static Boolean blank(Object v) { return v == null || (v instanceof String && String.isBlank((String) v)); }
@@ -132,6 +144,7 @@ public without sharing class WCF_Approvals {
             r.Requested_By__c = UserInfo.getUserId();
             r.Requested_On__c = System.now();
             r.Status__c = WAITING;
+            r.Save_Key__c = saveKey;
             for (String f : STAMPS) r.put(f, null);
             r.Decision_Note__c = null;
             r.Done_Evidence__c = null;
@@ -210,7 +223,7 @@ public without sharing class WCF_Approvals {
             if (keyOf(o.Request_Type__c) == 'merge' && WCF_PersonMerge.isAboutMe(o.Id)) return 'own_record';
             if (r.Status__c == DECLINED || r.Status__c == BOARD) {
                 if (String.isBlank(r.Decision_Note__c)) return 'note_required';
-                if (r.Status__c == BOARD && part != 'approver') return 'not_approver';
+                if (r.Status__c == BOARD && !decides(a, o.Requested_By__c, uid)) return 'not_approver';
                 if (r.Status__c == BOARD) r.Board_Item__c = WCF_Board.itemFromRequest(o, r.Decision_Note__c);
                 stampDecision(r, uid);
                 return null;
@@ -221,6 +234,7 @@ public without sharing class WCF_Approvals {
             if (overLimit(a, o)) return 'over_limit';
             if (part == 'approver') {
                 if (o.First_Approved_By__c != null) return 'already_approved';
+                if (o.Second_Approved_By__c == uid) return 'same_person';
                 r.First_Approved_By__c = uid;
                 r.First_Approved_On__c = System.now();
             } else {
@@ -240,10 +254,15 @@ public without sharing class WCF_Approvals {
             return null;
         }
         if (o.Status__c == BOARD) {
-            if (!fromBoard || (r.Status__c != APPROVED && r.Status__c != DECLINED)) return 'awaiting_board';
+            if (!fromBoard || (r.Status__c != APPROVED && r.Status__c != DECLINED && r.Status__c != WITHDRAWN)) return 'awaiting_board';
             stampDecision(r, uid);
             if (r.Status__c == APPROVED) r.Expires_On__c = Date.today().addDays(a == null || a.Expires_After_Days__c == null ? 14 : a.Expires_After_Days__c.intValue());
             return null;
+        }
+        // An approved merge that hasn't run: once it has, its request is Done, so this can't take back a merge.
+        if (o.Status__c == APPROVED && r.Status__c == WITHDRAWN) {
+            if (!requester) return 'not_yours';
+            return keyOf(o.Request_Type__c) == 'merge' && WCF_PersonMerge.ownsRequest(o.Id) ? null : 'bad_change';
         }
         if (o.Status__c == APPROVED && r.Status__c == DONE) {
             if (!requester && !decides(a, o.Requested_By__c, uid)) return 'not_yours';
@@ -275,6 +294,8 @@ public without sharing class WCF_Approvals {
             if (a.Second_Review__c == null) a.Second_Review__c = 'Never';
             // Data that has left WCF can't be pulled back: only a person named for it decides (Seth, Dec 23 2026).
             if (a.Any_Admin__c == true && keyOf(a.Request_Type__c) == 'export') a.addError('named_only');
+            // Two parts need two people: the second person can't also be the approver or the alternate.
+            if (a.Second_Review__c != 'Never' && a.Second_Approver__c != null && (a.Second_Approver__c == a.Approver__c || a.Second_Approver__c == a.Alternate__c)) a.addError('second_same_person');
             if (a.Expires_After_Days__c != null && (a.Expires_After_Days__c < 1 || a.Expires_After_Days__c > 365)) a.addError('bad_days');
             if (a.Max_Amount__c != null && a.Max_Amount__c < 0) a.addError('bad_amount');
         }

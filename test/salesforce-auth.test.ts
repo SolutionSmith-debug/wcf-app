@@ -166,6 +166,20 @@ describe("Log in with Salesforce", () => {
     }
   });
 
+  it("after a quiet sign-out only the person whose page it was comes back to it", async () => {
+    salesforce();
+    const mine = (await (await call(e, `${BASE}/api/session`, { cookie: await fullSignIn() })).json<{ page: string }>()).page;
+    expect(mine).toMatch(/^[0-9a-f]{32}$/);
+    const lands = async (whose: string, path = "/person/003WK000000TEST1AA?tab=a") => {
+      const start = await call(e, `${BASE}/auth/login?return=${encodeURIComponent(path)}&for=${encodeURIComponent(whose)}`);
+      return (await call(e, `${BASE}/auth/callback?code=abc&state=${new URL(start.headers.get("location")!).searchParams.get("state")!}`)).headers.get("location");
+    };
+    expect(await lands(mine)).toBe("/person/003WK000000TEST1AA?tab=a");
+    expect(await lands("0".repeat(32))).toBe("/");
+    for (const bad of ["", "x", `${mine} `, mine.toUpperCase() + "0"]) expect(await lands(bad), bad).toBe("/");
+    for (const evil of ["//evil.example", "https://evil.example", "/a b"]) expect(await lands(mine, evil)).toBe("/");
+  });
+
   it("refreshes an expired access token once, then signs out if Salesforce refuses", async () => {
     const { seen } = salesforce({ apexStatus: [401, 200] });
     const ck = await fullSignIn();

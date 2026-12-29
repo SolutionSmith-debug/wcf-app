@@ -183,6 +183,35 @@ private class WCF_PersonMergeTest {
         System.assertEquals(2, [SELECT COUNT() FROM Contact WHERE Id IN (:k, :g)]);
     }
 
+    /** Both records were offered the same class. The open offer holds the one key a person has for a class; after an undo each has their own again. */
+    @IsTest
+    static void seatOffersTakeTheKeyOfWhoeverTheyAreWith() {
+        Id k = keep().Id, g = gone().Id;
+        Date day = Date.today().addDays(30);
+        Cohort__c c = new Cohort__c(Name = 'ZZTEST Merge class', Status__c = 'Planned', Capacity__c = 15, Cohort_Type__c = 'Veteran', MailChimp_Segment_ID__c = 123456,
+            MailChimp_Tag__c = 'ZZTEST Merge class', Start_Date__c = day, Session_1_Date__c = day);
+        insert c;
+        WCF_CohortSeats.systemOffer = true;
+        WCF_Seat_Offer__c past = new WCF_Seat_Offer__c(Contact__c = k, Cohort__c = c.Id, Status__c = 'Declined'), open = new WCF_Seat_Offer__c(Contact__c = g, Cohort__c = c.Id, Status__c = 'Offered');
+        insert new List<WCF_Seat_Offer__c>{ past, open };
+        WCF_CohortSeats.systemOffer = false;
+        Id mid = (Id) ask(k, g, null).get('id');
+        approve(mid);
+        Test.startTest();
+        Map<String, Object> r = post('Asker', 'run', new Map<String, Object>{ 'id' => mid });
+        System.assertEquals('merged', r.get('state'), String.valueOf(r));
+        String mine = k + ':' + c.Id;
+        System.assertEquals(mine, [SELECT Offer_Key__c FROM WCF_Seat_Offer__c WHERE Id = :open.Id].Offer_Key__c);
+        System.assertEquals(mine + '#1', [SELECT Offer_Key__c FROM WCF_Seat_Offer__c WHERE Id = :past.Id].Offer_Key__c);
+        r = post('Asker', 'undo', new Map<String, Object>{ 'id' => mid, 'reason' => 'They are two people after all' });
+        System.assertEquals('undone', r.get('state'), String.valueOf(r));
+        Test.stopTest();
+        WCF_Seat_Offer__c back = [SELECT Contact__c, Offer_Key__c FROM WCF_Seat_Offer__c WHERE Id = :open.Id];
+        System.assertNotEquals(k, back.Contact__c);
+        System.assertEquals(back.Contact__c + ':' + c.Id, back.Offer_Key__c);
+        System.assert([SELECT Offer_Key__c FROM WCF_Seat_Offer__c WHERE Id = :past.Id].Offer_Key__c.startsWith(mine));
+    }
+
     /** On its own, so the 100 queries a test may use are there for the whole merge and undo below. */
     @IsTest
     static void aMergeRunsOnceAndOnlyTheOneWhoAskedUndoesIt() {
@@ -295,6 +324,26 @@ private class WCF_PersonMergeTest {
         System.runAs(u('Asker')) { System.assertEquals(true, call('GET', 'one', new Map<String, String>{ 'id' => mid }, null).get('changed')); }
         System.assertEquals(2, [SELECT COUNT() FROM Contact WHERE Id IN (:k, :g)]);
         System.assertEquals('Approved', [SELECT Request__r.Status__c FROM WCF_Merge__c WHERE Id = :mid].Request__r.Status__c, 'a merge that stops uses up nothing');
+    }
+
+    /** A merge that was approved and can't run no longer shuts the pair until the approval runs out. */
+    @IsTest
+    static void whoAskedCanWithdrawAnApprovedMergeAndAskAgain() {
+        Id k = keep().Id, g = gone().Id;
+        Id mid = (Id) ask(k, g, null).get('id');
+        approve(mid);
+        Id req = [SELECT Request__c FROM WCF_Merge__c WHERE Id = :mid].Request__c;
+        update new Contact(Id = g, Email = 'someone.else@example.org');
+        Test.startTest();
+        System.assertEquals('already_asked', ask(k, g, null).get('error'));
+        System.runAs(u('Decider')) {
+            try { update new WCF_Approval_Request__c(Id = req, Status__c = 'Withdrawn'); System.assert(false, 'someone else withdrew it'); }
+            catch (DmlException e) { System.assertEquals('not_yours', e.getDmlMessage(0)); }
+        }
+        System.runAs(u('Asker')) { update new WCF_Approval_Request__c(Id = req, Status__c = 'Withdrawn'); }
+        System.assertEquals('not_approved', post('Asker', 'run', new Map<String, Object>{ 'id' => mid }).get('error'));
+        System.assertEquals('waiting', ask(k, g, null).get('state'));
+        Test.stopTest();
     }
 
     @IsTest

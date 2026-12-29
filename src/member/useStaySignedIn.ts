@@ -15,8 +15,11 @@ export const BUSY_EVENT = "wcf:busy";
  * After a save was refused because the sign-in is over, the page stays so what they typed can be copied. It goes after 30
  * minutes without a touch, or once a check finds someone else signed in here. Signed in again in another tab, it carries on.
  */
-export function useStaySignedIn(idleSeconds: number, onEnd: (why: string) => void): { minutesLeft: number | null; stay: () => void } {
+export function useStaySignedIn(idleSeconds: number, onEnd: (why: string) => void): { minutesLeft: number | null; stay: () => void; cant: boolean } {
   const [minutesLeft, setLeft] = useState<number | null>(null);
+  /** "Stay signed in" was pressed and WCF couldn't be reached. */
+  const [cant, setCant] = useState(false);
+  const pressed = useRef(false);
   const input = useRef(Date.now()), contact = useRef(Date.now()), asking = useRef(false);
   /** While the page is only being kept for its typing: when it was, or when it last asked again. 0 = it isn't. */
   const kept = useRef(0);
@@ -32,9 +35,12 @@ export function useStaySignedIn(idleSeconds: number, onEnd: (why: string) => voi
       contact.current = Date.now();
       kept.current = 0;
       setLeft(null);
+      setCant(false);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401 && (!kept.current || e.code === "someone_else")) onEnd(e.code);
+      else if (pressed.current) setCant(true);
     } finally {
+      pressed.current = false;
       asking.current = false;
     }
   }, [onEnd]);
@@ -73,5 +79,5 @@ export function useStaySignedIn(idleSeconds: number, onEnd: (why: string) => voi
     };
   }, [onEnd, ping, idleSeconds]);
 
-  return { minutesLeft, stay: () => void ping() };
+  return { minutesLeft, cant, stay: () => { pressed.current = true; setCant(false); void ping(); } };
 }

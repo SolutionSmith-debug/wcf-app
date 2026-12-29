@@ -73,6 +73,8 @@ export interface ReviewRow { id: string; personId: string; name: string | null; 
 export interface OutboxMail { id: number; at: string; to: string; subject: string; text: string }
 export interface SessionInfo {
   user: { name: string };
+  /** Whose page this is, so only they come back to it after a quiet sign-out. */
+  page: string;
   /** The track they are on, for their menu and filters. */
   mine: MyTrack;
   org: string;
@@ -299,6 +301,8 @@ export interface MemberSessionInfo {
   /** Whose page this is: sent back with every call (page-mark.ts). */
   page: string;
   idleSeconds: number; expiresAt: number; sampleData: boolean; noticesChanged: boolean;
+  /** The version of the notices in force when the app last answered. */
+  notices: string;
   /** The service dog application can be opened here. */
   applyOpen: boolean;
   /** The member community is in the app here (it may still be closed by WCF: the page says so). */

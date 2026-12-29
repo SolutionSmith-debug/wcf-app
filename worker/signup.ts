@@ -3,7 +3,7 @@
 // Seth, Dec 23 2026: volunteers and donors get accounts too, and anyone can create one "after an emailed code".
 //   GET  /         {open}: whether this app takes sign-ups
 //   POST /start    {email, botToken}: email a code. The answer is the same for every address
-//   POST /finish   {code, first, last, password, photo, accept, shared}: check the code, find or make the Contact, open the account
+//   POST /finish   {code, first, last, password, photo, accept, notices, shared}: check the code, find or make the Contact, open the account
 //
 // The code proves the address is theirs, not who they are: people share one. So Salesforce decides which Contact it can
 // be (Apex WCF_MemberSignup): a new one, or the single Contact with that address and name that is in no program. In any
@@ -16,7 +16,7 @@
 import { Hono } from "hono";
 import { open, sha256Hex } from "./crypto";
 import { useMock } from "./data";
-import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
+import { jsonObject, requireAppWrite, troubleName } from "./guard";
 import { isRecordId, serviceFetch, serviceReady } from "./member-data";
 import { botNo, from, log, mailLater, mailWait, network, noInput, origin, sixDigitCode, wait } from "./member";
 import {
@@ -30,12 +30,12 @@ import { audit } from "./session";
 import { SalesforceError } from "./salesforce";
 import { botCheck, botSiteKey } from "./turnstile";
 import type { Env, MemberVars } from "./types";
-import { NOTICE_VERSION } from "../src/legal/version";
+import { versionShown } from "../src/legal/version";
 
 const BASE = "/services/apexrest/wcfmembersignup/v1";
 /** Codes to one address from everywhere. Tighter than a password reset, because here the address may be a stranger's. */
 const SIGNUP_MAIL_LIMIT: Limit = { free: 8, capS: 3600 };
-const FIELDS = ["code", "first", "last", "password", "photo", "accept", "shared"];
+const FIELDS = ["code", "first", "last", "password", "photo", "accept", "notices", "shared"];
 const REASONS: readonly ReviewReason[] = ["same_email", "has_records", "other_name"];
 
 export function signupOpen(env: Env, url: string): boolean {
@@ -133,11 +133,11 @@ signup.post("/finish", requireAppWrite, noInput, async (c) => {
       await releaseCode(c.env, row);
       await log(c, "member.photo", who.contactId, "error", "added");
       if (e instanceof PhotoRefused) return c.json({ error: e.code === "bad_file" || e.code === "too_big" ? e.code : "rejected" }, 400);
-      console.error("member_signup_photo_failed", e instanceof MemberServiceOff ? "not_connected" : sfAnswer(e).error);
+      console.error("member_signup_photo_failed", e instanceof MemberServiceOff ? "not_connected" : troubleName(e));
       return c.json({ error: "photo_unsaved" }, 503);
     }
     await log(c, "member.photo", who.contactId, "ok", "added");
-    const id = await openAccount(c.env, who.inviteId, await hashPassword(memberKey(c.env), pw), NOTICE_VERSION);
+    const id = await openAccount(c.env, who.inviteId, await hashPassword(memberKey(c.env), pw), versionShown(b.notices));
     await useCode(c, row);
     if (!id) return c.json({ error: "already_joined" }, 409);
     await clearSlowDown(c.env, "mail", from(c, eMac));
@@ -149,7 +149,7 @@ signup.post("/finish", requireAppWrite, noInput, async (c) => {
   } catch (e) {
     // Salesforce didn't answer. Nothing is half done that trying again doesn't finish.
     await releaseCode(c.env, row);
-    console.error("member_signup_failed", e instanceof MemberServiceOff ? "not_connected" : sfAnswer(e).error);
+    console.error("member_signup_failed", e instanceof MemberServiceOff ? "not_connected" : troubleName(e));
     return c.json({ error: "signup_unfinished" }, 503);
   }
 });

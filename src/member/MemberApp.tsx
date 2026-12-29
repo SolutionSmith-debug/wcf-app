@@ -65,6 +65,7 @@ export default function MemberApp({ page: at, n, event, tab, lift, mine, view, c
   const enter = useCallback(async () => {
     const session = await memberApi.openSession();
     setState({ kind: "in", session });
+    return session;
   }, []);
   const check = useCallback(() => {
     setState({ kind: "loading" });
@@ -92,13 +93,24 @@ export default function MemberApp({ page: at, n, event, tab, lift, mine, view, c
     return () => { tabs.current = null; t.close(); };
   }, []);
 
+  /** Where a quiet sign-out found them, and whose page it was: the same person comes back to it (Seth, Dec 28 2026). In this page's memory only. */
+  const left = useRef<{ mark: string; path: string } | null>(null);
+  const mark = useRef<string | null>(null);
+  if (state.kind === "in") mark.current = state.session.page;
+
   const onIn = useCallback(async () => {
-    await enter();
+    const was = left.current;
+    left.current = null;
+    const now = await enter();
+    if (was && was.mark === now.page) return navigate(was.path);
     // Signing in on the application page carries on with the application.
     if (page !== "apply") navigate("/member");
   }, [enter, page]);
   const end = useCallback((why: string) => {
     if (why === "out" || why === "everywhere") tabs.current?.postMessage("out");
+    // More than one call can find the sign-in over: only the first is still on the page.
+    if (signedIn.current) left.current = (why === "idle" || why === "expired") && mark.current ? { mark: mark.current, path: location.pathname + location.search } : null;
+    signedIn.current = false;
     setState({ kind: "out", ended: why === "unauthenticated" ? null : why });
     navigate("/member/signin");
   }, []);
@@ -132,7 +144,7 @@ const NO_DOG: HandlerInfo = { handler: false, dogs: [] };
 /** The signed-in pages share one frame, menu, sign-out warning and notices banner. */
 function SignedIn({ page, n, event, tab, lift, mine, view, command, athlete, post, session, onEnd, refresh }: { page: SignedInPage; n?: number; event?: string; tab?: FitnessTab; lift?: LiftPlace; mine?: MinePlace; view?: ModuleView; command?: string; athlete?: string; post?: string; session: MemberSessionInfo; onEnd: (why: string) => void; refresh: () => Promise<void> }) {
   const a = useAction(memberError);
-  const { minutesLeft, stay } = useStaySignedIn(session.idleSeconds, onEnd);
+  const { minutesLeft, cant, stay } = useStaySignedIn(session.idleSeconds, onEnd);
   const signOut = useCallback(() => void a.run(async () => { await memberApi.signOut(); onEnd("out"); }), [a, onEnd]);
   // Dog handlers get more pages. Asked once per visit. Any trouble leaves those pages out of the menu, and one opened
   // directly says to try again: never that their dog isn't placed with them, which nobody checked.
@@ -155,14 +167,14 @@ function SignedIn({ page, n, event, tab, lift, mine, view, command, athlete, pos
 
   return (
     <MemberFrame title={page === "home" && supporter ? "Home" : TITLES[page]} onSignOut={signOut} sample={session.sampleData} shared={session.sharedAccount} menu={page === "dogLessons" || page === "oneOnOne" ? "training" : page === "dogTag" ? "dog" : page === "fitness" && tab === "leaderboard" ? "leaderboard" : page === "dogHealth" || page === "dogFood" ? "dog" : page} handler={handler?.handler === true} community={session.communityOpen} fitness={session.fitnessOpen} labs={session.labsOpen} shop={session.shopOpen} program={who.me?.program === true} place={place}>
-      {session.noticesChanged && <NoticesChanged refresh={refresh} />}
+      {session.noticesChanged && <NoticesChanged version={session.notices} refresh={refresh} />}
       <Message msg={a.msg} />
       {waiting || lost || dogDown ? (who.down || dogDown ? (
         <p className="error" role="alert">We can&rsquo;t show this page right now. <button type="button" className="link-btn" onClick={() => { if (who.down) who.retry(); if (dogDown) dog.retry(); }}>Try again</button></p>
       ) : <p className="empty">Loading…</p>) : (
         <Pages page={page} n={n} event={event} tab={tab} lift={lift} mine={mine} view={view} command={command} athlete={athlete} post={post} session={session} onEnd={onEnd} me={who.me} handler={handler} setHandler={setHandler} dog={dog} />
       )}
-      {minutesLeft !== null && <StillThere minutes={minutesLeft} onStay={stay} onOut={signOut} />}
+      {minutesLeft !== null && <StillThere minutes={minutesLeft} cant={cant} msg={a.msg} onStay={stay} onOut={signOut} />}
     </MemberFrame>
   );
 }

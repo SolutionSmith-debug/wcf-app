@@ -26,11 +26,11 @@ const item = (id: string, reason: string, personName = "Ann Example") => ({
   openedOn: "2026-12-20T00:00:00Z", ageDays: 1, overdue: false, nextAction: "Call", mine: false, phone: "(555) 010-0177", email: "row@example.org",
 });
 
-interface Fake { agents: boolean; identityUser: string; seen: { url: string; method: string; body: string | null }[]; cimd: unknown }
+interface Fake { agents: boolean; identityUser: string; seen: { url: string; method: string; body: string | null }[]; cimd: unknown; more: number }
 
 /** Salesforce (and an agent app's metadata document) as this test needs them. */
 function salesforce(over: Partial<Fake> = {}): Fake {
-  const f: Fake = { agents: true, identityUser: USER, seen: [], cimd: null, ...over };
+  const f: Fake = { agents: true, identityUser: USER, seen: [], cimd: null, more: 0, ...over };
   let n = 0;
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
@@ -54,7 +54,7 @@ function salesforce(over: Partial<Fake> = {}): Fake {
         work: [item(RISK_ITEM, "High-Risk Result"), item(OPEN_ITEM, "New Interest"), item("a0XWK000003CHKAAAA", "Check-in Follow-up")],
       });
     }
-    if (url.startsWith(`${SF}/work?`)) return json({ asOf: "x", items: [item(RISK_ITEM, "High-Risk Result"), item(OPEN_ITEM, "New Interest")] });
+    if (url.startsWith(`${SF}/work?`)) return json({ asOf: "x", more: f.more, items: [item(RISK_ITEM, "High-Risk Result"), item(OPEN_ITEM, "New Interest")] });
     if (url.startsWith(`${SF}/person?`)) {
       return json({
         asOf: "x", person: { id: PERSON, name: "Ann Example", email: "ann@example.org" }, canViewScores: true,
@@ -371,6 +371,17 @@ describe("connecting an agent", () => {
     // The agent's key opens /mcp only, never the page's own address.
     for (const p of ["/api/todo", "/api/todo/shop"])
       expect((await call(e, `${BASE}${p}`, { headers: { authorization: `Bearer ${t.access_token}` } })).status).toBe(401);
+  });
+
+  it("a work list that was cut short says there are more, and never how many", async () => {
+    const f = salesforce();
+    const t = await keys(await connect());
+    const ask = async () => (await (await rpc(t.access_token, "tools/call", { name: "list_work", arguments: {} })).json<ToolResult>()).result;
+    expect((await ask()).structuredContent).not.toHaveProperty("note");
+    f.more = 4321;
+    const cut = await ask();
+    expect((cut.structuredContent as { note: string }).note).toMatch(/^There are more\./);
+    expect(JSON.stringify(cut)).not.toContain("4321");
   });
 
   it("a summary's lists carry no way to reach the people on them either", async () => {

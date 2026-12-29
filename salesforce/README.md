@@ -21,10 +21,10 @@ Sandbox (LetterFix) first; Production only after sign-off.
   Its only writes: `POST call` (a "Call Request" outreach, one waiting per person) and `POST rate` (an anonymous
   session rating in `Session_Feedback__c`).
 - Saving once: `classes/WCF_SaveOnce.cls` and `Save_Key__c` (unique) on `WCF_Practice_Session__c`, `WCF_Handler_Upload__c`,
-  `WCF_Workout_Log__c` and `WCF_Workbook_Entry__c`, and `Last_Try_Key__c` on `WCF_Outreach__c`. The app sends a random key with a
+  `WCF_Workout_Log__c`, `WCF_Workbook_Entry__c` and `WCF_Time_Entry__c`, and `Last_Try_Key__c` on `WCF_Outreach__c`. The app sends a random key with a
   save; when the answer was lost and it is sent again, the record made the first time comes back. The key starts with the
   person's own Id. Only Apex reads these fields, past field access, so no permission set names them. Deploy the fields and the
-  class first, then `WCF_AppApi`, `WCF_AppReach`, `WCF_MemberHandler`, `WCF_MemberFitness`, `WCF_MemberWorkbook`, and only then the Worker.
+  class first, then `WCF_AppApi`, `WCF_AppReach`, `WCF_MemberHandler`, `WCF_MemberFitness`, `WCF_MemberWorkbook`, `WCF_TimeEntries`, `WCF_AppTime`, and only then the Worker.
   `GET wcfmemberhandler/v1/stored?key=` says whether any record names a file in the app's storage: the daily run asks before
   it deletes one whose record nobody could confirm.
 - Dog handlers' uploads (training photos and videos, dog expense receipts, dog records):
@@ -908,7 +908,8 @@ Anyone can have an account, not only people in a program, and people in a progra
   which Contact a new account belongs to, once the person has typed a code emailed to them. No Contact with the address: one is
   made (Lead Source Web). Exactly one, with that name, in no program: that one. Anything else waits in the app's "Accounts
   to approve" and nothing is made or changed. When WCF already invited the address, the invited Contact counts only if
-  the name typed is theirs, so someone who shares the address never opens that record.
+  the name typed is theirs, so someone who shares the address never opens that record. The address is looked up in Email by its
+  index and in the other three email fields by Salesforce's search, then read again exactly: one query over all four reads every Contact.
 - `classes/WCF_AppPromote.cls` + test — `/services/apexrest/wcfpromote/v1/*`, `with sharing`, USER_MODE, custom permission
   `WCF_Website_Events`: the App events page. Lists every active, upcoming campaign of the three record types with its number
   of sign-ups, adds one, and changes an event's dates and `App_` fields. A campaign's name and `Description` are never changed.
@@ -1318,9 +1319,12 @@ anyone editing records in Salesforce.
     refuses to open that way (`named_only`). `setup/approval-rows.apex` makes the rows; then enter the person
     leadership picked for exports on that row. K9 costs have no limit for now, so any admin can approve a cost of any size
     (Seth, Dec 23 2026); to set one, fill in `Max_Amount__c` on the row. Payments are not a kind: all payments
-    are final and the app never releases or refunds one.
+    are final and the app never releases or refunds one. The second person can't be the approver or the alternate
+    (`second_same_person`), and their yes is always the second part, even when they are an admin.
   - `objects/WCF_Approval_Request__c` — one exact action asked for. What was asked can't change once sent; the
     asker can't approve it; over the limit it can only go to the board ("Awaiting board" makes a draft board item).
+    The asker can withdraw it while it waits, or an approved merge the app hasn't carried out yet. A board item recorded as
+    Withdrawn or Information only withdraws the request behind it, so it can be asked again.
   - `classes/WCF_Admins.cls` — the one place that says who an admin of the app is: an active user with the app sign-in, on
     no track, who has "Modify All Data" (a Salesforce administrator) or holds `WCF_Super_Admin`. A request of an any-admin kind is shared with
     every admin when it is sent; someone made an admin later gets the waiting ones when they next open Approvals or My work.

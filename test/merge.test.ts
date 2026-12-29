@@ -184,22 +184,29 @@ describe("words and shapes", () => {
       expect(clientTypes[k], k).toEqual(workerTypes[k]);
   });
 
-  it("never sends staff to withdraw a merge that can no longer be withdrawn", async () => {
-    // Only a request still waiting can be withdrawn, by whoever asked. The sample data keeps Salesforce's rule: an approved one is refused.
-    const e = makeEnv({ DEV_MOCK: "1" });
+  it("lets whoever asked withdraw a merge that was approved and can't run, and ask again", async () => {
+    // When a record changed after the approval, the merge is refused and no new request can be made while this one is open.
+    const e = makeEnv({ DEV_MOCK: "1" }), KEEP = "003SAMPLE0000001", GONE = "003SAMPLE0000032", MERGE = "a0XSAMPLE0009001";
     resetMergeMock();
     resetApprovalsMock();
     const ck = cookieFrom(await call(e, `${LOCAL}/auth/login`));
-    const approved = (await (await call(e, `${LOCAL}/api/approvals`, { cookie: ck })).json<ApprovalQueue>()).requests.find((r) => r.mergeId === "a0XSAMPLE0009001")!;
-    expect([approved.status, approved.mine, approved.canWithdraw]).toEqual(["Approved", true, false]);
-    expect(await (await call(e, `${LOCAL}/api/approvals/${approved.id}/withdraw`, { cookie: ck, method: "POST", write: true, body: "{}" })).json()).toEqual({ error: "bad_change" });
+    const get = async <T>(p: string) => (await call(e, `${LOCAL}/api/${p}`, { cookie: ck })).json<T>();
+    const withdraw = async (id: string) => (await call(e, `${LOCAL}/api/approvals/${id}/withdraw`, { cookie: ck, method: "POST", write: true, body: "{}" })).json<Record<string, unknown>>();
+    const requests = (await get<ApprovalQueue>("approvals")).requests;
+    const approved = requests.find((r) => r.mergeId === MERGE)!;
+    expect([approved.status, approved.mine, approved.canWithdraw]).toEqual(["Approved", true, true]);
+    expect((await get<MergePair>(`merge/pair/${KEEP}/${GONE}`)).compare.refusal).toBe("already_asked");
+    expect((await withdraw(approved.id)).status).toBe("Withdrawn");
+    expect((await get<MergeOne>(`merge/${MERGE}`)).state).toBe("withdrawn");
+    expect((await get<MergePair>(`merge/pair/${KEEP}/${GONE}`)).compare.refusal).toBeNull();
+    // Any other approved request stays as it was: only a merge that hasn't run can be taken back.
+    const other = requests.find((r) => r.status === "Approved" && r.mine && !r.mergeId)!;
+    expect(other.canWithdraw).toBe(false);
+    expect(await withdraw(other.id)).toEqual({ error: "bad_change" });
     resetMergeMock();
     resetApprovalsMock();
-    // So when the two records changed after the request was approved or sent to the board, the page must not say "withdraw".
-    expect(changedText("waiting", null)).toMatch(/Withdraw this request in Approvals/);
-    for (const state of ["approved", "board"] as const) expect(changedText(state, "Jan 4"), state).not.toMatch(/[Ww]ithdraw this request/);
-    expect(changedText("approved", "Mon, Jan 4")).toMatch(/Once the approval runs out \(it lasts to Mon, Jan 4\), look at the records again and ask again\./);
-    expect(changedText("approved", null)).toMatch(/Once the approval runs out, look/);
+    for (const state of ["waiting", "approved"] as const) expect(changedText(state), state).toMatch(/Whoever asked can withdraw this request in Approvals\./);
+    expect(changedText("board")).toMatch(/can't be withdrawn\. Once the board's answer is recorded, look at the records again and ask again\./);
   });
 });
 

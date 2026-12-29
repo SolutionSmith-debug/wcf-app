@@ -1,4 +1,5 @@
 import { ApiError, send } from "../lib/api";
+import { NOTICE_VERSION } from "../legal/version";
 import { markFor, setPageMark } from "../lib/page-mark";
 import { saveOnce } from "../lib/save-once";
 import type { Answers, Problem } from "../lib/form";
@@ -262,12 +263,12 @@ export const memberApi = {
   reset: (email: string, botToken?: string) => post<{ ok: true }>("/reset", { email, botToken }),
   finishReset: (code: string, password: string, shared: boolean) => post<{ next: "home" }>("/reset/finish", { code, password, shared }),
   /** photo: the framed JPEG, as base64. */
-  join: (v: { email: string; code: string; password: string; accept: boolean; shared: boolean; photo: string }, botToken?: string) => post<{ next: "home" }>("/join", { ...v, botToken }),
+  join: (v: { email: string; code: string; password: string; accept: boolean; shared: boolean; photo: string }, botToken?: string) => post<{ next: "home" }>("/join", { ...v, notices: NOTICE_VERSION, botToken }),
   resendInvite: (email: string, botToken?: string) => post<{ ok: true }>("/join/resend", { email, botToken }),
   /** Creating a volunteer or donor account without an invitation (worker/signup.ts). */
   signupOpen: () => send<{ open: boolean }>("/api/member/signup"),
   signupStart: (email: string, botToken?: string) => post<{ ok: true }>("/signup/start", { email, botToken }),
-  signupFinish: (v: { code: string; first: string; last: string; password: string; accept: boolean; shared: boolean; photo: string }) => post<{ next: "home" | "review" }>("/signup/finish", v),
+  signupFinish: (v: { code: string; first: string; last: string; password: string; accept: boolean; shared: boolean; photo: string }) => post<{ next: "home" | "review" }>("/signup/finish", { ...v, notices: NOTICE_VERSION }),
   botCheck: () => send<{ siteKey: string | null }>("/api/member/bot-check"),
   devices: () => send<{ devices: MemberDevice[] }>("/api/member/devices"),
   signOutDevice: (ref: string) => post<{ here: boolean; devices: MemberDevice[] }>("/devices/signout", { ref }),
@@ -277,7 +278,8 @@ export const memberApi = {
   removePasskey: (ref: string) => post<MemberPasskeys>("/passkeys/remove", { ref }),
   passkeyStart: () => post<{ options: Record<string, unknown> }>("/passkey/start"),
   passkeyFinish: (credential: Record<string, unknown>) => post<{ next: "home" }>("/passkey/finish", { credential }),
-  acceptNotices: () => post<{ ok: true }>("/notices"),
+  /** version: the one the page asked about, from its last check. */
+  acceptNotices: (version: string) => post<{ ok: true }>("/notices", { notices: version }),
   application: () => send<ApplicationData>("/api/member/application"),
   saveApplication: (answers: Answers, w: AppWindow) => post<{ savedOn: string | null; rev: string | null }>("/application/save", { answers, ...w }),
   addFile: (slot: string, file: Blob, w: AppWindow) =>
@@ -332,6 +334,7 @@ export function memberError(e: unknown): string {
     case "open_both": return "Open the terms and the privacy notice and read them first. Each opens in a new tab.";
     case "open_terms": return "Open the terms and read them first. They open in a new tab.";
     case "open_privacy": return "Open the privacy notice and read it first. It opens in a new tab.";
+    case "notices_changed": return "The notices changed again since you opened this page. Open both and read what's new, then agree.";
     case "bot_check": return "We couldn't confirm a person is using this page. Reload the page and try again.";
     case "bot_check_stuck": return "The security check didn't finish, so nothing was sent. Press the button again. If it keeps happening, turn off any ad blocker for this page, or try another browser.";
     case "bot_check_unavailable": return "We can't finish the security check right now. Wait a minute and try again.";
