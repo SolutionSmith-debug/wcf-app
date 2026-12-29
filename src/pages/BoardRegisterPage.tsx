@@ -43,7 +43,7 @@ const EXEC_FIELDS: Field[] = [
 /** The governance register: each document's adoption, and each seat's receipt, acknowledgment and signature. */
 export function BoardRegisterPage() {
   const { data, err, retry } = useData(() => api.boardRegister(), "register", { keep: true, text: refusalText });
-  const { data: me } = useData(() => api.boardMe(), "board-me", { keep: true, text: refusalText });
+  const { data: me, err: meErr, retry: meRetry } = useData(() => api.boardMe(), "board-me", { keep: true, text: refusalText });
   const [fresh, setFresh] = useState<Register | null>(null);
   const [adding, setAdding] = useState(false);
   const d = fresh ?? data;
@@ -55,6 +55,7 @@ export function BoardRegisterPage() {
     </div>
   );
   if (err) return <>{head}<LoadError err={err} retry={retry} /></>;
+  if (meErr) return <>{head}<LoadError err={meErr} retry={meRetry} /></>;
   if (!d || !me) return <>{head}<p className="empty">Loading…</p></>;
   const sec = me.secretary;
   const groups = DOC_KINDS.map((k) => ({ kind: k, docs: d.docs.filter((x) => x.kind === k) })).filter((g) => g.docs.length);
