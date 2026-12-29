@@ -11,7 +11,7 @@
 .es-note-form .field { margin: 14px 0 0; min-width: 0; }
 .es-row .es-note-form { border: 1px solid var(--line); border-radius: var(--r3); padding: 4px 14px 14px; margin: 8px 0 4px; box-sizing: border-box; }
 .es-note-form select { max-width: 100%; }
-.es-note-form fieldset.es-rating { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
+.es-note-form fieldset.es-rating { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .es-note-form fieldset.skills { margin-top: 14px; }
 
 .rows li.es-note { display: block; }

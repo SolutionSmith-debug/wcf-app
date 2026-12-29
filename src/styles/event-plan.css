@@ -12,7 +12,7 @@
 .ep-call li { border: 1px solid var(--line); border-left: 6px solid #DB0000; border-radius: var(--r3); padding: 10px 14px; overflow-wrap: anywhere; }
 .ep-call p { margin: 0; }
 .ep-tel { display: inline-flex; align-items: center; min-height: 44px; font-size: 20px; font-weight: 700; color: var(--ink); }
-.ep-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.ep-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
 .ep-edit { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px; max-width: 560px; }
 .ep-row .row-meta { display: block; margin: 0; }
 .rows li.ep-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
