@@ -106,7 +106,7 @@ global with sharing class WCF_AppInvoices {
             List<String> out = new List<String>();
             Map<String, Object> n = nightOf(i, l);
             WCF_Class_Rate__c approved = rateOf(i, l);
-            if (n == null || n.get('id') == null) out.add('none');
+            if (n == null || n.get('sessionId') == null) out.add('none');
             else if (n.get('happened') == 'cancelled') out.add('cancelled');
             else {
                 if (n.get('stage') != 'done') out.add('open');
@@ -168,7 +168,7 @@ global with sharing class WCF_AppInvoices {
             List<Object> shown = new List<Object>();
             for (Map<String, Object> c : classes) {
                 List<Object> ns = new List<Object>();
-                for (Object n : (List<Object>) c.get('nights')) { Map<String, Object> night = ((Map<String, Object>) n).clone(); night.remove('mine'); night.remove('id'); ns.add(night); }
+                for (Object n : (List<Object>) c.get('nights')) { Map<String, Object> night = ((Map<String, Object>) n).clone(); night.remove('mine'); ns.add(night); }
                 shown.add(new Map<String, Object>{ 'id' => c.get('id'), 'name' => c.get('name'), 'nights' => ns });
             }
             return new Map<String, Object>{ 'invoices' => invoices, 'rates' => onFile, 'classes' => shown };
@@ -179,9 +179,9 @@ global with sharing class WCF_AppInvoices {
     public static List<Object> waiting() {
         if (!allowed()) return null;
         List<Object> rows = new List<Object>();
-        Boolean any = false;
-        for (WCF_Class_Invoice__c i : SYS.all()) if (whyOf(i) != null) any = true;
-        if (!any) return rows;
+        Boolean open = false;
+        for (WCF_Class_Invoice__c i : SYS.all()) if (whyOf(i) != null) open = true;
+        if (!open) return rows;
         Desk d = new Desk();
         for (WCF_Class_Invoice__c i : d.all) {
             String why = whyOf(i);
