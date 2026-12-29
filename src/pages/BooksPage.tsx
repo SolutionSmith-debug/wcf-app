@@ -45,8 +45,8 @@ function NoFigures({ a, onRetry }: { a: Exclude<BooksAnswer, { state: "ok" }>; o
 
 /** What the connection is used for. Once Stripe payments go into the real books, they go over this same one. */
 const Rule = ({ adds }: { adds?: true }) => (adds
-  ? <p className="hint">This page only reads the Profit and Loss report, and nothing it reads is saved. The app also uses this connection to add Stripe payments to WCF&rsquo;s books each day. Without it, that stops too.</p>
-  : <p className="hint">This connection only reads the Profit and Loss report. It never changes WCF&rsquo;s books, and nothing it reads is saved.</p>);
+  ? <p className="hint">This page only reads the Profit and Loss report, and Card statements only what the credit cards owe. Nothing they read is saved. The app also uses this connection to add Stripe payments to WCF&rsquo;s books each day. Without it, that stops too.</p>
+  : <p className="hint">This connection only reads the Profit and Loss report, and for Card statements what the credit cards owe. It never changes WCF&rsquo;s books, and nothing it reads is saved.</p>);
 
 const REST = "everything else";
 /** The three biggest accounts have their own gray; the rest share the lightest. Money nobody has sorted is striped. */

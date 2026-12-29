@@ -245,7 +245,8 @@ global with sharing class WCF_AppAttendance {
     /** Where one make-up stands. Never the worksheet, the link or the watched segments. */
     @TestVisible static Map<String, Object> makeupOf(Attendance__c a, DateTime now) {
         String state;
-        String outcome = a.Makeup_Outcome__c == null ? '' : a.Makeup_Outcome__c;
+        // "Not finished ..." is only the mark that staff were told about it (WCF_Makeup): the make-up is past due.
+        String outcome = a.Makeup_Outcome__c == null || a.Makeup_Outcome__c.startsWith('Not finished') ? '' : a.Makeup_Outcome__c;
         if (a.Makeup_Completed__c != null) state = 'done';
         else if (outcome.startsWith('Moved')) state = 'moved';
         else if (outcome.startsWith('Dropped')) state = 'dropped';

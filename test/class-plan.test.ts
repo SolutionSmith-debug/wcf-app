@@ -4,11 +4,11 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { json, outside, type Seen } from "./member-helpers";
-import { cleanChange, cleanRule, shapeNextClass } from "../worker/next-class";
+import { cleanChange, cleanRule, shapeMissedBoard, shapeNextClass } from "../worker/next-class";
 import { cleanClassNote } from "../worker/class-notes";
 import { cleanFormTime, shapeFormTimes } from "../worker/form-time";
 import { TOOLS } from "../worker/agent-tools";
-import { howLong, missWords, nextInLine, type ClassNotes, type NextClass, type NextPerson } from "../src/lib/class-plan";
+import { howLong, missWords, nextInLine, type ClassNotes, type NextClass, type NextPerson, weekList } from "../src/lib/class-plan";
 import { datesPanel, datesProblem, monthsOn } from "../src/lib/class-dates";
 import { shapeDates } from "../worker/class-dates";
 
@@ -25,9 +25,11 @@ const board = (over: Record<string, unknown> = {}) => ({
   cohort: { id: K, name: "Class 9", start: "2027-02-02", dayTime: "Tuesdays, 7 PM", capacity: 12, offering: true, ...LEAK },
   expected: [person(), person({ ref: OFFER, state: "held", personId: BO, name: "Bo Example", from: "2027-01-01", to: "2027-03-01", fits: true }), person({ ref: null }), person({ state: "secret" }), person({ personId: "x" })],
   waiting: [person({ ref: null, state: "waiting", before: true }), person({ state: "enrolled" })], waitingTotal: 1,
-  missed: [{ enrollment: SEAT, personId: ANN, name: "Ann Example", cohortId: K2, cohort: "Class 8", weeks: [1, 3, 9, "4"], open: [5], atLimit: true, canMove: true, keep: false, reason: "LEAK" }, { enrollment: "x" }],
-  rule: { on: false, misses: 2, inARow: false }, canSetRule: true, ...over,
+  missed: [{ enrollment: SEAT, personId: ANN, name: "Ann Example", cohortId: K2, cohort: "Class 8", weeks: [1, 3, 9, "4"], open: [5], atLimit: true, canMove: true, last: "LEAK 2027", week1: false, flagged: true, keep: false, reason: "LEAK" }, { enrollment: "x" }],
+  rule: { misses: 2, inARow: false }, canSetRule: true, ...over,
 });
+/** What /missed, /keep, /roll and /rule answer: the same, without the seats. */
+const missedOnly = () => { const b = board() as Record<string, unknown>; return { asOf: b.asOf, missed: b.missed, rule: b.rule, canSetRule: b.canSetRule, waiting: "LEAK" }; };
 const notes = (over: Record<string, unknown> = {}) => ({
   cohort: { id: K, name: "Class 9", status: "Active", start: "2027-02-02", ...LEAK }, choices: ["Took part", "Took a strong part"], ...LEAK,
   people: [
@@ -53,7 +55,7 @@ const move = (over: Record<string, unknown> = {}) => ({ cohort: K, out: SEAT, pe
 
 beforeEach(async () => {
   for (const t of ["sessions", "audit_log", "throttle"]) await env.DB.exec(`DELETE FROM ${t}`);
-  answers = Object.fromEntries(["list", "change", "confirm", "keep", "roll", "rule"].map((s) => [`next-class/${s}`, () => json(board())]));
+  answers = Object.fromEntries(["list", "change", "confirm", "missed", "keep", "roll", "rule"].map((s) => [`next-class/${s}`, () => json(["list", "change", "confirm"].includes(s) ? board() : missedOnly())]));
   for (const s of ["list", "add", "remove"]) answers[`class-notes/${s}`] = () => json(notes());
   answers["form-time/all"] = () => json({ asOf: "2026-12-23T15:00:00Z", forms: [] });
 });
@@ -67,7 +69,7 @@ describe("the next class", () => {
     expect(d.expected.map((p) => [p.name, p.state, p.ref, p.fits])).toEqual([["Ann Example", "enrolled", SEAT, null], ["Bo Example", "held", OFFER, true]]);
     expect(Object.keys(d.expected[0]).sort()).toEqual(["before", "fits", "from", "name", "own", "personId", "ref", "since", "state", "to"]);
     expect(d.waiting).toHaveLength(1);
-    expect(d.missed).toEqual([{ enrollment: SEAT, personId: ANN, name: "Ann Example", cohortId: K2, cohort: "Class 8", weeks: [1, 3], open: [5], atLimit: true, canMove: true, keep: false }]);
+    expect(d.missed).toEqual([{ enrollment: SEAT, personId: ANN, name: "Ann Example", cohortId: K2, cohort: "Class 8", weeks: [1, 3], open: [5], atLimit: true, canMove: true, week1: false, flagged: true, keep: false }]);
     expect(raw).not.toMatch(/LEAK|example\.org|555-010|005WK|score/);
     const asked = seen.filter((s) => s.url.includes("next-class"));
     expect(asked.map((s) => [new URL(s.url).search, s.auth])).toEqual([[`?id=${K}`, "Bearer access-1"]]);
@@ -77,10 +79,10 @@ describe("the next class", () => {
 
   it("sends each step as checked, and logs the step and the record, never a name or the reason", async () => {
     const seen = world(), cookie = await signIn();
-    for (const [step, body] of [["change", move()], ["change", move({ person: null, reason: null })], ["confirm", { offer: OFFER }], ["keep", { enrollment: SEAT, keep: true }], ["roll", { enrollment: SEAT }], ["rule", { on: true, misses: 2, inARow: true }]] as const)
+    for (const [step, body] of [["change", move()], ["change", move({ person: null, reason: null })], ["confirm", { offer: OFFER }], ["keep", { enrollment: SEAT, keep: true }], ["roll", { enrollment: SEAT }], ["rule", { misses: 2, inARow: true }]] as const)
       expect((await post(cookie, `/next-class/${step}`, body)).status, step).toBe(200);
     expect(sent(seen)).toEqual([["/next-class/change", move()], ["/next-class/change", move({ person: null, reason: null })], ["/next-class/confirm", { offer: OFFER }],
-      ["/next-class/keep", { enrollment: SEAT, keep: true }], ["/next-class/roll", { enrollment: SEAT }], ["/next-class/rule", { on: true, misses: 2, inARow: true }]]);
+      ["/next-class/keep", { enrollment: SEAT, keep: true }], ["/next-class/roll", { enrollment: SEAT }], ["/next-class/rule", { misses: 2, inARow: true }]]);
     const rows = await log("next_class%");
     expect(rows.map((r) => [r.action, r.record_id, r.outcome, r.detail])).toEqual([["next_class.change", BO, "ok", null], ["next_class.change", SEAT, "ok", null], ["next_class.confirm", OFFER, "ok", null],
       ["next_class.keep", SEAT, "ok", null], ["next_class.roll", SEAT, "ok", null], ["next_class.rule", null, "ok", null]]);
@@ -91,13 +93,28 @@ describe("the next class", () => {
     const seen = world(), cookie = await signIn();
     for (const b of [move({ cohort: "x" }), move({ out: null, person: null }), move({ person: K }), move({ reason: "x".repeat(256) }), move({ reason: 5 }), { cohort: K, out: SEAT }, { ...move(), by: ANN }, [], "x"])
       expect((await post(cookie, "/next-class/change", b)).status, JSON.stringify(b)).toBe(400);
-    for (const [step, b] of [["confirm", {}], ["confirm", { offer: "x" }], ["keep", { enrollment: SEAT }], ["keep", { enrollment: SEAT, keep: "yes" }], ["roll", { enrollment: SEAT, to: K }], ["rule", { on: true, misses: 0, inARow: false }], ["rule", { on: true, misses: 7, inARow: false }], ["rule", { on: 1, misses: 2, inARow: false }]] as const)
+    for (const [step, b] of [["confirm", {}], ["confirm", { offer: "x" }], ["keep", { enrollment: SEAT }], ["keep", { enrollment: SEAT, keep: "yes" }], ["roll", { enrollment: SEAT, to: K }], ["rule", { misses: 0, inARow: false }], ["rule", { misses: 7, inARow: false }], ["rule", { on: true, misses: 2, inARow: false }]] as const)
       expect((await post(cookie, `/next-class/${step}`, b)).status, `${step} ${JSON.stringify(b)}`).toBe(400);
     for (const q of ["?id=x", `?cohort=${K}`, `?id=${K}&x=1`]) expect((await get(cookie, `/next-class${q}`)).status, q).toBe(400);
     expect(seen.some((s) => s.url.includes(BASE))).toBe(false);
     // Sample ids are for sample data only.
     expect(cleanChange({ cohort: K, out: null, person: "003SAMPLE0000001", reason: null }, false)).toBeNull();
-    expect(cleanRule({ on: false, misses: 1.5, inARow: false })).toBeNull();
+    expect(cleanRule({ misses: 1.5, inARow: false })).toBeNull();
+  });
+
+  it("gives whoever runs a class the missed sessions alone, and never reads a broken answer as nobody", async () => {
+    const seen = world(), cookie = await signIn();
+    answers["next-class/list"] = () => json({ error: "forbidden" }, 403);
+    const r = await get(cookie, "/next-class/missed"), d = (await r.json()) as Record<string, unknown>;
+    expect([r.status, Object.keys(d).sort()]).toEqual([200, ["asOf", "canSetRule", "missed", "rule"]]);
+    expect(d).toMatchObject({ missed: [{ enrollment: SEAT, flagged: true }], rule: { misses: 2, inARow: false } });
+    expect(JSON.stringify(d)).not.toMatch(/LEAK|example\.org|555-010/);
+    // Keeping someone answers with the same short list, never who is waiting.
+    expect(Object.keys((await (await post(cookie, "/next-class/keep", { enrollment: SEAT, keep: true })).json()) as object).sort()).toEqual(["asOf", "canSetRule", "missed", "rule"]);
+    expect((await get(cookie, "/next-class/missed?id=x")).status).toBe(400);
+    expect(() => shapeMissedBoard({ rule: {} })).toThrow();
+    expect(sent(seen)).toEqual([["/next-class/keep", { enrollment: SEAT, keep: true }]]);
+    expect([weekList([1]), weekList([1, 3]), weekList([1, 3, 4])]).toEqual(["week 1", "weeks 1 and 3", "weeks 1, 3 and 4"]);
   });
 
   it("says why a step no longer fits, and nobody without the role gets in", async () => {
@@ -122,7 +139,7 @@ describe("the next class", () => {
 
   it("needs a signed-in member of staff and a same-site request, and is never an agent tool", async () => {
     const seen = world(), cookie = await signIn();
-    for (const p of ["/next-class", `/class-notes/${K}`, "/form-time"]) expect((await get(undefined, p)).status, p).toBe(401);
+    for (const p of ["/next-class", "/next-class/missed", `/class-notes/${K}`, "/form-time"]) expect((await get(undefined, p)).status, p).toBe(401);
     for (const [p, b] of [["/next-class/change", move()], ["/next-class/roll", { enrollment: SEAT }], [`/class-notes/${K}`, { person: ANN, tookPart: null, text: "x" }]] as const) {
       expect((await post(undefined, p, b)).status, p).toBe(401);
       expect((await post(cookie, p, b, false)).status, p).toBe(403);
@@ -192,7 +209,7 @@ describe("dates a member can pick", () => {
   });
 
   it("show no empty \"Your place\" box for a place in a class whose first day isn't set yet", () => {
-    const from = (x: Record<string, unknown>) => shapeDates({ contactId: "003000000000001AAA", from: null, to: null, start: null, dayTime: null, classes: [], rule: null, ...x });
+    const from = (x: Record<string, unknown>) => shapeDates({ contactId: "003000000000001AAA", from: null, to: null, start: null, dayTime: null, classes: [], ...x });
     // WCF_MemberClassDates says "booked" for a seat in a planned class with no first day: no day to show, nothing to answer.
     const noDay = from({ state: "booked", dayTime: "Tuesdays, 7:00 to 8:30 PM ET" });
     expect([noDay.state, noDay.start]).toEqual(["booked", null]);

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Misses_Reviewed__c</fullName>
+    <description>The weeks missed that staff had seen when they kept this person in their class, such as 1,3. Another missed week flags them again. Written by WCF_ClassRules, when someone presses Keep in this class in the WCF web app.</description>
+    <inlineHelpText>Weeks missed that staff have already reviewed. Set by the web app.</inlineHelpText>
+    <label>Missed Weeks Reviewed</label>
+    <length>30</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

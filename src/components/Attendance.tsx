@@ -204,12 +204,12 @@ const when = (iso: string | null) => {
 };
 
 export function makeupText(m: Makeup): string {
-  const req = m.required ? " (needed to keep their place)" : "";
+  const req = m.required ? " (flagged for review if not finished)" : "";
   switch (m.state) {
     case "done": return `Made up${m.completedOn ? ` ${dueDate(m.completedOn)}` : ""}`;
     case "open": return `Make-up ${m.watched ?? 0}% watched, due ${when(m.due)}${req}`;
     case "waiting": return `Make-up waits for the recording${req}`;
-    case "overdue": return `Make-up past due${m.linkSent ? `, ${m.watched ?? 0}% watched` : ", link never sent"}${req}`;
+    case "overdue": return `Make-up past due${m.linkSent ? `, ${m.watched ?? 0}% watched` : ", link never sent"}${m.required ? " (Week 1)" : ""}`;
     case "moved": return "Make-up not done: moved to the next class";
     case "dropped": return "Make-up not done: enrollment closed (second missed class)";
     case "kept": return "Make-up not done: kept in the class by staff";
