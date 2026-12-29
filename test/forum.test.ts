@@ -435,16 +435,21 @@ describe("sample data (localhost)", () => {
     expect(f.spaces.map((s) => s.kind)).toEqual(["class", "graduates", "board", "wcf", "standard"]);
     // Without the sealed refs: they are random letters, which now and then spell a name.
     expect(JSON.stringify(f).replace(/[\w-]{60,}/g, "")).not.toMatch(/003SAMPLE|a0PSAMPLE|a0CSAMPLE|Sample Staff|Park|Nolan/);
-    // Every post is read first in the sample settings: the new one waits, and its writer sees that.
+    // Nobody reads a post first in the sample settings: it shows at once, and only the one with a watch phrase is on the moderators' list.
     const r = await say("post", { space: f.spaces[0].ref, title: "Hello", text: "A sample hello" });
-    expect(await r.json()).toMatchObject({ support: false, post: { state: "waiting", mine: true, title: "Hello", text: "A sample hello" } });
+    expect(await r.json()).toMatchObject({ support: false, post: { state: "shown", mine: true, title: "Hello", text: "A sample hello" } });
     expect((await (await say("post", { space: f.spaces[0].ref, title: "Hello", text: "about the sample watch phrase" })).json<{ support: boolean }>()).support).toBe(true);
 
     const o = await (await call(e, `${LOCAL}/api/forum`, { cookie: staff })).json<ForumOverview>();
     expect(o).toMatchObject({ moderator: true, canSet: true });
-    const waiting = o.queue.find((p) => p.text === "A sample hello")!;
+    expect(o.queue.some((p) => p.text === "A sample hello")).toBe(false);
+    const flagged = o.queue.find((p) => p.text === "about the sample watch phrase")!;
+    expect(flagged).toMatchObject({ status: "shown", heldFor: null, watch: true, decided: null });
     expect(o.queue[0].watch || o.queue[0].reports.some((x) => x.reason === "safety")).toBe(true);
-    expect((await say("decide", { id: waiting.id, action: "show" }, staff, "/api/forum/")).status).toBe(200);
+    expect((await say("decide", { id: flagged.id, action: "show" }, staff, "/api/forum/")).status).toBe(200);
+    // Read once: it stays up and leaves the list.
+    expect((await (await call(e, `${LOCAL}/api/forum`, { cookie: staff })).json<ForumOverview>()).queue.some((p) => p.id === flagged.id)).toBe(false);
+    expect((await feed()).spaces[0].posts.find((p) => p.text === "about the sample watch phrase")!.state).toBe("shown");
     const shown = (await feed()).spaces[0].posts.find((p) => p.text === "A sample hello")!;
     expect(shown.state).toBe("shown");
 

@@ -70,12 +70,13 @@ const find = (x: unknown) => DOGS.find((d) => d.id === x);
 const facts = (d: Dog) => ({ id: d.id, name: d.name, sex: d.sex, status: d.status, breed: "Belgian Malinois", bornOn: plusDays(etToday(), -d.ageDays) });
 const node = (x: unknown) => { const d = find(x); return d ? facts(d) : null; };
 const litterOf = (d: Dog) => litters.find((l) => l.n === d.litter) ?? null;
+const parentsOf = (d: Dog) => { const l = litterOf(d); return { litterId: l && id(9700 + l.n), sireId: l?.sire, damId: l?.dam }; };
 const heatsOf = (x: string) => heats().filter((h) => h.dog === x).sort((a, b) => b.on.localeCompare(a.on));
 
 export const mockDogs = (): Record<string, unknown> => ({
   mayChange: true,
   dogs: [...DOGS].sort((a, b) => a.name.localeCompare(b.name))
-    .map((d) => ({ ...facts(d), handlerId: d.handler?.id, handlerName: d.handler?.name, litter: litterOf(d)?.name, heats: heatsOf(d.id) })),
+    .map((d) => ({ ...facts(d), handlerId: d.handler?.id, handlerName: d.handler?.name, litter: litterOf(d)?.name, ...parentsOf(d), heats: heatsOf(d.id) })),
 });
 
 function family(d: Dog): Record<string, unknown> {

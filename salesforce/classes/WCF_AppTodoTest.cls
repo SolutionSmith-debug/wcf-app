@@ -152,6 +152,17 @@ private class WCF_AppTodoTest {
         System.assertEquals(2, only(listFor(WCF_AppTestRoles.staff('todomod', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Community_Moderator' })), 'posts').get('n'));
     }
 
+    @IsTest static void aShownPostWithAWatchPhraseWaitsUntilSomeoneDecides() {
+        WCF_Community_Post__c shown = [SELECT Id FROM WCF_Community_Post__c WHERE Status__c = 'Shown' LIMIT 1];
+        shown.Watch_Match__c = true;
+        update shown;
+        User mod = WCF_AppTestRoles.staff('todoflag', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Community_Moderator' });
+        System.assertEquals(2, only(listFor(mod), 'posts').get('n'));
+        shown.Decision__c = 'Shown';
+        update shown;
+        System.assertEquals(1, only(listFor(mod), 'posts').get('n'), 'a moderator has read it');
+    }
+
     @IsTest static void staffWithoutARoleNeverLearnItExists() {
         Map<String, Object> d = listFor(plain('todoplain'));
         Map<String, Object> areas = (Map<String, Object>) d.get('areas');
@@ -276,6 +287,28 @@ private class WCF_AppTodoTest {
         Map<String, Object> row = only(listFor(WCF_AppTestRoles.staff('todovol', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Volunteer_Staff' })), 'volunteerHours');
         System.assertEquals('ZZTEST Todo Pantry', row.get('event'));
         System.assertEquals(2, row.get('n'));
+    }
+
+    /** An event marked Private, such as an invite-only one, isn't in the app, so its hours never wait here. */
+    @IsTest static void aPrivateEventNeverWaitsForHours() {
+        Id rt = [SELECT Id FROM RecordType WHERE SobjectType = 'Campaign' AND DeveloperName = :WCF_AppEvents.RT LIMIT 1].Id;
+        Id who = [SELECT Id FROM Contact WHERE LastName = 'TodoReady'].Id;
+        Date day = WCF_AppApi.todayEt().addDays(-2);
+        List<Campaign> es = new List<Campaign>{
+            new Campaign(Name = 'ZZTEST Quiet evening', RecordTypeId = rt, StartDate = day, EndDate = day, IsActive = true, App_Listing__c = 'Private'),
+            new Campaign(Name = 'ZZTEST Todo Pantry', RecordTypeId = rt, StartDate = day, EndDate = day, IsActive = true) };
+        insert es;
+        List<GW_Volunteers__Volunteer_Job__c> jobs = new List<GW_Volunteers__Volunteer_Job__c>();
+        for (Campaign e : es) jobs.add(new GW_Volunteers__Volunteer_Job__c(Name = 'Event volunteers', GW_Volunteers__Campaign__c = e.Id));
+        insert jobs;
+        List<GW_Volunteers__Volunteer_Hours__c> hs = new List<GW_Volunteers__Volunteer_Hours__c>();
+        for (GW_Volunteers__Volunteer_Job__c j : jobs)
+            hs.add(new GW_Volunteers__Volunteer_Hours__c(GW_Volunteers__Contact__c = who, GW_Volunteers__Volunteer_Job__c = j.Id, GW_Volunteers__Status__c = WCF_AppEvents.SIGNED,
+                GW_Volunteers__Start_Date__c = day, Checked_In_At__c = System.now().addDays(-2)));
+        insert hs;
+        Map<String, Object> d = listFor(WCF_AppTestRoles.staff('todoquiet', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Volunteer_Staff' }));
+        System.assertEquals('ZZTEST Todo Pantry', only(d, 'volunteerHours').get('event'), 'only the event that isn\'t Private');
+        System.assert(!JSON.serialize(d).contains('ZZTEST Quiet evening'), 'nowhere on the page');
     }
 
     @IsTest static void nobodyGetsTheirOwnRecord() {

@@ -286,7 +286,7 @@ global with sharing class WCF_AppTodo {
 
     // =========================== community relations ===========================
 
-    /** Events that are over, with volunteers checked in and no hours given. One row per event. */
+    /** Events that are over, with volunteers checked in and no hours given. One row per event, and none for an event marked Private. */
     static List<Object> volunteerHours() {
         if (!Schema.sObjectType.GW_Volunteers__Volunteer_Hours__c.fields.GW_Volunteers__Hours_Worked__c.isUpdateable()
             || !Schema.sObjectType.GW_Volunteers__Volunteer_Hours__c.fields.Checked_In_At__c.isAccessible()) return null;   // WCF_Volunteer_Staff
@@ -307,6 +307,8 @@ global with sharing class WCF_AppTodo {
             }
             byEvent.get(c).put('n', (Integer) byEvent.get(c).get('n') + 1);
         }
+        Set<Id> hidden = WCF_PersonActivity.privateAmong(byEvent.keySet().clone());
+        for (Integer i = rows.size() - 1; i >= 0; i--) if (hidden.contains((Id) ((Map<String, Object>) rows[i]).get('id'))) rows.remove(i);
         return rows;
     }
 
@@ -412,7 +414,7 @@ global with sharing class WCF_AppTodo {
             }
             return rows;
         }
-        /** Posts waiting to be read (one waiting for the yes of the person it is about isn't staff's to do), shown ones a member reported, and reported private messages. A moderator's own, as a participant, are left out. */
+        /** Posts waiting to be read (one waiting for the yes of the person it is about isn't staff's to do), shown ones a member reported or that matched a watch phrase and nobody has decided on, and reported private messages. A moderator's own, as a participant, are left out. */
         List<Object> posts() {
             Map<Id, DateTime> at = new Map<Id, DateTime>();
             for (WCF_Community_Post__c p : [SELECT Id, Author__c, CreatedDate FROM WCF_Community_Post__c WHERE Status__c = :WCF_Forum.WAITING
@@ -420,6 +422,8 @@ global with sharing class WCF_AppTodo {
             for (WCF_Community_Report__c r : [SELECT Post__c, Post__r.Author__c, CreatedDate FROM WCF_Community_Report__c
                     WHERE Status__c = :WCF_Forum.REPORT_OPEN AND Post__r.Status__c = :WCF_Forum.SHOWN ORDER BY CreatedDate ASC LIMIT 1000])
                 if (!at.containsKey(r.Post__c) && !WCF_AppSafety.isOwn(r.Post__r.Author__c)) at.put(r.Post__c, r.CreatedDate);
+            for (WCF_Community_Post__c p : [SELECT Id, Author__c, CreatedDate FROM WCF_Community_Post__c WHERE Status__c = :WCF_Forum.SHOWN AND Watch_Match__c = true
+                    AND Decision__c = null ORDER BY CreatedDate ASC LIMIT 1000]) if (!at.containsKey(p.Id) && !WCF_AppSafety.isOwn(p.Author__c)) at.put(p.Id, p.CreatedDate);
             // A private message one of its two people reported. Never one this moderator is part of.
             for (WCF_Community_Report__c r : [SELECT Message__c, Message__r.Conversation__r.Person_A__c, Message__r.Conversation__r.Person_B__c, CreatedDate FROM WCF_Community_Report__c
                     WHERE Status__c = :WCF_Forum.REPORT_OPEN AND Message__c != null ORDER BY CreatedDate ASC LIMIT 200])

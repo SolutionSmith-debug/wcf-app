@@ -225,6 +225,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   page for each dog with its family. The expected date is worked out only in `src/lib/dog-health.ts`, shown 2 and 3 weeks either side, always called an estimate. The
   app never says what a lab result means (see "Blood work" below for ranges). A dog's parents are its litter's, so changing
   them changes the whole litter. Someone who has a dog later sees the days of its heats only. A handler can change or take off a heat they marked at any time (Seth, Dec 24 2026), and a changed one goes back to staff to look at. Staff can take off any heat. Never an agent tool. The log gets the step and record, never a sign, note or result.
+- Family tree (Seth, Dec 28 2026: "so we can track the relation of all dogs in our program"; a tab on Dogs, `src/lib/dog-family.ts`, `src/components/FamilyTrees.tsx`): every family drawn from
+  the litters, and how any two dogs are related. It goes only by recorded parents and says so. Never which dogs to breed. Staff only; parents are changed on a dog's page.
 - Dog DNA (Seth and A.J., Dec 28 2026; `src/lib/dog-dna.ts`, `WCF_Dog_DNA__c`): one report for each dog, typed by staff on the dog's page, next to its parents' in the family tree. The handler
   sees the breeds, health markers and inbreeding number, never the report number or what it says about the parents. Never say what a marker means or which dogs to breed. No national
   or outside DNA list, and no access for other agencies: parked. The log gets the dog only.
@@ -334,6 +336,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Moderators are whoever holds `WCF_Community_Moderator` (never a name here); nobody can post while no one holds it. The
   switches (read every post first, hold watch-phrase posts, support note, reports before a post waits) and the watch
   phrases live in `WCF_Community_Setting__c` and only a super admin changes them.
+- Posts, replies, photos and No names posts go up at once (Seth, Dec 28 2026: "Every post should not be read first. They should just go up."). One that matches a
+  watch phrase goes up too and is on the moderators' list and `/work` until one of them decides on it; its writer still sees the crisis lines. Holding is a setting, off unless WCF turns it on.
 - Watch phrases only put a post in front of a moderator sooner. They never decide anything about a person, never create a
   follow-up, and never replace reading the posts (A.J., Dec 21 2026). The starter list (`WCF_Forum.STARTER_PHRASES`) is a draft for A.J. to
   review; sample data uses a made-up phrase.
@@ -561,6 +565,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - `/team-chat` (`src/pages/TeamChatPage.tsx`, `ChatBell.tsx`, `src/lib/team-chat.ts`, `worker/team-chat.ts`, Apex `WCF_AppTeamChat`): staff write to everyone, to a responsibility (a track, or
   leadership) or to one person, with replies under it. Everyone with the staff app has it. `WCF_AppTeamChat` alone decides who sees a message: everyone; the track, leadership and
   the writer; or only the two of them. A responsibility nobody holds falls to leadership.
+- What is written to everyone is the **All staff board** (Seth, Dec 28 2026: "a running message board that is all staff that you can click into and view activity and messages"): `/team-chat/all-staff`, opened from a box on
+  Team chat that says how much is new and who wrote last, never the words. "Everyone" isn't a choice in the To list, those messages aren't in the other lists, and how far someone has read is kept for each of the two.
 - A conversation can hold several tasks (Seth, Dec 28 2026: "a tracked history with open tasks where someone can check off tasks"): the message itself ("This is something to do") and lines
   added with "Add a task", never in one to everyone. Whoever sees one can check it off or open it again, and each time is kept with the name and time (`WCF_Team_Step__c`), under History. Between two people a task waits on the one who didn't ask.
 - "This is something to do" makes it an ask, never to everyone. It waits under "Asked of you" on Home and `/work` (area `asks`) until someone who sees it marks it done: who asked, never the words.

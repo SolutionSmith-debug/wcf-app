@@ -22,7 +22,7 @@
  * (WCF_Super_Admin). Neither role gives the other. Everyone else gets 403. Nobody is named in code.
  *
  * A moderator never decides on a post they wrote themself as a participant (403 own_record), and their own posts are
- * left out of the waiting list, counted only. Who reported a post is never sent. A watch-phrase match is a prompt to
+ * left out of the waiting list, counted only. A post that matched a watch phrase is on that list while it shows, until a moderator decides on it. Who reported a post is never sent. A watch-phrase match is a prompt to
  * read the post closely: this class opens no follow-up and scores nothing.
  *
  * PRIVATE MESSAGES reach a moderator only when one of the two people reported one: that message and the CONTEXT ones
@@ -393,8 +393,8 @@ global with sharing class WCF_AppForum {
         }
 
         /**
-         * Posts for a moderator to read: everything waiting, and anything showing that a member has reported. Their own
-         * posts as a participant are counted and left out.
+         * Posts for a moderator to read: everything waiting, and anything showing that a member has reported or that matched
+         * a watch phrase and no moderator has decided on yet. Their own posts as a participant are counted and left out.
          */
         void queue(Map<String, Object> out) {
             Map<Id, WCF_Community_Post__c> posts = new Map<Id, WCF_Community_Post__c>(
@@ -403,9 +403,14 @@ global with sharing class WCF_AppForum {
             Set<Id> reported = new Set<Id>();
             for (WCF_Community_Report__c r : [SELECT Post__c FROM WCF_Community_Report__c
                     WHERE Status__c = :WCF_Forum.REPORT_OPEN AND Post__r.Status__c = :WCF_Forum.SHOWN LIMIT 500]) reported.add(r.Post__c);
+            Set<Id> flagged = new Map<Id, WCF_Community_Post__c>([SELECT Id FROM WCF_Community_Post__c
+                WHERE Status__c = :WCF_Forum.SHOWN AND Watch_Match__c = true AND Decision__c = null ORDER BY CreatedDate ASC LIMIT :QUEUE_MAX]).keySet();
+            flagged.removeAll(reported);
             reported.removeAll(posts.keySet());
             if (!reported.isEmpty())
                 posts.putAll((List<WCF_Community_Post__c>) Database.query('SELECT ' + FIELDS + ' FROM WCF_Community_Post__c WHERE Id IN :reported LIMIT ' + QUEUE_MAX));
+            if (!flagged.isEmpty())
+                posts.putAll((List<WCF_Community_Post__c>) Database.query('SELECT ' + FIELDS + ' FROM WCF_Community_Post__c WHERE Id IN :flagged'));
             Map<Id, List<Object>> reps = reports(posts.keySet());
             List<Object> rows = new List<Object>();
             Integer own = 0;

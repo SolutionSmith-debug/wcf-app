@@ -54,6 +54,9 @@ private class WCF_AppDogsTest {
             for (Object o : (List<Object>) r.get('dogs')) if (((Map<String, Object>) o).get('id') == girl) row = (Map<String, Object>) o;
             System.assertEquals('ZZTEST Dog Handler', row.get('handlerName'));
             System.assertEquals('ZZTEST One', row.get('litter'));
+            System.assertNotEquals(null, row.get('litterId'));
+            System.assertEquals(dogId('ZZTEST Sire'), row.get('sireId'));
+            System.assertEquals(dogId('ZZTEST Dam'), row.get('damId'));
             System.assertEquals(1, ((List<Object>) row.get('heats')).size());
 
             r = call('GET', 'dog', girl, null);

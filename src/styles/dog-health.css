@@ -56,3 +56,22 @@
 .kin.unknown { border-style: dashed; color: var(--muted); }
 .kin.me { border: 2px solid var(--ink); }
 .kin-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; list-style: none; margin: 0; padding: 0; }
+
+/* Every family on the Family tree tab. src/lib/dog-family.ts says where each dog stands, in rem, so it grows with the text. */
+.ftree-box { overflow-x: auto; margin: 0 -8px; padding: 4px 0 10px; }
+.ftree { position: relative; }
+.ftree svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ftree path { fill: none; stroke: var(--edge); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.ftree path.marked { stroke: var(--ink); stroke-width: 3.5px; }
+.ftree ul { list-style: none; margin: 0; padding: 0; }
+.ftree li { position: absolute; }
+.ftree li .kin { box-sizing: border-box; height: 100%; padding: 7px 12px; }
+.ftree li .kin > :not(.sr-only) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ftree-litter { position: absolute; margin: 0; height: 1.5rem; display: flex; align-items: center; justify-content: center; font-size: 13px; line-height: 1.2; color: var(--soft); }
+.ftree-litter span { max-width: 100%; padding: 0 6px; background: var(--paper); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.kin.cut.marked { --side: var(--ink); }
+.kin.cut.picked { --side: var(--ink); --face: var(--ink); color: var(--paper); }
+.kin.cut.picked span { color: var(--paper); }
+.tree-says { font-size: 18px; margin: 12px 0 4px; }
+.dog-picks .field { flex: 1 1 240px; max-width: 340px; }
+.dog-picks select { width: 100%; text-overflow: ellipsis; }
