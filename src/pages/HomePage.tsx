@@ -4,7 +4,7 @@ import { api, errorText } from "../lib/api";
 import { reasonWords, statusWords } from "../lib/followups";
 import { ago, timeOfDay, titleClass } from "../lib/format";
 import { onLink } from "../lib/router";
-import { TODO_AREAS, firstRows, moreText, needsToday, peopleIn, restByTrack, stillTrying, type TodoData, type TodoShop } from "../lib/todo";
+import { TODO_AREAS, firstRows, foldedWith, moreText, needsToday, peopleIn, restByTrack, staysFolded, stillTrying, todaySaid, type TodoData, type TodoShop } from "../lib/todo";
 import type { HomeData, SafetyInfo, WorkItem } from "../lib/types";
 import { UNREACHED } from "../lib/trying";
 import { useTodo } from "../lib/useTodo";
@@ -84,26 +84,53 @@ function headline(items: WorkItem[]): string {
   return `${n} ${n === 1 ? "person needs" : "people need"} ${what} today`;
 }
 
-/** Everyone who can't wait, by name and all of them: this list is never shortened. */
+/**
+ * What the list held when this person folded it (Seth, Dec 29 2026: "we should be able to collapse the needs view today"). Kept while the page is
+ * open and nowhere else, so it lasts from page to page and a fresh start opens the list again.
+ */
+let folded: ReadonlySet<string> | null = null;
+
+/** Everyone who can't wait, by name and all of them: this list is never shortened. It can be folded, and opens by itself for anyone new. */
 function Today({ d, missing, items, waiting, safety }: { d: TodoData | null; missing: boolean; items: WorkItem[]; waiting: boolean; safety: SafetyInfo | null }) {
+  const [seen, setSeen] = useState(folded);
   const others = d ? Object.values(d.withOthers).reduce((n, x) => n + x, 0) : 0;
+  const fold = (open: boolean) => { folded = open ? null : foldedWith(items); setSeen(folded); };
+  const all = <a href="/work?filter=all" onClick={onLink} className="go see-all">All open follow-ups</a>;
+  const after = (
+    <>
+      {others > 0 && <p className="count">{others} more follow-up{others === 1 ? " is" : "s are"} with other staff. <a className="link-btn" href="/work?filter=all" onClick={onLink}>See who has them</a></p>}
+      {safety?.flags && <SafetyRoles s={safety} />}
+    </>
+  );
+  // What couldn't be read is said above the fold, never inside it.
+  if (d && !missing && items.length > 0) {
+    return (
+      <>
+        {d.more > 0 && <p className="error" role="alert">{moreText(d.more)}</p>}
+        <details className="panel fold" open={!staysFolded(seen, items)} onToggle={(e) => { if (e.target === e.currentTarget) fold(e.currentTarget.open); }}>
+          <summary><span className="fold-head"><h2 id="today-h">Needs you today</h2><span className="fold-said">{todaySaid(items)}</span></span></summary>
+          <div className="fold-body">
+            <ul className="today" aria-label="People to reach today, most urgent first">
+              {items.map((i) => <TodayRow key={i.id} i={i} />)}
+            </ul>
+            <p className="list-more">{all}</p>
+            {after}
+          </div>
+        </details>
+      </>
+    );
+  }
   return (
     <section className="panel" aria-labelledby="today-h" aria-busy={!d && waiting}>
       <div className="panel-head">
         <h2 id="today-h">Needs you today</h2>
-        <a href="/work?filter=all" onClick={onLink} className="go see-all">All open follow-ups</a>
+        {all}
       </div>
       {!d && waiting && <p className="empty">Loading…</p>}
       {(missing || (!d && !waiting)) && <p className="error" role="alert">Couldn&rsquo;t check follow-ups just now. Refresh to try again.</p>}
       {d && d.more > 0 && <p className="error" role="alert">{moreText(d.more)}</p>}
       {d && !missing && items.length === 0 && <p className="empty">Nobody is waiting on a call from you. High-risk results, people who ask for a call and anything late show here.</p>}
-      {items.length > 0 && (
-        <ul className="today" aria-label="People to reach today, most urgent first">
-          {items.map((i) => <TodayRow key={i.id} i={i} />)}
-        </ul>
-      )}
-      {others > 0 && <p className="count">{others} more follow-up{others === 1 ? " is" : "s are"} with other staff. <a className="link-btn" href="/work?filter=all" onClick={onLink}>See who has them</a></p>}
-      {safety?.flags && <SafetyRoles s={safety} />}
+      {after}
     </section>
   );
 }

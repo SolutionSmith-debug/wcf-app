@@ -48,7 +48,7 @@ export function PublicPage({ title, member = false, reading, signedIn, children 
       {member && <CrisisLine />}
       {reading && <ReadingHelp page={title} />}
       <main id="main" tabIndex={-1} className="legal-main">
-        <BackButton parent={member ? { href: "/member", label: "member page" } : { href: "/", label: signedIn ? "the app" : "sign-in" }} name={(r) => (r.name === "member" ? "member page" : "the app")} />
+        <BackButton parent={member ? { href: "/member", label: "member page" } : { href: "/", label: signedIn ? "the app" : "sign-in" }} />
         <h1 className={titleClass(title)}>{title}</h1>
         {children}
       </main>

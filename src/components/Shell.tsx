@@ -14,7 +14,7 @@ import { OwnMenu } from "./OwnMenu";
 import { BackButton } from "./BackButton";
 import { JumpTo } from "./Section";
 import { staffMark, titleMark } from "../lib/marks";
-import { staffBackLabel, staffParent } from "../lib/back";
+import { staffPageLabel, staffParent } from "../lib/back";
 import { useMenuHidden } from "../lib/useMenuHidden";
 import type { MenuGroup } from "../lib/own-menu";
 import { staffMenu } from "../lib/useOwnMenu";
@@ -103,7 +103,7 @@ const TITLES: Partial<Record<Route["name"], string>> = {
 };
 
 /** A page by its name in plain words, for Feedback: never whose record it was. */
-export const staffPageName = (r: Route): string => { const n = staffBackLabel(r, TITLES); return n[0].toUpperCase() + n.slice(1); };
+export const staffPageName = (r: Route): string => { const n = staffPageLabel(r, TITLES); return n[0].toUpperCase() + n.slice(1); };
 
 /** Hands a shared login to the next person: they give their own PIN, with no second Salesforce sign-in. */
 export function SwitchPerson() {
@@ -178,7 +178,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
   }, [current, menu.hidden]);
   return (
     <div className="shell">
-      {/* Not a plain #main link: the browser's own step would make the Back button forget where this page was opened from. */}
+      {/* Not a plain #main link: the browser's own step would make the Back button forget how the page above was left. */}
       <JumpTo className="skip cut" id="main">Skip to content</JumpTo>
       <header className="top">
         <a href="/" onClick={onLink} className="brand" aria-label="WCF Team Room, Home">
@@ -203,7 +203,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
           <OwnMenu mark={staffMark} store={staffMenu} every={EVERY_PAGE} groups={ownGroups(mine)} current={current} arranging={arranging} onArrange={setArranging} fold={menu} listId="side-list" />
         </nav>
         <main id="main" tabIndex={-1} {...titleMark(staffMark(route.name))}>
-          <BackButton parent={staffParent(route, mine.track)} name={(r) => staffBackLabel(r, TITLES)} />
+          <BackButton parent={staffParent(route, mine.track)} />
           {props.children}
           <div id={ANNOUNCER_ID} className="sr-only" role="status" aria-live="polite" />
           <LegalFooter />

@@ -1,17 +1,25 @@
 import type { LiftPlace } from "./lifting";
 import { MINE_HREF, builtHref, type MinePlace } from "./member-workouts";
-import type { Route } from "./router";
+import { routeAt, type CameFrom, type Route } from "./router";
 import type { TrackKey } from "./tracks";
 
-/** The page a page belongs to, for someone who opened it straight from a link or a bookmark. Null = a first page, with no Back button. */
+/** The page a page belongs to, one level up: where its Back button goes. Null = a first page, with no Back button. */
 export type Parent = { href: string; label: string };
 
-/** What the Back button calls a staff page: its menu name, or plain words for one record. */
+/** The step that led here, when it was from the parent itself (the same class or record, whatever else was picked on it). Null = open the parent afresh. */
+export function asLeft(parent: Parent, came: CameFrom | null): CameFrom | null {
+  if (!came) return null;
+  const up = new URL(parent.href, "https://app.invalid"), from = new URL(came.from, "https://app.invalid");
+  const same = up.pathname === from.pathname && routeAt(parent.href).name === routeAt(came.from).name && [...up.searchParams].every(([k, v]) => from.searchParams.get(k) === v);
+  return same ? came : null;
+}
+
+/** What a staff page is called in plain words: its menu name, or what kind of record it is. */
 const RECORD: Partial<Record<Route["name"], string>> = {
   person: "person", classPerson: "person", classRecord: "class record", eventSignupsEvent: "event", eventPlan: "event", checkinEvent: "event", eventSignupsPerson: "sign-ups for one person", largeEvent: "large event",
   mergePair: "the two records", merge: "record merge", dogReview: "application", trainingSession: "session", dog: "dog", personLabs: "blood work", boardCycle: "review", registration: "state registration", givingDonor: "giving history",
 };
-export const staffBackLabel = (r: Route, titles: Partial<Record<Route["name"], string>>): string =>
+export const staffPageLabel = (r: Route, titles: Partial<Record<Route["name"], string>>): string =>
   r.name === "work" && r.filter ? "follow-ups" : r.name === "teamChat" && r.show === "board" ? "All staff board" : RECORD[r.name] ?? titles[r.name] ?? "Home";
 
 /** track: a class facilitator has no Resiliency page, and the class dashboard is their Home. */
@@ -22,7 +30,8 @@ export function staffParent(r: Route, track: TrackKey | null = null): Parent | n
     if (r.name === "runClass") return HOME;
   }
   switch (r.name) {
-    case "home": case "menu": case "login": case "legal": case "realWcf": case "member": case "tag": return null;
+    case "home": case "menu": case "login": case "legal": case "realWcf": case "phoneIcon": case "member": case "tag": return null;
+    case "work": return r.filter ? { href: "/work", label: "Everything waiting" } : HOME;
     case "person": case "mergePair": case "merge": return { href: "/people", label: "People" };
     case "teams": case "classNotes": return { href: `/resiliency?cohort=${encodeURIComponent(r.cohort)}`, label: "the class" };
     case "runClass": return { href: `/resiliency${r.cohort ? `?cohort=${encodeURIComponent(r.cohort)}` : ""}`, label: "Resiliency" };
@@ -33,7 +42,8 @@ export function staffParent(r: Route, track: TrackKey | null = null): Parent | n
     case "classPerson": return { href: "/resiliency/people", label: "Class dashboard" };
     case "classSlides": return { href: "/resiliency/run", label: "Run a class" };
     case "present": case "slideshow": return null;
-    case "nextClass": case "formTime": return { href: "/resiliency", label: "Resiliency" };
+    case "nextClass": return { href: `/resiliency${r.cohort ? `?cohort=${encodeURIComponent(r.cohort)}` : ""}`, label: "Resiliency" };
+    case "formTime": return { href: "/resiliency", label: "Resiliency" };
     case "dogReview": return { href: "/service-dog", label: "Service Dog" };
     case "trainingSessions": return { href: "/training", label: "Handler training" };
     case "trainingSession": return { href: "/training/one-on-one", label: "all sessions" };
@@ -71,7 +81,7 @@ function mineParent(m: MinePlace | undefined): Parent | null {
   return m.workout && (m.slot || m.build) ? { href: builtHref(m.workout), label: "the workout" } : { href: MINE_HREF, label: "My workouts" };
 }
 
-/** What the Back button calls one module, week, command or program on the member side. Null = the page's own menu name says it. */
+/** What one module, week, command or program on the member side is called. Null = the page's own menu name says it. */
 export function memberRecord(r: Route): string | null {
   if (r.name !== "member") return null;
   if (r.page === "training" && r.n !== undefined) return `Module ${r.n}`;

@@ -19,7 +19,7 @@ const PARTS = ["pages", "staff", "member"];
 const PART = process.env.A11Y_PART;
 if (PART && !PARTS.includes(PART)) throw new Error(`A11Y_PART is ${PARTS.join(", ")}`);
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
-const PUBLIC = ["/login", "/privacy", "/terms", "/cookies", "/accessibility", "/member/signin", "/member/reset", "/join", "/signup", "/member/privacy", "/member/terms", "/hours"];
+const PUBLIC = ["/login", "/privacy", "/terms", "/cookies", "/accessibility", "/is-it-wcf", "/add-to-phone", "/member/add-to-phone?phone=iphone", "/member/add-to-phone?phone=android", "/member/signin", "/member/reset", "/join", "/signup", "/member/privacy", "/member/terms", "/hours"];
 
 const browser = await chromium.launch();
 let failures = 0;
@@ -1328,6 +1328,19 @@ const memberSteps = (t) => [
     await t.page.locator(".work-row .reach button", { hasText: "Message" }).first().click();
     await t.page.locator(".reach-form textarea").fill("Your assessment is back.");
     await t.page.waitForSelector(".reach-form .field-error");
+  }],
+  ["/ (Needs you today folded, and still folded after another page)", async () => {
+    await t.go("/");
+    const box = t.page.locator("details", { has: t.page.locator("#today-h") });
+    if (!(await box.evaluate((d) => d.open))) fail("Needs you today starts folded");
+    await box.locator("> summary").click();
+    await box.locator(".today-row").first().waitFor({ state: "hidden" });
+    await t.page.locator(".rest a").first().click();
+    await t.page.waitForSelector("#today-h", { state: "detached" });
+    await t.page.goBack();
+    await box.waitFor();
+    if (await box.evaluate((d) => d.open)) fail("Needs you today opened by itself with nobody new on it");
+    if (!/^\d+ (person|people)/.test(await box.locator(".fold-said").innerText())) fail("a folded Needs you today doesn't say how many people");
   }],
   ["/ (how did the call go, on a row that is a link)", async () => {
     await t.go("/");
