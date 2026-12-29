@@ -10,7 +10,7 @@
  *   POST .../wcfapp/v1/giving/thanks  {"id","step":"done"|"skip"|"undo","tracking","reason"}
  *   POST .../wcfapp/v1/giving/add     {"donor","kind","item","key"}   a thank-you staff add by hand; the key of one press is one thank-you
  *   GET  .../wcfapp/v1/giving/rules                the thank-you rules, and whether this user may change them
- *   POST .../wcfapp/v1/giving/rule    {"id"?,"name","kind","when","minimum","item","itemCost","subject","message","active"}
+ *   POST .../wcfapp/v1/giving/rule    {"id"?,"name","kind","when","minimum","item","itemCost","subject","message","active","key"?}
  *   GET  .../wcfapp/v1/giving/saved                the thank-yous staff wrote and saved to use again
  *   POST .../wcfapp/v1/giving/saved   {"id"?,"name","subject","message","key"} or {"id","removed"}
  *   POST .../wcfapp/v1/giving/note    {"donor","thanks"?,"subject","message","key"}   one email to one donor, sent now
@@ -448,7 +448,9 @@ global with sharing class WCF_AppGiving implements Callable {
     }
 
     static void rule(Map<String, Object> b) {
-        only(b, new Set<String>{ 'id', 'name', 'kind', 'when', 'minimum', 'item', 'itemCost', 'subject', 'message', 'active' });
+        only(b, new Set<String>{ 'id', 'name', 'kind', 'when', 'minimum', 'item', 'itemCost', 'subject', 'message', 'active', 'key' });
+        String key = WCF_SaveOnce.key(b.get('key'), UserInfo.getUserId());
+        if (b.get('key') != null && key == null) throw refuse('bad_request');
         Id rid = null;
         if (b.get('id') != null) {
             rid = recordId(b.get('id'), WCF_Thanks_Rule__c.SObjectType);
@@ -465,7 +467,7 @@ global with sharing class WCF_AppGiving implements Callable {
         if (r.Kind__c != WCF_Thanks.MAIL) { r.Item__c = null; r.Item_Cost__c = null; }
         if (r.Kind__c != WCF_Thanks.EMAIL) r.Message__c = null;
         if (r.Kind__c != WCF_Thanks.EMAIL || r.Subject__c == '') r.Subject__c = null;
-        if (!new Desk().save(rid, r, (Boolean) b.get('active'))) { send(404, err('not_found')); return; }
+        if (!new Desk().save(rid, r, (Boolean) b.get('active'), key)) { send(404, err('not_found')); return; }
         send(200, rules());
     }
 
@@ -500,9 +502,14 @@ global with sharing class WCF_AppGiving implements Callable {
         /**
          * False when there is no such rule. Switching it on starts it from now, never from an earlier time it was on. So does a new
          * amount, kind or "when" on a rule that is on (Seth, Dec 28 2026): it never reaches back to gifts already looked at.
+         * The key is for a new rule: when this press already made one, that rule stays as it is and nothing is added.
          */
-        Boolean save(Id rid, WCF_Thanks_Rule__c r, Boolean active) {
+        Boolean save(Id rid, WCF_Thanks_Rule__c r, Boolean active, String key) {
             Boolean same = false;
+            if (rid == null && key != null) {
+                if (![SELECT Id FROM WCF_Thanks_Rule__c WHERE Save_Key__c = :key].isEmpty()) return true;
+                r.Save_Key__c = key;
+            }
             if (rid != null) {
                 List<WCF_Thanks_Rule__c> old = [SELECT Id, Active__c, Kind__c, When__c, Minimum_Amount__c FROM WCF_Thanks_Rule__c WHERE Id = :rid];
                 if (old.isEmpty()) return false;

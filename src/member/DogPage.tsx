@@ -328,7 +328,7 @@ function SendTraining({ dogs, onAdded, onSending }: { dogs: HandlerDog[]; onAdde
         )}
         <Message msg={msg} near />
       </form>
-      <p className="hint">This doesn&rsquo;t log practice. <a className="link-btn" href="/member/practice" onClick={onLink}>Log your minutes</a></p>
+      <p className="hint">This doesn&rsquo;t log training. <a className="link-btn" href="/member/practice" onClick={onLink}>Log your minutes</a></p>
       <p className="hint">Videos can show where they were filmed. If that matters to you, film somewhere you don&rsquo;t mind WCF seeing.</p>
     </section>
   );

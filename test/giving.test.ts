@@ -327,6 +327,16 @@ describe("staff routes", () => {
     expect(sent.map((s) => s.body)).toEqual([{ donor: DONOR, kind: "Personal thank-you", key }, { donor: DONOR, kind: "Personal thank-you" }]);
   });
 
+  it("sends the key of one press with a new rule, so a second press can't add a second, and none with a change", async () => {
+    salesforce();
+    const cookie = await staff(), key = "11111111-2222-4333-8444-555555555555", id = "a0Y000000000001AAA";
+    const rule = { name: "Coin", kind: "Gift to mail", when: "One gift", minimum: 250, item: "Challenge coin", itemCost: null, subject: null, message: null, active: false };
+    const save = (body: unknown) => call(e, `${APP}/api/giving/rules`, { method: "POST", cookie, write: true, body: JSON.stringify(body), headers: { "X-WCF-Save": key } });
+    expect((await save(rule)).status).toBe(200);
+    expect((await save({ id, ...rule })).status).toBe(200);
+    expect(sent.map((s) => s.body)).toEqual([{ ...rule, key }, { id, ...rule }]);
+  });
+
   it("refuses anything it doesn't expect before Salesforce hears about it", async () => {
     salesforce();
     const cookie = await staff();

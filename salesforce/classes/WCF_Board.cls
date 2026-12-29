@@ -32,6 +32,8 @@ public without sharing class WCF_Board {
     // Internal paths. Each is switched on only around one change made by this class or WCF_BoardShare.
     public static Boolean internal = false;
     public static Boolean accessChecked = false;
+    /** The key of the press that is being saved (WCF_SaveOnce). The triggers write it: nobody has access to that field. */
+    public static String saveKey;
 
     public static Boolean secretary() { return FeatureManagement.checkPermission('WCF_Board_Secretary'); }
     public static Boolean chair() { return FeatureManagement.checkPermission('WCF_Board_Chair'); }
@@ -493,7 +495,7 @@ public without sharing class WCF_Board {
         if (old != null) {
             for (WCF_Board_Note__c n : rows) {
                 WCF_Board_Note__c o = old.get(n.Id);
-                if (changed(n, o, new List<String>{ 'Item__c', 'Seat__c', 'Type__c', 'Body__c', 'Revision__c', 'Entered_By_Secretary__c' })) { n.addError('notes_are_kept'); continue; }
+                if (changed(n, o, new List<String>{ 'Item__c', 'Seat__c', 'Type__c', 'Body__c', 'Revision__c', 'Entered_By_Secretary__c', 'Save_Key__c' })) { n.addError('notes_are_kept'); continue; }
                 if (n.Status__c != o.Status__c && !sec && !resp) n.addError('responder_only');
                 if (n.Status__c == null) n.addError('bad_status');
             }
@@ -522,6 +524,7 @@ public without sharing class WCF_Board {
             if (e != null) { n.addError(e); continue; }
             n.Revision__c = i.Current_Revision__c;
             n.Status__c = 'Open';
+            n.Save_Key__c = saveKey;
         }
     }
 
@@ -550,7 +553,7 @@ public without sharing class WCF_Board {
         if (old != null) {
             for (WCF_Board_Disclosure__c d : rows) {
                 WCF_Board_Disclosure__c o = old.get(d.Id);
-                if (changed(d, o, new List<String>{ 'Item__c', 'Seat__c', 'Disclosed_On__c', 'Entered_By_Secretary__c' })) d.addError('cannot_change');
+                if (changed(d, o, new List<String>{ 'Item__c', 'Seat__c', 'Disclosed_On__c', 'Entered_By_Secretary__c', 'Save_Key__c' })) d.addError('cannot_change');
                 else if (d.Disposition__c != o.Disposition__c && !sec) d.addError('secretary_only');
             }
             return;
@@ -570,6 +573,7 @@ public without sharing class WCF_Board {
             else { d.addError('not_on_roster'); continue; }
             if (!roster.contains(i.Cycle__c + ':' + d.Seat__c)) { d.addError('not_on_roster'); continue; }
             d.Disclosed_On__c = System.now();
+            d.Save_Key__c = saveKey;
             if (!sec || d.Disposition__c == null) d.Disposition__c = 'Pending';
         }
     }

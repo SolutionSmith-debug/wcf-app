@@ -21,10 +21,12 @@ Sandbox (LetterFix) first; Production only after sign-off.
   Its only writes: `POST call` (a "Call Request" outreach, one waiting per person) and `POST rate` (an anonymous
   session rating in `Session_Feedback__c`).
 - Saving once: `classes/WCF_SaveOnce.cls` and `Save_Key__c` (unique) on `WCF_Practice_Session__c`, `WCF_Handler_Upload__c`,
-  `WCF_Workout_Log__c`, `WCF_Workbook_Entry__c` and `WCF_Time_Entry__c`, and `Last_Try_Key__c` on `WCF_Outreach__c`. The app sends a random key with a
+  `WCF_Workout_Log__c`, `WCF_Workbook_Entry__c`, `WCF_Time_Entry__c`,
+  `WCF_Approval_Request__c`, `WCF_Board_Note__c` and `WCF_Board_Disclosure__c`, and `Last_Try_Key__c` on `WCF_Outreach__c`. The app sends a random key with a
   save; when the answer was lost and it is sent again, the record made the first time comes back. The key starts with the
   person's own Id. Only Apex reads these fields, past field access, so no permission set names them. Deploy the fields and the
-  class first, then `WCF_AppApi`, `WCF_AppReach`, `WCF_MemberHandler`, `WCF_MemberFitness`, `WCF_MemberWorkbook`, `WCF_TimeEntries`, `WCF_AppTime`, and only then the Worker.
+  class first, then `WCF_AppApi`, `WCF_AppReach`, `WCF_MemberHandler`, `WCF_MemberFitness`, `WCF_MemberWorkbook`, `WCF_TimeEntries`, `WCF_AppTime`,
+  `WCF_AppApprovals`, `WCF_AppBoard`, and only then the Worker.
   `GET wcfmemberhandler/v1/stored?key=` says whether any record names a file in the app's storage: the daily run asks before
   it deletes one whose record nobody could confirm.
 - Dog handlers' uploads (training photos and videos, dog expense receipts, dog records):
@@ -54,10 +56,10 @@ Sandbox (LetterFix) first; Production only after sign-off.
     Email; the app's daily run checks each one again and emails only when that address is the one the
     member signs in with. Staff: `GET due` on `WCF_AppHandler` (the "Dog records coming due" list on
     Handler uploads).
-  - Practice log: `objects/WCF_Practice_Session__c` — handler (Contact), dog, placement, day, minutes (1 to
+  - Training log: `objects/WCF_Practice_Session__c` — handler (Contact), dog, placement, day, minutes (1 to
     300), skills (restricted multi-select; edit the values in Setup to change the list handlers pick from),
     the handler's note. Private sharing. Member routes `GET practice`, `POST practice`, `POST practice/remove`
-    (the handler's own, for 14 days); staff `GET practice?weeks=1..26` (the "Handler practice" page).
+    (the handler's own, for 14 days); staff `GET practice?weeks=1..26` (the "Handler training logs" page).
     `WCF_Handler_Uploads` gives staff read and View All on it.
   - Where they trained and the weather there (Seth and A.J., Dec 28 2026): 16 optional fields on `WCF_Practice_Session__c`, from Start Time and
     Place to Weather Reading Taken. The app looks the weather up at the National Weather Service and sends it with `POST practice`;
@@ -67,7 +69,7 @@ Sandbox (LetterFix) first; Production only after sign-off.
     member service user already runs both. Deploy Salesforce before the app, or a practice saves without its place.
   - Commands on the practice log (Seth, Dec 23 2026): `objects/WCF_Command_Level__c` holds how often a handler says a dog does
     a command when asked (0 to 100, 100 is proficient), one record for each handler, dog and command, with history on the
-    number. `POST practice/level` sets it; staff see it on "Handler practice". `objects/WCF_Command_Lesson__c` is what a
+    number. `POST practice/level` sets it; staff see it on "Handler training logs". `objects/WCF_Command_Lesson__c` is what a
     command's name links to: a record named exactly as the command, with its lesson (the same JSON as a module's), Show to
     Handlers once it's approved, and the module and part that are about it. A command with no record still opens a page that
     says the lesson isn't there yet. `WCF_Training_Staff` adds and edits these. After a deploy, add Crate (module 0, part 20),
@@ -432,7 +434,7 @@ first; Production only with Seth's go. Needs NPSP, `WCF_AppDevelopment`, `WCF_Ap
   A note is their words only: no amount and no tax wording, so it is never a second receipt. It never goes to someone who opted out of email, is
   marked do not contact, has died, came with the October 2026 import or has no gift WCF is sure of (`WCF_Thanks.cantEmail`). Picking a saved one for a
   rule copies its words, so only a super admin ever changes what goes out by itself.
-- `Save_Key__c` on `WCF_Donor_Thanks__c` keeps a press of "Add to the list" or Send that was sent twice from adding or emailing twice. `Thanks_Key__c` is the rules' own.
+- `Save_Key__c` on `WCF_Donor_Thanks__c` keeps a press of "Add to the list" or Send that was sent twice from adding or emailing twice. `Thanks_Key__c` is the rules' own. `Save_Key__c` on `WCF_Thanks_Rule__c` does the same for a new rule; only Apex reads it, so no permission set names it.
 - The tax paragraph and the Florida statement are the ones on `WCF_DonationReceipt`. They are also in the app
   (`src/lib/giving.ts`, on the yearly PDF); a test compares all three. The tax paragraph came from WCF's attorney.
 - `classes/WCF_GivingTest.cls` — tests (made-up donors).

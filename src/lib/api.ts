@@ -203,6 +203,10 @@ export const api = {
   boardAccess: (seatId: string) => req<AccessCheck>(`/api/board/access/${encodeURIComponent(seatId)}`),
   /** One board operation (see OPS in worker/board.ts). A null clears a field. */
   boardOp: (op: string, body: Record<string, unknown>) => req<BoardAnswer>(`/api/board/${encodeURIComponent(op)}`, { method: "POST", body: JSON.stringify(body) }),
+  /** A note or a conflict on an item: one press is one record, also when its answer is lost. */
+  boardAdd: (op: "note" | "disclosure", body: Record<string, unknown>) =>
+    saveOnce(`board.${op}:${String(body.itemId)}`, body, (key) =>
+      req<BoardAnswer>(`/api/board/${op}`, { method: "POST", body: JSON.stringify(body), headers: { "X-WCF-Save": key } })),
   attendance: (cohortId: string) => req<AttendanceData>(`/api/attendance/cohort/${encodeURIComponent(cohortId)}`),
   approveRecording: (id: string, approved: boolean) => req<{ ok: true; approved: boolean }>("/api/attendance/recording", { method: "POST", body: JSON.stringify({ id, approved }) }),
   /** Group averages only; each look is logged. */

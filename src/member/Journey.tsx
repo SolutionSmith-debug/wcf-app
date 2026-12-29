@@ -20,10 +20,10 @@ export function JourneyBar({ j }: { j: Journey }) {
         ))}
       </ol>
       {(j.now || j.link) && (
-        <p className="journey-now">
-          {j.now ?? "Every step here is done."}{" "}
+        <div className="journey-now">
+          <p>{j.now ?? "Every step here is done."}</p>
           {j.link && <a className="go" href={j.link.href} onClick={onLink}>{j.link.text}</a>}
-        </p>
+        </div>
       )}
     </div>
   );

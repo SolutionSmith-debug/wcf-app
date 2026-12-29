@@ -11,7 +11,7 @@ type Props = { info: HandlerInfo | null; open: boolean; onEnd: (why: string) => 
 export function DogLessonsPage({ info, open, onEnd }: Props) {
   return (
     <>
-      <h1>Training</h1>
+      <h1>Training lessons</h1>
       {open && info?.handler && <TrainingTabs on="dog" drafts />}
       {!open ? <p className="notice-plain">These lessons aren&rsquo;t ready yet.</p>
         : !info ? <p className="empty">Loading…</p>
