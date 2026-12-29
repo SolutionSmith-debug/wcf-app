@@ -41,6 +41,8 @@ if (v.SHARED_MEMBER) stop("there are no shared accounts in the live app");
 if (!["0", "real"].includes(v.BOOKS_WRITE)) stop("BOOKS_WRITE is \"0\" or \"real\" here");
 if (v.BOOKS_WRITE === "real" && dev.vars.BOOKS_WRITE === "real") stop("the development site still writes to the real books. Switch it off there first");
 if (v.BOOKS_WRITE === "real" && !/^\d{4}-\d{2}-\d{2}$/.test(v.BOOKS_FROM)) stop("BOOKS_FROM has to be the day the live app takes over");
+if (!["0", "1"].includes(v.MEMBER_APPLY) || !["0", "1"].includes(v.STRIPE_LIVE)) stop("MEMBER_APPLY and STRIPE_LIVE are \"0\" or \"1\" here");
+if (v.MEMBER_APPLY === "1" && v.STRIPE_LIVE !== "1") stop("the application would open with no way to pay the fee");
 if (!(Number(v.MEDIA_SHARE) >= 1) || !(Number(dev.vars.MEDIA_SHARE) >= 1) || Number(v.MEDIA_SHARE) + Number(dev.vars.MEDIA_SHARE) > 100) stop("the two copies would pass the free storage");
 
 writeFileSync("wrangler.live.jsonc", JSON.stringify(out, null, 2));
