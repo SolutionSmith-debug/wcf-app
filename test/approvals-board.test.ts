@@ -413,6 +413,20 @@ describe("as the signed-in user in Salesforce", () => {
     expect((await call(opened, `${APP}/api/board`, { cookie })).status).toBe(200);
   });
 
+  it("sends the press's key with a note or a conflict only, and never logs the words", async () => {
+    salesforce();
+    const cookie = await staff(), key = "press-0000000000000009", headers = { "X-WCF-Save": key };
+    const go = (op: string, body: unknown) => call(e, `${APP}/api/board/${op}`, { cookie, method: "POST", write: true, headers, body: JSON.stringify(body) });
+    await go("note", { itemId: ITEM, type: "Question", body: "Private question" });
+    await go("disclosure", { itemId: ITEM });
+    await go("answer", { itemId: ITEM, text: "Yes" });
+    expect(posted.filter((p) => p.path.includes("/wcfboard/")).map((p) => p.body)).toEqual([
+      { itemId: ITEM, type: "Question", body: "Private question", saveKey: key }, { itemId: ITEM, saveKey: key }, { itemId: ITEM, text: "Yes" }]);
+    const log = await env.DB.prepare("SELECT * FROM audit_log WHERE action LIKE 'board.%'").all();
+    expect(log.results).toHaveLength(3);
+    expect(JSON.stringify(log.results)).not.toMatch(/Private|press-/);
+  });
+
   it("issues with a PDF it built itself, its fingerprint, and the revision of each item", async () => {
     salesforce();
     const cookie = await staff();
@@ -451,6 +465,43 @@ describe("one press of Send request", () => {
     vi.unstubAllGlobals();
     expect(page!.key).toMatch(/^[A-Za-z0-9-]{16,40}$/);
     expect(page!.body).not.toContain(page!.key!);
+  });
+});
+
+describe("one press of Send note, or of recording a conflict", () => {
+  const KEY = "press-0000000000000001";
+  it("is one record, however often it is sent", async () => {
+    resetBoardMock();
+    const m = makeEnv({ DEV_MOCK: "1" }), cookie = cookieFrom(await call(m, `${LOCAL}/auth/login`));
+    const read = async <T,>(path: string) => (await call(m, `${LOCAL}${path}`, { cookie })).json<T>();
+    const open = (await read<BoardOverview>("/api/board")).cycles.find((c) => c.status === "Issued")!;
+    const cycle = () => read<BoardCycle>(`/api/board/cycle/${open.id}`);
+    const first = await cycle(), itemId = first.items[0].id, seatId = first.recipients[0].seatId;
+    const count = async () => { const i = (await cycle()).items[0]; return [i.notes.length, i.disclosures!.length]; };
+    const send = async (op: string, body: object, key: string | null) =>
+      (await call(m, `${LOCAL}/api/board/${op}`, { cookie, method: "POST", write: true, headers: key ? { "X-WCF-Save": key } : {}, body: JSON.stringify({ itemId, seatId, ...body }) })).status;
+    const [notes, conflicts] = await count();
+    const both = async (key: string | null) => [await send("note", { type: "Question", body: "Who keeps them?" }, key), await send("disclosure", {}, key)];
+    expect([await both(KEY), await both(KEY)]).toEqual([[200, 200], [200, 200]]);
+    expect(await count()).toEqual([notes + 1, conflicts + 1]);
+    await both("press-0000000000000002");
+    await both(null);
+    expect(await count()).toEqual([notes + 3, conflicts + 3]);
+  });
+
+  it("carries the same key again from the page after a lost answer, and nothing in the body can name one", async () => {
+    const { api } = (await Object.values(import.meta.glob("../src/lib/api.ts"))[0]()) as { api: { boardAdd: (op: string, body: unknown) => Promise<unknown> } };
+    const keys: (string | null)[] = [];
+    vi.stubGlobal("fetch", async (_: string, init: RequestInit) => {
+      keys.push(new Headers(init.headers).get("X-WCF-Save"));
+      return keys.length === 1 ? new Response(JSON.stringify({ error: "salesforce_unavailable" }), { status: 502 }) : json({ ok: true });
+    });
+    const add = () => api.boardAdd("note", { itemId: REQ, type: "Question", body: "Why?" }).catch(() => undefined);
+    await add(); await add(); await add();
+    vi.unstubAllGlobals();
+    expect(keys[0]).toMatch(/^[A-Za-z0-9-]{16,40}$/);
+    expect([keys[1] === keys[0], keys[2] === keys[0]]).toEqual([true, false]);
+    expect(readOp("note", { itemId: REQ, type: "Question", body: "Why?", saveKey: KEY })).toBe("bad_request");
   });
 });
 

@@ -4,6 +4,7 @@
  *    access is verified reads that cycle and its items; the staff responder can post answers. Nobody else.
  *  - chairSignOff: the Chair ticks the release check (the trigger allows only the Chair, only on a draft).
  *  - opened: a director's own "packet opened" receipt. A receipt, never assent.
+ *  - saved: whether a press already made its note or disclosure. A director can't read the disclosure they made.
  *  - noteStatus: a note belongs to the director who wrote it; the Secretary or responder marks it answered.
  *  - accessCheck / verifyAccess: proves a seat's Salesforce user can open board records only (no staff sections,
  *    no participant or donor data, no admin rights) before the board area is opened to them.
@@ -83,6 +84,13 @@ public without sharing class WCF_BoardShare {
         Boolean was = WCF_Board.internal;
         WCF_Board.internal = true;
         try { update new WCF_Board_Recipient__c(Id = r[0].Id, Opened_At__c = System.now()); } finally { WCF_Board.internal = was; }
+    }
+
+    /** True when this press already made its record. The key starts with the signed-in person's own Id. */
+    public static Boolean saved(SObjectType kind, String key) {
+        if (key == null) return false;
+        return kind == WCF_Board_Note__c.SObjectType ? [SELECT COUNT() FROM WCF_Board_Note__c WHERE Save_Key__c = :key] > 0
+            : [SELECT COUNT() FROM WCF_Board_Disclosure__c WHERE Save_Key__c = :key] > 0;
     }
 
     /** The Secretary or staff responder marks where a director's note stands (the trigger checks the role). */
