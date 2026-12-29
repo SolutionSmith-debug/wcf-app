@@ -1106,9 +1106,10 @@ Built on the seat offers for Resiliency classes. Nothing is scheduled and the mi
 ## Class facilitator track and the class dashboard (Seth and A.J., Dec 28 2026)
 For someone who runs a Resiliency class and does none of the work before one.
 - `permissionsetgroups/WCF_Facilitator_Track` = `WCF_App_User` + `permissionsets/WCF_Track_Facilitator` (marker `customPermissions/WCF_Track_Facilitator`). It reads people's
-  names, classes, places and attendance, and writes slides and class notes. No contact details, follow-ups, seat offers or score fields.
-- `classes/WCF_AppClassPeople.cls` (`/wcfapp/v1/class-people/*`, GET only): `class`, `person`, `intake`. For this track and `WCF_Class_Staff`; `intake` for this track and the score
-  viewer only. It reads workbook entries and intake scores past the person's own access, after its checks, so neither can be read any other way.
+  names, classes, places and attendance, and writes slides and class notes. No contact, follow-up, seat offer or score fields.
+- `classes/WCF_AppClassPeople.cls` (`/wcfapp/v1/class-people/*`, GET only): `class`, `person`, `intake`, `checkins`, `answers`. For this track and `WCF_Class_Staff`; `intake` and
+  `checkins` for this track and the score viewer; `answers`, contact details and high-risk follow-ups for this track only (Seth, Dec 28 2026). It reads workbook entries and all of these past the
+  person's own access, after its checks, so none can be read any other way. The wording of the questions comes from `WCF_MemberCheckin.texts()`: deploy the two together.
 - `WCF_AppNextClass.runs()` opens running a class, buddies, class notes and the class side of the workbook to the track; `allowed()` (seats, dates, time on forms) does not.
 - `WCF_AppApi`, `WCF_AppTools` and `WCF_AppAlerts` refuse search, the person page and the timeline, and send no alerts, when `WCF_AppTracks.classesOnly()`.
 - Deploy order: the custom permission; `WCF_AppTracks`, `WCF_AppAccess`, `WCF_AppSafety`, `WCF_AppNextClass`, `WCF_AppRunClass`, `WCF_AppBuddies`, `WCF_AppClassNotes`, `WCF_AppWorkbook`,
