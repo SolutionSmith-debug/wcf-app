@@ -22,7 +22,7 @@ import {
 } from "../src/lib/training-sessions";
 import { useMock } from "./data";
 import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, type C } from "./guard";
-import { deliver } from "./mail";
+import { deliver, signInButton, type Note } from "./mail";
 import { details, line, list } from "./member-events";
 import { cleanEmail } from "./member-store";
 import { SalesforceError, apex } from "./salesforce";
@@ -152,16 +152,16 @@ const whenText = (iso: string) => {
   return `${d.toLocaleDateString("en-US", { ...tz, weekday: "long", month: "long", day: "numeric" })} at ${d.toLocaleTimeString("en-US", { ...tz, hour: "numeric", minute: "2-digit" })} Eastern time`;
 };
 /** What to tell the handler, if anything. Neutral: someone who sees the phone learns that there is a meeting with WCF, and nothing about what. */
-export function newsFor(before: StaffSession, now: StaffSession, origin: string): { subject: string; lead: string; after: string[] } | null {
-  const see = `Go to ${origin}/member/signin and sign in`, ask = `Questions? Email ${CONTACT_EMAIL}.`;
+export function newsFor(before: StaffSession, now: StaffSession, origin: string): Note | null {
+  const go = signInButton(origin), ask = `Questions? Email ${CONTACT_EMAIL}.`;
   if (now.status === "Scheduled" && now.startsAt && (before.status !== "Scheduled" || before.startsAt !== now.startsAt)) {
     const moved = before.status === "Scheduled";
-    return { subject: moved ? "Your meeting with WCF has a new time" : "Your meeting with WCF has a time", lead: `Your meeting with WCF is on ${whenText(now.startsAt)}. It's on Zoom.`,
-      after: [`${see} to get the link to join. If the time doesn't work, you can ask for another one there.`, ask] };
+    return { subject: moved ? "Your meeting with WCF has a new time" : "Your meeting with WCF has a time", lead: `Your meeting with WCF is on ${whenText(now.startsAt)}. It's on Zoom.`, ...go,
+      after: ["Sign in to get the link to join. If the time doesn't work, you can ask for another one there.", ask] };
   }
-  if (now.status === "Cancelled" && before.status !== "Cancelled") return { subject: "Your meeting with WCF is off", lead: "The meeting you asked WCF for isn't going ahead.", after: [`${see} if you'd like to ask for another one.`, ask] };
+  if (now.status === "Cancelled" && before.status !== "Cancelled") return { subject: "Your meeting with WCF is off", lead: "The meeting you asked WCF for isn't going ahead.", ...go, after: ["Sign in if you'd like to ask for another one.", ask] };
   // Notes put right after they were shared don't send a second email: My steps shows them as new again.
-  if (now.status === "Done" && before.status !== "Done") return { subject: "Something new is in your WCF account", lead: "WCF added something for you to read.", after: [`${see}. My steps shows you what it is.`, ask] };
+  if (now.status === "Done" && before.status !== "Done") return { subject: "Something new is in your WCF account", lead: "WCF added something for you to read.", ...go, after: ["Once you're signed in, My steps shows you what it is.", ask] };
   return null;
 }
 

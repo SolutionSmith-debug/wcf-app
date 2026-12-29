@@ -1,0 +1,12 @@
+{
+  "Create your account": {"file":"create-account","look":"red","w":262},
+  "Sign in to WCF": {"file":"sign-in","look":"red","w":189},
+  "Get your certificate": {"file":"certificate","look":"red","w":254},
+  "Log your hours": {"file":"log-hours","look":"red","w":207},
+  "Open Team chat": {"file":"team-chat","look":"red","w":205},
+  "Open Everything waiting": {"file":"everything-waiting","look":"red","w":294},
+  "Open Staff access": {"file":"staff-access","look":"red","w":231},
+  "Open Systems": {"file":"systems","look":"red","w":184},
+  "See photos and videos": {"file":"photos-videos","look":"red","w":273},
+  "Choose a new password": {"file":"new-password","look":"line","w":229}
+}
