@@ -79,6 +79,8 @@ Salesforce. Nothing releases it by itself: a merge reaches only the development 
    `wrangler.jsonc` describes), then write `wrangler.live-local.jsonc` (gitignored): `name` (`wcf-app-live`), `account_id`, `database_id`,
    and under `vars` the addresses and mailboxes, `APP_ORIGIN` and `SF_MEMBER_URL` first.
 2. Set its secrets with `--config wrangler.live.jsonc`. Make a new `TOKEN_ENC_KEY` and `MEMBER_KEY`: never the development site's.
+   `vars` also says who gets real email: `MAIL_MODE` "admin" (`STAFF_ALERT_TO` alone), or "send" with whole addresses in `MAIL_ALLOW`, `STAFF_ALERT_TO` among
+   them. Everyone else's stays under Held emails. `*` also needs `mail_everyone` in `live-site.jsonc`, with Seth's yes.
 3. `npm run live:deploy`. It writes `wrangler.live.jsonc` first and stops if anything would mix the two copies
    (`scripts/live-site-config.mjs`), then applies the database changes and sends the Worker.
 

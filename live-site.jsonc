@@ -1,4 +1,6 @@
 {
+  // true lets MAIL_ALLOW be "*": every member and donor gets real email. Only with Seth's yes.
+  "mail_everyone": false,
   // What is switched on in the live app (the wcf-app-live Worker, WCF's Production Salesforce). scripts/live-site-config.mjs puts
   // these on top of wrangler.jsonc, which explains each one. Nothing here releases by itself: the live app is sent by hand
   // (README "The live app"). Public: only on/off settings. Ids, addresses and mailboxes are in wrangler.live-local.jsonc (gitignored).
@@ -18,20 +20,19 @@
     "MEMBER_WORKBOOK": "1",
     // Off until a vet has read the food guide.
     "DOG_FOOD": "0",
-    // Off until the web address works (README "The live app"): a printed vest patch keeps the address it was made with.
-    "DOG_EMERGENCY": "0",
+    // On since the web address works (Dec 29 2026): a printed vest patch keeps the address it was made with.
+    "DOG_EMERGENCY": "1",
     "MEMBER_SHOP": "0",
     // The service dog application and its fee (README "The application fee"). Real cards need STRIPE_LIVE "1" and WCF's live key.
     // MEMBER_APPLY goes to "1" with Seth's yes, once Production Salesforce has the form and that key is saved.
     "STRIPE_LIVE": "1",
     "MEMBER_APPLY": "0",
     "BOARD_DIRECTOR_SIGNIN": "0",
-    // These four reach real people or WCF's real books, so each is changed only with Seth's yes. "admin" emails STAFF_ALERT_TO
-    // and nobody else. BOOKS_WRITE is on here and off in dev-site.jsonc: two copies would enter every payment twice.
+    // These reach real people or WCF's real books, so each is changed only with Seth's yes. So is who gets real email: MAIL_MODE and
+    // MAIL_ALLOW are in wrangler.live-local.jsonc, because the list holds addresses, and "mail_everyone" below opens it to everyone.
+    // BOOKS_WRITE is on here and off in dev-site.jsonc: two copies would enter every payment twice.
     "INTEREST_INVITES": "0",
     "SUPPORTER_SIGNUP": "0",
-    "MAIL_MODE": "admin",
-    "MAIL_ALLOW": "",
     "BOOKS_WRITE": "real",
     "WP_EVENTS_LIVE": "0"
   }
