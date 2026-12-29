@@ -48,7 +48,7 @@ export function OfferPasskey({ email, password, onIn }: { email: string; passwor
         <button type="button" className="btn-red" disabled={a.busy} onClick={add}>Add a passkey</button>
         <button type="button" className="btn-line" disabled={a.busy} onClick={carryOn}>Not now</button>
       </div>
-      <p className="hint">You can add one any time on your Account page.</p>
+      <p className="hint after">You can add one any time on your Account page.</p>
     </MemberFrame>
   );
 }
