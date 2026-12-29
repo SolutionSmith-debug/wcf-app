@@ -189,7 +189,11 @@ private class WCF_CheckinTest {
         System.assertEquals(200, ok.get('_status'), ok);
         System.assertEquals('received', ok.get('state'));
         System.assertEquals('received', form(cid).get('state'));
-        System.assertEquals(409, post('submit', cid, 'Baseline', all(new Map<String, Integer>()), intake).get('_status'), 'only once');
+        String kept = [SELECT Data__c FROM WCF_Checkin_Draft__c WHERE Contact__c = :cid].Data__c;
+        Map<String, Object> again = post('submit', cid, 'Baseline', all(new Map<String, Integer>()), intake);
+        System.assertEquals('received', again.get('state'), 'pressed again: it is in');
+        System.assertEquals(kept, [SELECT Data__c FROM WCF_Checkin_Draft__c WHERE Contact__c = :cid].Data__c, 'and nothing changes');
+        System.assertEquals(409, post('draft', cid, 'Baseline', all(new Map<String, Integer>()), intake).get('_status'), 'only once');
 
         Test.getEventBus().deliver();
 
@@ -233,6 +237,61 @@ private class WCF_CheckinTest {
         System.assertEquals(100, r.WHO5_Standard__c);
         Contact c = [SELECT Research_Consent__c, Phone FROM Contact WHERE Id = :cid];
         System.assertEquals(null, c.Research_Consent__c, 'a follow-up changes nothing on the Contact');
+    }
+
+    // ---------------- the words after worrying answers ----------------
+    /** Healthy answers with one part changed. */
+    static WCF_Checkin_Draft__c handed(Id cid, Map<String, Integer> change) {
+        Map<String, Integer> v = new Map<String, Integer>{ 'who5' => 5, 'ders' => 1 };
+        v.putAll(change);
+        return new WCF_Checkin_Draft__c(Contact__c = cid, Wave__c = '3-Month', Data__c = JSON.serialize(new Map<String, Object>{ 'answers' => all(v) }));
+    }
+
+    @IsTest static void supportFollowsTheHighRiskRule() {
+        Id cid = who('CheckinFollow').Id;
+        List<Map<String, Integer>> tries = new List<Map<String, Integer>>{
+            new Map<String, Integer>(), new Map<String, Integer>{ 'pcl5' => 1 }, new Map<String, Integer>{ 'gad7' => 1 },
+            new Map<String, Integer>{ 'pcl5' => 3 }, new Map<String, Integer>{ 'who5' => 1 }, new Map<String, Integer>{ 'ders' => 4 }, new Map<String, Integer>{ 'gad7' => 2 }
+        };
+        for (Integer i = 0; i < tries.size(); i++) System.assertEquals(i >= 3, WCF_MemberCheckin.support(handed(cid, tries[i])), 'try ' + i + ' ' + tries[i]);
+        // The first two worry questions alone: 3 of 6, while the whole part is under 10.
+        Map<String, Object> two = all(new Map<String, Integer>{ 'who5' => 5, 'ders' => 1 });
+        two.put('gad7', new List<Object>{ 2, 1 });
+        System.assertEquals(true, WCF_MemberCheckin.support(new WCF_Checkin_Draft__c(Contact__c = cid, Wave__c = '3-Month', Data__c = JSON.serialize(new Map<String, Object>{ 'answers' => two }))));
+        System.assertEquals(false, WCF_MemberCheckin.support(new WCF_Checkin_Draft__c(Contact__c = cid, Wave__c = '3-Month', Data__c = 'broken')), 'trouble never stops a check-in');
+    }
+
+    @IsTest static void supportComparesWithTheResultBefore() {
+        Id cid = who('CheckinFollow').Id;
+        // Newly meets the criteria with a low total: only a change since last time makes this one high-risk.
+        Map<String, Object> a = all(new Map<String, Integer>{ 'who5' => 5, 'ders' => 1 });
+        a.put('pcl5', new List<Object>{ 2, 0, 0, 0, 0, 2, 0, 2, 2, 0, 0, 0, 0, 0, 2, 2 });
+        WCF_Checkin_Draft__c d = new WCF_Checkin_Draft__c(Contact__c = cid, Wave__c = '3-Month', Data__c = JSON.serialize(new Map<String, Object>{ 'answers' => a }));
+        System.assertEquals(false, WCF_MemberCheckin.support(d));
+        Assessment_Result__c before = [SELECT Id FROM Assessment_Result__c WHERE Contact__c = :cid];
+        update new Assessment_Result__c(Id = before.Id, PCL5_Flag__c = 'DoesNotMeetCriteria', Interpretation_Status__c = 'Success');
+        System.assertEquals(true, WCF_MemberCheckin.support(d));
+    }
+
+    @IsTest static void handingInSaysSoAndSaysItAgain() {
+        Id cid = who('CheckinFollow').Id;
+        Map<String, Object> hard = all(new Map<String, Integer>{ 'who5' => 0, 'ders' => 1 }), fine = all(new Map<String, Integer>{ 'who5' => 5, 'ders' => 1 });
+        Map<String, Object> ok = post('submit', cid, '3-Month', hard, null);
+        System.assertEquals(200, ok.get('_status'), ok);
+        System.assertEquals(true, ok.get('support'));
+        System.assertEquals(true, form(cid).get('support'));
+        Test.getEventBus().deliver();
+        // The answer was lost and they press again, by now with the result saved: what they handed in counts, not what is sent now.
+        Map<String, Object> again = post('submit', cid, '3-Month', fine, null);
+        System.assertEquals(200, again.get('_status'), again);
+        System.assertEquals(true, again.get('support'));
+        System.assertEquals(1, [SELECT COUNT() FROM Assessment_Result__c WHERE Contact__c = :cid AND Assessment_Wave__c = '3-Month'], 'one result');
+        update new WCF_Checkin_Draft__c(Id = [SELECT Id FROM WCF_Checkin_Draft__c WHERE Contact__c = :cid].Id, Submitted_On__c = System.now().addHours(-2));
+        System.assertEquals(409, post('submit', cid, '3-Month', fine, null).get('_status'), 'within the hour only');
+    }
+
+    @IsTest static void healthyAnswersGetTheUsualThanks() {
+        System.assertEquals(false, post('submit', who('CheckinFollow').Id, '3-Month', all(new Map<String, Integer>{ 'who5' => 5, 'ders' => 1 }), null).get('support'));
     }
 
     // ---------------- refusals ----------------

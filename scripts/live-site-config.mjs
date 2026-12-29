@@ -14,12 +14,18 @@ const read = (name) => {
 };
 const base = read("wrangler.jsonc"), own = read("wrangler.live-local.jsonc"), on = read("live-site.jsonc"), dev = read("dev-site.jsonc");
 
+// The live app's own web address (Seth, Dec 29 2026: wcf-app.warriorschoice.org) reaches the Worker through WCF's linking domain
+// at Cloudflare. That domain's name is `link_zone` in the private settings; until it is there, the app is only on its workers.dev address.
+const host = ((u) => { try { return new URL(u).hostname; } catch { return ""; } })(own.vars?.APP_ORIGIN), zone = own.link_zone;
 const NAME = "wcf-app-live", DB = "wcf-app-live-db", BUCKET = "wcf-app-live-media";
 const out = {
   ...base,
   name: NAME,
   account_id: own.account_id,
-  workers_dev: true,
+  // With the web address on, the workers.dev one goes off, or it stays a way around Cloudflare's own rules.
+  workers_dev: !zone,
+  preview_urls: false,
+  ...(zone ? { routes: [{ pattern: `${host}/*`, zone_name: zone }] } : {}),
   // Flood counts belong to the whole Cloudflare account, so the live app needs numbers of its own.
   ratelimits: base.ratelimits.map((r) => ({ ...r, namespace_id: String(Number(r.namespace_id) + 100) })),
   vars: { ...base.vars, ...own.vars, ...on.vars },
@@ -32,6 +38,8 @@ if (own.name !== NAME) stop("the private settings are for another Worker");
 if (!/^[0-9a-f]{32}$/.test(out.account_id ?? "")) stop("no Cloudflare account id");
 if (!/^[0-9a-f-]{36}$/.test(own.database_id ?? "")) stop("no database id");
 if (app?.protocol !== "https:" || app.origin !== v.APP_ORIGIN || app.hostname === "wcf-app.warriorschoice.workers.dev") stop("APP_ORIGIN isn't the live app's own address");
+if (zone && (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(zone) || app.hostname.endsWith(".workers.dev"))) stop("link_zone needs a domain name, and APP_ORIGIN the web address");
+if (zone && (app.hostname === zone || app.hostname.endsWith(`.${zone}`))) stop("APP_ORIGIN is on the linking domain itself");
 if (v.SF_LOGIN_URL !== "https://login.salesforce.com") stop("staff wouldn't sign in to Production");
 if (sf?.protocol !== "https:" || !sf.hostname.endsWith(".my.salesforce.com") || sf.hostname.includes("sandbox")) stop("SF_MEMBER_URL isn't Production");
 if (v.DEV_MOCK !== "0") stop("sample data is on");
@@ -46,4 +54,4 @@ if (v.MEMBER_APPLY === "1" && v.STRIPE_LIVE !== "1") stop("the application would
 if (!(Number(v.MEDIA_SHARE) >= 1) || !(Number(dev.vars.MEDIA_SHARE) >= 1) || Number(v.MEDIA_SHARE) + Number(dev.vars.MEDIA_SHARE) > 100) stop("the two copies would pass the free storage");
 
 writeFileSync("wrangler.live.jsonc", JSON.stringify(out, null, 2));
-console.log("Live settings are ready.");
+console.log(zone ? "Live settings are ready." : "Live settings are ready. No link_zone yet, so this copy answers on its workers.dev address only.");

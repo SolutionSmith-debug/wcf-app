@@ -18,7 +18,7 @@
     "MEMBER_WORKBOOK": "1",
     // Off until a vet has read the food guide.
     "DOG_FOOD": "0",
-    // Off until the app's address is final: a printed vest patch keeps the address it was made with.
+    // Off until the web address works (README "The live app"): a printed vest patch keeps the address it was made with.
     "DOG_EMERGENCY": "0",
     "MEMBER_SHOP": "0",
     // The service dog application and its fee (README "The application fee"). Real cards need STRIPE_LIVE "1" and WCF's live key.

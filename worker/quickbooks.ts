@@ -7,7 +7,8 @@
 //   POST /api/finance/books/disconnect   gives the keys back to Intuit and forgets them
 //
 // This file only reads, by our own rule: Intuit has no read-only permission, so read() below is its only call to QuickBooks
-// and it can only GET the two things in READS, the Profit and Loss report and the company's name. A test holds that line.
+// and it can only GET the three things in READS: the Profit and Loss report, the Balance Sheet, for what is owed on WCF's credit
+// cards (cardBalances, for worker/cards.ts), and the company's name. A test holds that line.
 //
 // Two connections, each with its own keys, row and Intuit server: "books" is WCF's real company, "practice" is one of
 // Intuit's practice companies. books-post.ts is the only file that writes, and only to the one writesTo() names.
@@ -30,7 +31,7 @@ const AUTHORIZE = "https://appcenter.intuit.com/connect/oauth2";
 const TOKEN = "https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer";
 const REVOKE = "https://developer.api.intuit.com/v2/oauth2/tokens/revoke";
 const API = { production: "https://quickbooks.api.intuit.com", sandbox: "https://sandbox-quickbooks.api.intuit.com" };
-const READS = { profitAndLoss: "reports/ProfitAndLoss", company: "companyinfo" } as const;
+const READS = { profitAndLoss: "reports/ProfitAndLoss", balanceSheet: "reports/BalanceSheet", company: "companyinfo" } as const;
 /** The two connections: which Intuit server, which saved row, and the page it is made on. */
 export type Which = "books" | "practice";
 const ABOUT = {
@@ -224,27 +225,71 @@ export function shapeReport(x: unknown): Shaped {
 // ── reading ──────────────────────────────────────────────────────────────────
 
 let kept: { company: string; today: string; until: number; books: Books } | null = null;
+const keptCards = new Map<string, { until: number; accounts: CardAccount[] }>();
 /** Tests, and a new or ended connection: forget the figures in memory. */
 export function forgetBooks(): void {
   kept = null;
+  keptCards.clear();
+}
+
+/** One report from WCF's books. */
+async function report(env: Env, what: "profitAndLoss" | "balanceSheet", params: Record<string, string>, stale?: string): Promise<unknown> {
+  const { key, company } = await accessKey(env, "books", stale);
+  try {
+    return await read("books", what, key, company, params);
+  } catch (e) {
+    // A key can stop working before its hour is up. Swap it once; if that doesn't help, someone has to connect again.
+    if (stale || !(e instanceof BooksError) || e.code !== "lapsed") throw e;
+    return report(env, what, params, key);
+  }
 }
 
 async function readBooks(env: Env, l: Link, today: string): Promise<Books> {
   if (kept && kept.company === l.company_id && kept.today === today && kept.until > Date.now()) return kept.books;
   const from = `${Number(today.slice(0, 4)) - 1}-01-01`;
-  const report = async (stale?: string): Promise<unknown> => {
-    const { key, company } = await accessKey(env, "books", stale);
-    try {
-      return await read("books", "profitAndLoss", key, company, { start_date: from, end_date: today, summarize_column_by: "Month" });
-    } catch (e) {
-      // A key can stop working before its hour is up. Swap it once; if that doesn't help, someone has to connect again.
-      if (stale || !(e instanceof BooksError) || e.code !== "lapsed") throw e;
-      return report(key);
-    }
-  };
-  const books: Books = { company: l.company_name, asOf: new Date().toISOString(), today, from, ...shapeReport(await report()) };
+  const books: Books = { company: l.company_name, asOf: new Date().toISOString(), today, from, ...shapeReport(await report(env, "profitAndLoss", { start_date: from, end_date: today, summarize_column_by: "Month" })) };
   kept = { company: l.company_id, today, until: Date.now() + FRESH_MS, books };
   return books;
+}
+
+export interface CardAccount { name: string; balance: number }
+/** The credit card accounts on a Balance Sheet, wherever they sit in it. Nothing else on the report is looked at. */
+export function shapeCards(x: unknown): CardAccount[] {
+  const out: CardAccount[] = [];
+  const walk = (rows: unknown, inCards: boolean, deep: number): void => {
+    for (const r of list(obj(rows).Row).slice(0, 500)) {
+      const head = text(cells(r.Header)[0]?.value, 100), own = cells(r), cardRows = inCards || groupOf(r) === "CreditCards" || /^credit cards?$/i.test(head);
+      if (inCards && own.length > 1) out.push({ name: text(own[0].value, 100), balance: amount(own[own.length - 1].value) });
+      else if (deep < 10) walk(r.Rows, cardRows, deep + 1);
+    }
+  };
+  walk(obj(x).Rows, false, 0);
+  return out;
+}
+
+/**
+ * What the books say was owed on WCF's credit cards at the end of each of these days, or why there is no answer. The accounts' names
+ * and balances only, for worker/cards.ts, which has asked Salesforce who may see them.
+ */
+export async function cardBalances(env: Env, days: string[]): Promise<Map<string, CardAccount[]> | "off" | "lapsed" | "down"> {
+  const l = booksConfigured(env, "books") ? await link(env, "books") : null;
+  if (!l) return "off";
+  if (l.lapsed) return "lapsed";
+  const out = new Map<string, CardAccount[]>();
+  try {
+    for (const day of new Set(days)) {
+      const k = `${l.company_id}|${day}`, had = keptCards.get(k);
+      const accounts = had && had.until > Date.now() ? had.accounts : shapeCards(await report(env, "balanceSheet", { start_date: day, end_date: day }));
+      if (keptCards.size > 50) keptCards.clear();
+      keptCards.set(k, had && had.until > Date.now() ? had : { until: Date.now() + FRESH_MS, accounts });
+      out.set(day, accounts);
+    }
+    return out;
+  } catch (e) {
+    if (!(e instanceof BooksError)) throw e;
+    console.error("quickbooks", e.code, e.message);
+    return e.code;
+  }
 }
 
 // ── routes ───────────────────────────────────────────────────────────────────

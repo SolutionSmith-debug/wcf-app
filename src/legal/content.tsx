@@ -105,12 +105,12 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>Safety flags and assessment scores</h2>
         <ul>
           <li>
-            High-risk follow-ups, and check-in results that need a call, show only to staff with a safety role (the program
+            In this app, high-risk follow-ups, and check-in results that need a call, show only to staff with a safety role (the program
             safety lead, the deputy and staff with a response duty). They see that a follow-up is needed, never scores or answers.
             Staff on the Class facilitator track can also see where a high-risk follow-up stands for someone in their class (below).
           </li>
           <li>
-            Assessment scores show only to the one person WCF has approved to view them: one person at a time, read only, with
+            In this app, assessment scores show only to the one person WCF has approved to view them: one person at a time, read only, with
             no download. Each time they are opened, the activity log records who opened them, whose record and when.
           </li>
           <li>
@@ -143,6 +143,12 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             of the conversation. Each time reported messages show to a moderator, that is logged.
           </li>
         </ul>
+        <h2>Check-in results sent outside this app</h2>
+        <p>
+          Check-in results are also summarized and sent by email, with the person&rsquo;s name, to appropriate WCF personnel. That includes
+          the results of staff who took part in the program. This app&rsquo;s activity log doesn&rsquo;t cover those emails. Keep them inside
+          WCF and don&rsquo;t forward them.
+        </p>
         <h2>Volunteer hours for work outside an event</h2>
         <ul>
           <li>
@@ -267,7 +273,6 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <ul>
           <li>No advertising, no analytics or tracking tools, and no selling or sharing of data for marketing.</li>
           <li>No cookies other than the sign-in cookies described in the <a href="/cookies">cookie notice</a>.</li>
-          <li>The app itself doesn't send records to AI services. Only an AI agent that a staff member connects, as described above, reads them.</li>
         </ul>
         <h2>Services this app uses</h2>
         <ul>
@@ -490,6 +495,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>If you create an account without an invitation, WCF adds you to its Salesforce with your name and email address, or matches you to the record it already has.</li>
           <li>Your program records stay in WCF's Salesforce, including the answers you send here. This website shows you your steps, your class and your certificate, and does not keep a copy. A mailing address you give for your binder is saved straight to Salesforce.</li>
           <li>When you ask WCF to call you, rate a session, say Zoom works, sign up for a WCF event, offer to volunteer or log volunteer hours, that goes to WCF's Salesforce. Session ratings don't carry your name.</li>
+          <li>Your Resiliency check-in results are summarized and sent, with your name, to appropriate WCF personnel. You get a letter about them by email.</li>
           <li>WCF staff can write to you here. Their messages are kept with your record in WCF&rsquo;s Salesforce, and no other member sees them.</li>
           <li>In the Resiliency Program, WCF keeps your primary care doctor&rsquo;s name and contact details with your record in Salesforce once you give them to us. WCF staff who work with the program can see them and, with your signed permission, email or call your doctor.</li>
           <li>If you post in the community, the people in that space see what you wrote beside your first name, last initial and photo, and WCF staff who look after the community can read it with your full name. If you post without your name, other members don&rsquo;t see who wrote it, but WCF staff can, to keep people safe.</li>
@@ -594,6 +600,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             program see your answers and results and may reach out to you about them. While you have a place in a class,
             whoever runs it can see your phone number and email address, the scores from each of your check-ins, your answers on the
             starting check-in, and whether WCF is following up with you because of a check-in. This app keeps none of your answers itself.
+          </li>
+          <li>
+            <strong>Your check-in results</strong> are summarized and sent, with your name, to appropriate WCF personnel, so someone can
+            reach out if you may need support. You also get a letter about your results by email. It isn&rsquo;t a diagnosis. If anything in it raises
+            questions, email <Mail />.
           </li>
           <li>
             <strong>Weekly checks</strong>: your answers and how many you got right are saved to your record in Salesforce, with
@@ -846,7 +857,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           message, without saying what it&rsquo;s about. Staff can also write to your email address directly. These emails don't name a program, your
           dog or your records, in case someone else sees your phone. If you send
           an application, WCF's Salesforce emails you that it arrived and about your next steps, and
-          those emails do name the program. Account email
+          those emails do name the program. Emails about your Resiliency class and check-ins, and your
+          results letter, come from WCF&rsquo;s Salesforce too and also name the program. Account email
           sending isn't switched on yet: account emails are held, encrypted, where a WCF admin can
           read them, and are deleted within two days. This notice will name the company that delivers
           them before real emails start.
@@ -893,8 +905,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           WCF staff may use an AI agent (such as an AI assistant) to help with their work. A staff member&rsquo;s agent works as
           them on the staff side of this website and can read what they can see about you there, such as your program steps,
           your class and notes about WCF&rsquo;s calls with you. What it reads goes to the company that runs the agent. It never
-          gets your assessment scores, your safety follow-ups, what you post in the community, your private messages, your workout log or your blood work, and each time it opens your record that is logged. This website
-          itself doesn&rsquo;t send your records to AI services.
+          gets your assessment scores, your safety follow-ups, what you post in the community, your private messages, your workout log or your blood work, and each time it opens your record that is logged.
         </p>
         <p>Cookies are listed in the <a href="/cookies">cookie notice</a>.</p>
         <h2>Your choices</h2>

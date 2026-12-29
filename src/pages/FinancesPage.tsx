@@ -17,6 +17,7 @@ import { YearSoFar } from "../components/YearSoFar";
 import { PartMark, StackedColumns, type Part } from "../components/charts/StackedColumns";
 import { AsTable, Meters, Slab } from "../components/charts/parts";
 import { BooksView } from "./BooksPage";
+import { CardsView } from "./CardsPage";
 import { FundTrackerView } from "./FundTrackerPage";
 import { SpendingView } from "./SpendingPage";
 import { StripeBooksView } from "./StripeBooksPage";
@@ -48,6 +49,7 @@ const VIEWS: Record<FinanceView, { href: string; tab: string; what: string }> = 
   received: { href: "/finance", tab: "Money received", what: "Money that came in, from Salesforce and the website shop." },
   use: { href: "/finance/use", tab: "Use of funds", what: "What donors sponsored, and how WCF used its money." },
   spending: { href: "/finance/spending", tab: "Spending", what: "What it costs to run WCF, from QuickBooks." },
+  cards: { href: "/finance/cards", tab: "Card statements", what: "What WCF's credit cards owe, when it is due, and what they cost." },
   stripe: { href: "/finance/stripe", tab: "Stripe to QuickBooks", what: "Card payments sorted and added to QuickBooks." },
   time: { href: "/finance/staff-time", tab: "Staff time", what: "What the time staff log costs WCF." },
 };
@@ -67,6 +69,7 @@ export function FinancesPage(props: { view: FinanceView; period: Period; source:
       {props.view === "received" && <MoneyReceived period={props.period} source={props.source} />}
       {props.view === "use" && <FundTrackerView />}
       {props.view === "spending" && <BooksView period={props.period} picked={props.source} />}
+      {props.view === "cards" && <CardsView />}
       {props.view === "stripe" && <StripeBooksView />}
       {props.view === "time" && <SpendingView months={props.months} />}
     </>

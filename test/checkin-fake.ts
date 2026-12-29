@@ -29,6 +29,8 @@ export const ck = {
   /** When set, draft and submit answer 400 with this error. */
   refuse: null as string | null,
   asked: [] as string[],
+  /** What Salesforce answers for support on a save. */
+  support: false as unknown,
 };
 
 /** A follow-up open for A (with a saved draft and things a member must never see), the intake open for B. */
@@ -45,6 +47,7 @@ export function resetCheckins(): void {
   ck.lie = null;
   ck.refuse = null;
   ck.asked = [];
+  ck.support = false;
 }
 
 export function checkinFake(u: URL, init?: RequestInit): Response | undefined {
@@ -68,5 +71,5 @@ export function checkinFake(u: URL, init?: RequestInit): Response | undefined {
   if (ck.refuse) return json({ error: ck.refuse }, 400);
   ck.saves.push({ route, body });
   if (route === "submit") f.state = "received";
-  return json({ contactId: ck.lie ?? id, ok: true, state: route === "submit" ? "received" : "open", draftId: "a3CWK0000000LEAKAA" });
+  return json({ contactId: ck.lie ?? id, ok: true, state: route === "submit" ? "received" : "open", support: ck.support, draftId: "a3CWK0000000LEAKAA" });
 }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Paid_On__c</fullName>
+    <description>The day staff say this statement was paid. The app never pays anything.</description>
+    <label>Paid On</label>
+    <required>false</required>
+    <type>Date</type>
+</CustomField>

@@ -1,0 +1,18 @@
+/* Finances, Card statements (src/pages/CardsPage.tsx). */
+.cards-now { list-style: none; margin: 0 0 18px; padding: 0; }
+.cards-now > li { padding: 18px 0; border-top: 1px solid var(--line); }
+.cards-now > li:first-child { border-top: 0; padding-top: 0; }
+.cards-now h3 { margin: 0 0 12px; overflow-wrap: anywhere; }
+.cards-now p { margin: 14px 0 0; }
+.cards-facts dd { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.cards-sub { display: block; color: var(--muted); font-size: 14px; font-weight: 400; }
+.cards-pay { margin: 14px 0 0; padding-left: 14px; border-left: var(--bar) solid #DB0000; max-width: 460px; }
+.cards-form { margin: 6px 0 20px; padding: 4px 0 4px 16px; border-left: var(--bar) solid #DB0000; }
+.cards-form h3 { margin: 0 0 12px; }
+.cards-form .op-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 20px; align-items: end; max-width: 900px; }
+.cards-form .op-form > :is(p, button, div:has(.check)) { grid-column: 1 / -1; justify-self: start; margin: 0; }
+.cards-under { display: flex; flex-wrap: wrap; gap: 10px 16px; margin: 14px 0 0; }
+.cards-sure { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+.cards-sure p { margin: 0; flex-basis: 100%; }
+.cards-table td { font-variant-numeric: tabular-nums; }
+.cards-table .tag { white-space: normal; }

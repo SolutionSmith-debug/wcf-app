@@ -97,8 +97,13 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   `/finance/use` ("Use of funds", `src/pages/FundTrackerPage.tsx`; super admins and the Donor pages role) is sponsorships against their
   goals and the filed figures on how WCF used its money, each with its years and source: never added to or compared with the other views.
 - QuickBooks (`worker/quickbooks.ts`; Seth, Dec 23 2026): this file is read only by our own rule, because Intuit has no read-only permission. One
-  function there talks to QuickBooks: GET only, the Profit and Loss report and the company's name. Account names and monthly totals leave the
-  Worker, nothing is saved, and the keys are encrypted in D1. Only `books-post.ts` (below) writes. The books aren't split by program: never show a split no record holds.
+  function there talks to QuickBooks: GET only, the Profit and Loss report, the Balance Sheet (for Card statements alone) and the company's name. Account names and
+  monthly totals leave the Worker, nothing is saved, and the keys are encrypted in D1. Only `books-post.ts` (below) writes. The books aren't split by program: never show a split no record holds.
+- Card statements (`/finance/cards`, `worker/cards.ts`, Apex `WCF_AppCards`, `WCF_Card_Statement__c`; Seth, Dec 29 2026): the totals on each credit card statement, for the Spending role. The PDF is read
+  in the browser (`src/lib/card-read.ts`) and never sent; a figure that isn't clear is left blank, never guessed. No AI, and the app reads no mailbox: someone downloads the statement and adds it. Every
+  charge is already in QuickBooks, so none of this is ever added to Spending. "Do the books agree?" finds a card by the last four digits in its account's name, and gives that one balance only. The app pays
+  nothing and changes nothing in the books. A payment due in 10 days, or a statement that should have come, waits on Home and `/work` (area `cards`), without an amount. Only a card's name and last four digits are kept, and
+  a real card or figure never goes in this repo. Never an agent tool, no export. The log gets the record and the step.
 - Ads and website results (`/ads`, `worker/marketing.ts`; Seth and A.J., Dec 24 2026): Meta ads, Google Ads, the Google Ad Grant and Google
   Analytics, for super admins and the community relations track; if Salesforce can't say who someone is, the answer is no. It only reads: ads are
   changed in Meta and Google. Totals and campaign names only, never a person or a page address. The Ad Grant is free advertising, never added to what
@@ -146,7 +151,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Agreeing to the notices sends the version the page showed (`versionShown`): never record today's version for them.
 - Sign-in, reset and join answers never reveal whether an address has an account or invitation.
 - An account is bound to one Contact at invitation time. Anything ambiguous waits for staff.
-- Members see plain steps: never notes, scores, flags, staff names, or a decline.
+- Members see plain steps: never notes, scores, flags, staff names, or a decline. The one exception is the support words after a check-in ("Safety and scores").
 - Emails never name a program and carry a code, not a link that signs in.
 - Who an email is from (Seth, Dec 24 2026, "Yes, as listed"; `src/lib/mail-setup.ts`, `worker/google-mail.ts`): Resiliency, service dog and community relations
   follow-ups go out from their own addresses, so the address can show the program. The sender's name is always Warriors Choice Foundation and the words still never name
@@ -470,8 +475,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 ## Classes: dates, the next class, notes, time on forms (Seth and A.J., Dec 23 2026)
 - `/resiliency/next` (`worker/next-class.ts`, Apex `WCF_AppNextClass`): who is expected, who waits, who missed sessions. `WCF_CohortSeats` alone
   decides who is offered a seat: longest wait first, whose dates fit. Staff may go out of order with a reason. Taking someone out sends no email.
-- `WCF_ClassRules` alone says what a missed session is. The rule (2 missed, in a row or not, on or off) is a setting a super admin
-  changes, never code. It starts off. Being moved to the next class is never worded as a decline.
+- `WCF_ClassRules` alone says what a missed session is, and who is flagged for review: 2 missed (how many, and in a row or not, is a setting a super admin changes,
+  never code), or Week 1 missed and its make-up not finished. Nobody is ever moved or closed by itself (Seth, Dec 29 2026: "this should get flagged and moving them
+  should be a manual step"): someone presses Move or Keep (`src/components/MissedSessions.tsx`, on Next class and the class dashboard; a line under Everything waiting for Class
+  planning). The Class facilitator track may do both, there only. Keeping someone settles the weeks missed so far (`Misses_Reviewed__c`); another one flags them again.
+  Being moved is never worded as a decline, and a member is never told they were flagged.
 - `/resiliency/notes` (`worker/class-notes.ts`): how each person did. Staff only: never shown to the person, nobody sees notes about themselves.
 - Members pick dates and answer a held place on My class (`worker/class-dates.ts`). They never see a class name, who else waits, or their place in line.
 - Time on forms (`worker/form-time.ts`, `/resiliency/time`): seconds and part names only, never an answer, and the member privacy notice says so.
@@ -550,6 +558,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - High-risk flags: responders only. Scores: the score viewer only (what a class facilitator sees of both is under "Running a class"), view only (totals and categories, never answers,
   no export, no print), every look logged in the activity log without the scores. No staff member opens their own
   participant record, flags or scores.
+- Salesforce also emails check-in results to staff mailboxes, and those emails stay as they are (Seth, Dec 29 2026: "we are going to keep the emails that contain scores going to the mailboxes
+  that they are currently going to"). Both privacy notices say only that results are summarized and sent to appropriate personnel, never who or how (Seth, same day). So neither notice may
+  say or suggest that nothing is sent, or that no AI service is used.
+- After a check-in whose answers make a high-risk follow-up, the member reads `SupportWords` (`src/member/SupportWords.tsx`; Seth, Dec 29 2026: "approved as written"): never change a word without a new yes. `WCF_MemberCheckin.support`
+  asks the same rule that makes the follow-up, so "someone from WCF will also reach out" stays true. The page never says which answers led to it, and the log never says it showed.
 - Member-facing copy never calls WCF crisis care or monitored, and never promises a response time while
   `COVERAGE_VERIFIED` in `src/legal/coverage.ts` is false. Crisis lines show 988 press 1, text 838255 and 911.
 
@@ -653,7 +666,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   role is `everyday` only if it opens nothing private. Roles marked `noTrack` are for staff on no track.
 - Never an agent tool, never a way to change profiles, Salesforce admin powers or users. The reason stays out of the audit log.
 - The Class facilitator track (Seth and A.J., Dec 28 2026) is for someone who runs classes and does no onboarding: the class dashboard is their Home, with Run a class, Workbook questions, Team chat and My time. What is asked of them there shows at the top of that Home. No
-  follow-up work, alerts, search or person page (`WCF_AppTracks.classesOnly`). Who may run a class is `WCF_AppNextClass.runs`; planning one stays `allowed`.
+  follow-up work, alerts, search or person page (`WCF_AppTracks.classesOnly`). They review missed sessions there (Seth, Dec 29 2026). Who may run a class is `WCF_AppNextClass.runs`; planning one stays `allowed`.
 - Tracks (Seth, Dec 23 2026: management by track, not by named person): Resiliency, class facilitator, canine operations, community relations. Each is
   one permission set group, given or taken in one step, one per person, only on a Minimum Access profile. Leadership holds none.
   Never put a safety, score, money, board, agent or super admin role in a track. A new staff page, follow-up reason or

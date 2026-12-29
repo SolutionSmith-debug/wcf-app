@@ -10,12 +10,16 @@
  *        Takes someone off the list, puts someone on it, or both at once (a swap). Someone taken off keeps their place in
  *        line for the next class. Offering a seat ahead of someone who has waited longer needs a reason.
  *   POST /services/apexrest/wcfapp/v1/next-class/confirm  {"offer"}         they said the day and time work: enrolls them
- *   POST /services/apexrest/wcfapp/v1/next-class/keep     {"enrollment","keep":true|false}   never move this person for missed sessions
+ *   GET  /services/apexrest/wcfapp/v1/next-class/missed   who in a class now has missed sessions, and who is flagged to review
+ *   POST /services/apexrest/wcfapp/v1/next-class/keep     {"enrollment","keep":true|false}   reviewed: this person stays in their class
  *   POST /services/apexrest/wcfapp/v1/next-class/roll     {"enrollment"}    move someone who missed sessions to the next class now
- *   POST /services/apexrest/wcfapp/v1/next-class/rule     {"on","misses","inARow"}   the missed-session rule. Super admins only.
+ *   POST /services/apexrest/wcfapp/v1/next-class/rule     {"misses","inARow"}   how many missed sessions flag someone. Super admins only.
  *
- * The seat rules are WCF_CohortSeats and its triggers; the missed-session rule is WCF_ClassRules. Every POST answers with
- * the list as it is now. Nobody changes their own place. Never returned: contact details, scores, flags, why a make-up closed.
+ * Whoever runs a class (runs()) gets missed, keep and roll, and nothing else here: Seth, Dec 29 2026, "that should get
+ * flagged for review. By AJ and the resiliency facilitator and the resiliency account permission set". Nobody is moved
+ * unless one of them presses it. change and confirm answer with the whole list; keep, roll and rule with the missed one.
+ *
+ * The seat rules are WCF_CohortSeats and its triggers; the missed-session rule is WCF_ClassRules. Nobody changes their own place. Never returned: contact details, scores, flags, why a make-up closed.
  * Contract mirrored in the app's worker/next-class.ts.
  */
 @RestResource(urlMapping='/wcfapp/v1/next-class/*')
@@ -29,15 +33,21 @@ global with sharing class WCF_AppNextClass {
 
     public static Boolean allowed() { return FeatureManagement.checkPermission(PERM) && !WCF_AppTracks.closed(WCF_AppTracks.RESILIENCY); }
 
-    /** May run a class: whoever plans them, and the Class facilitator track, which gets nothing else in this file. */
+    /** May run a class: whoever plans them, and the Class facilitator track, which gets only the missed sessions in this file. */
     public static Boolean runs() { return allowed() || WCF_AppTracks.held().contains(WCF_AppTracks.FACILITATOR); }
 
     @HttpGet
     global static void doGet() {
         RestRequest req = RestContext.request;
         try {
-            if (route(req) != 'list') throw stop(404, 'not_found');
-            if (!allowed()) throw stop(403, 'forbidden');
+            String r = route(req);
+            if (r != 'list' && r != 'missed') throw stop(404, 'not_found');
+            if (r == 'missed' ? !runs() : !allowed()) throw stop(403, 'forbidden');
+            if (r == 'missed') {
+                if (!req.params.isEmpty()) throw stop(400, 'bad_request');
+                send(200, missedNow());
+                return;
+            }
             String raw = req.params.get('id');
             Id cid = toId(raw, Cohort__c.SObjectType);
             if (req.params.size() > (raw == null ? 0 : 1) || (raw != null && cid == null)) throw stop(400, 'bad_id');
@@ -52,7 +62,7 @@ global with sharing class WCF_AppNextClass {
         try {
             String r = route(req);
             if (!new Set<String>{ 'change', 'confirm', 'keep', 'roll', 'rule' }.contains(r) || !req.params.isEmpty()) throw stop(404, 'not_found');
-            if (!allowed()) throw stop(403, 'forbidden');
+            if (r == 'keep' || r == 'roll' ? !runs() : !allowed()) throw stop(403, 'forbidden');
             Map<String, Object> b = body(req);
             sp = Database.setSavepoint();
             Id cid;
@@ -61,7 +71,7 @@ global with sharing class WCF_AppNextClass {
             else if (r == 'keep') keep(b);
             else if (r == 'roll') rollNow(b);
             else saveRule(b);
-            send(200, board(cid));
+            send(200, r == 'change' || r == 'confirm' ? board(cid) : missedNow());
         } catch (Exception e) {
             if (sp != null) Database.rollback(sp);
             WCF_CohortSeats.pauseRefill = false;
@@ -111,13 +121,19 @@ global with sharing class WCF_AppNextClass {
             waiting.add(row);
         }
 
-        return new Map<String, Object>{
-            'asOf' => WCF_AppApi.nowIso(), 'today' => day(today), 'classes' => classes,
+        Map<String, Object> out = missedNow();
+        out.putAll(new Map<String, Object>{
+            'today' => day(today), 'classes' => classes,
             'cohort' => c == null ? null : new Map<String, Object>{ 'id' => c.Id, 'name' => c.Name, 'start' => day(start), 'dayTime' => c.Session_Day_Time__c,
                 'capacity' => WCF_CohortSeats.capacity(c), 'offering' => c.Seat_Assignment__c == WCF_CohortSeats.MODE_OFFER },
-            'expected' => expected, 'waiting' => waiting, 'waitingTotal' => ids.size(),
-            'missed' => missed(own), 'rule' => WCF_ClassRules.rule().asMap(), 'canSetRule' => FeatureManagement.checkPermission('WCF_Super_Admin')
-        };
+            'expected' => expected, 'waiting' => waiting, 'waitingTotal' => ids.size()
+        });
+        return out;
+    }
+
+    static Map<String, Object> missedNow() {
+        return new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'missed' => missed(WCF_AppSafety.ownContacts()), 'rule' => WCF_ClassRules.rule().asMap(),
+            'canSetRule' => allowed() && FeatureManagement.checkPermission('WCF_Super_Admin') };
     }
 
     /** ref: the enrollment or offer a change names. fits: null when there is nothing to compare. */
@@ -130,18 +146,31 @@ global with sharing class WCF_AppNextClass {
 
     /** People in a class now who have missed sessions, the most first, and anyone staff marked to keep. Never the staff member's own. */
     static List<Object> missed(Set<Id> own) {
-        Map<Id, Program_Enrollment__c> pes = new Map<Id, Program_Enrollment__c>([SELECT Id, Contact__c, Contact__r.Name, Cohort__c, Cohort__r.Name, Keep_In_Cohort__c
+        // Keep and the reviewed weeks come from the rule: the Class facilitator track can't read those fields themselves.
+        Map<Id, Program_Enrollment__c> pes = new Map<Id, Program_Enrollment__c>([SELECT Id, Contact__c, Contact__r.Name, Cohort__c, Cohort__r.Name
             FROM Program_Enrollment__c WHERE Cohort__r.Status__c = 'Active' AND Status__c IN :SEATED AND Contact__c != null WITH USER_MODE ORDER BY Contact__r.LastName LIMIT 500]);
         WCF_ClassRules.Rule r = WCF_ClassRules.rule();
         Map<Id, WCF_ClassRules.Standing> all = WCF_ClassRules.standings(pes.keySet(), System.now());
         List<Object> out = new List<Object>();
         for (Integer n = 7; n >= 0; n--) for (Program_Enrollment__c pe : pes.values()) {
             WCF_ClassRules.Standing s = all.get(pe.Id);
-            if (s == null || own.contains(pe.Contact__c) || s.weeks.size() != n || (n == 0 && s.open.isEmpty() && !pe.Keep_In_Cohort__c)) continue;
+            if (s == null || own.contains(pe.Contact__c) || s.weeks.size() != n || (n == 0 && s.open.isEmpty() && !s.keep)) continue;
             out.add(new Map<String, Object>{ 'enrollment' => pe.Id, 'personId' => pe.Contact__c, 'name' => pe.Contact__r.Name, 'cohortId' => pe.Cohort__c, 'cohort' => pe.Cohort__r.Name,
-                'weeks' => s.weeks, 'open' => s.open, 'atLimit' => s.atLimit(r), 'canMove' => s.canMove, 'keep' => pe.Keep_In_Cohort__c });
+                'weeks' => s.weeks, 'open' => s.open, 'last' => day(s.last), 'atLimit' => s.atLimit(r), 'flagged' => s.flagged(r), 'week1' => s.week1, 'canMove' => s.canMove, 'keep' => s.keep });
         }
         return out;
+    }
+
+    /** Who is flagged for missed sessions, for the list of everything waiting (WCF_AppTodo). Null: not this person's to work in. */
+    public static List<Object> toReview() {
+        if (!allowed()) return null;
+        List<Object> rows = new List<Object>();
+        for (Object o : missed(WCF_AppSafety.ownContacts())) {
+            Map<String, Object> m = (Map<String, Object>) o;
+            if (m.get('flagged') == true) rows.add(new Map<String, Object>{ 'id' => m.get('enrollment'), 'personId' => m.get('personId'), 'who' => m.get('name'),
+                'cohort' => m.get('cohort'), 'weeks' => m.get('weeks'), 'week1' => m.get('week1'), 'since' => m.get('last') });
+        }
+        return rows;
     }
 
     // =========================== changes ===========================
@@ -185,14 +214,14 @@ global with sharing class WCF_AppNextClass {
     static void keep(Map<String, Object> b) {
         Id seat = toId(b.get('enrollment'), Program_Enrollment__c.SObjectType);
         if (seat == null || b.size() != 2 || !(b.get('keep') instanceof Boolean)) throw stop(400, 'bad_request');
-        mineToChange(seat, null);
-        Database.update(new Program_Enrollment__c(Id = seat, Keep_In_Cohort__c = (Boolean) b.get('keep')), AccessLevel.USER_MODE);
+        mineToReview(seat);
+        WCF_ClassRules.review(seat, (Boolean) b.get('keep'));
     }
 
     static void rollNow(Map<String, Object> b) {
         Id seat = toId(b.get('enrollment'), Program_Enrollment__c.SObjectType);
         if (seat == null || b.size() != 1) throw stop(400, 'bad_request');
-        mineToChange(seat, null);
+        mineToReview(seat);
         // Only someone who has missed a session: anything else is not this button's job.
         WCF_ClassRules.Standing s = WCF_ClassRules.standings(new Set<Id>{ seat }, System.now()).get(seat);
         if (s == null || !s.canMove || s.weeks.isEmpty()) throw stop(409, 'changed');
@@ -203,10 +232,10 @@ global with sharing class WCF_AppNextClass {
 
     static void saveRule(Map<String, Object> b) {
         if (!FeatureManagement.checkPermission('WCF_Super_Admin')) throw stop(403, 'super_only');
-        if (b.size() != 3 || !(b.get('on') instanceof Boolean) || !(b.get('inARow') instanceof Boolean) || !(b.get('misses') instanceof Integer)) throw stop(400, 'bad_request');
+        if (b.size() != 2 || !(b.get('inARow') instanceof Boolean) || !(b.get('misses') instanceof Integer)) throw stop(400, 'bad_request');
         Integer n = (Integer) b.get('misses');
         if (n < 1 || n > 6) throw stop(400, 'bad_request');
-        WCF_ClassRules.save((Boolean) b.get('on'), n, (Boolean) b.get('inARow'));
+        WCF_ClassRules.save(n, (Boolean) b.get('inARow'));
     }
 
     /** An open offer this staff member can see and may answer for. Someone else may have settled it since the page was opened. */
@@ -217,12 +246,19 @@ global with sharing class WCF_AppNextClass {
         if (os[0].Status__c != WCF_CohortSeats.OFFERED || (cid != null && os[0].Cohort__c != cid)) throw stop(409, 'changed');
         return os[0];
     }
-    /** An enrollment this staff member may edit, still in its class. */
-    static void mineToChange(Id seat, Id cid) {
-        List<Program_Enrollment__c> pes = [SELECT Id, Contact__c, Cohort__c, Status__c FROM Program_Enrollment__c WHERE Id = :seat WITH USER_MODE LIMIT 1];
+    /** An enrollment this staff member can see, still in its class. Never their own. */
+    static Program_Enrollment__c seated(Id seat) {
+        List<Program_Enrollment__c> pes = [SELECT Id, Contact__c, Cohort__c, Cohort__r.Status__c, Status__c FROM Program_Enrollment__c WHERE Id = :seat WITH USER_MODE LIMIT 1];
         if (pes.isEmpty()) throw stop(404, 'not_found');
         if (WCF_AppSafety.isOwn(pes[0].Contact__c)) throw stop(403, 'own_record');
-        if (!SEATED.contains(pes[0].Status__c) || (cid != null && pes[0].Cohort__c != cid)) throw stop(409, 'changed');
+        if (!SEATED.contains(pes[0].Status__c)) throw stop(409, 'changed');
+        return pes[0];
+    }
+    /** The two answers to a missed-session flag, in a class running now: whoever runs classes may give them, so no edit access is asked for. */
+    static void mineToReview(Id seat) { if (seated(seat).Cohort__r.Status__c != 'Active') throw stop(409, 'changed'); }
+    /** An enrollment this staff member may edit. */
+    static void mineToChange(Id seat, Id cid) {
+        if (seated(seat).Cohort__c != cid) throw stop(409, 'changed');
         List<UserRecordAccess> a = [SELECT RecordId, HasEditAccess FROM UserRecordAccess WHERE UserId = :UserInfo.getUserId() AND RecordId = :seat];
         if (a.isEmpty() || !a[0].HasEditAccess || !Schema.SObjectType.Program_Enrollment__c.fields.Keep_In_Cohort__c.isUpdateable()) throw stop(403, 'forbidden');
     }
