@@ -12,6 +12,7 @@ import type { DogLabs, DogList, DogProfile } from "./dog-health";
 import type { StaffDue, StaffUploads, UploadsShow } from "./handler";
 import type { DoctorCall, DoctorInput, DoctorPanelData, DoctorSent } from "./doctor";
 import { markFor } from "./page-mark";
+import type { ProfileGate, ProfileInput, ProfileSaved, ProfilesData } from "./staff-profiles";
 import { maybeSaved, saveOnce } from "./save-once";
 import type { ApprovalAsk, ApprovalQueue, ApprovalRequest } from "./approvals-types";
 import type { MergeAsk, MergeOne, MergePair, MergePerson } from "./merge-types";
@@ -80,6 +81,15 @@ export const staffSend = req;
 
 export const api = {
   session: () => req<SessionInfo>("/api/session"),
+  /** The screen after "Log in with Salesforce": who is using a shared login. */
+  profile: () => req<ProfileGate>("/api/profile"),
+  profileIn: (step: "signin" | "pin" | "first", body: Record<string, string>) => req<{ next: string; page: string }>(`/api/profile/${step}`, { method: "POST", body: JSON.stringify(body) }),
+  profileLeave: () => req<{ ok: true }>("/api/profile/leave", { method: "POST", body: "{}" }),
+  /** Super admins: the people under each login. */
+  profiles: () => req<ProfilesData>("/api/staff-profiles"),
+  saveProfile: (p: ProfileInput) => req<ProfileSaved>("/api/staff-profiles", { method: "POST", body: JSON.stringify(p) }),
+  profileStart: (id: string) => req<ProfileSaved>(`/api/staff-profiles/${encodeURIComponent(id)}/start`, { method: "POST", body: "{}" }),
+  profileActive: (id: string, active: boolean) => req<ProfileSaved>(`/api/staff-profiles/${encodeURIComponent(id)}/active`, { method: "POST", body: JSON.stringify({ active }) }),
   home: () => req<HomeData>("/api/home"),
   /** My work: everything waiting on this person, and the website's shop orders on their own. */
   todo: () => req<TodoData>("/api/todo"),
@@ -143,7 +153,7 @@ export const api = {
     const form = new FormData();
     form.append("file", file);
     form.append("alt", alt);
-    const res = await fetch("/api/website-events/images", { method: "POST", body: form, credentials: "same-origin", headers: { Accept: "application/json", "X-WCF-App": "1" } });
+    const res = await fetch("/api/website-events/images", { method: "POST", body: form, credentials: "same-origin", headers: { Accept: "application/json", "X-WCF-App": "1", ...markFor("/api/website-events/images") } });
     const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     if (!res.ok) {
       const e = new ApiError(res.status, typeof body.error === "string" ? body.error : `http_${res.status}`, body);

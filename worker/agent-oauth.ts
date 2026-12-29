@@ -183,7 +183,7 @@ const REQ_ID = /^[A-Za-z0-9_-]{43}$/;
 
 interface RequestRow {
   id_hash: string; browser_hash: string; client_id: string; redirect_uri: string; code_challenge: string; state: string | null;
-  scope: string; resource: string; approved_by: string | null; approved_scope: string | null; created_at: number;
+  scope: string; resource: string; approved_by: string | null; approved_scope: string | null; created_at: number; approved_profile: string | null; approved_name: string | null;
 }
 
 async function loadRequest(env: Env, rawId: string): Promise<RequestRow | null> {
@@ -402,7 +402,7 @@ agentsApi.get("/", requireSession, async (c) => {
   } catch (e) {
     return sfTrouble(c, e);
   }
-  const rows = await grantsOf(c.env, s.sfUserId);
+  const rows = await grantsOf(c.env, s.sfUserId, s.profileId ?? null);
   return c.json({
     mcpUrl: mcpResource(c.req.url),
     allowed,
@@ -417,7 +417,7 @@ agentsApi.get("/", requireSession, async (c) => {
 agentsApi.post("/:id/disconnect", requireSession, requireAppWrite, async (c) => {
   const s = c.get("session");
   const id = c.req.param("id");
-  const mine = REQ_ID.test(id) && (await grantsOf(c.env, s.sfUserId)).some((g) => g.id === id);
+  const mine = REQ_ID.test(id) && (await grantsOf(c.env, s.sfUserId, s.profileId ?? null)).some((g) => g.id === id);
   if (!mine) return c.json({ error: "not_found" }, 404);
   await endGrant(c.env, id);
   await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "agent.disconnect", outcome: "ok" });
@@ -488,7 +488,8 @@ agentsApi.post("/requests/:id/approve", requireSession, requireAppWrite, async (
     return c.json({ error: "agents_not_allowed" }, 403);
   }
   const scope = body.write ? `${SCOPE_READ} ${SCOPE_WRITE}` : SCOPE_READ;
-  await c.env.DB.prepare("UPDATE agent_requests SET approved_by = ?, approved_scope = ? WHERE id_hash = ?").bind(s.sfUserId, scope, r.id_hash).run();
+  await c.env.DB.prepare("UPDATE agent_requests SET approved_by = ?, approved_scope = ?, approved_profile = ?, approved_name = ? WHERE id_hash = ?")
+    .bind(s.sfUserId, scope, s.profileId ?? null, s.profileId ? s.displayName : null, r.id_hash).run();
 
   if (useMock(c.env, c.req.url)) {
     const next = await finishAgent(c, r.id_hash, {
@@ -526,13 +527,13 @@ export async function finishAgent(c: C, requestHash: string, tokens: TokenSet, w
 
   const grantId = await createGrant(c.env, {
     clientId: client.clientId, clientName: client.name, redirectHost: hostOf(r.redirect_uri), sfUserId: who.userId, sfOrgId: who.orgId,
-    displayName: who.displayName, instanceUrl: tokens.instanceUrl, accessToken: tokens.accessToken, refreshToken: tokens.refreshToken,
+    displayName: r.approved_name ?? who.displayName, profileId: r.approved_profile, instanceUrl: tokens.instanceUrl, accessToken: tokens.accessToken, refreshToken: tokens.refreshToken,
     scope: r.approved_scope, resource: r.resource,
   });
   const code = await issueCode(c.env, grantId, client.clientId, r.redirect_uri, r.code_challenge);
   deleteCookie(c, browserCookie(c), { path: "/", secure: https(c) });
   await audit(c.env, {
-    sfUserId: who.userId, actorName: who.displayName, action: "agent.connect", outcome: "ok",
+    sfUserId: who.userId, actorName: r.approved_name ?? who.displayName, action: "agent.connect", outcome: "ok",
     detail: `${client.name} (${hasScope({ scope: r.approved_scope }, SCOPE_WRITE) ? "read and record" : "read only"})`,
   });
   return backToAgent(r.redirect_uri, { code, state: r.state }, issuer(c.req.url));

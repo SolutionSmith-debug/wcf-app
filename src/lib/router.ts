@@ -58,6 +58,9 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; progr
 
 /** Systems & Governance, one block to a tab (Seth, Dec 28 2026): the first six are System, the last two Governance. */
 export const SYSTEMS_TABS = ["forms", "limits", "feeds", "failed", "jobs", "email", "activity", "held"] as const;
+/** Staff access: roles, the people under each login, and the quarterly access review. */
+export const ACCESS_TABS = ["roles", "profiles", "review"] as const;
+export type AccessTab = (typeof ACCESS_TABS)[number];
 export type SystemsTab = (typeof SYSTEMS_TABS)[number];
 
 /** Member community for staff, one block to a tab (Seth, Dec 28 2026): the first three are Posts, the rest Setup. */
@@ -124,7 +127,7 @@ export type Route =
   | { name: "summary"; program: SummaryProgram; days: SummaryDays }
   | { name: "systems"; tab: SystemsTab }
   /** Super admins: who holds which of the app's roles. */
-  | { name: "staffAccess"; tab: "roles" | "review" }
+  | { name: "staffAccess"; tab: AccessTab }
   /** Super admins: where WCF is registered to ask for gifts or files a corporate report, and one place. */
   | { name: "registrations"; kind: RegKind }
   | { name: "registration"; id: string }
@@ -247,7 +250,7 @@ export function parse(loc: Location): Route {
   const sum = /^\/summary(?:\/(resiliency|service-dog|community))?$/.exec(p);
   if (sum) return { name: "summary", program: (sum[1] ?? "resiliency") as SummaryProgram, days: q.get("days") === "7" ? 7 : 1 };
   if (p === "/systems") return { name: "systems", tab: SYSTEMS_TABS.find((t) => t === q.get("tab")) ?? "forms" };
-  if (p === "/staff-access") return { name: "staffAccess", tab: q.get("tab") === "review" ? "review" : "roles" };
+  if (p === "/staff-access") return { name: "staffAccess", tab: ACCESS_TABS.find((t) => t === q.get("tab")) ?? "roles" };
   if (p === "/state-registrations") return { name: "registrations", kind: q.get("tab") === "corporate" ? "corporate" : "charity" };
   const reg = /^\/state-registrations\/([A-Za-z0-9]{15,18})$/.exec(p);
   if (reg) return { name: "registration", id: reg[1] };

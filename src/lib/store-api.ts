@@ -1,5 +1,6 @@
 // What Store orders asks for past the list: moving an order along, and its shipping label.
 
+import { markFor } from "./page-mark";
 import { ApiError, errorText, staffSend } from "./api";
 import type { Box, Carrier, LabelLook, LabelPrices, StoreMove, StoreOrder } from "./store";
 
@@ -14,7 +15,7 @@ export const voidLabel = (id: number) => post<{ voided: true; reopened: boolean 
 
 /** Saves the label's PDF, to print. */
 export async function saveLabel(id: number, number: string): Promise<void> {
-  const res = await fetch(at(id, "label/print"), { method: "POST", credentials: "same-origin", headers: { "X-WCF-App": "1" } });
+  const res = await fetch(at(id, "label/print"), { method: "POST", credentials: "same-origin", headers: { "X-WCF-App": "1", ...markFor("/api/store") } });
   if (!res.ok) {
     const b = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     throw new ApiError(res.status, typeof b.error === "string" ? b.error : `http_${res.status}`, b);

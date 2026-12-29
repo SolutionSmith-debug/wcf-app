@@ -157,7 +157,7 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "largeEvents" && <LargeEventsPage />}
       {route.name === "largeEvent" && <LargeEventPage key={route.id} id={route.id} view={route.view} event={route.event} />}
       {route.name === "eventPlan" && <EventPlanPage key={route.id} id={route.id} view={route.view} />}
-      {route.name === "menu" && <MenuPage />}
+      {route.name === "menu" && <MenuPage person={session.profiles ? session.user.name : null} />}
       {route.name === "agents" && <AgentsPage connect={route.connect} />}
       {route.name === "connectAgent" && <ConnectAgentPage request={route.request} />}
       {route.name === "notfound" && (

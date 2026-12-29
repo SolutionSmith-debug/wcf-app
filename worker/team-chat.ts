@@ -10,7 +10,7 @@
 //   POST /read       {at, board}         the newest thing on the page they looked at: the All staff board, or the rest
 //
 // Runs as the signed-in staff member through WCF_AppTeamChat, which alone decides who sees a message. Messages live in Salesforce
-// only. An ask emails whoever it is for: that something waits in Team chat, never what, or about whom. Those addresses come from
+// only; under a shared login the app keeps whose each one is (team-chat-people.ts). An ask emails whoever it is for: that something waits in Team chat, never what, or about whom. Those addresses come from
 // Salesforce and never go to the browser. The activity log gets the record and the step, never the words or who wrote to whom.
 // Never an agent tool, no export. The urgent Google Chat notices (chat.ts) are something else and never come through here.
 
@@ -25,6 +25,8 @@ import { cleanEmail } from "./member-store";
 import { SalesforceError, apex } from "./salesforce";
 import { saveKey } from "./save-key";
 import { audit } from "./session";
+import { mockMyTrack, myTrack } from "./my-track";
+import { ChatPeople, askFor } from "./team-chat-people";
 import { sampleChat, sampleChatSave } from "./team-chat-sample";
 import type { Env, Vars } from "./types";
 
@@ -86,7 +88,9 @@ teamChat.get("/", async (c) => {
   const q = new URL(c.req.url).searchParams, asked = q.get("show") ?? "all", show = asked === "board" ? asked : CHAT_VIEWS.find((v) => v.key === asked)?.key, n = q.get("n") ?? String(CHAT_STEP);
   if (!show || !/^[1-9]\d{0,2}$/.test(n) || Number(n) > CHAT_MOST || [...q.keys()].some((k) => k !== "show" && k !== "n")) return c.json({ error: "bad_request" }, 400);
   try {
-    return c.json(shapeChat(mock(c) ? sampleChat(c.env, show, Number(n)) : await apex<unknown>(c.env, c.get("session"), "GET", `${PATH}/list`, { show, n })));
+    const s = c.get("session"), most = askFor(s, Number(n));
+    const got = shapeChat(mock(c) ? sampleChat(c.env, show, most) : await apex<unknown>(c.env, s, "GET", `${PATH}/list`, { show, n: String(most) }));
+    return c.json(await (await ChatPeople.open(c.env, s)).page(got, show, Number(n)));
   } catch (e) {
     return handleSfError(c, e);
   }
@@ -94,22 +98,36 @@ teamChat.get("/", async (c) => {
 teamChat.get("/news", async (c) => {
   if (c.req.url.includes("?")) return c.json({ error: "bad_request" }, 400);
   try {
+    if (c.get("session").profileId) return c.json({ news: await newsFor(c) });
     return c.json({ news: count(obj(mock(c) ? sampleChatSave(c.env, "news", {}) : await apex<unknown>(c.env, c.get("session"), "GET", `${PATH}/news`)).news) });
   } catch (e) {
     return handleSfError(c, e);
   }
 });
 
+const trackOf = async (c: C) => (mock(c) ? mockMyTrack(c.env) : await myTrack(c)).track;
+/** Under a shared login each person has their own count, from the app's own list of who wrote when. */
+async function newsFor(c: C): Promise<number> {
+  const n = await (await ChatPeople.open(c.env, c.get("session"))).news(await trackOf(c));
+  return n.board + n.rest;
+}
+
 type Step = "post" | "reply" | "task" | "done" | "remove" | "read";
 const only = (b: Record<string, unknown> | null, keys: string[]): b is Record<string, unknown> => !!b && Object.keys(b).sort().join() === [...keys].sort().join();
 const wordsIn = (x: unknown): string | null => (typeof x === "string" && x.length <= CHAT_MAX ? details(x, CHAT_MAX) : null);
 
-/** One change in Salesforce, as this person. what: the step's name in the activity log. */
-async function change(c: C, step: Step, body: Record<string, unknown>, what: string | null, finish: (raw: Record<string, unknown>) => Response | Promise<Response>) {
+/** One change in Salesforce, as this login. what: the step's name in the activity log. */
+async function change(c: C, step: Step, body: Record<string, unknown>, what: string | null, finish: (raw: Record<string, unknown>, people: ChatPeople) => Response | Promise<Response>) {
   const s = c.get("session");
   const log = (outcome: "ok" | "denied" | "error", recordId: string | null, detail?: string) =>
     what === null ? undefined : audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: `team_chat.${what}`, recordId, outcome, detail });
   const about = id(body.id) ? body.id : null;
+  const people = await ChatPeople.open(c.env, s);
+  // Someone else's under the same login answers like one that isn't there.
+  if (about && !(await people.may(about, step === "remove", await trackOf(c)))) {
+    await log("denied", about, "not_found");
+    return c.json({ error: "not_found" }, 404);
+  }
   let raw: Record<string, unknown>;
   try {
     raw = obj(mock(c) ? sampleChatSave(c.env, step, body) : await apex<unknown>(c.env, s, "POST", `${PATH}/${step}`, undefined, body));
@@ -120,12 +138,14 @@ async function change(c: C, step: Step, body: Record<string, unknown>, what: str
   }
   const made = obj(raw.thread).id;
   await log("ok", about ?? (id(made) ? made : null));
-  return finish(raw);
+  return finish(raw, people);
 }
 /** The message as it now stands. One that can't be read was still saved, so it is trouble with the answer, not a refusal. */
-const saved = (c: C, raw: Record<string, unknown>, told: ChatTold): Response => {
-  const thread = shapeThread(raw.thread);
-  return thread ? c.json({ thread, told } satisfies ChatSaved) : c.json({ error: "salesforce_unavailable" }, 502);
+const saved = async (c: C, raw: Record<string, unknown>, people: ChatPeople, told: () => Promise<ChatTold> | ChatTold, mark: (t: ChatThread) => Promise<void>): Promise<Response> => {
+  const t = shapeThread(raw.thread);
+  if (t) await mark(t);
+  const thread = t && (await people.threads([t], await trackOf(c)))[0], told_ = thread ? await told() : null;
+  return thread ? c.json({ thread, told: told_ } satisfies ChatSaved) : c.json({ error: "salesforce_unavailable" }, 502);
 };
 
 teamChat.post("/", requireAppWrite, async (c) => {
@@ -135,35 +155,54 @@ teamChat.post("/", requireAppWrite, async (c) => {
   if (b.due !== null && (!b.todo || typeof b.due !== "string" || !YMD.test(b.due))) return c.json({ error: "bad_date" }, 400);
   const text = wordsIn(b.text);
   if (!text) return c.json({ error: "empty" }, 400);
-  return change(c, "post", { to: b.to, person: b.person, text, todo: b.todo, due: b.due, key }, b.todo ? "ask" : "post", async (raw) => saved(c, raw, await tell(c, raw.tell)));
+  const way = await (await ChatPeople.open(c.env, c.get("session"))).send(b.to, b.person as string | null, await trackOf(c));
+  if (!way) return c.json({ error: "chat_person" }, 409);
+  return change(c, "post", { to: way.to, person: way.person, text, todo: b.todo, due: b.due, key }, b.todo ? "ask" : "post", (raw, people) =>
+    saved(c, raw, people, () => (way.quiet ? null : tell(c, raw.tell)), async (t) => {
+      try {
+        await people.wrote(t, "post", text, way.for);
+      } catch (e) {
+        // For one person, and the app couldn't keep for whom: it is taken back, so nobody else reads it.
+        if (way.for) await (mock(c) ? sampleChatSave(c.env, "remove", { id: t.id }) : apex<unknown>(c.env, c.get("session"), "POST", `${PATH}/remove`, undefined, { id: t.id }));
+        throw e;
+      }
+    }));
 });
 teamChat.post("/read", requireAppWrite, async (c) => {
   const b = await jsonObject(c);
   if (!only(b, ["at", "board"]) || !isoTime(b.at) || typeof b.board !== "boolean") return c.json({ error: "bad_request" }, 400);
+  if (c.get("session").profileId) {
+    await (await ChatPeople.open(c.env, c.get("session"))).read(b.at as string, b.board);
+    return c.json({ news: await newsFor(c) });
+  }
   return change(c, "read", { at: b.at, board: b.board }, null, (raw) => c.json({ news: count(raw.news) }));
 });
 teamChat.post("/:id/reply", requireAppWrite, async (c) => {
   const about = c.req.param("id"), b = await jsonObject(c), key = saveKey(c);
   if (!id(about) || !key || !only(b, ["text"])) return c.json({ error: "bad_request" }, 400);
   const text = wordsIn(b.text);
-  return text ? change(c, "reply", { id: about, text, key }, "reply", (raw) => saved(c, raw, null)) : c.json({ error: "empty" }, 400);
+  return text ? change(c, "reply", { id: about, text, key }, "reply", (raw, people) => saved(c, raw, people, () => null, (t) => people.wrote(t, "reply", text, null))) : c.json({ error: "empty" }, 400);
 });
 teamChat.post("/:id/task", requireAppWrite, async (c) => {
   const about = c.req.param("id"), b = await jsonObject(c), key = saveKey(c);
   if (!id(about) || !key || !only(b, ["text", "due"])) return c.json({ error: "bad_request" }, 400);
   if (b.due !== null && !ymd(b.due)) return c.json({ error: "bad_date" }, 400);
   const text = wordsIn(b.text);
-  return text ? change(c, "task", { id: about, text, due: b.due, key }, "task", async (raw) => saved(c, raw, await tell(c, raw.tell))) : c.json({ error: "empty" }, 400);
+  return text ? change(c, "task", { id: about, text, due: b.due, key }, "task", async (raw, people) =>
+    saved(c, raw, people, async () => ((await people.quiet(about)) ? null : tell(c, raw.tell)), (t) => people.wrote(t, "task", text, null))) : c.json({ error: "empty" }, 400);
 });
 teamChat.post("/:id/done", requireAppWrite, async (c) => {
   const about = c.req.param("id"), b = await jsonObject(c);
   if (!id(about) || !only(b, ["done"]) || typeof b.done !== "boolean") return c.json({ error: "bad_request" }, 400);
-  return change(c, "done", { id: about, done: b.done }, b.done ? "done" : "reopen", (raw) => saved(c, raw, null));
+  return change(c, "done", { id: about, done: b.done }, b.done ? "done" : "reopen", (raw, people) => saved(c, raw, people, () => null, (t) => people.checked(t, about, b.done === true)));
 });
 teamChat.post("/:id/remove", requireAppWrite, async (c) => {
   const about = c.req.param("id");
   if (!id(about) || !only(await jsonObject(c), [])) return c.json({ error: "bad_request" }, 400);
-  return change(c, "remove", { id: about }, "remove", () => c.json({ ok: true }));
+  return change(c, "remove", { id: about }, "remove", async (_, people) => {
+    await people.tookBack(about);
+    return c.json({ ok: true });
+  });
 });
 
 /** Tells whoever an ask is for that something waits. Neutral: the ask itself is only in the app. The ask is saved by now, so trouble here is said as that. */

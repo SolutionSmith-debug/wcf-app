@@ -9,6 +9,8 @@
     "MEDIA_SHARE": "80",
     "AGENTS": "1",
     "MEMBER_COMMUNITY": "1",
+    // People under a shared login sign in with their name and PIN (Seth, Dec 29 2026).
+    "STAFF_PROFILES": "1",
     // Off until WCF's attorney has read its disclaimer.
     "HEALTH_STUDIES": "0",
     "MEMBER_FITNESS": "1",
