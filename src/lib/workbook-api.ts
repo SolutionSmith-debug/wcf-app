@@ -1,5 +1,5 @@
 import { ApiError, SIGNED_OUT_EVENT, errorText, send } from "./api";
-import { WORKBOOK_REFUSALS, isWorkbookRefusal, type Faq, type PromptWords, type Side, type StaffNotes, type StaffPrompt, type StaffPrompts, type StaffQuestion, type StaffQuestions, type StaffSaid, type StaffTabs } from "./workbook";
+import { WORKBOOK_REFUSALS, isWorkbookRefusal, type Branch, type CueWords, type Faq, type PromptWords, type Side, type StaffCue, type StaffCues, type StaffNotes, type StaffPrompt, type StaffPrompts, type StaffQuestion, type StaffQuestions, type StaffSaid, type StaffTabs } from "./workbook";
 
 async function call<T>(path: string, body?: unknown): Promise<T> {
   try {
@@ -14,8 +14,10 @@ export type QuestionNow = { question: StaffQuestion; faqs: Faq[] };
 
 export const getTabs = () => call<StaffTabs>("/tabs");
 export const getQuestions = () => call<StaffQuestions>("/questions");
-export const getSaid = () => call<StaffSaid>("/said");
-export const getNotes = () => call<StaffNotes>("/notes");
+/** n: that week or module only. */
+const lesson = (side: Side | null, n: number | null) => (side && n !== null ? `/${side}/${n}` : "");
+export const getSaid = (side: Side | null, n: number | null) => call<StaffSaid>(`/said${lesson(side, n)}`);
+export const getNotes = (side: Side | null, n: number | null) => call<StaffNotes>(`/notes${lesson(side, n)}`);
 export const getPrompts = () => call<StaffPrompts>("/prompts");
 /** answer null = answered in person. */
 export const answerQuestion = (q: StaffQuestion, answer: string | null) => call<QuestionNow>(`/questions/${at(q.id)}/answer`, { answer, change: q.answered });
@@ -24,6 +26,11 @@ export const saveFaq = (f: { id: string | null; side: Side | null; question: str
 export const removeFaq = (id: string) => call<{ faqs: Faq[] }>(`/faq/${at(id)}/remove`, {});
 export const savePrompt = (p: StaffPrompt | null, v: PromptWords) => call<StaffPrompt>("/prompts", { id: p?.id ?? null, version: p?.version ?? null, ...v });
 export const turnPrompt = (p: StaffPrompt, to: "show" | "hide" | "remove") => call<unknown>(`/prompts/${at(p.id)}/${to}`, { version: p.version });
+
+export const getCues = () => call<StaffCues>("/cues");
+export const saveCue = (c: StaffCue | null, v: CueWords) => call<StaffCues>("/cues", { id: c?.id ?? null, version: c?.version ?? null, ...v });
+export const turnCues = (branch: Branch, to: "show" | "hide") => call<StaffCues>(`/cues/${to}`, { branch });
+export const removeCue = (c: StaffCue) => call<StaffCues>(`/cues/${at(c.id)}/remove`, { version: c.version });
 
 /** Someone else got there first: the page has to be read again. */
 export const movedOn = (e: unknown): boolean => e instanceof ApiError && (e.code === "changed" || e.code === "answered" || e.code === "used" || e.code === "not_found");

@@ -4,7 +4,7 @@
 
 import { mockTraining } from "./training-mock";
 import { list } from "./donor-data";
-import { isLesson, type EntryKind, type Side } from "../src/lib/workbook";
+import { isLesson, type Branch, type EntryKind, type Side, type WorkbookCue } from "../src/lib/workbook";
 
 export class SampleStop extends Error {
   constructor(readonly status: 400 | 404 | 409, readonly code: string) {
@@ -17,16 +17,17 @@ const PEOPLE: Record<string, string> = { [JORDAN]: "Jordan Reyes", "003SAMPLE000
 const back = (days: number): string => new Date(Date.now() - days * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 const TITLES: Record<string, string> = { "class-1": "Packing for the walk", "class-2": "Reading the map", "class-3": "Weather and pace" };
 
-interface Prompt { id: string; side: Side | null; n: number | null; section: string | null; text: string; help: string | null; shared: boolean; again: boolean; order: number; shown: boolean; edits: number }
+interface Prompt { id: string; side: Side | null; n: number | null; section: string | null; text: string; help: string | null; shared: boolean; again: boolean; carry: boolean; order: number; shown: boolean; edits: number }
+interface Cue extends WorkbookCue { id: string; order: number; shown: boolean; edits: number }
 interface Entry {
   id: string; member: string; side: Side; n: number; slide: { n: number; title: string } | null; kind: EntryKind; topic: string | null; prompt: string | null; asked: string | null; text: string;
   shared: boolean; on: string; answered: boolean; answer: string | null; answeredBy: string | null; answeredOn: string | null; seen: boolean; faq: string | null;
 }
 interface Common { id: string; side: Side | null; question: string; answer: string | null }
 
-const next = { p: 0, e: 0, f: 0 };
-const id = (k: "p" | "e" | "f"): string => `${{ p: "a1P", e: "a1W", f: "a1Q" }[k]}SAMPLE${String(++next[k]).padStart(6, "0")}`;
-const prompt = (p: Partial<Prompt> & Pick<Prompt, "text">): Prompt => ({ id: id("p"), side: null, n: null, section: null, help: null, shared: false, again: false, order: next.p * 10, shown: true, edits: 0, ...p });
+const next = { p: 0, e: 0, f: 0, c: 0 };
+const id = (k: keyof typeof next): string => `${{ p: "a1P", e: "a1W", f: "a1Q", c: "a1C" }[k]}SAMPLE${String(++next[k]).padStart(6, "0")}`;
+const prompt = (p: Partial<Prompt> & Pick<Prompt, "text">): Prompt => ({ id: id("p"), side: null, n: null, section: null, help: null, shared: false, again: false, carry: false, order: next.p * 10, shown: true, edits: 0, ...p });
 const prompts: Prompt[] = [
   prompt({ side: "class", n: 3, section: "Before you set out", text: "Which part of the trail do you expect to be hardest?" }),
   prompt({ side: "class", n: 3, section: "Before you set out", text: "Who will know where you are?", help: "One name is enough." }),
@@ -35,7 +36,25 @@ const prompts: Prompt[] = [
   prompt({ side: "dogs", section: "Trail words", text: "Turnaround time: what does it mean for you and your dog?", help: "The time you head back, whether or not you reached the top.", shared: true }),
   prompt({ side: "dogs", n: 1, section: "Make a plan", text: "Where will the two of you practice this week?" }),
   prompt({ side: "dogs", text: "A draft nobody sees yet.", shown: false }),
+  prompt({ side: "class", n: 1, section: "Pack it for later", text: "The one thing I’m glad I packed", carry: true }),
+  prompt({ side: "class", n: 2, section: "Pack it for later", text: "The landmark I look for first", carry: true }),
+  prompt({ side: "class", n: 3, section: "Pack it for later", text: "The sky that tells me to turn around", carry: true }),
+  prompt({ side: "class", n: 7, section: "The next trail", text: "In your own words: what did these walks teach you?" }),
+  prompt({ side: "class", n: 7, section: "The next trail", text: "Where will you walk next, and who is coming?", help: "The trail. The day. The first thing you’ll pack." }),
 ];
+
+/** Invented, like everything here: a made-up term for each branch every week, and three more on its full list. */
+const TERMS: Record<Branch, string> = { Army: "RUCK", Marines: "TREAD", Navy: "BUOY", "Air Force": "GLIDE", "Space Force": "ORBIT", "Coast Guard": "TIDE" };
+const WEEKLY = ["Weigh the pack, then leave one thing home", "Find three landmarks before you set off", "Look up, look back, choose your pace", "Is that a cloud, or the weather?", "Stop, drink, stretch, then decide", "Dry your boots tonight", "Walk it again, slower"];
+const cue = (branch: Branch, week: number | null, name: string, meaning: string, more: Partial<Cue> = {}): Cue => ({ id: id("c"), branch, week, cue: name, meaning, use: null, goesWith: null, order: next.c, shown: true, edits: 0, ...more });
+const cues: Cue[] = (Object.keys(TERMS) as Branch[]).flatMap((b) => [
+  ...WEEKLY.map((m, i) => cue(b, i + 1, `${TERMS[b]} ${i + 1}`, m)),
+  cue(b, null, TERMS[b], "Rest, unpack, check, keep going", { use: "A short stop halfway up.", goesWith: "2" }),
+  cue(b, null, `${TERMS[b]} BAG`, "Bring it, air it, get it dry", { use: "The evening after a wet walk.", goesWith: "1/6" }),
+  cue(b, null, "Try it on the trail", "Pick one of these before you leave the house, and say it out loud at the gate."),
+]);
+/** The branches on each sample member's own record. */
+const SERVED: Record<string, Branch[]> = { [JORDAN]: ["Coast Guard"] };
 
 const commons: Common[] = [
   { id: id("f"), side: "class", question: "What if I miss a week?", answer: "Watch the recording, then answer that week’s questions. It counts the same." },
@@ -78,6 +97,8 @@ add(ALICIA, "class", 3, 2, "Thought", "Slowing down is allowed.", { topic: "What
 add(DANA, "class", 3, 2, "Answer", "Knowing when to stop, even when I could keep going.", answers(prompts[2]!));
 add(MARCUS, "dogs", 1, 6, "Thought", "Shorter videos would help.", { topic: "What I'd change" });
 add(DANA, "dogs", 1, 5, "Answer", "When her ears go flat, we’re done for the day.", answers(prompts[4]!));
+add(JORDAN, "class", 1, 14, "Answer", "Dry socks. Always the dry socks.", answers(prompts[7]!));
+add(JORDAN, "class", 2, 8, "Answer", "The water tower by the old mill.", answers(prompts[8]!));
 
 // ── member side ──────────────────────────────────────────────────────────────
 
@@ -114,7 +135,16 @@ export function sampleMemberWorkbook(path: string, contactId: string, b: Record<
   const side = b.side as Side, n = b.n as number;
   if (!isLesson(side, n) || (side === "dogs" && (stateOf(contactId, n)?.state ?? "locked") === "locked")) throw new SampleStop(404, "not_found");
   const here = prompts.filter((p) => p.shown && (p.side === null || p.side === side) && (p.n === null || p.n === n)).sort((x, y) => x.order - y.order);
-  if (path === "/lesson") return out({ side, n, title: titleOf(side, n), prompts: here, entries: mine.filter((e) => e.side === side && e.n === n).reverse().map(row) });
+  if (path === "/lesson") {
+    const mineAgain = prompts.filter((p) => p.carry).sort((x, y) => x.n! - y.n!).flatMap((p) => {
+      const e = mine.find((x) => x.prompt === p.id);
+      return e || p.shown ? [{ n: p.n, asked: p.text, text: e?.text ?? null }] : [];
+    });
+    return out({
+      side, n, title: titleOf(side, n), prompts: here.map((p) => ({ ...p, every: p.n === null })), entries: mine.filter((e) => e.side === side && e.n === n).reverse().map(row),
+      ...(side === "class" ? { cues: cues.filter((x) => x.shown && (x.week === null || x.week === n)), branches: SERVED[contactId] ?? [], ...(n === 7 ? { carried: mineAgain } : {}) } : {}),
+    });
+  }
   if (path === "/seen") {
     for (const e of mine) if (e.side === side && e.n === n && e.answered) e.seen = true;
     return out({ seen: 1 });
@@ -162,13 +192,29 @@ export function sampleStaffWorkbook(path: string, b: Record<string, unknown> | n
     return { sides, questions: [...open, ...done].map(row), faqs: faqs(), missing: { open: none, done: none } };
   }
   if (path === "/tabs") return { sides, notes: sides, admin: true };
-  if (path === "/said" || path === "/notes") {
+  const one = /^\/(said|notes)(?:\/(class|dogs)\/(\d+))?$/.exec(path);
+  if (one) {
+    const [, what, side, n] = one;
     const heard = (e: Entry) => e.kind === "Thought" || (e.kind === "Answer" && prompts.some((p) => p.id === e.prompt && p.shared));
-    const rows = entries.filter((e) => e.shared && e.kind !== "Question" && heard(e) === (path === "/said")).sort((x, y) => y.on.localeCompare(x.on)).map(row);
-    return { sides, [path.slice(1)]: rows, missing: none };
+    const rows = entries.filter((e) => e.shared && e.kind !== "Question" && heard(e) === (what === "said") && (!side || (e.side === side && e.n === Number(n)))).sort((x, y) => y.on.localeCompare(x.on)).map((e) => ({ ...row(e), place: prompts.find((p) => p.id === e.prompt)?.order ?? null }));
+    return { sides, [what!]: rows, missing: none };
   }
   if (path === "/prompts") return { sides, admin: true, prompts: [...prompts].sort((x, y) => x.order - y.order).map(view) };
+  const cueList = () => ({ admin: true, cues: cues.map((x) => ({ ...x, version: `sample${String(x.edits).padStart(4, "0")}` })) });
+  if (path === "/cues") return cueList();
   if (!b) throw new SampleStop(404, "not_found");
+  if (path.startsWith("/cues/")) {
+    const { id: cid, version: at, ...words } = b;
+    if (path === "/cues/show" || path === "/cues/hide") for (const x of cues) { if (x.branch === b.branch) Object.assign(x, { shown: path === "/cues/show", edits: x.edits + 1 }); }
+    else if (path === "/cues/save" && cid === null) cues.push({ ...(words as unknown as Cue), id: id("c"), shown: false, edits: 0 });
+    else {
+      const x = find(cues, cid);
+      if (`sample${String(x.edits).padStart(4, "0")}` !== at) throw new SampleStop(409, "changed");
+      if (path === "/cues/remove") cues.splice(cues.indexOf(x), 1);
+      else Object.assign(x, words, { edits: x.edits + 1 });
+    }
+    return cueList();
+  }
   if (path === "/answer") {
     const e = find(asked, b.id);
     if (e.answered !== b.change) throw new SampleStop(409, e.answered ? "answered" : "changed");

@@ -74,9 +74,12 @@ describe("the Back button", () => {
   });
 
   it("opens Workbook questions on the questions, and a week's workbook leads back to My class", () => {
-    expect(routeAt("/workbook")).toEqual({ name: "workbook", tab: "questions", side: null });
-    expect(routeAt("/workbook?tab=faq&side=dogs")).toEqual({ name: "workbook", tab: "faq", side: "dogs" });
-    expect(routeAt("/workbook?tab=x&side=x")).toEqual({ name: "workbook", tab: "questions", side: null });
+    expect(routeAt("/workbook")).toEqual({ name: "workbook", tab: "questions", side: null, n: null });
+    expect(routeAt("/workbook?tab=faq&side=dogs")).toEqual({ name: "workbook", tab: "faq", side: "dogs", n: null });
+    expect(routeAt("/workbook?tab=x&side=x&n=3")).toEqual({ name: "workbook", tab: "questions", side: null, n: null });
+    expect(routeAt("/workbook?tab=notes&side=class&n=3")).toEqual({ name: "workbook", tab: "notes", side: "class", n: 3 });
+    expect(routeAt("/workbook?tab=said&side=dogs&n=0")).toMatchObject({ side: "dogs", n: 0 });
+    for (const bad of ["side=class&n=8", "side=class&n=0", "side=dogs&n=20", "n=3", "side=class&n="]) expect(routeAt(`/workbook?${bad}`)).toMatchObject({ n: null });
     expect(memberParent(routeAt("/member/class/workbook/3"), "My steps")?.href).toBe("/member/class");
   });
 

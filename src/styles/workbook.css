@@ -27,12 +27,32 @@
 .book-weeks { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 20px; }
 .book-weeks .chip { min-width: 44px; min-height: 44px; padding: 6px 12px; font-size: 18px; font-weight: 700; }
 
+/* One week of the class workbook: its day, the service branch cues, and in Week 7 what they carried forward. */
+.book-when { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 16px; }
+.book-weeks:has(+ .book-when) { margin-bottom: 12px; }
+.book-cues { margin-top: 16px; }
+.book-cues details { margin-top: 12px; }
+.book-cue-list { list-style: none; margin: 0; padding: 0; }
+.book-cue-list li { display: grid; grid-template-columns: minmax(96px, 150px) minmax(0, 1fr) auto; gap: 2px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.book-cue-use { display: block; color: var(--soft); }
+.book-cue-weeks { color: var(--muted); font-size: 14px; line-height: 24px; }
+.book-carried { list-style: none; margin: 0; padding: 0; }
+.book-carried li { padding: 14px 0; border-top: 1px solid var(--line); }
+.book-carried li:first-child { border-top: 0; padding-top: 0; }
+.book-carried li > p { margin: 0 0 8px; }
+.book-carried h3 { margin: 0 0 6px; font-size: 18px; line-height: 1.3; }
+.book-carried-n { display: block; color: var(--muted); font-size: 14px; font-weight: 700; }
+@media (max-width: 560px) { .book-cue-list li { grid-template-columns: minmax(0, 1fr); } }
+
 /* Staff side. */
+.book-group { border-top: 1px solid var(--line); }
+.panel-head + .book-group { border-top: 0; }
+.book-group > summary { min-height: 48px; gap: 8px; }
+.book-group > summary h3 { margin: 0; font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; }
+.book-group .book-list { padding: 0 0 8px 20px; }
 .book-q { margin: 0 0 6px; font-size: 18px; line-height: 1.3; overflow-wrap: anywhere; }
 .book-topic { margin: 0 0 4px; font-weight: 700; }
 .book-count { color: var(--ink); font-size: 20px; }
-.book-counts { display: flex; flex-wrap: wrap; gap: 4px 20px; list-style: none; margin: 0 0 16px; padding: 0; }
-.book-counts b { font-size: 20px; }
 .book-entry .row-actions { margin-top: 12px; }
 .book-add { margin: 16px 0; }
 .book-box .field + .field, .book-box .field + .check { margin-top: 16px; }

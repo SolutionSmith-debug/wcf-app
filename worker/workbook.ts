@@ -1,7 +1,8 @@
 // The workbook in the lessons, member side: /api/member/workbook/* (Seth and A.J., Dec 24 2026: notes, questions and
 // thoughts while people learn). Data from the Apex class WCF_MemberWorkbook, run by the member service user:
 //   GET  /            where they have written, and answers they haven't opened
-//   GET  /:side/:n    one week ("class", 1 to 7) or module ("dogs", 0 to 19): WCF's prompts and what they wrote
+//   GET  /:side/:n    one week ("class", 1 to 7) or module ("dogs", 0 to 19): WCF's prompts and what they wrote. A week also has its
+//                     service branch cues and the branches on their own record; Week 7 what they wrote earlier to carry forward
 //   POST /save        {side, n, kind, topic, prompt: ref, entry: ref, slide, text, shared}    entry = the one they are changing
 //   POST /remove      {entry: ref}
 //   POST /seen        {side, n}       the answers in this lesson are on their screen
@@ -28,11 +29,11 @@ import { NIGHT_S, slowDown, type Limit, type MC } from "./member-store";
 import { SalesforceError } from "./salesforce";
 import { sampleOnce, saveKey } from "./save-key";
 import type { Env, MemberVars } from "./types";
-import { lessonIn, slideIn, workbookOpen } from "./workbook-data";
+import { cueIn, lessonIn, slideIn, workbookOpen } from "./workbook-data";
 import { SampleStop, sampleMemberWorkbook } from "./workbook-sample";
 import { prose } from "../src/lib/donor-pages";
 import {
-  ENTRY_KINDS, THOUGHT_TOPICS, WORKBOOK_MAX, isLesson, isSide, type EntryKind, type EntrySaved, type MemberWorkbook, type WorkbookEntry, type WorkbookPage, type WorkbookPlace, type WorkbookPrompt,
+  ENTRY_KINDS, THOUGHT_TOPICS, WORKBOOK_MAX, isBranch, isLesson, isSide, type Carried, type EntryKind, type EntrySaved, type MemberWorkbook, type WorkbookEntry, type WorkbookPage, type WorkbookPlace, type WorkbookPrompt,
 } from "../src/lib/workbook";
 
 export const WORKBOOK_BASE = "/services/apexrest/wcfmemberworkbook/v1";
@@ -51,7 +52,7 @@ async function entry(env: Env, contactId: string, raw: unknown): Promise<Workboo
 async function prompt(env: Env, contactId: string, raw: unknown): Promise<(WorkbookPrompt & { id: string }) | null> {
   const o = obj(raw), words = line(o.text, WORKBOOK_MAX.prompt);
   if (!isId(o.id) || !words) return null;
-  return { id: o.id, ref: await refTo(env, contactId, "wbprompt", o.id), section: line(o.section, WORKBOOK_MAX.section), text: words, help: text(o.help, WORKBOOK_MAX.help), shared: o.shared !== false, again: o.again === true };
+  return { id: o.id, ref: await refTo(env, contactId, "wbprompt", o.id), section: line(o.section, WORKBOOK_MAX.section), text: words, help: text(o.help, WORKBOOK_MAX.help), shared: o.shared !== false, again: o.again === true, every: o.every === true };
 }
 const some = async <T>(all: Promise<T | null>[]): Promise<T[]> => (await Promise.all(all)).filter((x): x is Awaited<T> & T => x !== null);
 
@@ -65,7 +66,14 @@ export async function shapePage(env: Env, contactId: string, raw: Record<string,
     ...at, title: line(raw.title, 160), prompts: prompts.map(({ id: _id, ...p }) => p),
     // An answer whose prompt WCF took down still shows, by the words it was asked in.
     entries: entries.map((e) => ({ ...e, prompt: e.prompt ? refs.get(e.prompt) ?? null : null })),
+    ...(at.side === "class" ? { cues: list(raw.cues, 400).flatMap((c) => cueIn(c) ?? []), branches: Array.isArray(raw.branches) ? raw.branches.filter(isBranch) : [], carried: at.n === 7 ? list(raw.carried, 60).flatMap(carried) : [] }
+      : { cues: [], branches: [], carried: [] }),
   };
+}
+/** Their own words from an earlier week. */
+function carried(raw: unknown): Carried[] {
+  const o = obj(raw), asked = line(o.asked, WORKBOOK_MAX.prompt);
+  return isLesson("class", o.n) && o.n < 7 && asked ? [{ n: o.n, asked, text: text(o.text, WORKBOOK_MAX.text) }] : [];
 }
 export function shapePlaces(raw: Record<string, unknown>): MemberWorkbook {
   const whole = (x: unknown) => (typeof x === "number" && Number.isInteger(x) && x >= 0 ? x : 0);

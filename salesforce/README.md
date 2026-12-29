@@ -689,11 +689,13 @@ placed service dog, at each check-in point.
 ## The workbook in the lessons (Seth and A.J., Dec 24 2026)
 - `objects/WCF_Workbook_Entry__c` is one thing a member wrote: Note, Question, Thought or Answer. Private, opened by no profile or permission set. `Shared__c` says the member was told that staff can read it, and
   never changes once written: off means it was written while notes were private, and staff never get it. `WCF_AppWorkbook.noteSides` says who reads notes: super admins and community moderators (both sides), `WCF_Class_Staff` (the class side), the Handler training role (the dogs' side). `WCF_Workbook_Prompt__c` is a question or exercise WCF puts in a lesson; `WCF_Workbook_Faq__c` a question WCF keeps getting, for staff only.
+- `Carry__c` on a prompt (one class week, 1 to 6) shows the member's own answer to it again in Week 7. `objects/WCF_Workbook_Cue__c` is one service branch cue for the class workbook (A.J.'s participant workbook,
+  Dec 29 2026): for one week, or with no week as part of the branch's full list. Members see a branch's cues once an admin shows them, opened on the branch in their own `Contact.Branch_or_Service__c`.
 - `classes/WCF_Workbook.cls` has the rules both sides share (not a REST class). `WCF_MemberWorkbook` (`/wcfmemberworkbook/v1/*`, class access in `WCF_Member_Service`) answers for the
-  signed-in member. `WCF_AppWorkbook` (`/wcfworkbook/v1/*`, class access in `WCF_App_User`): the class side for `WCF_Class_Staff`, the dogs' side for the Handler training role, prompts for any admin.
+  signed-in member. `WCF_AppWorkbook` (`/wcfworkbook/v1/*`, class access in `WCF_App_User`): the class side for `WCF_Class_Staff`, the dogs' side for the Handler training role, prompts and branch cues for any admin.
   `WCF_WorkbookTest` covers all three.
-- To turn it on in an org: deploy the three objects, then the classes with `WCF_MemberKnowledge` and `WCF_AppTodo`, give the two REST classes their class access, run `WCF_WorkbookTest`, `WCF_AppTodoTest`
-  and `WCF_PersonMergeTest`, load WCF's prompts (kept outside this repo), then set `MEMBER_WORKBOOK` to "1" on the Worker.
+- To turn it on in an org: deploy the four objects, then the classes with `WCF_MemberKnowledge` and `WCF_AppTodo`, give the two REST classes their class access, run `WCF_WorkbookTest`, `WCF_AppTodoTest`
+  and `WCF_PersonMergeTest`, load WCF's prompts and branch cues (kept outside this repo; through `POST prompts/save` and `POST cues/save` as an admin, since nobody can open the objects), then set `MEMBER_WORKBOOK` to "1" on the Worker.
 
 ## Staff access: a super admin gives and takes away app roles (Seth, Dec 22 2026)
 The app's Staff access page. A super admin gives or takes away WCF's own app roles for other staff, with a reason.

@@ -85,6 +85,7 @@ function Tonight({ d, id, night, now }: { d: RunClass; id: string; night: ClassN
         {deck.slides > 0 ? <SlideShowButton week={night.week} label={`Present the Week ${night.week} slides`} /> : <a className="btn-line" href={slidesHref(night.week)} onClick={onLink}>Add the Week {night.week} slides</a>}
         <a className="btn-line" href={briefHref(id, night.week)} onClick={onLink}>Time the Mission Brief</a>
         <a className="btn-line" href={peopleHref(id)} onClick={onLink}>See who&rsquo;s in the class</a>
+        <a className="btn-line" href={`/workbook?tab=prompts&side=class&n=${night.week}`} onClick={onLink}>See the Week {night.week} workbook</a>
       </p>
       <p className="hint" id="rc-start-h">
         {!d.zoom.meeting ? "Zoom isn't set up for this class yet. See the next section."
@@ -176,7 +177,7 @@ function Weeks({ d, next }: { d: RunClass; next: ClassNight | null }) {
                     {others && a?.recording && RECORDING[a.recording] && <a className="link-btn" href={`/resiliency?cohort=${at}#attendance`} onClick={onLink}>{RECORDING[a.recording]}</a>}
                     <a className="link-btn" href={`/resiliency/notes?cohort=${at}`} onClick={onLink}>Class notes<span className="sr-only"> for week {n.week}</span></a>
                     {others && <a className="link-btn" href={`/weekly-checks?tab=scores&cohort=${at}&week=${n.week}`} onClick={onLink}>Weekly check<span className="sr-only"> for week {n.week}</span></a>}
-                    <a className="link-btn" href="/workbook?side=class" onClick={onLink}>Workbook questions<span className="sr-only"> after week {n.week}</span></a>
+                    <a className="link-btn" href={`/workbook?tab=notes&side=class&n=${n.week}`} onClick={onLink}>Workbook answers<span className="sr-only"> for week {n.week}</span></a>
                   </p>
                 )}
               </div>
