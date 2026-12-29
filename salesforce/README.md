@@ -292,7 +292,7 @@ Roles come from permission sets, never names in code. Sandbox first; Production 
 - Not done by the app (Salesforce setup, Production with Seth's go): remove score field access and "Export
   Reports" from profiles that shouldn't have them, and field history tracking on the score fields. The existing
   emails that send scores or answers to staff (assessment summary, high-risk alert PDF attachment, weekly
-  Resiliency progress summary) stay as they are (Seth, Dec 29 2026), and the app's privacy notices describe them.
+  Resiliency progress summary) stay as they are (Seth, Dec 29 2026), and the app's privacy notices say so in general words.
 
 ## Resiliency teams (Dec 22 2026)
 Staff build Team Alpha, Bravo and Charlie by drag and drop in the app (Resiliency > a cohort > Build teams). The app only
