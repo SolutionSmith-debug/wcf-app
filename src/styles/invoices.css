@@ -26,3 +26,5 @@
 .inv-line > .link-btn { margin-bottom: 6px; justify-self: start; }
 @media (max-width: 900px) { .inv-line { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); } .inv-line > .field:first-of-type { grid-column: 1 / -1; } }
 @media (max-width: 640px) { .inv-lines tfoot, .inv-lines tfoot > tr { display: block; } .inv-lines tfoot th { display: none; } .inv-one { padding-left: 10px; } }
+.inv-lines ~ .form-actions, .inv-do + .form-actions { margin-top: 18px; }
+#inv-rates .link-btn, .panel:has(> .panel-head > #inv-rates) .dtable .link-btn { white-space: nowrap; }

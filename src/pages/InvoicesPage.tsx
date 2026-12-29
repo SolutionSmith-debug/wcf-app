@@ -57,13 +57,13 @@ export function InvoicesView() {
 const StandingTag = ({ at }: { at: Standing }) => <span className={at === "again" ? "tag-overdue" : at === "pay" || at === "paid" ? "tag inv-ok" : "tag"}>{STANDING_LABEL[at]}</span>;
 
 function Row({ i, d, open, onOpen, onDone }: { i: Invoice; d: InvoiceDesk; open: boolean; onOpen: () => void; onDone: Done }) {
-  const at = standing(i), wrong = flagsOf(i).filter(isStop).length;
+  const at = standing(i), flags = flagsOf(i), wrong = flags.filter(isStop).length, looks = flags.length - wrong;
   return (
     <li id={invoiceAnchor(i.id)} className={open ? "inv-open" : undefined}>
       <span className="inv-main">
         <strong>{i.number}, {i.vendor}</strong>
         <span className="row-meta">{[i.cohort, `Dated ${shortDate(i.issued)}`, money(i.total)].join(" · ")}</span>
-        {isOpen(i) && at !== "pay" && <span className="row-meta">{wrong ? `${wrong} ${wrong === 1 ? "thing doesn’t" : "things don’t"} agree` : "Nothing found that doesn’t agree"}</span>}
+        {isOpen(i) && at !== "pay" && <span className="row-meta">{wrong ? `${wrong} ${wrong === 1 ? "thing" : "things"} to fix` : looks ? `Nothing to fix, ${looks} to look at` : "Nothing to fix"}</span>}
       </span>
       <StandingTag at={at} />
       <button type="button" className="btn-line" aria-expanded={open} onClick={onOpen}>{open ? "Close" : "Open"}<span className="sr-only"> invoice {i.number}</span></button>
