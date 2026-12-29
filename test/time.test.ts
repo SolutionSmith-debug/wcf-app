@@ -224,6 +224,15 @@ describe("routes, as the signed-in staff user", () => {
     expect(JSON.stringify(log.results)).not.toMatch(/Grant report|30|15/);
   });
 
+  it("passes on which press of Save new time belongs to, and none for a change", async () => {
+    salesforce();
+    const cookie = await staff();
+    const entry = { workedOn: todayEt(), minutes: 30, activity: "Grants", program: "General", note: "" }, key = "press-0000000000000001";
+    const send = (path: string, body: unknown) => call(e, `${APP}/api/time${path}`, { cookie, method: "POST", write: true, body: JSON.stringify(body), headers: { "X-WCF-Save": key } });
+    for (const [path, body] of [["/save", entry], ["/outreach", { outreachId: OUTREACH, minutes: 15 }], ["/save", { ...entry, id: ENTRY }]] as const) expect((await send(path, body)).status).toBe(200);
+    expect(posted.map((p) => (p.body as { key?: string }).key)).toEqual([key, key, undefined]);
+  });
+
   it("refuses other people's fields, a missing write header and no sign-in", async () => {
     salesforce();
     const cookie = await staff();

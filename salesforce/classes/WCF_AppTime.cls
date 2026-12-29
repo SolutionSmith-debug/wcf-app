@@ -3,17 +3,19 @@
  *
  *   GET  /services/apexrest/wcfapptime/v1/mine?from=YYYY-MM-DD&to=YYYY-MM-DD   your own entries on those days (at most 62),
  *                                                                              your running timer, and whether you are a super admin
- *   POST /services/apexrest/wcfapptime/v1/save      {id?, workedOn, minutes, activity, program, note}   add or change one of yours
+ *   POST /services/apexrest/wcfapptime/v1/save      {id?, workedOn, minutes, activity, program, note, key?}   add or change one of yours
  *   POST /services/apexrest/wcfapptime/v1/delete    {id}
  *   POST /services/apexrest/wcfapptime/v1/start     {activity, program, note}    start a timer (one at a time)
  *   POST /services/apexrest/wcfapptime/v1/stop      {id}                         stop it: its minutes are worked out here
- *   POST /services/apexrest/wcfapptime/v1/outreach  {outreachId, minutes}        "How long did that take?" after recording outreach:
+ *   POST /services/apexrest/wcfapptime/v1/outreach  {outreachId, minutes, key?}  "How long did that take?" after recording outreach:
  *                                                                              person and program come from the outreach record
  *   Super admins only (custom permission WCF_Spending_Admin):
  *   GET  /services/apexrest/wcfapptime/v1/spending?months=6|12|18   hours and cost by month and group, activity and program,
  *                                                                  and person, plus every staff member's hourly costs
  *   POST /services/apexrest/wcfapptime/v1/rate        {userId, hourlyCost, effectiveFrom}   set an hourly cost from a day on
  *   POST /services/apexrest/wcfapptime/v1/rate-delete {id}
+ *
+ * key: one press of Save (WCF_SaveOnce). New time sent again with the same key answers with the entry it already made.
  *
  * Runs as the signed-in staff user: "with sharing" and user mode, so Salesforce decides what they see. Time Entries are
  * private, so staff see only their own; the WCF Spending Admin permission set adds View All and the Staff Cost Rates.
@@ -135,9 +137,33 @@ global with sharing class WCF_AppTime {
         e.Activity__c = activity;
         e.Program__c = program;
         e.Note__c = note;
-        if (e.Id == null) Database.insert(e, AccessLevel.USER_MODE);
-        else Database.update(e, AccessLevel.USER_MODE);
+        if (e.Id == null) return new Map<String, Object>{ 'entry' => out(load(addOnce(e, b.get('key')))) };
+        Database.update(e, AccessLevel.USER_MODE);
         return new Map<String, Object>{ 'entry' => out(load(e.Id)) };
+    }
+
+    /** Adds a new entry, or finds the one this same press of Save already made. The key starts with the person's own Id, so it is always theirs. */
+    static Id addOnce(WCF_Time_Entry__c e, Object raw) {
+        String key = WCF_SaveOnce.key(raw, UserInfo.getUserId());
+        Id had = byKey(key);
+        if (had != null) return had;
+        WCF_TimeEntries.pressKey = key;
+        try {
+            Database.insert(e, AccessLevel.USER_MODE);
+        } catch (DmlException x) {
+            // Both presses arrived together: the other one is saved by now.
+            had = byKey(key);
+            if (had == null) throw x;
+            return had;
+        } finally {
+            WCF_TimeEntries.pressKey = null;
+        }
+        return e.Id;
+    }
+    static Id byKey(String key) {
+        if (key == null) return null;
+        List<WCF_Time_Entry__c> had = [SELECT Id FROM WCF_Time_Entry__c WHERE Save_Key__c = :key WITH SYSTEM_MODE LIMIT 1];
+        return had.isEmpty() ? null : had[0].Id;
     }
 
     static void remove(Map<String, Object> b) {
@@ -182,8 +208,7 @@ global with sharing class WCF_AppTime {
         WCF_Time_Entry__c e = new WCF_Time_Entry__c(Source__c = 'After outreach', Worked_On__c = WCF_TimeEntries.todayEt(), Minutes__c = minutes,
             Activity__c = WCF_TimeEntries.OUTREACH, Outreach__c = oid, Contact__c = os[0].Contact__c,
             Program__c = trackKey == 'k9' ? 'Service Dog' : trackKey == 'resiliency' ? 'Resiliency' : 'Community');
-        Database.insert(e, AccessLevel.USER_MODE);
-        return new Map<String, Object>{ 'entry' => out(load(e.Id)) };
+        return new Map<String, Object>{ 'entry' => out(load(addOnce(e, b.get('key')))) };
     }
 
     // ── Spending (super admins) ───────────────────────────────────────────────

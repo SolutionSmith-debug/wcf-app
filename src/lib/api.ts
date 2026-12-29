@@ -236,14 +236,16 @@ export const api = {
     req<{ next: string }>(`/api/agents/requests/${encodeURIComponent(id)}/approve`, { method: "POST", body: JSON.stringify({ write, started }) }),
   denyAgent: (id: string) => req<{ next: string }>(`/api/agents/requests/${encodeURIComponent(id)}/deny`, { method: "POST" }),
   myTime: (from: string, to: string) => req<MyTime>(`/api/time?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+  /** A new piece of time saves once. Changing one can be sent again safely: it only says the same thing twice. */
   saveTime: (e: { id?: string; workedOn: string; minutes: number; activity: string; program: string; note: string }) =>
-    req<{ entry: TimeEntry }>("/api/time/save", { method: "POST", body: JSON.stringify(e) }),
+    saveOnce(`time:${e.id ?? "new"}`, e, (key) => req<{ entry: TimeEntry }>("/api/time/save", { method: "POST", body: JSON.stringify(e), headers: { "X-WCF-Save": key } })),
   deleteTime: (id: string) => req<{ ok: true }>("/api/time/delete", { method: "POST", body: JSON.stringify({ id }) }),
   startTimer: (activity: string, program: string, note: string) =>
     req<{ entry: TimeEntry }>("/api/time/start", { method: "POST", body: JSON.stringify({ activity, program, note }) }),
   stopTimer: (id: string) => req<{ entry: TimeEntry; capped: boolean }>("/api/time/stop", { method: "POST", body: JSON.stringify({ id }) }),
   timeAfterOutreach: (outreachId: string, minutes: number) =>
-    req<{ entry: TimeEntry }>("/api/time/outreach", { method: "POST", body: JSON.stringify({ outreachId, minutes }) }),
+    saveOnce(`time-outreach:${outreachId}`, { minutes }, (key) =>
+      req<{ entry: TimeEntry }>("/api/time/outreach", { method: "POST", body: JSON.stringify({ outreachId, minutes }), headers: { "X-WCF-Save": key } })),
   spending: (months: SpendingMonths) => req<Spending>(`/api/time/spending?months=${months}`),
   setRate: (userId: string, hourlyCost: number, effectiveFrom: string) =>
     req<{ ok: true }>("/api/time/rate", { method: "POST", body: JSON.stringify({ userId, hourlyCost, effectiveFrom }) }),
