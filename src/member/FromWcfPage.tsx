@@ -33,6 +33,7 @@ export function FromWcfPage({ onEnd, program }: { onEnd: (why: string) => void; 
           ))}
         </ul>
       )}
+      {data && data.missing > 0 && <p className="hint">These are the newest {data.messages.length}. {data.missing.toLocaleString("en-US")} older {data.missing === 1 ? "one isn\u2019t" : "ones aren\u2019t"} listed here. WCF still has {data.missing === 1 ? "it" : "them"}.</p>}
       <section className="panel" aria-labelledby="answer-h">
         <div className="panel-head"><h2 id="answer-h">To answer WCF</h2></div>
         <p>You can&rsquo;t write back on this page. Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>{program ? ", or ask WCF to call you below." : "."}</p>

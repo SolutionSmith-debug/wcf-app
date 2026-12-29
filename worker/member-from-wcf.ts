@@ -1,6 +1,6 @@
 // "Messages from WCF" (Seth, Dec 23 2026): what staff wrote to this person in the app. Routes are in member.ts.
 //
-//   GET  /api/member/from-wcf         their own messages, newest first, and how many they haven't opened
+//   GET  /api/member/from-wcf         their own messages, newest first, how many they haven't opened, and how many older ones aren't in the list
 //   POST /api/member/from-wcf/read    { to }: the time of the newest one they were shown. One that came since stays new
 //
 // Like every member read: the Contact comes from the session, and Salesforce's answer (WCF_MemberFromWcf) is refused unless
@@ -17,8 +17,9 @@ export const isMessageTime = (x: unknown): x is string => typeof x === "string" 
 
 export function shapeFromWcf(raw: Record<string, unknown>): FromWcf {
   const rows = Array.isArray(raw.messages) ? raw.messages.filter((m): m is Record<string, unknown> => m !== null && typeof m === "object") : [];
+  const count = (x: unknown) => (typeof x === "number" && Number.isInteger(x) && x > 0 ? x : 0);
   return {
-    unread: typeof raw.unread === "number" && Number.isInteger(raw.unread) && raw.unread > 0 ? raw.unread : 0,
+    unread: count(raw.unread), missing: count(raw.missing),
     messages: rows.slice(0, 50).flatMap((m) => (isMessageTime(m.on) && typeof m.text === "string" && m.text
       ? [{ on: m.on, text: m.text.slice(0, REACH_MAX), seen: m.seen === true }] : [])),
   };

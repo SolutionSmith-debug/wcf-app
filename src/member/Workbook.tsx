@@ -41,6 +41,8 @@ function bookError(e: unknown): string {
 /** One lesson's workbook: what WCF asks, what this member wrote, and the words in every box they haven't saved yet. */
 export interface Book {
   side: Side; n: number; page: WorkbookPage | null; problem: "off" | "down" | null; retry: () => void; entries: WorkbookEntry[];
+  /** The entries, and the one just removed still in its place, so "Removed." shows where it was. */
+  rows: WorkbookEntry[]; gone: string | null;
   busy: boolean; msg: { ok: boolean; text: string } | null; support: number;
   /** Which box the last answer belongs beside. */
   at: string;
@@ -51,13 +53,16 @@ export interface Book {
 export function useBook(side: Side, n: number, onEnd: (why: string) => void): Book {
   const get = useCallback(() => memberApi.workbookPage(side, n), [side, n]);
   const r = useMemberRead(get, onEnd);
-  const [entries, setEntries] = useState<WorkbookEntry[]>([]);
+  const [rows, setRows] = useState<WorkbookEntry[]>([]);
+  const [gone, setGone] = useState<string | null>(null);
+  const entries = useMemo(() => rows.filter((e) => e.ref !== gone), [rows, gone]);
   const [support, setSupport] = useState(0);
   const [at, setAt] = useState("");
   const { busy, msg, act } = useActs(bookError);
   useEffect(() => {
     if (!r.data) return;
-    setEntries(r.data.entries);
+    setRows(r.data.entries);
+    setGone(null);
     // An answer on their screen has been seen. If this doesn't get through, it is still called new next time.
     if (r.data.entries.some((e) => e.fresh)) memberApi.workbookSeen(side, n).catch(() => undefined);
   }, [r.data, side, n]);
@@ -65,7 +70,7 @@ export function useBook(side: Side, n: number, onEnd: (why: string) => void): Bo
     setAt(where);
     return act(async () => {
       const done = await memberApi.workbookSave(entryInput(side, n, v));
-      setEntries((all) => (v.entry ? all.map((e) => (e.ref === v.entry!.ref ? done.entry : e)) : [done.entry, ...all]));
+      setRows((all) => (v.entry ? all.map((e) => (e.ref === v.entry!.ref ? done.entry : e)) : [done.entry, ...all]));
       if (done.support) setSupport((x) => x + 1);
       return v.entry ? "Saved." : v.kind === "Question" ? "Sent to WCF. The answer will show here." : v.kind === "Thought" ? "Sent to WCF." : "Saved.";
     });
@@ -74,11 +79,12 @@ export function useBook(side: Side, n: number, onEnd: (why: string) => void): Bo
     setAt(where);
     return act(async () => {
       await memberApi.workbookRemove(e.ref);
-      setEntries((all) => all.filter((x) => x.ref !== e.ref));
+      setRows((all) => all.filter((x) => x.ref !== gone));
+      setGone(e.ref);
       return "Removed.";
     });
   };
-  return { side, n, page: r.data, problem: r.problem, retry: r.retry, entries, busy, msg, support, at, save, remove, drafts: draftsOf(side, n) };
+  return { side, n, page: r.data, problem: r.problem, retry: r.retry, entries, rows, gone, busy, msg, support, at, save, remove, drafts: draftsOf(side, n) };
 }
 
 function Down({ book }: { book: Book }) {
@@ -161,12 +167,12 @@ function Writer({ book, slide, labelledBy }: { book: Book; slide: Slide | null; 
   );
 }
 
-/** Something they wrote, WCF's answer, and a way to change or remove it. */
-function Entry({ book, e, where = false, plain = false }: { book: Book; e: WorkbookEntry; where?: boolean; plain?: boolean }) {
+/** Something they wrote, WCF's answer, and a way to change or remove it. spot: which list this is, since a module's page shows an entry in two. */
+function Entry({ book, e, spot, where = false, plain = false }: { book: Book; e: WorkbookEntry; spot: string; where?: boolean; plain?: boolean }) {
   const [doing, setDoing] = useState<"edit" | "remove" | null>(null);
   // An answer can't be changed once WCF took its question down: Salesforce refuses it.
   const fixed = e.answered || (e.kind === "Answer" && !e.prompt);
-  const at = `e-${e.ref}`, name = e.kind === "Thought" ? (e.topic ?? "Something else").replace("'", "’") : e.kind;
+  const at = `${spot}-e-${e.ref}`, name = e.kind === "Thought" ? (e.topic ?? "Something else").replace("'", "’") : e.kind;
   return (
     <li className="book-entry">
       <p className="book-meta">
@@ -175,7 +181,7 @@ function Entry({ book, e, where = false, plain = false }: { book: Book; e: Workb
         {where && e.slide && <span>Slide {e.slide.n}{e.slide.title && `: ${e.slide.title}`}</span>}
       </p>
       {doing === "edit" ? (
-        <Box book={book} at={`${at}-edit`} was={e.text} label="Change your words" button="Save"
+        <Box book={book} at={`e-${e.ref}-edit`} was={e.text} label="Change your words" button="Save"
           onSave={(text) => book.save(at, { kind: e.kind, topic: e.topic, entry: e, slide: e.slide, text })} onCancel={() => setDoing(null)} />
       ) : <p className="book-text">{e.text}</p>}
       {e.answered && (
@@ -192,7 +198,7 @@ function Entry({ book, e, where = false, plain = false }: { book: Book; e: Workb
         </p>
       )}
       {doing === "remove" && (
-        <Sure label="Remove this" busy={book.busy} yes="Remove it" no="Keep it" onYes={() => void book.remove("list", e)} onNo={() => setDoing(null)}>
+        <Sure label="Remove this" busy={book.busy} yes="Remove it" no="Keep it" onYes={() => void book.remove(at, e)} onNo={() => setDoing(null)}>
           Remove this for good? WCF won&rsquo;t be able to read it any more either.
         </Sure>
       )}
@@ -201,11 +207,18 @@ function Entry({ book, e, where = false, plain = false }: { book: Book; e: Workb
   );
 }
 
-function Entries({ book, list, where, empty }: { book: Book; list: WorkbookEntry[]; where?: boolean; empty?: string }) {
+/** pick: which of the entries this list holds. Where one was just removed, the words that say so stand in its place until the next change. */
+export function Entries({ book, spot, pick, where, plain, empty }: { book: Book; spot: string; pick: (e: WorkbookEntry) => boolean; where?: boolean; plain?: boolean; empty?: string }) {
+  const said = (e: WorkbookEntry) => book.msg !== null && book.at === `${spot}-e-${e.ref}`;
+  const list = book.rows.filter((e) => pick(e) && (e.ref !== book.gone || said(e)));
   return (
     <>
-      <Said book={book} at="list" />
-      {list.length === 0 ? empty && <p className="empty">{empty}</p> : <ul className="book-list">{list.map((e) => <Entry key={e.ref} book={book} e={e} where={where} />)}</ul>}
+      {empty && !book.entries.some(pick) && <p className="empty">{empty}</p>}
+      {list.length > 0 && (
+        <ul className="book-list">
+          {list.map((e) => (e.ref === book.gone ? <li key={e.ref} className="book-entry"><Message msg={book.msg} near /></li> : <Entry key={e.ref} book={book} e={e} spot={spot} where={where} plain={plain} />))}
+        </ul>
+      )}
     </>
   );
 }
@@ -225,7 +238,7 @@ function Prompt({ book, p }: { book: Book; p: WorkbookPrompt }) {
       ) : (
         <p><button type="button" className="btn-line" onClick={() => setOpen(true)}>{mine.length ? "Write another" : "Write your answer"}<span className="sr-only">: {p.text}</span></button></p>
       ))}
-      {mine.length > 0 && <ul className="book-list">{mine.map((e) => <Entry key={e.ref} book={book} e={e} plain />)}</ul>}
+      <Entries book={book} spot={at} pick={(e) => e.prompt === p.ref} plain />
     </li>
   );
 }
@@ -238,15 +251,17 @@ export function WithBook({ n, onEnd, children }: { n: number; onEnd: (why: strin
   return children(useBook("dogs", n, onEnd));
 }
 
+/** Everything but the answers that stand under their own question. */
+const loose = (e: WorkbookEntry) => e.kind !== "Answer" || !e.prompt;
+
 /** A dog module: right under each slide, what this member writes about that slide. */
 export function SlideNotes({ book, slide }: { book: Book; slide: Slide }) {
   if (book.problem === "off" || (!book.page && !book.problem)) return null;
-  const here = book.entries.filter((e) => e.kind !== "Answer" && e.slide?.n === slide.n);
   return (
     <section className="panel" aria-labelledby="slide-book-h">
       <div className="panel-head"><h2 id="slide-book-h">Your notes on this slide</h2></div>
       <Down book={book} />
-      {book.page && <><ReadBy /><Writer book={book} slide={slide} labelledBy="slide-book-h" /><Entries book={book} list={here} /></>}
+      {book.page && <><ReadBy /><Writer book={book} slide={slide} labelledBy="slide-book-h" /><Entries book={book} spot={`s${slide.n}`} pick={(e) => e.kind !== "Answer" && e.slide?.n === slide.n} /></>}
     </section>
   );
 }
@@ -258,7 +273,7 @@ export function ModuleBook({ book, lesson }: { book: Book; lesson: boolean }) {
   useEffect(() => { if (news) setOpen(true); }, [news]);
   useAtHash(book.page !== null);
   if (!book.page) return lesson || book.problem === "off" ? null : <Down book={book} />;
-  const { prompts } = book.page, wrote = book.entries.filter((e) => e.kind !== "Answer" || !e.prompt);
+  const { prompts } = book.page, wrote = book.entries.filter(loose);
   return (
     <section className="panel book-all" aria-labelledby="book-h">
       <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
@@ -273,7 +288,7 @@ export function ModuleBook({ book, lesson }: { book: Book; lesson: boolean }) {
         <div className="book-part">
           <p className="book-section" id="book-wrote">Everything you wrote</p>
           {!lesson && <Writer book={book} slide={null} labelledBy="book-wrote" />}
-          <Entries book={book} list={wrote} where empty={lesson ? "What you write under a slide shows here too." : undefined} />
+          <Entries book={book} spot="all" pick={loose} where empty={lesson ? "What you write under a slide shows here too." : undefined} />
         </div>
       </details>
     </section>
@@ -284,7 +299,6 @@ export function ModuleBook({ book, lesson }: { book: Book; lesson: boolean }) {
 export function WeekBookPage({ week, onEnd }: { week: number; onEnd: (why: string) => void }) {
   const book = useBook("class", week, onEnd);
   const sections = useMemo(() => bySection(book.page?.prompts ?? []), [book.page]);
-  const wrote = book.entries.filter((e) => e.kind !== "Answer" || !e.prompt);
   return (
     <>
       <h1>Week {week} workbook</h1>
@@ -301,7 +315,7 @@ export function WeekBookPage({ week, onEnd }: { week: number; onEnd: (why: strin
           <section className="panel" aria-labelledby="write-h">
             <div className="panel-head"><h2 id="write-h">Notes and questions</h2></div>
             <Writer book={book} slide={null} labelledBy="write-h" />
-            <Entries book={book} list={wrote} />
+            <Entries book={book} spot="week" pick={loose} />
           </section>
           {sections.map((s, i) => (
             <section key={s.section ?? ""} className="panel" aria-labelledby={`part-${i}`}>

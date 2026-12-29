@@ -426,6 +426,14 @@ private class WCF_MemberApiTest {
         return post('call', new Map<String, Object>{ 'contact' => cid, 'about' => about, 'when' => whenText });
     }
 
+    @IsTest static void theLastFourDigitsLeaveOutAnExtension() {
+        Id one = who('MemberApiOne').Id;
+        for (String typed : new List<String>{ '555-010-4321 x12', '(555) 010-4321 ext. 7', '5550104321 Extension 1204', '555.010.4321 #9', '+1 555 010 4321', '555-010-4321 (work)', 'x 555-010-4321' }) {
+            update new Contact(Id = one, MobilePhone = null, HomePhone = null, Phone = typed);
+            System.assertEquals('4321', call('call', new Map<String, String>{ 'contact' => one }).get('phoneEnding'), typed);
+        }
+    }
+
     @IsTest static void askForACallOpensOneOutreachForStaff() {
         Contact one = who('MemberApiOne'), two = who('MemberApiTwo');
         update new Contact(Id = one.Id, MobilePhone = '(555) 010-4321');

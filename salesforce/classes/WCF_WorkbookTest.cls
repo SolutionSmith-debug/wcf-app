@@ -101,6 +101,35 @@ private class WCF_WorkbookTest {
         System.runAs(admin()) { System.assertEquals(new Set<Object>{ 'class note', 'dog note' }, texts(look('notes', 200), 'notes')); }
         Test.stopTest();
     }
+    @IsTest static void aListCutShortSaysHowManyAreMissing() {
+        Id ann = who('Class'), bo = who('Dogs');
+        List<WCF_Workbook_Entry__c> es = new List<WCF_Workbook_Entry__c>();
+        for (Integer i = 0; i < 4; i++) {
+            for (String kind : new List<String>{ 'Question', 'Thought', 'Note' }) es.add(new WCF_Workbook_Entry__c(Member__c = ann, Side__c = 'Class', Number__c = 3, Kind__c = kind, Topic__c = kind == 'Thought' ? 'What stood out' : null, Body__c = 'x' + i, Shared__c = true));
+            es.add(new WCF_Workbook_Entry__c(Member__c = ann, Side__c = 'Class', Number__c = 3, Kind__c = 'Question', Body__c = 'done' + i, Shared__c = true, Answered__c = true, Answered_On__c = System.now()));
+        }
+        // Another side's isn't counted, and neither is one written as private.
+        es.add(new WCF_Workbook_Entry__c(Member__c = bo, Side__c = 'Dogs', Number__c = 0, Kind__c = 'Note', Body__c = 'a dog note', Shared__c = true));
+        es.add(new WCF_Workbook_Entry__c(Member__c = ann, Side__c = 'Class', Number__c = 3, Kind__c = 'Note', Body__c = 'old private words', Shared__c = false));
+        insert es;
+        Test.startTest();
+        System.runAs(classStaff()) {
+            System.assertEquals(new Map<String, Object>{ 'class' => 0 }, look('notes', 200).get('missing'), 'nothing is left out');
+            WCF_AppWorkbook.OPEN_MAX = 1;
+            WCF_AppWorkbook.DONE_MAX = 2;
+            WCF_AppWorkbook.SAID_MAX = 3;
+            Map<String, Object> q = (Map<String, Object>) look('questions', 200).get('missing');
+            System.assertEquals(new Map<String, Object>{ 'class' => 3 }, q.get('open'));
+            System.assertEquals(new Map<String, Object>{ 'class' => 2 }, q.get('done'));
+            System.assertEquals(new Map<String, Object>{ 'class' => 1 }, look('said', 200).get('missing'));
+            System.assertEquals(new Map<String, Object>{ 'class' => 1 }, look('notes', 200).get('missing'));
+        }
+        System.runAs(admin()) {
+            Map<String, Object> m = (Map<String, Object>) look('notes', 200).get('missing');
+            System.assertEquals(2, (Integer) m.get('class') + (Integer) m.get('dogs'), 'five notes, three shown');
+        }
+        Test.stopTest();
+    }
     static Set<Object> texts(Map<String, Object> d, String k) {
         Set<Object> out = new Set<Object>();
         for (Object o : rows(d, k)) out.add(((Map<String, Object>) o).get('text'));

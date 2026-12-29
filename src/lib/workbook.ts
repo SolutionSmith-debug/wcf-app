@@ -98,11 +98,14 @@ export interface StaffQuestion extends StaffEntry {
 export interface StaffThought extends StaffEntry { kind: "Note" | "Thought" | "Answer"; topic: ThoughtTopic | null; asked: string | null }
 /** One question WCF keeps getting, with the answer staff agreed on. Staff only: members never see this list. */
 export interface Faq { id: string; side: Side | null; question: string; answer: string | null; asked: number; lastOn: string | null }
-export interface StaffQuestions { sides: Side[]; questions: StaffQuestion[]; faqs: Faq[]; more: boolean }
-export interface StaffSaid { sides: Side[]; said: StaffThought[]; more: boolean }
+/** How many more there are on each side than the list holds. */
+export type Missing = Record<Side, number>;
+export const missingOn = (m: Missing, side: Side | null): number => (side ? m[side] : m.class + m.dogs);
+export interface StaffQuestions { sides: Side[]; questions: StaffQuestion[]; faqs: Faq[]; missing: { open: Missing; done: Missing } }
+export interface StaffSaid { sides: Side[]; said: StaffThought[]; missing: Missing }
 /** What the page offers this person: the sides whose questions they answer, whose notes they may read, and whether they keep the prompts. */
 export interface StaffTabs { sides: Side[]; notes: Side[]; admin: boolean }
-export interface StaffNotes { sides: Side[]; notes: StaffThought[]; more: boolean }
+export interface StaffNotes { sides: Side[]; notes: StaffThought[]; missing: Missing }
 export interface StaffPrompt {
   id: string; version: string; side: Side | null; n: number | null; section: string | null; text: string; help: string | null; shared: boolean; again: boolean;
   order: number; shown: boolean;
