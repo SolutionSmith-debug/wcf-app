@@ -3,7 +3,7 @@ import { NOTICE_VERSION } from "../legal/version";
 import { markFor, setPageMark } from "../lib/page-mark";
 import { saveOnce } from "../lib/save-once";
 import type { Answers, Problem } from "../lib/form";
-import type { CheckinSave, CheckinSaved, MemberCheckin } from "../lib/checkin";
+import type { CheckinSave, CheckinSaved, MemberCheckin, PastCheckins } from "../lib/checkin";
 import type { DogLessons } from "../lib/dog-lessons";
 import type { MemberDogHealth } from "../lib/dog-health";
 import type { DogFoodAnswer } from "../lib/dog-food";
@@ -194,6 +194,8 @@ export const memberApi = {
   nearby: (zip: string) => post<MemberNearby>("/nearby", { zip }),
   rate: (week: number, rating: Rating) => post<{ week: number; rating: Rating }>("/rate", { week, rating }),
   checkin: () => send<MemberCheckin>("/api/member/checkin"),
+  /** Their past check-ins with the results letters, and the course lessons the letters link to. */
+  pastCheckins: () => send<PastCheckins>("/api/member/checkin/past"),
   saveCheckin: (kind: "draft" | "submit", v: CheckinSave) => post<CheckinSaved>(`/checkin/${kind}`, { ...v }),
   training: () => send<MemberTraining>("/api/member/training"),
   trainingModule: (n: number) => send<TrainingModule>(`/api/member/training/${n}`),

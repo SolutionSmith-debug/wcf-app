@@ -61,6 +61,25 @@ export type MemberCheckin =
     draft: { step: number; answers: Answers; intake: Intake | null } | null;
   };
 
+/** The Check-in page's tabs. "" is the check-in itself; the rest are /member/checkin/<key>. */
+export const CHECKIN_TABS = [
+  { key: "", label: "Check-in" }, { key: "results", label: "Past results" }, { key: "progress", label: "Since you started" }, { key: "lessons", label: "Lessons" },
+] as const;
+export type CheckinTab = (typeof CHECKIN_TABS)[number]["key"];
+export const checkinHref = (tab: CheckinTab): string => (tab ? `/member/checkin/${tab}` : "/member/checkin");
+
+export type TextBlock = { p: string } | { list: string[] };
+/** One part of a letter or a lesson, under its heading. area: one of the letters' area names, when the part is about one. */
+export interface TextPart { title: string | null; area: string | null; blocks: TextBlock[] }
+/** The results letter WCF emailed for a past check-in. parts null: no letter to show. shortened: the part about the days after that check-in was left out. */
+export interface PastCheckin { label: string; on: string | null; parts: TextPart[] | null; shortened: boolean }
+/** A short lesson on something the course teaches, for the areas it goes with. Its words are WCF's: in Salesforce only. */
+export interface CourseLesson { key: string; title: string; week: number; areas: string[]; parts: TextPart[] }
+export interface PastCheckins { checkins: PastCheckin[]; lessons: CourseLesson[] }
+
+export const LESSON_KEY = /^[a-z0-9-]{1,40}$/;
+export const lessonPage = (key: string): string => `/member/checkin/lessons/${key}`;
+
 /** One save from the page: which check-in, the page they're on, and everything answered so far. */
 export interface CheckinSave { wave: string; step: number; answers: Answers; intake: Intake | null }
 

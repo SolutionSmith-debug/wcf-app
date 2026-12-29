@@ -550,9 +550,10 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           WCF staff who have access to your record in Salesforce can also see whether you have an
           account and when you last signed in. They can't see your password. Your pages here show
           your steps, and your class: its dates and meeting time, your own Zoom link, your team, your
-          own attendance and when your check-ins are due. After the course they show your certificate
-          and, for each later check-in, the areas where you have made progress since you started. They
-          don't show staff notes or assessment scores.
+          own attendance and when your check-ins are due. The Check-in page shows the results letter you
+          were sent after each check-in, with the scores in it, and may show the areas where you have made
+          progress since you started. After the course your pages show your certificate. They don't show
+          staff notes.
         </p>
         <h2>Your class attendance</h2>
         <p>
@@ -619,7 +620,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           </li>
           <li>
             <strong>Your check-in results</strong> are summarized and sent, with your name, to appropriate WCF personnel, so someone can
-            reach out if you may need support. You also get a letter about your results by email. It isn&rsquo;t a diagnosis. If anything in it raises
+            reach out if you may need support. You also get a letter about your results by email, and you can read it again on your Check-in page. It isn&rsquo;t a diagnosis. If anything in it raises
             questions, email <Mail />.
           </li>
           <li>

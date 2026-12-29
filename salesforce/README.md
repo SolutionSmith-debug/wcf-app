@@ -159,7 +159,11 @@ Sandbox (LetterFix) first; Production only after sign-off.
     far), `submit` (hand it in). Contact always from the app's session; the wave must be the one open for them.
     `submit` also answers `support`: true when the answers meet `AssessmentInterpretationService.checkHighRiskProfile`, the
     rule `WCF_Outreach` makes a high-risk follow-up with, and the app then shows the approved support words. The same check-in
-    sent again within the hour (its first answer was lost) gets the same answer and changes nothing.
+    sent again within the hour (its first answer was lost) gets the same answer and changes nothing. `past` gives the person's
+    own past check-ins with the results letter emailed for each (`Participant_Interpretation__c`, only once `Interpretation_Status__c`
+    is Success) and the short course lessons: `WCF_Form_Text__c` records `lesson.<name>.title`, `.week` (1 to 7), `.areas` (the
+    letters' area names, commas between them) and `.body` ("## " starts a heading, "- " a list line). The lessons are WCF's course
+    material, kept outside this repo; with none loaded the app shows no Lessons tab.
   - `classes/WCF_CheckinScoring.cls` — every score and category, worked out as the website forms do (their
     calculation fields and connector formulas, read Dec 21 2026). Blank answers count 0, as there.
   - `classes/WCF_CheckinProcessor.cls` + `triggers/WCF_CheckinSubmitted.trigger` — turns a handed-in check-in

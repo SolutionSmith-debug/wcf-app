@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { PageTabs } from "../components/PageTabs";
 import { CONTACT_EMAIL } from "../legal/links";
 import { ApiError } from "../lib/api";
 import { titleClass } from "../lib/format";
 import {
-  TOTAL_QUESTIONS, answered, blanks, emptyAnswers, emptyIntake, intakeMissing, phoneOk,
-  type Answers, type CheckinSection, type Intake, type MemberCheckin, type ScaleKey,
+  CHECKIN_TABS, TOTAL_QUESTIONS, answered, blanks, checkinHref, emptyAnswers, emptyIntake, intakeMissing, phoneOk,
+  type Answers, type CheckinSection, type CheckinTab, type Intake, type MemberCheckin, type ScaleKey,
 } from "../lib/checkin";
 import { onLinkUp } from "../lib/router";
 import { memberApi, memberError } from "./api";
 import { isSignedOut } from "./keep-page";
 import { Check, Message, useMemberRead } from "./parts";
+import { LessonPage, PastTab } from "./PastCheckins";
 import { SupportWords } from "./SupportWords";
 import { useFormTime } from "./useFormTime";
 
@@ -21,31 +23,50 @@ const QUIET_SAVE_MS = 20_000;
 
 /**
  * "Check-in": the Resiliency intake and every follow-up, one part per page. Answers so far are kept in Salesforce on every
- * page turn, so a member can stop and come back. Handing in makes the same record the website forms make. Members never
- * see a score here. After a high-risk check-in they read the words approved for that (SupportWords).
+ * page turn, so a member can stop and come back. Handing in makes the same record the website forms make. The form never shows a
+ * score. After a high-risk check-in they read the words approved for that (SupportWords), and nothing else on that screen.
+ *
+ * Past results, progress and the lessons are tabs beside it (Seth, Dec 29 2026: "It shouldn't just be displayed right there. It
+ * should have tabs"; PastCheckins.tsx). A check-in half filled in stays on the page, hidden, while another tab is open.
  */
-export function CheckinPage({ onEnd }: { onEnd: (why: string) => void }) {
+export function CheckinPage({ tab, lesson, book, onEnd }: { tab: CheckinTab; lesson?: string; book: boolean; onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.checkin, onEnd);
+  const past = useMemberRead(memberApi.pastCheckins, onEnd);
+  const items = useMemberRead(memberApi.progress, onEnd).data?.items ?? [];
   const [done, setDone] = useState<{ label: string; support: boolean } | null>(null);
   const d = r.data;
+  // The tabs come before the first question is shown, so nothing moves under someone's finger. Once a form is up it stays up:
+  // taken down and put back, it would start again from the answers it first opened with.
+  const settled = useRef(false);
+  if (past.data !== null || past.problem !== null) settled.current = true;
+  const ready = settled.current;
   if (done) return done.support ? <Support label={done.label} /> : <HandedIn label={done.label} />;
   if (d?.state === "received" && d.support) return <Support label={d.label} />;
+
+  const { checkins = [], lessons = [] } = past.data ?? {};
+  const has: Record<CheckinTab, boolean> = { "": true, results: checkins.length > 0, progress: items.length > 0, lessons: lessons.length > 0 };
+  const tabs = CHECKIN_TABS.filter((t) => has[t.key] || t.key === tab);
+  const row = tabs.length > 1 && <PageTabs label="Check-in" tabs={tabs.map((t) => ({ href: checkinHref(t.key), label: t.label, on: t.key === tab }))} />;
   return (
     <>
-      {(!d || d.state !== "open") && <h1>Check-in</h1>}
-      {!d && !r.problem && <p className="empty">Loading…</p>}
-      {r.problem === "off" && <p className="notice-plain">Check-ins will open here soon. Until then, WCF will email you a link to each one.</p>}
-      {r.problem === "down" && (
-        <p className="error" role="alert">We can&rsquo;t open your check-in right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>
-      )}
-      {d?.state === "none" && (
-        <p className="notice-plain">You don&rsquo;t have a check-in to fill in right now. WCF will email you when your next one opens, and it will be here.</p>
-      )}
-      {d?.state === "unavailable" && (
-        <p className="notice-plain">Your check-in can&rsquo;t open here right now. Please try again later. If it keeps happening, email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
-      )}
-      {d?.state === "received" && <p className="notice-ok">Thank you. WCF has your {d.label.toLowerCase()}. There&rsquo;s nothing more to do for this one.</p>}
-      {d?.state === "open" && <CheckinForm c={d} onDone={(support) => setDone({ label: d.label, support })} onGone={r.retry} />}
+      {tab === "" && (!d || !ready || d.state !== "open") && <><h1>Check-in</h1>{row}</>}
+      <div hidden={tab !== ""}>
+        {(!d || !ready) && !r.problem && <p className="empty">Loading…</p>}
+        {r.problem === "off" && <p className="notice-plain">Check-ins will open here soon. Until then, WCF will email you a link to each one.</p>}
+        {r.problem === "down" && (
+          <p className="error" role="alert">We can&rsquo;t open your check-in right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>
+        )}
+        {ready && d?.state === "none" && (
+          <p className="notice-plain">You don&rsquo;t have a check-in to fill in right now. WCF will email you when your next one opens, and it will be here.</p>
+        )}
+        {ready && d?.state === "unavailable" && (
+          <p className="notice-plain">Your check-in can&rsquo;t open here right now. Please try again later. If it keeps happening, email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
+        )}
+        {ready && d?.state === "received" && <p className="notice-ok">Thank you. WCF has your {d.label.toLowerCase()}. There&rsquo;s nothing more to do for this one.</p>}
+        {ready && d?.state === "open" && <CheckinForm c={d} tabs={tab === "" && row} shown={tab === ""} onDone={(support) => setDone({ label: d.label, support })} onGone={r.retry} />}
+      </div>
+      {tab !== "" && (lesson !== undefined ? <LessonPage read={past} lesson={lesson} book={book} />
+        : <><h1>Check-in</h1>{row}<PastTab tab={tab} read={past} items={items} /></>)}
     </>
   );
 }
@@ -80,7 +101,7 @@ function Support({ label }: { label: string }) {
   );
 }
 
-function CheckinForm({ c, onDone, onGone }: { c: Open; onDone: (support: boolean) => void; onGone: () => void }) {
+function CheckinForm({ c, onDone, onGone, tabs, shown }: { c: Open; tabs: ReactNode; shown: boolean; onDone: (support: boolean) => void; onGone: () => void }) {
   const pages = useMemo<Page[]>(() => [
     ...(c.intake ? [{ kind: "consent" } as const, { kind: "about" } as const] : []),
     ...c.sections.map((section) => ({ kind: "section", section }) as const),
@@ -104,7 +125,7 @@ function CheckinForm({ c, onDone, onGone }: { c: Open; onDone: (support: boolean
   const consent = c.consent;
   const page = pages[step];
   // How long each part took, never an answer (the member privacy notice says so).
-  const time = useFormTime(c.wave, page.kind === "section" ? page.section.key : page.kind);
+  const time = useFormTime(c.wave, page.kind === "section" ? page.section.key : page.kind, shown);
 
   /** Keep the answers so far. Quiet: a failed save never stops them, the next one carries everything. */
   const keep = useCallback(async (at: number): Promise<"ok" | "gone" | "failed" | "out"> => {
@@ -224,6 +245,7 @@ function CheckinForm({ c, onDone, onGone }: { c: Open; onDone: (support: boolean
   return (
     <div className="checkin">
       <h1 className={titleClass(c.label)}>{c.label}</h1>
+      {tabs}
       <p className="ck-progress">Part {step + 1} of {pages.length}</p>
       <div className="ck-bar" aria-hidden="true"><span style={{ width: `${Math.round(((step + 1) / pages.length) * 100)}%` }} /></div>
       <Message msg={msg} />

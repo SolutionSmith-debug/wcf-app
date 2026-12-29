@@ -18,6 +18,8 @@
     "MEMBER_FITNESS": "1",
     "MEMBER_LABS": "1",
     "MEMBER_WORKBOOK": "1",
+    // Off until a clinical reviewer signs off on how check-ins are compared.
+    "MEMBER_PROGRESS": "0",
     // Off until a vet has read the food guide.
     "DOG_FOOD": "0",
     // On since the web address works (Dec 29 2026): a printed vest patch keeps the address it was made with.
