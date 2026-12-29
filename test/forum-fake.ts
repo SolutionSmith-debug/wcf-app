@@ -341,7 +341,7 @@ function staffView(p: Post): Record<string, unknown> {
 const staffCoaches = () => [...ff.coaches].map((id) => ({ personId: id, name: `${ff.people.get(id)!.first} ${ff.people.get(id)!.last}`, listed: ff.openTo.has(id), help: ff.openTo.get(id), email: "leak@example.org" }));
 const staffGroups = () => ff.groups.map((g) => ({ ...g, posts: ff.posts.filter((p) => p.group === g.id).length, members: g.kind === "group" ? sizeOf(g) : 0, who: ["Leak Name"] }));
 function overview(): Record<string, unknown> {
-  const queue = ff.posts.filter((p) => p.status === "waiting" || (p.status === "shown" && p.reports.some((r) => r.open)));
+  const queue = ff.posts.filter((p) => p.status === "waiting" || (p.status === "shown" && (p.reports.some((r) => r.open) || (p.watch && !p.decided))));
   return {
     asOf: "2026-12-23T15:00:00Z", canSet: ff.staff.superAdmin, moderator: ff.staff.moderator, settings: ff.settings, builtIn: false, changedBy: "Pat Boss", changedOn: "2026-12-22T15:00:00Z",
     moderators: ff.staff.moderators, moderatorIds: ["005WK0000000LEAKAA"],

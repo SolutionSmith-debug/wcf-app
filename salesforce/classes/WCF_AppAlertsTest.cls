@@ -96,6 +96,34 @@ private class WCF_AppAlertsTest {
         }
     }
 
+    /** An event marked Private, such as an invite-only one, is never in an alert: not its name, not who signed up. */
+    @IsTest
+    static void aPrivateEventIsNeverAnAlert() {
+        Date day = WCF_AppApi.todayEt().addDays(20);
+        Id rt = WCF_EventSignups.rtId();
+        Campaign pantry = new Campaign(Name = 'Zz Open Pantry', RecordTypeId = rt, IsActive = true, StartDate = day, EndDate = day);
+        Campaign quiet = new Campaign(Name = 'Zz Quiet Evening', RecordTypeId = rt, IsActive = true, StartDate = day, EndDate = day, App_Listing__c = 'Private');
+        insert new List<Campaign>{ pantry, quiet };
+        Id vol = [SELECT Id FROM Contact WHERE LastName = 'AlertsVolunteer'].Id, other = [SELECT Id FROM Contact WHERE LastName = 'AlertsOld'].Id;
+        CampaignMember older = new CampaignMember(CampaignId = pantry.Id, ContactId = vol, Status = WCF_AppEvents.SIGNED);
+        CampaignMember newer = new CampaignMember(CampaignId = quiet.Id, ContactId = other, Status = WCF_AppEvents.SIGNED);
+        insert new List<CampaignMember>{ older, newer };
+        Test.setCreatedDate(older.Id, System.now().addHours(-5));
+        Test.setCreatedDate(newer.Id, System.now().addHours(-1));
+        System.runAs(WCF_AppTestRoles.staff('alertquiet', new List<String>{ APP })) {
+            Test.startTest();
+            Map<String, Object> f = WCF_AppAlerts.feed();
+            Date today = WCF_AppApi.todayEt(), since = today.addDays(-WCF_AppAlerts.DAYS);
+            List<WCF_AppAlerts.Item> one = WCF_AppAlerts.read('event_signup', WCF_AppAlerts.midnightEt(since), since, today, 1);
+            Test.stopTest();
+            System.assertEquals('Zz Open Pantry', first(f, 'event_signup').get('detail'), 'any other event still is one');
+            System.assert(!JSON.serialize(f).contains('Zz Quiet Evening'), 'the event\'s name');
+            for (String k : keysIn(f)) System.assert(!k.startsWith('event_signup:' + newer.Id), 'the sign-up itself');
+            System.assertEquals(1, one.size(), 'a Private sign-up never takes the place of one that shows');
+            System.assertEquals(older.Id, one[0].recordId);
+        }
+    }
+
     @IsTest
     static void highRiskReachesRespondersOnly() {
         User plain = WCF_AppTestRoles.staff('plain', new List<String>{ APP });

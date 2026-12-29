@@ -123,9 +123,9 @@ private class WCF_MemberWorkoutsTest {
         String seen = JSON.serialize(send('wcfmemberforum', 'GET', 'feed', two, null, 200));
         System.assert(seen.contains('Garage day') && seen.contains('Goblet squat') && !seen.contains('Changed later'), seen);
         System.assert(!seen.contains('777'), 'never what they lifted');
-        // Its name and notes are the writer's words: a watch phrase there holds the post for a person to read.
+        // Its name and notes are the writer's words: a watch phrase there puts the post in front of a moderator.
         Id odd = (Id) ((Map<String, Object>) save(one, null, 'zz watch phrase', PLAN, 200).get('workout')).get('id');
-        System.assertEquals('waiting', ((Map<String, Object>) post(one, odd, 200).get('post')).get('state'));
+        System.assertEquals('shown', ((Map<String, Object>) post(one, odd, 200).get('post')).get('state'));
         System.runAs(mod) {
             String queue = JSON.serialize(send('wcfappforum', 'GET', 'overview', null, null, 200));
             System.assert(queue.contains('Goblet squat'), 'the moderator reads the workout too');

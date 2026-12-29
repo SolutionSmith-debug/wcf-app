@@ -8,7 +8,7 @@ const EVERY_MS = 5 * 60 * 1000;
 /** "Chat" in the header with how many messages are new. Counts again every 5 minutes while the tab is open, and follows the page once they're read. */
 export function ChatBell({ route }: { route: Route }) {
   const [count, setCount] = useState<number | null>(null);
-  const here = route.name === "teamChat", reading = route.name === "teamChat" && route.show === "all";
+  const here = route.name === "teamChat", reading = route.name === "teamChat" && (route.show === "all" || route.show === "board");
 
   useEffect(() => {
     if (reading) return;   // the page marks them read, and says how many are left

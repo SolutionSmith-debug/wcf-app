@@ -353,6 +353,7 @@ export function memberError(e: unknown): string {
     case "waiver_refused": return "That waiver code can't be used. Check it, or clear it and pay the fee.";
     case "pay_off": return "Card payments aren't switched on here yet. Your application is saved.";
     case "pay_unavailable": return "The card page didn't answer. Your application is saved. Reload this page to see where it stands.";
+    case "cant_save": return "WCF's records wouldn't take your application, so it hasn't been sent and you haven't been charged. Your answers are still here. If they look right, email info@warriorschoice.org and we'll sort it out.";
     case "incomplete": return "Some answers still need finishing.";
     case "not_set_up": return "Member accounts aren't open yet.";
     case "not_yet": return "That session hasn't ended yet. You can rate it once it has.";
@@ -420,4 +421,4 @@ export function trainingError(e: unknown): string {
 }
 
 /** The problems the server found when an application was sent. */
-export const problemsIn = (e: unknown): Problem[] => (e instanceof ApiError && e.code === "incomplete" && Array.isArray(e.body.problems) ? (e.body.problems as Problem[]) : []);
+export const problemsIn = (e: unknown): Problem[] => (e instanceof ApiError && (e.code === "incomplete" || e.code === "cant_save") && Array.isArray(e.body.problems) ? (e.body.problems as Problem[]) : []);

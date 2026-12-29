@@ -83,7 +83,7 @@ Sandbox (LetterFix) first; Production only after sign-off.
     in six weeks, none for a male dog). `WCF_MemberDogHealth` (`/services/apexrest/wcfmemberdoghealth/v1/*`) is the member service user's:
     a handler's own dogs, heats and papers. `WCF_AppDogs` (`/services/apexrest/wcfappdogs/v1/*`) is the staff Dogs pages: every dog, one
     dog with its handlers, heats, papers and family. The family comes from the litters: a dog's parents are its litter's Sire and Dam, so
-    setting them sets them for the whole litter. Whoever may mark a heat seen (`WCF_Handler_Uploads`) may add heats and set parents.
+    setting them sets them for the whole litter. The list carries each dog's litter and parents, which the Family tree tab draws. Whoever may mark a heat seen (`WCF_Handler_Uploads`) may add heats and set parents.
     Deploy order: the two objects and the Category values, `WCF_MemberHandler`, `WCF_DogHealth`, `WCF_MemberDogHealth`, `WCF_AppDogs`,
     `WCF_AppTodo`, `WCF_BoardShare`, the tests, `WCF_Handler_Uploads`, then class access for the two routes.
   - DNA reports (Seth and A.J., Dec 28 2026): `objects/WCF_Dog_DNA__c` is one report for each dog, typed by staff (`WCF_Handler_Uploads`): breeds and
@@ -212,6 +212,9 @@ Sandbox (LetterFix) first; Production only after sign-off.
 - `classes/WCF_MemberApplication.cls` + `WCF_MemberApplicationTest.cls` — `/services/apexrest/wcfmemberapply/v1/*`:
   a member's own service dog application (draft, files, waiver code, payment, sending). Same triggers after that as
   the web form's applications.
+  - `POST try` saves the whole application and takes it back, before the card page opens: 409 `cant_save` names the questions.
+    It stays at "Registration Started", so no email, outreach or job starts from it. `POST stuck` marks a paid one that won't
+    save (`WCF_App_Draft__c.Stuck_Since__c`, `Stuck_Why__c`); going in clears it. `WCF_AppTodo` lists those for service dog staff.
 - `classes/WCF_MemberApplicationReports.cls` — sends the full PDF report for those applications every 15 minutes.
   An administrator starts it once: `WCF_ApplicationReportSchedule.start();` That schedule class names no other class on
   purpose: Salesforce refuses to deploy any class a scheduled job depends on.
@@ -494,10 +497,10 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - **WCF_AppTodoTest**. Deploy order: `WCF_AppTodo`, the test, then the class access in `permissionsets/WCF_App_User`.
 
 ## Team chat: staff to staff (Seth and A.J., Dec 28 2026)
-- **WCF_AppTeamChat**: `/wcfapp/v1/team-chat/*` (a longer mapping, so it wins over `WCF_AppApi`). GET `list`, `news`; POST `post`, `reply`, `task`, `done`, `remove`, `read`.
+- **WCF_AppTeamChat**: `/wcfapp/v1/team-chat/*` (a longer mapping, so it wins over `WCF_AppApi`). GET `list` (`show=board` is the All staff board, never part of `all`), `news`; POST `post`, `reply`, `task`, `done`, `remove`, `read`.
   It alone decides who sees a message, from the person's track (`WCF_AppTracks`). `waiting()` gives `WCF_AppTodo` the area `asks`.
 - **WCF_Team_Post__c**: a message, or under it (`Parent__c`) a reply or, with `To_Do__c`, a task. **WCF_Team_Step__c**: each time a task was checked off or opened again.
-  **WCF_Team_Read__c**: how far each person has read. All are private with no object or field access for
+  **WCF_Team_Read__c**: how far each person has read, the board (`Board_Read_On__c`) and the rest apart. All are private with no object or field access for
   anyone, so they are reached only through the class. A Salesforce administrator can still read them.
 - `Save_Key__c` keeps a press that was sent twice from being saved twice. Taking words back deletes the record; a message with replies stays, empty, until the last reply goes.
 - Deploy order: the three objects, `WCF_AppTeamChat` with `WCF_AppTodo`, `WCF_AppTeamChatTest` and `WCF_AppTodoTest`, then the class access in `permissionsets/WCF_App_User`.
@@ -761,7 +764,9 @@ both are settings here, not code, and nothing below is a promise to anyone.
   or closed. One per member per post. The app never shows who reported.
 - `objects/WCF_Community_Setting__c` — one row (Key `community`): open, posting, read every post first, hold a post
   that matches a watch phrase, show the support note, how many reports make a showing post wait again (0 to 5), and
-  the watch phrases. With no row the built-in settings apply: closed, every post read first.
+  the watch phrases. With no row the built-in settings apply: closed, and once open
+  posts show right away (Seth, Dec 28 2026). A showing post that matched a watch phrase is on the moderators' list, and counted
+  on Everything waiting, until one of them leaves it up or takes it down.
 - Topics, groups, photos and private messages (Seth, Dec 23 2026). All of it is off in the built-in settings: a super
   admin switches photos, private messages and the notice emails on, and moderators add the topics and groups.
   - `objects/WCF_Community_Group__c` — a topic (a label on posts in the Graduates space) or a group (a space graduates
@@ -848,7 +853,8 @@ Sandbox first; Production only with Seth's go. No report email changes until a s
   `recipients`, `shows`, `chatSpace`), so a scheduled report job never blocks its deploys. Recipients come only
   from the staff address book the emails already use (`WCF_Outreach` staff keys); addresses never enter the app's code.
 - `classes/WCF_AppAlerts.cls` — `/wcfalerts/v1/` feed (each daily-report item from the last 14 days, read as the
-  user with USER_MODE, never their own record, high-risk to responders only, no scores, answers, notes or reasons),
+  user with USER_MODE, never their own record, high-risk to responders only, never a sign-up for an event marked
+  Private, no scores, answers, notes or reasons),
   done/undone, settings. `WCF_AppAlertsTest.cls`.
 - `permissionsets/WCF_App_User` — adds `WCF_AppAlerts` and create/read/edit on `WCF_Alert_Inbox__c`.
 - Deploy order: the three objects, the custom permission, `WCF_AlertSettings`, `WCF_AppAlerts`, the test, then the
@@ -1274,6 +1280,8 @@ Finds records that may be the same person, asks for the merge, carries it out on
   (or makes them again if the recycle bin was emptied), moves each record back if it is still on the kept record, makes
   again the few kinds that can't be moved (notes, attachments, campaign sign-ups, relationships, affiliations), and
   restores the kept record's fields unless someone changed them since. Anything that couldn't go back is listed on the page.
+  Both of those saves on a person pass a duplicate rule that warns. Nothing in Apex passes one set to Block (tried in LetterFix, Dec 28 2026): the undo is refused and nothing
+  changes. So read the org's Contact duplicate rules before merging goes live there, and don't merge while an active one blocks.
 - If the app is not available, an admin can still get a person back: Recycle Bin (15 days) for the person, then the Ids in
   the merge's `Rows__c` for what belonged to them.
 - The copy is personal data: when WCF deletes someone's data on request, delete their `WCF_Merge__c` rows too.

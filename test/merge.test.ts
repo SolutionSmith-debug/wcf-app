@@ -12,6 +12,7 @@ import * as workerTypes from "../worker/merge-types";
 import type { MergeOne, MergePair, MergePerson } from "../worker/merge-types";
 import type { ApprovalQueue } from "../worker/approvals-types";
 import { withAccounts } from "../worker/merge";
+import apex from "../salesforce/classes/WCF_PersonMerge.cls?raw";
 
 const APP = "https://app.warriorschoice.org";
 const LOCAL = "http://localhost:5173";
@@ -232,5 +233,17 @@ describe("sample data", () => {
     expect(await (await post(`${approved}/run`, {})).json()).toEqual({ error: "already_done" });
     const back = await (await post(`${approved}/undo`, { reason: "They are two people" })).json<MergeOne>();
     expect([back.state, back.undo?.reason]).toEqual(["undone", "They are two people"]);
+  });
+});
+
+describe("undoing a merge where Salesforce has duplicate rules", () => {
+  // An Apex test can't switch a duplicate rule on, so this reads the class: the two saves on a person must pass one that warns.
+  it("lets both saves on a person pass a duplicate rule that warns", () => {
+    const part = (from: string, to: string) => apex.slice(apex.indexOf(from), apex.indexOf(to, apex.indexOf(from)));
+    expect(part("static Database.DMLOptions pastDuplicates(", "return o;")).toContain("o.DuplicateRuleHeader.allowSave = true;");
+    expect(part("static void restoreKept(", "\n    }\n")).toContain("Database.update(fix, pastDuplicates(true))");
+    const back = part("static Id bringBack(", "\n    }\n");
+    expect(back).toContain("Database.insert(c, pastDuplicates(false))");
+    expect(back.match(/\binsert\b/g)).toHaveLength(1);
   });
 });
