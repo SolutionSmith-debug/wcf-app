@@ -12,7 +12,7 @@ import { etTime, packetPdf } from "../worker/board-pdf";
 import { wrapText } from "../worker/pdf-pages";
 import { STANDARD_REGISTER } from "../worker/board-register";
 import { waitingForMe } from "../src/lib/approvals";
-import { OUTCOME_KEYS, outcomeStart, recipientBody, signing } from "../src/lib/board";
+import { OUTCOME_KEYS, followThroughOpen, outcomeStart, recipientBody, signing } from "../src/lib/board";
 import type { ApprovalQueue, ApprovalRequest } from "../worker/approvals-types";
 import type { BoardCycle, BoardOverview, Register, Roster } from "../worker/board-types";
 
@@ -280,6 +280,19 @@ describe("sample data (localhost only)", () => {
     const after = item(second.cycle);
     expect([after.recusals, after.ownerId, after.dueOn, after.carryForwardOn], "moving one date erased the recusals, the owner and the due date")
       .toEqual(["Sample Director Two", "005SAMPLE000000002", "2027-03-01", "2027-04-20"]);
+  });
+
+  it("board: after a formal outcome the Secretary can still change who follows through and by when, and nothing else", async () => {
+    const o = await (await call(m, `${LOCAL}/api/board`, { cookie })).json<BoardOverview>();
+    const past = o.cycles.find((c) => c.packetId === "2026-Q4-BR01")!;
+    const cy = await (await call(m, `${LOCAL}/api/board/cycle/${past.id}`, { cookie })).json<BoardCycle>();
+    const done = cy.items.find((x) => x.disposition === "Approved")!;
+    expect([followThroughOpen({ disposition: "Approved", completedOn: null }), followThroughOpen({ disposition: "Approved", completedOn: "2026-12-01" }), followThroughOpen({ disposition: "Not approved", completedOn: null })]).toEqual([true, false, false]);
+    const saved = await (await post("/api/board/closeout", { itemId: done.id, ownerId: "005SAMPLE000000002", dueOn: "2027-05-01" })).json<{ cycle: BoardCycle }>();
+    const now = saved.cycle.items.find((x) => x.id === done.id)!;
+    expect(now).toEqual({ ...done, ownerId: "005SAMPLE000000002", owner: "Sample Coordinator", dueOn: "2027-05-01" });
+    expect(await (await post("/api/board/closeout", { itemId: done.id, disposition: "Not approved" })).json()).toEqual({ error: "decision_is_final" });
+    expect(await (await post("/api/board/closeout", { itemId: done.id, ownerId: null })).json()).toEqual({ error: "owner_and_due_required" });
   });
 
   it("board: a new revision of a signed document can be issued to the seats that signed the last one", async () => {

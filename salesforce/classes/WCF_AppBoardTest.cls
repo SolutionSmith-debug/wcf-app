@@ -214,6 +214,11 @@ private class WCF_AppBoardTest {
         Map<String, Object> done = call('Secretary', 'POST', 'closeout', closeout(fromReq, 'Approved', 2));
         System.assertEquals('Approved', itemIn(done, fromReq).get('disposition'), String.valueOf(done));
         System.assertEquals('decision_is_final', call('Secretary', 'POST', 'closeout', closeout(fromReq, 'Not approved', 2)).get('error'));
+        // Who follows through, and by when, can still change. The outcome can't.
+        Map<String, Object> moved = itemIn(call('Secretary', 'POST', 'closeout', new Map<String, Object>{ 'itemId' => fromReq, 'ownerId' => String.valueOf(u('Chair').Id),
+            'dueOn' => String.valueOf(Date.today().addDays(45)) }), fromReq);
+        System.assertEquals(String.valueOf(Date.today().addDays(45)), moved.get('dueOn'));
+        System.assertEquals('Approved', moved.get('disposition'));
         System.assertEquals('lane_cannot_decide', call('Secretary', 'POST', 'closeout', closeout(ids.get('info'), 'Approved', 0)).get('error'));
         System.assertEquals('evidence_required', call('Secretary', 'POST', 'complete', new Map<String, Object>{ 'itemId' => fromReq,
             'completedOn' => String.valueOf(Date.today()) }).get('error'));
