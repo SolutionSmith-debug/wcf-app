@@ -130,7 +130,7 @@ main { outline: none; }
   .top { min-height: 52px; padding: 4px 6px 4px 14px; gap: 8px; }
   .top-right { gap: 4px; }
   .who { display: none; }
-  .top .link-btn { min-height: 44px; padding: 4px 8px; }
+  .top .link-btn { flex: none; min-height: 44px; padding: 4px 8px; white-space: nowrap; }
   .body { display: block; background: none; min-height: 0; }
   .body > .side { display: none; }
   .body > main { padding: 20px 16px 104px; }
@@ -312,6 +312,10 @@ section.notice-plain > p { margin: 0 0 12px; }
 @media (prefers-reduced-motion: no-preference) { .go::after { transition: translate .15s; } }
 :is(.member, .legal) .go { min-height: 44px; font-size: 16px; }
 .link-btn { --cut: 7px; --w: 1.5px; --frame: color-mix(in srgb, currentColor 62%, transparent); display: inline-flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; min-height: 32px; padding: 4px 11px; color: inherit; font: inherit; font-size: 14px; font-weight: 700; line-height: 1.25; text-align: left; text-decoration: none; overflow-wrap: anywhere; cursor: pointer; vertical-align: middle; }
+/* Room around a button that stands in or under words, so it never touches the line above it or the button below it. A row of buttons
+   brings its own gap. A page's style may add room, but never takes away a button's own (scripts/button-space.mjs measures every page). */
+:where(p, h3, h4, strong, span, li, dd, td, th) > .link-btn { margin-block: 3px; }
+:where(p, h3, h4, dd) > .go { margin-block: 6px; }
 .link-btn:hover { --frame: currentColor; --face: color-mix(in srgb, currentColor 14%, transparent); }
 .link-btn[aria-current="true"] { --face: var(--ink); --frame: var(--ink); color: var(--paper); }
 .link-btn:disabled { --frame: var(--off); --face: transparent; color: var(--muted); cursor: not-allowed; }
@@ -419,6 +423,7 @@ details[open] > summary:not(:has(h2, h3)) { margin-bottom: 8px; }
 .legal-foot nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .legal-foot a { color: var(--ink); }
 .legal-foot p { margin: 0; }
+.legal-foot p > .link-btn { margin-left: 6px; }
 .legal-foot.dark { border-top-color: #3A3A3A; color: #A8A8A8; margin-top: 28px; }
 .legal-foot.dark a, .login-card .fine a { color: #EBEBEB; }
 
@@ -984,7 +989,7 @@ table.scores .muted.small { display: block; font-weight: 400; }
 .sa-roles small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
 .sa-fold { border-top: 1px solid var(--line); }
 .sa-roles + .sa-fold { margin-top: 8px; }
-.sa-fold > summary { font-size: 15px; min-height: 44px; }
+.sa-fold > summary { font-size: 15px; min-height: 44px; margin-block: 8px; }
 .sa-fold > .sa-roles { padding: 0 0 10px 18px; }
 .sa-tick { margin: 0 0 6px 18px; padding-left: 8px; }
 .sa-held { margin-left: auto; font-weight: 400; color: var(--muted); text-align: right; }

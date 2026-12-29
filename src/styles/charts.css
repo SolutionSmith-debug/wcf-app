@@ -43,7 +43,7 @@
 .lc-axis i { font-style: normal; }
 .lc { container-type: inline-size; }
 .lc-axis .tight { display: none; }
-@container (max-width: 620px) { .lc-axis .wide { display: none; } .lc-axis .tight { display: inline; } .lc-axis > * { padding: 6px 2px; font-size: 13px; } }
+@container (max-width: 620px) { .lc-axis .wide { display: none; } .lc-axis .tight { display: inline; } .lc-axis > * { padding: 6px 4px; font-size: 13px; } }
 .lc-tip { position: absolute; top: 4px; z-index: 3; display: flex; flex-direction: column; gap: 1px; max-width: min(240px, 70%); padding: 8px 12px; background: var(--paper); border: 1px solid var(--edge); border-radius: var(--r2); box-shadow: var(--shadow); font-size: 14px; line-height: 1.4; pointer-events: none; }
 .lc-tip strong { font-size: 13px; }
 .lc-tip .tip-main { font-size: 20px; font-weight: 700; line-height: 1.2; }
@@ -62,12 +62,12 @@
 /* heat grid */
 /* position: relative keeps the words for screen readers inside the box that scrolls, not beside the page */
 .hg-scroll { position: relative; overflow-x: auto; }
-.hg table { width: 100%; border-collapse: separate; border-spacing: 3px; font-size: 15px; }
+.hg table { width: 100%; border-collapse: separate; border-spacing: 4px; font-size: 15px; }
 .hg th { text-align: left; font-weight: 400; padding: 0 10px 0 0; }
 .hg thead th { padding: 0 0 2px; font-size: 13px; color: var(--muted); text-align: center; vertical-align: bottom; }
 .hg thead th:first-child { text-align: left; }
 .hg tbody th { min-width: 128px; }
-.hg tr > th:first-child { position: sticky; left: 0; z-index: 1; background: var(--paper); box-shadow: -3px 0 0 var(--paper), 3px 0 0 var(--paper); }
+.hg tr > th:first-child { position: sticky; left: 0; z-index: 1; background: var(--paper); box-shadow: -4px 0 0 var(--paper), 4px 0 0 var(--paper); }
 @media (max-width: 560px) { .hg tbody th { min-width: 108px; max-width: 124px; } .hg td { min-width: 52px; } .hg thead th .chip { padding: 4px 2px; } }
 .hg th .chip { min-height: 36px; padding: 4px 10px; font-size: 14px; line-height: 1.2; text-align: left; }
 .hg thead th .chip { width: 100%; min-width: 44px; padding: 4px 6px; justify-content: center; text-align: center; }

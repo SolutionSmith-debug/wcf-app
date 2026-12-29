@@ -1,4 +1,5 @@
 /* Store orders. Red only as the bar over a finished step and in filled tags; the words say the same thing. */
+.store-bar .link-btn { margin-block: 6px; }
 .store-bar .stage-name { font-weight: 700; padding: 4px 0; }
 .store-msg { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-weight: 700; }
 .store-msg:focus { outline: none; }

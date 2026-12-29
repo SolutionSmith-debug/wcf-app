@@ -17,4 +17,4 @@
 .bud-phone { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 .bud-phone h3 { margin: 0 0 4px; font-size: 17px; }
 .bud-mates .names { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); margin-bottom: 14px; }
-.bud-mates .names a { display: inline-block; padding: 4px 0; white-space: nowrap; }
+.bud-mates .names a { white-space: nowrap; }
