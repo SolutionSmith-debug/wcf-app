@@ -1,15 +1,16 @@
 import "../styles/todo.css";
-import { useEffect, useState } from "react";
-import { api, errorText } from "../lib/api";
+import { api } from "../lib/api";
 import { timeOfDay } from "../lib/format";
 import { useMyTrack } from "../lib/my-track";
 import { navigate, onLink } from "../lib/router";
 import { TODO_AREAS, TODO_TRACKS, clearAreas, moreText, todoSections, type TodoTrack } from "../lib/todo";
 import { TRACK_LABEL, workFilter } from "../lib/tracks";
+import { useData } from "../lib/useData";
 import { useTodo } from "../lib/useTodo";
 import { UNREACHED } from "../lib/trying";
-import type { WorkData, WorkFilter } from "../lib/types";
+import type { WorkFilter } from "../lib/types";
 import { TodoGroupView } from "../components/TodoList";
+import { LoadError } from "../components/LoadError";
 import { WorkList } from "../components/WorkList";
 import { Filter } from "../components/Filter";
 
@@ -100,16 +101,7 @@ const FILTERS: { key: WorkFilter; label: string }[] = [
 function FollowUps({ filter }: { filter: string }) {
   const f = (FILTERS.find((x) => x.key === filter)?.key ?? "all") as WorkFilter;
   const mine = useMyTrack();
-  const [data, setData] = useState<WorkData | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-
-  useEffect(() => {
-    let live = true;
-    setData(null);
-    setErr(null);
-    api.work(f).then((d) => live && setData(d)).catch((e) => live && setErr(errorText(e)));
-    return () => { live = false; };
-  }, [f]);
+  const { data, err, retry } = useData(() => api.work(f), f);
 
   // People staff couldn't reach have a list of their own below the rest, whichever list this is.
   const apart = data && f !== "unreached" ? data.items.filter((i) => i.trying !== null) : [];
@@ -127,7 +119,7 @@ function FollowUps({ filter }: { filter: string }) {
           </button>
         ))}
       </Filter>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <LoadError err={err} retry={retry} />}
       {data && data.more > 0 && <p className="error" role="alert">{moreText(data.more)}</p>}
       <section className="panel" aria-busy={!data && !err}>
         {data ? <WorkList items={data.items.filter((i) => f === "unreached" || i.trying === null)} empty={f === "unreached" ? "Nobody is on this list." : "Nothing open in this view."} /> : !err && <p className="empty">Loading…</p>}
