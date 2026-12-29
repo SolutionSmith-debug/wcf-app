@@ -8,6 +8,7 @@ import { useData } from "../lib/useData";
 import { DogFace, staffDogPhoto } from "../components/DogPhoto";
 import { DnaForm } from "../components/DnaForm";
 import { DnaReport } from "../components/DnaReport";
+import { DogTraining } from "../components/DogTraining";
 import { FirstRows } from "../components/FirstRows";
 import { HeatForm, HeatKey, HeatMonths, HeatStrip, dogError, heatWhy, heatWords } from "../components/HeatForm";
 import { LabLines } from "../components/LabLines";
@@ -34,7 +35,7 @@ function useChange(onDog: (d: DogProfile) => void) {
   return { busy, run, said: msg && <p className={msg.ok ? "notice-ok" : "error"} role={msg.ok ? "status" : "alert"}>{msg.text}</p> };
 }
 
-/** One dog: who has it, its heats, its family with a link to each relative, and the papers its handlers sent. */
+/** One dog: who has it, its training record, its heats, its family with a link to each relative, and the papers its handlers sent. */
 export function DogProfilePage({ id }: { id: string }) {
   const { data, err, retry } = useData(() => api.dog(id), `dog-${id}`);
   const [changed, setChanged] = useState<DogProfile | null>(null);
@@ -58,6 +59,7 @@ export function DogProfilePage({ id }: { id: string }) {
           <Fact label="Program dog number">{d.programId}</Fact>
         </dl>
       </section>
+      <DogTraining id={d.id} name={d.name} />
       {d.sex !== "Male" && <Heats d={d} onDog={setChanged} />}
       <Family d={d} onDog={setChanged} />
       <Dna d={d} onDog={setChanged} />

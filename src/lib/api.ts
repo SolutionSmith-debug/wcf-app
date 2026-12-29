@@ -1,3 +1,4 @@
+import type { DogTraining } from "./dog-training";
 import type { DogFoodAnswer } from "./dog-food";
 import type { LabPeople, PersonLabs } from "./labs";
 import type { AppEvent, AppEventInput, AppEventsData } from "./member-events";
@@ -155,6 +156,7 @@ export const api = {
   saveAppEvent: (id: string | null, event: AppEventInput) => req<{ event: AppEvent }>("/api/app-events/save", { method: "POST", body: JSON.stringify({ id, event }) }),
   dogs: () => req<DogList>("/api/dogs"),
   dog: (id: string) => req<DogProfile>(`/api/dogs/${encodeURIComponent(id)}`),
+  dogTraining: (id: string) => req<DogTraining>(`/api/dogs/${encodeURIComponent(id)}/training`),
   /** One dog food by its barcode, from Open Pet Food Facts. */
   dogFood: (code: string) => req<DogFoodAnswer>("/api/dog-food", { method: "POST", body: JSON.stringify({ code }) }),
   /** Members' blood work, for the Blood work role: the list, and one person's results. */

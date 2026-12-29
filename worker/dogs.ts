@@ -2,6 +2,7 @@
 //   GET  /                        the list, who has each dog now, its litter and parents, and the days of each female's heats
 //   GET  /labs                    every lab paper with its lines typed in, newest first
 //   GET  /:id                     one dog: facts, handlers, heats, papers with lab results, family, DNA
+//   GET  /:id/training            its evaluations, training, commands and training log (dog-training.ts)
 //   POST /:id/heat                {on, signs, note}   a heat staff saw or were told about
 //   POST /:id/parents             {sire, dam}         the parents of the dog's whole litter (null = not known)
 //   POST /:id/dna                 what its DNA report says (the whole report each time)
@@ -16,6 +17,7 @@
 import { Hono } from "hono";
 import { useMock } from "./data";
 import { heatFrom, signsIn } from "./dog-health";
+import { mockDogTraining, shapeDogTraining } from "./dog-training";
 import { mockDog, mockDogChange, mockDogLabs, mockDogs, SampleDogNo } from "./dogs-sample";
 import { handleSfError, isSampleId, isSfId, jsonObject, requireAppWrite, requireSession, validId, type C } from "./guard";
 import { etToday } from "./handler-data";
@@ -173,6 +175,26 @@ dogs.get("/:id", async (c) => {
     const d = await profile(c, raw);
     same(d.id, id);
     return c.json(d);
+  } catch (e) {
+    return trouble(c, e);
+  }
+});
+
+dogs.get("/:id/training", async (c) => {
+  const id = c.req.param("id");
+  if (!validId(c, id)) return c.json({ error: "bad_request" }, 400);
+  try {
+    const s = c.get("session");
+    let raw: unknown;
+    if (useMock(c.env, c.req.url)) {
+      const d = mockDog(id);
+      if (!d) return c.json({ error: "not_found" }, 404);
+      const [h] = d.handlers as { personId: string; name: string }[];
+      raw = mockDogTraining(id, h ? { id: h.personId, name: h.name } : null);
+    } else raw = await apex<unknown>(c.env, s, "GET", "/training", { id }, undefined, DOGS_BASE);
+    const t = shapeDogTraining(raw, s.instanceUrl);
+    same(t.dogId, id);
+    return c.json(t);
   } catch (e) {
     return trouble(c, e);
   }

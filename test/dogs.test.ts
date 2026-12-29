@@ -5,6 +5,8 @@ import { call, cookieFrom, makeEnv } from "./helpers";
 import { json, outside } from "./member-helpers";
 import { heatFrom } from "../worker/dog-health";
 import { shapeDog, shapeDogLabs, shapeDogs } from "../worker/dogs";
+import { shapeDogTraining } from "../worker/dog-training";
+import type { DogTraining } from "../src/lib/dog-training";
 import { USUAL_GAP, dogAge, heatKeys, heatNow, nextHeat, paperKeys, plusDays, type DogList, type DogProfile, type MemberDogHealth } from "../src/lib/dog-health";
 
 const APP = "https://app.warriorschoice.org", LOCAL = "http://localhost:5173";
@@ -106,6 +108,45 @@ describe("every lab paper on one list", () => {
   it("keeps the known fields and drops a row without its dog", () => {
     const row = { id: "a0XWK000000PAPERAA", dogId: DOG, dogName: "Luna", handlerName: "Ann Example", handlerEmail: "leak", takenOn: "2026-11-01", tests: [{ test: "ALT", result: "40", unit: "U/L", low: 10, high: 100 }] };
     expect(shapeDogLabs({ rows: [row, { ...row, dogId: "leak" }] }).rows).toEqual([{ id: row.id, dogId: DOG, dogName: "Luna", handlerName: "Ann Example", date: "2026-11-01", lines: row.tests }]);
+  });
+});
+
+describe("a dog's training record", () => {
+  const EVAL = "a0XWK00000EVAL1AAA";
+  const raw = (over: Record<string, unknown> = {}) => ({
+    dogId: DOG,
+    evaluations: [{ id: EVAL, kind: "Temperament", result: "Fail", on: "2026-05-01", score: "leak", notes: "leak", evaluator: "leak" }, { id: "bad", kind: "leak" }],
+    courses: [{ id: EVAL, kind: "Task Training", hours: 12.5, notes: "leak" }],
+    handlers: [{ personId: "003WK000000TESTAAA", name: "Ann Example", email: "leak", modules: [{ n: 0, title: "Module", passedOn: "2026-02-01", points: "leak" }] }],
+    levels: [{ skill: "Sit", percent: 40, on: "2026-05-01", handlerName: "Ann Example" }, { skill: "Heel", percent: 90, on: "2026-05-01" }, { skill: "leak", percent: 101, on: "2026-05-01" }],
+    logged: { sessions: 2, minutes: 50, first: "2026-04-01", last: "2026-05-01" },
+    sessions: [{ id: EVAL, on: "2026-05-01", minutes: 20, skills: ["Sit"], note: "Calm", handlerName: "Ann Example", lat: "leak" }],
+    ...over,
+  });
+
+  it("every result, known fields only, and a link to the record", () => {
+    const t = shapeDogTraining(raw(), SF);
+    expect(JSON.stringify(t)).not.toContain("leak");
+    expect(t.evaluations).toEqual([{ id: EVAL, kind: "Temperament", test: null, result: "Fail", conditions: null, on: "2026-05-01", until: null, url: `${SF}/lightning/r/Evaluation__c/${EVAL}/view` }]);
+    expect(t.levels.map((l) => l.skill)).toEqual(["Heel", "Sit"]);
+    expect(t.logged).toEqual({ sessions: 2, minutes: 50, first: "2026-04-01", last: "2026-05-01" });
+  });
+
+  it("a part Salesforce keeps back is null, never an empty list", () => {
+    const t = shapeDogTraining(raw({ evaluations: null, courses: [], handlers: undefined }), SF);
+    expect([t.evaluations, t.courses, t.handlers]).toEqual([null, [], null]);
+  });
+
+  it("the route answers for the dog asked for only", async () => {
+    let answer: unknown = raw();
+    const ck = await signIn(() => json(answer));
+    const res = await call(E(), `${APP}/api/dogs/${DOG}/training`, { cookie: ck });
+    expect((await res.json<DogTraining>()).sessions[0].note).toBe("Calm");
+    expect(sent).toEqual([{ path: `/training?id=${DOG}`, body: null }]);
+    answer = raw({ dogId: DAD });
+    expect((await call(E(), `${APP}/api/dogs/${DOG}/training`, { cookie: ck })).status).toBe(502);
+    expect((await call(E(), `${APP}/api/dogs/not-an-id/training`, { cookie: ck })).status).toBe(400);
+    expect((await call(E(), `${APP}/api/dogs/${DOG}/training`)).status).toBe(401);
   });
 });
 
