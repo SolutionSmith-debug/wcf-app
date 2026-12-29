@@ -224,6 +224,13 @@ describe("putting days into the books", () => {
     expect(made).toHaveLength(3);
   });
 
+  it("makes nothing twice when its own list stops partway, as after moving to another copy of the app", async () => {
+    await runBooks(on(), access);
+    await env.DB.prepare("DELETE FROM books_entries WHERE ref != ?").bind(dayAgo(3)).run();
+    expect(await runBooks(on(), access)).toMatchObject({ days: [dayAgo(2), dayAgo(1)], stopped: null, difference: 0 });
+    expect(made).toHaveLength(3);
+  });
+
   it("keeps a hash in place of QuickBooks' number for the company, and moves older rows over to it", async () => {
     await env.DB.batch([
       env.DB.prepare("INSERT INTO books_entries (company_id, kind, ref, request_id, state, at) VALUES (?, 'day', ?, '', 'done', 1)").bind(COMPANY, dayAgo(2)),
