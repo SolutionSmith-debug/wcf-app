@@ -1,10 +1,11 @@
 {
+  "id": "/member",
   "name": "Warriors Choice Foundation",
   "short_name": "WCF",
-  "description": "Warriors Choice Foundation web app",
-  "start_url": "/",
+  "description": "Warriors Choice Foundation's web app for members, volunteers and donors",
+  "start_url": "/member",
   "scope": "/",
-  "display": "browser",
+  "display": "standalone",
   "background_color": "#0D0D0D",
   "theme_color": "#0D0D0D",
   "icons": [

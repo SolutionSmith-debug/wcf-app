@@ -19,7 +19,7 @@ const PARTS = ["pages", "staff", "member"];
 const PART = process.env.A11Y_PART;
 if (PART && !PARTS.includes(PART)) throw new Error(`A11Y_PART is ${PARTS.join(", ")}`);
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
-const PUBLIC = ["/login", "/privacy", "/terms", "/cookies", "/accessibility", "/member/signin", "/member/reset", "/join", "/signup", "/member/privacy", "/member/terms", "/hours"];
+const PUBLIC = ["/login", "/privacy", "/terms", "/cookies", "/accessibility", "/is-it-wcf", "/add-to-phone", "/member/add-to-phone?phone=iphone", "/member/add-to-phone?phone=android", "/member/signin", "/member/reset", "/join", "/signup", "/member/privacy", "/member/terms", "/hours"];
 
 const browser = await chromium.launch();
 let failures = 0;

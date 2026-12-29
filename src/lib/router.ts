@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { LegalDoc } from "../legal/content";
 import { REAL_WCF } from "./real-wcf";
+import { PHONE_ICON, type Phone } from "./phone-icon";
 import { isPeriod } from "./finance";
 import type { SummaryDays, SummaryProgram } from "./types";
 import { WINDOWS, type WindowKey } from "./path";
@@ -205,6 +206,8 @@ export type Route =
   | { name: "login"; error: string | null }
   | { name: "legal"; doc: LegalDoc }
   | { name: "realWcf" }
+  /** How to put the icon on a phone. phone: the one picked; null = whichever they are holding. */
+  | { name: "phoneIcon"; member: boolean; phone: Phone | null }
   /** n: a training module on /member/training/<n>, or a week on /member/checks/<n> or /member/class/workbook/<n>. event: one event on /member/events/<its day>. tab: one page of Fitness. lift: a program, a day, or an exercise under it. mine: one of their own workouts. */
   | { name: "member"; page: MemberPage; n?: number; event?: string; tab?: FitnessTab; lift?: LiftPlace; mine?: MinePlace; view?: ModuleView; command?: string; athlete?: string; post?: string }
   | { name: "notfound" };
@@ -357,6 +360,10 @@ export function parse(loc: Location): Route {
   if (p === "/login") return { name: "login", error: q.get("error") };
   if (p === "/privacy" || p === "/terms" || p === "/cookies" || p === "/accessibility") return { name: "legal", doc: p.slice(1) as LegalDoc };
   if (p === REAL_WCF.href) return { name: "realWcf" };
+  if (p === PHONE_ICON.member || p === PHONE_ICON.staff) {
+    const f = q.get("phone");
+    return { name: "phoneIcon", member: p === PHONE_ICON.member, phone: f === "iphone" || f === "android" ? f : null };
+  }
   if (p === "/member/privacy" || p === "/member/terms") return { name: "legal", doc: p === "/member/privacy" ? "member-privacy" : "member-terms" };
   if (p === "/join") return { name: "member", page: "join" };
   if (p === "/tag") return { name: "tag" };
@@ -447,8 +454,10 @@ function pageKey(r: Route): string {
     default: return "id" in r ? `${r.name}/${r.id}` : "cohort" in r && r.name === "classNotes" ? `${r.name}/${r.cohort}` : r.name;
   }
 }
+/** Read by both sides, signed in or not. */
+const isPublic = (r: Route) => r.name === "legal" || r.name === "realWcf" || r.name === "phoneIcon";
 /** Pages nobody should be sent back to: signing in, joining, a notice, and the page that allows an AI agent. */
-const noReturn = (r: Route) => r.name === "tag" || r.name === "login" || r.name === "legal" || r.name === "realWcf" || r.name === "connectAgent" || r.name === "notfound"
+const noReturn = (r: Route) => r.name === "tag" || r.name === "login" || isPublic(r) || r.name === "connectAgent" || r.name === "notfound"
   || (r.name === "member" && (r.page === "signin" || r.page === "reset" || r.page === "join" || r.page === "signup" || r.page === "hours"));
 
 /** What the browser remembers with this page, if it was opened from another page of the app. */
@@ -459,7 +468,7 @@ export function readCameFrom(state: unknown = history.state): CameFrom | null {
 export function nextCameFrom(here: string, to: string, now: CameFrom | null): CameFrom | null {
   const a = at(here), b = at(to);
   if (pageKey(a) === pageKey(b)) return now && { from: now.from, steps: now.steps + 1 };
-  if (noReturn(a) || (b.name !== "legal" && b.name !== "realWcf" && (a.name === "member") !== (b.name === "member"))) return null;
+  if (noReturn(a) || (!isPublic(b) && (a.name === "member") !== (b.name === "member"))) return null;
   return { from: here, steps: 1 };
 }
 const cameFrom = (to: string) => nextCameFrom(location.pathname + location.search, to, readCameFrom());

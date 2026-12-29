@@ -22,7 +22,7 @@ export function staffParent(r: Route, track: TrackKey | null = null): Parent | n
     if (r.name === "runClass") return HOME;
   }
   switch (r.name) {
-    case "home": case "menu": case "login": case "legal": case "realWcf": case "member": case "tag": return null;
+    case "home": case "menu": case "login": case "legal": case "realWcf": case "phoneIcon": case "member": case "tag": return null;
     case "person": case "mergePair": case "merge": return { href: "/people", label: "People" };
     case "teams": case "classNotes": return { href: `/resiliency?cohort=${encodeURIComponent(r.cohort)}`, label: "the class" };
     case "runClass": return { href: `/resiliency${r.cohort ? `?cohort=${encodeURIComponent(r.cohort)}` : ""}`, label: "Resiliency" };
