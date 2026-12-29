@@ -54,7 +54,7 @@ export interface CheckinConsent {
 export type MemberCheckin =
   | { state: "none" }
   | { state: "unavailable" }
-  | { state: "received"; wave: string; label: string }
+  | { state: "received"; wave: string; label: string; support?: true }
   | {
     state: "open"; wave: string; label: string; due: string | null; intake: boolean;
     sections: CheckinSection[]; consent: CheckinConsent | null;
@@ -63,6 +63,9 @@ export type MemberCheckin =
 
 /** One save from the page: which check-in, the page they're on, and everything answered so far. */
 export interface CheckinSave { wave: string; step: number; answers: Answers; intake: Intake | null }
+
+/** What Salesforce says after a save. support: the answers handed in met the rule that makes a high-risk follow-up. */
+export interface CheckinSaved { state: "open" | "received"; support?: true }
 
 export const emptyAnswers = (): Answers =>
   Object.fromEntries(SCALES.map((s) => [s.key, Array<Answer>(s.items).fill(null)])) as Answers;

@@ -10,6 +10,7 @@ import { onLinkUp } from "../lib/router";
 import { memberApi, memberError } from "./api";
 import { isSignedOut } from "./keep-page";
 import { Check, Message, useMemberRead } from "./parts";
+import { SupportWords } from "./SupportWords";
 import { useFormTime } from "./useFormTime";
 
 type Open = Extract<MemberCheckin, { state: "open" }>;
@@ -21,13 +22,14 @@ const QUIET_SAVE_MS = 20_000;
 /**
  * "Check-in": the Resiliency intake and every follow-up, one part per page. Answers so far are kept in Salesforce on every
  * page turn, so a member can stop and come back. Handing in makes the same record the website forms make. Members never
- * see a score here.
+ * see a score here. After a high-risk check-in they read the words approved for that (SupportWords).
  */
 export function CheckinPage({ onEnd }: { onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.checkin, onEnd);
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useState<{ label: string; support: boolean } | null>(null);
   const d = r.data;
-  if (done) return <HandedIn label={done} />;
+  if (done) return done.support ? <Support label={done.label} /> : <HandedIn label={done.label} />;
+  if (d?.state === "received" && d.support) return <Support label={d.label} />;
   return (
     <>
       {(!d || d.state !== "open") && <h1>Check-in</h1>}
@@ -43,7 +45,7 @@ export function CheckinPage({ onEnd }: { onEnd: (why: string) => void }) {
         <p className="notice-plain">Your check-in can&rsquo;t open here right now. Please try again later. If it keeps happening, email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
       )}
       {d?.state === "received" && <p className="notice-ok">Thank you. WCF has your {d.label.toLowerCase()}. There&rsquo;s nothing more to do for this one.</p>}
-      {d?.state === "open" && <CheckinForm c={d} onDone={() => setDone(d.label)} onGone={r.retry} />}
+      {d?.state === "open" && <CheckinForm c={d} onDone={(support) => setDone({ label: d.label, support })} onGone={r.retry} />}
     </>
   );
 }
@@ -64,7 +66,21 @@ function HandedIn({ label }: { label: string }) {
   );
 }
 
-function CheckinForm({ c, onDone, onGone }: { c: Open; onDone: () => void; onGone: () => void }) {
+/** After a high-risk check-in: the approved words, first and whole. Nothing here says which answers led to it. */
+function Support({ label }: { label: string }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  return (
+    <>
+      <h1 ref={ref} tabIndex={-1} className={titleClass(label)}>{label}</h1>
+      <SupportWords />
+      <p>WCF has your {label.toLowerCase()}.</p>
+      <p><a className="go" href="/member" onClick={onLinkUp}>Go to My steps</a></p>
+    </>
+  );
+}
+
+function CheckinForm({ c, onDone, onGone }: { c: Open; onDone: (support: boolean) => void; onGone: () => void }) {
   const pages = useMemo<Page[]>(() => [
     ...(c.intake ? [{ kind: "consent" } as const, { kind: "about" } as const] : []),
     ...c.sections.map((section) => ({ kind: "section", section }) as const),
@@ -190,10 +206,10 @@ function CheckinForm({ c, onDone, onGone }: { c: Open; onDone: () => void; onGon
     setBusy(true);
     setMsg(null);
     try {
-      await memberApi.saveCheckin("submit", { wave: c.wave, step, answers, intake: c.intake ? intake : null });
+      const saved = await memberApi.saveCheckin("submit", { wave: c.wave, step, answers, intake: c.intake ? intake : null });
       dirty.current = false;
       time.finish();
-      onDone();
+      onDone(saved.support === true);
     } catch (e) {
       setBusy(false);
       if (e instanceof ApiError && e.code === "not_open") return onGone();

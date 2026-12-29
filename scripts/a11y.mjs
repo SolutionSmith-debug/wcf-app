@@ -1461,6 +1461,25 @@ const memberSteps = (t) => [
     await t.page.click(".ck-nav .btn-red");
     await t.page.waitForSelector("h1:has-text('Thank you')");
   }],
+  ["/member/checkin (handed in, the support words)", async () => {
+    await t.go("/member/checkin");
+    await t.page.check(".ck-page .check input");
+    await t.page.check("input[name=ck-research][value=no]");
+    await t.page.click(".ck-nav .btn-red");
+    await t.page.check("input[name=ck-veteran][value=no]");
+    await t.page.fill("input[type=tel]", "555 010 4321");
+    // The sample rule: the last choice on every question of the last part. The other parts are left blank ("Go on anyway").
+    for (let i = 0; i < 20 && !(await t.page.$('input[name="gad7-1"]')); i++) {
+      const was = await t.page.evaluate(() => [document.querySelector(".ck-progress")?.textContent, !!document.querySelector(".notice-plain[role=alert]")]);
+      await t.page.click(".ck-nav .btn-red");
+      await t.page.waitForFunction(([p, note]) => document.querySelector(".ck-progress")?.textContent !== p
+        || (!note && !!document.querySelector(".notice-plain[role=alert]")), was);
+    }
+    for (let q = 1; q <= 7; q++) await t.page.check(`input[name="gad7-${q}"][value="3"]`);
+    await t.page.click(".ck-nav .btn-red");
+    await t.page.click(".ck-nav button:has-text('Hand in')");
+    await t.page.waitForSelector(".ck-support a[href='tel:988']");
+  }],
   ["/member/dog", async () => {
     await t.go("/member/dog");
     await t.page.waitForSelector(".sent");

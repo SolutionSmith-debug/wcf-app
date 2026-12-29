@@ -157,6 +157,9 @@ Sandbox (LetterFix) first; Production only after sign-off.
   - `classes/WCF_MemberCheckin.cls` — `/services/apexrest/wcfmembercheckin/v1/*` for the member service user:
     `form` (the check-in open for that member now, its wording, their saved answers), `draft` (keep answers so
     far), `submit` (hand it in). Contact always from the app's session; the wave must be the one open for them.
+    `submit` also answers `support`: true when the answers meet `AssessmentInterpretationService.checkHighRiskProfile`, the
+    rule `WCF_Outreach` makes a high-risk follow-up with, and the app then shows the approved support words. The same check-in
+    sent again within the hour (its first answer was lost) gets the same answer and changes nothing.
   - `classes/WCF_CheckinScoring.cls` — every score and category, worked out as the website forms do (their
     calculation fields and connector formulas, read Dec 21 2026). Blank answers count 0, as there.
   - `classes/WCF_CheckinProcessor.cls` + `triggers/WCF_CheckinSubmitted.trigger` — turns a handed-in check-in
@@ -290,9 +293,9 @@ Roles come from permission sets, never names in code. Sandbox first; Production 
   the deputy), `WCF_Safety_Deputy` + `WCF_Score_Viewer` to the deputy, `WCF_Safety_Responder` to anyone else with a
   response duty. Set `WCF_Staff_User__c` on any staff member's own participant Contact. Schedule the backstop.
 - Not done by the app (Salesforce setup, Production with Seth's go): remove score field access and "Export
-  Reports" from profiles that shouldn't have them, field history tracking on the score fields, and the existing
+  Reports" from profiles that shouldn't have them, and field history tracking on the score fields. The existing
   emails that send scores or answers to staff (assessment summary, high-risk alert PDF attachment, weekly
-  Resiliency progress summary).
+  Resiliency progress summary) stay as they are (Seth, Dec 29 2026), and the app's privacy notices say so in general words.
 
 ## Resiliency teams (Dec 22 2026)
 Staff build Team Alpha, Bravo and Charlie by drag and drop in the app (Resiliency > a cohort > Build teams). The app only
