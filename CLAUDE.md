@@ -596,7 +596,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 
 ## Home and everything waiting on staff (Seth, Dec 23 2026)
 - Home opens on who needs a call today: high-risk results (responders only), people who asked for a call, and anything late (`needsToday`). Every one
-  shows, never shortened. The rest is one line for each kind of work, by track (`restByTrack`), linked to its page. My work has no menu line of its own.
+  shows, never shortened. The list can be folded (Seth, Dec 29 2026): its count stays in view, and it opens by itself for anyone new, or who turned late or high-risk. The rest is one line for each kind of work, by track (`restByTrack`), linked to its page. My work has no menu line of its own.
 - `/work` ("Everything waiting"; `worker/todo.ts`, `src/lib/todo.ts`, Apex `WCF_AppTodo`): everything waiting on the signed-in person, grouped by
   track (Resiliency, Service dog, Community relations, Fundraising, Leadership), not by named staff. `/work?filter=…` is the
   follow-ups alone. A new kind of work gets its area in both `todo.ts` files (with its words for Home) and `WCF_AppTodo`.

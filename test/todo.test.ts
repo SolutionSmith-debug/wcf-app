@@ -5,7 +5,7 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { cleanTodo } from "../worker/todo";
-import { TODO_AREAS, clearAreas, firstRows, needsToday, peopleIn, restByTrack, todoSections, type TodoData, type TodoItem, type TodoShop } from "../src/lib/todo";
+import { TODO_AREAS, clearAreas, firstRows, foldedWith, needsToday, peopleIn, restByTrack, staysFolded, todaySaid, todoSections, type TodoData, type TodoItem, type TodoShop } from "../src/lib/todo";
 
 const BASE = "https://app.warriorschoice.org";
 const LOCAL = "http://localhost:5173";
@@ -324,6 +324,22 @@ describe("grouping by track", () => {
     expect(today.map((w) => w.ref)).toEqual(["OUT-1", "OUT-2", "OUT-3", "OUT-6"]);
     // Two follow-ups for one person are one person; an inquiry with no record counts on its own.
     expect(peopleIn(today)).toBe(3);
+  });
+
+  it("a folded list on Home opens again for anyone new, or anyone who turned late or high-risk", () => {
+    const a = wi(1, { reason: "High-Risk Result", priority: 1 }), b = wi(2, { reason: "Call Request" });
+    const seen = foldedWith([a, b]);
+    expect(staysFolded(null, [a, b])).toBe(false);
+    expect(staysFolded(seen, [a, b])).toBe(true);
+    expect(staysFolded(seen, [b])).toBe(true);
+    expect(staysFolded(seen, [a, b, wi(3, { reason: "Call Request" })])).toBe(false);
+    expect(staysFolded(seen, [{ ...a, overdue: true }, b])).toBe(false);
+    expect(staysFolded(seen, [a, { ...b, priority: 1 }])).toBe(false);
+  });
+
+  it("the folded list still says how many people, and how many are high-risk or late", () => {
+    expect(todaySaid([wi(1, { reason: "Call Request" })])).toBe("1 person");
+    expect(todaySaid([wi(1, { priority: 1, overdue: true }), wi(2, { personId: "003WK000002TODOAAA", overdue: true })])).toBe("2 people, 1 high-risk, 2 late");
   });
 
   it("the rest of Home is one line for each kind of work, their own tracks first, and nothing is counted twice", () => {
