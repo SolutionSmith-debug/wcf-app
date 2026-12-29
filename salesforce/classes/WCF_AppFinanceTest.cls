@@ -105,6 +105,23 @@ private class WCF_AppFinanceTest {
         }
     }
 
+    @IsTest static void takesFeesGivenBackOff() {
+        if (!rts.containsKey('Service_Dog_Application_Fee')) return;
+        Contact ann = [SELECT Id, AccountId FROM Contact WHERE LastName = 'Giver'];
+        List<Opportunity> os = new List<Opportunity>{ won('Service_Dog_Application_Fee', 'Fee part', ann, 300, TODAY), won('Service_Dog_Application_Fee', 'Fee all', ann, 50, TODAY), won('Service_Dog_Application_Fee', 'Fee unpaid', ann, 80, TODAY) };
+        insert os;
+        insert new List<npe01__OppPayment__c>{ payment(os[0], 300, true), payment(os[0], -100, true), payment(os[1], 50, true), payment(os[1], -50, true), payment(os[2], 80, false) };
+        System.runAs(WCF_AppTestRoles.staff('dev', new List<String>{ 'WCF_Development' })) {
+            Map<String, Object> b = call('received', null);
+            System.assertEquals(235, now(b.get('rows')).get('fees'), 'the first fee, and what was kept of the second');
+            System.assertEquals(150, now(b.get('notCounted')).get('refunded'));
+            System.assertEquals(260, now(b.get('rows')).get('gifts'), 'gifts are as before');
+        }
+    }
+    static npe01__OppPayment__c payment(Opportunity o, Decimal amount, Boolean paid) {
+        return new npe01__OppPayment__c(npe01__Opportunity__c = o.Id, npe01__Payment_Amount__c = amount, npe01__Payment_Date__c = paid ? TODAY : null, npe01__Scheduled_Date__c = TODAY, npe01__Paid__c = paid);
+    }
+
     @IsTest static void refusesEveryoneElse() {
         System.runAs(WCF_AppTestRoles.staff('none', new List<String>{ WCF_AppTestRoles.APP })) {
             System.assertEquals(403, call('received', null).get('_status'));

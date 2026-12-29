@@ -2,7 +2,7 @@
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Save_Key__c</fullName>
     <caseSensitive>true</caseSensitive>
-    <description>One press of Send: the staff member and a random key, so a second press never sends a second email.</description>
+    <description>One press of Add to the list or Send: the staff member and a random key, so a second press never adds or emails twice. Thanks Key is for the rules.</description>
     <externalId>false</externalId>
     <label>Save Key</label>
     <length>80</length>

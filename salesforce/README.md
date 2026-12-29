@@ -346,6 +346,8 @@ Seth, Dec 23 2026: "We should also have a data display for financials". Read onl
 - Totals are read in system mode, because the Spending role has no access to gift records and doesn't need it. Nothing
   else leaves the class: never a donor's name, a record Id or one payment.
 - `WCF_Giving` sorts the money. A part gift is split: what the donor got back counts with events, the rest with gifts.
+- A service dog application fee that was given back comes off (Seth, Dec 28 2026). Nothing tells Salesforce about a fee given back in
+  Stripe: the donation tracker follows the donation forms only. Staff record it on the fee, as a paid payment with the amount below zero.
 - The website shop's sales are added by the app (`worker/finance.ts`) and are not in Salesforce.
 - `classes/WCF_AppFinanceTest.cls` — both roles, refunds, the split, fees, and refusals.
 - Deploy order: `WCF_Giving` and its fields, `WCF_AppDevelopment`, `WCF_AppFinance`, then the permission sets
@@ -415,7 +417,7 @@ first; Production only with Seth's go. Needs NPSP, `WCF_AppDevelopment`, `WCF_Ap
   2026). To sort and to do keep what has waited longest.
 - `classes/WCF_Thanks.cls` + `WCF_ThanksScheduler.cls` — once a day, looks at new gifts against `objects/WCF_Thanks_Rule__c` and
   makes `objects/WCF_Donor_Thanks__c`: something to mail, a call or a note, or an email from info@. A rule looks only at
-  gifts received after it was switched on, and there are no rules until a super admin adds one, so deploying sends nothing.
+  gifts received after it was switched on, or since its amount, kind or "when" was last changed, and there are no rules until a super admin adds one, so deploying sends nothing.
   It never emails for a payment the website receipt already thanks. Donors who are deceased or do-not-contact are left out
   altogether. Donors who opted out of email, have no address or came in with the October 2026 import, and organizations, are
   never emailed by it: they go on the list with the reason, for a person to decide.
@@ -425,6 +427,7 @@ first; Production only with Seth's go. Needs NPSP, `WCF_AppDevelopment`, `WCF_Ap
   A note is their words only: no amount and no tax wording, so it is never a second receipt. It never goes to someone who opted out of email, is
   marked do not contact, has died, came with the October 2026 import or has no gift WCF is sure of (`WCF_Thanks.cantEmail`). Picking a saved one for a
   rule copies its words, so only a super admin ever changes what goes out by itself.
+- `Save_Key__c` on `WCF_Donor_Thanks__c` keeps a press of "Add to the list" or Send that was sent twice from adding or emailing twice. `Thanks_Key__c` is the rules' own.
 - The tax paragraph and the Florida statement are the ones on `WCF_DonationReceipt`. They are also in the app
   (`src/lib/giving.ts`, on the yearly PDF); a test compares all three. The tax paragraph came from WCF's attorney.
 - `classes/WCF_GivingTest.cls` — tests (made-up donors).

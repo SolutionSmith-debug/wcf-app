@@ -271,6 +271,21 @@ private class WCF_GivingTest {
         System.assertEquals(409, call(boss(), 'POST', 'sample', null, new Map<String, Object>{ 'when' => 'Year total', 'message' => 'Hello there.' }).get('_status'));
     }
 
+    @IsTest static void aChangedRuleStartsFromToday() {
+        WCF_Thanks_Rule__c on = new WCF_Thanks_Rule__c(Name = 'Coin', Kind__c = 'Gift to mail', When__c = 'One gift', Minimum_Amount__c = 250, Item__c = 'Challenge coin',
+            Active__c = true, Active_Since__c = System.now().addDays(-20), Last_Checked__c = System.now());
+        insert on;
+        insert gift('Giver', 'Ann Giver Donation', 100, TODAY.addDays(-10));
+        Map<String, Object> r = new Map<String, Object>{ 'id' => on.Id, 'name' => 'Coins', 'kind' => 'Gift to mail', 'when' => 'One gift', 'minimum' => 250, 'item' => 'New coin', 'itemCost' => null, 'message' => null, 'active' => true };
+        System.assertEquals(200, call(boss(), 'POST', 'rule', null, r).get('_status'));
+        System.assertEquals(TODAY.addDays(-20), WCF_Thanks.startOf([SELECT Active_Since__c FROM WCF_Thanks_Rule__c]), 'a new name or item changes nothing about which gifts count');
+        r.put('minimum', 50);
+        System.assertEquals(200, call(boss(), 'POST', 'rule', null, r).get('_status'));
+        System.assertEquals(TODAY, WCF_Thanks.startOf([SELECT Active_Since__c FROM WCF_Thanks_Rule__c]), 'a new amount counts from today');
+        WCF_Thanks.run();
+        System.assertEquals(0, made().size(), 'the gift of ten days ago is not thanked late');
+    }
+
     // ── the daily run ───────────────────────────────────────────────────────
 
     static WCF_Thanks_Rule__c rule(String kind, String whenIs, Decimal least, String words) {
@@ -480,6 +495,42 @@ private class WCF_GivingTest {
         t = call(u, 'GET', 'thanks', null, null);
         Test.stopTest();
         System.assertEquals(new List<Object>{ 4, 3, 1, 3 }, new List<Object>{ l(t.get('toDo')).size(), t.get('mailCount'), t.get('ownCount'), t.get('settledCount') });
+    }
+
+    @IsTest static void onePressIsOneThankYou() {
+        Map<String, Object> b = new Map<String, Object>{ 'donor' => who('Giver').Id, 'kind' => 'Gift to mail', 'item' => 'Framed photo', 'key' => '11111111-2222-4333-8444-555555555555' };
+        Object first = call(dev(), 'POST', 'add', null, b).get('id');
+        System.assertNotEquals(null, first);
+        System.assertEquals(first, call(dev(), 'POST', 'add', null, b).get('id'), 'the answer was lost, and they pressed again');
+        System.assertEquals(1, made().size());
+        System.assertNotEquals(first, call(boss(), 'POST', 'add', null, b).get('id'), 'another person with the same key never meets it');
+        b.put('key', '99999999-2222-4333-8444-555555555555');
+        System.assertNotEquals(first, call(dev(), 'POST', 'add', null, b).get('id'), 'pressed again on purpose');
+        System.assertEquals(3, made().size());
+        for (Object x : l(call(dev(), 'GET', 'thanks', null, null).get('toDo'))) System.assertEquals(true, m(x).get('byHand'));
+        b.put('key', 'short');
+        System.assertEquals('bad_request', call(dev(), 'POST', 'add', null, b).get('error'));
+    }
+
+    @IsTest static void undoingDoneTakesTheDateOffTheGift() {
+        List<Opportunity> os = new List<Opportunity>{ gift('Giver', 'Ann Giver Donation', 300, TODAY), gift('Other', 'Bea Other Donation', 300, TODAY), gift('NoEmail', 'Cy NoEmail Donation', 300, TODAY), gift('OptOut', 'Flo OptOut Donation', 300, TODAY) };
+        os[1].npsp__Acknowledgment_Status__c = 'Acknowledged';
+        os[1].npsp__Acknowledgment_Date__c = TODAY.addDays(-3);
+        os[3].Stripe_Payment_Intent_ID__c = 'pi_madeup1';
+        insert os;
+        List<WCF_Donor_Thanks__c> ts = new List<WCF_Donor_Thanks__c>();
+        for (Integer i : new List<Integer>{ 0, 1, 2, 2, 3 }) ts.add(new WCF_Donor_Thanks__c(Contact__c = os[i].npsp__Primary_Contact__c, Opportunity__c = os[i].Id, Kind__c = 'Personal thank-you', Status__c = 'To do'));
+        insert ts;
+        Test.startTest();
+        for (WCF_Donor_Thanks__c t : ts) call(dev(), 'POST', 'thanks', null, new Map<String, Object>{ 'id' => t.Id, 'step' => 'done' });
+        for (Integer i : new List<Integer>{ 0, 1, 2, 4 }) System.assertEquals(200, call(dev(), 'POST', 'thanks', null, new Map<String, Object>{ 'id' => ts[i].Id, 'step' => 'undo' }).get('_status'));
+        Test.stopTest();
+        Map<Id, Opportunity> now = new Map<Id, Opportunity>([SELECT Id, npsp__Acknowledgment_Status__c, npsp__Acknowledgment_Date__c FROM Opportunity]);
+        System.assertEquals(null, now.get(os[0].Id).npsp__Acknowledgment_Date__c, 'nobody has thanked them after all');
+        System.assertEquals('To Be Acknowledged', now.get(os[0].Id).npsp__Acknowledgment_Status__c);
+        System.assertEquals(TODAY.addDays(-3), now.get(os[1].Id).npsp__Acknowledgment_Date__c, 'thanked before this');
+        System.assertEquals(TODAY, now.get(os[2].Id).npsp__Acknowledgment_Date__c, 'another thank-you for it is still done');
+        System.assertEquals(TODAY, now.get(os[3].Id).npsp__Acknowledgment_Date__c, 'its website receipt says thank you');
     }
 
     @IsTest static void staffWorkTheList() {

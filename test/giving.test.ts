@@ -316,6 +316,17 @@ describe("staff routes", () => {
     ]);
   });
 
+  it("sends the key of one press with a thank-you added by hand, so a second press can't add a second", async () => {
+    salesforce();
+    const cookie = await staff(), key = "11111111-2222-4333-8444-555555555555";
+    const add = (headers: Record<string, string>) => call(e, `${APP}/api/giving/add`, {
+      method: "POST", cookie, headers: { "Content-Type": "application/json", "X-WCF-App": "1", Origin: APP, ...headers }, body: JSON.stringify({ donor: DONOR, kind: "Personal thank-you" }),
+    });
+    expect((await add({ "X-WCF-Save": key })).status).toBe(200);
+    expect((await add({ "X-WCF-Save": "not a key" })).status).toBe(200);
+    expect(sent.map((s) => s.body)).toEqual([{ donor: DONOR, kind: "Personal thank-you", key }, { donor: DONOR, kind: "Personal thank-you" }]);
+  });
+
   it("refuses anything it doesn't expect before Salesforce hears about it", async () => {
     salesforce();
     const cookie = await staff();
@@ -412,5 +423,14 @@ describe("sample data on localhost", () => {
     const { id, name, kind, when, minimum, item, itemCost, message } = off;
     const on = await (await post("rules", { id, name, kind, when, minimum, item, itemCost, message, active: true })).json<RulesData>();
     expect(on.rules.find((r) => r.id === id)).toMatchObject({ active: true, since: expect.any(String) });
+  });
+
+  it("a rule that is on starts again when its amount changes, not when its name does", async () => {
+    const was = (await get<RulesData>("rules")).rules.find((r) => r.active)!;
+    const { id, name, kind, when, minimum, item, itemCost, message } = was;
+    const save = async (x: object) =>
+      (await (await post("rules", { id, name, kind, when, minimum, item, itemCost, message, active: true, ...x })).json<RulesData>()).rules.find((r) => r.id === id)!.since!;
+    expect(await save({ name: "Another name" })).toBe(was.since);
+    expect(Date.parse(await save({ minimum: minimum - 1 }))).toBeGreaterThan(Date.parse(was.since!));
   });
 });

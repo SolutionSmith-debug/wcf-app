@@ -21,7 +21,6 @@ global with sharing class WCF_AppFinance {
     public static final String SPENDING = 'WCF_Spending_Admin';
     /** Where money came from. The website shop's sales are added by the app: they aren't in Salesforce. */
     public static final String GIFTS = 'gifts', GRANTS = 'grants', EVENTS = 'events', FEES = 'fees', UNSORTED = 'unsorted';
-    static final Integer MAX_FEES = 5000;
 
     @HttpGet
     global static void doGet() {
@@ -75,20 +74,13 @@ global with sharing class WCF_AppFinance {
             if (String.isNotBlank(l.campaign)) row(byCampaign, l.receivedOn, l.campaign).add(l.amount);
         }
 
-        /** Service dog application fees: WCF_Giving leaves them out, because they are never gifts. */
+        /** Service dog application fees: never gifts, so WCF_Giving reads them apart. What was given back comes off, as with gifts. */
         void fees() {
-            Set<Id> types = new Set<Id>();
-            Map<String, Schema.RecordTypeInfo> rts = Schema.SObjectType.Opportunity.getRecordTypeInfosByDeveloperName();
-            for (String dev : WCF_AppDevelopment.NOT_GIFTS) if (rts.containsKey(dev)) types.add(rts.get(dev).getRecordTypeId());
-            for (npe01__OppPayment__c p : [SELECT npe01__Payment_Amount__c, npe01__Payment_Date__c FROM npe01__OppPayment__c
-                    WHERE npe01__Paid__c = true AND npe01__Payment_Amount__c > 0 AND npe01__Payment_Date__c >= :fromDay AND npe01__Payment_Date__c <= :today
-                    AND npe01__Opportunity__r.RecordTypeId IN :types AND (NOT npe01__Opportunity__r.Name LIKE '%ZZTEST%')
-                    WITH SYSTEM_MODE LIMIT :MAX_FEES])
-                money(p.npe01__Payment_Date__c, FEES, p.npe01__Payment_Amount__c);
-            for (Opportunity o : [SELECT Amount, CloseDate FROM Opportunity WHERE RecordTypeId IN :types AND IsWon = true AND Amount > 0
-                    AND CloseDate >= :fromDay AND CloseDate <= :today AND (npe01__Number_Of_Payments__c = 0 OR npe01__Number_Of_Payments__c = null)
-                    AND (NOT Name LIKE '%ZZTEST%') WITH SYSTEM_MODE LIMIT :MAX_FEES])
-                money(o.CloseDate, FEES, o.Amount);
+            for (WCF_Giving.Line l : WCF_Giving.fees(fromDay, today, AccessLevel.SYSTEM_MODE)) {
+                if (l.refunded > 0) row(left, l.receivedOn, WCF_Giving.REFUNDED).add(l.refunded);
+                if (l.problem == null) money(l.receivedOn, FEES, l.amount);
+                else if (l.problem == WCF_Giving.DISPUTED || l.problem == WCF_Giving.UNCONFIRMED) row(left, l.receivedOn, l.problem).add(l.amount);
+            }
         }
 
         void money(Date d, String source, Decimal amount) {

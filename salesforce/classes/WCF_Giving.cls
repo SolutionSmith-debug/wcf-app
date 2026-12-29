@@ -119,14 +119,19 @@ public inherited sharing class WCF_Giving {
     }
 
     /** Every gift that came in between two days, and won records of those days that brought in nothing. */
-    public static List<Line> between(Date fromDay, Date toDay, AccessLevel mode) {
+    public static List<Line> between(Date fromDay, Date toDay, AccessLevel mode) { return between(fromDay, toDay, mode, false); }
+
+    /** Service dog application fees that came in between two days, less what was given back. Never gifts: only for a total. */
+    public static List<Line> fees(Date fromDay, Date toDay, AccessLevel mode) { return between(fromDay, toDay, mode, true); }
+
+    static List<Line> between(Date fromDay, Date toDay, AccessLevel mode, Boolean fees) {
         Map<String, Object> binds = new Map<String, Object>{ 'fromDay' => fromDay, 'toDay' => toDay };
         Map<Id, Opportunity> found = new Map<Id, Opportunity>(read('Id IN (SELECT npe01__Opportunity__c FROM npe01__OppPayment__c '
-            + 'WHERE npe01__Paid__c = true AND npe01__Payment_Date__c >= :fromDay AND npe01__Payment_Date__c <= :toDay)', binds, mode));
-        for (Opportunity o : read('IsWon = true AND CloseDate >= :fromDay AND CloseDate <= :toDay AND (npe01__Payments_Made__c = 0 OR npe01__Payments_Made__c = null)', binds, mode))
+            + 'WHERE npe01__Paid__c = true AND npe01__Payment_Date__c >= :fromDay AND npe01__Payment_Date__c <= :toDay)', binds, mode, fees));
+        for (Opportunity o : read('IsWon = true AND CloseDate >= :fromDay AND CloseDate <= :toDay AND (npe01__Payments_Made__c = 0 OR npe01__Payments_Made__c = null)', binds, mode, fees))
             found.put(o.Id, o);
         List<Line> out = new List<Line>();
-        for (Line l : lines(found.values())) if (l.receivedOn >= fromDay && l.receivedOn <= toDay) out.add(l);
+        for (Line l : lines(found.values(), fees)) if (l.receivedOn >= fromDay && l.receivedOn <= toDay) out.add(l);
         out.sort();
         return out;
     }
@@ -153,11 +158,12 @@ public inherited sharing class WCF_Giving {
     /** True when there were more records than one answer holds. */
     public static Boolean truncated = false;
 
-    static List<Opportunity> read(String wherePart, Map<String, Object> binds, AccessLevel mode) {
+    static List<Opportunity> read(String wherePart, Map<String, Object> binds, AccessLevel mode) { return read(wherePart, binds, mode, false); }
+    static List<Opportunity> read(String wherePart, Map<String, Object> binds, AccessLevel mode, Boolean fees) {
         Map<String, Object> b = binds.clone();
         b.put('fees', feeTypes());
         List<Opportunity> os = Database.queryWithBinds('SELECT ' + FIELDS + ' FROM Opportunity WHERE ' + wherePart + ALWAYS
-            + 'AND RecordTypeId NOT IN :fees ORDER BY CloseDate DESC, Id DESC LIMIT ' + MAX_RECORDS, b, mode);
+            + 'AND RecordTypeId ' + (fees ? '' : 'NOT ') + 'IN :fees ORDER BY CloseDate DESC, Id DESC LIMIT ' + MAX_RECORDS, b, mode);
         if (os.size() >= MAX_RECORDS) truncated = true;
         return os;
     }
@@ -171,11 +177,25 @@ public inherited sharing class WCF_Giving {
 
     // ── from records to lines ───────────────────────────────────────────────
 
-    static List<Line> lines(List<Opportunity> os) {
+    static List<Line> lines(List<Opportunity> os) { return lines(os, false); }
+    static List<Line> lines(List<Opportunity> os, Boolean fees) {
         Map<Id, Back> backs = Test.isRunningTest() && testBack != null ? testBack : new Tracker().read(new Map<Id, Opportunity>(os));
         List<Line> out = new List<Line>();
-        for (Opportunity o : os) out.addAll(linesOf(o, backs.containsKey(o.Id) ? backs.get(o.Id) : new Back()));
+        for (Opportunity o : os) {
+            Back back = backs.containsKey(o.Id) ? backs.get(o.Id) : new Back();
+            // The tracker follows the donation forms only. For a fee, staff record what was given back as a payment below zero.
+            if (fees) back.refunded = Math.max(back.refunded, givenBack(o));
+            out.addAll(linesOf(o, back));
+        }
         return out;
+    }
+
+    /** What staff recorded as given back on one record: its paid payments below zero, as an amount above zero. */
+    static Decimal givenBack(Opportunity o) {
+        Decimal sum = 0;
+        for (npe01__OppPayment__c p : o.npe01__OppPayment__r)
+            if (p.npe01__Paid__c == true && p.npe01__Written_Off__c != true && p.npe01__Payment_Amount__c != null && p.npe01__Payment_Amount__c < 0) sum -= p.npe01__Payment_Amount__c;
+        return sum;
     }
 
     static List<Line> linesOf(Opportunity o, Back back) {

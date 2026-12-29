@@ -11,7 +11,7 @@
  *
  * Never:
  *   - a payment that is not surely a gift (WCF_Giving: event tickets and the like wait for staff), or money given back;
- *   - a gift received before the rule was switched on, or more than 60 days ago;
+ *   - a gift received before the rule was switched on or its amount, kind or "when" was last changed, or more than 60 days ago;
  *   - someone deceased, marked do not contact, or a gift marked Do Not Acknowledge;
  *   - a second email for a website card payment: its receipt (WCF_DonationReceipt) already thanks the donor. The one
  *     exception is Year total, which is about the year and not the payment.
@@ -79,7 +79,7 @@ public without sharing class WCF_Thanks implements Callable {
         return made;
     }
 
-    static Date startOf(WCF_Thanks_Rule__c r) { return Date.valueOf(r.Active_Since__c.format('yyyy-MM-dd', 'America/New_York')); }
+    @TestVisible static Date startOf(WCF_Thanks_Rule__c r) { return Date.valueOf(r.Active_Since__c.format('yyyy-MM-dd', 'America/New_York')); }
 
     static Map<String, List<WCF_Giving.Line>> everything(Set<Id> donors) {
         Map<String, List<WCF_Giving.Line>> out = new Map<String, List<WCF_Giving.Line>>();
@@ -182,6 +182,20 @@ public without sharing class WCF_Thanks implements Callable {
             ups.add(new Opportunity(Id = o.Id, npsp__Acknowledgment_Status__c = 'Acknowledged', npsp__Acknowledgment_Date__c = onDay));
         for (Database.SaveResult r : Database.update(ups, false))
             if (!r.isSuccess()) System.debug(LoggingLevel.ERROR, 'WCF_Thanks acknowledge ' + r.getErrors()[0].getMessage());
+    }
+
+    /**
+     * A thank-you marked done by mistake was undone: its date comes off the gift. Only the date that thank-you put there, and only
+     * when nothing else thanked for the gift: another thank-you that is done, or the receipt a website payment gets.
+     */
+    public static void takeBack(Id gift, Date onDay) {
+        if (onDay == null || ![SELECT Id FROM WCF_Donor_Thanks__c WHERE Opportunity__c = :gift AND Status__c = :DONE LIMIT 1].isEmpty()) return;
+        List<Opportunity> ups = new List<Opportunity>();
+        for (Opportunity o : [SELECT Id FROM Opportunity WHERE Id = :gift AND npsp__Acknowledgment_Status__c = 'Acknowledged' AND npsp__Acknowledgment_Date__c = :onDay
+                AND Stripe_Payment_Intent_ID__c = null AND Stripe_Charge_ID__c = null])
+            ups.add(new Opportunity(Id = o.Id, npsp__Acknowledgment_Status__c = 'To Be Acknowledged', npsp__Acknowledgment_Date__c = null));
+        for (Database.SaveResult r : Database.update(ups, false))
+            if (!r.isSuccess()) System.debug(LoggingLevel.ERROR, 'WCF_Thanks takeBack ' + r.getErrors()[0].getMessage());
     }
 
     // ── the email ───────────────────────────────────────────────────────────

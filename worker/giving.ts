@@ -35,7 +35,7 @@ import { mockGiving, mockMemberGiving, MockNo } from "./giving-mock";
 import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, type C } from "./guard";
 import { ownRecord } from "./member-data";
 import { SalesforceError, apex } from "./salesforce";
-import { saveKey } from "./save-key";
+import { sampleOnce, saveKey } from "./save-key";
 import { audit } from "./session";
 import type { Env, Vars } from "./types";
 
@@ -314,7 +314,10 @@ const bad = (c: C, error = "bad_request") => c.json({ error }, 400);
 
 /** One call to WCF_AppGiving as the signed-in person (or to the sample data on localhost). */
 function ask(c: C, method: "GET" | "POST", path: string, query?: Record<string, string>, body?: unknown): Promise<unknown> {
-  if (useMock(c.env, c.req.url)) return mockGiving(method, path, query ?? {}, obj(body));
+  if (useMock(c.env, c.req.url)) {
+    const { key, ...b } = obj(body);
+    return sampleOnce("giving", typeof key === "string" ? key : null, () => mockGiving(method, path, query ?? {}, b));
+  }
   return apex<unknown>(c.env, c.get("session"), method, `/giving/${path}`, query, body);
 }
 
@@ -398,7 +401,8 @@ giving.post("/thanks", requireAppWrite, async (c) => {
 giving.post("/add", requireAppWrite, async (c) => {
   const a = checkAdd(await jsonObject(c));
   if (isBad(a)) return bad(c, a.error);
-  return write(c, "thanks.add", a.donor, a.kind, "add", a, () => ({ ok: true }));
+  const key = saveKey(c);
+  return write(c, "thanks.add", a.donor, a.kind, "add", key ? { ...a, key } : a, () => ({ ok: true }));
 });
 
 giving.get("/rules", async (c) => {

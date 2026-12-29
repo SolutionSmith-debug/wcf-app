@@ -613,7 +613,10 @@ function RuleForm({ start, year, onSaved, onCancel }: { start: RuleInput; year: 
           <button type="button" className="btn-line" disabled={busy || !r.message.trim()} onClick={() => void run(async () => { await givingApi.sample(r.when, r.subject, r.message); setMsg({ ok: true, text: "A sample is on its way to your own email address." }); })}>Send me a sample</button>
         </div>
       )}
-      <div className="field"><label className="check"><input type="checkbox" checked={r.active} onChange={(e) => set("active", e.target.checked)} /> On, for gifts from today forward</label></div>
+      <div className="field">
+        <label className="check"><input type="checkbox" checked={r.active} onChange={(e) => set("active", e.target.checked)} /> {start.active ? "On" : "On, for gifts from today forward"}</label>
+        {start.active && r.active && <p className="hint">If you change when it applies, the amount or what happens, it starts again with gifts from today forward.</p>}
+      </div>
       <div className="row-actions">
         <button type="submit" className="btn-red" disabled={busy}>Save rule</button>
         <button type="button" className="link-btn" onClick={onCancel}>Cancel</button>

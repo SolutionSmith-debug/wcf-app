@@ -8,7 +8,7 @@
  *   POST .../wcfapp/v1/giving/answer  {"id","what":"Gift"|"Part gift"|"Not a gift"|"","value"}   what a payment was
  *   GET  .../wcfapp/v1/giving/thanks               thank-yous to do, and the ones settled in the last 30 days
  *   POST .../wcfapp/v1/giving/thanks  {"id","step":"done"|"skip"|"undo","tracking","reason"}
- *   POST .../wcfapp/v1/giving/add     {"donor","kind","item"}   a thank-you staff add by hand
+ *   POST .../wcfapp/v1/giving/add     {"donor","kind","item","key"}   a thank-you staff add by hand; the key of one press is one thank-you
  *   GET  .../wcfapp/v1/giving/rules                the thank-you rules, and whether this user may change them
  *   POST .../wcfapp/v1/giving/rule    {"id"?,"name","kind","when","minimum","item","itemCost","subject","message","active"}
  *   GET  .../wcfapp/v1/giving/saved                the thank-yous staff wrote and saved to use again
@@ -300,7 +300,7 @@ global with sharing class WCF_AppGiving implements Callable {
         if (tid == null || !new Set<String>{ 'done', 'skip', 'undo' }.contains(step)) throw refuse('bad_request');
         if (step == 'skip' ? !SKIP_REASONS.contains(reason) : reason != '') throw refuse('bad_reason');
         if (step != 'done' && tracking != '') throw refuse('bad_request');
-        List<WCF_Donor_Thanks__c> ts = [SELECT Id, Kind__c, Status__c, Opportunity__c FROM WCF_Donor_Thanks__c WHERE Id = :tid WITH USER_MODE];
+        List<WCF_Donor_Thanks__c> ts = [SELECT Id, Kind__c, Status__c, Opportunity__c, Done_On__c FROM WCF_Donor_Thanks__c WHERE Id = :tid WITH USER_MODE];
         if (ts.isEmpty()) { send(404, err('not_found')); return; }
         WCF_Donor_Thanks__c t = ts[0];
         Boolean open = t.Status__c == WCF_Thanks.TODO || t.Status__c == WCF_Thanks.FAILED;
@@ -314,21 +314,34 @@ global with sharing class WCF_AppGiving implements Callable {
         if (step == 'done' && t.Kind__c == WCF_Thanks.EMAIL) up.Kind__c = WCF_Thanks.PERSONAL;
         Database.update(up, AccessLevel.USER_MODE);
         if (step == 'done' && t.Opportunity__c != null) WCF_Thanks.acknowledge(new Set<Id>{ t.Opportunity__c }, WCF_AppApi.todayEt());
+        if (step == 'undo' && t.Status__c == WCF_Thanks.DONE && t.Opportunity__c != null) WCF_Thanks.takeBack(t.Opportunity__c, t.Done_On__c);
         send(200, thanks());
     }
 
     static void add(Map<String, Object> b) {
-        only(b, new Set<String>{ 'donor', 'kind', 'item' });
+        only(b, new Set<String>{ 'donor', 'kind', 'item', 'key' });
+        String key = WCF_SaveOnce.key(b.get('key'), UserInfo.getUserId());
+        if (b.get('key') != null && key == null) throw refuse('bad_request');
         Id d = donorId(b.get('donor') instanceof String ? (String) b.get('donor') : null);
         String kind = str(b, 'kind', 30), item = str(b, 'item', 120);
         if (d == null || (kind != WCF_Thanks.MAIL && kind != WCF_Thanks.PERSONAL)) throw refuse('bad_request');
         if (kind == WCF_Thanks.MAIL && item == '') throw refuse('item_missing');
         Boolean org = d.getSObjectType() == Account.SObjectType;
         if ((org ? organization(d) : person(d)) == null) { send(404, err('not_found')); return; }
-        WCF_Donor_Thanks__c t = new WCF_Donor_Thanks__c(Kind__c = kind, Item__c = kind == WCF_Thanks.MAIL ? item : null, Status__c = WCF_Thanks.TODO, Reason__c = 'Added by staff');
+        // One press of "Add to the list" is one thank-you: a second one with the same key gets the first one back.
+        Desk desk = new Desk();
+        Id had = desk.added(key);
+        if (had != null) { send(200, new Map<String, Object>{ 'ok' => true, 'id' => had }); return; }
+        WCF_Donor_Thanks__c t = new WCF_Donor_Thanks__c(Kind__c = kind, Item__c = kind == WCF_Thanks.MAIL ? item : null, Status__c = WCF_Thanks.TODO, Reason__c = 'Added by staff', Save_Key__c = key);
         if (org) t.Account__c = d; else t.Contact__c = d;
-        Database.insert(t, AccessLevel.USER_MODE);
-        send(200, new Map<String, Object>{ 'ok' => true, 'id' => t.Id });
+        try {
+            Database.insert(t, AccessLevel.USER_MODE);
+        } catch (System.DmlException e) {
+            // Two that arrived together: the key is unique, so the other one is the thank-you.
+            had = desk.added(key);
+            if (had == null) throw e;
+        }
+        send(200, new Map<String, Object>{ 'ok' => true, 'id' => had == null ? t.Id : had });
     }
 
     // ── staff's own words ───────────────────────────────────────────────────
@@ -475,20 +488,30 @@ global with sharing class WCF_AppGiving implements Callable {
         Map<Id, Contact> people(Set<Id> ids) {
             return new Map<Id, Contact>([SELECT Id, FirstName, Email, HasOptedOutOfEmail, npsp__Deceased__c, npsp__Do_Not_Contact__c, CreatedDate, LeadSource FROM Contact WHERE Id IN :ids]);
         }
+        /** The thank-you this press already made. The key starts with the signed-in person's own Id, so it is never someone else's. */
+        Id added(String key) {
+            if (key == null) return null;
+            List<WCF_Donor_Thanks__c> ts = [SELECT Id FROM WCF_Donor_Thanks__c WHERE Save_Key__c = :key];
+            return ts.isEmpty() ? null : ts[0].Id;
+        }
         void answer(Id gift, String what, Decimal value) {
             update new Opportunity(Id = gift, Giving_History__c = what == '' ? null : what, Value_In_Return__c = value);
         }
-        /** False when there is no such rule. Switching it on starts it from now, never from an earlier time it was on. */
+        /**
+         * False when there is no such rule. Switching it on starts it from now, never from an earlier time it was on. So does a new
+         * amount, kind or "when" on a rule that is on (Seth, Dec 28 2026): it never reaches back to gifts already looked at.
+         */
         Boolean save(Id rid, WCF_Thanks_Rule__c r, Boolean active) {
-            Boolean was = false;
+            Boolean same = false;
             if (rid != null) {
-                List<WCF_Thanks_Rule__c> old = [SELECT Id, Active__c FROM WCF_Thanks_Rule__c WHERE Id = :rid];
+                List<WCF_Thanks_Rule__c> old = [SELECT Id, Active__c, Kind__c, When__c, Minimum_Amount__c FROM WCF_Thanks_Rule__c WHERE Id = :rid];
                 if (old.isEmpty()) return false;
-                was = old[0].Active__c;
+                Decimal least = old[0].Minimum_Amount__c == null ? 0 : old[0].Minimum_Amount__c;
+                same = old[0].Active__c && old[0].Kind__c == r.Kind__c && old[0].When__c == r.When__c && least == r.Minimum_Amount__c;
                 r.Id = rid;
             }
             r.Active__c = active;
-            if (active && !was) { r.Active_Since__c = System.now(); r.Last_Checked__c = null; }
+            if (active && !same) { r.Active_Since__c = System.now(); r.Last_Checked__c = null; }
             upsert r;
             return true;
         }
