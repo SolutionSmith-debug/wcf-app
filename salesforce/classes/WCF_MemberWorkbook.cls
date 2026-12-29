@@ -4,7 +4,8 @@
  *   GET  /services/apexrest/wcfmemberworkbook/v1/all?contact=<Contact Id>
  *        Where this member has written, and answers from WCF they haven't opened. Counts only.
  *   GET  /services/apexrest/wcfmemberworkbook/v1/lesson?contact=<Contact Id>&side=class|dogs&n=<number>
- *        One week's or module's prompts, and everything this member wrote in it.
+ *        One week's or module's prompts, and everything this member wrote in it. A class week also has its service branch cues with
+ *        each branch's full list, and the branches on this member's own record. Week 7 has "carried": what they wrote in Weeks 1 to 6 to carry forward.
  *   POST /services/apexrest/wcfmemberworkbook/v1/save   {"contact","side","n","kind","topic","prompt","entry","slide":{"n","title"},"text","shared"}
  *   POST /services/apexrest/wcfmemberworkbook/v1/remove {"contact","entry"}      gone for good; their own only
  *   POST /services/apexrest/wcfmemberworkbook/v1/seen   {"contact","side","n"}   the answers in this lesson are on their screen
@@ -102,8 +103,33 @@ global without sharing class WCF_MemberWorkbook {
         for (WCF_Workbook_Prompt__c p : WCF_Workbook.prompts(true)) if (WCF_Workbook.fits(p, side, n)) prompts.add(WCF_Workbook.view(p));
         for (WCF_Workbook_Entry__c e : [SELECT Id, Slide_Number__c, Slide_Title__c, Kind__c, Topic__c, Prompt__c, Prompt_Text__c, Body__c, Shared__c, Answered__c, Answer__c, Answer_Seen__c, CreatedDate
                 FROM WCF_Workbook_Entry__c WHERE Member__c = :cid AND Side__c = :side AND Number__c = :n ORDER BY CreatedDate DESC, Name DESC LIMIT 500]) entries.add(row(e));
-        return new Map<String, Object>{ 'contactId' => cid, 'side' => WCF_Workbook.side(side), 'n' => n, 'title' => WCF_Workbook.titles().get(WCF_Workbook.key(side, n)),
+        Map<String, Object> out = new Map<String, Object>{ 'contactId' => cid, 'side' => WCF_Workbook.side(side), 'n' => n, 'title' => WCF_Workbook.titles().get(WCF_Workbook.key(side, n)),
             'prompts' => prompts, 'entries' => entries };
+        if (side != 'Class') return out;
+        List<Object> cues = new List<Object>();
+        for (WCF_Workbook_Cue__c c : WCF_Workbook.cues()) if (c.Shown__c && (c.Week__c == null || c.Week__c == n)) cues.add(WCF_Workbook.view(c));
+        String own = [SELECT Branch_or_Service__c FROM Contact WHERE Id = :cid].Branch_or_Service__c;
+        out.put('cues', cues);
+        out.put('branches', own == null ? new List<String>() : own.split(';'));
+        if (n == 7) out.put('carried', carried(cid));
+        return out;
+    }
+
+    /** What they wrote to carry forward, week by week, in their own words. A week without an answer yet is there too. The newest, where one can be written more than once. */
+    static List<Object> carried(Id cid) {
+        Map<Id, WCF_Workbook_Entry__c> wrote = new Map<Id, WCF_Workbook_Entry__c>();
+        for (WCF_Workbook_Entry__c e : [SELECT Prompt__c, Body__c FROM WCF_Workbook_Entry__c WHERE Member__c = :cid AND Side__c = 'Class' AND Prompt__r.Carry__c = true ORDER BY CreatedDate ASC, Name ASC LIMIT 500]) wrote.put(e.Prompt__c, e);
+        Map<Integer, List<Object>> weeks = new Map<Integer, List<Object>>();
+        for (WCF_Workbook_Prompt__c p : WCF_Workbook.prompts(false)) {
+            // One WCF took down stays only for someone who answered it.
+            if (!p.Carry__c || p.Side__c != 'Class' || p.Number__c == null || p.Number__c > 6 || !(p.Shown__c || wrote.containsKey(p.Id))) continue;
+            Integer w = p.Number__c.intValue();
+            if (!weeks.containsKey(w)) weeks.put(w, new List<Object>());
+            weeks.get(w).add(new Map<String, Object>{ 'n' => w, 'asked' => p.Text__c, 'text' => wrote.containsKey(p.Id) ? wrote.get(p.Id).Body__c : null });
+        }
+        List<Object> out = new List<Object>();
+        for (Integer w = 1; w <= 6; w++) if (weeks.containsKey(w)) out.addAll(weeks.get(w));
+        return out;
     }
 
     static Map<String, Object> row(WCF_Workbook_Entry__c e) {

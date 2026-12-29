@@ -4,13 +4,18 @@
 //   GET  /questions                 what members asked in the lessons, unanswered first, and the common questions
 //   GET  /said                      their thoughts, and answers to the prompts WCF asked to hear about
 //   GET  /notes                     their notes, and answers to every other prompt. Each look is logged
+//   GET  /said/:side/:n, /notes/:side/:n   the same for one week or module only
 //   GET  /prompts                   every prompt, drafts included
+//   GET  /cues                      the class's service branch cues, drafts included
 //   POST /questions/:id/answer      {answer, change}      answer null = answered in person; change = it was answered before
 //   POST /questions/:id/faq         {faq}                 put it with a common question, or null to take it off
 //   POST /faq                       {id, side, question, answer, link}     link = the member question it was made from
 //   POST /faq/:id/remove            {}
 //   POST /prompts                   {id, version, ...}    any admin
 //   POST /prompts/:id/show | hide | remove   {version}    any admin
+//   POST /cues                      {id, version, ...}    any admin
+//   POST /cues/show | hide          {branch}              any admin: a whole branch at a time
+//   POST /cues/:id/remove           {version}             any admin
 //
 // The Apex class WCF_AppWorkbook decides who gets an answer, as the signed-in person: the Class planning role for the class,
 // the Handler training role for the dogs' side, and noteSides there says who reads notes (Seth, Dec 24 2026: super admins, Resiliency
@@ -25,12 +30,12 @@ import { handleSfError, isSampleId, isSfId, jsonObject, requireAppWrite, require
 import { SalesforceError, apex } from "./salesforce";
 import { audit } from "./session";
 import type { Env, Vars } from "./types";
-import { lessonIn, slideIn } from "./workbook-data";
+import { cueIn, lessonIn, slideIn } from "./workbook-data";
 import { SampleStop, sampleStaffWorkbook } from "./workbook-sample";
 import { oneLine, prose } from "../src/lib/donor-pages";
 import {
-  SIDES, THOUGHT_TOPICS, WORKBOOK_MAX, byAsked, isLesson, isSide, isWorkbookRefusal, promptProblems,
-  type Faq, type Missing, type PromptWords, type Side, type StaffEntry, type StaffNotes, type StaffPrompt, type StaffPrompts, type StaffQuestion, type StaffQuestions, type StaffSaid, type StaffTabs, type StaffThought, type WorkbookRefusal,
+  SIDES, THOUGHT_TOPICS, WORKBOOK_MAX, byAsked, cueProblems, isBranch, isLesson, isSide, isWorkbookRefusal, promptProblems,
+  type CueWords, type Faq, type Missing, type PromptWords, type Side, type StaffCue, type StaffCues, type StaffEntry, type StaffNotes, type StaffPrompt, type StaffPrompts, type StaffQuestion, type StaffQuestions, type StaffSaid, type StaffTabs, type StaffThought, type WorkbookRefusal,
 } from "../src/lib/workbook";
 
 export const workbookStaff = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -59,7 +64,7 @@ export function shapeQuestion(raw: unknown): StaffQuestion | null {
 }
 export function shapeSaid(raw: unknown, from: "said" | "notes"): StaffThought | null {
   const o = obj(raw), r = row(o), mine = from === "notes" ? "Note" as const : "Thought" as const, kind = o.kind === "Answer" ? "Answer" as const : o.kind === mine ? mine : null;
-  return r && kind && { ...r, kind, topic: THOUGHT_TOPICS.find((t) => t === o.topic) ?? null, asked: line(o.asked, WORKBOOK_MAX.prompt) };
+  return r && kind && { ...r, kind, topic: THOUGHT_TOPICS.find((t) => t === o.topic) ?? null, asked: line(o.asked, WORKBOOK_MAX.prompt), place: count(o.place) || null };
 }
 export const shapeFaqs = (raw: unknown): Faq[] => list(raw, 300).flatMap((o): Faq[] => {
   const question = line(o.question, WORKBOOK_MAX.question);
@@ -70,7 +75,7 @@ export function shapePrompt(raw: unknown): StaffPrompt {
   if (!isId(o.id) || !isVersion(o.version) || !words) throw unreadable("a prompt");
   return {
     id: o.id, version: o.version, side, n: side && isLesson(side, o.n) ? o.n : null, section: line(o.section, WORKBOOK_MAX.section), text: words, help: text(o.help, WORKBOOK_MAX.help),
-    shared: o.shared === true, again: o.again === true, order: count(o.order) || 999, shown: o.shown === true, answers: count(o.answers), used: o.used === true,
+    shared: o.shared === true, again: o.again === true, carry: o.carry === true, order: count(o.order) || 999, shown: o.shown === true, answers: count(o.answers), used: o.used === true,
   };
 }
 
@@ -135,17 +140,27 @@ workbookStaff.get("/questions", async (c) => {
     return trouble(c, e);
   }
 });
-workbookStaff.get("/said", async (c) => {
+/** "/said" or "/notes", for every lesson or for the one the address names. Null = no such lesson. */
+const listOf = (c: C, name: string): string | null => {
+  const side = c.req.param("side"), n = c.req.param("n");
+  if (side === undefined || n === undefined) return name;
+  return isSide(side) && /^\d{1,2}$/.test(n) && isLesson(side, Number(n)) ? `${name}/${side}/${Number(n)}` : null;
+};
+workbookStaff.on("GET", ["/said", "/said/:side/:n"], async (c) => {
+  const path = listOf(c, "/said");
+  if (!path) return c.json({ error: "not_found" }, 404);
   try {
-    const r = await ask(c, "/said");
+    const r = await ask(c, path);
     return c.json({ sides: sidesIn(r.sides), said: list(r.said, 600).flatMap((q) => shapeSaid(q, "said") ?? []), missing: missingIn(r.missing) } satisfies StaffSaid);
   } catch (e) {
     return trouble(c, e);
   }
 });
-workbookStaff.get("/notes", async (c) => {
+workbookStaff.on("GET", ["/notes", "/notes/:side/:n"], async (c) => {
+  const path = listOf(c, "/notes");
+  if (!path) return c.json({ error: "not_found" }, 404);
   try {
-    const r = await ask(c, "/notes");
+    const r = await ask(c, path);
     await log(c, "workbook.notes", null, "opened");
     return c.json({ sides: sidesIn(r.sides), notes: list(r.notes, 600).flatMap((q) => shapeSaid(q, "notes") ?? []), missing: missingIn(r.missing) } satisfies StaffNotes);
   } catch (e) {
@@ -198,13 +213,13 @@ workbookStaff.get("/prompts", async (c) => {
   }
 });
 
-const PROMPT_KEYS = ["side", "n", "section", "text", "help", "shared", "again", "order"];
+const PROMPT_KEYS = ["side", "n", "section", "text", "help", "shared", "again", "carry", "order"];
 /** What was typed, tidied and checked. Null when it can't be saved. */
 export function cleanPrompt(b: Record<string, unknown>): PromptWords | null {
   const section = typed(b.section, WORKBOOK_MAX.section, oneLine), words = typed(b.text, WORKBOOK_MAX.prompt, oneLine), help = typed(b.help, WORKBOOK_MAX.help, prose);
   if (!(b.side === null || isSide(b.side)) || !(b.n === null || typeof b.n === "number") || section === undefined || !words || help === undefined ||
-    typeof b.shared !== "boolean" || typeof b.again !== "boolean" || typeof b.order !== "number") return null;
-  const p: PromptWords = { side: b.side, n: b.n, section, text: words, help, shared: b.shared, again: b.again, order: b.order };
+    typeof b.shared !== "boolean" || typeof b.again !== "boolean" || typeof b.carry !== "boolean" || typeof b.order !== "number") return null;
+  const p: PromptWords = { side: b.side, n: b.n, section, text: words, help, shared: b.shared, again: b.again, carry: b.carry, order: b.order };
   return promptProblems(p).length ? null : p;
 }
 workbookStaff.post("/prompts", requireAppWrite, async (c) => {
@@ -218,4 +233,48 @@ workbookStaff.post("/prompts/:id/:act{show|hide|remove}", requireAppWrite, async
   const id = c.req.param("id"), act = c.req.param("act"), b = await jsonObject(c);
   if (!isId(id) || !keysAre(b, ["version"]) || !isVersion(b.version)) return c.json({ error: "bad_request" }, 400);
   return change(c, "workbook.prompt", id, act, `/prompts/${act}`, { id, version: b.version }, (r): object => (act === "remove" ? { ok: true } : shapePrompt(r)));
+});
+
+// ── service branch cues ──────────────────────────────────────────────────────
+
+export function shapeCues(raw: Record<string, unknown>): StaffCues {
+  return {
+    admin: raw.admin === true,
+    cues: list(raw.cues, 400).map((o): StaffCue => {
+      const cue = cueIn(o);
+      if (!cue || !isId(o.id) || !isVersion(o.version)) throw unreadable("a cue");
+      return { ...cue, id: o.id, version: o.version, order: count(o.order) || 999, shown: o.shown === true };
+    }),
+  };
+}
+workbookStaff.get("/cues", async (c) => {
+  try {
+    return c.json(shapeCues(await ask(c, "/cues")));
+  } catch (e) {
+    return trouble(c, e);
+  }
+});
+/** What was typed, tidied and checked. Null when it can't be saved. */
+export function cleanCue(b: Record<string, unknown>): CueWords | null {
+  const cue = typed(b.cue, WORKBOOK_MAX.cue, oneLine), meaning = typed(b.meaning, WORKBOOK_MAX.meaning, oneLine), use = typed(b.use, WORKBOOK_MAX.use, oneLine), goesWith = typed(b.goesWith, WORKBOOK_MAX.goesWith, oneLine);
+  if (!isBranch(b.branch) || !(b.week === null || typeof b.week === "number") || !cue || !meaning || use === undefined || goesWith === undefined || typeof b.order !== "number") return null;
+  const w: CueWords = { branch: b.branch, week: b.week, cue, meaning, use, goesWith, order: b.order };
+  return cueProblems(w).length ? null : w;
+}
+workbookStaff.post("/cues", requireAppWrite, async (c) => {
+  const b = await jsonObject(c), fresh = b?.id === null && b.version === null;
+  if (!keysAre(b, ["id", "version", "branch", "week", "cue", "meaning", "use", "goesWith", "order"]) || !(fresh || (isId(b.id) && isVersion(b.version)))) return c.json({ error: "bad_request" }, 400);
+  const w = cleanCue(b);
+  if (!w) return c.json({ error: "rejected" }, 400);
+  return change(c, "workbook.cue", fresh ? null : (b.id as string), fresh ? "add" : "edit", "/cues/save", { id: b.id, version: b.version, ...w }, shapeCues);
+});
+workbookStaff.post("/cues/:act{show|hide}", requireAppWrite, async (c) => {
+  const act = c.req.param("act"), b = await jsonObject(c);
+  if (!keysAre(b, ["branch"]) || !isBranch(b.branch)) return c.json({ error: "bad_request" }, 400);
+  return change(c, "workbook.cue", null, `${act} a branch`, `/cues/${act}`, { branch: b.branch }, shapeCues);
+});
+workbookStaff.post("/cues/:id/remove", requireAppWrite, async (c) => {
+  const id = c.req.param("id"), b = await jsonObject(c);
+  if (!isId(id) || !keysAre(b, ["version"]) || !isVersion(b.version)) return c.json({ error: "bad_request" }, 400);
+  return change(c, "workbook.cue", id, "remove", "/cues/remove", { id, version: b.version }, shapeCues);
 });

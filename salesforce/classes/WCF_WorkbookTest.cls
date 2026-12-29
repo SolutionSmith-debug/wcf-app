@@ -315,4 +315,113 @@ private class WCF_WorkbookTest {
             }
         }
     }
+
+    static Map<String, Object> cue(String branch, Integer week, String name) {
+        return new Map<String, Object>{ 'id' => null, 'version' => null, 'branch' => branch, 'week' => week, 'cue' => name, 'meaning' => 'What ' + name + ' means here', 'use' => null, 'goesWith' => week == null ? '3/4' : null, 'order' => 1 };
+    }
+    static Map<String, Object> find(List<Object> all, String key, Object value) {
+        for (Object o : all) if (((Map<String, Object>) o).get(key) == value) return (Map<String, Object>) o;
+        return null;
+    }
+    static Set<Object> values(List<Object> all, String key) {
+        Set<Object> out = new Set<Object>();
+        for (Object o : all) out.add(((Map<String, Object>) o).get(key));
+        return out;
+    }
+
+    @IsTest static void branchCuesShowOnceAnAdminShowsTheirBranch() {
+        Id ann = who('Class'), bo = who('Dogs');
+        update new Contact(Id = ann, Branch_or_Service__c = 'Army;First Responder');
+        System.runAs(admin()) {
+            staff('cues/save', cue('Army', 3, 'ZZ THREE'), 200);
+            staff('cues/save', cue('Army', 4, 'ZZ FOUR'), 200);
+            staff('cues/save', cue('Army', null, 'ZZ LIST'), 200);
+            Map<String, Object> d = staff('cues/save', cue('Navy', 3, 'ZZ SEA'), 200);
+            System.assertEquals(new Set<Object>{ false }, values(rows(d, 'cues'), 'shown'), 'hidden until someone shows the branch');
+            for (Map<String, Object> bad : new List<Map<String, Object>>{ cue('First Responder', 3, 'x'), cue(null, 3, 'x'), cue('Army', 8, 'x'), cue('Army', 3, ' ') }) staff('cues/save', bad, 400);
+        }
+        System.assertEquals(0, rows(lesson(ann, 'class', 3, 200), 'cues').size());
+        System.runAs(admin()) { staff('cues/show', new Map<String, Object>{ 'branch' => 'Army' }, 200); }
+        Map<String, Object> three = lesson(ann, 'class', 3, 200);
+        System.assertEquals(new Set<Object>{ 'ZZ THREE', 'ZZ LIST' }, values(rows(three, 'cues'), 'cue'), 'this week and the full list, and nothing hidden');
+        System.assertEquals(new List<Object>{ 'Army', 'First Responder' }, three.get('branches'));
+        System.assertEquals(new Set<Object>{ 'ZZ FOUR', 'ZZ LIST' }, values(rows(lesson(ann, 'class', 4, 200), 'cues'), 'cue'));
+        System.assertEquals(new List<Object>(), lesson(who('Mate'), 'class', 3, 200).get('branches'), 'only what is on their own record');
+        System.assert(!lesson(bo, 'dogs', 0, 200).containsKey('cues'), 'the class only');
+        System.runAs(admin()) {
+            Map<String, Object> c = find(rows(look('cues', 200), 'cues'), 'cue', 'ZZ THREE'), was = cue('Army', 3, 'ZZ NEW');
+            was.put('id', c.get('id'));
+            was.put('version', 'old');
+            staff('cues/save', was, 409);
+            was.put('version', c.get('version'));
+            c = find(rows(staff('cues/save', was, 200), 'cues'), 'cue', 'ZZ NEW');
+            System.assertEquals(true, c.get('shown'), 'a changed one stays shown');
+            staff('cues/remove', new Map<String, Object>{ 'id' => c.get('id'), 'version' => c.get('version') }, 200);
+            staff('cues/hide', new Map<String, Object>{ 'branch' => 'Army' }, 200);
+            staff('cues/hide', new Map<String, Object>{ 'branch' => 'Everyone' }, 400);
+        }
+        System.assertEquals(0, rows(lesson(ann, 'class', 3, 200), 'cues').size());
+    }
+    @IsTest static void onlyAdminsChangeCuesAndTheClassSideReadsThem() {
+        System.runAs(classStaff()) {
+            System.assertEquals(false, look('cues', 200).get('admin'));
+            for (String route : new List<String>{ 'cues/save', 'cues/remove', 'cues/show', 'cues/hide' }) staff(route, cue('Army', 3, 'x'), 403);
+        }
+        System.runAs(trainer()) { look('cues', 403); }
+    }
+
+    @IsTest static void weekSevenShowsWhatTheyCarriedForward() {
+        Id ann = who('Class'), mate = who('Mate');
+        List<WCF_Workbook_Prompt__c> ps = new List<WCF_Workbook_Prompt__c>{ new WCF_Workbook_Prompt__c(Side__c = 'Class', Number__c = 5, Text__c = 'Carry five', Carry__c = true, Shown__c = true, Place__c = 1),
+            new WCF_Workbook_Prompt__c(Side__c = 'Class', Number__c = 2, Text__c = 'Carry two', Carry__c = true, Shown__c = true, Place__c = 9), new WCF_Workbook_Prompt__c(Side__c = 'Class', Number__c = 4, Text__c = 'Carry draft', Carry__c = true, Place__c = 1) };
+        insert ps;
+        Map<String, Object> two = entry(ann, 'class', 2, 'Answer', 'my own words', true);
+        two.put('prompt', ps[1].Id);
+        saved(two);
+        System.assert(!lesson(ann, 'class', 2, 200).containsKey('carried'), 'Week 7 only');
+        List<Object> mine = rows(lesson(ann, 'class', 7, 200), 'carried');
+        System.assertEquals(2, mine.size(), 'a draft never shows');
+        System.assertEquals('Carry two', ((Map<String, Object>) mine[0]).get('asked'), 'in week order');
+        System.assertEquals('my own words', ((Map<String, Object>) mine[0]).get('text'));
+        System.assertEquals(null, ((Map<String, Object>) mine[1]).get('text'), 'a week without an answer yet is there too');
+        // Taken down later: it stays for whoever answered it, and nobody sees anyone else's.
+        update new WCF_Workbook_Prompt__c(Id = ps[1].Id, Shown__c = false);
+        System.assertEquals(2, rows(lesson(ann, 'class', 7, 200), 'carried').size());
+        List<Object> theirs = rows(lesson(mate, 'class', 7, 200), 'carried');
+        System.assertEquals(new Set<Object>{ 'Carry five' }, values(theirs, 'asked'));
+        System.assert(!JSON.serialize(theirs).contains('my own words'));
+        System.runAs(admin()) {
+            Map<String, Object> p = new Map<String, Object>{ 'id' => null, 'side' => 'class', 'n' => 6, 'text' => 'x', 'carry' => true, 'order' => 1 };
+            System.assertEquals(true, staff('prompts/save', p, 200).get('carry'));
+            for (Integer n : new List<Integer>{ 7, null }) { p.put('n', n); staff('prompts/save', p, 400); }
+            p.put('side', 'dogs');
+            p.put('n', 0);
+            staff('prompts/save', p, 400);
+        }
+    }
+
+    @IsTest static void oneWeekCanBeReadAlone() {
+        Id ann = who('Class');
+        saved(entry(ann, 'class', 3, 'Note', 'third', true));
+        saved(entry(ann, 'class', 4, 'Note', 'fourth', true));
+        saved(entry(ann, 'class', 4, 'Thought', 'a thought', true));
+        saved(entry(who('Dogs'), 'dogs', 0, 'Note', 'dog note', true));
+        Test.startTest();
+        System.runAs(classStaff()) {
+            System.assertEquals(new Set<Object>{ 'fourth' }, texts(look('notes/class/4', 200), 'notes'));
+            System.assertEquals(new Set<Object>{ 'a thought' }, texts(look('said/class/4', 200), 'said'));
+            System.assertEquals(0, rows(look('said/class/3', 200), 'said').size());
+            for (String other : new List<String>{ 'notes/dogs/0', 'said/dogs/0' }) look(other, 403);
+            for (String bad : new List<String>{ 'notes/class', 'notes/class/8', 'notes/class/x', 'notes/cats/1', 'notes/class/3/4' }) look(bad, 400);
+        }
+        System.runAs(admin()) {
+            Map<String, Object> d = look('notes/dogs/0', 200);
+            System.assertEquals(new Set<Object>{ 'dog note' }, texts(d, 'notes'));
+            System.assertEquals(2, rows(d, 'sides').size(), 'the page still offers both sides');
+            WCF_AppWorkbook.SAID_MAX = 1;
+            saved(entry(ann, 'class', 3, 'Note', 'third again', true));
+            System.assertEquals(new Map<String, Object>{ 'class' => 1 }, look('notes/class/3', 200).get('missing'), 'counts that week only');
+        }
+        Test.stopTest();
+    }
 }

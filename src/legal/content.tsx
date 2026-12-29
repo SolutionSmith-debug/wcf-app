@@ -439,6 +439,10 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             and it is cleared when you send that quiz.
           </li>
           <li>
+            <strong>Workbook words not saved yet.</strong> What a member types in a workbook box is kept in that tab until they save it, so a page that
+            reloads doesn&rsquo;t lose it. It is never sent to WCF before it is saved. Saving it, signing out or closing the tab clears it.
+          </li>
+          <li>
             <strong>The bot check.</strong> When WCF switches on its bot check, the create-account and new-password pages show
             Cloudflare Turnstile in a small frame from Cloudflare. That frame may keep its own strictly necessary item for the check.
             It isn&rsquo;t used for advertising. See the members&rsquo; <a href="/member/privacy">privacy notice</a>.
@@ -762,13 +766,16 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         </p>
         <h2>Your workbook</h2>
         <p>
-          If you&rsquo;re in the Resiliency class or caring for a WCF dog, you can write in the workbook beside each week&rsquo;s slides or each training module.
+          If you&rsquo;re in the Resiliency class or caring for a WCF dog, you can write in the workbook for each week of the class, or beside each training module.
           It&rsquo;s your choice what you write. It goes into WCF&rsquo;s Salesforce with your record, the lesson, the slide you were on and the day. This website doesn&rsquo;t keep a copy.
         </p>
         <ul>
           <li><strong>WCF staff can read what you write</strong>, with your name: your notes, your answers to exercises, your questions and what you think of a lesson. Notes and answers to exercises can be opened in this app by WCF&rsquo;s senior administrators, community moderators, the staff who run the Resiliency class (for class weeks) and the service dog staff (for dog lessons). Questions and what you think of a lesson go to the staff who run the class or the dog training. No other member sees any of it.</li>
           <li><strong>If you wrote a note while this notice said notes were private</strong>, it stays closed to staff in this app.</li>
           <li><strong>Questions and what you think of a lesson</strong> are there for staff to act on. They can answer a question. An answer shows in your workbook. WCF also counts which questions come up most, so staff have good answers ready. Staff write that list in their own words, and members don&rsquo;t see it.</li>
+          <li><strong>What WCF does with it</strong>: staff use what people write to make the lessons, the workbook and the training better, and to know what to go over in class.</li>
+          <li><strong>What the page shows you back</strong>: Week 7 of the class workbook shows you again what you wrote to carry forward from the weeks before. Beside each week are words from the service branches. The page opens on the branch in your WCF record, and you can look at any other. WCF doesn&rsquo;t record which ones you look at.</li>
+          <li><strong>Words you haven&rsquo;t saved yet</strong> stay in that tab of your browser, so you don&rsquo;t lose them if the page reloads. They aren&rsquo;t sent to WCF. They go when you save them, sign out or close the tab. If you&rsquo;re signed out for being away, they wait there for you to sign in again.</li>
           <li><strong>Changing your mind</strong>: you can change or remove what you wrote. Removing it deletes it from Salesforce. Once WCF has answered a question you can&rsquo;t change it, but you can still remove it.</li>
           <li><strong>It isn&rsquo;t for emergencies.</strong> A workbook is not watched. If certain words are in what you write, the page shows you the crisis lines, and no one is told.</li>
           <li><strong>Salesforce administrators</strong> run the system the workbook is kept in, so they could reach it there, for example if the law requires it.</li>
@@ -896,7 +903,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           browser on that device, not sent to WCF. So is how you lay the menu out: the groups you leave open, the pages you pin, the
           order you choose, and that the app folded the Resiliency group for you when you finished. Anyone who uses the same
           browser sees the menu the same way. If you train as a dog handler, your browser also remembers how many slides of a module
-          you have seen, until you send its quiz. &ldquo;Read this page aloud&rdquo; uses
+          you have seen, until you send its quiz. Words you type in a workbook box and haven&rsquo;t saved stay in that tab until you save them, sign out or close it. &ldquo;Read this page aloud&rdquo; uses
           a voice that runs on your own phone or computer, so the words on the page aren&rsquo;t sent anywhere. If your device has no
           voice of its own, the button doesn&rsquo;t appear.
         </p>
