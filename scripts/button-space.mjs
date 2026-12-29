@@ -36,13 +36,15 @@ export function buttonSpace() {
     // The letters themselves, without the empty part of a tall line.
     const size = parseFloat(getComputedStyle(n.parentElement).fontSize);
     // Words cut short with an ellipsis end where their box does.
-    let cut = null;
-    for (let e = n.parentElement; e && e !== document.body && !inside.has(e); e = e.parentElement) if (/auto|scroll|hidden/.test(getComputedStyle(e).overflowY)) { cut = e.getBoundingClientRect(); break; }
+    let cut = null, list = null;
+    for (let e = n.parentElement; e && e !== document.body && !inside.has(e); e = e.parentElement) if (/auto|scroll|hidden/.test(getComputedStyle(e).overflowY)) { list = e; cut = e.getBoundingClientRect(); break; }
     for (const whole of range.getClientRects()) {
       const r = cut ? { left: Math.max(whole.left, cut.left), right: Math.min(whole.right, cut.right), top: whole.top, bottom: whole.bottom } : whole;
       if (r.right - r.left < 1 || (cut && (r.top >= cut.bottom - 2 || r.bottom <= cut.top + 2))) continue;
       const mid = (r.top + r.bottom) / 2;
-      words.push({ el: n.parentElement, b, joins: joins(n.data.trim()), l: r.left, r: r.right, t: Math.max(mid - size * .5, cut?.top ?? -Infinity), bt: Math.min(mid + size * .5, cut?.bottom ?? Infinity) });
+      // A list that is scrolled, or a line cut off at its edge: where it stops against what is outside the list is the scrolling, not the page.
+      const moved = cut && (list.scrollTop > 0 || mid - size * .5 < cut.top - 1 || mid + size * .5 > cut.bottom + 1) ? list : null;
+      words.push({ el: n.parentElement, b, moved, joins: joins(n.data.trim()), l: r.left, r: r.right, t: Math.max(mid - size * .5, cut?.top ?? -Infinity), bt: Math.min(mid + size * .5, cut?.bottom ?? Infinity) });
     }
   }
   const out = [];
@@ -78,7 +80,7 @@ export function buttonSpace() {
       if (dx < BETWEEN && dy < BETWEEN) say("too close to the next button", a.el, Math.max(dx, dy), name(c.el));
     }
     for (const w of words) {
-      if (w.b || a.el.contains(w.el) || layer(a.el) !== layer(w.el)) continue;
+      if (w.b || a.el.contains(w.el) || layer(a.el) !== layer(w.el) || (w.moved && !w.moved.contains(a.el))) continue;
       const dx = Math.max(a.l, w.l) - Math.min(a.r, w.r), dy = Math.max(a.t, w.t) - Math.min(a.b, w.bt);
       if (dx < WORDS && dy < WORDS && !(w.joins && dy < -4)) say("too close to the words beside it", a.el, Math.max(dx, dy), `${name(w.el)}: ${w.el.textContent.trim().slice(0, 30)}`);
     }
