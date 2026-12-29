@@ -10,8 +10,12 @@ export const DECK_MAX = 120_000;
 /** A slide's picture, as the browser redraws it before it is sent. */
 export const PICTURE_SIDE = 1600, PICTURE_MAX = 1_500_000;
 
-/** text: one point a line; a line that starts with two spaces sits under the one above. notes: for the presenter only. */
-export interface Slide { title: string; text: string; notes: string; picture: string | null; hidden: boolean }
+/**
+ * text: one point a line; a line that starts with two spaces sits under the one above. notes: for the presenter only.
+ * whole: the picture is the slide, edge to edge (a page of a PDF). Its title and words are then in the picture: they are
+ * kept for finding the slide and for a screen reader, and not drawn a second time.
+ */
+export interface Slide { title: string; text: string; notes: string; picture: string | null; whole: boolean; hidden: boolean }
 export interface DeckSave { id: string; on: string | null; by: string | null; slides: number }
 export interface Deck { week: number; title: string; version: string | null; savedOn: string | null; by: string | null; slides: Slide[]; earlier: DeckSave[] }
 export interface DeckInput { base: string | null; title: string; slides: Slide[] }
@@ -45,7 +49,7 @@ export function easternTime(iso: string | null): string {
 /** Zoom writes a meeting number in groups: 912 3456 7890. */
 export const meetingNumber = (id: string): string => id.replace(/^(\d{3})(\d{3,4})(\d{4})$/, "$1 $2 $3");
 
-export const blankSlide = (): Slide => ({ title: "", text: "", notes: "", picture: null, hidden: false });
+export const blankSlide = (): Slide => ({ title: "", text: "", notes: "", picture: null, whole: false, hidden: false });
 export const shownSlides = (all: Slide[]): Slide[] => all.filter((s) => !s.hidden);
 
 // ── fitting words on a slide ─────────────────────────────────────────────────

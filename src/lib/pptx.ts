@@ -6,10 +6,10 @@ import { NOTES_MAX, SLIDES_MAX, TEXT_MAX, TITLE_MAX } from "./run-class";
 
 export const FILE_MAX = 100 * 1024 * 1024;
 const XML_MAX = 8 * 1024 * 1024, MEDIA_MAX = 40 * 1024 * 1024, ENTRIES_MAX = 10_000;
-export type PptxNo = "too_big" | "old_format" | "bad_file" | "no_slides";
+export type PptxNo = "too_big" | "old_format" | "bad_file" | "no_slides" | "bad_pdf" | "locked_pdf";
 export class PptxError extends Error { constructor(public readonly code: PptxNo) { super(code); } }
 
-export interface ReadSlide { title: string; text: string; notes: string; hidden: boolean; picture: { name: string; bytes: Uint8Array } | null }
+export interface ReadSlide { title: string; text: string; notes: string; hidden: boolean; whole: boolean; picture: { name: string; bytes: Uint8Array } | null }
 /** left: what didn't come over, slide by slide, in plain words. */
 export interface ReadDeck { slides: ReadSlide[]; left: { slide: number; what: string }[]; more: number }
 
@@ -187,7 +187,7 @@ export async function readPptx(bytes: Uint8Array): Promise<ReadDeck> {
     if (title.length > TITLE_MAX) miss("the end of a very long title");
     if (body.length > TEXT_MAX) miss("the end of a very long text");
     if (notes.length > NOTES_MAX) miss("the end of very long notes");
-    out.slides.push({ title: title.slice(0, TITLE_MAX), text: body.slice(0, TEXT_MAX), notes: notes.slice(0, NOTES_MAX), hidden: first(doc, "sld")?.at.show === "0", picture });
+    out.slides.push({ title: title.slice(0, TITLE_MAX), text: body.slice(0, TEXT_MAX), notes: notes.slice(0, NOTES_MAX), hidden: first(doc, "sld")?.at.show === "0", whole: false, picture });
   }
   if (!out.slides.length) throw new PptxError("bad_file");
   return out;

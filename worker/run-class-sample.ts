@@ -29,7 +29,7 @@ function nights(c: SampleClass) {
 
 // ── slides ───────────────────────────────────────────────────────────────────
 
-const s = (title: string, text = "", notes = "", more: Partial<Slide> = {}): Slide => ({ title, text, notes, picture: null, hidden: false, ...more });
+const s = (title: string, text = "", notes = "", more: Partial<Slide> = {}): Slide => ({ title, text, notes, picture: null, whole: false, hidden: false, ...more });
 interface Save { id: string; on: string; by: string; title: string; slides: Slide[] }
 const pictures = new Map<string, Uint8Array>();
 let made = 0;

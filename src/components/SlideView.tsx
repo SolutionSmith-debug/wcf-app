@@ -3,6 +3,11 @@ import { pictureSrc } from "../lib/run-class-api";
 
 /** One slide, drawn in WCF's look at whatever width it is given. Always light: it goes to everyone on the Zoom call. */
 export function SlideView({ slide: s, n, label, src = pictureSrc }: { slide: Slide; n?: number; label?: string; src?: (picture: string) => string }) {
+  if (s.whole && s.picture) return (
+    <div className="slide slide-whole" role="group" aria-label={label ?? (n ? `Slide ${n}` : "Slide")}>
+      <img src={src(s.picture)} alt={[s.title, ...pointsOf(s.text).map((p) => p.text)].filter(Boolean).join(". ") || "The picture on this slide"} />
+    </div>
+  );
   const points = pointsOf(s.text), opener = points.length === 0 && !s.picture;
   const { size } = fit(s.text, !!s.picture);
   const lists: { text: string; under: string[] }[] = [];
