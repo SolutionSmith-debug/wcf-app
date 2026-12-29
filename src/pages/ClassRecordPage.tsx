@@ -98,7 +98,7 @@ function RecordForm({ d, was, submit, run, onDone, onCancel }: {
   const [v, setV] = useState<Typed>({
     // The counts start as the app's own once there are any. The times never do: people join early and leave late.
     heldOn: was ? s(was.heldOn) : s(d.planned.date), start: s(was?.start), end: s(was?.end), minutes: s(was?.minutes), expected: was ? s(was.expected) : app.people ? s(app.expected) : "", present: was ? s(was.present) : s(app.people && cameOf(app.people)),
-    covered: s(was?.covered), materials: s(was?.materials), assignment: s(was?.assignment), went: s(was?.went), off: s(was?.off), taught: s(was?.taught), why: "",
+    covered: s(was?.covered), materials: s(was?.materials), assignment: s(was?.assignment), went: s(was?.went), off: s(was?.off), taught: was ? s(was.taught) : s(d.signer), why: "",
   });
   const [err, setErr] = useState<{ field: string; text: string } | null>(null), [busy, setBusy] = useState(false);
   const id = (k: string) => `${base}-${k}`, set = (k: keyof Typed) => (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value }));
@@ -205,7 +205,7 @@ function Checks({ d, r, onDone }: { d: RecordDetail; r: ClassRecord; onDone: (x:
         {line("Review", r.reviewed, stage === "counted" ? "Not reviewed yet" : "After the attendance")}
       </ol>
       {(d.can.count || d.can.review) && !back && (
-        <CheckForm key={stage} which={d.can.count ? "count" : "review"} needsNote={d.can.count && !same} run={(name, note) => recordsApi.check(r.id, r.seen, d.can.count ? "count" : "review", name, note)}
+        <CheckForm key={stage} signer={d.signer} which={d.can.count ? "count" : "review"} needsNote={d.can.count && !same} run={(name, note) => recordsApi.check(r.id, r.seen, d.can.count ? "count" : "review", name, note)}
           onDone={(x) => onDone(x, d.can.count ? "Attendance is checked. The review is next, by someone else." : "The record is reviewed.")}>
           {d.can.count ? (
             <>
@@ -217,16 +217,16 @@ function Checks({ d, r, onDone }: { d: RecordDetail; r: ClassRecord; onDone: (x:
       )}
       {!d.can.count && !d.can.review && d.can.why && (stage === "filed" || stage === "counted") && <p className="hint">{WHY[d.can.why]}</p>}
       {d.can.back && (back
-        ? <CheckForm which="back" needsNote run={(name, fix) => recordsApi.back(r.id, r.seen, name, fix ?? "")} onDone={(x) => onDone(x, "Sent back. Whoever filed it sees what to fix.")} onCancel={() => setBack(false)} />
+        ? <CheckForm signer={d.signer} which="back" needsNote run={(name, fix) => recordsApi.back(r.id, r.seen, name, fix ?? "")} onDone={(x) => onDone(x, "Sent back. Whoever filed it sees what to fix.")} onCancel={() => setBack(false)} />
         : <p><button type="button" className="btn-line" onClick={() => setBack(true)}>Send it back for a fix</button></p>)}
     </Section>
   );
 }
 
-function CheckForm({ which, needsNote, run, onDone, onCancel, children }: {
-  which: "count" | "review" | "back"; needsNote: boolean; run: (name: string, note: string | null) => Promise<RecordDetail>; onDone: (x: RecordDetail) => void; onCancel?: () => void; children?: ReactNode;
+function CheckForm({ which, signer, needsNote, run, onDone, onCancel, children }: {
+  signer: string | null; which: "count" | "review" | "back"; needsNote: boolean; run: (name: string, note: string | null) => Promise<RecordDetail>; onDone: (x: RecordDetail) => void; onCancel?: () => void; children?: ReactNode;
 }) {
-  const id = useId(), [name, setName] = useState(""), [note, setNote] = useState(""), [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
+  const id = useId(), [name, setName] = useState(signer ?? ""), [note, setNote] = useState(""), [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const go = async (e: FormEvent) => {
     e.preventDefault();
     if (needsNote && !note.trim()) return setErr(which === "back" ? "Say what needs fixing." : "Say where the right numbers come from.");

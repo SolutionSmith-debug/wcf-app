@@ -24,7 +24,7 @@ const no = (code: string) => new SalesforceError("bad_request", "sample", code);
 const TEACHES = "Sample Facilitator", GUEST = "Sample Guest", RATE = 40, THREE = "a0YSAMPLE000003", FIVE = "a0YSAMPLE000005";
 let rows: Row[] | null = null, rates: ClassRate[] = [];
 function build(): Row[] {
-  rates = [{ id: nextId(), vendor: TEACHES, rate: RATE, starts: sampleDay(-400), ends: null, source: "The made-up facilitator agreement, signed by Sample Director", addedBy: "Sample Staff", changedOn: ago(130) }];
+  rates = [{ id: nextId(), vendor: TEACHES, rate: RATE, starts: sampleDay(-400), ends: null, source: "The made-up facilitator agreement, signed by Sample Director", addedBy: "Sample Staff", addedOn: ago(130), changedOn: ago(130) }];
   const bill = (week: number, daysAgo: number, again = 0, rate = RATE): LineInput => ({ week, again, day: sampleDay(-daysAgo), units: 1, rate, amount: rate });
   const row = (number: string, issued: number, cohort: string, lines: LineInput[], steps: [StepKind, number, string | null][], more: Partial<Row> = {}): Row => {
     const last = steps.filter(([s]) => s === "agrees" || s === "hold" || s === "returned").at(-1);
@@ -92,7 +92,7 @@ export function sampleInvoiceSave(step: SampleStep, body: Record<string, unknown
   if (had) return { ...told(who), id: had };
   const done = (id: string) => { if (key) keys.set(key, id); return { ...told(who), id }; };
   if (step === "rate") {
-    const { vendor, rate, starts, ends, source } = body as unknown as RateSave, r: ClassRate = { id: nextId(), vendor, rate, starts, ends, source, addedBy: who, changedOn: now() };
+    const { vendor, rate, starts, ends, source } = body as unknown as RateSave, r: ClassRate = { id: nextId(), vendor, rate, starts, ends, source, addedBy: who, addedOn: now(), changedOn: now() };
     rateFits(r);
     rates.push(r);
     return done(r.id);

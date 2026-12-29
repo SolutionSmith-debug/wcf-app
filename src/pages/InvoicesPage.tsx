@@ -85,7 +85,7 @@ function One({ i, d, at, onDone }: { i: Invoice; d: InvoiceDesk; at: Standing; o
       {i.flags.length > 0 && <ul className="inv-whole">{i.flags.map((f) => <li key={f}><Found stop={isStop(f)}>{wholeText(i, f)}</Found></li>)}</ul>}
       {i.cohortId && offered(track, "resiliency") && <p><a className="go" href={recordsHref(i.cohortId)} onClick={onLink}>Open the class records</a></p>}
 
-      {(at === "check" || at === "hold") && <CheckForm i={i} stops={stops} onDone={onDone} />}
+      {(at === "check" || at === "hold") && <CheckForm i={i} signer={d.signer} stops={stops} onDone={onDone} />}
       {at === "pay" && (
         <div className="inv-do">
           <h3>Was it paid?</h3>
@@ -93,7 +93,7 @@ function One({ i, d, at, onDone }: { i: Invoice; d: InvoiceDesk; at: Standing; o
           <OpForm fields={[{ name: "day", label: "Day it was paid", kind: "date", required: true }]} initial={{ day: d.today }} submit="Record it" red inline text={invoiceErrorText} run={(b) => invoicesApi.paid(i, String(b.day))} onDone={(x) => onDone(x, "Recorded as paid.")} />
         </div>
       )}
-      {doing === "reopen" && <ReopenForm i={i} onDone={onDone} onClose={shut} />}
+      {doing === "reopen" && <ReopenForm i={i} signer={d.signer} onDone={onDone} onClose={shut} />}
       {doing === "remove" && (
         <div className="inv-sure" role="group" aria-label={`Take invoice ${i.number} off the list`}>
           <p>Take it off the list? What was typed goes with it.</p>
@@ -152,8 +152,8 @@ function Lines({ i }: { i: Invoice }) {
 // ── the check ────────────────────────────────────────────────────────────────
 
 /** A note and a typed name, with the first thing missing said in words. */
-function useSigned() {
-  const id = useId(), [name, setName] = useState(""), [note, setNote] = useState(""), [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
+function useSigned(signer: string | null) {
+  const id = useId(), [name, setName] = useState(signer ?? ""), [note, setNote] = useState(""), [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const send = async (needsNote: boolean, run: (name: string, note: string | null) => Promise<void>) => {
     if (needsNote && !note.trim()) return setErr("Say why in the note.");
     if (!/\p{L}.*\p{L}/u.test(name)) return setErr("Type your own first and last name.");
@@ -178,8 +178,8 @@ const PICKS: { key: Outcome; label: string; button: string; note: string; said: 
   { key: "returned", label: "Send it back to the instructor", button: "Mark it sent back", note: "What has to be corrected", said: "Marked as sent back. Tell the instructor yourself: the app sends nothing." },
 ];
 
-function CheckForm({ i, stops, onDone }: { i: Invoice; stops: boolean; onDone: Done }) {
-  const id = useId(), s = useSigned(), can = !stops && !i.mine, picks = PICKS.filter((p) => p.key !== "agrees" || can), [pick, setPick] = useState<Outcome | null>(null), p = PICKS.find((x) => x.key === pick);
+function CheckForm({ i, signer, stops, onDone }: { i: Invoice; signer: string | null; stops: boolean; onDone: Done }) {
+  const id = useId(), s = useSigned(signer), can = !stops && !i.mine, picks = PICKS.filter((p) => p.key !== "agrees" || can), [pick, setPick] = useState<Outcome | null>(null), p = PICKS.find((x) => x.key === pick);
   const look = flagsOf(i).length > 0, needed = p ? p.key !== "agrees" || look : false;
   const go = (e: FormEvent) => {
     e.preventDefault();
@@ -201,8 +201,8 @@ function CheckForm({ i, stops, onDone }: { i: Invoice; stops: boolean; onDone: D
   );
 }
 
-function ReopenForm({ i, onDone, onClose }: { i: Invoice; onDone: Done; onClose: () => void }) {
-  const s = useSigned();
+function ReopenForm({ i, signer, onDone, onClose }: { i: Invoice; signer: string | null; onDone: Done; onClose: () => void }) {
+  const s = useSigned(signer);
   const go = (e: FormEvent) => { e.preventDefault(); void s.send(true, async (name, note) => onDone(await invoicesApi.reopen(i, name, note ?? ""), "It is back under To check.")); };
   return (
     <form className="stack inv-do" onSubmit={go} onChange={() => s.setErr(null)} noValidate>
@@ -282,7 +282,7 @@ function RateChange({ r, onDone, onClose }: { r: ClassRate; onDone: Done; onClos
   return (
     <div className="inv-do">
       <h3>{r.vendor}, {money(r.rate)} from {shortDate(r.starts)}</h3>
-      <p className="hint">A new rate is a new line: give this one its last day, then add the new one.</p>
+      <p className="hint">{r.addedBy && r.addedOn && `Added by ${r.addedBy} on ${shortDate(r.addedOn)}. `}A new rate is a new line: give this one its last day, then add the new one.</p>
       <OpForm fields={[{ name: "ends", label: "Last day it counts", kind: "date" }]} initial={{ ends: r.ends }} submit="Save the last day" red inline text={invoiceErrorText} run={(b) => invoicesApi.endRate(r, (b.ends as string | null) ?? null)} onDone={(x) => onDone(x, "Saved.")} />
       {sure ? (
         <div className="inv-sure" role="group" aria-label="Take this rate off the list">

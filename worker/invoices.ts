@@ -24,7 +24,7 @@ import {
   type BillableNight, type ClassRate, type Invoice, type InvoiceDesk, type InvoiceLine, type InvoiceSave, type InvoiceStep, type LineInput, type RateSave,
 } from "../src/lib/invoices";
 import { useMock } from "./data";
-import { handleSfError, isSampleId, isSfId, jsonObject, requireAppWrite, requireSession, validId, type C } from "./guard";
+import { handleSfError, isSampleId, isSfId, jsonObject, requireAppWrite, requireSession, signerOf, validId, type C } from "./guard";
 import { sampleInvoiceSave, sampleInvoices, type SampleStep } from "./invoices-sample";
 import { line, list, ymd } from "./member-events";
 import { todayEt } from "./mock";
@@ -81,17 +81,17 @@ export function shapeInvoice(x: Record<string, unknown>): Invoice {
 function shapeRate(x: Record<string, unknown>): ClassRate[] {
   const id = rid(x.id), vendor = line(x.vendor, MAX.vendor), starts = ymd(x.starts);
   return id && vendor && starts && isMoney(x.rate) && typeof x.changedOn === "string"
-    ? [{ id, vendor, rate: x.rate, starts, ends: ymd(x.ends), source: line(x.source, MAX.words), addedBy: say(x.addedBy, 121), changedOn: line(x.changedOn, 30) }] : [];
+    ? [{ id, vendor, rate: x.rate, starts, ends: ymd(x.ends), source: line(x.source, MAX.words), addedBy: say(x.addedBy, 121), addedOn: iso(x.addedOn), changedOn: line(x.changedOn, 30) }] : [];
 }
 function shapeNight(x: Record<string, unknown>): BillableNight[] {
   return isNight(x.week, x.again) && isStage(x.stage)
     ? [{ week: x.week as number, again: x.again as number, date: ymd(x.date), stage: x.stage, sessionId: say(x.sessionId, 40), happened: say(x.happened, 12), heldOn: ymd(x.heldOn), taught: say(x.taught, MAX.vendor) }] : [];
 }
-export function shapeDesk(raw: unknown): InvoiceDesk {
+export function shapeDesk(raw: unknown, signer: string | null = null): InvoiceDesk {
   const o = obj(raw);
   if (!Array.isArray(o.invoices)) throw new SalesforceError("upstream", "no list of invoices");
   return {
-    today: todayEt(), invoices: list(o.invoices).slice(0, 1000).map(shapeInvoice), rates: list(o.rates).slice(0, 500).flatMap(shapeRate),
+    signer, today: todayEt(), invoices: list(o.invoices).slice(0, 1000).map(shapeInvoice), rates: list(o.rates).slice(0, 500).flatMap(shapeRate),
     classes: list(o.classes).slice(0, 200).flatMap((k) => { const id = classId(k.id); return id ? [{ id, name: line(k.name, 80), nights: list(k.nights).slice(0, 28).flatMap(shapeNight) }] : []; }),
   };
 }
@@ -146,7 +146,7 @@ export function cleanRate(b: Record<string, unknown> | null): Checked<RateSave> 
 
 invoices.get("/", async (c) => {
   try {
-    return c.json(shapeDesk(mock(c) ? sampleInvoices(c.get("session").displayName) : await apex<unknown>(c.env, c.get("session"), "GET", "/invoices/list")));
+    return c.json(shapeDesk(mock(c) ? sampleInvoices(c.get("session").displayName) : await apex<unknown>(c.env, c.get("session"), "GET", "/invoices/list"), signerOf(c)));
   } catch (e) {
     return handleSfError(c, e);
   }
@@ -159,7 +159,7 @@ async function change(c: C, step: SampleStep, body: Record<string, unknown>, wha
   let raw: unknown, desk: InvoiceDesk;
   try {
     raw = mock(c) ? sampleInvoiceSave(step, body, s.displayName) : await apex<unknown>(c.env, s, "POST", `/invoices/${step}`, undefined, body);
-    desk = shapeDesk(raw);
+    desk = shapeDesk(raw, signerOf(c));
   } catch (e) {
     const code = e instanceof SalesforceError ? e.apexCode ?? e.code : "error", why = REASONS.find((r) => r === code);
     await log(why || (e instanceof SalesforceError && e.code === "forbidden") ? "denied" : "error", about, code);

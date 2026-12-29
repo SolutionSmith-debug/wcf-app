@@ -45,9 +45,9 @@ export interface Invoice {
   mine: boolean; changedOn: string;
 }
 /** What WCF agreed to pay one instructor for one class, recorded here after it was approved somewhere else. */
-export interface ClassRate { id: string; vendor: string; rate: number; starts: string; ends: string | null; source: string; addedBy: string | null; changedOn: string }
-/** Oldest first, as they were typed in. */
-export interface InvoiceDesk { today: string; invoices: Invoice[]; rates: ClassRate[]; classes: InvoiceClass[] }
+export interface ClassRate { id: string; vendor: string; rate: number; starts: string; ends: string | null; source: string; addedBy: string | null; addedOn: string | null; changedOn: string }
+/** Oldest first, as they were typed in. signer: who is signed in, when people have a name and PIN of their own under this login. */
+export interface InvoiceDesk { signer: string | null; today: string; invoices: Invoice[]; rates: ClassRate[]; classes: InvoiceClass[] }
 
 export interface InvoiceSave {
   id: string | null; vendor: string; number: string; issued: string; cohort: string; total: number; adjustment: number; adjustWhy: string | null; lines: LineInput[];

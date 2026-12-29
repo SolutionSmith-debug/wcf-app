@@ -19,7 +19,7 @@ const RAW = {
   flags: [], lines: [RAW_LINE], history: [{ on: "2026-12-28T15:20:00Z", by: "Seth", step: "added", name: null, note: null, changes: [] }], mine: false, changedOn: SEEN,
 };
 const DESK = {
-  invoices: [RAW], rates: [{ id: RATE, vendor: "Sam Sample", rate: 41.5, starts: "2026-01-01", ends: null, source: "A made-up agreement", addedBy: "Pat", changedOn: SEEN }],
+  invoices: [RAW], rates: [{ id: RATE, vendor: "Sam Sample", rate: 41.5, starts: "2026-01-01", ends: null, source: "A made-up agreement", addedBy: "Pat", addedOn: SEEN, changedOn: SEEN }],
   classes: [{ id: COHORT, name: "Cohort 9", nights: [{ week: 1, again: 0, date: "2026-12-14", stage: "done", sessionId: "2026-Q4-C01-W01", happened: "held", heldOn: "2026-12-14", taught: "Sam Sample" }] }],
 };
 const inv = (more: Partial<Invoice> = {}): Invoice => ({ ...shapeDesk(DESK).invoices[0], ...more });
@@ -134,6 +134,22 @@ describe("saving", () => {
       expect(await send(`/${ID}/check`, { seen: SEEN, outcome: "agrees", name: "Pat Checker", note: null })).toEqual({ status: 409, body: { error: why } });
     }
     expect((await log()).every((r) => r.outcome === "denied")).toBe(true);
+  });
+});
+
+describe("people under a shared login", () => {
+  it("fills in the name of whoever gave their PIN, and puts it in the history where Salesforce has only the login", async () => {
+    const cookie = await signIn(), person = "prfAAAAAAAAAAAAAAA", at = Date.parse("2026-12-28T15:20:00Z") / 1000, get = async () => (await call(live, `${BASE}/api/finance/invoices`, { cookie })).json<InvoiceDesk>();
+    expect((await get()).signer).toBeNull();
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO staff_profiles (id, login_id, login_name, first_name, last_name, name, sign_in, sign_in_key, created_at) VALUES (?, ?, 'Pat Staff', 'Alex', 'Jones', 'Alex Jones', 'Jones', 'jones', 0)").bind(person, USER),
+      env.DB.prepare("UPDATE sessions SET profile_id = ?, profile_name = 'Alex Jones' WHERE sf_user_id = ?").bind(person, USER),
+      env.DB.prepare("INSERT INTO audit_log (at, sf_user_id, actor_name, action, record_id, outcome) VALUES (?, ?, 'Alex Jones', 'invoice.add', ?, 'ok')").bind(at + 1, USER, ID),
+    ]);
+    answer = { ...DESK, invoices: [{ ...RAW, history: [{ ...RAW.history[0], by: "Pat Staff" }] }] };
+    const d = await get();
+    expect([d.signer, d.invoices[0].history[0].by]).toEqual(["Alex Jones", "Alex Jones"]);
+    await env.DB.prepare("DELETE FROM staff_profiles").run();
   });
 });
 

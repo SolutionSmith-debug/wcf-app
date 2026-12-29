@@ -164,7 +164,7 @@ global with sharing class WCF_AppInvoices {
                     'paidOn' => ymd(i.Paid_On__c), 'flags' => flagsOf(i), 'lines' => rows, 'history' => steps(i.History__c), 'mine' => mine(i), 'changedOn' => seenOf(i.LastModifiedDate) });
             }
             for (WCF_Class_Rate__c r : rates) onFile.add(new Map<String, Object>{ 'id' => r.Id, 'vendor' => r.Vendor__c, 'rate' => r.Rate__c, 'starts' => ymd(r.Starts_On__c), 'ends' => ymd(r.Ends_On__c), 'source' => r.Source__c,
-                'addedBy' => r.CreatedBy.Name, 'changedOn' => seenOf(r.LastModifiedDate) });
+                'addedBy' => r.CreatedBy.Name, 'addedOn' => r.CreatedDate, 'changedOn' => seenOf(r.LastModifiedDate) });
             List<Object> shown = new List<Object>();
             for (Map<String, Object> c : classes) {
                 List<Object> ns = new List<Object>();
@@ -449,7 +449,7 @@ global with sharing class WCF_AppInvoices {
         List<WCF_Class_Invoice_Line__c> lines(Set<Id> ids) {
             return [SELECT Id, Invoice__c, Position__c, Week__c, Again__c, Held_On__c, Units__c, Rate__c, Amount__c FROM WCF_Class_Invoice_Line__c WHERE Invoice__c IN :ids ORDER BY Invoice__c, Position__c LIMIT 10000];
         }
-        List<WCF_Class_Rate__c> rates() { return [SELECT Id, Vendor__c, Rate__c, Starts_On__c, Ends_On__c, Source__c, Save_Key__c, CreatedBy.Name, LastModifiedDate FROM WCF_Class_Rate__c ORDER BY Vendor__c, Starts_On__c DESC LIMIT 500]; }
+        List<WCF_Class_Rate__c> rates() { return [SELECT Id, Vendor__c, Rate__c, Starts_On__c, Ends_On__c, Source__c, Save_Key__c, CreatedBy.Name, CreatedDate, LastModifiedDate FROM WCF_Class_Rate__c ORDER BY Vendor__c, Starts_On__c DESC LIMIT 500]; }
         Boolean has(String key, Id but) { return [SELECT COUNT() FROM WCF_Class_Invoice__c WHERE Invoice_Key__c = :key AND Id != :but] > 0; }
         Id byKey(String key) {
             List<WCF_Class_Invoice__c> found = [SELECT Id FROM WCF_Class_Invoice__c WHERE Save_Key__c = :key];
