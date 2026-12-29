@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { api } from "../lib/api";
 import { onLink, type Route } from "../lib/router";
+import { forgetSaves } from "../lib/save-once";
 import { TRACK_LABEL, offered, type MyTrack, type TrackKey } from "../lib/tracks";
 import type { SessionInfo } from "../lib/types";
 import { LegalFooter } from "./LegalFooter";
@@ -89,7 +91,7 @@ const UNDER_MORE = new Set<Route["name"]>(PAGES.map((x) => x.route).filter((r) =
 
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
-  home: "Home", teamChat: "Team chat", work: "Everything waiting", person: "Person", mergePair: "Two records side by side", merge: "Record merge", people: "People", resiliency: "Resiliency", teams: "Resiliency teams", nextClass: "Next class", classNotes: "Class notes", classPeople: "Class dashboard", classPerson: "One person in a class", runClass: "Run a class", missionBrief: "Mission Brief", classSlides: "Class slides", formTime: "Time on forms", k9: "Service Dog", dogReview: "Application review", dogs: "Dogs", dog: "One dog", handlerUploads: "Handler uploads",
+  home: "Home", teamChat: "Team chat", work: "Everything waiting", person: "Person", mergePair: "Two records side by side", merge: "Record merge", people: "People", resiliency: "Resiliency", teams: "Resiliency teams", nextClass: "Next class", classNotes: "Class notes", classPeople: "Class dashboard", classPerson: "One person in a class", runClass: "Run a class", missionBrief: "Mission Brief", classSlides: "Class slides", classRecords: "Class records", classRecord: "Class record", formTime: "Time on forms", k9: "Service Dog", dogReview: "Application review", dogs: "Dogs", dog: "One dog", handlerUploads: "Handler uploads",
   summary: "Summaries", systems: "Systems & Governance", staffAccess: "Staff access", training: "Handler training", trainingSessions: "One-on-one sessions", trainingSession: "One-on-one session", dogLessons: "3D dog lessons", weeklyChecks: "Weekly checks", workbook: "Workbook questions", time: "My time", finance: "Finances", store: "Shop", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
   approvals: "Approvals", board: "Board review", boardCycle: "Board review", boardRoster: "Board roster", boardRegister: "Governance register",
   registrations: "State registrations", registration: "State registration",
@@ -99,9 +101,33 @@ const TITLES: Partial<Record<Route["name"], string>> = {
   dropoff: "Where people drop off", progress: "Participant progress", websiteEvents: "Website events", appEvents: "App events", marketing: "Ads and website results", donorPages: "Donor pages", sponsorShare: "Photos for sponsors", fitness: "Member fitness", labs: "Blood work", personLabs: "Blood work", eventSignups: "Event sign-ups", eventSignupsEvent: "Event sign-ups", eventSignupsPerson: "Event sign-ups", largeEvents: "Large events", largeEvent: "Large event", eventPlan: "Event", forum: "Member community",
 };
 
+/** Hands a shared login to the next person: they give their own PIN, with no second Salesforce sign-in. */
+export function SwitchPerson() {
+  const [busy, setBusy] = useState(false), [wrong, setWrong] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    setWrong(false);
+    try {
+      await api.profileLeave();
+      forgetSaves();
+      // The whole page is loaded again, so nothing this person had open stays in it.
+      location.assign("/");
+    } catch {
+      setBusy(false);
+      setWrong(true);
+    }
+  };
+  return (
+    <>
+      <button type="button" className="link-btn" disabled={busy} onClick={() => void go()}>{wrong ? "Try again: switch person" : "Switch person"}</button>
+      {wrong && <span className="sr-only" role="alert">That didn&rsquo;t work. Try again, or choose Sign out.</span>}
+    </>
+  );
+}
+
 export function Shell(props: { session: SessionInfo; route: Route; onSignOut: () => void; children: ReactNode }) {
   const { session, route } = props;
-  const page = route.name === "person" ? `person/${route.id}` : route.name === "classPerson" ? `class/${route.id}` : route.name === "personLabs" ? `labs/${route.id}` : route.name === "boardCycle" ? `board/${route.id}` : route.name === "checkinEvent" ? `checkin/${route.id}` : route.name === "dogReview" ? `application/${route.id}` : route.name === "trainingSession" ? `session/${route.id}` : route.name === "dog" ? `dog/${route.id}` : route.name === "givingDonor" ? `giving/${route.id}`
+  const page = route.name === "person" ? `person/${route.id}` : route.name === "classPerson" ? `class/${route.id}` : route.name === "classRecord" ? `record/${route.cohort}/${route.week}/${route.again}` : route.name === "personLabs" ? `labs/${route.id}` : route.name === "boardCycle" ? `board/${route.id}` : route.name === "checkinEvent" ? `checkin/${route.id}` : route.name === "dogReview" ? `application/${route.id}` : route.name === "trainingSession" ? `session/${route.id}` : route.name === "dog" ? `dog/${route.id}` : route.name === "givingDonor" ? `giving/${route.id}`
     : route.name === "eventSignupsEvent" || route.name === "eventSignupsPerson" ? `${route.name}/${route.id}`
     : route.name === "eventPlan" ? `events/${route.id}/${route.view}` : route.name === "largeEvent" ? `large/${route.id}/${route.view}`
     : route.name === "mergePair" ? `merge/${route.keep}/${route.gone}` : route.name === "merge" ? `merge/${route.id}` : route.name;
@@ -125,8 +151,8 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
   // one event or person in Event sign-ups, with its door and costs, and one large event in Large events. The full list of work opens from Home.
   const mine = session.mine, facilitator = mine.track === "facilitator";
   // Someone who only runs classes has the class dashboard as Home and Run a class in the menu itself.
-  const forFacilitator: Partial<Record<Route["name"], Route["name"]>> = { classPeople: "home", classPerson: "home", classNotes: "home", runClass: "runClass", classSlides: "runClass", missionBrief: "runClass" };
-  const current = facilitator && forFacilitator[route.name] ? forFacilitator[route.name]! : BOARD.includes(route.name) ? "board" : ["teams", "nextClass", "classNotes", "classPeople", "classPerson", "formTime", "runClass", "classSlides", "missionBrief"].includes(route.name) ? "resiliency" : route.name === "dogReview" ? "k9" : route.name === "trainingSessions" || route.name === "trainingSession" ? "training" : route.name === "dog" ? "dogs" : route.name === "checkinEvent" || route.name === "checkinScan" ? "checkin"
+  const forFacilitator: Partial<Record<Route["name"], Route["name"]>> = { classPeople: "home", classPerson: "home", classNotes: "home", runClass: "runClass", classSlides: "runClass", missionBrief: "runClass", classRecords: "runClass", classRecord: "runClass" };
+  const current = facilitator && forFacilitator[route.name] ? forFacilitator[route.name]! : BOARD.includes(route.name) ? "board" : ["teams", "nextClass", "classNotes", "classPeople", "classPerson", "formTime", "runClass", "classSlides", "missionBrief", "classRecords", "classRecord"].includes(route.name) ? "resiliency" : route.name === "dogReview" ? "k9" : route.name === "trainingSessions" || route.name === "trainingSession" ? "training" : route.name === "dog" ? "dogs" : route.name === "checkinEvent" || route.name === "checkinScan" ? "checkin"
     : route.name === "giving" || route.name === "givingDonor" || route.name === "thankYous" || route.name === "geography" ? "development"
     : route.name === "person" || route.name === "mergePair" || route.name === "merge" ? "people"
     : route.name === "eventSignupsEvent" || route.name === "eventSignupsPerson" || route.name === "eventPlan" ? "eventSignups" : route.name === "largeEvent" ? "largeEvents"
@@ -155,12 +181,13 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
           <img src="/brand-white.png" alt="Warriors Choice Foundation" width="292" height="38" />
           <span className="brand-room">Team Room</span>
         </a>
-        <div className="top-right">
+        <div className={session.profiles ? "top-right with-switch" : "top-right"}>
           {!facilitator && <QuickFind pages={groups.flatMap((g) => g.items)} />}
           <ChatBell route={route} />
           {!facilitator && <AlertBell route={route} />}
           <span className="org" title="Which Salesforce org this app is reading">{session.org}</span>
           <span className="who">{session.user.name}{mine.track && <span className="who-track">{TRACK_LABEL[mine.track]}</span>}</span>
+          {session.profiles && <span className="top-switch"><SwitchPerson /></span>}
           <button type="button" className="link-btn" onClick={props.onSignOut}>Sign out</button>
         </div>
       </header>

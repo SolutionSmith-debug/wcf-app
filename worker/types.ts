@@ -95,6 +95,10 @@ export interface Env {
    * their objects are in that org. It still stays closed to members until a WCF super admin opens it.
    */
   MEMBER_COMMUNITY?: string;
+  /**
+   * "1" = after "Log in with Salesforce" each person signs in with their own last name and PIN (worker/staff-profiles.ts). Needs MEMBER_KEY.
+   */
+  STAFF_PROFILES?: string;
   /** "1" = "Health studies" on the Community page: new studies from PubMed, by themselves (worker/health-studies.ts). */
   HEALTH_STUDIES?: string;
   /** The address PubMed can write to if the app asks too much of it. Its rules ask for one. Set by WCF, never in this repo. */
@@ -368,7 +372,14 @@ export interface StaffSession {
   agentGrant?: boolean;
   sfUserId: string;
   sfOrgId: string;
+  /** The person using it: their profile's name, or the login's when nobody has given a PIN (or profiles are off). */
   displayName: string;
+  /** The person using a shared login (staff_profiles). Salesforce never gets it. */
+  profileId?: string | null;
+  /** Their own participant record, when a super admin linked it: closed to them (own-record.ts). */
+  ownContact?: string | null;
+  /** The Salesforce login's own name. */
+  loginName?: string;
   instanceUrl: string;
   accessToken: string;
   refreshToken: string | null;

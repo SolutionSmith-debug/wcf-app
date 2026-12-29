@@ -100,6 +100,8 @@
     // WCF_Forum, WCF_MemberForum, WCF_AppForum and their objects are in that org. Even then members see nothing until a
     // WCF super admin opens the community in its settings, and nobody can post while no one holds the moderator role.
     "MEMBER_COMMUNITY": "0",
+    // "1" = after "Log in with Salesforce" each person signs in with their own last name and PIN (Staff access > Profiles). Needs the secret MEMBER_KEY.
+    "STAFF_PROFILES": "0",
     // "1" = "Health studies" on the Community page: new studies from PubMed, shown with nobody at WCF reading them first.
     "HEALTH_STUDIES": "0",
     // The address PubMed's rules ask an app to give. Set in wrangler.local.jsonc. Blank = none is sent.

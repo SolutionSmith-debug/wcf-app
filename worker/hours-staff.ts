@@ -115,7 +115,11 @@ async function change(c: C, step: string, recordId: string, tell: boolean, write
     return handleSfError(c, e);
   }
 }
-const waiting = async (c: C) => shapeWaiting(mock(c) ? mockWaiting(isTrackKey(c.env.DEV_MOCK_TRACK) ? null : c.get("session").displayName) : await sf(c, "GET", "/waiting"));
+const waiting = async (c: C) => {
+  const s = c.get("session"), d = shapeWaiting(mock(c) ? mockWaiting(isTrackKey(c.env.DEV_MOCK_TRACK) ? null : s.displayName) : await sf(c, "GET", "/waiting"));
+  // Their PIN says who they are, also on a login several people share.
+  return s.profileId ? { ...d, signer: s.displayName } : d;
+};
 
 const FIELDS = ["day", "hours", "kind", "place", "details", "tell", "signature"];
 function entry(b: Record<string, unknown> | null, more: string[] = []): { e: WorkEntry; tell: boolean; signature: string } | string {

@@ -153,6 +153,8 @@ function Timer({ data, onChange }: { data: MyTime; onChange: () => void }) {
           {sofar > 12 * 60 && <p className="notice-plain">This timer has been running a long time. If you forgot it, stop it and change the time below.</p>}
           <div><button type="button" className="btn-red" disabled={busy} onClick={stop}>{busy ? "Stopping…" : "Stop timer"}</button></div>
         </div>
+      ) : data.othersTimer ? (
+        <p className="notice-plain">Someone else on this login has a timer running, and a login can have one at a time. Add your time below instead.</p>
       ) : (
         <form className="stack" onSubmit={start} aria-label="Start a timer">
           <div className="time-grid">

@@ -21,6 +21,7 @@ import { SalesforceError, apex, revoke } from "./salesforce";
 import { forgetMyTrack } from "./my-track";
 import { audit, destroyByHash } from "./session";
 import type { Env, Vars } from "./types";
+import { TRACK_OF, type TrackKey } from "../src/lib/tracks";
 import {
   AGENT_ROLE, APP_ROLE, BATCH_MAX, ROLE_NAMES, TRACK_NAMES, cleanReason, isItem, isRefusal, isRole, isSensitive, isTrack, itemTitle, oneSave, trackInfo, whyNot,
   type AccessChange, type AccessItem, type BatchAnswer, type ChangeAnswer, type ChangeStatus, type HeldRole, type Refusal, type RoleChange, type RoleName, type RoleResult,
@@ -235,6 +236,9 @@ function mockChange(v: ChangeInput, by: string): AccessItem[] | Refusal {
 // ── routes ───────────────────────────────────────────────────────────────────
 
 const overview = async (c: C): Promise<StaffAccessData> => cleanStaffAccess(await apex<unknown>(c.env, c.get("session"), "GET", "/access", undefined, undefined, BASE));
+/** Every login that can open the app, with its track: for the people under each (staff-profiles.ts). Super admins only, like the page. */
+export const staffLogins = async (c: C): Promise<{ id: string; name: string; track: TrackKey | null }[]> =>
+  (await overview(c)).people.filter((p) => p.active && p.roles.some((r) => r.name === APP_ROLE)).map((p) => ({ id: p.userId, name: p.name, track: p.tracks.length ? TRACK_OF[p.tracks[0]] : null }));
 
 staffAccess.get("/", async (c) => {
   if (Object.keys(c.req.queries()).length) return c.json({ error: "bad_request" }, 400);

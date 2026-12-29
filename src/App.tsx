@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react"
 import { ApiError, api, SIGNED_OUT_EVENT } from "./lib/api";
 import { navigate, useRoute, type Route } from "./lib/router";
 import { useIdleLogout } from "./lib/useIdleLogout";
+import { setStaffPageMark } from "./lib/page-mark";
 import { forgetSaves } from "./lib/save-once";
 import type { SessionInfo } from "./lib/types";
 import { MyTrackContext } from "./lib/my-track";
@@ -13,6 +14,7 @@ const loadStaffPages = () => import("./StaffPages");
 const StaffPages = lazy(loadStaffPages);
 const MemberApp = lazy(() => import("./member/MemberApp"));
 const TagPage = lazy(() => import("./tag/TagPage"));
+const ProfilePage = lazy(() => import("./pages/ProfilePage"));
 const LegalPage = lazy(() => import("./pages/LegalPage"));
 const RealWcfPage = lazy(() => import("./pages/RealWcfPage"));
 
@@ -44,23 +46,31 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" | "tag" }>
   const check = useCallback(() => {
     setState({ kind: "loading" });
     api.session()
-      .then((session) => setState({ kind: "in", session }))
+      .then((session) => {
+        setStaffPageMark(session.needsProfile ? null : session.page);
+        setState({ kind: "in", session });
+      })
       .catch((e) => setState(e instanceof ApiError && e.status === 401 ? { kind: "out", reason: null } : { kind: "down" }));
   }, []);
   useEffect(check, [check]);
 
   useEffect(() => {
-    const on = (e: Event) => setState({ kind: "out", reason: (e as CustomEvent<string>).detail ?? null });
+    const on = (e: Event) => {
+      const why = (e as CustomEvent<string>).detail ?? null;
+      // The Salesforce sign-in still stands: someone else is using it now, or nobody has given their PIN yet. Ask who it is.
+      if (why === "profile_needed" || why === "someone_else") check();
+      else setState({ kind: "out", reason: why });
+    };
     window.addEventListener(SIGNED_OUT_EVENT, on);
     return () => window.removeEventListener(SIGNED_OUT_EVENT, on);
-  }, []);
+  }, [check]);
 
   // Nothing left from a save stays for the next person to sign in.
   useEffect(() => { if (state.kind === "out") forgetSaves(); }, [state.kind]);
 
   // Whose page this was, for coming back to it: after a quiet sign-out the same person lands where they were, anyone else at Home.
   const whose = useRef<string | null>(null);
-  if (state.kind === "in") whose.current = state.session.page;
+  if (state.kind === "in" && !state.session.needsProfile) whose.current = state.session.page;
 
   const signOut = useCallback(async (reason: string | null = null) => {
     const back = reason === "idle" ? location.pathname + location.search : undefined;
@@ -102,6 +112,8 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" | "tag" }>
   }
 
   if (state.kind === "down") return <CantCheck onRetry={check} />;
+
+  if (state.session.needsProfile) return <ProfilePage was={whose.current} sample={state.session.sampleData} onSignOut={() => void signOut()} />;
 
   return (
     <MyTrackContext.Provider value={state.session.mine}>
