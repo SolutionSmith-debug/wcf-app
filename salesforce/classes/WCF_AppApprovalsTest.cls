@@ -159,6 +159,29 @@ private class WCF_AppApprovalsTest {
         }
     }
 
+    /** Pressing Send again after the answer was lost gives back the request the first press made. */
+    @IsTest
+    static void onePressIsOneRequest() {
+        Map<String, Object> b = message();
+        b.put('saveKey', 'press-0000000000000001');
+        String id = ask('Requester', b);
+        System.assertEquals(id, ask('Requester', b));
+        System.assertEquals(1, [SELECT COUNT() FROM WCF_Approval_Request__c]);
+        System.assertNotEquals(id, ask('Alternate', b), 'the key is only ever this person\'s own');
+        b.put('saveKey', 'press-0000000000000002');
+        System.assertNotEquals(id, ask('Requester', b));
+        System.assertNotEquals(ask('Requester', message()), ask('Requester', message()), 'a save without a key goes on as before');
+        // The field takes a key once, whatever finds nothing first.
+        System.runAs(u('Requester')) {
+            WCF_Approvals.saveKey = u('Requester').Id + ':press-0000000000000001';
+            try {
+                insert new WCF_Approval_Request__c(Request_Type__c = 'K9 operating cost', Title__c = 'Vet', Reason__c = 'Care', Amount__c = 5);
+                System.assert(false, 'should refuse');
+            } catch (DmlException e) { System.assertEquals(StatusCode.DUPLICATE_VALUE, e.getDmlType(0)); }
+            WCF_Approvals.saveKey = null;
+        }
+    }
+
     @IsTest
     static void aRequestWaitsWhileNobodyIsNamed() {
         String id = ask('Requester', new Map<String, Object>{ 'type' => 'merge', 'title' => 'Merge two records', 'reason' => 'Same person',

@@ -188,7 +188,8 @@ export const api = {
   runMerge: (id: string) => req<MergeOne>(`/api/merge/${encodeURIComponent(id)}/run`, { method: "POST", body: "{}" }),
   undoMerge: (id: string, reason: string) => req<MergeOne>(`/api/merge/${encodeURIComponent(id)}/undo`, { method: "POST", body: JSON.stringify({ reason }) }),
   approvals: () => req<ApprovalQueue>("/api/approvals"),
-  askApproval: (ask: ApprovalAsk) => req<ApprovalRequest>("/api/approvals/request", { method: "POST", body: JSON.stringify(ask) }),
+  askApproval: (ask: ApprovalAsk) =>
+    saveOnce("approval", ask, (key) => req<ApprovalRequest>("/api/approvals/request", { method: "POST", body: JSON.stringify(ask), headers: { "X-WCF-Save": key } })),
   decideApproval: (id: string, decision: "approve" | "decline" | "board", note: string | null) =>
     req<ApprovalRequest>(`/api/approvals/${encodeURIComponent(id)}/decide`, { method: "POST", body: JSON.stringify({ decision, note }) }),
   withdrawApproval: (id: string) => req<ApprovalRequest>(`/api/approvals/${encodeURIComponent(id)}/withdraw`, { method: "POST", body: "{}" }),

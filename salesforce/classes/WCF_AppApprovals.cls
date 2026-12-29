@@ -5,7 +5,7 @@
  * every rule whichever way a record is changed.
  *
  *   GET  /services/apexrest/wcfapprovals/v1/queue                   the authority table, and every request this user can see
- *   POST /services/apexrest/wcfapprovals/v1/request  {type, title, reason, ...}       ask for an approval
+ *   POST /services/apexrest/wcfapprovals/v1/request  {type, title, reason, ..., saveKey}   ask for an approval (the same key again: the same request)
  *   POST /services/apexrest/wcfapprovals/v1/decide   {"id","decision":"approve|decline|board","note"}
  *   POST /services/apexrest/wcfapprovals/v1/withdraw {"id"}         the person who asked takes it back while it waits, or an approved merge that hasn't run
  *   POST /services/apexrest/wcfapprovals/v1/done     {"id","evidence"}   the approved action happened; here is the result
@@ -173,13 +173,33 @@ global with sharing class WCF_AppApprovals {
     static void create(Map<String, Object> b) {
         String label = WCF_Approvals.TYPES.get(str(b.get('type')));
         if (label == null) { send(400, err('bad_type')); return; }
+        String key = WCF_SaveOnce.key(b.get('saveKey'), UserInfo.getUserId());
+        Id had = madeWith(key);
+        if (had != null) { send(200, one(had)); return; }
         WCF_Approval_Request__c r = new WCF_Approval_Request__c(
             Request_Type__c = label, Title__c = str(b.get('title')), Reason__c = str(b.get('reason')), Before__c = str(b.get('before')),
             After__c = str(b.get('after')), Audience__c = str(b.get('audience')), Purpose__c = str(b.get('purpose')), Scope__c = str(b.get('scope')),
             Delivery__c = str(b.get('delivery')), Clinical_Data__c = b.get('clinical') == true, Evidence__c = str(b.get('evidence')),
             Recovery_Path__c = str(b.get('recovery')), Touches__c = num(b.get('touches')), Amount__c = num(b.get('amount')));
-        Database.insert(r, AccessLevel.USER_MODE);
+        // The trigger writes the key: nobody has access to that field.
+        WCF_Approvals.saveKey = key;
+        try {
+            Database.insert(r, AccessLevel.USER_MODE);
+        } catch (System.DmlException e) {
+            // Two presses at the same moment: the field takes a key once, and the other press made the request.
+            had = e.getDmlType(0) == StatusCode.DUPLICATE_VALUE ? madeWith(key) : null;
+            if (had == null) throw e;
+            send(200, one(had));
+            return;
+        } finally { WCF_Approvals.saveKey = null; }
         send(200, one(r.Id));
+    }
+
+    /** The request this press already made, if there is one. The key starts with this user's own Id. */
+    static Id madeWith(String key) {
+        if (key == null) return null;
+        List<WCF_Approval_Request__c> had = [SELECT Id FROM WCF_Approval_Request__c WHERE Save_Key__c = :key LIMIT 1];
+        return had.isEmpty() ? null : had[0].Id;
     }
 
     // =========================== helpers ===========================

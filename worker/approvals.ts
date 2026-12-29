@@ -7,6 +7,7 @@
 import { Hono } from "hono";
 import { useMock } from "./data";
 import { handleSfError, jsonObject, requireAppWrite, requireSession, validId, type C } from "./guard";
+import { sampleOnce, saveKey } from "./save-key";
 import { SalesforceError, apex } from "./salesforce";
 import { audit } from "./session";
 import { mockAsk, mockDecide, mockDone, mockQueue, mockWithdraw } from "./approvals-mock";
@@ -162,11 +163,11 @@ approvals.get("/", async (c) => {
 });
 
 approvals.post("/request", requireAppWrite, async (c) => {
-  const ask = readAsk(await jsonObject(c));
+  const ask = readAsk(await jsonObject(c)), key = saveKey(c), me = c.get("session").displayName;
   if (typeof ask === "string") return c.json({ error: ask }, 400);
   const log = logger(c, "approvals.request");
   try {
-    const r = oneRequest(mock(c) ? mockAsk(c.get("session").displayName, ask) : await sf(c, "POST", "/request", ask));
+    const r = oneRequest(mock(c) ? sampleOnce(`approval:${me}`, key, () => mockAsk(me, ask)) : await sf(c, "POST", "/request", key ? { ...ask, saveKey: key } : ask));
     await audit(c.env, { sfUserId: c.get("session").sfUserId, actorName: c.get("session").displayName, action: "approvals.request", recordId: r.id, outcome: "ok", detail: ask.type });
     return c.json(r);
   } catch (e) {

@@ -33,7 +33,9 @@ public without sharing class WCF_Approvals {
     public static Boolean fromBoard = false;
 
     /** What was asked: fixed once sent. */
-    static final List<String> CONTENT = new List<String>{
+    /** The key of the press this insert comes from (WCF_AppApprovals), so pressing Send again after a lost answer finds this request. */
+    public static String saveKey;
+    static final List<String> CONTENT = new List<String>{ 'Save_Key__c',
         'Request_Type__c', 'Title__c', 'Reason__c', 'Before__c', 'After__c', 'Touches__c', 'Audience__c', 'Purpose__c', 'Scope__c',
         'Delivery__c', 'Clinical_Data__c', 'Evidence__c', 'Recovery_Path__c', 'Amount__c', 'Requested_By__c', 'Requested_On__c', 'Authority__c'
     };
@@ -142,6 +144,7 @@ public without sharing class WCF_Approvals {
             r.Requested_By__c = UserInfo.getUserId();
             r.Requested_On__c = System.now();
             r.Status__c = WAITING;
+            r.Save_Key__c = saveKey;
             for (String f : STAMPS) r.put(f, null);
             r.Decision_Note__c = null;
             r.Done_Evidence__c = null;

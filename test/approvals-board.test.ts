@@ -382,11 +382,11 @@ describe("as the signed-in user in Salesforce", () => {
     const cookie = await staff();
     const r = await call(e, `${APP}/api/approvals/${REQ}/decide`, { cookie, method: "POST", write: true, body: JSON.stringify({ decision: "decline", note: "Private reason" }) });
     expect([r.status, await r.json()]).toEqual([400, { error: "own_request" }]);
-    const ask = await call(e, `${APP}/api/approvals/request`, { cookie, method: "POST", write: true,
+    const ask = await call(e, `${APP}/api/approvals/request`, { cookie, method: "POST", write: true, headers: { "X-WCF-Save": "press-0000000000000009" },
       body: JSON.stringify({ type: "message", title: "T", reason: "Secret reason", after: "Words", audience: "All", touches: 3 }) });
     expect(ask.status).toBe(200);
     expect(posted.find((p) => p.path.endsWith("/request"))!.body).toEqual({ type: "message", title: "T", reason: "Secret reason", after: "Words", audience: "All",
-      touches: 3, before: null, purpose: null, scope: null, delivery: null, evidence: null, recovery: null, clinical: false });
+      touches: 3, before: null, purpose: null, scope: null, delivery: null, evidence: null, recovery: null, clinical: false, saveKey: "press-0000000000000009" });
     expect(seen.filter((s) => s.url.includes("/apexrest/")).every((s) => s.auth === "Bearer access-1")).toBe(true);
     const log = await env.DB.prepare("SELECT action, record_id, outcome, detail FROM audit_log WHERE action LIKE 'approvals.%' ORDER BY id").all();
     expect(log.results).toEqual([
@@ -419,6 +419,31 @@ describe("as the signed-in user in Salesforce", () => {
     expect(await sha256Bytes(bytes)).toBe(sent.fingerprint);
     const log = await env.DB.prepare("SELECT action, record_id, outcome FROM audit_log WHERE action LIKE 'board.%'").all();
     expect(log.results).toEqual([{ action: "board.issue", record_id: CYCLE, outcome: "ok" }]);
+  });
+});
+
+describe("one press of Send request", () => {
+  const body = { type: "message", title: "T", reason: "R", after: "Words", audience: "All", touches: 3 };
+  const KEY = "press-0000000000000001";
+  it("is one request, however often it is sent, and another press makes another one", async () => {
+    resetApprovalsMock();
+    const m = makeEnv({ DEV_MOCK: "1" }), cookie = cookieFrom(await call(m, `${LOCAL}/auth/login`));
+    const send = async (key: string | null) =>
+      (await (await call(m, `${LOCAL}/api/approvals/request`, { cookie, method: "POST", write: true, headers: key ? { "X-WCF-Save": key } : {}, body: JSON.stringify(body) })).json<ApprovalRequest>()).id;
+    const first = await send(KEY);
+    expect(await send(KEY)).toBe(first);
+    expect(new Set([first, await send("press-0000000000000002"), await send(null)]).size).toBe(3);
+  });
+
+  it("carries a key of its own from the page", async () => {
+    // Loaded this way because the page's code is typechecked with the browser's types, not these.
+    const { api } = (await Object.values(import.meta.glob("../src/lib/api.ts"))[0]()) as { api: { askApproval: (ask: unknown) => Promise<unknown> } };
+    let page: { key: string | null; body: string } | null = null;
+    vi.stubGlobal("fetch", async (_: string, init: RequestInit) => { page = { key: new Headers(init.headers).get("X-WCF-Save"), body: String(init.body) }; return json({ id: REQ }); });
+    await api.askApproval({ type: "message", title: "T", reason: "R" });
+    vi.unstubAllGlobals();
+    expect(page!.key).toMatch(/^[A-Za-z0-9-]{16,40}$/);
+    expect(page!.body).not.toContain(page!.key!);
   });
 });
 
