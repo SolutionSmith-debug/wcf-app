@@ -20,7 +20,7 @@ import {
 } from "../src/lib/class-records";
 import { sampleBoard, sampleCheck, sampleFile, sampleOne, sampleSendBack, sampleSummary, sampleChange } from "./class-records-sample";
 import { useMock } from "./data";
-import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, type C } from "./guard";
+import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, signerOf, type C } from "./guard";
 import { details, line, list, ymd } from "./member-events";
 import { todayEt } from "./mock";
 import { mockMyTrack } from "./my-track";
@@ -96,11 +96,11 @@ function appOf(x: unknown): AppSays {
   const o = obj(x), p = o.people === null || o.people === undefined ? null : obj(o.people), n = (v: unknown) => between(v, 0, 2000) ?? 0;
   return { on: ymd(o.on), expected: n(o.expected), people: p && { present: n(p.present), part: n(p.part), absent: n(p.absent) }, start: clock(o.start), end: clock(o.end) };
 }
-export function shapeDetail(raw: unknown): RecordDetail {
+export function shapeDetail(raw: unknown, signer: string | null = null): RecordDetail {
   const o = obj(raw), cohort = cohortOf(o.cohort), night = nightOf(obj(o.night)), record = o.record === null ? null : recordOf(o.record), p = obj(o.planned), can = obj(o.can);
   if (!cohort || !night || (o.record !== null && !record)) throw upstream("no class night in the answer");
   return {
-    today: todayEt(), cohort: { id: cohort.id, name: cohort.name }, night, planned: { date: ymd(p.date), at: clock(p.at), minutes: between(p.minutes, 1, 600) }, app: appOf(o.app), deck: deckOf(o.deck), record,
+    signer, today: todayEt(), cohort: { id: cohort.id, name: cohort.name }, night, planned: { date: ymd(p.date), at: clock(p.at), minutes: between(p.minutes, 1, 600) }, app: appOf(o.app), deck: deckOf(o.deck), record,
     changes: list(o.changes).slice(0, 200).flatMap((h): RecordChange[] => {
       const id = rid(h.id), on = iso(h.on), what = line(h.what, 20);
       return id && on && what ? [{ id, what, was: details(h.was, 2000), now: details(h.now, 2000), why: say(h.why, MAX.why), on, by: say(h.by, 121) }] : [];
@@ -168,7 +168,7 @@ classRecords.get("/one", async (c) => {
   const q = query(c, ["cohort", "week", "again"]), id = q?.cohort, week = q?.week ?? "", again = q?.again ?? "0";
   if (!id || !/^[1-7]$/.test(week) || !/^[0-3]$/.test(again)) return bad(c);
   try {
-    const d = shapeDetail(mock(c) ? sampleOne(id, Number(week), Number(again), who(c)) : await sf(c, "GET", "one", { id, week, again }));
+    const d = shapeDetail(mock(c) ? sampleOne(id, Number(week), Number(again), who(c)) : await sf(c, "GET", "one", { id, week, again }), signerOf(c));
     if (!same(d.cohort.id, id) || d.night.week !== Number(week) || d.night.again !== Number(again)) throw upstream("answer was for another class");
     return c.json(d);
   } catch (e) {
@@ -182,7 +182,7 @@ async function change(c: C, step: "file" | "change" | "check" | "back", what: st
   const log = (outcome: "ok" | "denied" | "error", recordId: string | null, detail?: string) => audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: `class_record.${what}`, recordId, outcome, detail });
   let d: RecordDetail;
   try {
-    d = shapeDetail(mock(c) ? sample() : await sf(c, "POST", step, undefined, body));
+    d = shapeDetail(mock(c) ? sample() : await sf(c, "POST", step, undefined, body), signerOf(c));
   } catch (e) {
     const code = e instanceof SalesforceError ? e.apexCode ?? e.code : "error", why = REASONS.find((r) => r === code);
     await log(why || (e instanceof SalesforceError && e.code === "forbidden") ? "denied" : "error", record, code);

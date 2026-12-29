@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>What WCF agreed to pay an instructor for one class, from when, and where that approval is written down (WCF_AppInvoices). Recorded here after it was approved: the app approves no rate. No permission set opens this object.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Class Rate</label>
+    <nameField>
+        <displayFormat>CRATE-{0000}</displayFormat>
+        <label>Rate</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Class Rates</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

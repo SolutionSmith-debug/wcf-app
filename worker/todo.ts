@@ -13,6 +13,7 @@ import { THANKS_KIND_TEXT } from "../src/lib/giving";
 import { Hono } from "hono";
 import { WAITING_FOR, nightName, recordHref, recordsHref, type WaitingFor } from "../src/lib/class-records";
 import { cardLabel } from "../src/lib/cards";
+import { INVOICE_WAITS, invoiceHref, type InvoiceWait } from "../src/lib/invoices";
 import { weekList } from "../src/lib/class-plan";
 import { eventOf } from "../src/lib/leaderboard";
 import { isPlace, placeName, regHref } from "../src/lib/registrations";
@@ -29,6 +30,7 @@ import { openOrders } from "./store";
 import { sampleRecordsWaiting } from "./class-records-sample";
 import { sampleCardsWaiting } from "./cards-sample";
 import { sampleFeedbackWaiting } from "./feedback-sample";
+import { sampleInvoicesWaiting } from "./invoices-sample";
 import { sampleRegistrationsWaiting } from "./registrations-sample";
 import { sampleAsks } from "./team-chat-sample";
 import type { TrackKey } from "../src/lib/tracks";
@@ -55,6 +57,8 @@ type Said = Partial<Omit<TodoItem, "area" | "id">> & { title: string };
 type Ok = (x: unknown) => string | null;
 
 const RECORD_NEEDS: Record<WaitingFor, string> = { late: "No record of this class yet", count: "Check who was there against attendance", review: "Attendance is checked: read the record and review it", back: "Your record was sent back for a fix" };
+
+const INVOICE_NEEDS: Record<InvoiceWait, string> = { check: "hold it against the class records", hold: "on hold", again: "something on it no longer agrees", pay: "it agrees, and no payment is recorded" };
 
 /** The lists WCF_AppTodo answers for. */
 const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
@@ -130,6 +134,11 @@ const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
   cards: (r) => (/^\d{4}$/.test(line(r.end, 10)) ? {
     title: cardLabel(line(r.card, 60) || "A credit card", line(r.end, 4)), detail: r.why === "add" ? "The next statement should be out: add it" : "Pay the statement, then record it",
   } : null),
+  // Which invoice and what to do next: never an amount, or who it is from.
+  invoices: (r, ok) => {
+    const id = ok(r.id), why = INVOICE_WAITS.find((w) => w === r.why), number = line(r.number, 40);
+    return id && why && number ? { title: `Invoice ${number}`, detail: [line(r.cohort, 80), INVOICE_NEEDS[why]].filter(Boolean).join(": "), href: invoiceHref(id) } : null;
+  },
 };
 const missedWeeks = (x: unknown): string => { const w = Array.isArray(x) ? x.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= 7) : []; return w.length ? weekList(w) : ""; };
 const cycle = (id: string | null) => (id ? { href: `/board/cycle/${id}` } : {});
@@ -322,6 +331,7 @@ function mockLists(track: TrackKey | null) {
       registrations: sampleRegistrationsWaiting(),
       feedback: sampleFeedbackWaiting(),
       cards: sampleCardsWaiting(),
+      invoices: sampleInvoicesWaiting("Sample Staff"),
     },
   };
 }

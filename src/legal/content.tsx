@@ -877,10 +877,9 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           dog or your records, in case someone else sees your phone. If you send
           an application, WCF's Salesforce emails you that it arrived and about your next steps, and
           those emails do name the program. Emails about your Resiliency class and check-ins, and your
-          results letter, come from WCF&rsquo;s Salesforce too and also name the program. Account email
-          sending isn't switched on yet: account emails are held, encrypted, where a WCF admin can
-          read them, and are deleted within two days. This notice will name the company that delivers
-          them before real emails start.
+          results letter, come from WCF&rsquo;s Salesforce too and also name the program. The emails this website
+          sends are delivered by Google, from WCF's own email account, so Google handles your email address and the words of the
+          email. If one can't be sent, it is held, encrypted, where a WCF admin can read it, and is deleted within two days.
         </p>
         <h2>Other services</h2>
         <ul>

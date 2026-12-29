@@ -104,6 +104,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   charge is already in QuickBooks, so none of this is ever added to Spending. "Do the books agree?" finds a card by the last four digits in its account's name, and gives that one balance only. The app pays
   nothing and changes nothing in the books. A payment due in 10 days, or a statement that should have come, waits on Home and `/work` (area `cards`), without an amount. Only a card's name and last four digits are kept, and
   a real card or figure never goes in this repo. Never an agent tool, no export. The log gets the record and the step.
+- Instructor invoices (`/finance/invoices`, `worker/invoices.ts`, `src/lib/invoices.ts`, Apex `WCF_AppInvoices`; A.J. and Seth, Dec 29 2026): each line of an instructor's invoice held against the record of
+  that class ("Class records" below) and the rate WCF approved, for the Spending role. `WCF_AppInvoices` alone says what doesn't agree, and works it out anew each time, so a class record corrected later shows
+  here too. Someone types what the invoice says, also where it is wrong. "Everything agrees" is a check, never an approval: the app approves no rate or invoice, pays nobody and adds none of it to Spending. Whoever
+  filed a class's record can't settle the invoice for it. A rate is recorded with where it was approved in writing. Nothing longer than 8 digits in a row is taken (a bank account, a tax number), and the invoice's
+  file is never sent. A real rate, name or invoice never goes in this repo or a pull request. Never an agent tool, no export, no emails. The log gets the record and the step.
 - Ads and website results (`/ads`, `worker/marketing.ts`; Seth and A.J., Dec 24 2026): Meta ads, Google Ads, the Google Ad Grant and Google
   Analytics, for super admins and the community relations track; if Salesforce can't say who someone is, the answer is no. It only reads: ads are
   changed in Meta and Google. Totals and campaign names only, never a person or a page address. The Ad Grant is free advertising, never added to what

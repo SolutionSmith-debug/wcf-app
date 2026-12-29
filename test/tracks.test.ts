@@ -72,14 +72,14 @@ describe("what the menu offers", () => {
 });
 
 describe("the Finances tabs", () => {
-  const tabs = (...roles: MyTrack["roles"]) => (["received", "use", "spending", "cards", "stripe", "time"] as const).filter((v) => financeTab({ ...NO_TRACK, roles }, v));
+  const tabs = (...roles: MyTrack["roles"]) => (["received", "use", "spending", "cards", "invoices", "stripe", "time"] as const).filter((v) => financeTab({ ...NO_TRACK, roles }, v));
   it("shows only the tabs a role opens", () => {
     expect(tabs("WCF_Development")).toEqual(["received"]);
     expect(tabs("WCF_Donor_Pages")).toEqual(["use"]);
-    expect(tabs("WCF_Spending_Admin")).toEqual(["received", "spending", "cards", "stripe", "time"]);
-    expect(tabs("WCF_Super_Admin", "WCF_Spending_Admin")).toHaveLength(6);
+    expect(tabs("WCF_Spending_Admin")).toEqual(["received", "spending", "cards", "invoices", "stripe", "time"]);
+    expect(tabs("WCF_Super_Admin", "WCF_Spending_Admin")).toHaveLength(7);
   });
-  it("shows them all when Salesforce hasn't said which roles someone holds", () => expect(tabs()).toHaveLength(6));
+  it("shows them all when Salesforce hasn't said which roles someone holds", () => expect(tabs()).toHaveLength(7));
 });
 
 describe("the Class facilitator track", () => {
