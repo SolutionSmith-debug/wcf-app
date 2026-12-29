@@ -150,7 +150,12 @@ export async function memberCertificate(env: Env, contactId: string, mock: boole
   return shapeCertificate(mock ? mockCertificate(contactId) : await ownRecord(env, "/postclass/certificate", contactId));
 }
 
+/**
+ * "Since you started" waits for a clinical reviewer to sign off on how check-ins are compared (A.J., question 14), so it is off
+ * unless MEMBER_PROGRESS is "1". Off reads as nothing to compare, and Salesforce isn't asked.
+ */
 export async function memberProgress(env: Env, contactId: string, mock: boolean): Promise<MemberProgress> {
+  if (!mock && env.MEMBER_PROGRESS !== "1") return { items: [] };
   return shapeProgress(mock ? mockProgress(contactId) : await ownRecord(env, "/postclass/progress", contactId));
 }
 

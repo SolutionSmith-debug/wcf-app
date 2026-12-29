@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { nextCameFrom, readCameFrom, routeAt } from "../src/lib/router";
+import { CHECKIN_TABS, checkinHref, lessonPage } from "../src/lib/checkin";
 import { recordHref } from "../src/lib/class-records";
 import { mapHref, onMap } from "../src/lib/donor-map";
 import { memberParent, memberRecord, staffBackLabel, staffParent } from "../src/lib/back";
@@ -65,6 +66,16 @@ describe("the Back button", () => {
     expect(memberParent(routeAt("/member/checks/3"), "My steps")?.href).toBe("/member/checks");
     expect(memberParent(routeAt("/member/events"), "Home")).toEqual({ href: "/member", label: "Home" });
     expect(memberParent(routeAt("/member"), "Home")).toBeNull();
+  });
+
+  it("gives each tab of Check-in and each lesson its own address, and goes from a lesson to all of them", () => {
+    for (const t of CHECKIN_TABS) expect(routeAt(checkinHref(t.key))).toEqual({ name: "member", page: "checkin", ...(t.key ? { checkin: t.key } : {}) });
+    const l = routeAt(lessonPage("sample-lesson"));
+    expect(l).toEqual({ name: "member", page: "checkin", checkin: "lessons", lesson: "sample-lesson" });
+    expect(memberParent(l, "My steps")).toEqual({ href: "/member/checkin/lessons", label: "all lessons" });
+    expect(memberParent(routeAt("/member/checkin/results"), "My steps")).toEqual({ href: "/member", label: "My steps" });
+    expect(memberRecord(routeAt("/member/checkin/results"))).toBe("Past results");
+    for (const bad of ["/member/checkin/other", "/member/checkin/lessons/Not-One", "/member/checkin/lessons/a/b"]) expect(routeAt(bad), bad).toEqual({ name: "member", page: "home" });
   });
 
   it("goes from the emergency patch to My dog, and a scanned patch leads nowhere", () => {

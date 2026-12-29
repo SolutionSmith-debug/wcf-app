@@ -1225,7 +1225,6 @@ const memberSteps = (t) => [
     await t.go("/member/class");
     await t.page.waitForSelector(".sessions");
     await t.page.waitForSelector(".names");
-    await t.page.waitForSelector("#since-h");
     await t.page.waitForSelector("#cert-h");
   }],
   ["/member/certificate", async () => {
@@ -1531,6 +1530,27 @@ const memberSteps = (t) => [
   }],
   ["/join (framing the photo)", async () => {
     await pickPhoto(t.page);
+  }],
+  ["/member/checkin/results", async () => {
+    await t.go("/member/checkin/results");
+    await t.page.waitForSelector("#past-h");
+  }],
+  ["/member/checkin/results (one opened, on an area with lessons)", async () => {
+    await t.page.click("summary:has-text('Open your results') >> nth=0");
+    await t.page.click(".ck-letter .chip:has-text('Resilience')");
+    await t.page.waitForSelector(".ck-letter .link-line .go");
+  }],
+  ["/member/checkin/progress", async () => {
+    await t.go("/member/checkin/progress");
+    await t.page.waitForSelector("#since-h");
+  }],
+  ["/member/checkin/lessons", async () => {
+    await t.go("/member/checkin/lessons");
+    await t.page.waitForSelector("#lessons-h");
+  }],
+  ["/member/checkin/lessons (one lesson)", async () => {
+    await t.go("/member/checkin/lessons/pack-light");
+    await t.page.waitForSelector("#more-h");
   }],
   ["/member/checkin (disclosure)", async () => {
     await t.go("/member/checkin");

@@ -392,4 +392,59 @@ private class WCF_CheckinTest {
         System.assertEquals(1, [SELECT COUNT() FROM Assessment_Result__c WHERE Contact__c = :old.Contact__c]);
         System.assertEquals(0, WCF_CheckinProcessor.again(System.now()));
     }
+
+    // ---------------- past check-ins ----------------
+    static Map<String, Object> past(Id cid) { return call('GET', 'past', new Map<String, String>{ 'contact' => cid }, null); }
+
+    @IsTest static void pastShowsTheirOwnLettersAndNothingElse() {
+        Contact fay = who('CheckinFollow'), ina = who('CheckinIntake');
+        insert new List<Assessment_Result__c>{
+            new Assessment_Result__c(Contact__c = fay.Id, Assessment_Wave__c = '30-Day', Administration_Date__c = Date.today().addDays(-20),
+                Interpretation_Status__c = 'Success', Participant_Interpretation__c = 'Letter for Fay', PCL5_Total__c = 77),
+            new Assessment_Result__c(Contact__c = fay.Id, Assessment_Wave__c = 'Course Completion', Administration_Date__c = Date.today().addDays(-50),
+                Interpretation_Status__c = 'Manual_Review', Participant_Interpretation__c = 'Not sent yet'),
+            new Assessment_Result__c(Contact__c = ina.Id, Assessment_Wave__c = 'Baseline', Administration_Date__c = Date.today(),
+                Interpretation_Status__c = 'Success', Participant_Interpretation__c = 'Letter for Ina')
+        };
+        Map<String, Object> f = past(fay.Id);
+        System.assertEquals(200, f.get('_status'));
+        System.assertEquals((String) fay.Id, f.get('contactId'));
+        List<Object> ls = (List<Object>) f.get('letters');
+        System.assertEquals(3, ls.size());
+        List<String> seen = new List<String>();
+        for (Object o : ls) {
+            Map<String, Object> l = (Map<String, Object>) o;
+            System.assertEquals(new Set<String>{ 'wave', 'on', 'text' }, l.keySet());
+            seen.add(l.get('wave') + '=' + l.get('text'));
+        }
+        System.assertEquals(new List<String>{ '30-Day=Letter for Fay', 'Course Completion=null', 'Baseline=null' }, seen, 'newest first, and only a letter that was sent');
+        System.assertEquals(String.valueOf(Date.today().addDays(-20)), ((Map<String, Object>) ls[0]).get('on'));
+        String all = JSON.serialize(f);
+        System.assert(!all.contains('Ina') && !all.contains('Not sent yet'), all);
+        System.assertEquals(0, ((List<Object>) past(who('CheckinWithdrawn').Id).get('letters')).size());
+    }
+
+    @IsTest static void pastBringsWholeLessonsOnly() {
+        insert new List<WCF_Form_Text__c>{
+            new WCF_Form_Text__c(Key__c = 'lesson.hike.title', Text__c = 'Pack light'), new WCF_Form_Text__c(Key__c = 'lesson.hike.week', Text__c = '2'),
+            new WCF_Form_Text__c(Key__c = 'lesson.hike.areas', Text__c = 'Resilience'), new WCF_Form_Text__c(Key__c = 'lesson.hike.body', Text__c = 'Made-up words.'),
+            new WCF_Form_Text__c(Key__c = 'lesson.half.title', Text__c = 'No body yet'), new WCF_Form_Text__c(Key__c = 'lesson.hike.note', Text__c = 'not a part')
+        };
+        System.assertEquals(new List<Object>{ new Map<String, Object>{ 'key' => 'hike', 'title' => 'Pack light', 'week' => '2', 'areas' => 'Resilience', 'body' => 'Made-up words.' } },
+            past(who('CheckinFollow').Id).get('lessons'));
+        System.assertEquals('open', form(who('CheckinFollow').Id).get('state'), 'the form reads only its own wording');
+    }
+
+    @IsTest static void pastRefusesAnythingElse() {
+        Id cid = who('CheckinFollow').Id;
+        System.assertEquals(400, call('GET', 'past', new Map<String, String>{ 'contact' => 'x' }, null).get('_status'));
+        System.assertEquals(400, call('GET', 'past', new Map<String, String>{ 'contact' => cid, 'wave' => '30-Day' }, null).get('_status'));
+        System.assertEquals(400, call('GET', 'past', null, null).get('_status'));
+        System.assertEquals(404, call('POST', 'past', null, new Map<String, Object>{ 'contact' => cid }).get('_status'));
+        Contact gone = new Contact(LastName = 'CheckinGone');
+        insert gone;
+        Id was = gone.Id;
+        delete gone;
+        System.assertEquals(404, past(was).get('_status'));
+    }
 }

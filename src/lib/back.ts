@@ -1,3 +1,4 @@
+import { CHECKIN_TABS, checkinHref } from "./checkin";
 import type { LiftPlace } from "./lifting";
 import { MINE_HREF, builtHref, type MinePlace } from "./member-workouts";
 import type { Route } from "./router";
@@ -77,6 +78,8 @@ export function memberRecord(r: Route): string | null {
   if (r.page === "training" && r.n !== undefined) return `Module ${r.n}`;
   if (r.page === "checks" && r.n !== undefined) return `Week ${r.n}`;
   if (r.page === "class" && r.n !== undefined) return `the Week ${r.n} workbook`;
+  if (r.lesson !== undefined) return "the lesson";
+  if (r.checkin) return CHECKIN_TABS.find((t) => t.key === r.checkin)?.label ?? null;
   if (r.command !== undefined) return "the command";
   if (r.event !== undefined) return "the event";
   if (r.post !== undefined) return "the post";
@@ -95,6 +98,7 @@ export function memberParent(r: Route, home: string): Parent | null {
     case "training": return r.n === undefined ? { href: "/member", label: home } : { href: "/member/training", label: "all modules" };
     case "checks": return r.n === undefined ? { href: "/member", label: home } : { href: "/member/checks", label: "all weeks" };
     case "class": return r.n === undefined ? { href: "/member", label: home } : { href: "/member/class", label: "My class" };
+    case "checkin": return r.lesson === undefined ? { href: "/member", label: home } : { href: checkinHref("lessons"), label: "all lessons" };
     case "events": return r.event === undefined ? { href: "/member", label: home } : { href: "/member/events", label: "all events" };
     case "practice": return r.command === undefined ? { href: "/member", label: home } : { href: "/member/practice", label: "Training log" };
     case "dogHealth": case "dogFood": return { href: "/member/dog", label: "My dog" };

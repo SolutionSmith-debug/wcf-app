@@ -12,6 +12,7 @@ import { liftAddress, type LiftPlace } from "./lifting";
 import { mineAddress, type MinePlace } from "./member-workouts";
 import { WHO } from "./leaderboard";
 import { FITNESS_TABS, type FitnessKind, type FitnessTab } from "./fitness";
+import { CHECKIN_TABS, LESSON_KEY, checkinHref, type CheckinTab } from "./checkin";
 import { EVENT_KEY } from "./member-events";
 import { stageOf, type StageKey } from "./intake";
 import { TODO_TRACKS, type TodoTrack } from "./todo";
@@ -205,8 +206,8 @@ export type Route =
   | { name: "login"; error: string | null }
   | { name: "legal"; doc: LegalDoc }
   | { name: "realWcf" }
-  /** n: a training module on /member/training/<n>, or a week on /member/checks/<n> or /member/class/workbook/<n>. event: one event on /member/events/<its day>. tab: one page of Fitness. lift: a program, a day, or an exercise under it. mine: one of their own workouts. */
-  | { name: "member"; page: MemberPage; n?: number; event?: string; tab?: FitnessTab; lift?: LiftPlace; mine?: MinePlace; view?: ModuleView; command?: string; athlete?: string; post?: string }
+  /** n: a training module on /member/training/<n>, or a week on /member/checks/<n> or /member/class/workbook/<n>. event: one event on /member/events/<its day>. tab: one page of Fitness. lift: a program, a day, or an exercise under it. mine: one of their own workouts. checkin: a tab of the Check-in page. lesson: one short course lesson on /member/checkin/lessons/<name>. */
+  | { name: "member"; page: MemberPage; n?: number; event?: string; tab?: FitnessTab; lift?: LiftPlace; mine?: MinePlace; view?: ModuleView; command?: string; athlete?: string; post?: string; checkin?: CheckinTab; lesson?: string }
   | { name: "notfound" };
 
 export function parse(loc: Location): Route {
@@ -387,6 +388,11 @@ export function parse(loc: Location): Route {
   // One week of the workbook, a page of My class.
   const wb = /^\/member\/class\/workbook\/([1-7])$/.exec(p);
   if (wb) return { name: "member", page: "class", n: Number(wb[1]) };
+  // The Check-in page's tabs, and one lesson.
+  const ls = /^\/member\/checkin\/lessons\/([^/]+)$/.exec(p);
+  if (ls && LESSON_KEY.test(ls[1])) return { name: "member", page: "checkin", checkin: "lessons", lesson: ls[1] };
+  const kt = CHECKIN_TABS.find((t) => t.key && p === checkinHref(t.key));
+  if (kt) return { name: "member", page: "checkin", checkin: kt.key };
   const we = /^\/member\/events\/([a-z0-9-]{1,20})$/.exec(p);
   if (we && EVENT_KEY.test(we[1])) return { name: "member", page: "events", event: we[1] };
   const mine = mineAddress(p);
