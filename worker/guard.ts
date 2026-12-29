@@ -1,13 +1,17 @@
 // Checks shared by every route: who is signed in, cross-site write protection, input parsing.
 
+import { putNames } from "./staff-names";
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { isTrackKey } from "../src/lib/tracks";
 import { mockSource, salesforceSource, useMock, type DataSource } from "./data";
 import { under } from "./counter";
+import { sameHex } from "./crypto";
 import { OWN_RECORD, SalesforceError } from "./salesforce";
 import { clearCookie, destroyByHash, loadSession } from "./session";
-import type { Env, Vars } from "./types";
+import { staffMark } from "./staff-back";
+import type { Env, StaffSession, Vars } from "./types";
+import { PAGE_MARK } from "../src/lib/page-mark";
 
 export type C = Context<{ Bindings: Env; Variables: Vars }>;
 
@@ -57,7 +61,12 @@ export function troubleName(e: unknown): string {
   }
 }
 
-export const requireSession = createMiddleware<{ Bindings: Env; Variables: Vars }>(async (c, next) => {
+export const profilesOn = (env: Env): boolean => env.STAFF_PROFILES === "1";
+/** Signed in with Salesforce, but nobody has said who they are yet. */
+export const needsProfile = (env: Env, s: StaffSession): boolean => profilesOn(env) && !s.profileId;
+
+/** Signed in with Salesforce. Only for the check a page opens with and the PIN screen: everything else takes requireSession. */
+export const requireLogin = createMiddleware<{ Bindings: Env; Variables: Vars }>(async (c, next) => {
   const r = await loadSession(c);
   if (!r.ok) {
     // The sign-in couldn't be read: say so and leave it alone, or a moment's trouble would sign everyone out.
@@ -70,6 +79,18 @@ export const requireSession = createMiddleware<{ Bindings: Env; Variables: Vars 
   c.set("session", r.session);
   await next();
 });
+
+/** Signed in, and the person using the login has given their PIN. */
+export const requireSession = createMiddleware<{ Bindings: Env; Variables: Vars }>((c, next) => requireLogin(c, async () => {
+  const s = c.get("session");
+  if (needsProfile(c.env, s)) { c.res = c.json({ error: "profile_needed" }, 401); return; }
+  // A page one person left open, after the next one signed in on the same browser: only that page is refused.
+  const mark = c.req.header(PAGE_MARK);
+  if (mark !== undefined && !sameHex(mark, await staffMark(c.env, s))) { c.res = c.json({ error: "someone_else" }, 401); return; }
+  await next();
+  // What Salesforce has under the shared login, with the person's own name on it.
+  if (s.profileId) await putNames(c);
+}));
 
 /** CSRF guard for state-changing calls: custom header (forces a CORS preflight cross-site)
  *  plus an Origin check when the browser sends one. */

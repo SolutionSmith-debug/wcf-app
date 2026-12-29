@@ -44,10 +44,12 @@ export interface NewSession {
   instanceUrl: string;
   accessToken: string;
   refreshToken: string | null;
+  /** "<mark> <address>" to go to once the person has given their PIN. */
+  returnTo?: string;
 }
 
-/** "Since you were last here": the staff member's last activity in the app before this sign-in (null = none on record). */
-const visitUpsert = (env: Env, sfUserId: string, t: number) =>
+/** "Since you were last here": the staff member's last activity in the app before this sign-in (null = none on record). Kept by profile for someone who has one. */
+export const visitUpsert = (env: Env, sfUserId: string, t: number) =>
   env.DB.prepare("INSERT INTO staff_visits (sf_user_id, last_seen_at) VALUES (?, ?) ON CONFLICT (sf_user_id) DO UPDATE SET last_seen_at = excluded.last_seen_at")
     .bind(sfUserId, t);
 
@@ -59,8 +61,8 @@ export async function createSession(c: C, s: NewSession): Promise<void> {
     .first<{ last_seen_at: number }>();
   await c.env.DB.batch([
     c.env.DB.prepare(
-      `INSERT INTO sessions (id_hash, sf_user_id, sf_org_id, display_name, instance_url, access_enc, refresh_enc, created_at, last_seen_at, since_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO sessions (id_hash, sf_user_id, sf_org_id, display_name, instance_url, access_enc, refresh_enc, created_at, last_seen_at, since_at, return_to)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(
       await sha256Hex(raw),
       s.sfUserId,
@@ -72,6 +74,7 @@ export async function createSession(c: C, s: NewSession): Promise<void> {
       t,
       t,
       prev?.last_seen_at ?? null,
+      s.returnTo ?? null,
     ),
     visitUpsert(c.env, s.sfUserId, t),
   ]);
@@ -94,6 +97,9 @@ interface Row {
   refresh_enc: string | null;
   created_at: number;
   last_seen_at: number;
+  profile_id: string | null;
+  profile_name: string | null;
+  contact_id: string | null;
 }
 
 export type LoadResult = { ok: true; session: StaffSession } | { ok: false; reason: "none" | "idle" | "expired" | "down" };
@@ -108,7 +114,7 @@ export async function loadSession(c: C): Promise<LoadResult> {
   let row: Row | null;
   try {
     const hash = await sha256Hex(raw);
-    row = await readAgain(() => c.env.DB.prepare("SELECT * FROM sessions WHERE id_hash = ?").bind(hash).first<Row>());
+    row = await readAgain(() => c.env.DB.prepare("SELECT s.*, p.contact_id FROM sessions s LEFT JOIN staff_profiles p ON p.id = s.profile_id WHERE s.id_hash = ?").bind(hash).first<Row>());
   } catch {
     return { ok: false, reason: "down" };
   }
@@ -125,7 +131,7 @@ export async function loadSession(c: C): Promise<LoadResult> {
   if (t - row.last_seen_at >= TOUCH_EVERY_S) {
     await c.env.DB.batch([
       c.env.DB.prepare("UPDATE sessions SET last_seen_at = ? WHERE id_hash = ?").bind(t, row.id_hash),
-      visitUpsert(c.env, row.sf_user_id, t),
+      visitUpsert(c.env, row.profile_id ?? row.sf_user_id, t),
     ]);
   }
   try {
@@ -136,7 +142,10 @@ export async function loadSession(c: C): Promise<LoadResult> {
         idHash: row.id_hash,
         sfUserId: row.sf_user_id,
         sfOrgId: row.sf_org_id,
-        displayName: row.display_name,
+        displayName: row.profile_name ?? row.display_name,
+        profileId: row.profile_id,
+        ownContact: row.contact_id,
+        loginName: row.display_name,
         instanceUrl: row.instance_url,
         accessToken: await open(key, row.access_enc),
         refreshToken: row.refresh_enc ? await open(key, row.refresh_enc) : null,

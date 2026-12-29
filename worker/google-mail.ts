@@ -16,7 +16,7 @@ import { CONTACT_EMAIL } from "../src/legal/links";
 import { SENDER_KEYS, type MailSetup, type SenderKey } from "../src/lib/mail-setup";
 import { b64ToBytes, b64url, bytesToB64, open, randomToken, seal, sha256Hex } from "./crypto";
 import { useMock } from "./data";
-import { handleSfError, requireAppWrite, requireSession, source, type C } from "./guard";
+import { handleSfError, needsProfile, requireAppWrite, requireSession, source, type C } from "./guard";
 import { deliver } from "./mail";
 import { audit, loadSession, now } from "./session";
 import type { Env, Vars } from "./types";
@@ -248,7 +248,7 @@ function whose(token: unknown, client: string): string | null {
 export async function googleMailCallback(c: C): Promise<Response> {
   const back = (said: string) => c.redirect(`/systems?tab=email&mail=${said}#mail-setup`, 302);
   const signedIn = await loadSession(c);
-  if (!signedIn.ok) return c.redirect("/login?error=expired", 302);
+  if (!signedIn.ok || needsProfile(c.env, signedIn.session)) return c.redirect("/login?error=expired", 302);
   c.set("session", signedIn.session);
   const q = (k: string) => c.req.query(k) ?? "", state = q("state"), code = q("code");
   if (useMock(c.env, c.req.url) || !googleMail(c.env)) return back("failed");

@@ -8,6 +8,7 @@
 import { open, pkceChallenge, randomToken, sameHex, seal, sha256Hex } from "./crypto";
 import { apex, revoke } from "./salesforce";
 import { now } from "./session";
+import { personById } from "./staff-people";
 import type { Env, StaffSession } from "./types";
 
 /** Salesforce's own limit for the app's refresh keys is 12 hours, so a connection can't outlive it. */
@@ -41,6 +42,7 @@ export interface Grant {
   sfUserId: string;
   sfOrgId: string;
   displayName: string;
+  profileId: string | null;
   instanceUrl: string;
   accessEnc: string;
   refreshEnc: string | null;
@@ -55,13 +57,13 @@ export interface Grant {
 interface GrantRow {
   id: string; client_id: string; client_name: string; redirect_host: string; sf_user_id: string; sf_org_id: string;
   display_name: string; instance_url: string; access_enc: string; refresh_enc: string | null; scope: string; resource: string;
-  created_at: number; expires_at: number; last_used_at: number; checked_at: number;
+  created_at: number; expires_at: number; last_used_at: number; checked_at: number; profile_id: string | null;
 }
 
 function toGrant(r: GrantRow): Grant {
   return {
     id: r.id, clientId: r.client_id, clientName: r.client_name, redirectHost: r.redirect_host, sfUserId: r.sf_user_id, sfOrgId: r.sf_org_id,
-    displayName: r.display_name, instanceUrl: r.instance_url, accessEnc: r.access_enc, refreshEnc: r.refresh_enc, scope: r.scope,
+    displayName: r.display_name, profileId: r.profile_id, instanceUrl: r.instance_url, accessEnc: r.access_enc, refreshEnc: r.refresh_enc, scope: r.scope,
     resource: r.resource, createdAt: r.created_at, expiresAt: r.expires_at, lastUsedAt: r.last_used_at, checkedAt: r.checked_at,
   };
 }
@@ -76,6 +78,8 @@ export async function grantSession(env: Env, g: Grant): Promise<StaffSession> {
     sfUserId: g.sfUserId,
     sfOrgId: g.sfOrgId,
     displayName: g.displayName,
+    profileId: g.profileId,
+    ownContact: g.profileId && ((await personById(env, g.profileId))?.contact_id ?? null),
     instanceUrl: g.instanceUrl,
     accessToken: await open(env.TOKEN_ENC_KEY, g.accessEnc),
     refreshToken: g.refreshEnc ? await open(env.TOKEN_ENC_KEY, g.refreshEnc) : null,
@@ -97,6 +101,8 @@ export interface NewGrant {
   sfUserId: string;
   sfOrgId: string;
   displayName: string;
+  /** The person who allowed it, under a shared login. */
+  profileId?: string | null;
   instanceUrl: string;
   accessToken: string;
   refreshToken: string | null;
@@ -110,18 +116,18 @@ export async function createGrant(env: Env, g: NewGrant): Promise<string> {
   const key = env.TOKEN_ENC_KEY;
   await env.DB.prepare(
     `INSERT INTO agent_grants (id, client_id, client_name, redirect_host, sf_user_id, sf_org_id, display_name, instance_url,
-       access_enc, refresh_enc, scope, resource, created_at, expires_at, last_used_at, checked_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       access_enc, refresh_enc, scope, resource, created_at, expires_at, last_used_at, checked_at, profile_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
       id, g.clientId, g.clientName, g.redirectHost, g.sfUserId, g.sfOrgId, g.displayName, g.instanceUrl,
       await seal(key, g.accessToken), g.refreshToken ? await seal(key, g.refreshToken) : null,
-      g.scope, g.resource, t, t + GRANT_S, t, t,
+      g.scope, g.resource, t, t + GRANT_S, t, t, g.profileId ?? null,
     )
     .run();
   // Keep each person's connections to a handful: the oldest beyond that ends (rowid: the order added, within one second).
-  const extra = await env.DB.prepare("SELECT id FROM agent_grants WHERE sf_user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT -1 OFFSET ?")
-    .bind(g.sfUserId, MAX_PER_USER).all<{ id: string }>();
+  const extra = await env.DB.prepare("SELECT id FROM agent_grants WHERE sf_user_id = ? AND profile_id IS ? ORDER BY created_at DESC, rowid DESC LIMIT -1 OFFSET ?")
+    .bind(g.sfUserId, g.profileId ?? null, MAX_PER_USER).all<{ id: string }>();
   for (const r of extra.results) await endGrant(env, r.id);
   return id;
 }
@@ -131,11 +137,11 @@ export async function loadGrant(env: Env, id: string): Promise<Grant | null> {
   return r ? toGrant(r) : null;
 }
 
-/** The staff member's own connections, newest first. */
-export async function grantsOf(env: Env, sfUserId: string): Promise<Grant[]> {
+/** A login's connections, newest first. profile: only that person's (null = made without a profile). */
+export async function grantsOf(env: Env, sfUserId: string, profile?: string | null): Promise<Grant[]> {
   const r = await env.DB.prepare("SELECT * FROM agent_grants WHERE sf_user_id = ? AND expires_at > ? ORDER BY created_at DESC")
     .bind(sfUserId, now()).all<GrantRow>();
-  return r.results.map(toGrant);
+  return r.results.map(toGrant).filter((g) => profile === undefined || g.profileId === profile);
 }
 
 /** End a connection: its keys stop working at once, and Salesforce is asked to cancel its own keys too. */

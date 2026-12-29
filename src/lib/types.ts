@@ -72,7 +72,12 @@ export interface ReviewRow { id: string; personId: string; name: string | null; 
 /** An account email held back while real sending is off. */
 export interface OutboxMail { id: number; at: string; to: string; subject: string; text: string }
 export interface SessionInfo {
+  /** The person using it, or the login's name when profiles are off. */
   user: { name: string };
+  /** Signed in with Salesforce, but nobody has given their name and PIN yet: nothing else opens (src/lib/staff-profiles.ts). */
+  needsProfile: boolean;
+  /** People sign in by name under this login. */
+  profiles: boolean;
   /** Whose page this is, so only they come back to it after a quiet sign-out. */
   page: string;
   /** The track they are on, for their menu and filters. */

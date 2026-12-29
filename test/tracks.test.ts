@@ -90,7 +90,7 @@ describe("the Class facilitator track", () => {
     expect(xml).not.toMatch(/<field>Contact\./);
     // People, places in a class and attendance are read only.
     for (const block of xml.match(/<objectPermissions>[\s\S]*?<\/objectPermissions>/g)!) if (!block.includes("WCF_Class_")) expect(block).not.toMatch(/<allow(Create|Edit)>true/);
-    expect([...xml.matchAll(/<apexClass>(\w+)</g)].map((m) => m[1])).toEqual(["WCF_AppBuddies", "WCF_AppClassNotes", "WCF_AppClassPeople", "WCF_AppNextClass", "WCF_AppRunClass"]);
+    expect([...xml.matchAll(/<apexClass>(\w+)</g)].map((m) => m[1])).toEqual(["WCF_AppBuddies", "WCF_AppClassNotes", "WCF_AppClassPeople", "WCF_AppClassRecords", "WCF_AppNextClass", "WCF_AppRunClass"]);
   });
 });
 

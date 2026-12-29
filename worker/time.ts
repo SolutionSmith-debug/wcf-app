@@ -2,7 +2,7 @@
 //
 // Runs as the signed-in staff user through the Apex class WCF_AppTime ("with sharing", user mode). Time Entries are
 // private in Salesforce, so each person sees only their own; the WCF Spending Admin permission set adds everyone's
-// time and the hourly costs. Nothing about time is kept in the app's own database. The activity log records what was
+// time and the hourly costs. The app's own database keeps only whose an entry is, under a shared login (staff_time). The activity log records what was
 // done (logged, changed, deleted, cost set), never minutes, notes or money.
 
 import { Hono } from "hono";
@@ -11,6 +11,7 @@ import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, typ
 import { sampleOnce, saveKey } from "./save-key";
 import { SalesforceError, apex } from "./salesforce";
 import { audit } from "./session";
+import { keepTime, timeOf } from "./staff-people";
 import type { Env, StaffSession, Vars } from "./types";
 import {
   MAX_HOURLY, MAX_MINUTES, MAX_RANGE_DAYS, OUTREACH_MAX_MINUTES, SOURCES, SPENDING_MONTHS,
@@ -276,6 +277,19 @@ function call<T = unknown>(c: C, method: "GET" | "POST", path: string, query?: R
   return apex<T>(c.env, c.get("session") as StaffSession, method, path, query, body, BASE);
 }
 
+/** Under a shared login each person has only their own time. Salesforce runs one timer for each login, so one that is somebody else's is said, not shown. */
+async function own(c: C, d: MyTime): Promise<MyTime> {
+  const mine = await timeOf(c.env, c.get("session"), [...d.entries, ...(d.running ? [d.running] : [])].map((e) => e.id));
+  const running = d.running && mine.get(d.running.id) ? d.running : null;
+  return { ...d, entries: d.entries.filter((e) => mine.get(e.id)), running, ...(d.running && !running ? { othersTimer: true } : {}) };
+}
+const isOwn = async (c: C, id: string): Promise<boolean> => (await timeOf(c.env, c.get("session"), [id])).get(id) === true;
+/** A new entry, marked as this person's. */
+async function made(c: C, entry: TimeEntry) {
+  await keepTime(c.env, c.get("session"), entry.id);
+  return c.json({ entry });
+}
+
 /** GET /api/time?from=&to= — your own time on those days (this week by default). */
 timeStaff.get("/", async (c) => {
   const today = todayEt();
@@ -284,9 +298,9 @@ timeStaff.get("/", async (c) => {
   if (!isDay(from)) return c.json({ error: "bad_request" }, 400);
   const to = c.req.query("to") ?? addDays(from, 6);
   if (!isDay(to) || to < from || daysBetween(from, to) > MAX_RANGE_DAYS) return c.json({ error: "bad_request" }, 400);
-  if (useMock(c.env, c.req.url)) return c.json(mockMine(from, to));
+  if (useMock(c.env, c.req.url)) return c.json(await own(c, mockMine(from, to)));
   try {
-    return c.json(cleanMine(await call(c, "GET", "/mine", { from, to }), from, to));
+    return c.json(await own(c, cleanMine(await call(c, "GET", "/mine", { from, to }), from, to)));
   } catch (e) {
     return timeError(c, e);
   }
@@ -296,6 +310,7 @@ timeStaff.post("/save", requireAppWrite, async (c) => {
   const r = checkEntry(await jsonObject(c), todayEt(), okId(c));
   if (!r.ok) return c.json({ error: r.error }, 400);
   const v = r.value, key = v.id ? null : saveKey(c);
+  if (v.id && !(await isOwn(c, v.id))) return c.json({ error: "not_found" }, 404);
   if (useMock(c.env, c.req.url)) {
     const s = mockStore();
     const fn = functionOf(v.activity, v.program);
@@ -306,14 +321,14 @@ timeStaff.post("/save", requireAppWrite, async (c) => {
       Object.assign(x, { workedOn: v.workedOn, minutes: v.minutes, activity: v.activity, program: v.program, fn, note: v.note });
       return c.json({ entry: mockEntryOut(x) });
     }
-    return c.json({ entry: mockAdd(key, () => ({ owner: ME, id: mockId(), workedOn: v.workedOn, minutes: v.minutes, startedAt: null, activity: v.activity as TimeEntry["activity"],
-      program: v.program as TimeEntry["program"], fn, note: v.note, personId: null, personName: null, source: "Entered", locked: false })) });
+    return made(c, mockAdd(key, () => ({ owner: ME, id: mockId(), workedOn: v.workedOn, minutes: v.minutes, startedAt: null, activity: v.activity as TimeEntry["activity"],
+      program: v.program as TimeEntry["program"], fn, note: v.note, personId: null, personName: null, source: "Entered", locked: false })));
   }
   try {
     const entry = cleanEntry(obj(obj(await call(c, "POST", "/save", undefined, { ...v, note: v.note || null, ...(key ? { key } : {}) })).entry));
     if (!entry) return c.json({ error: "salesforce_unavailable" }, 502);
     await log(c, "time.save", "ok", entry.id, v.id ? "changed" : "added");
-    return c.json({ entry });
+    return v.id ? c.json({ entry }) : made(c, entry);
   } catch (e) {
     await log(c, "time.save", "error", v.id ?? null, e instanceof SalesforceError ? (e.apexCode ?? e.code) : "error");
     return timeError(c, e);
@@ -324,6 +339,7 @@ timeStaff.post("/delete", requireAppWrite, async (c) => {
   const b = await jsonObject(c);
   if (!b || !only(b, ["id"]) || typeof b.id !== "string" || !okId(c)(b.id)) return c.json({ error: "bad_request" }, 400);
   const id = b.id;
+  if (!(await isOwn(c, id))) return c.json({ error: "not_found" }, 404);
   if (useMock(c.env, c.req.url)) {
     const s = mockStore();
     const i = s.entries.findIndex((e) => e.id === id && e.owner === ME);
@@ -351,13 +367,13 @@ timeStaff.post("/start", requireAppWrite, async (c) => {
     const x: MockEntry = { owner: ME, id: mockId(), workedOn: todayEt(), minutes: null, startedAt: new Date().toISOString(), activity: v.activity as TimeEntry["activity"],
       program: v.program as TimeEntry["program"], fn: functionOf(v.activity, v.program), note: v.note, personId: null, personName: null, source: "Timer", locked: false };
     s.entries.push(x);
-    return c.json({ entry: mockEntryOut(x) });
+    return made(c, mockEntryOut(x));
   }
   try {
     const entry = cleanEntry(obj(obj(await call(c, "POST", "/start", undefined, { ...v, note: v.note || null })).entry));
     if (!entry) return c.json({ error: "salesforce_unavailable" }, 502);
     await log(c, "time.timer", "ok", entry.id, "started");
-    return c.json({ entry });
+    return made(c, entry);
   } catch (e) {
     return timeError(c, e);
   }
@@ -367,6 +383,7 @@ timeStaff.post("/stop", requireAppWrite, async (c) => {
   const b = await jsonObject(c);
   if (!b || !only(b, ["id"]) || typeof b.id !== "string" || !okId(c)(b.id)) return c.json({ error: "bad_request" }, 400);
   const id = b.id;
+  if (!(await isOwn(c, id))) return c.json({ error: "not_found" }, 404);
   if (useMock(c.env, c.req.url)) {
     const x = mockStore().entries.find((e) => e.id === id && e.owner === ME);
     if (!x) return c.json({ error: "not_found" }, 404);
@@ -396,14 +413,14 @@ timeStaff.post("/outreach", requireAppWrite, async (c) => {
   if (typeof b.minutes !== "number" || !Number.isInteger(b.minutes) || b.minutes < 1 || b.minutes > OUTREACH_MAX_MINUTES) return c.json({ error: "bad_minutes" }, 400);
   if (mockMode) {
     const minutes = b.minutes;
-    return c.json({ entry: mockAdd(key, () => ({ owner: ME, id: mockId(), workedOn: todayEt(), minutes, startedAt: null, activity: "Outreach and follow-up", program: "Resiliency",
-      fn: "Program services", note: "", personId: "003SAMPLE0000001", personName: "Sample Member", source: "After outreach", locked: false })) });
+    return made(c, mockAdd(key, () => ({ owner: ME, id: mockId(), workedOn: todayEt(), minutes, startedAt: null, activity: "Outreach and follow-up", program: "Resiliency",
+      fn: "Program services", note: "", personId: "003SAMPLE0000001", personName: "Sample Member", source: "After outreach", locked: false })));
   }
   try {
     const entry = cleanEntry(obj(obj(await call(c, "POST", "/outreach", undefined, { outreachId, minutes: b.minutes, ...(key ? { key } : {}) })).entry));
     if (!entry) return c.json({ error: "salesforce_unavailable" }, 502);
     await log(c, "time.save", "ok", entry.id, "after-outreach");
-    return c.json({ entry });
+    return made(c, entry);
   } catch (e) {
     await log(c, "time.save", "error", outreachId, e instanceof SalesforceError ? (e.apexCode ?? e.code) : "error");
     return timeError(c, e);

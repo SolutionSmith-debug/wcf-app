@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Deck_Version__c</fullName>
+    <description>The saved copy of the slides that was up to date that night.</description>
+    <label>Slides Version</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>WCF_Class_Deck_Version__c</referenceTo>
+    <relationshipLabel>Class Records</relationshipLabel>
+    <relationshipName>WCF_Class_Records</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

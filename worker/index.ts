@@ -22,7 +22,7 @@
 import { Hono } from "hono";
 import { accounts, accountStatus } from "./accounts";
 import { SEARCHABLE, isLocalhost, useMock } from "./data";
-import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, source, validId, type C } from "./guard";
+import { handleSfError, isSfId, jsonObject, needsProfile, profilesOn, requireAppWrite, requireLogin, requireSession, source, validId, type C } from "./guard";
 import { chatDaily, pollUrgent } from "./chat";
 import { pollInterest } from "./interest";
 import { googleMailCallback, mailSetup } from "./google-mail";
@@ -92,6 +92,7 @@ import { nextClass } from "./next-class";
 import { buddies } from "./buddies";
 import { memberBuddies } from "./member-buddies";
 import { runClass } from "./run-class";
+import { classRecords } from "./class-records";
 import { formTimeMember, formTimeStaff } from "./form-time";
 import { donorPages } from "./donor-pages";
 import { development } from "./development";
@@ -121,12 +122,14 @@ import { hoursStaff } from "./hours-staff";
 import { memberPass } from "./member-pass";
 import { todo } from "./todo";
 import { teamChat } from "./team-chat";
+import { profileGate, staffProfiles } from "./staff-profiles";
+import { backFor, isMark, safeReturn, staffMark } from "./staff-back";
 import { registrations } from "./registrations";
 import { websiteEvents } from "./website-events-routes";
 import { mockMyTrack, myTrack } from "./my-track";
 import { appEvents } from "./app-events";
 import { eventSignups } from "./event-signups";
-import { mac, open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
+import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
   ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
 } from "./session";
@@ -206,27 +209,8 @@ function redirectUri(c: C): string {
   return new URL("/auth/callback", c.req.url).toString();
 }
 
-/** Only a page of this app: it starts with one "/", has no spaces, control characters or backslashes, and still points here once a browser reads it. */
-function safeReturn(p: string | undefined | null): string {
-  if (!p || typeof p !== "string" || p.length > 300 || !p.startsWith("/") || /[\u0000-\u0020\u007f\\]/.test(p)) return "/";
-  const here = "https://app.invalid";
-  try {
-    return new URL(p, here).origin === here ? p : "/";
-  } catch {
-    return "/";
-  }
-}
-
-/**
- * Whose page an open staff page is, so after a quiet sign-out the same person comes back to it and anyone else starts at Home
- * (Seth, Dec 28 2026). It goes to Salesforce and back with the address, kept as "<mark> <address>": an address has no space.
- */
-const staffMark = async (env: Env, sfUserId: string): Promise<string> => (await mac(env.TOKEN_ENC_KEY, "staff-page", sfUserId)).slice(0, 32);
-const isMark = (x: string | undefined): x is string => x !== undefined && /^[0-9a-f]{32}$/.test(x);
-async function backFor(env: Env, kept: string, sfUserId: string): Promise<string> {
-  const [, whose, path] = /^(?:([0-9a-f]{32}) )?(.*)$/s.exec(kept)!;
-  return whose && whose !== (await staffMark(env, sfUserId)) ? "/" : safeReturn(path);
-}
+/** With profiles on, the address waits in the session until the person has given their PIN. */
+const afterLogin = async (env: Env, returnTo: string, sfUserId: string): Promise<string> => (profilesOn(env) ? "/" : backFor(env, returnTo, { sfUserId }));
 
 // ── Sign-in ──────────────────────────────────────────────────────────────────
 
@@ -239,10 +223,10 @@ app.get("/auth/login", async (c) => {
     await createSession(c, {
       sfUserId: "005SAMPLE000000001", sfOrgId: "00DSAMPLE000000001", displayName: "Sample Staff",
       instanceUrl: "https://sample.my.salesforce.com",
-      accessToken: "sample", refreshToken: null,
+      accessToken: "sample", refreshToken: null, returnTo,
     });
     await audit(c.env, { sfUserId: "005SAMPLE000000001", actorName: "Sample Staff", action: "login", outcome: "ok", detail: "sample-data" });
-    return c.redirect(await backFor(c.env, returnTo, "005SAMPLE000000001"), 302);
+    return c.redirect(await afterLogin(c.env, returnTo, "005SAMPLE000000001"), 302);
   }
 
   if (!c.env.SF_CLIENT_ID || !c.env.SF_CLIENT_SECRET || !orgKnown(c.env)) return c.text("Sign-in is not configured yet.", 503);
@@ -280,10 +264,10 @@ app.get("/auth/callback", async (c) => {
     if (row.agent_request) return c.redirect(await finishAgent(c, row.agent_request, tokens, who), 302);
     await createSession(c, {
       sfUserId: who.userId, sfOrgId: who.orgId, displayName: who.displayName,
-      instanceUrl: tokens.instanceUrl, accessToken: tokens.accessToken, refreshToken: tokens.refreshToken,
+      instanceUrl: tokens.instanceUrl, accessToken: tokens.accessToken, refreshToken: tokens.refreshToken, returnTo: row.return_to,
     });
     await audit(c.env, { sfUserId: who.userId, actorName: who.displayName, action: "login", outcome: "ok" });
-    return c.redirect(await backFor(c.env, row.return_to, who.userId), 302);
+    return c.redirect(await afterLogin(c.env, row.return_to, who.userId), 302);
   } catch (e) {
     await audit(c.env, { action: "login", outcome: "error", detail: e instanceof Error ? e.message : "unknown" });
     return fail("salesforce");
@@ -303,12 +287,15 @@ app.post("/api/logout", requireAppWrite, async (c) => {
 
 // ── API ──────────────────────────────────────────────────────────────────────
 
-app.get("/api/session", requireSession, async (c) => {
+app.get("/api/session", requireLogin, async (c) => {
   const s = c.get("session");
   const mock = useMock(c.env, c.req.url);
   return c.json({
     user: { name: s.displayName },
-    page: await staffMark(c.env, s.sfUserId),
+    // Nothing opens until the person using a shared login has given their PIN (staff-profiles.ts).
+    needsProfile: needsProfile(c.env, s),
+    profiles: profilesOn(c.env),
+    page: await staffMark(c.env, s),
     mine: mock ? mockMyTrack(c.env) : await myTrack(c),
     org: mock ? "Sample data" : c.env.SF_ORG_LABEL,
     sampleData: mock,
@@ -613,6 +600,8 @@ app.route("/api/accounts", accounts);
 app.route("/api/governance", governance);
 // Staff access: super admins give and take away the app's own roles for other staff (staff-access.ts).
 app.route("/api/staff-access", staffAccess);
+app.route("/api/profile", profileGate);
+app.route("/api/staff-profiles", staffProfiles);
 // Handler training: what trainers mark, and where each handler stands.
 app.route("/api/training", trainingStaff);
 // One-on-one training: setting a time, and the notes a handler gets after it.
@@ -644,6 +633,8 @@ app.route("/api/teams", teams);
 // The next class: who is expected, swaps, missed sessions (next-class.ts), facilitators' notes (class-notes.ts), time on forms (form-time.ts).
 app.route("/api/next-class", nextClass);
 app.route("/api/run-class", runClass);
+// What happened at each class: filed by whoever taught it, checked by two others (class-records.ts).
+app.route("/api/class-records", classRecords);
 // Battle buddies: who in a class calls whom once a week (buddies.ts).
 app.route("/api/buddies", buddies);
 app.route("/api/class-notes", classNotes);

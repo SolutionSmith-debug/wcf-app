@@ -89,6 +89,11 @@ input[type="file"]:disabled::file-selector-button { background: var(--off); colo
 .who { color: #EBEBEB; white-space: nowrap; }
 .who-track { display: block; font-size: 13px; color: #BDBEBF; }
 .top .link-btn { color: #fff; white-space: nowrap; }
+@media (max-width: 1439px) { .with-switch .org { display: none; } }
+@media (max-width: 1199px) { .with-switch .who { display: none; } }
+@media (max-width: 760px) { .top-switch { display: none; } }
+.menu-person .link-btn { margin-left: 8px; min-height: 44px; }
+.login-card .fine > .link-btn { color: #EBEBEB; margin-left: 6px; }
 .redbar { height: var(--bar); background: #DB0000; }
 .sample { background: #333; color: #fff; text-align: center; font-size: 13px; padding: 5px 12px; }
 
@@ -407,6 +412,18 @@ details[open] > summary:not(:has(h2, h3)) { margin-bottom: 8px; }
 .login-card p { color: #BDBEBF; }
 .login-card .btn-red { margin: 20px 0 14px; min-height: 48px; }
 .fine { font-size: 13px; }
+/* who is using the login: last name and PIN, on the same black */
+.profile-form { display: flex; flex-direction: column; gap: 14px; margin-top: 18px; }
+.profile-form .btn-red { margin: 6px 0 0; }
+.login-card :is(.btn-line, .link-btn) { color: #EBEBEB; }
+.login-card .btn-line.block { display: flex; width: 100%; margin-top: 14px; min-height: 48px; }
+.login-card .fine.after { margin: 22px 0 0; }
+.login-card .fine > .link-btn { margin-left: 6px; }
+/* adding a person under a login, and the code to give them */
+.profile-edit { max-width: 520px; margin-top: 12px; }
+.profile-edit form { display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px; }
+.start-code { display: inline-block; font-size: 24px; letter-spacing: .12em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sa-result:focus { outline: none; }
 
 /* legal notices + footer */
 .legal { min-height: 100vh; display: flex; flex-direction: column; }
@@ -1018,9 +1035,9 @@ table.scores .muted.small { display: block; font-weight: 400; }
 .sa-ref dl > div { padding: 8px 0; border-top: 1px solid var(--line); }
 .sa-ref dt { font-weight: 700; }
 .sa-ref dd { margin: 2px 0 0; color: var(--soft); }
-.sa-result:focus { outline: none; }
 .sa-result ul { margin: 4px 0 0; padding-left: 20px; }
 .sa-result .notice-plain p { margin: 0; }
+.sa-result .btn-line { margin-top: 10px; }
 .sa-why fieldset { margin-top: 10px; }
 .sa-why p { margin: 0; }
 .sa-why .notice-plain { align-self: stretch; }

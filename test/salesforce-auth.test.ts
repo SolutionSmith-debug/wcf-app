@@ -306,7 +306,7 @@ describe("Log in with Salesforce", () => {
     const ck = await fullSignIn();
     const row = await env.DB.prepare("SELECT * FROM sessions WHERE sf_user_id = ?").bind(USER).first<Record<string, unknown>>();
     expect(Object.keys(row!).sort()).toEqual(
-      ["access_enc", "created_at", "display_name", "id_hash", "instance_url", "last_seen_at", "refresh_enc", "sf_org_id", "sf_user_id", "since_at"],
+      ["access_enc", "created_at", "display_name", "id_hash", "instance_url", "last_seen_at", "profile_id", "profile_name", "refresh_enc", "return_to", "sf_org_id", "sf_user_id", "since_at"],
     );
     // "Since you were last here": a user Id and a time, nothing else.
     const visit = await env.DB.prepare("SELECT * FROM staff_visits WHERE sf_user_id = ?").bind(USER).first<Record<string, unknown>>();
