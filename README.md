@@ -361,7 +361,7 @@ own (a second one would count each order twice).
 
 **State:** running against Intuit's practice company since Dec 23 2026, with WCF's real Stripe activity: the first 48 days went in,
 and each kind's total, the payouts and the Stripe balance matched to the cent. On Dec 28 2026 Seth said yes to WCF's real books once
-every practice day matched. `BOOKS_WRITE` in `dev-site.jsonc` says which of the two it writes to now. In the real books it starts on
+every practice day matched. The live app writes them (`BOOKS_WRITE` in `live-site.jsonc`), and the dev site no longer does. In the real books it starts on
 Nov 20 2026 (`REAL_FROM` in `books-post.ts`): payments before that were entered by hand, and an earlier start would count them twice.
 
 - `worker/books-sort.ts`: what each payment was for, and one day's entry. The surest mark is the form number FormAssembly puts
