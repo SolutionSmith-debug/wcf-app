@@ -3,7 +3,7 @@
  * follow-up (WCF_AppReach); this is how the person reads them.
  *
  *   GET  /services/apexrest/wcfmember/v1/from-wcf?contact=<Contact Id>
- *        Their own messages sent in the app, newest first: { contactId, unread, messages: [{ on, text, seen }] }
+ *        Their own messages sent in the app, newest first: { contactId, unread, missing, messages: [{ on, text, seen }] }. missing = how many older ones aren't in it
  *   POST /services/apexrest/wcfmember/v1/from-wcf/read   { "contact": <Contact Id>, "to": "<time of the newest one shown>" }
  *        Marks what they were shown as read. One that arrived since stays new.
  *
@@ -55,7 +55,8 @@ global without sharing class WCF_MemberFromWcf {
                 AND Sent_On__c != null ORDER BY Sent_On__c DESC, Id DESC LIMIT :MOST])
             out.add(new Map<String, Object>{ 'on' => WCF_AppApi.iso(m.Sent_On__c), 'text' => m.Body__c, 'seen' => m.Read_On__c != null });
         Integer unread = [SELECT COUNT() FROM WCF_Staff_Message__c WHERE Contact__c = :cid AND Way__c = 'App' AND State__c = 'Sent' AND Read_On__c = null];
-        return new Map<String, Object>{ 'contactId' => cid, 'unread' => unread, 'messages' => out };
+        Integer missing = out.size() < MOST ? 0 : [SELECT COUNT() FROM WCF_Staff_Message__c WHERE Contact__c = :cid AND Way__c = 'App' AND State__c = 'Sent' AND Sent_On__c != null] - out.size();
+        return new Map<String, Object>{ 'contactId' => cid, 'unread' => unread, 'missing' => missing, 'messages' => out };
     }
 
     static DateTime timeOf(Object x) {

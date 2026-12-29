@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>A thank-you email staff wrote and saved to use again, in the WCF web app (Development, Thank-yous). Using one copies its words into a note or a rule, so changing it later never changes an email that goes out by itself.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Saved Thank-You</label>
+    <nameField>
+        <label>Name</label>
+        <type>Text</type>
+    </nameField>
+    <pluralLabel>Saved Thank-Yous</pluralLabel>
+    <sharingModel>ReadWrite</sharingModel>
+</CustomObject>

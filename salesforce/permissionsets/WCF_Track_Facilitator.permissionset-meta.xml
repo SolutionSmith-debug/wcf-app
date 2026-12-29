@@ -24,7 +24,7 @@
         <enabled>true</enabled>
         <name>WCF_Track_Limited</name>
     </customPermissions>
-    <description>Runs Resiliency classes in the WCF web app: Zoom, slides, buddies, class notes, and a page on each person in the class. No contact details, follow-ups or onboarding. Comes only with the WCF Facilitator Track group.</description>
+    <description>Runs Resiliency classes in the WCF web app: Zoom, slides, buddies, class notes, and a page on each person in the class. Contact details, check-ins and high-risk follow-ups show only there. Comes only with the WCF Facilitator Track group.</description>
     <externalCredentialPrincipalAccesses>
         <enabled>true</enabled>
         <externalCredentialPrincipal>Zoom_S2S-WCF_Zoom_Principal</externalCredentialPrincipal>

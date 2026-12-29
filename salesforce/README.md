@@ -215,6 +215,8 @@ Sandbox (LetterFix) first; Production only after sign-off.
   - `POST try` saves the whole application and takes it back, before the card page opens: 409 `cant_save` names the questions.
     It stays at "Registration Started", so no email, outreach or job starts from it. `POST stuck` marks a paid one that won't
     save (`WCF_App_Draft__c.Stuck_Since__c`, `Stuck_Why__c`); going in clears it. `WCF_AppTodo` lists those for service dog staff.
+  - Two windows on one application: each change names its window and the newest copy it knew (`tab`, `seen`), kept as `WCF_App_Draft__c.Revision__c`.
+    An older window gets 409 `changed`. A call that names no window is taken as before.
 - `classes/WCF_MemberApplicationReports.cls` — sends the full PDF report for those applications every 15 minutes.
   An administrator starts it once: `WCF_ApplicationReportSchedule.start();` That schedule class names no other class on
   purpose: Salesforce refuses to deploy any class a scheduled job depends on.
@@ -349,6 +351,8 @@ Seth, Dec 23 2026: "We should also have a data display for financials". Read onl
 - Totals are read in system mode, because the Spending role has no access to gift records and doesn't need it. Nothing
   else leaves the class: never a donor's name, a record Id or one payment.
 - `WCF_Giving` sorts the money. A part gift is split: what the donor got back counts with events, the rest with gifts.
+- A service dog application fee that was given back comes off (Seth, Dec 28 2026). Nothing tells Salesforce about a fee given back in
+  Stripe: the donation tracker follows the donation forms only. Staff record it on the fee, as a paid payment with the amount below zero.
 - The website shop's sales are added by the app (`worker/finance.ts`) and are not in Salesforce.
 - `classes/WCF_AppFinanceTest.cls` — both roles, refunds, the split, fees, and refusals.
 - Deploy order: `WCF_Giving` and its fields, `WCF_AppDevelopment`, `WCF_AppFinance`, then the permission sets
@@ -418,15 +422,21 @@ first; Production only with Seth's go. Needs NPSP, `WCF_AppDevelopment`, `WCF_Ap
   2026). To sort and to do keep what has waited longest.
 - `classes/WCF_Thanks.cls` + `WCF_ThanksScheduler.cls` — once a day, looks at new gifts against `objects/WCF_Thanks_Rule__c` and
   makes `objects/WCF_Donor_Thanks__c`: something to mail, a call or a note, or an email from info@. A rule looks only at
-  gifts received after it was switched on, and there are no rules until a super admin adds one, so deploying sends nothing.
+  gifts received after it was switched on, or since its amount, kind or "when" was last changed, and there are no rules until a super admin adds one, so deploying sends nothing.
   It never emails for a payment the website receipt already thanks. Donors who are deceased or do-not-contact are left out
   altogether. Donors who opted out of email, have no address or came in with the October 2026 import, and organizations, are
   never emailed by it: they go on the list with the reason, for a person to decide.
   It never promises an item: a promised item lowers what the donor can deduct.
+- Staff's own words (Seth, Dec 28 2026: "can we create our own unique thank yous?"): anyone with `WCF_Development` can write one email to one
+  donor (`note`; the subject and words stay on the `WCF_Donor_Thanks__c`) and keep thank-yous to use again (`objects/WCF_Saved_Thanks__c`).
+  A note is their words only: no amount and no tax wording, so it is never a second receipt. It never goes to someone who opted out of email, is
+  marked do not contact, has died, came with the October 2026 import or has no gift WCF is sure of (`WCF_Thanks.cantEmail`). Picking a saved one for a
+  rule copies its words, so only a super admin ever changes what goes out by itself.
+- `Save_Key__c` on `WCF_Donor_Thanks__c` keeps a press of "Add to the list" or Send that was sent twice from adding or emailing twice. `Thanks_Key__c` is the rules' own.
 - The tax paragraph and the Florida statement are the ones on `WCF_DonationReceipt`. They are also in the app
   (`src/lib/giving.ts`, on the yearly PDF); a test compares all three. The tax paragraph came from WCF's attorney.
 - `classes/WCF_GivingTest.cls` — tests (made-up donors).
-- Deploy order: the two objects and the two Opportunity fields, all the classes together, then `WCF_Development` and
+- Deploy order: the three objects and the two Opportunity fields, all the classes together, then `WCF_Development` and
   `WCF_Member_Service` (from the newest main: deploying it replaces its whole class list).
 - **Each org, after deploying:** `System.schedule('WCF Donor Thank-Yous', '0 0 10 * * ?', new WCF_ThanksScheduler());`
   as a user who may send from info@. The rules page says so when the job hasn't run for over a day.
@@ -595,14 +605,15 @@ is not enough, because office staff and read-only profiles have it). Read-only t
   a WCF safety, score, spending or approvals custom permission; who holds each (name, profile, active, last
   sign-in) and flags (switched off, no sign-in for 90 days, never signed in); this quarter (Eastern time) and the
   last 8 reviews. The app shows it under Staff access, as one line for each person, with all they hold (`byPerson` in
-  `src/lib/governance.ts`; Seth, Dec 28 2026). `POST access {note?}`: records a review. Answers 403 to anyone else.
+  `src/lib/governance.ts`; Seth, Dec 28 2026). `POST access {note?, key?}`: records a review, once for each
+  press (`Save_Key__c`, `WCF_SaveOnce`). Answers 403 to anyone else.
 - `objects/WCF_Access_Review__c` — one record per review: who, when, quarter, counts, the note, and a plain-text
   snapshot of the list at that moment. Public Read Only; written and read by the class in system mode after the
   admin check, so admins see each other's reviews. To read these in Salesforce itself, give your profile field
   access first (the app shows the last 8).
 - `classes/WCF_AppGovernanceTest.cls` — limits, holders and flags, a review with its snapshot, bad input, refused
-  for a non-admin profile, Eastern quarters.
-- Deploy order: the object and its fields, `WCF_AppGovernance`, the test, then `WCF_App_User` (class access).
+  for a non-admin profile, Eastern quarters, one press sent twice.
+- Deploy order: the object and its fields, `WCF_SaveOnce`, `WCF_AppGovernance`, the test, then `WCF_App_User` (class access).
 - The app adds its own storage beside Salesforce's numbers (dog handlers' photos and videos in R2, and the D1
   database size), only after Salesforce has answered for an admin.
 
@@ -1106,9 +1117,10 @@ Built on the seat offers for Resiliency classes. Nothing is scheduled and the mi
 ## Class facilitator track and the class dashboard (Seth and A.J., Dec 28 2026)
 For someone who runs a Resiliency class and does none of the work before one.
 - `permissionsetgroups/WCF_Facilitator_Track` = `WCF_App_User` + `permissionsets/WCF_Track_Facilitator` (marker `customPermissions/WCF_Track_Facilitator`). It reads people's
-  names, classes, places and attendance, and writes slides and class notes. No contact details, follow-ups, seat offers or score fields.
-- `classes/WCF_AppClassPeople.cls` (`/wcfapp/v1/class-people/*`, GET only): `class`, `person`, `intake`. For this track and `WCF_Class_Staff`; `intake` for this track and the score
-  viewer only. It reads workbook entries and intake scores past the person's own access, after its checks, so neither can be read any other way.
+  names, classes, places and attendance, and writes slides and class notes. No contact, follow-up, seat offer or score fields.
+- `classes/WCF_AppClassPeople.cls` (`/wcfapp/v1/class-people/*`, GET only): `class`, `person`, `intake`, `checkins`, `answers`. For this track and `WCF_Class_Staff`; `intake` and
+  `checkins` for this track and the score viewer; `answers`, contact details and high-risk follow-ups for this track only (Seth, Dec 28 2026). It reads workbook entries and all of these past the
+  person's own access, after its checks, so none can be read any other way. The wording of the questions comes from `WCF_MemberCheckin.texts()`: deploy the two together.
 - `WCF_AppNextClass.runs()` opens running a class, buddies, class notes and the class side of the workbook to the track; `allowed()` (seats, dates, time on forms) does not.
 - `WCF_AppApi`, `WCF_AppTools` and `WCF_AppAlerts` refuse search, the person page and the timeline, and send no alerts, when `WCF_AppTracks.classesOnly()`.
 - Deploy order: the custom permission; `WCF_AppTracks`, `WCF_AppAccess`, `WCF_AppSafety`, `WCF_AppNextClass`, `WCF_AppRunClass`, `WCF_AppBuddies`, `WCF_AppClassNotes`, `WCF_AppWorkbook`,

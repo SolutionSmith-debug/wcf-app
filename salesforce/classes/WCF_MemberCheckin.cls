@@ -166,7 +166,7 @@ global without sharing class WCF_MemberCheckin {
         return out;
     }
 
-    @TestVisible static Map<String, String> texts() {
+    public static Map<String, String> texts() {
         Map<String, String> t = new Map<String, String>();
         for (WCF_Form_Text__c f : [SELECT Key__c, Text__c FROM WCF_Form_Text__c WHERE Key__c LIKE 'checkin.%' LIMIT 1000])
             if (String.isNotBlank(f.Text__c)) t.put(f.Key__c, f.Text__c.trim());

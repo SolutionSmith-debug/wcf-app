@@ -134,6 +134,9 @@ private class WCF_MemberPostClassTest {
         a.put('postal', '3499');
         System.assertEquals('bad_zip', post('binder-address', a).get('error'));
         a = address(one);
+        a.put('city', 'Stuart, the yellow house behind the marina');
+        System.assertEquals('city_long', post('binder-address', a).get('error'), 'more than a Contact holds');
+        a = address(one);
         a.put('id', 'a1PWK0000000ZZZZZZ');
         System.assertEquals(400, post('binder-address', a).get('_status'), 'nothing but the address fields');
         a = address(one);

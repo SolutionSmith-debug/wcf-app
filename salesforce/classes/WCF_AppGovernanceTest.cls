@@ -130,6 +130,20 @@ private class WCF_AppGovernanceTest {
         System.assertEquals(2, [SELECT COUNT() FROM WCF_Access_Review__c]);
     }
 
+    @IsTest static void onePressIsOneReview() {
+        Map<String, Object> press = new Map<String, Object>{ 'note' => 'ZZTEST once', 'key' => 'press-0000000000000001' };
+        System.assertEquals(200, call('POST', 'access', press, null).get('_status'));
+        // Its answer was lost, so it is sent again: the review made the first time, and no second one.
+        Map<String, Object> again = call('POST', 'access', press, null);
+        System.assertEquals(200, again.get('_status'));
+        System.assertEquals('ZZTEST once', ((Map<String, Object>) again.get('done')).get('note'));
+        System.assertEquals(1, [SELECT COUNT() FROM WCF_Access_Review__c]);
+        // Another press is another review.
+        press.put('key', 'press-0000000000000002');
+        System.assertEquals(200, call('POST', 'access', press, null).get('_status'));
+        System.assertEquals(2, [SELECT COUNT() FROM WCF_Access_Review__c]);
+    }
+
     @IsTest static void refusesBadInput() {
         String longNote = 'x'.repeat(WCF_AppGovernance.NOTE_MAX + 1);
         System.assertEquals(400, call('POST', 'access', new Map<String, Object>{ 'note' => longNote }, null).get('_status'));

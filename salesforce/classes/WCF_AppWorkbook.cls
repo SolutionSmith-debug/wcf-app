@@ -25,6 +25,9 @@
  * that older private ones exist, except that a prompt somebody answered can't be deleted. Nobody sees or answers their own, as a participant.
  * A member never learns who answered, and never sees the list of common questions (A.J. and Seth: for the back office).
  *
+ * CUT SHORT. Each list holds only so many. "missing" says how many more there are on each side, their own left out (Seth, Dec 28 2026:
+ * every long list says how many are missing).
+ *
  * Nobody has access to the workbook objects, so the inner class Records reads and writes them past sharing, only after the
  * checks above. Names come only for people the staff member may open in Salesforce; the rest read "A participant" in the app.
  * Contract mirrored in the app's worker/workbook-staff.ts. Staff members' AI agents never get any of it.
@@ -32,7 +35,8 @@
 @RestResource(urlMapping='/wcfworkbook/v1/*')
 global with sharing class WCF_AppWorkbook {
     static final String BASE = '/wcfworkbook/v1/';
-    static final Integer OPEN_MAX = 500, DONE_MAX = 200, SAID_MAX = 600, FAQ_MAX = 300, PROMPTS_MAX = 600;
+    static final Integer FAQ_MAX = 300, PROMPTS_MAX = 600;
+    @TestVisible static Integer OPEN_MAX = 500, DONE_MAX = 200, SAID_MAX = 600;
 
     @HttpGet
     global static void doGet() {
@@ -118,7 +122,20 @@ global with sharing class WCF_AppWorkbook {
         Map<Id, Contact> people = people(all);
         List<Object> rows = new List<Object>();
         for (WCF_Workbook_Entry__c e : all) if (!WCF_AppSafety.isOwn(e.Member__c)) rows.add(question(e, titles, people));
-        return new Map<String, Object>{ 'sides' => named(s), 'questions' => rows, 'faqs' => faqs(s), 'more' => waiting.size() == OPEN_MAX || done.size() == DONE_MAX };
+        return new Map<String, Object>{ 'sides' => named(s), 'questions' => rows, 'faqs' => faqs(s), 'missing' => new Map<String, Object>{
+            'open' => missing(s, waiting, OPEN_MAX, 'open'), 'done' => missing(s, done, DONE_MAX, 'done') } };
+    }
+    /** How many more there are on each side than the list read, without this person's own. Counted only when the list is full. */
+    static Map<String, Object> missing(List<String> s, List<WCF_Workbook_Entry__c> got, Integer most, String kind) {
+        Map<String, Integer> n = new Map<String, Integer>();
+        for (String side : s) n.put(side, 0);
+        if (got.size() >= most) {
+            n.putAll(REC.count(s, kind, WCF_AppSafety.ownContacts()));
+            for (WCF_Workbook_Entry__c e : got) if (!WCF_AppSafety.isOwn(e.Member__c)) n.put(e.Side__c, n.get(e.Side__c) - 1);
+        }
+        Map<String, Object> out = new Map<String, Object>();
+        for (String side : s) out.put(WCF_Workbook.side(side), Math.max(0, n.get(side)));
+        return out;
     }
 
     static Map<String, Object> said() {
@@ -140,7 +157,7 @@ global with sharing class WCF_AppWorkbook {
             v.putAll(new Map<String, Object>{ 'kind' => e.Kind__c, 'topic' => e.Topic__c, 'asked' => e.Prompt_Text__c });
             rows.add(v);
         }
-        return new Map<String, Object>{ 'sides' => named(s), name => rows, 'more' => all.size() == SAID_MAX };
+        return new Map<String, Object>{ 'sides' => named(s), name => rows, 'missing' => missing(s, all, SAID_MAX, name) };
     }
 
     static Map<Id, Contact> people(List<WCF_Workbook_Entry__c> es) {
@@ -313,6 +330,16 @@ global with sharing class WCF_AppWorkbook {
             return [SELECT Id, Member__c, Side__c, Number__c, Slide_Number__c, Slide_Title__c, Kind__c, Topic__c, Prompt_Text__c, Body__c, CreatedDate
                 FROM WCF_Workbook_Entry__c WHERE Shared__c = true AND (Kind__c = :WCF_Workbook.NOTE OR (Kind__c = :WCF_Workbook.ANSWER AND (Prompt__c = null OR Prompt__r.Shared__c = false))) AND Side__c IN :s
                 ORDER BY CreatedDate DESC, Name DESC LIMIT :most];
+        }
+        /** How many there are on each side of what open, done, said and notes read, without these people's: the same rules as those four. */
+        Map<String, Integer> count(List<String> s, String kind, Set<Id> own) {
+            List<AggregateResult> all;
+            if (kind == 'open' || kind == 'done') all = [SELECT Side__c s, COUNT(Id) n FROM WCF_Workbook_Entry__c WHERE Shared__c = true AND Kind__c = :WCF_Workbook.QUESTION AND Answered__c = :(kind == 'done') AND Side__c IN :s AND Member__c NOT IN :own GROUP BY Side__c];
+            else if (kind == 'said') all = [SELECT Side__c s, COUNT(Id) n FROM WCF_Workbook_Entry__c WHERE Shared__c = true AND (Kind__c = :WCF_Workbook.THOUGHT OR (Kind__c = :WCF_Workbook.ANSWER AND Prompt__r.Shared__c = true)) AND Side__c IN :s AND Member__c NOT IN :own GROUP BY Side__c];
+            else all = [SELECT Side__c s, COUNT(Id) n FROM WCF_Workbook_Entry__c WHERE Shared__c = true AND (Kind__c = :WCF_Workbook.NOTE OR (Kind__c = :WCF_Workbook.ANSWER AND (Prompt__c = null OR Prompt__r.Shared__c = false))) AND Side__c IN :s AND Member__c NOT IN :own GROUP BY Side__c];
+            Map<String, Integer> out = new Map<String, Integer>();
+            for (AggregateResult a : all) out.put((String) a.get('s'), (Integer) a.get('n'));
+            return out;
         }
         WCF_Workbook_Entry__c one(Id eid, List<String> s) {
             List<WCF_Workbook_Entry__c> es = [SELECT Id, Member__c, Side__c, Number__c, Slide_Number__c, Slide_Title__c, Body__c, CreatedDate, Answered__c, Answer__c, Answered_On__c, Answered_By__c, Faq__c

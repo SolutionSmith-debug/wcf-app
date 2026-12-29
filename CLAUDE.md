@@ -64,6 +64,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - The fee (Seth, Dec 28 2026): cards only, phone wallets included, so a payment works or fails at once. The application is saved as a trial and taken back before the card
   page opens, so a refusal shows, with its question, before any money moves. One that still won't save after paying is tried every 10 minutes, listed under Everything waiting
   (`paidApps`, Service dog) and emailed to `STAFF_ALERT_TO` within the hour, naming nobody. Its reason is what Salesforce refused, never an answer or which health question.
+- The fee recorded is what the card page showed and the person paid, also when the fee has changed since; the new one is for the next card page (Seth, Dec 28 2026). The application open in two
+  windows: the newest saved copy wins, and the older one is told and saves nothing until it opens the newest (`WCF_App_Draft__c.Revision__c`, `AppWindow`). A new route that changes the draft names its window too.
 - **Application review** (`/service-dog/application/:id`, `worker/dog-review.ts`, Apex `WCF_AppDogReview`): staff read an application and log
   each contact with its references. The reviewer role may read the health answers (Seth, Dec 23 2026); they load only when asked for and each
   look is logged. The provider's letter and the VA letter are health files (Seth, Dec 27 2026): with the health answers, and each opening is logged too. Everyone else reads only
@@ -107,7 +109,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   on the staff side; super admins change the thank-you rules, and with no rule on, nothing goes out. Never promise an item
   for a gift, never put a value on donated goods, and never email a thank-you for a payment the website receipt covers.
   "Payments to sort" is one list of every year (`WCF_Giving.waiting`): the overview, `/work` and the page count that same list. The overview's
-  thank-you count is the Thank-yous list's. The attorney's tax paragraph changes only when WCF says so. Agents get none of it; the log gets the step and record only.
+  thank-you count is the Thank-yous list's. Staff can also write one email to one donor, or start from a saved one (Seth, Dec 28 2026: "our own unique thank yous";
+  `src/components/ThanksWords.tsx`): their words only, never an amount or the tax wording. Picking a saved one for a rule copies it; only a super admin changes a rule. The attorney's tax paragraph changes only when WCF says so. Agents get none of it; the log gets the step and record only.
 - Store orders (`worker/store.ts`, Apex `WCF_AppStore`): WCF Store Orders permission set only. The website shop is read
   only through WCF's own add-on on the site (`website/app-orders.php`, `worker/shop.ts`; secret `SHOP_ORDERS_KEY`, var
   `WC_URL`), never with a WooCommerce key. Orders stay in WooCommerce and nothing is copied here. The printed
@@ -479,8 +482,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Never an agent tool, nothing for members. The audit log gets the class or week and the step: never the words or the link.
 - Class dashboard (Seth and A.J., Dec 28 2026; `/resiliency/people`, `worker/class-people.ts`, Apex `WCF_AppClassPeople`): a line on each person in a class that is planned or running, and a page on
   one: class nights, workbook questions and entries, class notes, and the intake. Read only: answering and notes stay on their own pages. A place in the class (the enrollment) names a person there, never a Contact.
-- Intake scores there are for the Class facilitator track and the score viewer only (Seth, Dec 28 2026): the newest intake's totals and categories, never answers or a later check-in, one person at a
-  time on a button, never their own, not printed. No score field goes in the track's permission set: `WCF_AppClassPeople` alone reads them after its checks. Each look is logged, never the score.
+- What the Class facilitator track sees there (Seth, Dec 28 2026: "That account should see all of those items"), for people in a class that is planned or running only: phone and email, every
+  check-in's totals, the intake's answers, and where a high-risk follow-up stands (never its notes; working it and its notices stay with the safety lead and deputy). The score viewer gets the
+  totals; Class planning alone gets none of it. Scores and answers load one person at a time on a button, never their own, not printed. None of these fields goes in the track's permission set:
+  `WCF_AppClassPeople` alone reads them after its checks. Each look is logged, never what it showed. The staff and member privacy notices say so: change them together.
 
 ## Battle buddies and the Mission Brief (Seth and A.J., Dec 24 2026; Seth: "integrated through all of the modules not just module six")
 - Both run in every week of a Resiliency class. Buddies are two classmates (three when the number is odd) who talk for five minutes once a week; three weeks out of four is the goal. Staff pair them on
@@ -535,7 +540,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 
 ## Safety and scores (A.J.'s review, Dec 21 2026; working plan, may change)
 - Roles by permission set only (`salesforce/README.md`, "Safety roles"), never names in code or this repo.
-- High-risk flags: responders only. Scores: the score viewer only (a class facilitator sees intake totals for their class, under "Running a class"), view only (totals and categories, never answers,
+- High-risk flags: responders only. Scores: the score viewer only (what a class facilitator sees of both is under "Running a class"), view only (totals and categories, never answers,
   no export, no print), every look logged in the activity log without the scores. No staff member opens their own
   participant record, flags or scores.
 - Member-facing copy never calls WCF crisis care or monitored, and never promises a response time while
@@ -586,6 +591,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - WCF's registration numbers, dates and answers are in Salesforce only, never in this repo (the samples are invented). There is no field for a user name or password, and text that holds one is refused.
 - A place waits on Home and `/work` (area `registrations`) from 60 days before its due date until someone records a filing or changes the date, and again when a filing has had no answer for 60 days.
   `WCF_AppRegistrations` alone says when. "In good standing" after a filing needs the next due date, so the next reminder comes.
+- The charity tab opens on a map (Seth, Dec 28 2026: "a map with color codes for the standing and then a number counting down until it expires"; `src/components/RegMap.tsx`, `src/lib/reg-map.ts`): a passed date
+  or "Fix now" is red whatever else is true. Squares where there is no room for the drawn map, and the table stays under it. The colors were checked for color blindness: check a new one the same way.
+- Each place links to its state's own pages (`src/lib/reg-links.ts`, public addresses only, with the day they were read). Never a link that signs someone in, and never say what a state's law asks of WCF.
 - Never an agent tool, no export, no emails. The audit log gets the record and the step: never a number, a note or a place.
 
 ## Reaching someone from a follow-up (Seth, Dec 23 2026: "message the user directly and automatically log an outreach")
@@ -638,7 +646,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   role is `everyday` only if it opens nothing private. Roles marked `noTrack` are for staff on no track.
 - Never an agent tool, never a way to change profiles, Salesforce admin powers or users. The reason stays out of the audit log.
 - The Class facilitator track (Seth and A.J., Dec 28 2026) is for someone who runs classes and does no onboarding: the class dashboard is their Home, with Run a class, Workbook questions, Team chat and My time. What is asked of them there shows at the top of that Home. No
-  follow-ups, alerts, search, contact details or person page (`WCF_AppTracks.classesOnly`). Who may run a class is `WCF_AppNextClass.runs`; planning one stays `allowed`.
+  follow-up work, alerts, search or person page (`WCF_AppTracks.classesOnly`). Who may run a class is `WCF_AppNextClass.runs`; planning one stays `allowed`.
 - Tracks (Seth, Dec 23 2026: management by track, not by named person): Resiliency, class facilitator, canine operations, community relations. Each is
   one permission set group, given or taken in one step, one per person, only on a Minimum Access profile. Leadership holds none.
   Never put a safety, score, money, board, agent or super admin role in a track. A new staff page, follow-up reason or

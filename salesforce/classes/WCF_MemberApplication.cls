@@ -4,10 +4,10 @@
  *   GET  /services/apexrest/wcfmemberapply/v1/form                       the questions (static resource, no personal data)
  *   GET  .../state?contact=<Contact Id>                                  that person's draft, files and status
  *   GET  .../paying                                                      drafts waiting on a card payment (Ids only), and since when paid ones are stuck
- *   POST .../save | discard | remove | waiver | pay | unpay | submit     JSON body, always with "contact"
+ *   POST .../save | discard | remove | waiver | pay | unpay | submit     JSON body, always with "contact"; a change says which window it is from
  *   POST .../try                                                         saves the whole application and takes it all back: would it go in?
  *   POST .../stuck                                                       paid, and it wouldn't save: marks it for staff until it does
- *   POST .../file?contact=&slot=&type=                                   one file, as the request body
+ *   POST .../file?contact=&slot=&type=&tab=&seen=                                   one file, as the request body
  *   POST .../prune                                                       deletes drafts nobody touched for 90 days
  *
  * Called by the same Salesforce user as WCF_MemberApi ("WCF App Member Service"), which has no object access of its
@@ -112,16 +112,17 @@ global without sharing class WCF_MemberApplication {
             }
             if (r == 'file') {
                 Contact c = who(req.params.get('contact'));
-                addFile(c, req.params.get('slot'), req.params.get('type'), req.requestBody);
+                addFile(c, req.params.get('slot'), req.params.get('type'), req.requestBody, new Window(req.params.get('tab'), req.params.get('seen')));
                 send(200, state(c));
                 return;
             }
             Map<String, Object> b = body(req);
             if (r == 'prune') { send(200, new Map<String, Object>{ 'deleted' => prune() }); return; }
             Contact c = who(b.get('contact') instanceof String ? (String) b.get('contact') : null);
-            if (r == 'save') save(c, b.get('answers'));
-            else if (r == 'remove') removeSlot(c, (String) b.get('slot'));
-            else if (r == 'discard') discard(c);
+            Window w = new Window((String) b.get('tab'), (String) b.get('seen'));
+            if (r == 'save') save(c, b.get('answers'), w);
+            else if (r == 'remove') removeSlot(c, (String) b.get('slot'), w);
+            else if (r == 'discard') discard(c, w);
             else if (r == 'waiver') {
                 String s = WCF_WaiverCheckEndpoint.evaluate((String) b.get('code'), clientKey(c.Id));
                 send(200, new Map<String, Object>{ 'contactId' => c.Id, 'waiver' => s });
@@ -185,7 +186,7 @@ global without sharing class WCF_MemberApplication {
             'contactId' => c.Id, 'status' => status, 'answers' => answers, 'files' => mine ? files(d.Id) : new List<Object>(),
             'draftId' => mine ? d.Id : null, 'paymentRef' => status == 'paying' ? d.Payment_Ref__c : null,
             'stuckSince' => status == 'paying' ? WCF_AppApi.iso(d.Stuck_Since__c) : null,
-            'savedOn' => mine ? WCF_AppApi.iso(d.LastModifiedDate) : null,
+            'savedOn' => mine ? WCF_AppApi.iso(d.LastModifiedDate) : null, 'rev' => mine ? d.Revision__c : null,
             'sentOn' => status == 'submitted' ? WCF_AppApi.iso(sentOn) : null,
             'me' => new Map<String, Object>{ 'firstName' => c.FirstName, 'lastName' => c.LastName, 'email' => c.Email,
                 'phone' => String.isNotBlank(c.MobilePhone) ? c.MobilePhone : String.isNotBlank(c.Phone) ? c.Phone : c.HomePhone }
@@ -208,8 +209,8 @@ global without sharing class WCF_MemberApplication {
     static WCF_App_Draft__c find(Id cid, Boolean lock) {
         String key = 'service-dog:' + cid;
         List<WCF_App_Draft__c> ds = lock
-            ? [SELECT Id, Contact__c, Status__c, Answers__c, Payment_Ref__c, Stuck_Since__c, Stuck_Why__c, Program__c, LastModifiedDate FROM WCF_App_Draft__c WHERE Key__c = :key FOR UPDATE]
-            : [SELECT Id, Contact__c, Status__c, Answers__c, Payment_Ref__c, Stuck_Since__c, Stuck_Why__c, Program__c, LastModifiedDate FROM WCF_App_Draft__c WHERE Key__c = :key];
+            ? [SELECT Id, Contact__c, Status__c, Answers__c, Payment_Ref__c, Stuck_Since__c, Stuck_Why__c, Revision__c, Program__c, LastModifiedDate FROM WCF_App_Draft__c WHERE Key__c = :key FOR UPDATE]
+            : [SELECT Id, Contact__c, Status__c, Answers__c, Payment_Ref__c, Stuck_Since__c, Stuck_Why__c, Revision__c, Program__c, LastModifiedDate FROM WCF_App_Draft__c WHERE Key__c = :key];
         return ds.isEmpty() ? null : ds[0];
     }
 
@@ -229,11 +230,34 @@ global without sharing class WCF_MemberApplication {
     }
 
     // =========================== the draft ===========================
-    /** This person's draft, locked and open for changes. Starts one when there is none. */
-    static WCF_App_Draft__c editable(Contact c) {
+    /**
+     * The same application open in two windows (Seth, Dec 28 2026): the newest saved copy wins, and the older window saves nothing until
+     * it is loaded again. Every change marks the draft with the window it came from and a time; "seen" is the mark a window last knew.
+     */
+    class Window {
+        String tab, seen;
+        Window(String tab, String seen) {
+            this.tab = tab != null && Pattern.matches('[a-z0-9-]{16,40}', tab) ? tab : null;
+            this.seen = String.isBlank(seen) ? null : seen;
+        }
+        /** Its own mark counts as well: the answer to its last save may have been lost. A page from before this names no window. */
+        void check(String mark) {
+            if (tab == null || mark == seen || (mark != null && mark.startsWith(tab + '.'))) return;
+            throw stop(409, 'changed');
+        }
+        void put(WCF_App_Draft__c d) { d.Revision__c = (tab == null ? 'page' : tab) + '.' + System.currentTimeMillis(); }
+    }
+    /** Signing and sending: the draft is still the copy the app just checked. */
+    static void sameCopy(WCF_App_Draft__c d, Map<String, Object> b) {
+        if (b.containsKey('rev') && d.Revision__c != b.get('rev')) throw stop(409, 'changed');
+    }
+
+    /** This person's draft, locked and open for changes from this window. Starts one when there is none. */
+    static WCF_App_Draft__c editable(Contact c, Window w) {
         WCF_App_Draft__c d = find(c.Id, true);
         if (d != null && d.Status__c == PAYING) throw stop(409, 'paying');
         if (openApplication(c.Id) != null) throw stop(409, 'already');
+        w.check(d == null || d.Status__c != DRAFT ? null : d.Revision__c); // deleted in another window counts as changed
         if (d == null) {
             d = new WCF_App_Draft__c(Contact__c = c.Id, Key__c = 'service-dog:' + c.Id, Status__c = DRAFT);
             insert d;
@@ -242,11 +266,12 @@ global without sharing class WCF_MemberApplication {
             unlinkFiles(d.Id);
             update d;
         }
+        w.put(d);
         return d;
     }
 
-    static void save(Contact c, Object answers) {
-        WCF_App_Draft__c d = editable(c);
+    static void save(Contact c, Object answers, Window w) {
+        WCF_App_Draft__c d = editable(c, w);
         d.Answers__c = asJson(answers);
         update d;
     }
@@ -257,19 +282,19 @@ global without sharing class WCF_MemberApplication {
         return s;
     }
 
-    static void addFile(Contact c, String slot, String type, Blob data) {
+    static void addFile(Contact c, String slot, String type, Blob data, Window w) {
         if (!SLOTS.containsKey(slot) || !TYPES.contains(type) || data == null || data.size() == 0) throw stop(400, 'bad_request');
         if (data.size() > MAX_FILE) throw stop(400, 'file_too_big');
-        WCF_App_Draft__c d = editable(c);
+        WCF_App_Draft__c d = editable(c, w);
         deleteFiles(d.Id, new Set<String>{ slot });
         String title = SLOTS.get(slot);
         insert new ContentVersion(Title = title, PathOnClient = title.replaceAll('[^A-Za-z0-9 -]', '') + '.' + type, VersionData = data,
             FirstPublishLocationId = d.Id, Description = MARK + slot);
         update d; // the draft was touched today
     }
-    static void removeSlot(Contact c, String slot) {
+    static void removeSlot(Contact c, String slot, Window w) {
         if (!SLOTS.containsKey(slot)) throw stop(400, 'bad_request');
-        WCF_App_Draft__c d = editable(c);
+        WCF_App_Draft__c d = editable(c, w);
         deleteFiles(d.Id, new Set<String>{ slot });
         update d;
     }
@@ -287,11 +312,12 @@ global without sharing class WCF_MemberApplication {
         List<ContentDocumentLink> ls = links(new Set<Id>{ draftId });
         if (!ls.isEmpty()) delete ls;
     }
-    static void discard(Contact c) {
+    static void discard(Contact c, Window w) {
         WCF_App_Draft__c d = find(c.Id, true);
         if (d == null) return;
         if (d.Status__c == PAYING) throw stop(409, 'paying');
         if (d.Status__c != DRAFT) return;
+        w.check(d.Revision__c);
         deleteFiles(d.Id, SLOTS.keySet());
         delete d;
         Database.emptyRecycleBin(new List<SObject>{ d });
@@ -313,9 +339,11 @@ global without sharing class WCF_MemberApplication {
         if (d == null || d.Status__c == SENT) throw stop(409, 'already');
         if (d.Payment_Ref__c != was) throw stop(409, 'changed'); // another tab got here first
         if (openApplication(c.Id) != null) throw stop(409, 'already');
+        sameCopy(d, b);
         d.Answers__c = asJson(signed(b));
         d.Status__c = PAYING;
         d.Payment_Ref__c = ref;
+        new Window(null, null).put(d); // a window still open on the draft is an older one now
         d.Stuck_Since__c = null;
         d.Stuck_Why__c = null;
         update d;
@@ -382,6 +410,7 @@ global without sharing class WCF_MemberApplication {
         } else {
             if (d.Status__c != DRAFT) throw stop(409, 'paying');
             if (openApplication(c.Id) != null) throw stop(409, 'already');
+            sameCopy(d, b);
             a = signed(b);
             if (!(a.get('waiverCode') instanceof String)) throw stop(409, 'fee_due');
         }

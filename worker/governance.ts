@@ -3,7 +3,7 @@
 //   GET  /health   Salesforce limits (API calls, storage, background runs, emails) beside the app's own storage:
 //                  dog handlers' photos and videos (R2) and the app's database (D1).
 //   GET  /access   the quarterly access review: who holds which permission set, with flags.
-//   POST /access   {note?}  record that the signed-in admin reviewed access this quarter.
+//   POST /access   {note?}  record that the signed-in admin reviewed access this quarter: once for each press (save-key.ts).
 //
 // Every answer comes from the Apex class WCF_AppGovernance as the signed-in user, and Salesforce refuses anyone
 // without "Modify All Data". The app's own storage numbers are added only after Salesforce has said yes.
@@ -14,6 +14,7 @@ import { Hono } from "hono";
 import { useMock } from "./data";
 import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession } from "./guard";
 import { apex, SalesforceError } from "./salesforce";
+import { sampleOnce, saveKey } from "./save-key";
 import { audit } from "./session";
 import { storageUse } from "./storage-budget";
 import type { Env, Vars } from "./types";
@@ -227,17 +228,20 @@ governance.get("/access", async (c) => {
 governance.post("/access", requireAppWrite, async (c) => {
   const r = reviewNote(await jsonObject(c));
   if ("error" in r) return c.json({ error: r.error }, 400);
-  const s = c.get("session");
+  const s = c.get("session"), key = saveKey(c);
   if (useMock(c.env, c.req.url)) {
     const { quarter } = etQuarter();
     const d = mockAccess();
-    mockReviews.unshift({ on: new Date().toISOString(), by: s.displayName, quarter, people: d.people, flagged: d.flagged, note: r.note || null });
-    mockReviews.splice(8);
+    sampleOnce(`access-review:${s.sfUserId}`, key, () => {
+      mockReviews.unshift({ on: new Date().toISOString(), by: s.displayName, quarter, people: d.people, flagged: d.flagged, note: r.note || null });
+      mockReviews.splice(8);
+      return true;
+    });
     await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "access.review", outcome: "ok", detail: `${d.people} people, ${d.flagged} flagged` });
     return c.json(mockAccess());
   }
   try {
-    const data = cleanAccess(await apex<unknown>(c.env, s, "POST", "/governance/access", undefined, r.note ? { note: r.note } : {}), s.instanceUrl);
+    const data = cleanAccess(await apex<unknown>(c.env, s, "POST", "/governance/access", undefined, { ...(r.note ? { note: r.note } : {}), ...(key ? { key } : {}) }), s.instanceUrl);
     // Counts only: never the note or anyone's name in the app's own log.
     await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "access.review", outcome: "ok", detail: `${data.people} people, ${data.flagged} flagged` });
     return c.json(data);

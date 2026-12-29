@@ -11,13 +11,16 @@
  *
  * Never:
  *   - a payment that is not surely a gift (WCF_Giving: event tickets and the like wait for staff), or money given back;
- *   - a gift received before the rule was switched on, or more than 60 days ago;
+ *   - a gift received before the rule was switched on or its amount, kind or "when" was last changed, or more than 60 days ago;
  *   - someone deceased, marked do not contact, or a gift marked Do Not Acknowledge;
  *   - a second email for a website card payment: its receipt (WCF_DonationReceipt) already thanks the donor. The one
  *     exception is Year total, which is about the year and not the payment.
  * An email that can't or shouldn't go by itself becomes a personal thank-you for staff, with the reason: no email
  * address, opted out of email, an organization's gift, or a contact from the October 2026 import (never used for
  * outreach, Seth, Dec 21 2026).
+ *
+ * Staff can also write to one donor themselves (note, below, asked for by WCF_AppGiving). It carries their words only: never an
+ * amount or the tax wording, so it is never a second receipt.
  *
  * Thank-you items are a surprise sent afterwards. They are never promised in return for a gift, so the receipt's "No
  * goods or services were provided" stays true.
@@ -32,7 +35,7 @@ public without sharing class WCF_Thanks implements Callable {
     /** More than this in one day waits for the next run. */
     static final Integer MAX_PER_RUN = 150;
 
-    public static final String SUBJECT = 'Thank you from Warriors Choice Foundation';
+    public static final String USUAL_SUBJECT = 'Thank you from Warriors Choice Foundation';   // not SUBJECT: Apex ignores case, so a "subject" passed in would hide it
     static final String FROM_ADDRESS = 'info@warriorschoice.org';
     static final String CONTACT_ADDRESS = 'communityrelations@warriorschoice.org';
     static final String LOGO = 'https://warriorschoice.org/wp-content/uploads/2025/04/WCF-Landing-Page-Script_-e1743697050452-1024x132.png';
@@ -53,7 +56,7 @@ public without sharing class WCF_Thanks implements Callable {
 
     /** Looks at recent gifts, makes the thank-yous that are due and sends the emails. Returns how many it made. */
     public static Integer run() {
-        List<WCF_Thanks_Rule__c> rules = [SELECT Id, Name, Kind__c, When__c, Minimum_Amount__c, Item__c, Item_Cost__c, Message__c, Active_Since__c
+        List<WCF_Thanks_Rule__c> rules = [SELECT Id, Name, Kind__c, When__c, Minimum_Amount__c, Item__c, Item_Cost__c, Subject__c, Message__c, Active_Since__c
             FROM WCF_Thanks_Rule__c WHERE Active__c = true AND Active_Since__c != null AND Kind__c IN :KINDS AND When__c IN :WHENS
             ORDER BY Minimum_Amount__c DESC NULLS LAST, CreatedDate LIMIT 100];
         if (rules.isEmpty()) return 0;
@@ -76,7 +79,7 @@ public without sharing class WCF_Thanks implements Callable {
         return made;
     }
 
-    static Date startOf(WCF_Thanks_Rule__c r) { return Date.valueOf(r.Active_Since__c.format('yyyy-MM-dd', 'America/New_York')); }
+    @TestVisible static Date startOf(WCF_Thanks_Rule__c r) { return Date.valueOf(r.Active_Since__c.format('yyyy-MM-dd', 'America/New_York')); }
 
     static Map<String, List<WCF_Giving.Line>> everything(Set<Id> donors) {
         Map<String, List<WCF_Giving.Line>> out = new Map<String, List<WCF_Giving.Line>>();
@@ -146,7 +149,7 @@ public without sharing class WCF_Thanks implements Callable {
             rows.add(new WCF_Donor_Thanks__c(Thanks_Key__c = d.key, Rule__c = d.rule.Id, Contact__c = d.gift.contactId, Account__c = d.gift.org ? d.gift.accountId : null,
                 Opportunity__c = d.gift.giftId, Kind__c = kind, Item__c = kind == MAIL ? d.rule.Item__c : null, Item_Cost__c = kind == MAIL ? d.rule.Item_Cost__c : null,
                 Reason__c = d.reason.left(120), Status__c = byEmail ? DONE : TODO, Done_On__c = byEmail ? today : null, Problem__c = why));
-            mails.add(byEmail ? message(c.Email, c.FirstName, d.rule.Message__c, d.rule.When__c == YEAR ? null : d.gift) : null);
+            mails.add(byEmail ? message(c.Email, c.FirstName, d.rule.Subject__c, d.rule.Message__c, d.rule.When__c == YEAR ? null : d.gift) : null);
         }
         if (rows.isEmpty()) return 0;
 
@@ -181,6 +184,20 @@ public without sharing class WCF_Thanks implements Callable {
             if (!r.isSuccess()) System.debug(LoggingLevel.ERROR, 'WCF_Thanks acknowledge ' + r.getErrors()[0].getMessage());
     }
 
+    /**
+     * A thank-you marked done by mistake was undone: its date comes off the gift. Only the date that thank-you put there, and only
+     * when nothing else thanked for the gift: another thank-you that is done, or the receipt a website payment gets.
+     */
+    public static void takeBack(Id gift, Date onDay) {
+        if (onDay == null || ![SELECT Id FROM WCF_Donor_Thanks__c WHERE Opportunity__c = :gift AND Status__c = :DONE LIMIT 1].isEmpty()) return;
+        List<Opportunity> ups = new List<Opportunity>();
+        for (Opportunity o : [SELECT Id FROM Opportunity WHERE Id = :gift AND npsp__Acknowledgment_Status__c = 'Acknowledged' AND npsp__Acknowledgment_Date__c = :onDay
+                AND Stripe_Payment_Intent_ID__c = null AND Stripe_Charge_ID__c = null])
+            ups.add(new Opportunity(Id = o.Id, npsp__Acknowledgment_Status__c = 'To Be Acknowledged', npsp__Acknowledgment_Date__c = null));
+        for (Database.SaveResult r : Database.update(ups, false))
+            if (!r.isSuccess()) System.debug(LoggingLevel.ERROR, 'WCF_Thanks takeBack ' + r.getErrors()[0].getMessage());
+    }
+
     // ── the email ───────────────────────────────────────────────────────────
 
     /** One entry per message: null when it was accepted, else why not. */
@@ -200,21 +217,35 @@ public without sharing class WCF_Thanks implements Callable {
         return out;
     }
 
-    /** A sample of one rule's email to the person asking for it: a made-up $100 gift. Null when it went, else why not. */
-    public static String sample(String toAddress, String firstName, String words, String whenIs) {
+    /** Why this person can't be sent an email from the app, as a code the app has words for. Null when they can. */
+    public static String cantEmail(Contact c) {
+        if (c == null) return 'no_contact';
+        if (c.npsp__Deceased__c == true || c.npsp__Do_Not_Contact__c == true) return 'do_not_contact';
+        if (WCF_AppDevelopment.fromOctoberImport(c.CreatedDate, c.LeadSource)) return 'imported';
+        if (String.isBlank(c.Email)) return 'no_email';
+        return c.HasOptedOutOfEmail == true ? 'opted_out' : null;
+    }
+
+    /** One email in a staff member's own words. Null when it went, else why not. The caller has asked cantEmail first. */
+    public static String note(String toAddress, String firstName, String subject, String words) {
+        return deliver(new List<Messaging.SingleEmailMessage>{ message(toAddress, firstName, subject, words, null) })[0];
+    }
+
+    /** A sample to the person asking for it. For a rule's email, with a made-up $100 gift. Null when it went, else why not. */
+    public static String sample(String toAddress, String firstName, String subject, String words, String whenIs) {
         WCF_Giving.Line l = new WCF_Giving.Line();
         l.receivedOn = WCF_AppApi.todayEt();
         l.amount = 100;
         l.what = WCF_Giving.GIFT;
-        return deliver(new List<Messaging.SingleEmailMessage>{ message(toAddress, firstName, words, whenIs == YEAR ? null : l) })[0];
+        return deliver(new List<Messaging.SingleEmailMessage>{ message(toAddress, firstName, subject, words, whenIs == ONE || whenIs == FIRST ? l : null) })[0];
     }
 
-    static Messaging.SingleEmailMessage message(String toAddress, String firstName, String words, WCF_Giving.Line gift) {
+    static Messaging.SingleEmailMessage message(String toAddress, String firstName, String subject, String words, WCF_Giving.Line gift) {
         Messaging.SingleEmailMessage m = new Messaging.SingleEmailMessage();
         Id sender = senderId();
         if (sender != null) m.setOrgWideEmailAddressId(sender);
         m.setToAddresses(new List<String>{ toAddress });
-        m.setSubject(SUBJECT);
+        m.setSubject(String.isBlank(subject) ? USUAL_SUBJECT : subject);
         m.setHtmlBody(html(firstName, words, gift));
         m.setPlainTextBody(text(firstName, words, gift));
         m.setSaveAsActivity(false);
@@ -260,8 +291,8 @@ public without sharing class WCF_Thanks implements Callable {
         }
         body += p('Questions? Just reply to this email, or write to us at <a href="mailto:' + CONTACT_ADDRESS + '" style="color:#1B1E22;text-decoration:underline;">' + CONTACT_ADDRESS + '</a>.')
             + '<p style="color:#1B1E22;font-size:16px;line-height:1.6;margin-bottom:0;">Thank you,<br/><strong>Warriors Choice Foundation</strong></p>';
-        String preview = gift == null ? 'Thank you for standing with us this year.' : 'Thank you for your gift of ' + money(gift.amount) + '.';
-        return WCF_EmailLayout.darkSafe('<!DOCTYPE html><html lang="en">' + WCF_EmailLayout.head().replace('</head>', '<title>' + SUBJECT + '</title></head>') + '<body style="margin:0;padding:0;background-color:#f4f5f6;">'
+        String preview = gift == null ? (paragraphs(words).isEmpty() ? USUAL_SUBJECT : paragraphs(words)[0].abbreviate(100)) : 'Thank you for your gift of ' + money(gift.amount) + '.';
+        return WCF_EmailLayout.darkSafe('<!DOCTYPE html><html lang="en">' + WCF_EmailLayout.head().replace('</head>', '<title>' + USUAL_SUBJECT + '</title></head>') + '<body style="margin:0;padding:0;background-color:#f4f5f6;">'
             + '<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#f4f5f6;">' + e(preview) + '</div>'
             + '<div style="background:#f4f5f6;padding:24px 0;font-family:Arial,Helvetica,sans-serif;"><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border:1px solid #e3e5e8;border-radius:8px;">'
             + '<tr><td style="background:#0D0E10;padding:18px 24px;text-align:center;"><img src="' + LOGO + '" alt="Warriors Choice Foundation" width="260" style="max-width:260px;height:auto;border:0;"/></td></tr>'

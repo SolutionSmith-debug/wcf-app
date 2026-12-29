@@ -116,6 +116,43 @@ private class WCF_MemberApplicationTest {
         System.assertEquals(1, ((List<Object>) state(two.Id).get('files')).size(), 'the other person keeps theirs');
     }
 
+    @IsTest static void theNewestWindowWinsAndAnOlderOneSavesNothing() {
+        Contact one = who('MemberAppOne');
+        String a = '11111111-aaaa-4aaa-8aaa-111111111111', b = '22222222-bbbb-4bbb-8bbb-222222222222';
+        ok(inWindow('save', one.Id, a, null, 'First'));
+        String first = (String) state(one.Id).get('rev');
+        System.assert(first.startsWith(a + '.'), first);
+        // b opened before anything was saved, so it is the older one.
+        refused(409, 'changed', inWindow('save', one.Id, b, null, 'Old'));
+        refused(409, 'changed', inWindow('discard', one.Id, b, null, null));
+        refused(409, 'changed', send('POST', 'file', new Map<String, String>{ 'contact' => one.Id, 'slot' => 'dd214', 'type' => 'pdf', 'tab' => b }, Blob.valueOf('x')));
+        System.assertEquals('First', ((Map<String, Object>) state(one.Id).get('answers')).get('firstName'));
+        ok(inWindow('save', one.Id, a, null, 'Second')); // its last answer was lost: the copy there is its own
+        refused(409, 'changed', inWindow('save', one.Id, b, first, 'Old'));
+        ok(inWindow('save', one.Id, b, (String) state(one.Id).get('rev'), 'Third')); // loaded again
+        refused(409, 'changed', inWindow('save', one.Id, a, first, 'Late'));
+        ok(inWindow('discard', one.Id, b, null, null));
+        refused(409, 'changed', inWindow('save', one.Id, a, first, 'Back again'));
+        System.assertEquals('none', state(one.Id).get('status'), 'what was deleted stays deleted');
+    }
+    static Map<String, Object> inWindow(String op, Id cid, String tab, String seen, String name) {
+        return post(op, cid, new Map<String, Object>{ 'tab' => tab, 'seen' => seen, 'answers' => new Map<String, Object>{ 'firstName' => name } });
+    }
+
+    @IsTest static void signingNeedsTheCopyThatWasChecked() {
+        Contact one = who('MemberAppOne');
+        ok(post('save', one.Id, new Map<String, Object>{ 'answers' => answers() }));
+        Map<String, Object> b = signed(answers(), new List<String>());
+        b.put('ref', 'cs_test_one');
+        b.put('rev', 'page.1');
+        refused(409, 'changed', post('pay', one.Id, b));
+        String now = (String) state(one.Id).get('rev');
+        b.put('rev', now);
+        ok(post('pay', one.Id, b));
+        ok(post('unpay', one.Id, new Map<String, Object>{ 'ref' => 'cs_test_one' }));
+        System.assertNotEquals(now, state(one.Id).get('rev'), 'a window left open since before the card page is an older one');
+    }
+
     @IsTest static void aWaiverCodeSendsItWithoutPaying() {
         Contact one = who('MemberAppOne');
         ok(upload(one.Id, 'dd214', 'pdf', 'service'));

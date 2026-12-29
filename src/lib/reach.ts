@@ -69,5 +69,5 @@ export const privateWords = (text: string): string[] => {
 
 /** One message from WCF, as the person reads it. Never who wrote it. */
 export interface WcfMessage { on: string; text: string; seen: boolean }
-/** GET /api/member/from-wcf */
-export interface FromWcf { unread: number; messages: WcfMessage[] }
+/** GET /api/member/from-wcf. missing: how many older ones there are than the messages here, which are the newest only. */
+export interface FromWcf { unread: number; missing: number; messages: WcfMessage[] }

@@ -14,7 +14,7 @@ import type { FromWcf } from "../lib/reach";
 import type { CommandLevel, PracticeLog, PracticeSession } from "../lib/practice";
 import type { WhereFound } from "../lib/training-weather";
 import type { Lesson } from "../lib/training-types";
-import type { ApplicationData, ApplicationPay, ApplicationView, BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberDevice, MemberGraduates, MemberHome, MemberNearby, MemberPasskeys, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
+import type { AppWindow, ApplicationData, ApplicationPay, ApplicationView, BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberDevice, MemberGraduates, MemberHome, MemberNearby, MemberPasskeys, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
 import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
 import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/knowledge-types";
 import { VOLUNTEER_TERMS, type MemberEvent, type MemberEvents, type MemberMe, type MemberPlace, type MemberVolunteering, type StillToAsk } from "../lib/member-events";
@@ -279,13 +279,13 @@ export const memberApi = {
   passkeyFinish: (credential: Record<string, unknown>) => post<{ next: "home" }>("/passkey/finish", { credential }),
   acceptNotices: () => post<{ ok: true }>("/notices"),
   application: () => send<ApplicationData>("/api/member/application"),
-  saveApplication: (answers: Answers) => post<{ savedOn: string | null }>("/application/save", { answers }),
-  addFile: (slot: string, file: Blob) =>
-    keepPage(() => send<ApplicationView>(`/api/member/application/file/${encodeURIComponent(slot)}`, { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream" } })),
-  removeFile: (slot: string) => post<ApplicationView>(`/application/file/${encodeURIComponent(slot)}/remove`),
-  discardApplication: () => post<ApplicationView>("/application/discard"),
+  saveApplication: (answers: Answers, w: AppWindow) => post<{ savedOn: string | null; rev: string | null }>("/application/save", { answers, ...w }),
+  addFile: (slot: string, file: Blob, w: AppWindow) =>
+    keepPage(() => send<ApplicationView>(`/api/member/application/file/${encodeURIComponent(slot)}`, { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream", "X-WCF-Window": w.tab, "X-WCF-Seen": w.seen ?? "" } })),
+  removeFile: (slot: string, w: AppWindow) => post<ApplicationView>(`/application/file/${encodeURIComponent(slot)}/remove`, { ...w }),
+  discardApplication: (w: AppWindow) => post<ApplicationView>("/application/discard", { ...w }),
   checkWaiver: (code: string) => post<{ waiver: string }>("/application/waiver", { code }),
-  submitApplication: () => post<ApplicationView & { url?: string }>("/application/submit"),
+  submitApplication: (w: AppWindow) => post<ApplicationView & { url?: string }>("/application/submit", { ...w }),
   finishPayment: () => look<ApplicationPay>("/application/finish"),
   unlockApplication: () => post<ApplicationPay>("/application/unlock"),
   signOut: () => post<{ ok: true }>("/signout"),
@@ -348,7 +348,7 @@ export function memberError(e: unknown): string {
     case "class_changed": return "Your class has changed since this page opened. Have a look at the new details, then answer again.";
     case "paying": return "Your application is waiting for the card payment. Reload this page to carry on.";
     case "already": return "We already have your application, so there's nothing more to send.";
-    case "changed": return "Your application is open in another window. Reload this page to carry on.";
+    case "changed": return "Your application was changed in another window, so this wasn't saved. Reload this page to carry on with the newest copy.";
     case "too_long": return "Your answers are too long to save together. Shorten the longest ones and try again.";
     case "waiver_refused": return "That waiver code can't be used. Check it, or clear it and pay the fee.";
     case "pay_off": return "Card payments aren't switched on here yet. Your application is saved.";
@@ -390,6 +390,7 @@ export function memberError(e: unknown): string {
     case "not_connected": case "storage_unavailable": case "salesforce_unavailable": return "We can't save that right now. Please try again in a few minutes.";
     case "address_missing": return "Fill in your street address, city, state and ZIP code.";
     case "address_long": return "One of those lines is too long. Use 120 characters or fewer in each.";
+    case "city_long": return "That city is too long. Use 40 characters or fewer, with only the city in that box.";
     case "bad_state": return "Choose your state from the list.";
     case "bad_zip": return "Type a 5-digit ZIP code, like 33458 (or ZIP+4, like 33458-1234).";
     case "bad_size": return "That picture is too small, or too long and thin. Choose another photo.";

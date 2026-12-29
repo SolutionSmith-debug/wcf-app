@@ -9,7 +9,7 @@ import { TOOLS } from "../worker/agent-tools";
 import { cleanPrompt } from "../worker/workbook-staff";
 import { sampleMemberWorkbook, sampleStaffWorkbook } from "../worker/workbook-sample";
 import {
-  THOUGHT_TOPICS, bySection, entryInput, isLesson, lessonsOf, promptProblems, saidByLesson, READ_BY,
+  THOUGHT_TOPICS, bySection, entryInput, isLesson, lessonsOf, missingOn, promptProblems, saidByLesson, READ_BY,
   type EntrySaved, type PromptWords, type StaffThought, type WorkbookPage, type WorkbookPrompt,
 } from "../src/lib/workbook";
 import memberPage from "../src/member/Workbook.tsx?raw";
@@ -129,6 +129,23 @@ describe("what the member's page sends", () => {
   });
 });
 
+describe("removing something from the workbook", () => {
+  it("says so where it was, in the list whose button was pressed only, until the next change", async () => {
+    const { createElement } = await import("react"), { renderToStaticMarkup } = await import("react-dom/server.edge" as string) as { renderToStaticMarkup: (x: unknown) => string };
+    const { Entries } = (await Object.values(import.meta.glob("../src/member/Workbook.tsx"))[0]!()) as { Entries: Parameters<typeof createElement>[0] };
+    const e = (ref: string) => ({ ref, kind: "Note", topic: null, prompt: null, asked: null, slide: null, text: `words ${ref}`, on: "2026-12-20", answered: false, answer: null, fresh: false });
+    const rows = ["a", "b", "c"].map(e), book = { rows, entries: [rows[0], rows[2]], gone: "b", at: "s2-e-b", msg: { ok: true, text: "Removed." }, busy: false, support: 0, drafts: new Map() };
+    const draw = (spot: string, more: object = {}) => renderToStaticMarkup(createElement(Entries, { book: { ...book, ...more }, spot, pick: () => true } as object));
+    const here = draw("s2");
+    expect(here).not.toContain("words b");
+    expect([here.indexOf("words a") < here.indexOf("Removed."), here.indexOf("Removed.") < here.indexOf("words c")]).toEqual([true, true]);
+    expect(here.match(/Removed\./g)).toHaveLength(1);
+    // A module's page shows the same entry again in its whole workbook.
+    expect(draw("all")).not.toMatch(/Removed|words b/);
+    expect(draw("s2", { msg: null })).not.toMatch(/Removed|words b/);
+  });
+});
+
 describe("the staff page", () => {
   let e: ReturnType<typeof makeEnv>, cookie = "", seen: Seen[], answer: (path: string) => Response;
   const get = (p: string) => call(e, `${APP}/api/workbook${p}`, { cookie });
@@ -140,9 +157,9 @@ describe("the staff page", () => {
     e = makeEnv();
     await env.DB.batch(["sessions", "audit_log"].map((x) => env.DB.prepare(`DELETE FROM ${x}`)));
     answer = (p) => {
-      if (p === "questions") return json({ sides: ["class", "cats"], questions: [sfQuestion, { ...sfQuestion, id: "nope" }], faqs: [sfFaq], more: false });
-      if (p === "said") return json({ sides: ["class"], said: [{ ...sfQuestion, kind: "Thought", topic: "What stood out", asked: null }, { ...sfQuestion, kind: "Note", text: "private" }], more: false });
-      if (p === "notes") return json({ sides: ["class"], notes: [{ ...sfQuestion, kind: "Note", topic: null, asked: null, text: "secret note" }, { ...sfQuestion, kind: "Thought", text: "misplaced" }], more: false });
+      if (p === "questions") return json({ sides: ["class", "cats"], questions: [sfQuestion, { ...sfQuestion, id: "nope" }], faqs: [sfFaq], missing: { open: { class: 7, cats: 4 }, done: { class: "9", dogs: 2 } } });
+      if (p === "said") return json({ sides: ["class"], said: [{ ...sfQuestion, kind: "Thought", topic: "What stood out", asked: null }, { ...sfQuestion, kind: "Note", text: "private" }], missing: { class: 12 } });
+      if (p === "notes") return json({ sides: ["class"], notes: [{ ...sfQuestion, kind: "Note", topic: null, asked: null, text: "secret note" }, { ...sfQuestion, kind: "Thought", text: "misplaced" }], missing: { class: 1, dogs: 3 } });
       if (p === "prompts") return json({ sides: ["class"], admin: true, prompts: [sfPrompt] });
       if (p === "answer" || p === "faq/link") return json({ question: { ...sfQuestion, answered: true }, faqs: [sfFaq] });
       if (p.startsWith("faq/")) return json({ id: F, faqs: [sfFaq] });
@@ -179,6 +196,16 @@ describe("the staff page", () => {
     expect(s).not.toMatch(/private|005WK/);
     answer = () => json({ error: "forbidden" }, 403);
     for (const p of ["/tabs", "/questions", "/said", "/notes", "/prompts"]) expect((await get(p)).status).toBe(403);
+  });
+
+  it("says how many a list leaves out, for each side, and nothing when Salesforce doesn't say", async () => {
+    const missing = async (p: string) => (await (await get(p)).json<{ missing: unknown }>()).missing;
+    expect(await missing("/questions")).toEqual({ open: { class: 7, dogs: 0 }, done: { class: 0, dogs: 2 } });
+    expect(await missing("/said")).toEqual({ class: 12, dogs: 0 });
+    expect(await missing("/notes")).toEqual({ class: 1, dogs: 3 });
+    expect([missingOn({ class: 1, dogs: 3 }, null), missingOn({ class: 1, dogs: 3 }, "dogs")]).toEqual([4, 3]);
+    answer = () => json({ sides: ["class"], questions: [], said: [], faqs: [] });
+    expect([await missing("/questions"), await missing("/said")]).toEqual([{ open: { class: 0, dogs: 0 }, done: { class: 0, dogs: 0 } }, { class: 0, dogs: 0 }]);
   });
 
   it("says which parts of the page someone gets, and nothing else", async () => {

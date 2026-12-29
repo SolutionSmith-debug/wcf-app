@@ -9,8 +9,8 @@ import { navigate } from "../lib/router";
 import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import {
-  SIDE_LABEL, SIDES, WORKBOOK_MAX, lessonName, lessonsOf, promptProblems, saidByLesson,
-  type Faq, type PromptWords, type Side, type StaffEntry, type StaffPrompt, type StaffQuestion, type StaffThought,
+  SIDE_LABEL, SIDES, WORKBOOK_MAX, lessonName, lessonsOf, missingOn, promptProblems, saidByLesson,
+  type Faq, type Missing, type PromptWords, type Side, type StaffEntry, type StaffPrompt, type StaffQuestion, type StaffThought,
 } from "../lib/workbook";
 import { answerQuestion, getNotes, getPrompts, getQuestions, getSaid, getTabs, putWith, removeFaq, saveFaq, savePrompt, movedOn, turnPrompt, workbookError } from "../lib/workbook-api";
 
@@ -100,6 +100,7 @@ function Questions({ side }: { side: Side | null }) {
   if (!d) return <Waiting err={err} retry={retry} />;
   const all = d.questions.map((q) => changed[q.id] ?? q).filter((q) => !side || q.side === side);
   const open = all.filter((q) => !q.answered), closed = all.filter((q) => q.answered);
+  const newer = missingOn(d.missing.open, side), older = missingOn(d.missing.done, side);
   const props = {
     faqs: faqs ?? d.faqs,
     onNow: (now: { question: StaffQuestion; faqs: Faq[] }, text: string) => { setChanged((c) => ({ ...c, [now.question.id]: now.question })); setFaqs(now.faqs); setMoved(null); setDone(text); },
@@ -112,13 +113,14 @@ function Questions({ side }: { side: Side | null }) {
       {err && <LoadError err={err} retry={retry} />}
       <Done text={done} />
       {moved && <p className="error" role="alert">{moved}</p>}
-      <Section id="wb-open" title="To answer" count={open.length} hint="The longest wait is first. The member sees your answer in their lesson, never your name.">
+      <Section id="wb-open" title="To answer" count={open.length + newer} hint="The longest wait is first. The member sees your answer in their lesson, never your name.">
         {open.length === 0 ? <p className="empty">Every question has an answer.</p> : <ul className="book-list">{open.map((q) => <Question key={q.id} q={q} {...props} />)}</ul>}
+        {newer > 0 && <p className="hint">{newer.toLocaleString("en-US")} newer {newer === 1 ? "question isn\u2019t" : "questions aren\u2019t"} listed: {newer === 1 ? "it shows" : "they show"} here as you answer these.</p>}
       </Section>
-      <Section id="wb-closed" title="Answered" count={closed.length} fold="Read or change an answer">
+      <Section id="wb-closed" title="Answered" count={closed.length + older} fold="Read or change an answer">
         <FirstRows rows={closed} what="answered questions">{(shown) => <ul className="book-list">{shown.map((q) => <Question key={q.id} q={q} {...props} />)}</ul>}</FirstRows>
+        {older > 0 && <p className="hint">{older.toLocaleString("en-US")} older {older === 1 ? "one isn\u2019t" : "ones aren\u2019t"} listed.</p>}
       </Section>
-      {d.more && <p className="hint">Older questions aren&rsquo;t on this page.</p>}
     </>
   );
 }
@@ -228,7 +230,7 @@ function Group({ q, faqs, onNow, onNew, onMoved, onClose }: QuestionProps & { on
 
 // ── what they said ───────────────────────────────────────────────────────────
 
-type Wrote = { sides: Side[]; rows: StaffThought[]; more: boolean };
+type Wrote = { sides: Side[]; rows: StaffThought[]; missing: Missing };
 const readSaid = async (): Promise<Wrote> => { const d = await getSaid(); return { ...d, rows: d.said }; };
 const readNotes = async (): Promise<Wrote> => { const d = await getNotes(); return { ...d, rows: d.notes }; };
 
@@ -236,12 +238,13 @@ const readNotes = async (): Promise<Wrote> => { const d = await getNotes(); retu
 function Said({ tab, side }: { tab: "said" | "notes"; side: Side | null }) {
   const { data: d, err, retry } = useData(tab === "said" ? readSaid : readNotes, `workbook-${tab}`, { text: workbookError });
   if (!d) return <Waiting err={err} retry={retry} />;
-  const groups = saidByLesson(d.rows.filter((s) => !side || s.side === side));
+  const rows = d.rows.filter((s) => !side || s.side === side), groups = saidByLesson(rows), older = missingOn(d.missing, side);
   return (
     <>
       <Sides sides={d.sides} side={side} tab={tab} />
       {tab === "notes" && <p className="hint">Notes and worksheet answers. Members are told that staff can read them. Each time this page is opened, it is logged.</p>}
-      {groups.length === 0 && <p className="notice-plain">Nobody has written anything here yet.</p>}
+      {older > 0 && <p className="hint">These are the newest {rows.length.toLocaleString("en-US")}. {older.toLocaleString("en-US")} older {older === 1 ? "one isn\u2019t" : "ones aren\u2019t"} listed, and the numbers below leave {older === 1 ? "it" : "them"} out.</p>}
+      {groups.length === 0 && older === 0 && <p className="notice-plain">Nobody has written anything here yet.</p>}
       {groups.map((g) => (
         <Section key={g.key} id={`wb-${g.key}`} title={`${lessonName(g.side, g.n)}${g.title ? `: ${g.title}` : ""}`} count={g.rows.length}>
           {g.topics.length > 0 && <ul className="book-counts">{g.topics.map((t) => <li key={t.topic}><b>{t.count}</b> {t.topic.replace("'", "’")}</li>)}</ul>}
@@ -254,7 +257,6 @@ function Said({ tab, side }: { tab: "said" | "notes"; side: Side | null }) {
           </FirstRows>
         </Section>
       ))}
-      {d.more && <p className="hint">This page shows the latest 600.</p>}
     </>
   );
 }
