@@ -10,8 +10,8 @@
 .run-week { flex: 1 1 280px; min-width: 0; }
 .run-week h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; font-size: 17px; }
 .run-week p { margin: 0 0 2px; overflow-wrap: anywhere; }
-.run-after { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 16px; font-size: 15px; }
-.run-after a { display: inline-flex; align-items: center; min-height: 28px; }
+.run-after { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; font-size: 15px; }
+.run-after > span { margin-right: 8px; }
 .run-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* One slide. Sizes follow its own width, so it looks the same as a thumbnail and full screen. Always light. */
@@ -73,6 +73,7 @@
 .present-clock { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .present-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 12px; }
 .present-moves { display: flex; justify-content: center; gap: 10px; margin: 14px 0 0; }
+.present-moves button { flex: none; }
 .present-moves label { flex: 0 1 320px; min-width: 0; }
 .present-moves select { width: 100%; }
 .present-side h2 { margin: 0 0 6px; font-size: 15px; }

@@ -45,10 +45,11 @@
 .om-bar :focus-visible { outline-color: #fff; }
 .om-dragging { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 .om-row { position: relative; display: flex; flex-wrap: wrap; align-items: center; min-height: 36px; border-radius: var(--r2); font-size: 15px; line-height: 1.25; }
+.om-row:has(.om-btn) { min-height: 38px; }
 .om-row .om-name { flex: 1 1 90px; padding: 4px; }
 .om-row.here { background: var(--bg); font-weight: 700; }
 .om-row.dragging, .om-group.dragging { background: var(--paper); outline: 2px solid var(--ink); outline-offset: -2px; border-radius: var(--r2); }
-.om-end { display: flex; gap: 3px; flex: none; margin-left: auto; }
+.om-end { display: flex; gap: 4px; flex: none; margin-left: auto; }
 .om-btn { flex: none; display: grid; place-items: center; width: 30px; height: 34px; padding: 0; color: var(--soft); cursor: pointer; }
 .om-btn.cut { --cut: 6px; --w: 1px; }
 .om-btn:hover { color: var(--ink); }

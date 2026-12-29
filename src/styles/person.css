@@ -15,9 +15,11 @@
 .fu-head > div { flex: 1 1 260px; min-width: 0; }
 .fu-head h3 { margin: 0; font-size: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .fu-head p { margin: 2px 0 0; }
+.fu-head + * { margin-top: 10px; }
 .fu-owner { font-size: 15px; }
 .fu-owner > p { margin: 6px 0 0; }
-.fu-owner > p:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
+.fu-owner > p:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+.fu-owner + details { margin-top: 6px; }
 .fu-owner fieldset { border: 1px solid var(--line); border-radius: var(--r3); padding: 12px 14px 14px; margin: 8px 0 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; }
 .fu-owner .field { flex: 1 1 200px; max-width: 320px; }
 .fu-owner .btn-line { min-height: 48px; }

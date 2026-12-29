@@ -9,8 +9,7 @@
 .dr-refs p { margin: 4px 0; overflow-wrap: anywhere; }
 .dr-ref-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .dr-ref-head h3 { margin: 0; font-size: 18px; }
-.dr-reach { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; }
-.dr-reach a { display: inline-block; padding: 4px 0; }
+.dr-reach { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .dr-log { margin: 10px 0 12px; border-left: 4px solid var(--line); padding-left: 12px; }
 .dr-log li { padding: 4px 0; }
 .dr-log p { white-space: pre-line; }

@@ -1,6 +1,7 @@
 // Accessibility check (WCAG 2.2 A/AA + best practice) with axe-core, light and dark mode,
 // against the running app in sample-data mode. Also checks there is no sideways
-// scrolling at 320 px (reflow). Exits 1 on any violation.
+// scrolling at 320 px (reflow), and that every button has room inside and around it, on a computer and on a phone
+// (scripts/button-space.mjs). Exits 1 on any violation.
 // Usage, with DEV_MOCK=1 in .dev.vars: SAMPLE_CLOCK=1 npm run build && npx vite preview --port 5173, then: npm run a11y
 // (npm run dev works too, but its pages take about three times as long to load.)
 // A11Y_COLOR=light (or dark) checks one of the two, and A11Y_PART=pages, staff or member one part of the list. That is how
@@ -8,6 +9,7 @@
 import { chromium } from "playwright";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { buttonSpace } from "./button-space.mjs";
 
 const BASE = process.env.A11Y_BASE ?? "http://localhost:5173";
 const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
@@ -1881,6 +1883,11 @@ async function checkAll(t, check) {
   if (!PART || PART === "member") for (const [name, ready] of steps.slice(cut)) await check(name, ready);
 }
 
+/** Buttons whose words touch their frame, or that touch the next button or the words beside them. */
+async function spaceCheck(page, where) {
+  for (const b of await page.evaluate(buttonSpace)) fail(`${where}: ${b.kind} (${b.px}px): "${b.text}" at ${b.at}${b.more && `, next to ${b.more}`}`);
+}
+
 async function axeCheck(colorScheme) {
   const t = await open(colorScheme, { width: 1280, height: 900 });
   const check = async (path, ready) => {
@@ -1888,6 +1895,7 @@ async function axeCheck(colorScheme) {
     await t.page.addScriptTag({ content: axeSource });
     const res = await t.page.evaluate(async (tags) => await window.axe.run(document, { runOnly: tags }), TAGS);
     for (const v of res.violations) fail(`[${colorScheme}] ${path}: ${v.id} (${v.impact}) x${v.nodes.length}: ${v.nodes[0]?.target.join(" ")}`);
+    if (colorScheme === COLORS[0]) await spaceCheck(t.page, `${path} at 1280px`);
   };
   await checkAll(t, check);
   await t.ctx.close();
@@ -1899,6 +1907,12 @@ async function reflowCheck(colorScheme) {
     await (ready ? ready() : t.go(path));
     const w = await t.page.evaluate(() => document.documentElement.scrollWidth);
     if (w > 320) fail(`[${colorScheme}] ${path}: scrolls sideways at 320px (${w}px wide)`);
+    if (colorScheme === COLORS[0]) {
+      // A usual phone, for the room around the buttons: at 320px some rows are allowed to be tight.
+      await t.page.setViewportSize({ width: 390, height: 844 });
+      await spaceCheck(t.page, `${path} at 390px`);
+      await t.page.setViewportSize({ width: 320, height: 800 });
+    }
   };
   await checkAll(t, check);
   await t.ctx.close();
@@ -1911,4 +1925,4 @@ try {
   await browser.close();
 }
 if (failures) { console.error(`${failures} accessibility problem(s)`); process.exit(1); }
-console.log(`Accessibility check passed: 0 axe violations, no sideways scrolling at 320px (${COLORS.join(" and ")}${PART ? `, ${PART} part` : ""}).`);
+console.log(`Accessibility check passed: 0 axe violations, no sideways scrolling at 320px, room around every button (${COLORS.join(" and ")}${PART ? `, ${PART} part` : ""}).`);
