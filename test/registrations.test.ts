@@ -3,6 +3,9 @@
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { byNeed, daysLeft, holdsLogin, isLate, regHref, viewOf, type Registration, type RegistrationDetail, type RegistrationList } from "../src/lib/registrations";
+import { MAP_KEY, TILES, countWords, countdown, mapColor } from "../src/lib/reg-map";
+import { charityLinks, corporateLinks } from "../src/lib/reg-links";
+import { REG_PLACES } from "../src/lib/registrations";
 import { cleanFiling } from "../worker/registrations";
 import { cleanTodo } from "../worker/todo";
 import { call, cookieFrom, makeEnv } from "./helpers";
@@ -169,5 +172,51 @@ describe("the sample data", () => {
     expect((await (await post(`/${ks.id}/filed`, filing, "press-0000000000000011")).json<RegistrationDetail>()).filings).toHaveLength(1);
     expect((await post("", { ...SAVE, place: "KS" }, "press-0000000000000012")).status).toBe(409);
     expect((await post("", { ...SAVE, id: ks.id, seen: ks.changedOn }, "press-0000000000000013")).status).toBe(409);
+  });
+});
+
+describe("the map", () => {
+  const today = "2026-12-28";
+  const place = (over: Record<string, unknown> = {}) => row({ remind: null, due: "2027-07-01", ...over }) as unknown as Registration;
+
+  it("colors a place by what it needs first", () => {
+    expect(mapColor(place(), today)).toBe("good");
+    expect(mapColor(place({ due: "2027-02-01", remind: "due" }), today)).toBe("soon");
+    expect(mapColor(place({ due: "2026-12-27", remind: "due" }), today)).toBe("late");
+    expect(mapColor(place({ standing: "fix", due: null }), today)).toBe("late");
+    expect(mapColor(place({ standing: "waiting" }), today)).toBe("check");
+    expect(mapColor(place({ standing: "confirm" }), today)).toBe("check");
+    expect(mapColor(place({ standing: "none", due: null }), today)).toBe("none");
+    expect(mapColor(place({ standing: "decide", due: null }), today)).toBe("none");
+    expect(mapColor(place({ standing: "off", due: "2026-01-01" }), today)).toBe("off");
+    expect(mapColor(undefined, today)).toBe("empty");
+    expect(MAP_KEY.map((k) => k.key)).toContain(mapColor(place(), today));
+  });
+
+  it("counts down, says late once the date has passed, and counts nothing without a date", () => {
+    expect(countdown(place({ due: "2027-01-01" }), today)).toBe(4);
+    expect(countWords(4)).toBe("4");
+    expect(countWords(countdown(place({ due: "2026-12-18" }), today)!)).toBe("10 late");
+    expect(countWords(countdown(place({ due: today }), today)!)).toBe("0");
+    for (const r of [undefined, place({ due: null }), place({ standing: "off" }), place({ standing: "waiting" })]) expect(countdown(r, today)).toBeNull();
+  });
+
+  it("has one square for every place, and no two in one spot", () => {
+    expect(Object.keys(TILES).sort()).toEqual(REG_PLACES.map(([p]) => p).sort());
+    expect(new Set(Object.values(TILES).map(String)).size).toBe(REG_PLACES.length);
+  });
+
+  it("gives every place at least one link, all of them plain https pages that hold no sign-in", () => {
+    for (const [p] of REG_PLACES) {
+      const links = [...charityLinks(p), ...corporateLinks(p)];
+      expect(links.length, p).toBeGreaterThan(0);
+      expect(new Set(charityLinks(p).map((l) => l.href)).size, p).toBe(charityLinks(p).length);
+      for (const l of links) {
+        const u = new URL(l.href);
+        expect(u.protocol, p).toBe("https:");
+        expect(u.username + u.password, p).toBe("");
+        expect(holdsLogin(l.href), l.href).toBe(false);
+      }
+    }
   });
 });

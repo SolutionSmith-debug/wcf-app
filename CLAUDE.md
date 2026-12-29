@@ -586,6 +586,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - WCF's registration numbers, dates and answers are in Salesforce only, never in this repo (the samples are invented). There is no field for a user name or password, and text that holds one is refused.
 - A place waits on Home and `/work` (area `registrations`) from 60 days before its due date until someone records a filing or changes the date, and again when a filing has had no answer for 60 days.
   `WCF_AppRegistrations` alone says when. "In good standing" after a filing needs the next due date, so the next reminder comes.
+- The charity tab opens on a map (Seth, Dec 28 2026: "a map with color codes for the standing and then a number counting down until it expires"; `src/components/RegMap.tsx`, `src/lib/reg-map.ts`): a passed date
+  or "Fix now" is red whatever else is true. Squares where there is no room for the drawn map, and the table stays under it. The colors were checked for color blindness: check a new one the same way.
+- Each place links to its state's own pages (`src/lib/reg-links.ts`, public addresses only, with the day they were read). Never a link that signs someone in, and never say what a state's law asks of WCF.
 - Never an agent tool, no export, no emails. The audit log gets the record and the step: never a number, a note or a place.
 
 ## Reaching someone from a follow-up (Seth, Dec 23 2026: "message the user directly and automatically log an outreach")

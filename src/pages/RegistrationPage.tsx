@@ -3,12 +3,14 @@ import { useState } from "react";
 import { Adder } from "../components/events/PlanParts";
 import { LoadError } from "../components/LoadError";
 import { OpForm, type Field } from "../components/OpForm";
-import { DueCell, REG_FIELDS, StandingTag } from "../components/RegistrationParts";
+import { DueCell, REG_FIELDS, StandingTag, StateLinks } from "../components/RegistrationParts";
 import { Said } from "../components/Said";
 import { Section } from "../components/Section";
 import { shortDate, todayEt } from "../lib/format";
-import { REG_MAX as MAX, placeName, reviewLabel, type Filing, type FilingSave, type RegistrationDetail, type RegistrationSave } from "../lib/registrations";
+import { LINKS_READ, charityLinks, corporateLinks } from "../lib/reg-links";
+import { REG_MAX as MAX, placeName, regHref, reviewLabel, type Filing, type FilingSave, type RegistrationDetail, type RegistrationSave } from "../lib/registrations";
 import { regApi, regErrorText } from "../lib/registrations-api";
+import { onLink } from "../lib/router";
 import { useData } from "../lib/useData";
 
 const FILED: Field[] = [
@@ -22,11 +24,15 @@ const FILED: Field[] = [
 /** One place: where it stands, what people filed, and the forms to keep it right. */
 export function RegistrationPage({ id }: { id: string }) {
   const { data, err, retry } = useData(() => regApi.one(id), id, { text: regErrorText });
+  // Only to link this place's other record. If it can't be read, the page is whole without it.
+  const { data: all } = useData(regApi.list, "registrations", { text: regErrorText });
   const [now, setNow] = useState<RegistrationDetail | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const d = now ?? data;
   if (!d) return <><h1>State registration</h1>{err ? <LoadError err={err} retry={retry} /> : <p className="empty">Loading…</p>}</>;
   const r = d.registration, corporate = r.kind === "corporate";
+  const other = all?.registrations.find((x) => x.place === r.place && x.kind !== r.kind);
+  const charity = charityLinks(r.place), corp = corporateLinks(r.place);
   const saved = (x: RegistrationDetail, words: string) => { setNow(x); setSaid(words); };
   const facts: [string, string | null][] = [
     ["Registration number", r.number], ["Fee", r.fee], ["How it is filed", r.how], ["Who signs", r.signers], ["CPA review or audit", reviewLabel(r.review)],
@@ -50,6 +56,11 @@ export function RegistrationPage({ id }: { id: string }) {
               run={(b) => regApi.save({ ...(b as unknown as RegistrationSave), id: r.id, kind: r.kind, place: r.place, seen: r.changedOn })} onDone={(x) => { close(); saved(x, "Saved."); }} />
           )}
         </Adder>
+      </Section>
+      <Section id="links" title="Links for this state" hint={`The state's own pages, as they were on ${shortDate(LINKS_READ)}. They open in a new tab, and WCF's sign-ins are never kept here.`}>
+        {(corporate ? [["Corporate report", corp], ["Charity registration", charity]] as const : [["Charity registration", charity], ["Corporate report", corp]] as const).map(([title, links]) =>
+          links.length > 0 && <div key={title} className="reg-linkset"><h3>{title}</h3><StateLinks links={links} place={placeName(r.place)} /></div>)}
+        {other && <div className="reg-linkset"><h3>On this list</h3><p><a className="go" href={regHref(other.id)} onClick={onLink}>{placeName(r.place)}: {corporate ? "charity registration" : "corporate filing"}</a></p></div>}
       </Section>
       <Section id="filings" title="What was filed" count={d.filings.length} hint="Record a filing after someone has signed, paid and sent it. Nothing goes to the state from here.">
         {d.filings.length === 0 ? <p className="empty">Nothing recorded yet.</p> : (
