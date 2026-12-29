@@ -7,6 +7,7 @@ import { APP, Browser, CONTACT_A, CONTACT_B, GOOD_PHOTO, GOOD_PW, json, outside 
 import { checkinFake, ck, consent, resetCheckins, sections } from "./checkin-fake";
 import { createInvite } from "../worker/member-store";
 import { shapeCheckin } from "../worker/checkin-data";
+import supportSource from "../src/member/SupportWords.tsx?raw";
 import { SCALES, TOTAL_QUESTIONS, cleanAnswers, cleanIntake, intakeMissing, phoneOk } from "../src/lib/checkin";
 
 const SF = "https://example--sandbox.sandbox.my.salesforce.com";
@@ -199,6 +200,36 @@ describe("saving", () => {
     expect(ck.saves.filter((x) => x.route === "submit")).toHaveLength(1);
     // Saving answers so far has its own count.
     expect((await a.post("/api/member/checkin/draft", { wave: "3-Month", step: 1, answers: {} })).status).toBe(409);
+  });
+});
+
+describe("the words after a high-risk check-in", () => {
+  it("are the ones Seth approved on Dec 29 2026, and the numbers work", () => {
+    const said = supportSource.slice(supportSource.indexOf("<p "), supportSource.indexOf("</p>"));
+    expect(said.replace(/<[^>]*>/g, "").replace(/\{" "\}/g, " ").replace(/&rsquo;/g, "\u2019").replace(/\s+/g, " ").trim())
+      .toBe("Thank you for being honest with us. It sounds like things are hard right now, and you don\u2019t have to wait to talk to someone. "
+        + "Call 988 and press 1, or text 838255, any time. If anyone is in immediate danger, call 911. Someone from WCF will also reach out to you. WCF is not a crisis service.");
+    expect([...said.matchAll(/href="([^"]+)">([^<]+)</g)].map((m) => [m[2], m[1]])).toEqual([["Call 988", "tel:988"], ["text 838255", "sms:838255"], ["call 911", "tel:911"]]);
+  });
+
+  it("show only when Salesforce plainly says so, once handed in, and the activity log never says they did", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    const save = (kind: "draft" | "submit") => a.post(`/api/member/checkin/${kind}`, { wave: "3-Month", step: 8, answers: {} });
+    ck.support = true;
+    expect(await save("draft")).toEqual({ status: 200, body: { state: "open" } });
+    expect(await save("submit")).toEqual({ status: 200, body: { state: "received", support: true } });
+    for (const s of [false, null, "true", 1, undefined]) {
+      ck.support = s;
+      ck.forms[CONTACT_A].state = "open";
+      expect(await save("submit"), String(s)).toEqual({ status: 200, body: { state: "received" } });
+    }
+    const received = { contactId: CONTACT_A, state: "received", wave: "3-Month" };
+    expect(shapeCheckin({ ...received, support: true })).toEqual({ state: "received", wave: "3-Month", label: "3-month check-in", support: true });
+    expect(shapeCheckin({ ...received, support: "yes" })).toEqual({ state: "received", wave: "3-Month", label: "3-month check-in" });
+    const log = (await env.DB.prepare("SELECT action, outcome, detail FROM audit_log WHERE action = 'member.checkin.submit'").all()).results;
+    expect(log).toHaveLength(6);
+    for (const row of log) expect(row).toEqual({ action: "member.checkin.submit", outcome: "ok", detail: "3-Month" });
   });
 });
 

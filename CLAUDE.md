@@ -146,7 +146,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Agreeing to the notices sends the version the page showed (`versionShown`): never record today's version for them.
 - Sign-in, reset and join answers never reveal whether an address has an account or invitation.
 - An account is bound to one Contact at invitation time. Anything ambiguous waits for staff.
-- Members see plain steps: never notes, scores, flags, staff names, or a decline.
+- Members see plain steps: never notes, scores, flags, staff names, or a decline. The one exception is the support words after a check-in ("Safety and scores").
 - Emails never name a program and carry a code, not a link that signs in.
 - Who an email is from (Seth, Dec 24 2026, "Yes, as listed"; `src/lib/mail-setup.ts`, `worker/google-mail.ts`): Resiliency, service dog and community relations
   follow-ups go out from their own addresses, so the address can show the program. The sender's name is always Warriors Choice Foundation and the words still never name
@@ -550,6 +550,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - High-risk flags: responders only. Scores: the score viewer only (what a class facilitator sees of both is under "Running a class"), view only (totals and categories, never answers,
   no export, no print), every look logged in the activity log without the scores. No staff member opens their own
   participant record, flags or scores.
+- After a check-in whose answers make a high-risk follow-up, the member reads `SupportWords` (`src/member/SupportWords.tsx`; Seth, Dec 29 2026: "approved as written"): never change a word without a new yes. `WCF_MemberCheckin.support`
+  asks the same rule that makes the follow-up, so "someone from WCF will also reach out" stays true. The page never says which answers led to it, and the log never says it showed.
 - Member-facing copy never calls WCF crisis care or monitored, and never promises a response time while
   `COVERAGE_VERIFIED` in `src/legal/coverage.ts` is false. Crisis lines show 988 press 1, text 838255 and 911.
 

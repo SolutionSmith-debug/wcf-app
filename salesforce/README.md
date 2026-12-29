@@ -157,6 +157,9 @@ Sandbox (LetterFix) first; Production only after sign-off.
   - `classes/WCF_MemberCheckin.cls` — `/services/apexrest/wcfmembercheckin/v1/*` for the member service user:
     `form` (the check-in open for that member now, its wording, their saved answers), `draft` (keep answers so
     far), `submit` (hand it in). Contact always from the app's session; the wave must be the one open for them.
+    `submit` also answers `support`: true when the answers meet `AssessmentInterpretationService.checkHighRiskProfile`, the
+    rule `WCF_Outreach` makes a high-risk follow-up with, and the app then shows the approved support words. The same check-in
+    sent again within the hour (its first answer was lost) gets the same answer and changes nothing.
   - `classes/WCF_CheckinScoring.cls` — every score and category, worked out as the website forms do (their
     calculation fields and connector formulas, read Dec 21 2026). Blank answers count 0, as there.
   - `classes/WCF_CheckinProcessor.cls` + `triggers/WCF_CheckinSubmitted.trigger` — turns a handed-in check-in
