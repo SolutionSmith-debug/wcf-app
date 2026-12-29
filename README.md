@@ -265,6 +265,13 @@ what was filed. Home and Everything waiting show a place from 60 days before it 
 `WCF_Super_Admin` are in the org. It starts empty: the rows are added in the app, by a super admin, and are never in this repo.
 The links to each state's own pages are in `src/lib/reg-links.ts`. States move their pages: check them each year and change `LINKS_READ` with them.
 
+## Card statements
+Staff with `WCF_Spending_Admin` add each month's credit card statement at **Finances > Card statements**. They download the PDF from the card company's website and choose it on the page;
+it is read in their browser and only the totals are saved, in Salesforce. Home and Everything waiting show a payment from 10 days before it is due until it is recorded, and a statement that
+is 3 days late. It has no switch: it works once `WCF_AppCards`, its object and the class access in `WCF_Spending_Admin` are in the org, and it starts empty.
+"Do the books agree?" uses the Spending page's QuickBooks connection and reads one more report, the Balance Sheet, on each statement's closing date. It finds a card by the last four digits in the
+name of its credit card account, so keep those digits in the account's name in QuickBooks.
+
 ## Event sign-ups
 Staff with `WCF_Volunteer_Staff` see on **Event sign-ups** who signed up for which events, who came, and who agreed to the volunteer
 policies, and add notes on how each person did and what kinds of event to ask them to first. The kinds are the `Prioritize_For__c` values in

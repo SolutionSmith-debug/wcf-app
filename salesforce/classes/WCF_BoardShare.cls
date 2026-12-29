@@ -45,7 +45,7 @@ public without sharing class WCF_BoardShare {
         // Staff.
         'WCF_Approval_Request__c', 'WCF_Team_Post__c', 'WCF_Team_Step__c', 'WCF_Team_Read__c', 'WCF_Time_Entry__c', 'WCF_Staff_Cost_Rate__c',
         'WCF_Access_Change__c', 'WCF_Access_Review__c', 'WCF_Alert_Inbox__c', 'WCF_Alert_Recipient__c', 'WCF_Alert_Setting__c',
-        'WCF_State_Registration__c', 'WCF_State_Filing__c'
+        'WCF_State_Registration__c', 'WCF_State_Filing__c', 'WCF_Card_Statement__c'
     };
 
     public static void shareCycles(Set<Id> cycleIds) {

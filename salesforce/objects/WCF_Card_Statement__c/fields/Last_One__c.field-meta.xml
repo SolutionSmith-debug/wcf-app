@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Last_One__c</fullName>
+    <description>The card is closed, so no more statements are expected.</description>
+    <label>Last Statement</label>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+</CustomField>

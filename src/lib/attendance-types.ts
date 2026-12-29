@@ -6,7 +6,7 @@ export type CellState = (typeof CELL_STATES)[number];
 
 /**
  * Where a make-up stands (WCF_Makeup): waiting for the recording to be approved, link sent and open, done
- * (90% watched and the worksheet handed in), past due, or what the Week 1 rule did (moved to the next cohort,
+ * (90% watched and the worksheet handed in), past due, or what the Week 1 rule did before Dec 29 2026, when it still moved people (moved to the next cohort,
  * dropped on a second missed cohort, kept by staff, or excused because the link went out late).
  */
 export const MAKEUP_STATES = ["waiting", "open", "done", "overdue", "moved", "dropped", "kept", "excused", "closed"] as const;
@@ -62,7 +62,7 @@ export interface MyMakeup {
   state: MyMakeupState;
   /** When it is due, as a moment in time. Only while it is open or coming. */
   due: string | null;
-  /** Finishing it keeps their place in the class (Week 1). Only while it is open or coming. */
+  /** The Week 1 make-up: not finished in time, staff review it. Only while it is open or coming. */
   required: boolean;
   /** How much of the recording they have watched, 0 to 100. Only while it is open. */
   watched: number | null;
