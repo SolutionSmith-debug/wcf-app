@@ -11,6 +11,7 @@
 
 import { THANKS_KIND_TEXT } from "../src/lib/giving";
 import { Hono } from "hono";
+import { cardLabel } from "../src/lib/cards";
 import { weekList } from "../src/lib/class-plan";
 import { eventOf } from "../src/lib/leaderboard";
 import { isPlace, placeName, regHref } from "../src/lib/registrations";
@@ -23,6 +24,7 @@ import { mockMyTrack } from "./my-track";
 import { SalesforceError, apex } from "./salesforce";
 import { shopConfigured } from "./shop";
 import { openOrders } from "./store";
+import { sampleCardsWaiting } from "./cards-sample";
 import { sampleRegistrationsWaiting } from "./registrations-sample";
 import { sampleAsks } from "./team-chat-sample";
 import type { TrackKey } from "../src/lib/tracks";
@@ -103,6 +105,10 @@ const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
   }),
   registrations: (r, ok) => (isPlace(r.place) && ok(r.id) ? {
     title: placeName(r.place), detail: `${r.kind === "corporate" ? "Corporate filing" : "Charity registration"}${r.why === "answer" ? ": filed, and the state hasn’t answered" : ""}`, href: regHref(ok(r.id)!),
+  } : null),
+  // Which card, never how much.
+  cards: (r) => (/^\d{4}$/.test(line(r.end, 10)) ? {
+    title: cardLabel(line(r.card, 60) || "A credit card", line(r.end, 4)), detail: r.why === "add" ? "The next statement should be out: add it" : "Pay the statement, then record it",
   } : null),
 };
 const missedWeeks = (x: unknown): string => { const w = Array.isArray(x) ? x.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= 7) : []; return w.length ? weekList(w) : ""; };
@@ -288,6 +294,7 @@ function mockLists(track: TrackKey | null) {
       ],
       giftCheck: [{ id: "giftCheck", n: 4 }],
       registrations: sampleRegistrationsWaiting(),
+      cards: sampleCardsWaiting(),
     },
   };
 }

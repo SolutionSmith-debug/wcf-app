@@ -531,6 +531,14 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - A change needs the time the record was last changed (`seen`), so two people can't undo each other. `Save_Key__c` keeps a press that was sent twice from being saved twice.
 - Deploy order: the two objects, `WCF_AppRegistrations` with `WCF_AppTodo`, `WCF_AppRegistrationsTest` and `WCF_AppTodoTest`, then the class access in `permissionsets/WCF_Super_Admin`.
 
+## Card statements (Seth, Dec 29 2026)
+- **WCF_AppCards**: `/wcfapp/v1/cards/*`. GET `list`; POST `save`, `paid`, `remove`. The Spending role only (`WCF_Spending_Admin`), checked on every call. Every answer is the whole list.
+  `waiting()` gives `WCF_AppTodo` the area `cards` (a payment due, or a statement that should have come; never an amount), and is null for everyone else.
+- **WCF_Card_Statement__c**: one for each card and closing date (`Statement_Key__c` is unique). Private, with no object or field access for anyone, so it is reached only through the class. A Salesforce
+  administrator can still read it. It keeps a card's name and last four digits, never the whole number, a charge or the PDF.
+- A change needs the time the record was last changed (`seen`), so two people can't undo each other. `Save_Key__c` keeps a press that was sent twice from being saved twice.
+- Deploy order: the object, `WCF_AppCards` with `WCF_AppTodo`, `WCF_AppCardsTest` and `WCF_AppTodoTest`, then the class access in `permissionsets/WCF_Spending_Admin`.
+
 ## Reaching someone from a follow-up (Seth, Dec 23 2026)
 - `WCF_AppReach` (`/wcfappreach/v1/*`, in `WCF_App_User`): `ways` (phone, email, what stops a message), `start` (keeps the message before it goes),
   `done` (what became of it, and the line in the follow-up's log), `call` (voicemail or no answer). Runs as the signed-in staff member; the

@@ -97,8 +97,13 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   `/finance/use` ("Use of funds", `src/pages/FundTrackerPage.tsx`; super admins and the Donor pages role) is sponsorships against their
   goals and the filed figures on how WCF used its money, each with its years and source: never added to or compared with the other views.
 - QuickBooks (`worker/quickbooks.ts`; Seth, Dec 23 2026): this file is read only by our own rule, because Intuit has no read-only permission. One
-  function there talks to QuickBooks: GET only, the Profit and Loss report and the company's name. Account names and monthly totals leave the
-  Worker, nothing is saved, and the keys are encrypted in D1. Only `books-post.ts` (below) writes. The books aren't split by program: never show a split no record holds.
+  function there talks to QuickBooks: GET only, the Profit and Loss report, the Balance Sheet (for Card statements alone) and the company's name. Account names and
+  monthly totals leave the Worker, nothing is saved, and the keys are encrypted in D1. Only `books-post.ts` (below) writes. The books aren't split by program: never show a split no record holds.
+- Card statements (`/finance/cards`, `worker/cards.ts`, Apex `WCF_AppCards`, `WCF_Card_Statement__c`; Seth, Dec 29 2026): the totals on each credit card statement, for the Spending role. The PDF is read
+  in the browser (`src/lib/card-read.ts`) and never sent; a figure that isn't clear is left blank, never guessed. No AI, and the app reads no mailbox: someone downloads the statement and adds it. Every
+  charge is already in QuickBooks, so none of this is ever added to Spending. "Do the books agree?" finds a card by the last four digits in its account's name, and gives that one balance only. The app pays
+  nothing and changes nothing in the books. A payment due in 10 days, or a statement that should have come, waits on Home and `/work` (area `cards`), without an amount. Only a card's name and last four digits are kept, and
+  a real card or figure never goes in this repo. Never an agent tool, no export. The log gets the record and the step.
 - Ads and website results (`/ads`, `worker/marketing.ts`; Seth and A.J., Dec 24 2026): Meta ads, Google Ads, the Google Ad Grant and Google
   Analytics, for super admins and the community relations track; if Salesforce can't say who someone is, the answer is no. It only reads: ads are
   changed in Meta and Google. Totals and campaign names only, never a person or a page address. The Ad Grant is free advertising, never added to what

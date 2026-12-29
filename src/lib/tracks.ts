@@ -58,7 +58,7 @@ export function offered(m: MyTrack, route: string): boolean {
 /** Which roles open each Finances tab. Keep in step with what Salesforce answers: it decides, this only leaves out a tab it would refuse. */
 const FINANCE_ROLES = {
   received: ["WCF_Development", "WCF_Spending_Admin"], use: ["WCF_Super_Admin", "WCF_Donor_Pages"],
-  spending: ["WCF_Spending_Admin"], stripe: ["WCF_Spending_Admin"], time: ["WCF_Spending_Admin"],
+  spending: ["WCF_Spending_Admin"], cards: ["WCF_Spending_Admin"], stripe: ["WCF_Spending_Admin"], time: ["WCF_Spending_Admin"],
 } satisfies Record<string, MenuRole[]>;
 export type FinanceView = keyof typeof FINANCE_ROLES;
 /** Whether to show a Finances tab. With no role at all Salesforce may not have answered in time, so every tab shows, as the menu does. */
