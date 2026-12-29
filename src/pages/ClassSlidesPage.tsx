@@ -3,6 +3,8 @@ import "../styles/run-class.css";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { shortDate, timeOfDay } from "../lib/format";
 import { FILE_MAX, PptxError, readPptx, type ReadDeck } from "../lib/pptx";
+import { readPdfSlides } from "../lib/pdf-slides";
+import { looksLikePdf } from "../lib/pdf-words";
 import { navigate } from "../lib/router";
 import { DECK_TITLE_MAX, NOTES_MAX, SLIDES_MAX, TEXT_MAX, TITLE_MAX, WEEKS, blankSlide, fit, type Deck, type Slide } from "../lib/run-class";
 import { runApi, runErrorText, slidePicture } from "../lib/run-class-api";
@@ -15,7 +17,7 @@ interface Row extends Slide { key: number }
 interface Draft { base: string | null; title: string; rows: Row[]; changed: boolean }
 let keys = 0;
 const rowOf = (s: Slide): Row => ({ ...s, key: ++keys });
-const slideOf = ({ title, text, notes, picture, hidden }: Row): Slide => ({ title, text, notes, picture, hidden });
+const slideOf = ({ title, text, notes, picture, whole, hidden }: Row): Slide => ({ title, text, notes, picture, whole, hidden });
 /** Changes not saved yet, by week, so moving around the app doesn't lose them. Gone when the tab closes. */
 const drafts = new Map<number, Draft>();
 const draftOf = (d: Deck): Draft => ({ base: d.version, title: d.title, rows: d.slides.map(rowOf), changed: false });
@@ -24,7 +26,9 @@ const FILE_NO: Record<string, string> = {
   too_big: "That file is over 100 MB. In PowerPoint, use File, Compress Pictures, then try again.",
   old_format: "That's an older PowerPoint file, or one with a password. Open it in PowerPoint and save it as a .pptx without a password.",
   no_slides: "There are no slides in that file.",
-  bad_file: "That file couldn't be read. Make sure it's a PowerPoint file ending in .pptx. From Google Slides, use File, Download, Microsoft PowerPoint.",
+  bad_pdf: "That PDF couldn't be read. Save it from PowerPoint again, then try once more.",
+  locked_pdf: "That PDF has a password. Save it again without one.",
+  bad_file: "That file couldn't be read. Make sure it's a PDF or a PowerPoint file ending in .pptx. From Google Slides, use File, Download, Microsoft PowerPoint.",
 };
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
@@ -193,7 +197,7 @@ function EditSlide({ week, row: r, n, of, onChange, onMove, onCopy, onDelete }: 
 }) {
   const id = useId(), file = useRef<HTMLInputElement>(null);
   const [pic, setPic] = useState<string | null>(null), [busy, setBusy] = useState(false);
-  const tooMuch = fit(r.text, !!r.picture).tooMuch;
+  const whole = r.whole && !!r.picture, tooMuch = !whole && fit(r.text, !!r.picture).tooMuch;
   const choose = async (f: File | undefined) => {
     if (!f) return;
     setBusy(true);
@@ -216,9 +220,9 @@ function EditSlide({ week, row: r, n, of, onChange, onMove, onCopy, onDelete }: 
       <SlideView slide={r} n={n} label={`How slide ${n} looks`} />
       <div className="field"><label htmlFor={`${id}-t`}>Title</label><input id={`${id}-t`} type="text" maxLength={TITLE_MAX} value={r.title} onChange={(e) => onChange({ title: e.target.value })} /></div>
       <div className="field">
-        <label htmlFor={`${id}-b`}>On the slide</label>
+        <label htmlFor={`${id}-b`}>{whole ? "Words in the picture" : "On the slide"}</label>
         <textarea id={`${id}-b`} rows={5} maxLength={TEXT_MAX} value={r.text} aria-describedby={`${id}-bh`} onChange={(e) => onChange({ text: e.target.value })} />
-        <span className="hint" id={`${id}-bh`}>One point on each line. Start a line with two spaces to put it under the one above.</span>
+        <span className="hint" id={`${id}-bh`}>{whole ? "For screen readers only, so changing them doesn\u2019t change the slide. To change the slide, change your own file and bring in a new PDF." : "One point on each line. Start a line with two spaces to put it under the one above."}</span>
         {tooMuch && <span className="slides-warn" role="status">That&rsquo;s a lot for one slide. Some of it won&rsquo;t fit: move part of it to a new slide or to your notes.</span>}
       </div>
       <div className="field">
@@ -231,14 +235,15 @@ function EditSlide({ week, row: r, n, of, onChange, onMove, onCopy, onDelete }: 
         <input ref={file} id={`${id}-p`} type="file" accept="image/*" disabled={busy} onChange={(e) => void choose(e.target.files?.[0])} />
         {busy && <span className="hint" role="status">Adding the picture…</span>}
         {pic && <span className="error" role="alert">{pic}</span>}
-        {r.picture && <button type="button" className="link-btn slides-off" onClick={() => onChange({ picture: null })}>Take the picture off</button>}
+        {r.picture && <button type="button" className="link-btn slides-off" onClick={() => onChange({ picture: null, whole: false })}>Take the picture off</button>}
       </div>
+      {r.picture && <label className="check"><input type="checkbox" checked={r.whole} onChange={(e) => onChange({ whole: e.target.checked })} /><span>The picture fills the whole slide</span></label>}
       <label className="check"><input type="checkbox" checked={r.hidden} onChange={(e) => onChange({ hidden: e.target.checked })} /><span>Hide this slide when presenting</span></label>
     </section>
   );
 }
 
-/** Bringing in a PowerPoint. It is read here in the browser; only the words, notes and pictures are saved. */
+/** Bringing in slides. The file is read here in the browser. A PDF keeps its look: each page is saved as a picture. From a PowerPoint only the words, notes and pictures are saved. */
 function Bring({ week, have, onSlides }: { week: number; have: number; onSlides: (s: Slide[], keep: boolean, name: string) => void }) {
   const id = useId(), file = useRef<HTMLInputElement>(null);
   const [read, setRead] = useState<{ deck: ReadDeck; name: string } | null>(null), [doing, setDoing] = useState<string | null>(null), [err, setErr] = useState<string | null>(null);
@@ -271,7 +276,9 @@ function Bring({ week, have, onSlides }: { week: number; have: number; onSlides:
     setDoing("Reading the file…");
     try {
       if (f.size > FILE_MAX) throw new PptxError("too_big");
-      const r = { deck: await readPptx(new Uint8Array(await f.arrayBuffer())), name: f.name.replace(/\.pptx$/i, "").replace(/[_-]+/g, " ").trim() };
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      const deck = looksLikePdf(bytes) ? await readPdfSlides(bytes, (n, of) => setDoing(`Reading page ${n} of ${of}…`)) : await readPptx(bytes);
+      const r = { deck, name: f.name.replace(/\.(pptx|pdf)$/i, "").replace(/[_-]+/g, " ").trim() };
       if (have) { setRead(r); setDoing(null); } else await use(r, false);
     } catch (e) {
       setErr(FILE_NO[e instanceof PptxError ? e.code : "bad_file"]);
@@ -280,11 +287,11 @@ function Bring({ week, have, onSlides }: { week: number; have: number; onSlides:
   };
   return (
     <section className="panel" aria-labelledby={`${id}-h`}>
-      <div className="panel-head"><h2 id={`${id}-h`}>{have ? "Bring in another PowerPoint" : "Bring in your PowerPoint"}</h2></div>
+      <div className="panel-head"><h2 id={`${id}-h`}>{have ? "Bring in other slides" : "Bring in your slides"}</h2></div>
       <div className="field">
-        <label htmlFor={id}>Choose a .pptx file</label>
-        <input ref={file} id={id} type="file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" disabled={!!doing} aria-describedby={`${id}-d`} onChange={(e) => void open(e.target.files?.[0])} />
-        <span className="hint" id={`${id}-d`}>The words, speaker notes and one picture a slide come over, in WCF&rsquo;s look. Colors, charts and animations don&rsquo;t, so keep your original file. From Google Slides, download it as a PowerPoint first.</span>
+        <label htmlFor={id}>Choose a PDF or a .pptx file</label>
+        <input ref={file} id={id} type="file" accept=".pdf,application/pdf,.pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" disabled={!!doing} aria-describedby={`${id}-d`} onChange={(e) => void open(e.target.files?.[0])} />
+        <span className="hint" id={`${id}-d`}>A PDF keeps your slides as they look: in PowerPoint, use File, Export, PDF. In Google Slides, use File, Download, PDF. Speaker notes don&rsquo;t come with it, so add them here. A PowerPoint file brings the words, notes and one picture a slide, in WCF&rsquo;s look. Keep your original file either way.</span>
       </div>
       {doing && <p role="status">{doing}</p>}
       {err && <p className="error" role="alert">{err}</p>}
