@@ -62,7 +62,7 @@ function Facts({ d, r }: { d: RecordDetail; r: ClassRecord }) {
     ...(cancelled ? [] : [
       ["Held", `${longDay(r.heldOn)}, ${clockText(r.start)} to ${clockText(r.end)}`], ["Teaching time", `${r.minutes} minutes`], ["Where", wayLabel(r.way)],
       ["People there", `${r.present} of ${r.expected} expected, ${(r.expected ?? 0) - (r.present ?? 0)} missing`],
-      ["Slides in the app", r.slides && r.deck ? `${r.deck.title ?? "This week’s slides"} (${r.deck.number}, saved ${shortDate(r.deck.on)})` : "Not used"], ["Other materials", r.materials ?? "None"],
+      ["Slides in the app", r.slides && r.deck ? `${r.deck.title ?? "This week’s slides"} (${r.deck.number}, saved ${shortDate(r.deck.on)})` : "Not ticked as used"], ["Other materials", r.materials ?? "None"],
     ] satisfies [string, ReactNode][]),
     ["Handed to the safety lead", r.handoff ? "Yes, something was" : "No"], ["Taught by", r.taught], ["Filed", `${shortDate(r.filedOn)}${r.filedBy ? `, signed in as ${r.filedBy}` : ""}`],
   ];
@@ -152,7 +152,7 @@ function RecordForm({ d, was, submit, run, onDone, onCancel }: {
     </fieldset>
   );
   return (
-    <form ref={box} className="stack cr-form" onSubmit={(e) => void go(e)} noValidate>
+    <form ref={box} className="stack cr-form" onSubmit={(e) => void go(e)} onChange={() => setErr(null)} noValidate>
       <div className="notice-plain">
         <p><strong>Write about the class, never about a person in it.</strong> Anything about one person goes in Class notes.</p>
         <p><a className="link-btn" href={`/resiliency/notes?cohort=${encodeURIComponent(d.cohort.id)}`} onClick={onLink}>Open Class notes</a></p>
@@ -241,7 +241,7 @@ function CheckForm({ which, needsNote, run, onDone, onCancel, children }: {
     }
   };
   return (
-    <form className="stack cr-form" onSubmit={(e) => void go(e)} noValidate>
+    <form className="stack cr-form" onSubmit={(e) => void go(e)} onChange={() => setErr(null)} noValidate>
       {children}
       <div className="field">
         <label htmlFor={`${id}-t`}>{which === "back" ? "What needs fixing" : which === "count" && needsNote ? "Where the right numbers come from" : "Note"}{!needsNote && <span className="opt"> (optional)</span>}</label>
