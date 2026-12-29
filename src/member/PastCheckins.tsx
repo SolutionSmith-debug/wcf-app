@@ -65,7 +65,7 @@ function Letter({ parts, shortened, lessons }: { parts: TextPart[]; shortened: b
         <Blocks blocks={p.blocks} />
         {p.area && <LessonLinks area={p.area} lessons={lessons} />}
       </div>
-      {shortened && <p className="hint">The last part of the letter is left out here. It was about the days right after this check-in.</p>}
+      {shortened && at === 0 && <p className="hint">The last part of the letter is left out here. It was about the days right after this check-in.</p>}
     </div>
   );
 }
@@ -118,9 +118,9 @@ export function LessonPage({ read, lesson, book }: { read: Read; lesson: string;
     <>
       <h1 className={titleClass(l.title)}>{l.title}</h1>
       <p className="hint">A short lesson from Week {l.week} of the Resiliency class.{l.areas.length > 0 && <> It goes with {l.areas.join(" and ")}.</>}</p>
-      {l.parts.map((p, i) => (
-        <section key={i} className="panel" aria-label={p.title ? undefined : l.title} aria-labelledby={p.title ? `lp-${i}` : undefined}>
-          {p.title && <div className="panel-head"><h2 id={`lp-${i}`}>{p.title}</h2></div>}
+      {l.parts.map((p, i) => !p.title ? <Blocks key={i} blocks={p.blocks} /> : (
+        <section key={i} className="panel" aria-labelledby={`lp-${i}`}>
+          <div className="panel-head"><h2 id={`lp-${i}`}>{p.title}</h2></div>
           <Blocks blocks={p.blocks} />
         </section>
       ))}

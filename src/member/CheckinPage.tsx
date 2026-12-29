@@ -63,7 +63,7 @@ export function CheckinPage({ tab, lesson, book, onEnd }: { tab: CheckinTab; les
           <p className="notice-plain">Your check-in can&rsquo;t open here right now. Please try again later. If it keeps happening, email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
         )}
         {ready && d?.state === "received" && <p className="notice-ok">Thank you. WCF has your {d.label.toLowerCase()}. There&rsquo;s nothing more to do for this one.</p>}
-        {ready && d?.state === "open" && <CheckinForm c={d} tabs={row} shown={tab === ""} onDone={(support) => setDone({ label: d.label, support })} onGone={r.retry} />}
+        {ready && d?.state === "open" && <CheckinForm c={d} tabs={tab === "" && row} shown={tab === ""} onDone={(support) => setDone({ label: d.label, support })} onGone={r.retry} />}
       </div>
       {tab !== "" && (lesson !== undefined ? <LessonPage read={past} lesson={lesson} book={book} />
         : <><h1>Check-in</h1>{row}<PastTab tab={tab} read={past} items={items} /></>)}

@@ -1054,6 +1054,8 @@ table.scores .muted.small { display: block; font-weight: 400; }
 .ck-letter > div { max-width: 640px; }
 .ck-letter h4 { font-size: 16px; margin: 0 0 4px; }
 .ck-lessons { margin: 14px 0 4px; font-weight: 700; }
+.progress-list ul.link-line { margin: 6px 0 8px; padding: 0; }
+.progress-list ul.link-line li { margin: 0; }
 .ck-page h3 { margin: 22px 0 6px; }
 .ck-ask { font-weight: 700; }
 .ck-questions { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
