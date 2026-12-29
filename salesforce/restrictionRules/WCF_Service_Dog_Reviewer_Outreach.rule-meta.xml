@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<RestrictionRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <active>true</active>
+    <description>Dec 9 2026: service dog reviewers (WCF_Service_Dog_Reviewer permission set) see only service dog application outreach.</description>
+    <enforcementType>Restrict</enforcementType>
+    <masterLabel>WCF Service Dog Reviewer: service dog outreach only</masterLabel>
+    <recordFilter>Is_Service_Dog_Outreach__c = true</recordFilter>
+    <targetEntity>WCF_Outreach__c</targetEntity>
+    <userCriteria>$Permission.WCF_Service_Dog_Reviewer_Only = true</userCriteria>
+    <version>1</version>
+</RestrictionRule>

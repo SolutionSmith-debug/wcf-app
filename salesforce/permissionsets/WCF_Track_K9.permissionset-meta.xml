@@ -6,6 +6,10 @@
     </classAccesses>
     <customPermissions>
         <enabled>true</enabled>
+        <name>WCF_Dog_Removals_Only</name>
+    </customPermissions>
+    <customPermissions>
+        <enabled>true</enabled>
         <name>WCF_Track_K9</name>
     </customPermissions>
     <customPermissions>

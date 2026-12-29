@@ -4,6 +4,14 @@
         <application>standard__LightningSales</application>
         <visible>true</visible>
     </applicationVisibilities>
+    <customPermissions>
+        <enabled>true</enabled>
+        <name>WCF_Dog_Removals_Only</name>
+    </customPermissions>
+    <customPermissions>
+        <enabled>true</enabled>
+        <name>WCF_Service_Dog_Reviewer_Only</name>
+    </customPermissions>
     <description>Service dog applications, for staff on no track: applications with their health answers, applicant dogs, references and the contact log, files, stages, dogs, placements, behavior check-ins. No participant assessment scores, gifts or Resiliency data.</description>
     <fieldPermissions>
         <editable>false</editable>
