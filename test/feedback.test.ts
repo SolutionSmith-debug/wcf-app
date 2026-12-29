@@ -2,7 +2,7 @@
 // refuses, passes on and logs. The member side is in member-isolation.test.ts, and shared logins in staff-profiles.test.ts.
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FEEDBACK_KINDS, FEEDBACK_MAX, feedbackProblems, type FeedbackList, type StaffFeedback } from "../src/lib/feedback";
+import { FEEDBACK_KINDS, FEEDBACK_MAX, feedbackProblems, type FeedbackList, type MemberFeedback, type StaffFeedback } from "../src/lib/feedback";
 import { TODO_AREAS } from "../src/lib/todo";
 import { TOOLS } from "../worker/agent-tools";
 import { cleanTodo } from "../worker/todo";
@@ -149,5 +149,14 @@ describe("around it", () => {
     expect([after.items.length, mine.text, mine.state]).toEqual([before + 1, GOOD.text, "new"]);
     expect((await call(mock, `${LOCAL}/api/feedback/${mine.id}`, { method: "POST", cookie: ck, write: true, body: JSON.stringify({ was: "new", state: "closed" }) })).status).toBe(200);
     expect((await list("closed")).items.map((i) => i.id)).toContain(mine.id);
+  });
+  it("shows a sample member theirs only, and the crisis lines after the sample watch phrase", async () => {
+    const mock = makeEnv({ DEV_MOCK: "1" }), set = (await call(mock, `${LOCAL}/api/member/sample`)).headers as unknown as { getSetCookie(): string[] };
+    const ck = set.getSetCookie().map((x) => x.split(";")[0]).join("; ");
+    const had = await call(mock, `${LOCAL}/api/member/feedback`, { cookie: ck });
+    expect(had.status).toBe(200);
+    expect((await had.json<MemberFeedback>()).mine.map((f) => f.kind)).toEqual(["suggestion", "suggestion"]);
+    const sent = await call(mock, `${LOCAL}/api/member/feedback`, { method: "POST", cookie: ck, write: true, body: JSON.stringify({ kind: "feedback", about: null, text: "A sample watch phrase." }) });
+    expect(await sent.json()).toMatchObject({ support: true, more: 0, mine: [{ kind: "feedback", state: "new" }, {}, {}] });
   });
 });

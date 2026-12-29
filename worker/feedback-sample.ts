@@ -2,7 +2,6 @@
 // WCF_MemberFeedback). One list for both sides, so what the sample member sends shows on the staff page. Nobody here is real.
 
 import type { FeedbackKind, FeedbackState } from "../src/lib/feedback";
-import { mustBeFor } from "./member-data";
 import { SalesforceError } from "./salesforce";
 
 interface Row { id: string; kind: FeedbackKind; about: string | null; text: string; state: FeedbackState; device: string | null; on: string; contact: string | null; person: string | null; by: string | null; changedOn: string | null; changedBy: string | null }
@@ -49,7 +48,7 @@ export function sampleMove(id: string, was: FeedbackState, state: FeedbackState)
   return { item: item(r) };
 }
 
-export const sampleMemberMine = (contact: string) => mustBeFor({ contactId: contact, mine: store().filter((r) => r.contact === contact).sort(newest).map(sent), more: 0 }, contact);
+export const sampleMemberMine = (contact: string): Record<string, unknown> => ({ contactId: contact, mine: store().filter((r) => r.contact === contact).sort(newest).map(sent), more: 0 });
 export function sampleMemberSend(contact: string, f: SampleSend) {
   const id = nextId();
   store().push({ ...f, id, state: "new", on: new Date().toISOString(), contact, person: NAMES[contact] ?? "Sample Member", by: null, changedOn: null, changedBy: null });
