@@ -1,0 +1,41 @@
+/* Class records (staff): a line for each class night, its color, the form, and the summary to print. The colors are the ones on the state
+   registrations map, which were checked for color blindness. Never a color without its words. */
+.cr-good { --cr: #3E9B6B; --on: #0D0D0D; }
+.cr-mixed { --cr: #E0A100; --on: #0D0D0D; }
+.cr-hard { --cr: #DB0000; --on: #FFFFFF; }
+.cr-feel { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.cr-feel::before { content: ""; width: 14px; height: 14px; flex: none; background: var(--cr); border: 1px solid var(--ink); }
+.cr-key { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 0; }
+.cr-done { color: var(--ok); border-color: var(--ok); }
+.rows.cr-list li { align-items: center; padding: 14px 0; }
+.rows.cr-list li.cr-row, .cr-weeks li { border-left: 8px solid var(--cr, var(--line)); padding-left: 14px; }
+.cr-main { flex: 1 1 260px; min-width: 0; }
+.cr-main .row-meta, .cr-checks .row-meta { display: block; overflow-wrap: anywhere; }
+.rows.cr-checks li { display: block; padding: 10px 0; }
+.cr-words { display: block; margin: 0 0 10px; white-space: pre-line; overflow-wrap: anywhere; }
+.cr-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 14px; }
+.cr-form { max-width: 680px; }
+.cr-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; align-items: end; }
+.cr-form .hint, .cr-form .check + .hint { margin: 0; }
+.radios label.cr-pick { border-bottom: 0; }
+.radios label.cr-pick span::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px; background: var(--cr); border: 1px solid currentColor; }
+
+.cr-print header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 24px; margin: 0 0 16px; padding: 0 0 12px; border-bottom: var(--bar) solid #DB0000; }
+.cr-print header h2 { margin: 0; font-size: 26px; overflow-wrap: anywhere; }
+.cr-print header p { margin: 0; font-weight: 700; }
+.cr-weeks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 18px; }
+.cr-weeks h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 2px; font-size: 18px; }
+.cr-weeks p { margin: 4px 0; }
+
+@media print {
+  .skip, header.top, .redbar, nav.side, nav.tabs, .sample, .no-print, .legal-foot, .back { display: none !important; }
+  .body { display: block !important; }
+  main { padding: 0 !important; }
+  .page-head:has(~ .cr-print) { display: none !important; }
+  .cr-print { border: 0; padding: 0; font-size: 10pt; }
+  .cr-print, .cr-print :not(.cr-feel) { color: #000 !important; background: none !important; }
+  .cr-print h2 { font-size: 18pt; }
+  .cr-weeks { display: block; }
+  .cr-weeks li { break-inside: avoid; margin: 0 0 10pt; }
+  .cr-weeks li, .cr-feel::before { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

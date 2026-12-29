@@ -12,6 +12,7 @@ import { runApi, runErrorText } from "../lib/run-class-api";
 import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { BattleBuddies } from "../components/BattleBuddies";
+import { ClassRecordsDue } from "../components/ClassRecordParts";
 import { Said } from "../components/Said";
 import { Section } from "../components/Section";
 import { SlideShowButton } from "../components/SlideShowButton";
@@ -46,6 +47,7 @@ export function RunClassPage({ cohort }: { cohort: string | null }) {
       )}
       {d && !c && <div className="panel"><p className="empty">No class is planned or running right now. The slides for each week are below, ready for the next one.</p></div>}
       {d && c && <Tonight key={`t${c.id}`} d={d} id={c.id} night={next} now={now} />}
+      {d && c && <ClassRecordsDue key={`r${c.id}`} cohort={c.id} />}
       {d && c && <Zoom key={`z${c.id}`} d={d} id={c.id} reload={reload} />}
       {d && c && <BattleBuddies key={`b${c.id}`} cohort={c.id} />}
       {d && <Weeks key={`w${c?.id}`} d={d} next={next} />}

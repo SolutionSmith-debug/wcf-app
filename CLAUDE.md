@@ -494,6 +494,16 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   totals; Class planning alone gets none of it. Scores and answers load one person at a time on a button, never their own, not printed. None of these fields goes in the track's permission set:
   `WCF_AppClassPeople` alone reads them after its checks. Each look is logged, never what it showed. The staff and member privacy notices say so: change them together.
 
+## Class records (Seth and A.J., Dec 29 2026: "an after class for each session")
+- `/resiliency/records` and `/resiliency/record` (`worker/class-records.ts`, `src/lib/class-records.ts`, `src/pages/ClassRecordsPage.tsx`, `ClassRecordPage.tsx`, Apex `WCF_AppClassRecords`): whoever taught a
+  class files what happened, by the next weekday: when it started and ended, what was covered, how many came, how it went in one of three colors with its word, and anything out of the ordinary. The Summary
+  tab is the whole class on one page, to print.
+- Two people check it, one against attendance and one for the whole: Class planning only, never whoever filed or last changed it, and by two sign-ins. A correction needs a reason, keeps what it said before
+  and takes both checks off. Checking says the record is right. It never approves a rate, an invoice or a payment.
+- Every class night has an ID for the instructor's invoice. A night that was cancelled is not a class that was taught; a week held again has its own ID.
+- About the class, never a person in it: counts only, a name of someone in the class is refused, and a safety hand-off is a tick with nothing beside it. It never writes attendance.
+- What waits is in `/work` (area `classRecords`), on Run a class and on the class dashboard. Never a rate or an amount here or in this repo. Never an agent tool. The log gets the record and the step only.
+
 ## Battle buddies and the Mission Brief (Seth and A.J., Dec 24 2026; Seth: "integrated through all of the modules not just module six")
 - Both run in every week of a Resiliency class. Buddies are two classmates (three when the number is odd) who talk for five minutes once a week; three weeks out of four is the goal. Staff pair them on
   `/resiliency/run` (`src/components/BattleBuddies.tsx`, `worker/buddies.ts`, Apex `WCF_AppBuddies`, the `WCF_Class_Staff` role), never themselves. Shared rules: `WCF_Buddies`, `src/lib/buddies.ts`.

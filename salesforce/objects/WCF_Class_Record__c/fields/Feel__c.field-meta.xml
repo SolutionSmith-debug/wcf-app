@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Feel__c</fullName>
+    <description>good, mixed or hard (needs work): the color on the list.</description>
+    <label>How It Went</label>
+    <externalId>false</externalId>
+    <length>10</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

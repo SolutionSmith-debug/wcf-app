@@ -1136,6 +1136,19 @@ For someone who runs a Resiliency class and does none of the work before one.
   `WCF_AppApi`, `WCF_AppTools`, `WCF_AppAlerts` and `WCF_AppClassPeople` together; the permission sets `WCF_Track_Facilitator` and `WCF_Class_Staff`; the group; then `WCF_AppClassPeopleTest`.
   Give the track on the Staff access page. The person needs a Salesforce user on a Minimum Access profile first.
 
+## Class records: what happened at each class (Seth and A.J., Dec 29 2026)
+Whoever taught a night files its record; two other people check it. It approves nothing and pays nobody.
+- `objects/WCF_Class_Record__c`: one for each night of a class, and one more for each time a week is held again. `Session_Id__c` (unique) is the ID that goes on an
+  instructor's invoice (`2027-Q1-C01-W03`; `-M01` for the first time it was held again). The class's part of it is set with its first record (`Code_Key__c`, unique) and stays when dates move.
+- `objects/WCF_Class_Record_Change__c`: what a record said before, what it says now, why, who and when. Written with every correction, never changed.
+- `classes/WCF_AppClassRecords.cls` (`/wcfapp/v1/class-records/*`): `list`, `one`, `summary`, `file`, `change`, `check`, `back`. No permission set opens the two objects: they are read and written
+  past the person's own access, after its checks. `WCF_AppNextClass.runs()` may read, file and correct; `allowed()` (Class planning) checks, never their own, and the two checks are two sign-ins.
+- A correction takes both checks off. It never writes attendance: a checker who finds another number than the app's says where the right one comes from.
+- Classes before Jan 1 2027 can have a record, but are never called late (`starts`). Late means past the next weekday after the class.
+- `WCF_AppTodo` lists what waits under `classRecords`.
+- Deploy order: the two objects; `WCF_AppClassRecords` and `WCF_AppTodo` together; the permission sets `WCF_Class_Staff` and `WCF_Track_Facilitator`; then `WCF_AppClassRecordsTest`,
+  `WCF_AppTodoTest` and `WCF_AppTracksTest`. No records to load.
+
 ## Running a class (Seth, Dec 23 2026)
 One place for whoever holds the weekly Resiliency class: start it on Zoom, set its Zoom up, change each week's slides.
 - `classes/WCF_AppRunClass.cls` (`/wcfapp/v1/run-class/*`): `class`, `zoom`, `start`, `slides`, `picture`. Same role as class planning.

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Handoff__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Something from this class went to the safety lead. Never who or what.</description>
+    <label>Handed To The Safety Lead</label>
+    <type>Checkbox</type>
+</CustomField>

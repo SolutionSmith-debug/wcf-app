@@ -25,7 +25,7 @@
 global with sharing class WCF_AppTodo {
     /** Every area this class can answer for, in no special order: the app sorts them. */
     public static final List<String> AREAS = new List<String>{
-        'asks', 'approvals', 'approved', 'boardActions', 'boardNotes', 'formErrors', 'binders', 'recordings', 'weeklyChecks', 'classQuestions', 'quizzes', 'dogQuestions', 'uploads', 'sessions', 'heats', 'paidApps',
+        'asks', 'approvals', 'approved', 'boardActions', 'boardNotes', 'formErrors', 'binders', 'recordings', 'weeklyChecks', 'classQuestions', 'classRecords', 'quizzes', 'dogQuestions', 'uploads', 'sessions', 'heats', 'paidApps',
         'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck', 'registrations'
     };
     /** The app's name for a track, and the custom permission of whoever manages it. */
@@ -104,6 +104,7 @@ global with sharing class WCF_AppTodo {
         if (k == 'hoursToApprove') return hoursToApprove();
         if (k == 'leaderboard') return leaderboard();
         if (k == 'classQuestions') return questions('Class');
+        if (k == 'classRecords') return WCF_AppClassRecords.waiting();
         if (k == 'dogQuestions') return questions('Dogs');
         if (k == 'grants') return grants();
         if (k == 'recurring') return recurring();

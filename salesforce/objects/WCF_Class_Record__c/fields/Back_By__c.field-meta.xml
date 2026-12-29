@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Back_By__c</fullName>
+    <description>The sign-in used when someone sent it back for a fix.</description>
+    <label>Sent Back By</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Class Records Sent Back</relationshipLabel>
+    <relationshipName>WCF_Class_Records_Back</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

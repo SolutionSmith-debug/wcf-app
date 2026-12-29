@@ -1,4 +1,5 @@
 import "../styles/classes.css";
+import { ClassRecordsDue } from "../components/ClassRecordParts";
 import { ClassScores, SCORES_HINT } from "../components/ClassScores";
 import { Filter } from "../components/Filter";
 import { FirstRows } from "../components/FirstRows";
@@ -33,6 +34,7 @@ export function ClassPeoplePage({ cohort, home = false }: { cohort: string | nul
         </Filter>
       )}
       {d && !c && <div className="panel"><p className="empty">No class is planned or running right now.</p></div>}
+      {d && c && <ClassRecordsDue key={c.id} cohort={c.id} />}
       {d && c && (
         <Section id="cp-people" title={c.name} count={d.people.length}>
           <p className="cp-acts">

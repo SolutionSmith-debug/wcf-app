@@ -268,7 +268,7 @@ describe("who may ask", () => {
   });
 
   it("sample mode can show a track's own list", async () => {
-    const want = { resiliency: ["accounts", "binders", "classQuestions", "recordings", "signups", "weeklyChecks"], k9: ["dogQuestions", "dogRecords", "heats", "paidApps", "quizzes", "sessions", "signups", "uploads"], community: ["hoursToApprove", "signups", "volunteerHours"] };
+    const want = { resiliency: ["accounts", "binders", "classQuestions", "classRecords", "recordings", "signups", "weeklyChecks"], k9: ["dogQuestions", "dogRecords", "heats", "paidApps", "quizzes", "sessions", "signups", "uploads"], community: ["hoursToApprove", "signups", "volunteerHours"] };
     for (const [track, own] of Object.entries(want)) {
       const mock = makeEnv({ DEV_MOCK: "1", DEV_MOCK_TRACK: track });
       const d = await (await call(mock, `${LOCAL}/api/todo`, { cookie: cookieFrom(await call(mock, `${LOCAL}/auth/login?return=/work`)) })).json<TodoData>();

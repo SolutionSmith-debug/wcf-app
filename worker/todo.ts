@@ -11,6 +11,7 @@
 
 import { THANKS_KIND_TEXT } from "../src/lib/giving";
 import { Hono } from "hono";
+import { WAITING_FOR, nightName, recordHref, recordsHref, type WaitingFor } from "../src/lib/class-records";
 import { eventOf } from "../src/lib/leaderboard";
 import { isPlace, placeName, regHref } from "../src/lib/registrations";
 import { GROUP_LABEL, isTo } from "../src/lib/team-chat";
@@ -22,6 +23,7 @@ import { mockMyTrack } from "./my-track";
 import { SalesforceError, apex } from "./salesforce";
 import { shopConfigured } from "./shop";
 import { openOrders } from "./store";
+import { sampleRecordsWaiting } from "./class-records-sample";
 import { sampleRegistrationsWaiting } from "./registrations-sample";
 import { sampleAsks } from "./team-chat-sample";
 import type { TrackKey } from "../src/lib/tracks";
@@ -47,6 +49,8 @@ const REQUEST: Record<string, string> = {
 type Said = Partial<Omit<TodoItem, "area" | "id">> & { title: string };
 type Ok = (x: unknown) => string | null;
 
+const RECORD_NEEDS: Record<WaitingFor, string> = { late: "No record of this class yet", count: "Check who was there against attendance", review: "Attendance is checked: read the record and review it", back: "Your record was sent back for a fix" };
+
 /** The lists WCF_AppTodo answers for. */
 const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
   // Who asked, never what: that is on Team chat.
@@ -68,6 +72,15 @@ const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
   quizzes: (r) => ({ title: line(r.who, 160) || "Unknown person", detail: line(r.module, 160) || null }),
   classQuestions: (r) => counted(r, "question nobody has answered", "questions nobody has answered"),
   dogQuestions: (r) => counted(r, "question nobody has answered", "questions nobody has answered"),
+  // Which class and what to do next: never what a record says.
+  classRecords: (r, ok) => {
+    const cohort = ok(r.cohortId), why = WAITING_FOR.find((w) => w === r.why), week = count(r.week), n = count(r.n);
+    if (!cohort || !why || week < 1 || week > 7) return null;
+    const night = { week, again: Math.min(count(r.again), 3) }, name = line(r.cohort, 120) || "A class";
+    return why === "late" && n > 1
+      ? { title: name, detail: `${n} classes have no record yet`, n, href: recordsHref(cohort) }
+      : { title: `${name}, ${nightName(night).toLowerCase()}`, detail: RECORD_NEEDS[why], href: recordHref(cohort, night) };
+  },
   uploads: (r) => counted(r, "upload nobody has looked at", "uploads nobody has looked at"),
   sessions: (r) => ({
     title: line(r.who, 160) || "A handler", detail: [line(r.dog, 80), r.todo === "notes" ? "Write the notes and share them" : "Asked for a session: set a time"].filter(Boolean).join(" · "),
@@ -235,7 +248,7 @@ todo.get("/shop", async (c) => {
 function mockTodo(track: TrackKey | null): unknown {
   const all = mockLists(track);
   if (!track) return all;
-  const open: Record<TrackKey, TodoArea[]> = { resiliency: ["recordings", "weeklyChecks", "classQuestions", "binders"], facilitator: ["classQuestions"], k9: ["quizzes", "dogQuestions", "sessions", "uploads", "heats", "paidApps"], community: ["volunteerHours", "hoursToApprove"] };
+  const open: Record<TrackKey, TodoArea[]> = { resiliency: ["recordings", "weeklyChecks", "classQuestions", "classRecords", "binders"], facilitator: ["classQuestions"], k9: ["quizzes", "dogQuestions", "sessions", "uploads", "heats", "paidApps"], community: ["volunteerHours", "hoursToApprove"] };
   return { ...all, tracks: [track], store: track === "community", areas: Object.fromEntries(Object.entries(all.areas).filter(([a]) => ["asks", "approvals", "approved", ...open[track]].includes(a))) };
 }
 function mockLists(track: TrackKey | null) {
@@ -261,6 +274,7 @@ function mockLists(track: TrackKey | null) {
       quizzes: [{ id: "a0XSAMPLE0000731", who: "Sample Handler", module: "Reading your dog", since: d(-3) }],
       classQuestions: [{ n: 3, since: d(-3) }],
       dogQuestions: [{ n: 2, since: d(-2) }],
+      classRecords: sampleRecordsWaiting("Sample Staff"),
       uploads: [{ n: 4, since: d(-5) }],
       sessions: [{ id: "a0XSAMPLE0009005", who: "Marcus Bell", dog: "Scout", todo: "notes", since: d(-1) }, { id: "a0XSAMPLE0009004", who: "Tom Okafor", dog: "Atlas", todo: "time", since: d(-6) }, { id: "a0XSAMPLE0009003", who: "Dana Whitfield", dog: "Juniper", todo: "time", since: d(-2) }],
       heats: [{ id: "a0XSAMPLE0009101", dogId: "a0XSAMPLE0009001", dog: "Luna (sample dog)", who: "Sample Handler", since: d(-1) }],
