@@ -23,22 +23,32 @@ export interface MissedPerson {
   enrollment: string; personId: string; name: string; cohortId: string; cohort: string;
   /** Weeks missed, and weeks with a make-up still open (not counted yet). */
   weeks: number[]; open: number[];
-  atLimit: boolean; canMove: boolean; keep: boolean;
+  atLimit: boolean; canMove: boolean;
+  /** Missed Week 1 and didn't finish its required make-up. */
+  week1: boolean;
+  /** Waiting for staff to review: nobody is ever moved by itself (Seth, Dec 29 2026). */
+  flagged: boolean;
+  /** Staff kept them in this class. Another missed week flags them again. */
+  keep: boolean;
 }
-export interface MissRule { on: boolean; misses: number; inARow: boolean }
-export interface NextClass {
-  asOf: string; today: string;
+export interface MissRule { misses: number; inARow: boolean }
+/** Who has missed sessions in a class now: for whoever plans classes or runs them. */
+export interface MissedBoard { asOf: string; missed: MissedPerson[]; rule: MissRule; canSetRule: boolean }
+export interface NextClass extends MissedBoard {
+  today: string;
   classes: { id: string; name: string; start: string | null }[];
   cohort: { id: string; name: string; start: string | null; dayTime: string | null; capacity: number; offering: boolean } | null;
   expected: NextPerson[]; waiting: NextPerson[]; waitingTotal: number;
-  missed: MissedPerson[]; rule: MissRule; canSetRule: boolean;
 }
 export interface SeatChange { cohort: string; out: string | null; person: string | null; reason: string | null }
 export const REASON_MAX = 255;
 export const MAX_MISSES = 6;
 
-export const missWords = (r: Pick<MissRule, "misses" | "inARow">): string =>
+export const missWords = (r: MissRule): string =>
   `${r.misses} ${r.misses === 1 ? "session" : "sessions"}${r.inARow && r.misses > 1 ? " in a row" : ""}`;
+
+/** "weeks 1, 3 and 4". */
+export const weekList = (w: number[]): string => `${w.length === 1 ? "week" : "weeks"} ${w.length < 3 ? w.join(" and ") : `${w.slice(0, -1).join(", ")} and ${w.at(-1)}`}`;
 
 /** The person the seat rules would offer to next: the longest wait whose dates fit and who hasn't had this class before. */
 export const nextInLine = (waiting: NextPerson[]): NextPerson | null => waiting.find((p) => !p.before && p.fits !== false) ?? null;

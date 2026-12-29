@@ -4,7 +4,7 @@
  *
  *   GET  /services/apexrest/wcfmember/v1/class-dates/mine?contact=<Contact Id>
  *        where they stand (early, waiting, offered, booked, running, or none: nothing to pick), the dates they picked, the
- *        class starts being planned, and the missed-session rule while it is on
+ *        class starts being planned
  *   POST /services/apexrest/wcfmember/v1/class-dates/pick    {"contact","from":"2027-01-05"|null,"to":"2027-03-31"|null}   both null: any time
  *   POST /services/apexrest/wcfmember/v1/class-dates/answer  {"contact","start","yes":true|false}   for the place held for them now
  *   POST /services/apexrest/wcfmember/v1/class-dates/leave   {"contact","start"}   give up a place in a class that hasn't started
@@ -116,15 +116,13 @@ global without sharing class WCF_MemberClassDates {
 
     static Map<String, Object> answerFor(Standing s) {
         Boolean open = s.picks();
-        WCF_ClassRules.Rule rule = WCF_ClassRules.rule();
         // An answer that has run out no longer counts (WCF_CohortSeats.fits), so it isn't shown as one.
         Boolean past = s.who.Class_Start_To__c != null && s.who.Class_Start_To__c < WCF_AppApi.todayEt();
         return new Map<String, Object>{
             'contactId' => s.who.Id, 'state' => s.state,
             'from' => open && !past ? day(s.who.Class_Start_From__c) : null, 'to' => open && !past ? day(s.who.Class_Start_To__c) : null,
             'start' => s.state == 'offered' || s.state == 'booked' ? day(s.start) : null, 'dayTime' => s.state == 'offered' || s.state == 'booked' ? s.dayTime : null,
-            'classes' => open ? starts() : new List<Object>(),
-            'rule' => rule.running && s.state != 'none' ? new Map<String, Object>{ 'misses' => rule.misses, 'inARow' => rule.inARow } : null
+            'classes' => open ? starts() : new List<Object>()
         };
     }
 

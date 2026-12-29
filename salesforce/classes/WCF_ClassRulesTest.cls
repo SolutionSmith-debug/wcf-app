@@ -50,7 +50,6 @@ private class WCF_ClassRulesTest {
         insert new List<Attendance__c>{ night(ava, c, 1, false), night(ava, c, 2, true), night(ava, c, 3, false), night(bo, c, 1, true), night(bo, c, 2, false), night(bo, c, 5, false), night(bo, c, 3, true) };
         Map<Id, WCF_ClassRules.Standing> all = WCF_ClassRules.standings(new Set<Id>{ ava.Id, bo.Id }, System.now());
         WCF_ClassRules.Rule r = WCF_ClassRules.rule();
-        System.assertEquals(false, r.running, 'off until a super admin turns it on');
         System.assertEquals(2, r.misses);
         System.assertEquals(new List<Integer>{ 1, 3, 5 }, all.get(ava.Id).weeks);
         System.assertEquals(2, all.get(ava.Id).longest, 'Week 4 has no record for anyone, so it is passed over');
@@ -63,23 +62,21 @@ private class WCF_ClassRulesTest {
         System.assert(all.get(ava.Id).atLimit(r));
     }
 
-    @IsTest static void theMorningRunMovesPeopleOnlyWhileTheRuleIsOn() {
+    @IsTest static void nobodyIsMovedUntilStaffMoveThem() {
         Cohort__c c = running('ZZTEST Rules C');
-        Program_Enrollment__c ava = inClass(c, 'Ava'), bo = inClass(c, 'Bo'), kept = inClass(c, 'Kay');
-        update new Program_Enrollment__c(Id = kept.Id, Keep_In_Cohort__c = true);
+        Program_Enrollment__c ava = inClass(c, 'Ava'), bo = inClass(c, 'Bo');
         insert new List<Attendance__c>{ night(bo, c, 1, true), night(bo, c, 2, true) };
         Wave_Schedule__c w = new Wave_Schedule__c(Participant__c = ava.Contact__c, Source_Cohort__c = c.Id, Wave__c = '30-Day', Status__c = 'Scheduled', Due_Date__c = today().addDays(40));
         insert w;
         Test.setMock(HttpCalloutMock.class, new WCF_AppTestRoles.QuietZoom());
         Test.startTest();
-        WCF_ClassRules.dailyRun(System.now());
-        System.assertEquals('Active', [SELECT Status__c FROM Program_Enrollment__c WHERE Id = :ava.Id].Status__c, 'the rule is off');
-        WCF_ClassRules.save(true, 2, false);
-        new WCF_ClassRules().execute(null);
+        WCF_ClassRules.save(2, false);
+        System.assert(WCF_ClassRules.standings(new Set<Id>{ ava.Id }, System.now()).get(ava.Id).flagged(WCF_ClassRules.rule()));
+        System.assertEquals('Active', [SELECT Status__c FROM Program_Enrollment__c WHERE Id = :ava.Id].Status__c, 'a flag moves nobody');
+        WCF_ClassRules.roll(new Set<Id>{ ava.Id }, new List<String>());
         Test.stopTest();
         System.assertEquals('Withdrawn', [SELECT Status__c FROM Program_Enrollment__c WHERE Id = :ava.Id].Status__c);
         System.assertEquals('Active', [SELECT Status__c FROM Program_Enrollment__c WHERE Id = :bo.Id].Status__c);
-        System.assertEquals('Active', [SELECT Status__c FROM Program_Enrollment__c WHERE Id = :kept.Id].Status__c, 'Keep In Cohort');
         Contact k = [SELECT Interest_Status__c, Cohort_Wait_Since__c, Class_Start_From__c, Class_Start_To__c FROM Contact WHERE Id = :ava.Contact__c];
         System.assertEquals(WCF_CohortSeats.AWAITING, k.Interest_Status__c);
         System.assertEquals(today().addDays(-90), k.Cohort_Wait_Since__c, 'keeps their place in line');
@@ -88,23 +85,42 @@ private class WCF_ClassRulesTest {
         System.assertEquals('Withdrawn', [SELECT Status__c FROM WCF_Seat_Offer__c WHERE Contact__c = :k.Id AND Cohort__c = :c.Id].Status__c, 'never offered the same class again on its own');
     }
 
-    @IsTest static void tooManyAtOnceMovesNobody() {
+    @IsTest static void keepingSomeoneSettlesTheWeeksMissedSoFar() {
         Cohort__c c = running('ZZTEST Rules D');
-        List<Contact> ks = new List<Contact>();
-        for (Integer i = 0; i <= WCF_ClassRules.MAX_A_DAY; i++) ks.add(new Contact(FirstName = 'P' + i, LastName = 'ZZTEST Rules Many'));
-        insert ks;
-        List<Program_Enrollment__c> pes = new List<Program_Enrollment__c>();
-        for (Contact k : ks) pes.add(new Program_Enrollment__c(Contact__c = k.Id, Cohort__c = c.Id, Status__c = 'Active'));
-        insert pes;
-        for (Program_Enrollment__c pe : pes) Test.setCreatedDate(pe.Id, System.now().addDays(-60));
-        Program_Enrollment__c there = inClass(c, 'Ava');
-        insert new List<Attendance__c>{ night(there, c, 1, true), night(there, c, 2, true) };
-        WCF_ClassRules.save(true, 2, false);
-        Test.setMock(HttpCalloutMock.class, new WCF_AppTestRoles.QuietZoom());
-        Test.startTest();
-        WCF_ClassRules.dailyRun(System.now());
-        Test.stopTest();
-        System.assertEquals(0, [SELECT COUNT() FROM Program_Enrollment__c WHERE Cohort__c = :c.Id AND Status__c = 'Withdrawn']);
+        Program_Enrollment__c ava = inClass(c, 'Ava'), bo = inClass(c, 'Bo');
+        insert new List<Attendance__c>{ night(ava, c, 1, false), night(ava, c, 2, false), night(bo, c, 3, true) };
+        Attendance__c third = night(ava, c, 3, true);
+        insert third;
+        WCF_ClassRules.Rule r = WCF_ClassRules.rule();
+        System.assert(standing(ava).flagged(r));
+        WCF_ClassRules.review(ava.Id, true);
+        System.assertEquals('1,2', [SELECT Misses_Reviewed__c FROM Program_Enrollment__c WHERE Id = :ava.Id].Misses_Reviewed__c);
+        System.assert(standing(ava).keep && standing(ava).atLimit(r) && !standing(ava).flagged(r), 'reviewed');
+        update new Attendance__c(Id = third.Id, Present__c = false, Minutes_Attended__c = 0);
+        System.assert(standing(ava).flagged(r), 'another missed week is flagged again, though they were kept');
+        System.assertEquals(c.Session_3_Date__c, standing(ava).last);
+        WCF_ClassRules.review(ava.Id, true);
+        System.assert(!standing(ava).flagged(r));
+        WCF_ClassRules.review(ava.Id, false);
+        System.assert(standing(ava).flagged(r) && !standing(ava).keep);
+    }
+    static WCF_ClassRules.Standing standing(Program_Enrollment__c pe) { return WCF_ClassRules.standings(new Set<Id>{ pe.Id }, System.now()).get(pe.Id); }
+
+    @IsTest static void weekOneNeverMadeUpIsFlaggedOnItsOwn() {
+        Cohort__c c = running('ZZTEST Rules E');
+        Program_Enrollment__c ava = inClass(c, 'Ava'), bo = inClass(c, 'Bo'), cy = inClass(c, 'Cy');
+        List<Attendance__c> rows = new List<Attendance__c>{ night(ava, c, 1, false), night(bo, c, 1, false), night(cy, c, 1, false) };
+        rows[0].Makeup_Due__c = rows[2].Makeup_Due__c = System.now().addDays(-28);
+        rows[0].Makeup_Link_Sent__c = rows[2].Makeup_Link_Sent__c = System.now().addDays(-33);
+        rows[0].Makeup_Required__c = rows[2].Makeup_Required__c = true;
+        rows[2].Makeup_Completed__c = System.now().addDays(-29);
+        insert rows;
+        WCF_ClassRules.Rule r = WCF_ClassRules.rule();
+        System.assert(standing(ava).flagged(r) && standing(ava).week1);
+        System.assert(!standing(bo).flagged(r), 'one other missed session is under the limit');
+        System.assert(!standing(cy).flagged(r), 'made up');
+        WCF_ClassRules.review(ava.Id, true);
+        System.assert(!standing(ava).flagged(r));
     }
 
     @IsTest static void theEmailNeverReadsLikeADecline() {

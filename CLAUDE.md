@@ -470,8 +470,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 ## Classes: dates, the next class, notes, time on forms (Seth and A.J., Dec 23 2026)
 - `/resiliency/next` (`worker/next-class.ts`, Apex `WCF_AppNextClass`): who is expected, who waits, who missed sessions. `WCF_CohortSeats` alone
   decides who is offered a seat: longest wait first, whose dates fit. Staff may go out of order with a reason. Taking someone out sends no email.
-- `WCF_ClassRules` alone says what a missed session is. The rule (2 missed, in a row or not, on or off) is a setting a super admin
-  changes, never code. It starts off. Being moved to the next class is never worded as a decline.
+- `WCF_ClassRules` alone says what a missed session is, and who is flagged for review: 2 missed (how many, and in a row or not, is a setting a super admin changes,
+  never code), or Week 1 missed and its make-up not finished. Nobody is ever moved or closed by itself (Seth, Dec 29 2026: "this should get flagged and moving them
+  should be a manual step"): someone presses Move or Keep (`src/components/MissedSessions.tsx`, on Next class and the class dashboard; a line under Everything waiting for Class
+  planning). The Class facilitator track may do both, there only. Keeping someone settles the weeks missed so far (`Misses_Reviewed__c`); another one flags them again.
+  Being moved is never worded as a decline, and a member is never told they were flagged.
 - `/resiliency/notes` (`worker/class-notes.ts`): how each person did. Staff only: never shown to the person, nobody sees notes about themselves.
 - Members pick dates and answer a held place on My class (`worker/class-dates.ts`). They never see a class name, who else waits, or their place in line.
 - Time on forms (`worker/form-time.ts`, `/resiliency/time`): seconds and part names only, never an answer, and the member privacy notice says so.
@@ -658,7 +661,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   role is `everyday` only if it opens nothing private. Roles marked `noTrack` are for staff on no track.
 - Never an agent tool, never a way to change profiles, Salesforce admin powers or users. The reason stays out of the audit log.
 - The Class facilitator track (Seth and A.J., Dec 28 2026) is for someone who runs classes and does no onboarding: the class dashboard is their Home, with Run a class, Workbook questions, Team chat and My time. What is asked of them there shows at the top of that Home. No
-  follow-up work, alerts, search or person page (`WCF_AppTracks.classesOnly`). Who may run a class is `WCF_AppNextClass.runs`; planning one stays `allowed`.
+  follow-up work, alerts, search or person page (`WCF_AppTracks.classesOnly`). They review missed sessions there (Seth, Dec 29 2026). Who may run a class is `WCF_AppNextClass.runs`; planning one stays `allowed`.
 - Tracks (Seth, Dec 23 2026: management by track, not by named person): Resiliency, class facilitator, canine operations, community relations. Each is
   one permission set group, given or taken in one step, one per person, only on a Minimum Access profile. Leadership holds none.
   Never put a safety, score, money, board, agent or super admin role in a track. A new staff page, follow-up reason or

@@ -603,7 +603,7 @@ describe("a member sees their own record and nothing else", () => {
     const seen = salesforce();
     const a = await join(CONTACT_A, "ann@example.org");
     const raw = await (await a.go("/api/member/class-dates")).text();
-    expect(JSON.parse(raw)).toEqual({ state: "offered", from: "2027-01-05", to: "2027-04-01", start: "2027-02-02", dayTime: "Tuesdays, 7 PM", classes: [{ start: "2027-02-02", dayTime: "Tuesdays, 7 PM" }], rule: { misses: 2, inARow: false } });
+    expect(JSON.parse(raw)).toEqual({ state: "offered", from: "2027-01-05", to: "2027-04-01", start: "2027-02-02", dayTime: "Tuesdays, 7 PM", classes: [{ start: "2027-02-02", dayTime: "Tuesdays, 7 PM" }] });
     expect(raw).not.toMatch(/LEAK|003WK|placeInLine|seats/);
     const day = todayEt();
     for (const k of ["contact", "contactId", "id", "cohort"]) {

@@ -37,7 +37,7 @@ function MakeupNote({ m }: { m: MyMakeup }) {
   if (m.state === "done") return <p>Make-up done{m.doneOn ? `: ${longDay(m.doneOn)}` : ""}.</p>;
   if (m.state === "closed") return <p>The make-up for this session has closed.</p>;
   const due = dueText(m.due);
-  const stakes = !m.required ? "" : due ? " Finishing it by then keeps your place in this class." : " Finishing it keeps your place in this class.";
+  const stakes = m.required ? " Please don’t skip this one: the rest of the class builds on Week 1." : "";
   if (m.state === "coming") {
     return <p>A make-up is on its way. WCF will email you a link when the recording is ready.{due && ` It will be due ${due}.`}{stakes}</p>;
   }

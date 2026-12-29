@@ -99,11 +99,10 @@ private class WCF_MemberClassDatesTest {
         Test.setMock(HttpCalloutMock.class, new WCF_AppTestRoles.QuietZoom());
         Test.startTest();
         insert new Program_Enrollment__c(Contact__c = seated.Id, Cohort__c = c.Id, Status__c = 'Active');
-        WCF_ClassRules.save(true, 2, false);
         Map<String, Object> a = call('mine', null, seated.Id);
         System.assertEquals('running', a.get('state'));
         System.assertEquals(null, a.get('start'));
-        System.assertEquals(2, ((Map<String, Object>) a.get('rule')).get('misses'));
+        System.assert(!a.containsKey('rule'), 'nobody is moved by itself, so there is no rule to tell them about');
         Test.stopTest();
     }
 
