@@ -22,7 +22,7 @@ export const STATE_SENDER: Record<FeedbackState, string> = { new: "Sent", workin
 /** What an admin reads. */
 export const STATE_ADMIN: Record<FeedbackState, string> = { new: "New", working: "Being worked on", closed: "Closed" };
 
-/** Longest text of each part, and how many one person or one staff login can send in a day. Keep in step with WCF_Feedback. */
+/** Longest text of each part. Keep in step with WCF_Feedback, which also says how many one person or one staff login can send in a day. */
 export const FEEDBACK_MAX = { text: 2000, about: 120, device: 60 } as const;
 
 export interface FeedbackSend { kind: FeedbackKind; about: string | null; text: string }
