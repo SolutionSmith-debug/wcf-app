@@ -23,6 +23,7 @@ public without sharing class WCF_BoardShare {
         // People, programs and what staff write about them.
         'Contact', 'Account', 'Lead', 'Case', 'Campaign', 'Program_Enrollment__c', 'Placement__c', 'Attendance__c', 'Wave_Schedule__c',
         'Zoom_Event__c', 'Makeup_Video__c', 'WCF_Outreach__c', 'Cohort__c', 'WCF_Seat_Offer__c', 'WCF_Program_Removal__c', 'WCF_Class_Note__c',
+        'WCF_Class_Record__c', 'WCF_Class_Record_Change__c',
         'WCF_Buddy_Call__c', 'Session_Feedback__c', 'Evaluation__c', 'Incident__c', 'npe4__Relationship__c', 'WCF_Merge__c', 'WCF_Staff_Message__c',
         'WCF_Doctor__c', 'WCF_Doctor_Contact__c', 'WCF_Form_Error__c',
         // Scores, health and answers.

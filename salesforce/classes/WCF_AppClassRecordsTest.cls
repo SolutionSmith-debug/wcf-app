@@ -201,6 +201,12 @@ private class WCF_AppClassRecordsTest {
             f.put((String) bad.get(code)[0], bad.get(code)[1]);
             System.assertEquals(code, call(u, 'POST', 'file', null, f).get('error'), code);
         }
+        System.assertEquals('not_yet', call(u, 'POST', 'file', null, filing('cancelled', 3, 0)).get('error'));
+        System.assertEquals('no_slides', call(u, 'POST', 'file', null, withSlides()).get('error'));
+    }
+
+    @IsTest static void refusesHalfAForm() {
+        User u = staff('rechlf');
         for (String k : new List<String>{ 'covered', 'went', 'feel', 'way', 'start', 'minutes' }) {
             Map<String, Object> f = filing('held', 1, 0);
             f.put(k, null);
@@ -212,8 +218,6 @@ private class WCF_AppClassRecordsTest {
         odd = filing('cancelled', 1, 0);
         odd.put('went', 'x');
         System.assertEquals(400, call(u, 'POST', 'file', null, odd).get('_status'));
-        System.assertEquals('not_yet', call(u, 'POST', 'file', null, filing('cancelled', 3, 0)).get('error'));
-        System.assertEquals('no_slides', call(u, 'POST', 'file', null, withSlides()).get('error'));
         System.assertEquals(400, call(u, 'GET', 'one', new Map<String, String>{ 'id' => cohort(), 'week' => '9', 'again' => '0' }, null).get('_status'));
         System.assertEquals(404, call(u, 'POST', 'pay', null, new Map<String, Object>()).get('_status'));
     }
