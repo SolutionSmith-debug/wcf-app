@@ -5,14 +5,14 @@
 // enough to start guessing.
 
 import { scrypt } from "node:crypto";
-import { normalPassword as normal } from "../src/lib/new-account";
+import { normalPassword as normal, type localProblem } from "../src/lib/new-account";
 import { b64url, b64ToBytes, mac } from "./crypto";
 
 export { localProblem } from "../src/lib/new-account";
 
 const N = 16384, R = 8, P = 5, LEN = 32;
 
-export type PasswordProblem = "password_spaces" | "password_short" | "password_long" | "password_weak" | "password_breached" | "password_check_unavailable";
+export type PasswordProblem = NonNullable<ReturnType<typeof localProblem>> | "password_breached" | "password_check_unavailable";
 
 function derive(input: string, salt: Uint8Array, n: number, r: number, p: number): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {

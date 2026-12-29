@@ -293,9 +293,10 @@ async function tellStaff(env: Env, stuck: string[]): Promise<void> {
   const mailed = await deliver(env, "paid-application", to, {
     subject: `WCF app: ${one ? "a paid application hasn't saved" : `${stuck.length} paid applications haven't saved`}`, from: "admin",
     lead: `${one ? "Someone paid the service dog application fee and their application" : `${stuck.length} people paid the service dog application fee and their applications`} couldn't be saved. The app tries again every 10 minutes.`,
+    ...(env.APP_ORIGIN ? { button: { text: "Open Everything waiting", url: `${env.APP_ORIGIN}/work` } } : {}),
     after: [
       "The payment went through, and nothing they typed is lost. They were told not to pay again.",
-      ...(env.APP_ORIGIN ? [`Who it is, and what Salesforce refused, is under Everything waiting: ${env.APP_ORIGIN}/work`] : []),
+      "Who it is, and what Salesforce refused, is under Everything waiting.",
     ],
   });
   if (mailed !== "failed") await setState(env, TOLD, new Date(Math.max(...fresh)).toISOString());

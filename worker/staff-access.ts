@@ -157,7 +157,8 @@ async function settle(c: C, userId: string, made: Made[], person: string | null)
       await deliver(env, "access", to, {
         subject: "WCF app: a staff access change", from: "admin",
         lead: told.map((t) => `${s.displayName} ${t}`).join(" "),
-        after: [`Why, and everyone's roles: ${origin}/staff-access`, "If you didn't expect this, check with them, and look at the list of changes on that page."],
+        ...(origin ? { button: { text: "Open Staff access", url: `${origin}/staff-access` } } : {}),
+        after: ["Why, and everyone's roles, are on that page.", "If you didn't expect this, check with them, and look at the list of changes on that page."],
       });
     }
   } catch (e) {

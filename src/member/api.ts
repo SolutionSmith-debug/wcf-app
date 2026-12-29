@@ -328,7 +328,10 @@ export function memberError(e: unknown): string {
     case "again_missing": return "Type the same password again.";
     case "password_differs": return "The two passwords don't match. Type the same one in both boxes.";
     case "password_spaces": return "Passwords can't have spaces. Take the spaces out and try again.";
-    case "password_short": return "Use at least 12 characters. A few words run together work well.";
+    case "password_short": return "Use at least 8 characters, with a number and a capital letter.";
+    case "password_number": return "Add a number to that password.";
+    case "password_capital": return "Add a capital letter to that password.";
+    case "password_mix": return "Add a number and a capital letter to that password.";
     case "password_long": return "That password is too long. Use 128 characters or fewer.";
     case "password_weak": return "That password is easy to guess. Use a few words that don't include your email address or WCF's name.";
     case "password_breached": return "That password has shown up in a data leak on another website, so it isn't safe to use. Choose a different one.";
