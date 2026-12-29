@@ -42,7 +42,7 @@ private class WCF_CohortSeatsTest {
         Contact p = waiting(1, 'Key', 10)[0];
         Cohort__c a = cohort('ZZTEST Key A', 15, null), b = cohort('ZZTEST Key B', 15, null);
         WCF_CohortSeats.systemOffer = true;
-        WCF_Seat_Offer__c first = new WCF_Seat_Offer__c(Contact__c = p.Id, Cohort__c = a.Id, Status__c = 'Expired');
+        WCF_Seat_Offer__c first = new WCF_Seat_Offer__c(Contact__c = p.Id, Cohort__c = a.Id, Status__c = 'No Response');
         insert first;
         WCF_CohortSeats.freeKey(p.Id, a.Id);
         WCF_Seat_Offer__c again = new WCF_Seat_Offer__c(Contact__c = p.Id, Cohort__c = a.Id, Status__c = 'Offered'), other = new WCF_Seat_Offer__c(Contact__c = p.Id, Cohort__c = b.Id, Status__c = 'Declined');
