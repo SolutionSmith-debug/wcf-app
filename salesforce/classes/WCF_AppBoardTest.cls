@@ -443,4 +443,17 @@ private class WCF_AppBoardTest {
             } catch (DmlException e) { System.assertEquals('access_check_required', e.getDmlMessage(0)); }
         }
     }
+
+    /** The wording's history: nobody edits a version, the Secretary included; a draft's can still be taken off. */
+    @IsTest static void aVersionOfTheWordingIsNeverEdited() {
+        Map<String, Id> ids = ready('Board');
+        System.runAs(u('Secretary')) {
+            WCF_Board_Revision__c v = [SELECT Id, Resolution_Text__c FROM WCF_Board_Revision__c WHERE Item__r.Cycle__c = :ids.get('cycle') LIMIT 1];
+            v.Resolution_Text__c = 'RESOLVED, something else.';
+            Database.SaveResult r = Database.update(v, false);
+            System.assertEquals(false, r.isSuccess());
+            System.assert(r.getErrors()[0].getMessage().contains('revisions_are_kept'), r.getErrors()[0].getMessage());
+            System.assertEquals(true, Database.delete(v.Id, false).isSuccess());
+        }
+    }
 }
