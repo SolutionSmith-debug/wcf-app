@@ -1,11 +1,12 @@
 import "../styles/classes.css";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { MAX_MISSES, REASON_MAX, missWords, nextInLine, type MissedPerson, type MissRule, type NextClass, type NextPerson, type SeatChange } from "../lib/class-plan";
+import { REASON_MAX, nextInLine, type NextClass, type NextPerson, type SeatChange } from "../lib/class-plan";
 import { classApi, classErrorText } from "../lib/class-plan-api";
 import { fullDay, fullDays, shortDate, timeOfDay } from "../lib/format";
 import { navigate } from "../lib/router";
 import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
+import { MissedSessions } from "../components/MissedSessions";
 import { FirstRows } from "../components/FirstRows";
 import { Said } from "../components/Said";
 import { PersonLink, Section } from "../components/Section";
@@ -31,8 +32,7 @@ export function NextClassPage({ cohort }: { cohort: string | null }) {
     setProblem(null);
     try {
       const next = await work();
-      // A step on a class running now answers with the first planned class. Stay on the one being looked at.
-      setD((was) => (was?.cohort && next.cohort?.id !== was.cohort.id ? { ...was, missed: next.missed, rule: next.rule } : next));
+      setD(next);
       setSaid(done);
       return true;
     } catch (e) {
@@ -40,6 +40,15 @@ export function NextClassPage({ cohort }: { cohort: string | null }) {
       return false;
     } finally {
       setBusy(false);
+    }
+  };
+
+  /** Someone was moved out of a class now, so they are waiting again. */
+  const again = async () => {
+    try {
+      setD(await classApi.next(d?.cohort?.id ?? cohort));
+    } catch {
+      setProblem("They were moved. The lists above couldn’t be read again just now, so refresh the page to see them.");
     }
   };
 
@@ -61,7 +70,7 @@ export function NextClassPage({ cohort }: { cohort: string | null }) {
           <Said text={said} />
           {problem && <p className="error" role="alert">{problem}</p>}
           {d.cohort ? <Lists key={d.cohort.id} d={d} k={d.cohort} busy={busy} run={run} /> : <p className="notice-plain">No class is being planned yet. Once one is set up in Salesforce, the people expected in it show here.</p>}
-          <Missed d={d} busy={busy} run={run} />
+          <MissedSessions first={d} people onMoved={again} />
         </>
       )}
     </>
@@ -189,73 +198,6 @@ function SeatForm({ k, out, into, waiting, expected, full, busy, onSave, onCance
         <button type="submit" className="btn-red" disabled={busy}>{busy ? "Saving…" : out ? (person ? "Swap them" : "Take out") : "Hold a place"}</button>
         <button type="button" className="btn-line" onClick={onCancel}>Cancel</button>
       </p>
-    </form>
-  );
-}
-
-// ── missed sessions ──────────────────────────────────────────────────────────
-
-const weekList = (w: number[]): string => `${w.length === 1 ? "week" : "weeks"} ${w.length < 3 ? w.join(" and ") : `${w.slice(0, -1).join(", ")} and ${w.at(-1)}`}`;
-
-function Missed({ d, busy, run }: { d: NextClass; busy: boolean; run: Run }) {
-  const [sure, setSure] = useState<string | null>(null);
-  const r = d.rule;
-  const state = (m: MissedPerson) => (m.keep ? "Staying in this class" : m.atLimit ? (r.on ? "Moves at the next daily check" : "At the limit") : null);
-  return (
-    <Section id="nc-missed" title="Missed sessions in classes now" count={d.missed.length}
-      hint="Counted from Zoom attendance. Not counted: a night Zoom sent nothing for, a night they joined part of, or a make-up that is done or still open.">
-      <p className="notice-plain">
-        {r.on ? <>Someone who misses {missWords(r)} is moved to the next class at the daily check. They keep their place in line and get one email.</>
-          : <>Nobody is moved by itself. The rule is set to {missWords(r)}, and a super admin can switch it on.</>}
-      </p>
-      {d.canSetRule && <RuleForm key={`${r.on}${r.misses}${r.inARow}`} r={r} busy={busy} run={run} />}
-      {d.missed.length === 0 ? <p className="empty">Nobody in a class now has missed a session.</p> : (
-        <ul className="rows">
-          {d.missed.map((m) => (
-            <li key={m.enrollment} className="nc-row">
-              <PersonLink id={m.personId} name={m.name} />
-              <span className="row-meta">{[m.cohort, m.weeks.length > 0 && `missed ${weekList(m.weeks)}`, m.open.length > 0 && `make-up open for ${weekList(m.open)}`].filter(Boolean).join(" · ")}</span>
-              {state(m) && <span className="tag">{state(m)}</span>}
-              {sure === m.enrollment ? (
-                <div className="nc-form" role="group" aria-label={`Move ${m.name}`}>
-                  <p>Move {m.name} to the next class? They leave this one now, their Zoom link stops working, and they get an email that their place moves to the next class.</p>
-                  <p className="form-actions">
-                    <button type="button" className="btn-red" disabled={busy} onClick={() => void run(() => classApi.roll(m.enrollment), `${m.name} is waiting for the next class.`).then(() => setSure(null))}>Move them</button>
-                    <button type="button" className="btn-line" onClick={() => setSure(null)}>Cancel</button>
-                  </p>
-                </div>
-              ) : (
-                <span className="nc-acts">
-                  {m.canMove && !m.keep && m.weeks.length > 0 && <button type="button" className="btn-line" disabled={busy} onClick={() => setSure(m.enrollment)}>Move to the next class<span className="sr-only">: {m.name}</span></button>}
-                  <button type="button" className="btn-line" disabled={busy} onClick={() => void run(() => classApi.keep(m.enrollment, !m.keep), m.keep ? `The rule applies to ${m.name} again.` : `${m.name} stays in this class.`)}>
-                    {m.keep ? "Use the rule again" : "Keep in this class"}<span className="sr-only">: {m.name}</span>
-                  </button>
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </Section>
-  );
-}
-
-/** Super admins only. Salesforce refuses anyone else. */
-function RuleForm({ r, busy, run }: { r: MissRule; busy: boolean; run: Run }) {
-  const id = useId();
-  const [v, setV] = useState(r);
-  const same = v.on === r.on && v.misses === r.misses && v.inARow === r.inARow;
-  return (
-    <form className="nc-rule" aria-label="The missed-session rule" onSubmit={(e) => { e.preventDefault(); void run(() => classApi.rule(v), v.on ? `Saved. Missing ${missWords(v)} now moves someone to the next class.` : "Saved. Nobody is moved by itself."); }}>
-      <div className="field">
-        <label htmlFor={`${id}-n`}>Move after missing</label>
-        <select id={`${id}-n`} value={v.misses} onChange={(e) => setV({ ...v, misses: Number(e.target.value) })}>
-          {Array.from({ length: MAX_MISSES }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n} {n === 1 ? "session" : "sessions"}</option>)}
-        </select>
-      </div>
-      <label className="check"><input type="checkbox" checked={v.inARow} onChange={(e) => setV({ ...v, inARow: e.target.checked })} /><span>Only when in a row</span></label>
-      <label className="check"><input type="checkbox" checked={v.on} onChange={(e) => setV({ ...v, on: e.target.checked })} /><span>Move people automatically</span></label>
-      <button type="submit" className="btn-line" disabled={busy || same}>Save the rule</button>
     </form>
   );
 }

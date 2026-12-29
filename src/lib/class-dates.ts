@@ -16,8 +16,6 @@ export interface ClassDates {
   start: string | null; dayTime: string | null;
   /** Class starts being planned. */
   classes: ClassStart[];
-  /** The missed-session rule, while WCF has it on. */
-  rule: { misses: number; inARow: boolean } | null;
 }
 /**
  * Whether My class has a panel about their place or their dates. Not while their class runs, and not for a place in a class whose

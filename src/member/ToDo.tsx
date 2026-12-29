@@ -147,7 +147,7 @@ function Makeup({ s }: { s: Extract<Step, { kind: "makeup" }> }) {
   const until = dueText(s.until);
   const detail = [
     until ? `Open until ${until}.` : "Open now.",
-    s.required && "Finishing it keeps your place in this class.",
+    s.required && "Please don’t skip this one: the rest of the class builds on Week 1.",
     s.watchedEnough && "You’ve watched the session. The worksheet is still to do.",
   ].filter(Boolean).join(" ");
   return (

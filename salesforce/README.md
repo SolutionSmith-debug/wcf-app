@@ -531,6 +531,14 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - A change needs the time the record was last changed (`seen`), so two people can't undo each other. `Save_Key__c` keeps a press that was sent twice from being saved twice.
 - Deploy order: the two objects, `WCF_AppRegistrations` with `WCF_AppTodo`, `WCF_AppRegistrationsTest` and `WCF_AppTodoTest`, then the class access in `permissionsets/WCF_Super_Admin`.
 
+## Card statements (Seth, Dec 29 2026)
+- **WCF_AppCards**: `/wcfapp/v1/cards/*`. GET `list`; POST `save`, `paid`, `remove`. The Spending role only (`WCF_Spending_Admin`), checked on every call. Every answer is the whole list.
+  `waiting()` gives `WCF_AppTodo` the area `cards` (a payment due, or a statement that should have come; never an amount), and is null for everyone else.
+- **WCF_Card_Statement__c**: one for each card and closing date (`Statement_Key__c` is unique). Private, with no object or field access for anyone, so it is reached only through the class. A Salesforce
+  administrator can still read it. It keeps a card's name and last four digits, never the whole number, a charge or the PDF.
+- A change needs the time the record was last changed (`seen`), so two people can't undo each other. `Save_Key__c` keeps a press that was sent twice from being saved twice.
+- Deploy order: the object, `WCF_AppCards` with `WCF_AppTodo`, `WCF_AppCardsTest` and `WCF_AppTodoTest`, then the class access in `permissionsets/WCF_Spending_Admin`.
+
 ## Reaching someone from a follow-up (Seth, Dec 23 2026)
 - `WCF_AppReach` (`/wcfappreach/v1/*`, in `WCF_App_User`): `ways` (phone, email, what stops a message), `start` (keeps the message before it goes),
   `done` (what became of it, and the line in the follow-up's log), `call` (voicemail or no answer). Runs as the signed-in staff member; the
@@ -1107,7 +1115,7 @@ an older app that sends no fingerprint still works with it, but this app needs t
 load it as records, never in this repo.
 
 ## Class dates, the next class, class notes and time on forms (Seth and A.J., Dec 23 2026)
-Built on the seat offers for Resiliency classes. Nothing is scheduled and the missed-session rule starts switched off.
+Built on the seat offers for Resiliency classes. Nothing is scheduled, and nobody is moved for missed sessions by itself.
 - **Seats:** `classes/WCF_CohortSeats.cls` offers an open seat to the person who has waited longest **and whose dates fit**
   (`Contact.Class_Start_From__c` / `Class_Start_To__c`; empty or past dates mean any time works). `WCF_Seat_Offer__c` keeps each offer.
   A class offers seats only while its `Seat_Assignment__c` says so, which staff still set in Salesforce.
@@ -1116,9 +1124,12 @@ Built on the seat offers for Resiliency classes. Nothing is scheduled and the mi
   reason is needed when someone goes ahead of a longer wait. Taking someone out sends them no email. Nobody acts on their own record.
 - **Missed sessions:** `WCF_ClassRules`. A miss is a night with attendance recorded for the class that the person was not at, at
   all, and did not make up in time. Not counted: a night Zoom sent nothing for, joining part of one, an open or finished make-up,
-  a make-up link that went out late, nights before they joined. `WCF_Class_Rule__c` (a super admin changes it on the page): on or
-  off, how many (2), and whether in a row (no). More than 10 people in one run: nobody is moved and staff are told.
-  They keep their wait date and get one email. Go-live: schedule `WCF_ClassRules` daily after the 10:00 AM ET run of `WCF_ResiliencyOps`.
+  a make-up link that went out late, nights before they joined. `WCF_Class_Rule__c` (a super admin changes it on the page): how
+  many (2), and whether in a row (no). At that number, or with Week 1 missed and its required make-up not finished, the person is flagged for staff to review (Seth, Dec 29 2026:
+  "moving them should be a manual step"). Worked out when a page asks, so there is no job: never schedule `WCF_ClassRules`. Staff press Move (they keep their wait date and get one
+  email) or Keep, which saves the weeks reviewed in `Program_Enrollment__c.Misses_Reviewed__c`; another missed week flags them again. Leadership and Class planning
+  see it on Next class and under Everything waiting, the Class facilitator track on the class dashboard (`/next-class/missed`, `keep` and `roll` only).
+  The Week 1 rule in `WCF_Makeup` and the old one in `WCF_ResiliencyOps` (not in this repo) must not move or close anyone either: save their Dec 29 2026 versions with this.
 - **Class notes:** `WCF_AppClassNotes`, `WCF_Class_Note__c`: how each person did, by facilitators. Never shown to the person.
 - **Member side:** `WCF_MemberClassDates` (`/wcfmember/v1/class-dates/*`): pick dates, answer a held place, give a place up.
 - **Time on forms:** `WCF_MemberFormTime` saves seconds for each part of a check-in or the service dog application in
@@ -1135,7 +1146,7 @@ For someone who runs a Resiliency class and does none of the work before one.
 - `classes/WCF_AppClassPeople.cls` (`/wcfapp/v1/class-people/*`, GET only): `class`, `person`, `intake`, `checkins`, `answers`. For this track and `WCF_Class_Staff`; `intake` and
   `checkins` for this track and the score viewer; `answers`, contact details and high-risk follow-ups for this track only (Seth, Dec 28 2026). It reads workbook entries and all of these past the
   person's own access, after its checks, so none can be read any other way. The wording of the questions comes from `WCF_MemberCheckin.texts()`: deploy the two together.
-- `WCF_AppNextClass.runs()` opens running a class, buddies, class notes and the class side of the workbook to the track; `allowed()` (seats, dates, time on forms) does not.
+- `WCF_AppNextClass.runs()` opens running a class, missed sessions to review, buddies, class notes and the class side of the workbook to the track; `allowed()` (seats, dates, time on forms) does not.
 - `WCF_AppApi`, `WCF_AppTools` and `WCF_AppAlerts` refuse search, the person page and the timeline, and send no alerts, when `WCF_AppTracks.classesOnly()`.
 - Deploy order: the custom permission; `WCF_AppTracks`, `WCF_AppAccess`, `WCF_AppSafety`, `WCF_AppNextClass`, `WCF_AppRunClass`, `WCF_AppBuddies`, `WCF_AppClassNotes`, `WCF_AppWorkbook`,
   `WCF_AppApi`, `WCF_AppTools`, `WCF_AppAlerts` and `WCF_AppClassPeople` together; the permission sets `WCF_Track_Facilitator` and `WCF_Class_Staff`; the group; then `WCF_AppClassPeopleTest`.

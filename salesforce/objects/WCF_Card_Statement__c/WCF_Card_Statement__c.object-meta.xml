@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>The totals of one monthly credit card statement, and when it was paid (WCF_AppCards). Never a card number beyond its last four digits, a purchase or a cardholder's name. No permission set opens this object: spending super admins reach it through the class only.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Card Statement</label>
+    <nameField>
+        <displayFormat>CARD-{0000}</displayFormat>
+        <label>Statement</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Card Statements</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>
