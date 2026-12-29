@@ -45,6 +45,15 @@ if (sf?.protocol !== "https:" || !sf.hostname.endsWith(".my.salesforce.com") || 
 if (v.DEV_MOCK !== "0") stop("sample data is on");
 if (!["outbox", "admin", "send"].includes(v.MAIL_MODE)) stop("MAIL_MODE isn't one of the three");
 if (!v.STAFF_ALERT_TO) stop("STAFF_ALERT_TO is blank, so no alert would reach WCF");
+// Who gets real email holds addresses, so it is in the private settings, and nothing in this public repository may replace it unseen.
+if ("MAIL_MODE" in on.vars || "MAIL_ALLOW" in on.vars) stop("MAIL_MODE and MAIL_ALLOW belong in the private settings, not in live-site.jsonc");
+if (!own.vars?.MAIL_MODE) stop("MAIL_MODE is missing from the private settings");
+const allowed = (own.vars.MAIL_ALLOW ?? "").split(",").map((a) => a.trim().toLowerCase()).filter(Boolean);
+if (v.MAIL_MODE === "send") {
+  if (allowed.includes("*") ? on.mail_everyone !== true || allowed.length > 1 : on.mail_everyone === true) stop("\"*\" on MAIL_ALLOW and mail_everyone in live-site.jsonc go together");
+  if (!allowed.includes("*") && (allowed.length === 0 || allowed.some((a) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a)))) stop("MAIL_ALLOW needs whole addresses, with commas between them");
+  if (!allowed.includes("*") && !allowed.includes(v.STAFF_ALERT_TO.trim().toLowerCase())) stop("STAFF_ALERT_TO isn't on MAIL_ALLOW, so no alert would reach WCF");
+}
 if (v.SHARED_MEMBER) stop("there are no shared accounts in the live app");
 if (!["0", "real"].includes(v.BOOKS_WRITE)) stop("BOOKS_WRITE is \"0\" or \"real\" here");
 if (v.BOOKS_WRITE === "real" && dev.vars.BOOKS_WRITE === "real") stop("the development site still writes to the real books. Switch it off there first");
@@ -54,4 +63,4 @@ if (v.MEMBER_APPLY === "1" && v.STRIPE_LIVE !== "1") stop("the application would
 if (!(Number(v.MEDIA_SHARE) >= 1) || !(Number(dev.vars.MEDIA_SHARE) >= 1) || Number(v.MEDIA_SHARE) + Number(dev.vars.MEDIA_SHARE) > 100) stop("the two copies would pass the free storage");
 
 writeFileSync("wrangler.live.jsonc", JSON.stringify(out, null, 2));
-console.log(zone ? "Live settings are ready." : "Live settings are ready. No link_zone yet, so this copy answers on its workers.dev address only.");
+console.log(zone ? `Live settings are ready.${v.MAIL_MODE === "send" ? ` Real email goes to ${allowed.includes("*") ? "everyone" : `${allowed.length} addresses`}.` : ""}` : "Live settings are ready. No link_zone yet, so this copy answers on its workers.dev address only.");
