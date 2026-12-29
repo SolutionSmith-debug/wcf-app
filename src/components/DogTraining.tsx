@@ -87,7 +87,7 @@ function Record({ t }: { t: Training }) {
         {(rows) => (
           <>
             {logged.sessions > rows.length && <p className="hint">The newest {rows.length.toLocaleString("en-US")} of {sessionsText(logged.sessions)}.</p>}
-            <FirstRows rows={rows} what="sessions" first={10}>{(shown) => (
+            <FirstRows rows={rows} what="sessions" first={5}>{(shown) => (
               <ul className="sent">
                 {shown.map((s) => (
                   <li key={s.id}>
