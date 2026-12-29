@@ -79,6 +79,10 @@ export interface ApprovalRequest {
   /** The part this user can take in deciding it now. */
   part: "approver" | "second" | null;
   canDecide: boolean;
+  /** Whether this user may send it to the board: whoever may give the approver's part. */
+  canRefer: boolean;
+  /** Whether their own yes is still needed. Someone who gave theirs, or whose part another admin gave, can only refuse or refer it. */
+  needsYes: boolean;
   canWithdraw: boolean;
   canMarkDone: boolean;
 }

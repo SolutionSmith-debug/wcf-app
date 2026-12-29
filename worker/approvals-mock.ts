@@ -22,6 +22,12 @@ let made = false;
 
 const ymd = (t: number) => new Date(t).toISOString().slice(0, 10);
 
+/** Name the approver and second person of one kind of request, for a test. */
+export function setMockApprovers(key: ApprovalType, names: Partial<Pick<Rule, "approver" | "alternate" | "anyAdmin" | "second" | "secondApprover">>): void {
+  ready();
+  Object.assign(rules.find((r) => r.key === key)!, names);
+}
+
 export function resetApprovalsMock(): void {
   made = true;
   const now = Date.now();
@@ -84,11 +90,11 @@ function blocked(a: Rule | null, r: Req): string | null {
 }
 function partFor(a: Rule | null, r: Req, me: string): "approver" | "second" | null {
   if (!a || me === r.by) return null;
-  if (decides(a, r, me) && !r.first) return "approver";
   if (needsSecond(a, r) && a.secondApprover === me && !r.second && r.first?.by !== me) return "second";
   if (decides(a, r, me)) return "approver";
   return null;
 }
+const needsYes = (part: "approver" | "second" | null, r: Req, me: string) => part !== null && r.first?.by !== me && r.second?.by !== me && (part === "second" || !r.first);
 const overLimit = (a: Rule | null, r: Req) => !!a && a.max !== null && (r.ask.amount ?? 0) > a.max;
 const iso = (t: number | null | undefined) => (t ? new Date(t).toISOString() : null);
 
@@ -105,7 +111,7 @@ function shape(r: Req, me: string): Record<string, unknown> {
     approvals: [r.first && { part: "approver", by: r.first.by, on: iso(r.first.on) }, r.second && { part: "second", by: r.second.by, on: iso(r.second.on) }].filter(Boolean),
     needsSecond: !!a && needsSecond(a, r), decidedBy: r.decidedBy, decidedOn: iso(r.decidedOn), note: r.note, expiresOn: r.expires,
     doneOn: iso(r.done?.on), doneBy: r.done?.by ?? null, doneEvidence: r.done?.evidence ?? null, boardItemId: r.boardItemId, mergeId: r.mergeId ?? null,
-    blocked: r.status === "Waiting" ? blocked(a, r) : null, overLimit: overLimit(a, r), part, canDecide: part !== null,
+    blocked: r.status === "Waiting" ? blocked(a, r) : null, overLimit: overLimit(a, r), part, canDecide: part !== null, canRefer: part !== null && decides(a, r, me), needsYes: needsYes(part, r, me),
     canWithdraw: mine && (r.status === "Waiting" || (status === "Approved" && !!r.mergeId)), canMarkDone: !r.mergeId && (mine || decides(a, r, me)) && status === "Approved",
   };
 }
@@ -154,7 +160,7 @@ export function mockDecide(me: string, rid: string, decision: "approve" | "decli
   const now = Date.now();
   if (decision !== "approve") {
     if (!note) refuse("note_required");
-    if (decision === "board" && part !== "approver") refuse("not_approver");
+    if (decision === "board" && !decides(a, r, me)) refuse("not_approver");
     r.status = decision === "board" ? "Awaiting board" : "Not approved";
     r.note = note; r.decidedBy = me; r.decidedOn = now;
     if (decision === "board") r.boardItemId = `a0XSAMPLE${String(2000000 + now % 1000).slice(-7)}`;
@@ -165,6 +171,7 @@ export function mockDecide(me: string, rid: string, decision: "approve" | "decli
   if (overLimit(a, r)) refuse("over_limit");
   if (part === "approver") {
     if (r.first) refuse("already_approved");
+    if (r.second?.by === me) refuse("same_person");
     r.first = { by: me, on: now };
   } else {
     if (r.second) refuse("already_approved");

@@ -99,7 +99,7 @@ function RequestRow({ r, rule, onChanged }: { r: ApprovalRequest; rule: Approval
       <span className="row-meta">{rule?.label ?? TYPE_LABEL[r.type]}{r.ref ? ` · ${r.ref}` : ""} · asked by {r.mine ? "you" : r.requestedBy ?? "staff"} {ago(r.requestedOn)}</span>
       {statusTag(r)}
       {r.blocked && <span className="row-meta row-note">{BLOCKED_LABEL[r.blocked]}</span>}
-      <button type="button" className="btn-line rec" aria-expanded={open} onClick={() => setOpen((x) => !x)}>{open ? "Close" : r.canDecide ? "Decide" : "Open"}</button>
+      <button type="button" className="btn-line rec" aria-expanded={open} onClick={() => setOpen((x) => !x)}>{open ? "Close" : r.needsYes ? "Decide" : "Open"}</button>
       {open && <div className="row-form"><RequestDetail r={r} onChanged={onChanged} /></div>}
     </li>
   );
@@ -168,9 +168,10 @@ function DecideForm({ r, onChanged }: { r: ApprovalRequest; onChanged: (text: st
     <form className="stack" onSubmit={go} noValidate>
       <fieldset className="choices">
         <legend className="sub-h">Your decision{r.part === "second" ? " (second approval)" : ""}</legend>
-        {opt("approve", r.part === "second" ? "Approve as the second person" : "Approve exactly this", r.overLimit)}
+        {!r.needsYes && <p className="hint">This part is already approved. You can still stop it{r.canRefer ? " or send it to the board" : ""}.</p>}
+        {r.needsYes && opt("approve", r.part === "second" ? "Approve as the second person" : "Approve exactly this", r.overLimit)}
         {opt("decline", "Don't approve")}
-        {opt("board", "Send it to the board")}
+        {r.canRefer && opt("board", "Send it to the board")}
       </fieldset>
       <div className="field">
         <label htmlFor={`${id}-n`}>Note{decision === "approve" || !decision ? <span className="opt"> (optional when approving)</span> : ""}</label>

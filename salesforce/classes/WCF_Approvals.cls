@@ -94,11 +94,18 @@ public without sharing class WCF_Approvals {
     public static String partFor(WCF_Decision_Authority__c a, WCF_Approval_Request__c r, Id uid) {
         if (a == null || uid == r.Requested_By__c) return null;
         Boolean decides = decides(a, r.Requested_By__c, uid);
-        if (decides && r.First_Approved_By__c == null) return 'approver';
+        // The named second person's part comes first, even when any admin may give the other one: otherwise their yes could
+        // land as the approver's, and nobody would be left to give theirs.
         if (needsSecond(a, r) && a.Second_Approver__c == uid && r.Second_Approved_By__c == null && r.First_Approved_By__c != uid) return 'second';
         // Someone who already gave their part can still refuse or refer it.
         if (decides) return 'approver';
         return null;
+    }
+
+    /** Is this user's own yes still needed? Someone who gave theirs, or whose part another admin gave, can only refuse or refer it. */
+    public static Boolean needsYes(String part, WCF_Approval_Request__c r, Id uid) {
+        if (part == null || r.First_Approved_By__c == uid || r.Second_Approved_By__c == uid) return false;
+        return part == 'second' || r.First_Approved_By__c == null;
     }
 
     static Boolean blank(Object v) { return v == null || (v instanceof String && String.isBlank((String) v)); }
@@ -213,7 +220,7 @@ public without sharing class WCF_Approvals {
             if (keyOf(o.Request_Type__c) == 'merge' && WCF_PersonMerge.isAboutMe(o.Id)) return 'own_record';
             if (r.Status__c == DECLINED || r.Status__c == BOARD) {
                 if (String.isBlank(r.Decision_Note__c)) return 'note_required';
-                if (r.Status__c == BOARD && part != 'approver') return 'not_approver';
+                if (r.Status__c == BOARD && !decides(a, o.Requested_By__c, uid)) return 'not_approver';
                 if (r.Status__c == BOARD) r.Board_Item__c = WCF_Board.itemFromRequest(o, r.Decision_Note__c);
                 stampDecision(r, uid);
                 return null;
@@ -224,6 +231,7 @@ public without sharing class WCF_Approvals {
             if (overLimit(a, o)) return 'over_limit';
             if (part == 'approver') {
                 if (o.First_Approved_By__c != null) return 'already_approved';
+                if (o.Second_Approved_By__c == uid) return 'same_person';
                 r.First_Approved_By__c = uid;
                 r.First_Approved_On__c = System.now();
             } else {
@@ -283,6 +291,8 @@ public without sharing class WCF_Approvals {
             if (a.Second_Review__c == null) a.Second_Review__c = 'Never';
             // Data that has left WCF can't be pulled back: only a person named for it decides (Seth, Dec 23 2026).
             if (a.Any_Admin__c == true && keyOf(a.Request_Type__c) == 'export') a.addError('named_only');
+            // Two parts need two people: the second person can't also be the approver or the alternate.
+            if (a.Second_Review__c != 'Never' && a.Second_Approver__c != null && (a.Second_Approver__c == a.Approver__c || a.Second_Approver__c == a.Alternate__c)) a.addError('second_same_person');
             if (a.Expires_After_Days__c != null && (a.Expires_After_Days__c < 1 || a.Expires_After_Days__c > 365)) a.addError('bad_days');
             if (a.Max_Amount__c != null && a.Max_Amount__c < 0) a.addError('bad_amount');
         }

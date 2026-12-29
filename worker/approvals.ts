@@ -74,7 +74,8 @@ export function shapeRequest(r: Record<string, unknown>): ApprovalRequest | null
     expiresOn: ymd(r.expiresOn), doneOn: iso(r.doneOn), doneBy: str(r.doneBy, 121), doneEvidence: str(r.doneEvidence, 255),
     boardItemId: id(r.boardItemId), mergeId: id(r.mergeId),
     blocked: pick(r.blocked, BLOCKED), overLimit: r.overLimit === true,
-    part, canDecide: r.canDecide === true && part !== null, canWithdraw: r.canWithdraw === true, canMarkDone: r.canMarkDone === true,
+    part, canDecide: r.canDecide === true && part !== null, canRefer: r.canRefer === true && part !== null, needsYes: r.needsYes === true && part !== null,
+    canWithdraw: r.canWithdraw === true, canMarkDone: r.canMarkDone === true,
   };
 }
 

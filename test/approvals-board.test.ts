@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { json, outside } from "./member-helpers";
 import { readAsk, shapeQueue } from "../worker/approvals";
-import { resetApprovalsMock } from "../worker/approvals-mock";
+import { mockAsk, mockDecide, mockQueue, resetApprovalsMock, setMockApprovers } from "../worker/approvals-mock";
 import { OPS, readOp, sha256Bytes, shapeCycle, shapeRoles } from "../worker/board";
 import { resetBoardMock } from "../worker/board-mock";
 import { etTime, packetPdf } from "../worker/board-pdf";
@@ -72,7 +72,7 @@ describe("the Approvals page", () => {
     const at = (day: number) => `2026-12-${day}T15:00:00.000Z`;
     // Salesforce sends the newest request first (WCF_AppApprovals: ORDER BY Requested_On__c DESC), and so does the sample data.
     const q = shapeQueue({ asOf: at(21), me: STAFF, types: [], requests: [20, 18, 12].map((day, k) => (
-      { id: `a2AWK0000000AAAAA${k}`, type: "message", status: "Waiting", title: `Asked on the ${day}th`, requestedOn: at(day), part: day === 18 ? null : "approver", canDecide: day !== 18 })) });
+      { id: `a2AWK0000000AAAAA${k}`, type: "message", status: "Waiting", title: `Asked on the ${day}th`, requestedOn: at(day), part: day === 18 ? null : "approver", canDecide: day !== 18, needsYes: day !== 18 })) });
     expect(q.requests.map((r) => r.title)).toEqual(["Asked on the 20th", "Asked on the 18th", "Asked on the 12th"]);
     expect(waitingForMe(q.requests).map((r) => r.title)).toEqual(["Asked on the 12th", "Asked on the 20th"]);
   });
@@ -200,6 +200,23 @@ describe("sample data (localhost only)", () => {
     const asked = await (await post("/api/approvals/request", { type: "merge", title: "T", reason: "R", before: "Two", after: "One", evidence: "Same phone", recovery: "Undo", touches: 2 })).json<ApprovalRequest>();
     expect([asked.canDecide, asked.blocked]).toEqual([false, null]);
     expect(await (await post(`/api/approvals/${asked.id}/decide`, { decision: "approve" })).json()).toEqual({ error: "own_request" });
+  });
+
+  it("approvals: the named second person's yes is the second part, and nobody is asked again for a yes they gave", () => {
+    const me = "Sample Staff", lead = "Sample Program Lead", trainer = "Sample Trainer";
+    setMockApprovers("message", { second: "Always", secondApprover: me });
+    const ask = () => mockAsk(trainer, { type: "message", title: "T", reason: "R", after: "Words", audience: "All", touches: 3 }) as ApprovalRequest;
+    const waits = (who: string, id: string) => waitingForMe(shapeQueue(mockQueue(who)).requests).some((r) => r.id === id);
+    const a = ask();
+    const first = mockDecide(me, a.id, "approve", null) as ApprovalRequest;
+    expect([first.status, first.approvals.map((x) => x.part), first.needsYes, first.canRefer]).toEqual(["Waiting", ["second"], false, true]);
+    expect([waits(me, a.id), waits(lead, a.id)]).toEqual([false, true]);
+    expect(() => mockDecide(me, a.id, "approve", null)).toThrow();
+    expect((mockDecide(lead, a.id, "approve", null) as ApprovalRequest).status).toBe("Approved");
+    // The other way round: the approver's part first, and it leaves that list while the second one is missing.
+    const b = ask();
+    mockDecide(lead, b.id, "approve", null);
+    expect([waits(lead, b.id), waits(me, b.id)]).toEqual([false, true]);
   });
 
   it("board: a draft is issued only when ready, and the packet handed out is the frozen one", async () => {

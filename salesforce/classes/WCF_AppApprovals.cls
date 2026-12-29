@@ -154,7 +154,7 @@ global with sharing class WCF_AppApprovals {
             'doneEvidence' => r.Done_Evidence__c, 'boardItemId' => r.isSet('Board_Item__c') ? r.Board_Item__c : null,
             'blocked' => r.Status__c == WCF_Approvals.WAITING ? (a == null ? 'type_not_open' : WCF_Approvals.blocked(a, r)) : null,
             'overLimit' => a != null && WCF_Approvals.overLimit(a, r),
-            'part' => part, 'canDecide' => part != null,
+            'part' => part, 'canDecide' => part != null, 'canRefer' => part != null && WCF_Approvals.decides(a, r.Requested_By__c, uid), 'needsYes' => WCF_Approvals.needsYes(part, r, uid),
             'canWithdraw' => mine && (r.Status__c == WCF_Approvals.WAITING || (status == WCF_Approvals.APPROVED && merges.containsKey(r.Id))),
             'canMarkDone' => actor && status == WCF_Approvals.APPROVED && !merges.containsKey(r.Id), 'mergeId' => merges.get(r.Id)
         };

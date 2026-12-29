@@ -106,6 +106,43 @@ private class WCF_AppApprovalsTest {
         System.assertEquals('Approved', decide('Approver', id2, 'approve', null).get('status'));
     }
 
+    static Map<String, Object> clinicalExport() {
+        return new Map<String, Object>{ 'type' => 'export', 'title' => 'Outcomes for the clinic', 'reason' => 'Partner report', 'purpose' => 'Program evaluation',
+            'scope' => 'Scores only, no names', 'audience' => 'Partner clinic', 'delivery' => 'Encrypted share link', 'touches' => 40, 'clinical' => true };
+    }
+
+    /** The named second person may be an admin too: their yes is always the second part, whichever comes first. */
+    @IsTest
+    static void theNamedSecondPersonAlwaysGivesTheSecondPart() {
+        update new WCF_Decision_Authority__c(Id = [SELECT Id FROM WCF_Decision_Authority__c WHERE Request_Type__c = 'K9 operating cost'].Id, Approver__c = null, Any_Admin__c = true,
+            Second_Review__c = 'Always', Second_Approver__c = u('Second').Id);
+        String id = ask('Requester', new Map<String, Object>{ 'type' => 'k9cost', 'title' => 'Vet visit', 'reason' => 'Annual check', 'amount' => 400 });
+        Test.startTest();
+        Map<String, Object> r = decide('Second', id, 'approve', null);
+        System.assertEquals('Waiting', r.get('status'), String.valueOf(r));
+        System.assertEquals('second', ((Map<String, Object>) ((List<Object>) r.get('approvals'))[0]).get('part'));
+        // They gave theirs: nothing more is asked of them, and they can't give the other part as well.
+        System.assertEquals(false, r.get('needsYes'));
+        System.assertEquals(true, r.get('canRefer'));
+        System.assertEquals('same_person', decide('Second', id, 'approve', null).get('error'));
+        System.assertEquals('Approved', decide('Approver', id, 'approve', null).get('status'));
+        Test.stopTest();
+    }
+
+    @IsTest
+    static void theSecondPersonIsNeverTheApproverOrTheAlternate() {
+        Id row = [SELECT Id FROM WCF_Decision_Authority__c WHERE Request_Type__c = 'Personal-data export'].Id;
+        for (WCF_Decision_Authority__c a : new List<WCF_Decision_Authority__c>{ new WCF_Decision_Authority__c(Id = row, Approver__c = u('Second').Id),
+                new WCF_Decision_Authority__c(Id = row, Alternate__c = u('Second').Id) }) {
+            try { update a; System.assert(false, 'should refuse'); }
+            catch (DmlException e) { System.assert(e.getMessage().contains('second_same_person'), e.getMessage()); }
+        }
+        // Someone who gave the approver's part isn't asked again while the second one is missing.
+        String id = ask('Requester', clinicalExport());
+        System.assertEquals(false, decide('Approver', id, 'approve', null).get('needsYes'));
+        System.assertEquals('not_approver', decide('Second', id, 'board', 'Too big for staff').get('error'));
+    }
+
     @IsTest
     static void aRequestWaitsWhileNobodyIsNamed() {
         String id = ask('Requester', new Map<String, Object>{ 'type' => 'merge', 'title' => 'Merge two records', 'reason' => 'Same person',

@@ -2,9 +2,9 @@
 import type { ApprovalRequest } from "./approvals-types";
 
 /**
- * The requests waiting for this person's decision, the one that has waited longest first: the page says "Oldest first", and
+ * The requests waiting for this person's decision, not the ones they already said yes to, the one that has waited longest first: the page says "Oldest first", and
  * Salesforce sends the newest request first.
  */
 export function waitingForMe(requests: ApprovalRequest[]): ApprovalRequest[] {
-  return requests.filter((r) => r.canDecide).sort((a, b) => (a.requestedOn ?? "").localeCompare(b.requestedOn ?? ""));
+  return requests.filter((r) => r.canDecide && r.needsYes).sort((a, b) => (a.requestedOn ?? "").localeCompare(b.requestedOn ?? ""));
 }
