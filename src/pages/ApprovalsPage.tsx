@@ -5,7 +5,7 @@ import { ago, dueDate, money, shortDate, timeOfDay } from "../lib/format";
 import { navigate, onLink } from "../lib/router";
 import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
-import { cutShort, newestFirst, waitingForMe } from "../lib/approvals";
+import { askProblem, cutShort, newestFirst, waitingForMe } from "../lib/approvals";
 import { ASK_LIMITS, REQUIRED, type ApprovalAsk, type ApprovalQueue, type ApprovalRequest, type ApprovalRule, type ApprovalType, type Blocked } from "../lib/approvals-types";
 import { Section } from "../components/Section";
 import { Filter } from "../components/Filter";
@@ -266,8 +266,8 @@ function AskForm({ rules, onSent }: { rules: ApprovalRule[]; onSent: (text: stri
       else ask[k] = s;
     }
     if (type === "export") ask.clinical = clinical;
-    if (typeof ask.touches === "number" && (!Number.isInteger(ask.touches) || ask.touches < 0)) return setMsg({ ok: false, text: "Give a whole number for how many." });
-    if (typeof ask.amount === "number" && (!Number.isFinite(ask.amount) || ask.amount <= 0)) return setMsg({ ok: false, text: "Give an amount above zero." });
+    const wrong = askProblem(ask);
+    if (wrong) return setMsg({ ok: false, text: wrong });
     setBusy(true);
     setMsg(null);
     try {

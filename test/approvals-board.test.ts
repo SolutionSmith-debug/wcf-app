@@ -11,7 +11,7 @@ import { resetBoardMock } from "../worker/board-mock";
 import { etTime, packetPdf } from "../worker/board-pdf";
 import { wrapText } from "../worker/pdf-pages";
 import { STANDARD_REGISTER } from "../worker/board-register";
-import { cutShort, newestFirst, waitingForMe } from "../src/lib/approvals";
+import { askProblem, cutShort, newestFirst, waitingForMe } from "../src/lib/approvals";
 import { OUTCOME_KEYS, followThroughOpen, outcomeStart, recipientBody, signing } from "../src/lib/board";
 import type { ApprovalQueue, ApprovalRequest } from "../worker/approvals-types";
 import type { BoardCycle, BoardOverview, Register, Roster } from "../worker/board-types";
@@ -50,6 +50,13 @@ describe("approval requests: what the app accepts", () => {
     for (let c = 1; c <= 100_000; c++) if (readAsk({ ...cost, amount: c / 100 }) === "bad_request") refused.push(c / 100);
     expect([refused.length, refused.slice(0, 5)]).toEqual([0, []]);
     for (const amount of [0.001, 19.999, 64.105]) expect(readAsk({ ...cost, amount })).toBe("bad_request");
+  });
+
+  it("says what is wrong with an amount or a count whenever the Worker would refuse it", () => {
+    const cost = { type: "k9cost", title: "Vet", reason: "Care", amount: 5 };
+    for (const n of [0.5, 19.99, 10_000_000, 10_000_001, 19.999, 0.001, 0, -4]) expect(askProblem({ amount: n }) === null, `amount ${n}`).toBe(readAsk({ ...cost, amount: n }) !== "bad_request");
+    for (const n of [0, 18, 1_000_000, 1_000_001, 1.5, -1]) expect(askProblem({ touches: n }) === null, `count ${n}`).toBe(readAsk({ ...cost, touches: n }) !== "bad_request");
+    expect([askProblem({ amount: 19.999 }), askProblem({ touches: 2_000_000 })]).toEqual([expect.stringContaining("whole cents"), expect.stringContaining("1,000,000 at most")]);
   });
 
   it("reshapes Salesforce's answer field by field", () => {

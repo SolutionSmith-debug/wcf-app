@@ -21,3 +21,21 @@ export function cutShort(q: ApprovalQueue, show: "waiting" | "mine" | "all"): st
   return show === "waiting" ? `${q.missing} more ${one ? "request" : "requests"} didn't fit here. Decide some of these to see the rest.`
     : `${q.missing} older ${one ? "request isn't" : "requests aren't"} in this list.`;
 }
+
+/** The largest amount and count a request can carry. The Worker (readAsk) refuses anything past them. */
+export const AMOUNT_MAX = 10_000_000, TOUCHES_MAX = 1_000_000;
+
+/** What is wrong with a request's amount or count, in words, or null. */
+export function askProblem(ask: { amount?: number | null; touches?: number | null }): string | null {
+  const { amount, touches } = ask;
+  if (typeof touches === "number") {
+    if (!Number.isInteger(touches) || touches < 0) return "Give a whole number for how many.";
+    if (touches > TOUCHES_MAX) return "How many can be 1,000,000 at most. Check the number.";
+  }
+  if (typeof amount === "number") {
+    if (!Number.isFinite(amount) || amount <= 0) return "Give an amount above zero.";
+    if (amount > AMOUNT_MAX) return "The amount can be $10,000,000 at most. Check the number.";
+    if (Number(amount.toFixed(2)) !== amount) return "Give the amount in dollars and whole cents, such as 19.99.";
+  }
+  return null;
+}
