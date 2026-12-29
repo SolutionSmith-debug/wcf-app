@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import workPage from "../src/pages/WorkPage.tsx?raw";
 import afterCourse from "../src/components/AfterCourse.tsx?raw";
+import quickFind from "../src/components/QuickFind.tsx?raw";
 
 const part = (text: string, name: string) => text.slice(text.indexOf(`function ${name}(`));
 
@@ -13,5 +14,8 @@ describe("Try again", () => {
     const panel = part(afterCourse, "AfterCoursePanel");
     expect(panel).toContain("return err && retry ? (");
     expect(panel).toContain("<LoadError err={err} retry={retry} />");
+  });
+  it("is what Enter does in quick search after a search that failed", () => {
+    expect(quickFind).toContain("if (err) now(); else");
   });
 });
