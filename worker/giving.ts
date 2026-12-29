@@ -13,7 +13,10 @@
 //   POST /add                    {donor, kind, item}: a thank-you added by hand
 //   GET  /rules                  when a thank-you is made by itself
 //   POST /rules                  one rule (super admins only)
-//   POST /sample                 {when, message}: a sample of an email, to the signed-in person only (super admins only)
+//   GET  /saved                  the thank-yous staff wrote and saved to use again
+//   POST /saved                  {id?, name, subject, message}, or {id, removed} to take one off or put it back
+//   POST /note                   {donor, thanks, subject, message}: one email to one donor, sent now, in a staff member's own words
+//   POST /sample                 {when, subject, message}: a sample of an email, to the signed-in person only
 //
 // Salesforce decides what a gift is (WCF_Giving), makes the thank-yous and sends the emails (WCF_Thanks, once a day).
 // The donor sees only what WCF is sure is a gift, never a record Id, a campaign or a question staff still have to answer.
@@ -21,8 +24,8 @@
 
 import { Hono } from "hono";
 import {
-  ANSWERS, PROBLEMS, RULE_MAX, SKIP_REASONS, THANKS_KINDS, THANKS_WHENS, givingYears, historyFile,
-  type DonorData, type DonorsData, type GiftRecord, type GivingGift, type GivingHistory, type RuleInput, type RulesData, type ThanksData,
+  ANSWERS, CANT_EMAIL, PROBLEMS, RULE_MAX, SKIP_REASONS, THANKS_KINDS, THANKS_WHENS, givingYears, historyFile,
+  type DonorData, type DonorsData, type GiftRecord, type GivingGift, type GivingHistory, type Note, type RuleInput, type RulesData, type SavedData, type SavedThanks, type ThanksData,
   type ThanksKind, type ThanksRule, type ThanksWhen,
 } from "../src/lib/giving";
 import { useMock } from "./data";
@@ -32,6 +35,7 @@ import { mockGiving, mockMemberGiving, MockNo } from "./giving-mock";
 import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, type C } from "./guard";
 import { ownRecord } from "./member-data";
 import { SalesforceError, apex } from "./salesforce";
+import { sampleOnce, saveKey } from "./save-key";
 import { audit } from "./session";
 import type { Env, Vars } from "./types";
 
@@ -122,7 +126,7 @@ export function cleanDonor(x: unknown, id: string, sf: string): DonorData | null
   const rows = records(o.records, sf);
   return {
     ...shapeHistory(o, ymd(o.today) ?? todayEt()), id: got, org: o.org === true, asOf: iso(o.asOf) ?? new Date().toISOString(), url: link(sf, got),
-    records: rows, truncated: o.truncated === true, missing: left(o.recordCount, rows),
+    records: rows, truncated: o.truncated === true, missing: left(o.recordCount, rows), firstName: lineOrNull(o.firstName, 80), cantEmail: oneOf(o.cantEmail, CANT_EMAIL),
   };
 }
 
@@ -137,12 +141,12 @@ export function cleanThanks(x: unknown): ThanksData {
   };
   const toDo = list(o.toDo).flatMap((t) => {
     const b = base(t);
-    return b ? [{ ...b, failed: t.status === "Could not send", address: lines(t.address), giftOn: ymd(t.giftOn), warning: t.warning === true }] : [];
+    return b ? [{ ...b, failed: t.status === "Could not send", address: lines(t.address), firstName: lineOrNull(t.firstName, 80), cantEmail: oneOf(t.cantEmail, CANT_EMAIL), giftOn: ymd(t.giftOn), warning: t.warning === true }] : [];
   }).slice(0, 500);
   const settled = list(o.settled).flatMap((t) => {
     const b = base(t);
     return b ? [{
-      ...b, skipped: t.status === "Skipped", doneOn: ymd(t.doneOn), doneBy: lineOrNull(t.doneBy, 120), tracking: lineOrNull(t.tracking, 60), skipReason: oneOf(t.skipReason, SKIP_REASONS),
+      ...b, skipped: t.status === "Skipped", doneOn: ymd(t.doneOn), doneBy: lineOrNull(t.doneBy, 120), tracking: lineOrNull(t.tracking, 60), skipReason: oneOf(t.skipReason, SKIP_REASONS), subject: lineOrNull(t.subject, RULE_MAX.subject),
     }] : [];
   }).slice(0, 500);
   return {
@@ -162,12 +166,19 @@ export function cleanRules(x: unknown): RulesData {
       const id = idOf(r.id), kind = oneOf(r.kind, THANKS_KINDS), when = oneOf(r.when, THANKS_WHENS);
       return id && kind && when ? [{
         id, kind, when, name: line(r.name, RULE_MAX.name) || "No name", minimum: money(r.minimum), item: lineOrNull(r.item, RULE_MAX.item),
-        itemCost: typeof r.itemCost === "number" ? money(r.itemCost) : null, message: text(r.message, RULE_MAX.message) || null,
+        itemCost: typeof r.itemCost === "number" ? money(r.itemCost) : null, subject: lineOrNull(r.subject, RULE_MAX.subject), message: text(r.message, RULE_MAX.message) || null,
         active: r.active === true, since: iso(r.since), checkedAt: iso(r.checkedAt),
       }] : [];
     }).slice(0, 100),
   };
 }
+
+export const cleanSaved = (x: unknown): SavedData => ({
+  saved: list(obj(x).saved).flatMap((s): SavedThanks[] => {
+    const id = idOf(s.id), subject = line(s.subject, RULE_MAX.subject), message = text(s.message, RULE_MAX.message);
+    return id && subject && message ? [{ id, name: line(s.name, RULE_MAX.name) || "No name", subject, message }] : [];
+  }).slice(0, 200),
+});
 
 // ── staff: what they send ────────────────────────────────────────────────────
 
@@ -218,11 +229,12 @@ export function checkAdd(b: Record<string, unknown> | null): { donor: string; ki
 }
 
 export function checkRule(b: Record<string, unknown> | null): RuleInput | Bad {
-  if (!b || !only(b, ["id", "name", "kind", "when", "minimum", "item", "itemCost", "message", "active"])) return { error: "bad_request" };
+  if (!b || !only(b, ["id", "name", "kind", "when", "minimum", "item", "itemCost", "subject", "message", "active"])) return { error: "bad_request" };
   const id = b.id === undefined || b.id === null ? undefined : idOf(b.id);
-  const kind = oneOf(b.kind, THANKS_KINDS), when = oneOf(b.when, THANKS_WHENS), name = words(b.name, RULE_MAX.name), item = words(b.item, RULE_MAX.item);
+  const kind = oneOf(b.kind, THANKS_KINDS), when = oneOf(b.when, THANKS_WHENS), name = words(b.name, RULE_MAX.name), item = words(b.item, RULE_MAX.item), subject = words(b.subject, RULE_MAX.subject);
   if (isBad(name)) return name;
   if (isBad(item)) return item;
+  if (isBad(subject)) return subject;
   if (id === null || !kind || !when || typeof b.active !== "boolean" || (b.message !== undefined && b.message !== null && typeof b.message !== "string")) return { error: "bad_request" };
   const message = text(b.message, 10_000), minimum = amount(b.minimum), itemCost = amount(b.itemCost);
   if (message.length > RULE_MAX.message) return { error: "too_long" };
@@ -232,15 +244,48 @@ export function checkRule(b: Record<string, unknown> | null): RuleInput | Bad {
   if (kind === "Gift to mail" && !item) return { error: "item_missing" };
   if (kind === "Email" && !message) return { error: "message_missing" };
   const mail = kind === "Gift to mail";
-  return { ...(id ? { id } : {}), name, kind, when, minimum: minimum ?? 0, item: mail ? item : null, itemCost: mail ? itemCost : null, message: kind === "Email" ? message : null, active: b.active };
+  return { ...(id ? { id } : {}), name, kind, when, minimum: minimum ?? 0, item: mail ? item : null, itemCost: mail ? itemCost : null, subject: kind === "Email" ? subject || null : null, message: kind === "Email" ? message : null, active: b.active };
 }
 
-export function checkSample(b: Record<string, unknown> | null): { when: ThanksWhen; message: string } | Bad {
-  if (!b || !only(b, ["when", "message"])) return { error: "bad_request" };
-  const when = oneOf(b.when, THANKS_WHENS), message = text(b.message, 10_000);
-  if (!when) return { error: "bad_request" };
+/** A subject and a message, both there and short enough. */
+function letter(b: Record<string, unknown>): { subject: string; message: string } | Bad {
+  const subject = words(b.subject, RULE_MAX.subject), message = text(b.message, 10_000);
+  if (isBad(subject)) return subject;
+  if (typeof b.message !== "string") return { error: b.message === undefined || b.message === null ? "message_missing" : "bad_request" };
+  if (!subject) return { error: "subject_missing" };
   if (!message) return { error: "message_missing" };
-  return message.length > RULE_MAX.message ? { error: "too_long" } : { when, message };
+  return message.length > RULE_MAX.message ? { error: "too_long" } : { subject, message };
+}
+
+/** Without a subject it is a rule's usual one; without a "when" it is an email written by hand, so no gift is in it. */
+export function checkSample(b: Record<string, unknown> | null): { when?: ThanksWhen; subject: string; message: string } | Bad {
+  if (!b || !only(b, ["when", "subject", "message"])) return { error: "bad_request" };
+  const when = b.when === undefined ? undefined : oneOf(b.when, THANKS_WHENS), subject = words(b.subject, RULE_MAX.subject), message = text(b.message, 10_000);
+  if (isBad(subject)) return subject;
+  if (when === null) return { error: "bad_request" };
+  if (!message) return { error: "message_missing" };
+  return message.length > RULE_MAX.message ? { error: "too_long" } : { ...(when ? { when } : {}), subject, message };
+}
+
+export function checkNote(b: Record<string, unknown> | null): Note | Bad {
+  if (!b || !only(b, ["donor", "thanks", "subject", "message"])) return { error: "bad_request" };
+  const donor = idOf(b.donor), thanks = b.thanks === undefined || b.thanks === null ? null : idOf(b.thanks);
+  if (!donor || (b.thanks && !thanks)) return { error: "bad_request" };
+  const l = letter(b);
+  return isBad(l) ? l : { donor, thanks, ...l };
+}
+
+export function checkSaved(b: Record<string, unknown> | null): (Omit<SavedThanks, "id"> & { id?: string }) | { id: string; removed: boolean } | Bad {
+  if (!b) return { error: "bad_request" };
+  const id = b.id === undefined || b.id === null ? undefined : idOf(b.id);
+  if (id === null) return { error: "bad_request" };
+  if ("removed" in b) return id && typeof b.removed === "boolean" && only(b, ["id", "removed"]) ? { id, removed: b.removed } : { error: "bad_request" };
+  if (!only(b, ["id", "name", "subject", "message"])) return { error: "bad_request" };
+  const name = words(b.name, RULE_MAX.name);
+  if (isBad(name)) return name;
+  if (!name) return { error: "name_missing" };
+  const l = letter(b);
+  return isBad(l) ? l : { ...(id ? { id } : {}), name, ...l };
 }
 
 // ── staff: routes ────────────────────────────────────────────────────────────
@@ -249,7 +294,7 @@ export const giving = new Hono<{ Bindings: Env; Variables: Vars }>();
 giving.use("*", requireSession);
 
 /** What WCF_AppGiving may answer with that the pages have words for. */
-const KNOWN = ["bad_value", "value_too_big", "bad_reason", "bad_state", "bad_amount", "item_missing", "name_missing", "message_missing", "minimum_missing", "too_long", "not_sent"];
+const KNOWN = ["bad_value", "value_too_big", "bad_reason", "bad_state", "bad_amount", "item_missing", "name_missing", "message_missing", "minimum_missing", "too_long", "not_sent", "subject_missing", ...CANT_EMAIL];
 
 function fail(c: C, e: unknown) {
   if (e instanceof MockNo) return c.json({ error: e.code }, e.status);
@@ -269,7 +314,10 @@ const bad = (c: C, error = "bad_request") => c.json({ error }, 400);
 
 /** One call to WCF_AppGiving as the signed-in person (or to the sample data on localhost). */
 function ask(c: C, method: "GET" | "POST", path: string, query?: Record<string, string>, body?: unknown): Promise<unknown> {
-  if (useMock(c.env, c.req.url)) return mockGiving(method, path, query ?? {}, obj(body));
+  if (useMock(c.env, c.req.url)) {
+    const { key, ...b } = obj(body);
+    return sampleOnce("giving", typeof key === "string" ? key : null, () => mockGiving(method, path, query ?? {}, b));
+  }
   return apex<unknown>(c.env, c.get("session"), method, `/giving/${path}`, query, body);
 }
 
@@ -353,7 +401,8 @@ giving.post("/thanks", requireAppWrite, async (c) => {
 giving.post("/add", requireAppWrite, async (c) => {
   const a = checkAdd(await jsonObject(c));
   if (isBad(a)) return bad(c, a.error);
-  return write(c, "thanks.add", a.donor, a.kind, "add", a, () => ({ ok: true }));
+  const key = saveKey(c);
+  return write(c, "thanks.add", a.donor, a.kind, "add", key ? { ...a, key } : a, () => ({ ok: true }));
 });
 
 giving.get("/rules", async (c) => {
@@ -375,4 +424,26 @@ giving.post("/sample", requireAppWrite, async (c) => {
   const a = checkSample(await jsonObject(c));
   if (isBad(a)) return bad(c, a.error);
   return write(c, "thanks.sample", null, null, "sample", a, () => ({ ok: true }));
+});
+
+giving.get("/saved", async (c) => {
+  if (c.req.url.includes("?")) return bad(c);
+  try {
+    return c.json(cleanSaved(await ask(c, "GET", "saved")));
+  } catch (e) {
+    return fail(c, e);
+  }
+});
+
+giving.post("/saved", requireAppWrite, async (c) => {
+  const a = checkSaved(await jsonObject(c));
+  if (isBad(a)) return bad(c, a.error);
+  const what = "removed" in a ? (a.removed ? "taken off" : "put back") : a.id ? "changed" : "added";
+  return write(c, "thanks.saved", a.id ?? null, what, "saved", a.id ? a : { ...a, key: saveKey(c) }, cleanSaved);
+});
+
+giving.post("/note", requireAppWrite, async (c) => {
+  const a = checkNote(await jsonObject(c));
+  if (isBad(a)) return bad(c, a.error);
+  return write(c, "thanks.note", a.donor, null, "note", { ...a, key: saveKey(c) }, cleanThanks);
 });

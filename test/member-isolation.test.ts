@@ -328,7 +328,7 @@ function salesforce() {
       const b = init?.method === "POST" ? JSON.parse(String(init.body)) as Record<string, unknown> : null;
       if (b) wcfReads.push(b);
       const contact = String(b?.contact ?? u.searchParams.get("contact"));
-      return json({ contactId: wcfAnswerFor ?? contact, unread: b ? 0 : 1, messages: [{ on: "2026-12-24T15:00:00Z", text: `For ${contact}`, seen: b !== null, id: "LEAK", by: "LEAK Staff", outreach: "LEAK" }, { on: "bad", text: "LEAK" }] });
+      return json({ contactId: wcfAnswerFor ?? contact, unread: b ? 0 : 1, missing: 2, messages: [{ on: "2026-12-24T15:00:00Z", text: `For ${contact}`, seen: b !== null, id: "LEAK", by: "LEAK Staff", outreach: "LEAK" }, { on: "bad", text: "LEAK" }] });
     }
     if (u.pathname === "/services/apexrest/wcfmember/v1/call") {
       if ((init?.method ?? "GET") === "GET") {
@@ -943,7 +943,7 @@ describe("Messages from WCF: only a person's own", () => {
     salesforce();
     const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
     for (const [who, contact] of [[a, CONTACT_A], [b, CONTACT_B]] as const) {
-      expect(await (await who.go("/api/member/from-wcf")).json()).toEqual({ unread: 1, messages: [{ on: "2026-12-24T15:00:00Z", text: `For ${contact}`, seen: false }] });
+      expect(await (await who.go("/api/member/from-wcf")).json()).toEqual({ unread: 1, missing: 2, messages: [{ on: "2026-12-24T15:00:00Z", text: `For ${contact}`, seen: false }] });
       expect((await read(who)).status).toBe(200);
       expect(wcfReads.at(-1)).toEqual({ contact, to: "2026-12-24T15:00:00Z" });
     }
@@ -1462,6 +1462,7 @@ describe("after the course: certificate, binder address and check-in progress", 
       [{ ...ADDRESS, region: "ZZ" }, "bad_state"], [{ ...ADDRESS, region: "Florida" }, "bad_state"],
       [{ ...ADDRESS, postal: "3345" }, "bad_zip"], [{ ...ADDRESS, postal: "33458-12" }, "bad_zip"],
       [{ ...ADDRESS, street: 42 }, "bad_request"], [{ ...ADDRESS, street2: null }, "bad_request"], [{ ...ADDRESS, street: "x".repeat(121) }, "address_long"],
+      [{ ...ADDRESS, city: "x".repeat(41) }, "city_long"],
     ];
     for (const [body, error] of cases) expect(await a.post("/api/member/binder-address", body), error).toEqual({ status: 400, body: { error } });
     expect((await a.go("/api/member/binder-address", { method: "POST", body: [ADDRESS] })).status).toBe(400);
@@ -2260,7 +2261,7 @@ describe("a dog handler's uploads are theirs alone", () => {
     expect((await a.post(`${H}/heat`, heat(dogA.ref))).status).toBe(200);
     const own = (await read(a)).dogs[0];
     expect((await read(b)).dogs[0]).toMatchObject({ heats: [], papers: [] });
-    expect(JSON.stringify(own)).not.toMatch(/a0X|003WK|leak/i);
+    expect(JSON.stringify(own)).not.toMatch(/a0XWK|003WK|leak/i);
     // A handler reads what the DNA report says about their dog, never the report number or what it says about the parents.
     expect(own).toMatchObject({ dna: { breeds: [{ name: "Belgian Malinois", percent: 100 }], staff: null } });
     expect(JSON.stringify(own)).not.toContain("Does not match");

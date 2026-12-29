@@ -77,6 +77,11 @@ const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
     title: line(r.dog, 80) || "A dog", detail: `${line(r.who, 160) || "The handler"} ${r.changed === true ? "changed a heat they marked" : "marked the first signs of a heat"}`,
     ...(ok(r.dogId) ? { href: `/service-dog/dogs/${ok(r.dogId)}#heat` } : {}),
   }),
+  // Salesforce's own words for what it refused (WCF_MemberApplication), never an answer.
+  paidApps: (r, ok) => ({
+    title: line(r.who, 160) || "Someone", detail: `Paid the fee, but the application hasn’t saved${line(r.why, 255) ? `. Salesforce said: ${line(r.why, 255)}` : ""}`,
+    ...(ok(r.personId) ? { href: `/person/${ok(r.personId)}` } : {}),
+  }),
   posts: (r) => counted(r, "post or message waiting for a moderator", "posts or messages waiting for a moderator"),
   volunteerHours: (r) => ({
     title: line(r.event, 120) || "An event", detail: `${some(count(r.n), "volunteer", "volunteers")} checked in without hours`, n: count(r.n),
@@ -230,7 +235,7 @@ todo.get("/shop", async (c) => {
 function mockTodo(track: TrackKey | null): unknown {
   const all = mockLists(track);
   if (!track) return all;
-  const open: Record<TrackKey, TodoArea[]> = { resiliency: ["recordings", "weeklyChecks", "classQuestions", "binders"], facilitator: ["classQuestions"], k9: ["quizzes", "dogQuestions", "sessions", "uploads", "heats"], community: ["volunteerHours", "hoursToApprove"] };
+  const open: Record<TrackKey, TodoArea[]> = { resiliency: ["recordings", "weeklyChecks", "classQuestions", "binders"], facilitator: ["classQuestions"], k9: ["quizzes", "dogQuestions", "sessions", "uploads", "heats", "paidApps"], community: ["volunteerHours", "hoursToApprove"] };
   return { ...all, tracks: [track], store: track === "community", areas: Object.fromEntries(Object.entries(all.areas).filter(([a]) => ["asks", "approvals", "approved", ...open[track]].includes(a))) };
 }
 function mockLists(track: TrackKey | null) {
@@ -259,6 +264,7 @@ function mockLists(track: TrackKey | null) {
       uploads: [{ n: 4, since: d(-5) }],
       sessions: [{ id: "a0XSAMPLE0009005", who: "Marcus Bell", dog: "Scout", todo: "notes", since: d(-1) }, { id: "a0XSAMPLE0009004", who: "Tom Okafor", dog: "Atlas", todo: "time", since: d(-6) }, { id: "a0XSAMPLE0009003", who: "Dana Whitfield", dog: "Juniper", todo: "time", since: d(-2) }],
       heats: [{ id: "a0XSAMPLE0009101", dogId: "a0XSAMPLE0009001", dog: "Luna (sample dog)", who: "Sample Handler", since: d(-1) }],
+      paidApps: [{ id: "a0XSAMPLE0009201", personId: null, who: "Jordan Sample", why: "Invalid email address: Veterinarian Email", since: d(0) }],
       posts: [{ n: 2, since: d(0) }],
       volunteerHours: [{ id: "701SAMPLE000006AAA", event: "Sample pantry day", n: 3, since: d(-4) }],
       hoursToApprove: [{ id: "a1HSAMPLE000501", who: "Casey Testperson", since: d(-5) }, { id: "a1HSAMPLE000502", who: "Emery Fictional", since: d(-3) }, { id: "a1HSAMPLE000503", who: "Devon Madeup", since: d(-1) }],

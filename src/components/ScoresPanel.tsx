@@ -1,8 +1,9 @@
 import { useId, useState } from "react";
 import { api, errorText } from "../lib/api";
 import { shortDate } from "../lib/format";
-import { SCORE_MEASURES, type ScoreRow, type ScoresData } from "../lib/types";
+import { type ScoreRow, type ScoresData } from "../lib/types";
 import { AREAS, gainText, score } from "../lib/progress";
+import { ScoresTable } from "./ScoresTable";
 import { LineChart, domainFor } from "./charts/LineChart";
 
 /**
@@ -35,37 +36,7 @@ export function ScoresPanel({ personId }: { personId: string }) {
       {err && <p className="error" role="alert">{err}</p>}
       {data && data.rows.length === 0 && <p className="empty">No assessments on file.</p>}
       {data && data.rows.length > 1 && <ScoreLines rows={data.rows} />}
-      {data && data.rows.length > 0 && (
-        <div className="table-scroll" role="region" aria-label="Assessment scores table" tabIndex={0}>
-          <table className="scores">
-            <caption className="sr-only">Assessment scores for {data.person.name}, newest first</caption>
-            <thead>
-              <tr>
-                <th scope="col">Measure</th>
-                {data.rows.map((r) => (
-                  <th key={r.ref} scope="col">{r.wave || "Assessment"}<span className="muted small">{r.on ? shortDate(r.on) : r.ref}</span></th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {SCORE_MEASURES.filter(([key]) => data.rows.some((r) => r.measures[key])).map(([key, label, instrument]) => (
-                <tr key={key}>
-                  <th scope="row">{label}<span className="muted small">{instrument}</span></th>
-                  {data.rows.map((r) => {
-                    const v = r.measures[key];
-                    return (
-                      <td key={r.ref}>
-                        {v?.value ?? "–"}
-                        {v?.category && <span className="muted small">{v.category}</span>}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {data && data.rows.length > 0 && <ScoresTable rows={data.rows} name={data.person.name} />}
       {data && <button type="button" className="btn-line" onClick={() => setData(null)}>Hide scores</button>}
     </section>
   );

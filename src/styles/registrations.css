@@ -18,3 +18,57 @@
 .reg-table .tag { white-space: normal; }
 .reg-table .go { white-space: nowrap; }
 @media (max-width: 760px) { .reg-day, .reg-table .reg-sub { display: inline; } .reg-table .tag-overdue { margin-left: 8px; } .reg-table .reg-sub::before { content: ", "; } .reg-table td[data-label="Next step"] { max-width: none; } .reg-filings .link-btn { min-height: 44px; } }
+.reg-links { list-style: none; display: flex; flex-wrap: wrap; gap: 10px 12px; margin: 8px 0 16px; padding: 0; }
+.reg-linkset + .reg-linkset { margin-top: 18px; }
+
+/* The map. The colors were checked for color blindness; the number, the label and the table say the same thing in words. */
+.rm-late { --rm: #DB0000; --on: #FFFFFF; }
+.rm-soon { --rm: #E0A100; --on: #0D0D0D; }
+.rm-check { --rm: #2F6FC4; --on: #FFFFFF; }
+.rm-none { --rm: #4A4A4A; --on: #FFFFFF; }
+.rm-good { --rm: #3E9B6B; --on: #0D0D0D; }
+.rm-off { --rm: var(--line); --on: var(--ink); }
+.rm-empty { --rm: var(--paper); --on: var(--muted); }
+@media (prefers-color-scheme: dark) { .rm-none { --rm: #D6D6D6; --on: #0D0D0D; } }
+.rm-box { position: relative; margin: 4px 84px 8px 0; }
+.rm-box svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.rm-wait { min-height: 300px; }
+.rm-area { fill: var(--rm); stroke: var(--paper); stroke-width: 1.5; stroke-linejoin: round; cursor: pointer; }
+.rm-area.rm-empty { stroke: var(--edge); stroke-width: .75; }
+.rm-over { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: round; pointer-events: none; }
+.rm-lead { stroke: var(--edge); stroke-width: 1; pointer-events: none; }
+.rm-n, .rm-out { position: absolute; white-space: nowrap; font-size: 14px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--on); }
+.rm-n { transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
+.rm-n small { display: block; font-size: 12px; font-weight: 400; }
+.rm-n[data-under] { transform: translate(-130%, 0); color: var(--ink); }
+.rm-out { transform: translateY(-50%); min-width: 78px; padding: 3px 7px; background: var(--rm); cursor: pointer; }
+.rm-out.rm-empty, .rm-out.rm-off { box-shadow: inset 0 0 0 1px var(--edge); }
+.rm-out small { font-size: 12px; font-weight: 400; }
+.rm-tip { transform: translate(-50%, calc(-100% - 20px)); width: max-content; max-width: 260px; }
+.rm-tip[data-flip] { transform: translate(-50%, 22px); }
+.rm-tip[data-end] { transform: translate(-85%, calc(-100% - 20px)); }
+.rm-tip[data-end][data-flip] { transform: translate(-85%, 22px); }
+.rm-tip[data-start] { transform: translate(-15%, calc(-100% - 20px)); }
+.rm-tip[data-start][data-flip] { transform: translate(-15%, 22px); }
+.rm-next { color: var(--muted); }
+.rm-tiles { display: none; list-style: none; margin: 4px 0 12px; padding: 0; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 2px; }
+.rm-tile.cut { --cut: 5px; --face: var(--rm); --frame: var(--rm); display: grid; place-items: center; width: 100%; aspect-ratio: 1 / 1.25; padding: 0; color: var(--on); font: inherit; font-size: 11px; line-height: 1.15; text-align: center; text-decoration: none; cursor: pointer; }
+.rm-tile.cut:hover { --face: var(--rm); --frame: var(--ink); }
+.rm-tile.cut:is(.rm-empty, .rm-off) { --frame: var(--edge); }
+.rm-tile.cut[aria-pressed="true"] { --face: var(--rm); --bar: 0px; --frame: var(--ink); --w: 3px; }
+.rm-tile b { display: block; font-size: 12px; }
+.rm-key { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 12px 0 16px; padding: 0; font-size: 14px; }
+.rm-key li { display: flex; align-items: center; gap: 8px; }
+.rm-swatch { flex: none; width: 18px; height: 18px; background: var(--rm); border: 1px solid var(--edge); }
+.rm-open { margin: 14px 0 18px; padding: 14px 16px; border-left: var(--bar) solid #DB0000; background: var(--chip); }
+.rm-open h3 { margin: 0; }
+.rm-open p { margin: 6px 0; }
+/* With less room than this the drawn states are too small for their numbers. */
+.rm { container-type: inline-size; }
+@container (min-width: 860.02px) { .rm-key .rm-minus { display: none; } }
+@container (max-width: 860px) { .rm-drawn, .rm-chips { display: none; } .rm-tiles { display: grid; max-width: 660px; } }
+@container (min-width: 480px) { .rm-tiles { gap: 4px; } .rm-tile.cut { --cut: 7px; aspect-ratio: 1; font-size: 13px; } .rm-tile b { font-size: 15px; } }
+@media (forced-colors: active) { .rm-area { stroke: CanvasText; } .rm-tile, .rm-out, .rm-swatch { forced-color-adjust: none; } }
+/* 11 squares across have to stay 24px wide on the smallest phones */
+@media (max-width: 380px) { .rm-tiles { gap: 1px; margin-inline: -14px; } }
+@media (min-width: 761px) and (max-width: 1080px) { .reg-table td[data-label="Next step"] { min-width: 120px; } .reg-table .go { white-space: normal; } .reg-table :is(th, td) { padding-inline: 6px; } }

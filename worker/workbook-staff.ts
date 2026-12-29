@@ -30,7 +30,7 @@ import { SampleStop, sampleStaffWorkbook } from "./workbook-sample";
 import { oneLine, prose } from "../src/lib/donor-pages";
 import {
   SIDES, THOUGHT_TOPICS, WORKBOOK_MAX, byAsked, isLesson, isSide, isWorkbookRefusal, promptProblems,
-  type Faq, type PromptWords, type Side, type StaffEntry, type StaffNotes, type StaffPrompt, type StaffPrompts, type StaffQuestion, type StaffQuestions, type StaffSaid, type StaffTabs, type StaffThought, type WorkbookRefusal,
+  type Faq, type Missing, type PromptWords, type Side, type StaffEntry, type StaffNotes, type StaffPrompt, type StaffPrompts, type StaffQuestion, type StaffQuestions, type StaffSaid, type StaffTabs, type StaffThought, type WorkbookRefusal,
 } from "../src/lib/workbook";
 
 export const workbookStaff = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -44,6 +44,7 @@ const isId = (x: unknown): x is string => typeof x === "string" && isSfId(x);
 const isVersion = (x: unknown): x is string => typeof x === "string" && /^[A-Za-z0-9]{8,64}$/.test(x);
 const count = (x: unknown): number => (typeof x === "number" && Number.isInteger(x) && x >= 0 ? x : 0);
 const sidesIn = (x: unknown): Side[] => (Array.isArray(x) ? SIDES.filter((s) => x.includes(s)) : []);
+const missingIn = (x: unknown): Missing => ({ class: count(obj(x).class), dogs: count(obj(x).dogs) });
 const sideOr = (x: unknown): Side | null => (isSide(x) ? x : null);
 
 function row(o: Record<string, unknown>): StaffEntry | null {
@@ -129,7 +130,7 @@ workbookStaff.get("/tabs", async (c) => {
 workbookStaff.get("/questions", async (c) => {
   try {
     const r = await ask(c, "/questions");
-    return c.json({ sides: sidesIn(r.sides), questions: list(r.questions, 700).flatMap((q) => shapeQuestion(q) ?? []), faqs: shapeFaqs(r.faqs), more: r.more === true } satisfies StaffQuestions);
+    return c.json({ sides: sidesIn(r.sides), questions: list(r.questions, 700).flatMap((q) => shapeQuestion(q) ?? []), faqs: shapeFaqs(r.faqs), missing: { open: missingIn(obj(r.missing).open), done: missingIn(obj(r.missing).done) } } satisfies StaffQuestions);
   } catch (e) {
     return trouble(c, e);
   }
@@ -137,7 +138,7 @@ workbookStaff.get("/questions", async (c) => {
 workbookStaff.get("/said", async (c) => {
   try {
     const r = await ask(c, "/said");
-    return c.json({ sides: sidesIn(r.sides), said: list(r.said, 600).flatMap((q) => shapeSaid(q, "said") ?? []), more: r.more === true } satisfies StaffSaid);
+    return c.json({ sides: sidesIn(r.sides), said: list(r.said, 600).flatMap((q) => shapeSaid(q, "said") ?? []), missing: missingIn(r.missing) } satisfies StaffSaid);
   } catch (e) {
     return trouble(c, e);
   }
@@ -146,7 +147,7 @@ workbookStaff.get("/notes", async (c) => {
   try {
     const r = await ask(c, "/notes");
     await log(c, "workbook.notes", null, "opened");
-    return c.json({ sides: sidesIn(r.sides), notes: list(r.notes, 600).flatMap((q) => shapeSaid(q, "notes") ?? []), more: r.more === true } satisfies StaffNotes);
+    return c.json({ sides: sidesIn(r.sides), notes: list(r.notes, 600).flatMap((q) => shapeSaid(q, "notes") ?? []), missing: missingIn(r.missing) } satisfies StaffNotes);
   } catch (e) {
     await log(c, "workbook.notes", null, "opened", e);
     return trouble(c, e);

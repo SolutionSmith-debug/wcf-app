@@ -38,6 +38,8 @@ export const STATES = ("AL,AK,AZ,AR,CA,CO,CT,DE,DC,FL,GA,HI,ID,IL,IN,IA,KS,KY,LA
   + "OK,OR,PA,RI,SC,SD,TN,TX,UT,VT,VA,WA,WV,WI,WY,PR,GU,VI,AS,MP,AA,AE,AP").split(",");
 const ADDRESS_KEYS = ["street", "street2", "city", "region", "postal"] as const;
 export const ADDRESS_MAX = 120;
+/** A Contact's city holds 40 characters in Salesforce, which refuses a longer one. */
+export const CITY_MAX = 40;
 
 /**
  * The member's own form fields and nothing else: a request that names a contact, or anything else, is refused.
@@ -54,6 +56,7 @@ export function cleanAddress(b: Record<string, unknown> | null): { address: Bind
   };
   if (!a.street || !a.city || !a.region || !a.postal) return { error: "address_missing" };
   if (Object.values(a).some((v) => v.length > ADDRESS_MAX)) return { error: "address_long" };
+  if (a.city.length > CITY_MAX) return { error: "city_long" };
   if (!STATES.includes(a.region)) return { error: "bad_state" };
   if (!/^\d{5}(-\d{4})?$/.test(a.postal)) return { error: "bad_zip" };
   return { address: a };

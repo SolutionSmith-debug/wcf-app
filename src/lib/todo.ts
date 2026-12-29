@@ -32,6 +32,7 @@ const AREAS = {
   classQuestions: { track: "resiliency", label: "Workbook questions to answer", one: "workbook question to answer", many: "workbook questions to answer", page: "Workbook questions", href: "/workbook?side=class" },
   leaderboard: { track: "resiliency", label: "Leaderboard results to check", one: "leaderboard result to check", many: "leaderboard results to check", page: "Member fitness", href: "/fitness?tab=leaderboard" },
   binders: { track: "resiliency", label: "Binders to mail", one: "binder to mail", many: "binders to mail", page: "Resiliency", href: "/resiliency#binders" },
+  paidApps: { track: "k9", label: "Paid applications that haven’t saved", one: "paid application that hasn’t saved", many: "paid applications that haven’t saved", page: "Service dog", href: "/service-dog" },
   quizzes: { track: "k9", label: "Quiz answers to mark", one: "quiz answer to mark", many: "quiz answers to mark", page: "Handler training", href: "/training#to-mark" },
   sessions: { track: "k9", label: "One-on-one sessions", one: "one-on-one session to set or write up", many: "one-on-one sessions to set or write up", page: "One-on-one sessions", href: "/training/one-on-one" },
   dogQuestions: { track: "k9", label: "Handlers’ questions to answer", one: "handler’s question to answer", many: "handlers’ questions to answer", page: "Workbook questions", href: "/workbook?side=dogs" },

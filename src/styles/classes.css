@@ -22,6 +22,13 @@
 /* The class dashboard: a line on each person, and one person's summary. */
 .cp-acts { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; }
 .cp-second { display: block; }
+.cp-open { flex: 1 1 100%; min-width: 0; }
+.cp-shows { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.cp-part { margin: 18px 0 0; }
+.cp-part h3 { margin: 0 0 4px; }
+.cp-part ol { margin: 8px 0 0; padding-left: 28px; }
+.cp-part li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.cp-part li strong { display: block; }
 .rows.cp-words li { display: block; }
 .cp-words p { margin: 4px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
 .cp-words .tag { margin-left: 8px; }

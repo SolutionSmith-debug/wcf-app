@@ -145,13 +145,16 @@ global without sharing class WCF_MemberApi {
         return os.isEmpty() ? null : os[0];
     }
 
+    /** An extension at the end of a number: "x12", "ext. 12", "#12". Its digits aren't the end of the number. */
+    static final String EXTENSION = '(?i)(extension|extn|ext|x|#)\\D{0,3}\\d{1,6}\\D*$';
+
     /** Whether a call request is still waiting, and the last four digits of the number staff will call (the member's own). */
     static Map<String, Object> callState(Id cid) {
         List<Contact> cs = [SELECT Id, MobilePhone, Phone, HomePhone FROM Contact WHERE Id = :cid];
         if (cs.isEmpty()) return null;
         Contact c = cs[0];
         String p = String.isNotBlank(c.MobilePhone) ? c.MobilePhone : String.isNotBlank(c.Phone) ? c.Phone : c.HomePhone;
-        String digits = p == null ? '' : p.replaceAll('[^0-9]', '');
+        String digits = p == null ? '' : p.replaceFirst(EXTENSION, '').replaceAll('[^0-9]', '');
         WCF_Outreach__c o = waitingCall(cid);
         return new Map<String, Object>{
             'contactId' => c.Id, 'waiting' => o != null,

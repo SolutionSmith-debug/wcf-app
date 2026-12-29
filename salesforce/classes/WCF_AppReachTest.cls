@@ -85,6 +85,21 @@ private class WCF_AppReachTest {
         System.assertEquals(UserInfo.getName(), o.Last_Update_By__c);
     }
 
+    @IsTest static void theListSaysHowManyOlderMessagesItLeavesOut() {
+        Id cid = risk().Contact__c;
+        List<WCF_Staff_Message__c> all = new List<WCF_Staff_Message__c>();
+        for (Integer i = 0; i < 53; i++) all.add(new WCF_Staff_Message__c(Contact__c = cid, Way__c = 'App', State__c = 'Sent', Body__c = 'Words ' + i, Sent_On__c = System.now().addDays(-i - 1), Read_On__c = System.now()));
+        // One that went by email isn't on their page, so it isn't missing from it.
+        all.add(new WCF_Staff_Message__c(Contact__c = cid, Way__c = 'Email', State__c = 'Sent', Body__c = 'By email', Sent_On__c = System.now().addDays(-90)));
+        insert all;
+        Map<String, Object> d = member('GET', '', cid, null);
+        System.assertEquals(200, d.get('_status'), String.valueOf(d));
+        System.assertEquals(50, ((List<Object>) d.get('messages')).size());
+        System.assertEquals(3, d.get('missing'));
+        delete new List<WCF_Staff_Message__c>{ all[0], all[1], all[2] };
+        System.assertEquals(0, member('GET', '', cid, null).get('missing'), 'all 50 that are left are listed');
+    }
+
     @IsTest static void heldAndFailedSayWhatHappened() {
         Id oid = risk().Id;
         Map<String, Object> held = start(oid, 'email', 'Held one', 'bbbbbbbb-bbbb-bbbb'), failed = start(oid, 'email', 'Failed one', 'cccccccc-cccc-cccc');

@@ -1,6 +1,6 @@
 // The staff calls for the class dashboard (worker/class-people.ts), and what to say when one doesn't work.
 import { ApiError, SIGNED_OUT_EVENT, send } from "./api";
-import type { ClassPeople, ClassPersonPage } from "./class-people";
+import type { ClassPeople, ClassPersonPage, IntakeAnswers } from "./class-people";
 import { classErrorText } from "./class-plan-api";
 import type { ScoresData } from "./types";
 
@@ -16,6 +16,8 @@ export const peopleApi = {
   board: (cohort: string | null) => call<ClassPeople>(cohort ? `?cohort=${encodeURIComponent(cohort)}` : ""),
   person: (id: string) => call<ClassPersonPage>(`/person/${encodeURIComponent(id)}`),
   intake: (id: string) => call<ScoresData>(`/intake/${encodeURIComponent(id)}`),
+  checkins: (id: string) => call<ScoresData>(`/checkins/${encodeURIComponent(id)}`),
+  answers: (id: string) => call<IntakeAnswers>(`/answers/${encodeURIComponent(id)}`),
 };
 export function peopleErrorText(e: unknown): string {
   switch (e instanceof ApiError ? e.code : "") {

@@ -283,15 +283,19 @@ export interface ApplicationView {
   answers: Answers;
   files: { slot: string; size: number; type: string }[];
   savedOn: string | null;
+  /** Marks the newest saved copy (AppWindow). */
+  rev: string | null;
   sentOn: string | null;
 }
+/** One open window of the application: a random name of its own, and the newest copy it knows. An older one saves nothing. */
+export interface AppWindow { tab: string; seen: string | null }
 export interface ApplicationData extends ApplicationView {
   form: FormDef;
   me: { firstName: string; lastName: string; email: string; phone: string };
   canPay: boolean;
 }
-/** After the card page: sent, still open to pay, or closed without paying. */
-export interface ApplicationPay extends ApplicationView { pay: "sent" | "open" | "closed"; url: string | null }
+/** After the card page: sent, still open to pay, closed without paying, or paid and not saved yet (listed = WCF staff have it on their list). cents = what the open card page asks. */
+export interface ApplicationPay extends ApplicationView { pay: "sent" | "open" | "closed" | "stuck"; url: string | null; listed?: boolean; cents?: number }
 
 export interface MemberSessionInfo {
   /** Whose page this is: sent back with every call (page-mark.ts). */

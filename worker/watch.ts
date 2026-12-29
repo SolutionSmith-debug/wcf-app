@@ -29,7 +29,7 @@ const SF_GRACE_S = 3 * HOUR;
 /** The every-minute timers count as stopped after this long. */
 const MINUTE_TIMER_GRACE_S = 15 * 60;
 const DAILY_GRACE_S = 26 * HOUR;
-/** A scheduled job that disappears is reported for this long, then forgotten (someone may have retired it on purpose). */
+/** A scheduled job that disappears is reported for this long, then forgotten (someone may have retired it on purpose). Staff are told that, never "back to normal". */
 const JOB_MEMORY_S = 14 * 86400;
 
 /** Salesforce's feeds, in the order they show. */
@@ -179,6 +179,8 @@ export async function runWatch(env: Env): Promise<void> {
   const prevBy = new Map((prev?.feeds ?? []).map((f) => [f.key, f]));
   const feeds: WatchFeed[] = [];
   let jobsSeen = { ...(prev?.jobsSeen ?? {}) };
+  /** Jobs that never came back, dropped by this look. */
+  let dropped: string[] = [];
   let watchSpace: ChatSpace | null = chatSpaceFor("system_watch");
 
   // Salesforce's feeds, through the member service user.
@@ -205,7 +207,7 @@ export async function runWatch(env: Env): Promise<void> {
           const now_ = new Set(answer.jobs.map(cleanName).filter((n): n is string => n !== null));
           for (const n of now_) jobsSeen[n] = t;
           const gone = Object.keys(jobsSeen).filter((n) => !now_.has(n) && t - jobsSeen[n] <= JOB_MEMORY_S);
-          jobsSeen = Object.fromEntries(Object.entries(jobsSeen).filter(([, at]) => t - at <= JOB_MEMORY_S));
+          dropped = Object.keys(jobsSeen).filter((n) => t - jobsSeen[n] > JOB_MEMORY_S);
           if (gone.length) wf = feed(k, "problem", `${wf.state === "problem" ? wf.detail + " " : ""}No longer scheduled: ${gone.slice(0, 10).join(", ")}.`, f.last);
         }
         feeds.push(wf);
@@ -228,14 +230,17 @@ export async function runWatch(env: Env): Promise<void> {
   const told = new Set(prev?.told ?? (prev?.feeds ?? []).filter((f) => bad(f.state)).map((f) => f.key));
   const newlyBad = feeds.filter((f) => bad(f.state) && !told.has(f.key));
   // "Back to normal" only for what someone was told had gone wrong.
-  const recovered = feeds.filter((f) => (f.state === "ok" || f.state === "idle") && told.has(f.key));
+  const well = feeds.filter((f) => (f.state === "ok" || f.state === "idle") && told.has(f.key));
+  // A job that never came back is no recovery, even when the jobs that are left all run on time.
+  const recovered = well.filter((f) => f.key !== "jobs" || !dropped.length);
   const save = () => setState(env, STATE, JSON.stringify({ checkedAt: t, feeds, jobsSeen, told: [...told] } satisfies Saved), t);
   // The look is saved first, for the Systems page. Who was told is saved only once the message has gone out.
   await save();
-  if (!newlyBad.length && !recovered.length) return;
-  if (!(await tell(env, newlyBad, recovered, watchSpace))) return;
+  if (!newlyBad.length && !recovered.length && !dropped.length) return;
+  if (!(await tell(env, newlyBad, recovered, dropped, watchSpace))) return;
   for (const f of newlyBad) told.add(f.key);
-  for (const f of recovered) told.delete(f.key);
+  for (const f of well) told.delete(f.key);
+  jobsSeen = Object.fromEntries(Object.entries(jobsSeen).filter(([n]) => !dropped.includes(n)));
   await save();
 }
 
@@ -243,16 +248,18 @@ export async function runWatch(env: Env): Promise<void> {
  * One email to the admin mailbox, and one message in the systems space when it is set up. Labels and details only.
  * Answers whether it got anywhere. False only when something was tried and nothing went out, so the next hour tries again.
  */
-async function tell(env: Env, newlyBad: WatchFeed[], recovered: WatchFeed[], space: ChatSpace | null): Promise<boolean> {
+async function tell(env: Env, newlyBad: WatchFeed[], recovered: WatchFeed[], dropped: string[], space: ChatSpace | null): Promise<boolean> {
   const origin = env.APP_ORIGIN ?? "";
   const subject = newlyBad.length
     ? `WCF app: ${newlyBad.length === 1 ? `${newlyBad[0].label} needs a look` : `${newlyBad.length} things need a look`}`
+    : dropped.length ? `WCF app: ${dropped.length === 1 ? "a scheduled job" : `${dropped.length} scheduled jobs`} never came back`
     : `WCF app: ${recovered.length === 1 ? `${recovered[0].label} is back to normal` : `${recovered.length} things are back to normal`}`;
   const lines = [
     ...newlyBad.map((f) => `${f.label}: ${f.detail}`),
+    ...(dropped.length ? [`Not scheduled for two weeks, so this check stops looking for ${dropped.length === 1 ? "it" : "them"}: ${dropped.slice(0, 10).join(", ")}${dropped.length > 10 ? ` and ${dropped.length - 10} more` : ""}. If WCF still needs ${dropped.length === 1 ? "it, schedule it" : "one, schedule it"} again in Salesforce.`] : []),
     ...(recovered.length ? [`Back to normal: ${recovered.map((f) => f.label).join(", ")}.`] : []),
   ];
-  const lead = newlyBad.length ? "The app's hourly check found something that has stopped or gone wrong." : "The app's hourly check found these working again.";
+  const lead = newlyBad.length || dropped.length ? "The app's hourly check found something that has stopped or gone wrong." : "The app's hourly check found these working again.";
   const to = (env.STAFF_ALERT_TO ?? "").trim().toLowerCase();
   let mailed = "no address";
   if (to) mailed = await deliver(env, "watch", to, { subject, from: "admin", lead, after: [...lines, ...(origin ? [`Details: ${origin}/systems?tab=feeds`] : [])] });
@@ -263,7 +270,7 @@ async function tell(env: Env, newlyBad: WatchFeed[], recovered: WatchFeed[], spa
   }
   await audit(env, {
     actorName: "Watchdog", action: "watch.alert", outcome: mailed === "failed" ? "error" : "ok",
-    detail: `${[...newlyBad.map((f) => `${f.label}: ${f.state}`), ...recovered.map((f) => `${f.label}: back`)].join("; ")} (email ${mailed}${space ? `, chat ${posted ? "posted" : "not posted"}` : ""})`,
+    detail: `${[...newlyBad.map((f) => `${f.label}: ${f.state}`), ...dropped.map((n) => `${n}: dropped`), ...recovered.map((f) => `${f.label}: back`)].join("; ")} (email ${mailed}${space ? `, chat ${posted ? "posted" : "not posted"}` : ""})`,
   });
   // A held email counts: admins read those on Systems. With no address and no space there is nowhere to try again.
   return mailed === "sent" || mailed === "outbox" || posted || (!to && !chat);

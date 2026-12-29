@@ -34,7 +34,7 @@ export const GOOD: Answers = { name: "Ann", pets: "No", certify: true, signedNam
 export const PDF = new TextEncoder().encode("%PDF-1.7 test");
 export const JPG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 
-interface Draft { status: "none" | "draft" | "paying" | "submitted"; answers: Record<string, unknown>; files: { slot: string; size: number; type: string }[]; ref: string | null; sent?: unknown }
+interface Draft { status: "none" | "draft" | "paying" | "submitted"; answers: Record<string, unknown>; files: { slot: string; size: number; type: string }[]; ref: string | null; rev?: string | null; stuck?: string | null; why?: unknown; sent?: unknown }
 /** Stands in for WCF_MemberApplication, keyed by Contact like the real one. */
 export class FakeSalesforce {
   drafts = new Map<string, Draft>();
@@ -42,6 +42,11 @@ export class FakeSalesforce {
   /** Answer about this Contact whoever was asked for. */
   lie: string | null = null;
   waiver = "valid";
+  /** Salesforce won't take the application: the answer it gives when it is tried, and when it is sent. */
+  refuses: Record<string, unknown> | null = null;
+  /** The trial can't see everything: refuse only once it is paid. */
+  refusesTrial = true;
+  saves = 0;
   of(contact: string): Draft {
     let d = this.drafts.get(contact);
     if (!d) this.drafts.set(contact, (d = { status: "none", answers: {}, files: [], ref: null }));
@@ -55,12 +60,18 @@ export class FakeSalesforce {
     const contact = (body?.contact as string | undefined) ?? u.searchParams.get("contact");
     this.calls.push({ op, contact, body });
     if (op === "form") return json(FORM);
-    if (op === "paying") return json({ items: [...this.drafts].filter(([, d]) => d.status === "paying").map(([contactId, d]) => ({ contactId, ref: d.ref })) });
+    if (op === "paying") return json({ items: [...this.drafts].filter(([, d]) => d.status === "paying").map(([contactId, d]) => ({ contactId, ref: d.ref })), stuck: [...this.drafts.values()].flatMap((d) => (d.status === "paying" && d.stuck ? [d.stuck] : [])) });
     if (!contact) return json({ error: "bad_id" }, 400);
     const d = this.of(contact);
     if (op === "waiver") return json({ contactId: this.lie ?? contact, waiver: this.waiver });
+    // The same rule as WCF_MemberApplication.Window.
+    const change = ["save", "file", "remove", "discard"].includes(op);
+    const tab = (body?.tab as string | null | undefined) ?? u.searchParams.get("tab"), seen = (body?.seen as string | null | undefined) ?? u.searchParams.get("seen");
+    if (change && (d.status === "paying" || d.status === "submitted")) return json({ error: d.status === "paying" ? "paying" : "already" }, 409);
+    if (change && tab && (d.rev ?? null) !== seen && !d.rev?.startsWith(`${tab}.`)) return json({ error: "changed" }, 409);
+    if ((op === "pay" || op === "submit") && body && "rev" in body && body.rev !== (d.rev ?? null)) return json({ error: "changed" }, 409);
+    if (change || op === "pay") d.rev = `${tab ?? "page"}.${++this.saves}`;
     if (op === "save") {
-      if (d.status === "paying" || d.status === "submitted") return json({ error: d.status === "paying" ? "paying" : "already" }, 409);
       Object.assign(d, { status: "draft", answers: body!.answers });
     }
     if (op === "file") Object.assign(d, { status: "draft", files: [...d.files.filter((f) => f.slot !== u.searchParams.get("slot")), { slot: u.searchParams.get("slot"), type: u.searchParams.get("type"), size: (init!.body as Uint8Array).byteLength }] });
@@ -68,10 +79,13 @@ export class FakeSalesforce {
     if (op === "discard") this.drafts.delete(contact);
     if (op === "pay") Object.assign(d, { status: "paying", answers: body!.answers, ref: body!.ref });
     if (op === "unpay" && d.ref === body!.ref) Object.assign(d, { status: "draft", ref: null });
+    if (op === "try" && this.refuses && this.refusesTrial) return json(this.refuses, 409);
+    if (op === "stuck" && d.status === "paying" && d.ref === body!.ref) Object.assign(d, { stuck: d.stuck ?? new Date().toISOString(), why: body!.why });
     if (op === "submit") {
+      if (this.refuses) return json(this.refuses, 409);
       const pay = body!.payment as { ref: string } | undefined;
       if (pay ? pay.ref !== d.ref : this.waiver !== "valid") return json({ error: pay ? "payment_mismatch" : "waiver_refused" }, 409);
-      Object.assign(d, { status: "submitted", sent: body, answers: {}, files: [], ref: null });
+      Object.assign(d, { status: "submitted", sent: body, answers: {}, files: [], ref: null, stuck: null });
     }
     return json(this.state(contact));
   }
@@ -79,7 +93,7 @@ export class FakeSalesforce {
     const d = this.of(contact), open = d.status === "draft" || d.status === "paying";
     return {
       contactId: this.lie ?? contact, status: d.status, answers: open ? { ...d.answers, _sign: { ip: "leak" } } : {}, files: open ? d.files : [], draftId: open ? DRAFT_ID : null,
-      paymentRef: d.status === "paying" ? d.ref : null, savedOn: open ? "2026-12-21T20:00:00Z" : null, sentOn: d.status === "submitted" ? "2026-12-21T21:00:00Z" : null,
+      paymentRef: d.status === "paying" ? d.ref : null, stuckSince: d.stuck ?? null, savedOn: open ? "2026-12-21T20:00:00Z" : null, rev: open ? d.rev ?? null : null, sentOn: d.status === "submitted" ? "2026-12-21T21:00:00Z" : null,
       stage: "staff leak", me: { firstName: contact, lastName: "Example", email: "ann@example.org", phone: null, notes: "staff leak" },
     };
   }

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Revision__c</fullName>
+    <description>Marks the newest saved copy: a random name for the browser window that saved it, and when. An older window with the same application open saves nothing.</description>
+    <label>Revision</label>
+    <length>80</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

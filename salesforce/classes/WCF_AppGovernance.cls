@@ -14,9 +14,10 @@
  *        powers or a WCF safety, score, spending or approvals permission. For each, who holds it (name, profile,
  *        active, last sign-in) and plain flags (inactive user, no sign-in for 90 days, never signed in). Also this
  *        quarter (Eastern time), whether it has been reviewed, and the last 8 reviews.
- *   POST /services/apexrest/wcfapp/v1/governance/access   {"note":"<up to 1000 characters>"} (note optional)
+ *   POST /services/apexrest/wcfapp/v1/governance/access   {"note":"<up to 1000 characters>","key":"<this press>"} (both optional)
  *        Record that this user reviewed access: a WCF_Access_Review__c with who, when, the quarter, counts and a
- *        plain-text snapshot of the list as it stood. Answers with the access review again.
+ *        plain-text snapshot of the list as it stood. The same key again adds nothing (WCF_SaveOnce): the answer to the
+ *        first was lost on the way. Answers with the access review again.
  *
  * Read-only towards access itself: nobody is given or refused anything here. Changes are made in Salesforce Setup
  * (the app links to each user and permission set). The review records are read and written in system mode after
@@ -69,12 +70,12 @@ global with sharing class WCF_AppGovernance {
                 body = (Map<String, Object>) JSON.deserializeUntyped(req.requestBody == null ? '' : req.requestBody.toString());
             } catch (Exception e) { send(400, err('bad_json')); return; }
             if (body == null) body = new Map<String, Object>();
-            for (String k : body.keySet()) if (k != 'note') { send(400, err('bad_request')); return; }
+            for (String k : body.keySet()) if (k != 'note' && k != 'key') { send(400, err('bad_request')); return; }
             Object n = body.get('note');
             if (n != null && !(n instanceof String)) { send(400, err('bad_request')); return; }
             String note = n == null ? '' : ((String) n).trim();
             if (note.length() > NOTE_MAX) { send(400, err('note_too_long')); return; }
-            record(note);
+            record(note, WCF_SaveOnce.key(body.get('key'), UserInfo.getUserId()));
             send(200, access());
         } catch (Exception e) {
             System.debug(LoggingLevel.ERROR, 'WCF_AppGovernance POST ' + e.getTypeName() + ': ' + e.getMessage());
@@ -292,8 +293,13 @@ global with sharing class WCF_AppGovernance {
         };
     }
 
-    /** Save a review with a plain-text copy of the list as it stands. */
-    static void record(String note) {
+    static Boolean kept(String key) {
+        return key != null && [SELECT COUNT() FROM WCF_Access_Review__c WHERE Save_Key__c = :key] > 0;
+    }
+
+    /** Save a review with a plain-text copy of the list as it stands, unless this press already saved one. */
+    static void record(String note, String key) {
+        if (kept(key)) return;
         DateTime now = System.now();
         List<Grant> gs = grants();
         Set<Id> people = new Set<Id>(), flagged = new Set<Id>();
@@ -316,8 +322,13 @@ global with sharing class WCF_AppGovernance {
         }
         String snap = String.join(lines, '\n');
         if (snap.length() > SNAPSHOT_MAX) snap = snap.left(SNAPSHOT_MAX - 20) + '\n[list cut short]';
-        insert new WCF_Access_Review__c(Reviewed_By__c = UserInfo.getUserId(), Reviewed_On__c = now, Quarter__c = quarterOf(now),
-            People__c = people.size(), Flagged__c = flagged.size(), Snapshot__c = snap, Note__c = String.isBlank(note) ? null : note);
+        try {
+            insert new WCF_Access_Review__c(Reviewed_By__c = UserInfo.getUserId(), Reviewed_On__c = now, Quarter__c = quarterOf(now), Save_Key__c = key,
+                People__c = people.size(), Flagged__c = flagged.size(), Snapshot__c = snap, Note__c = String.isBlank(note) ? null : note);
+        } catch (DmlException e) {
+            // The same press arrived twice at once, and the other one got there first.
+            if (!kept(key)) throw e;
+        }
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────

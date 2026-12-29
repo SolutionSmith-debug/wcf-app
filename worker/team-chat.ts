@@ -1,13 +1,13 @@
 // Team chat: staff writing to each other in the Team Room (/api/team-chat; Seth and A.J., Dec 28 2026).
 //
-//   GET  /?show=all|me|asked|done&n=50   messages with their replies
+//   GET  /?show=all|board|me|asked|done&n=50   messages with their replies (board: the ones to all staff, which are only there)
 //   GET  /news                           how many things are new since this person last looked
 //   POST /          {to, person, text, todo, due}   write one (X-WCF-Save: the key of this press)
 //   POST /:id/reply  {text}              answer one (the same header)
 //   POST /:id/task   {text, due}         add something to do to a talk (the same header)
 //   POST /:id/done   {done}              check off something to do, or open it again
 //   POST /:id/remove {}                  take back one's own words
-//   POST /read       {at}                the newest thing on the page they looked at
+//   POST /read       {at, board}         the newest thing on the page they looked at: the All staff board, or the rest
 //
 // Runs as the signed-in staff member through WCF_AppTeamChat, which alone decides who sees a message. Messages live in Salesforce
 // only. An ask emails whoever it is for: that something waits in Team chat, never what, or about whom. Those addresses come from
@@ -15,7 +15,7 @@
 // Never an agent tool, no export. The urgent Google Chat notices (chat.ts) are something else and never come through here.
 
 import { Hono } from "hono";
-import { CHAT_MAX, CHAT_MOST, CHAT_STEP, CHAT_VIEWS, isTo, type ChatData, type ChatSaved, type ChatTask, type ChatThread, type ChatTold, type ChatWords } from "../src/lib/team-chat";
+import { CHAT_MAX, CHAT_MOST, CHAT_STEP, CHAT_VIEWS, isTo, type ChatBoard, type ChatData, type ChatSaved, type ChatTask, type ChatThread, type ChatTold, type ChatWords } from "../src/lib/team-chat";
 import { isTrackKey } from "../src/lib/tracks";
 import { useMock } from "./data";
 import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, type C } from "./guard";
@@ -69,17 +69,21 @@ function shapeTasks(o: Record<string, unknown>, threads: ChatThread[]): Pick<Cha
   const there = new Set(threads.flatMap((t) => t.tasks.map((k) => k.id))), tasks = [...new Set((Array.isArray(o.tasks) ? o.tasks : []).filter((x): x is string => id(x) && there.has(x)))];
   return { tasks, total: Math.max(tasks.length || threads.length, count(o.total)) };
 }
+function shapeBoard(x: unknown): ChatBoard {
+  const o = obj(x), at = isoTime(o.at);
+  return { total: count(o.total), news: count(o.news), who: at ? line(o.who, 121) || "Someone" : null, mine: o.mine === true, at };
+}
 export function shapeChat(raw: unknown): ChatData {
   const o = obj(raw), threads = list(o.threads).slice(0, CHAT_MOST).flatMap((t) => shapeThread(t) ?? []);
   return {
     asOf: new Date().toISOString(),
     people: list(o.people).slice(0, 500).flatMap((p) => (id(p.id) && line(p.name, 121) ? [{ id: p.id, name: line(p.name, 121), track: isTrackKey(p.track) ? p.track : null }] : [])),
-    track: isTrackKey(o.track) ? o.track : null, threads, ...shapeTasks(o, threads), waiting: count(o.waiting),
+    track: isTrackKey(o.track) ? o.track : null, threads, ...shapeTasks(o, threads), waiting: count(o.waiting), news: count(o.news), board: shapeBoard(o.board),
   };
 }
 
 teamChat.get("/", async (c) => {
-  const q = new URL(c.req.url).searchParams, show = CHAT_VIEWS.find((v) => v.key === (q.get("show") ?? "all"))?.key, n = q.get("n") ?? String(CHAT_STEP);
+  const q = new URL(c.req.url).searchParams, asked = q.get("show") ?? "all", show = asked === "board" ? asked : CHAT_VIEWS.find((v) => v.key === asked)?.key, n = q.get("n") ?? String(CHAT_STEP);
   if (!show || !/^[1-9]\d{0,2}$/.test(n) || Number(n) > CHAT_MOST || [...q.keys()].some((k) => k !== "show" && k !== "n")) return c.json({ error: "bad_request" }, 400);
   try {
     return c.json(shapeChat(mock(c) ? sampleChat(c.env, show, Number(n)) : await apex<unknown>(c.env, c.get("session"), "GET", `${PATH}/list`, { show, n })));
@@ -135,8 +139,8 @@ teamChat.post("/", requireAppWrite, async (c) => {
 });
 teamChat.post("/read", requireAppWrite, async (c) => {
   const b = await jsonObject(c);
-  if (!only(b, ["at"]) || !isoTime(b.at)) return c.json({ error: "bad_request" }, 400);
-  return change(c, "read", { at: b.at }, null, (raw) => c.json({ news: count(raw.news) }));
+  if (!only(b, ["at", "board"]) || !isoTime(b.at) || typeof b.board !== "boolean") return c.json({ error: "bad_request" }, 400);
+  return change(c, "read", { at: b.at, board: b.board }, null, (raw) => c.json({ news: count(raw.news) }));
 });
 teamChat.post("/:id/reply", requireAppWrite, async (c) => {
   const about = c.req.param("id"), b = await jsonObject(c), key = saveKey(c);

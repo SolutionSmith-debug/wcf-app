@@ -1,4 +1,5 @@
 import "../styles/classes.css";
+import { ClassScores, SCORES_HINT } from "../components/ClassScores";
 import { Filter } from "../components/Filter";
 import { FirstRows } from "../components/FirstRows";
 import { LoadError } from "../components/LoadError";
@@ -40,8 +41,9 @@ export function ClassPeoplePage({ cohort, home = false }: { cohort: string | nul
             <a className="btn-line" href="/workbook?side=class" onClick={onLink}>Answer workbook questions</a>
           </p>
           {!d.attendance && <p className="hint">Your Salesforce access doesn&rsquo;t include who came to class.</p>}
+          {d.scores && d.people.some((p) => p.intakeOn) && <p className="hint">Press a name for that person&rsquo;s page, or Intake summary for the scores from their intake. {SCORES_HINT}</p>}
           {d.people.length === 0 ? <p className="empty">Nobody is in this class yet.</p>
-            : <FirstRows rows={d.people} what="people" first={40}>{(shown) => <ul className="rows cp-list">{shown.map((p) => <Line key={p.id} p={p} />)}</ul>}</FirstRows>}
+            : <FirstRows rows={d.people} what="people" first={40}>{(shown) => <ul className="rows cp-list">{shown.map((p) => <Line key={p.id} p={p} scores={d.scores} />)}</ul>}</FirstRows>}
         </Section>
       )}
     </>
@@ -61,7 +63,7 @@ function AskedOfYou() {
   );
 }
 
-function Line({ p }: { p: ClassPerson }) {
+function Line({ p, scores }: { p: ClassPerson; scores: boolean }) {
   if (p.own) return <li className="nc-row"><span>{p.name} <span className="muted small">(you)</span></span><span className="row-meta">Your own record isn&rsquo;t shown here.</span></li>;
   return (
     <li className="nc-row">
@@ -70,7 +72,9 @@ function Line({ p }: { p: ClassPerson }) {
         {[p.team && `Team ${p.team}`, p.buddies.length > 0 && `Buddy: ${p.buddies.join(" and ")}`, nightsText(p)].filter(Boolean).join(" · ")}
         <span className="cp-second">{addedText(p)} · {p.intakeOn ? `Intake ${shortDate(p.intakeOn)}` : "No intake on file"}</span>
       </span>
+      {p.highRisk && <span className="tag-overdue">High-risk follow-up open</span>}
       {p.waiting > 0 && <span className="tag">{waitingText(p.waiting)}</span>}
+      {scores && p.intakeOn && <ClassScores id={p.id} name={p.name} label="Intake summary" />}
     </li>
   );
 }

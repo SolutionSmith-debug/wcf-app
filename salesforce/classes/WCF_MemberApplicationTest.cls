@@ -116,6 +116,43 @@ private class WCF_MemberApplicationTest {
         System.assertEquals(1, ((List<Object>) state(two.Id).get('files')).size(), 'the other person keeps theirs');
     }
 
+    @IsTest static void theNewestWindowWinsAndAnOlderOneSavesNothing() {
+        Contact one = who('MemberAppOne');
+        String a = '11111111-aaaa-4aaa-8aaa-111111111111', b = '22222222-bbbb-4bbb-8bbb-222222222222';
+        ok(inWindow('save', one.Id, a, null, 'First'));
+        String first = (String) state(one.Id).get('rev');
+        System.assert(first.startsWith(a + '.'), first);
+        // b opened before anything was saved, so it is the older one.
+        refused(409, 'changed', inWindow('save', one.Id, b, null, 'Old'));
+        refused(409, 'changed', inWindow('discard', one.Id, b, null, null));
+        refused(409, 'changed', send('POST', 'file', new Map<String, String>{ 'contact' => one.Id, 'slot' => 'dd214', 'type' => 'pdf', 'tab' => b }, Blob.valueOf('x')));
+        System.assertEquals('First', ((Map<String, Object>) state(one.Id).get('answers')).get('firstName'));
+        ok(inWindow('save', one.Id, a, null, 'Second')); // its last answer was lost: the copy there is its own
+        refused(409, 'changed', inWindow('save', one.Id, b, first, 'Old'));
+        ok(inWindow('save', one.Id, b, (String) state(one.Id).get('rev'), 'Third')); // loaded again
+        refused(409, 'changed', inWindow('save', one.Id, a, first, 'Late'));
+        ok(inWindow('discard', one.Id, b, null, null));
+        refused(409, 'changed', inWindow('save', one.Id, a, first, 'Back again'));
+        System.assertEquals('none', state(one.Id).get('status'), 'what was deleted stays deleted');
+    }
+    static Map<String, Object> inWindow(String op, Id cid, String tab, String seen, String name) {
+        return post(op, cid, new Map<String, Object>{ 'tab' => tab, 'seen' => seen, 'answers' => new Map<String, Object>{ 'firstName' => name } });
+    }
+
+    @IsTest static void signingNeedsTheCopyThatWasChecked() {
+        Contact one = who('MemberAppOne');
+        ok(post('save', one.Id, new Map<String, Object>{ 'answers' => answers() }));
+        Map<String, Object> b = signed(answers(), new List<String>());
+        b.put('ref', 'cs_test_one');
+        b.put('rev', 'page.1');
+        refused(409, 'changed', post('pay', one.Id, b));
+        String now = (String) state(one.Id).get('rev');
+        b.put('rev', now);
+        ok(post('pay', one.Id, b));
+        ok(post('unpay', one.Id, new Map<String, Object>{ 'ref' => 'cs_test_one' }));
+        System.assertNotEquals(now, state(one.Id).get('rev'), 'a window left open since before the card page is an older one');
+    }
+
     @IsTest static void aWaiverCodeSendsItWithoutPaying() {
         Contact one = who('MemberAppOne');
         ok(upload(one.Id, 'dd214', 'pdf', 'service'));
@@ -253,6 +290,79 @@ private class WCF_MemberApplicationTest {
         System.assertEquals(0, ((List<Object>) send('GET', 'paying', null, null).get('items')).size(), 'not ten minutes old yet');
         ok(post('unpay', one.Id, new Map<String, Object>{ 'ref' => 'cs_test_zz1' }));
         System.assertEquals('draft', state(one.Id).get('status'));
+    }
+
+    // ── trying it before the fee is paid ──
+    @IsTest static void tryingItLeavesNothingBehind() {
+        Contact one = who('MemberAppOne');
+        ok(upload(one.Id, 'dd214', 'pdf', 'service'));
+        ok(post('save', one.Id, new Map<String, Object>{ 'answers' => answers() }));
+        Test.startTest();
+        Map<String, Object> r = post('try', one.Id, signed(answers(), new List<String>{ 'dd214' }));
+        ok(r);
+        System.assertEquals(0, Limits.getEmailInvocations(), 'no email starts from a trial');
+        Test.stopTest();
+        System.assertEquals('draft', r.get('status'));
+        System.assertEquals(0, [SELECT COUNT() FROM WCF_Program__c WHERE Contact__c = :one.Id]);
+        System.assertEquals(null, [SELECT Birthdate FROM Contact WHERE Id = :one.Id].Birthdate, 'the person is as they were');
+        System.assertEquals(1, ((List<Object>) state(one.Id).get('files')).size());
+        refused(409, 'no_draft', post('try', who('MemberAppTwo').Id, signed(answers(), new List<String>())));
+    }
+
+    @IsTest static void aRefusalNamesTheQuestionBeforeAnyMoneyMoves() {
+        Contact one = who('MemberAppOne');
+        ok(post('save', one.Id, new Map<String, Object>{ 'answers' => answers() }));
+        // One in each kind of record: the application, a reference and a dog.
+        for (List<String> bad : new List<List<String>>{ new List<String>{ 'relativeEmail', 'zz.not an address' }, new List<String>{ 'ref2Email', 'zz.not an address' } }) {
+            Map<String, Object> a = answers();
+            a.put(bad[0], bad[1]);
+            Map<String, Object> r = post('try', one.Id, signed(a, new List<String>()));
+            refused(409, 'cant_save', r);
+            System.assertEquals(new List<Object>{ bad[0] }, (List<Object>) r.get('questions'), JSON.serialize(r));
+            System.assert(((String) r.get('why')).startsWith('Invalid email address: ') && !JSON.serialize(r).contains(bad[1]), 'the kind of problem, never the answer: ' + JSON.serialize(r));
+        }
+        Map<String, Object> a = answers();
+        a.put('dogs', new List<Object>{ new Map<String, Object>{ 'name' => 'Rex' }, new Map<String, Object>{ 'name' => 'Max', 'weight' => '99999999999999' } });
+        System.assertEquals(new List<Object>{ 'dogs.1.weight' }, (List<Object>) post('try', one.Id, signed(a, new List<String>())).get('questions'));
+        a = answers();
+        a.put('speechRating', '99999999999999');
+        Map<String, Object> h = post('try', one.Id, signed(a, new List<String>()));
+        System.assertEquals(new List<Object>{ 'speechRating' }, (List<Object>) h.get('questions'));
+        System.assert(((String) h.get('why')).endsWith(': a health question'), 'staff are never told which: ' + h.get('why'));
+        System.assertEquals('draft', state(one.Id).get('status'));
+        System.assertEquals(0, [SELECT COUNT() FROM WCF_Program__c WHERE Contact__c = :one.Id]);
+    }
+
+    @IsTest static void aPaidOneThatWontSaveIsMarkedUntilItDoes() {
+        Contact one = who('MemberAppOne');
+        ok(post('save', one.Id, new Map<String, Object>{ 'answers' => answers() }));
+        Map<String, Object> b = signed(answers(), new List<String>());
+        b.put('ref', 'cs_test_zz1');
+        ok(post('pay', one.Id, b));
+        ok(post('stuck', one.Id, new Map<String, Object>{ 'ref' => 'cs_test_other', 'why' => 'x' }));
+        System.assertEquals(null, state(one.Id).get('stuckSince'), 'another payment is not this one');
+        ok(post('stuck', one.Id, new Map<String, Object>{ 'ref' => 'cs_test_zz1', 'why' => 'First reason' }));
+        WCF_App_Draft__c d = [SELECT Id, Stuck_Since__c, Stuck_Why__c FROM WCF_App_Draft__c WHERE Contact__c = :one.Id];
+        System.assertEquals('First reason', d.Stuck_Why__c);
+        DateTime first = System.now().addHours(-2);
+        update new WCF_App_Draft__c(Id = d.Id, Stuck_Since__c = first);
+        ok(post('stuck', one.Id, new Map<String, Object>{ 'ref' => 'cs_test_zz1', 'why' => 'Another reason' }));
+        d = [SELECT Stuck_Since__c, Stuck_Why__c FROM WCF_App_Draft__c WHERE Contact__c = :one.Id];
+        System.assertEquals('Another reason', d.Stuck_Why__c);
+        System.assertEquals(first.getTime() / 1000, d.Stuck_Since__c.getTime() / 1000, 'the first time counts');
+        Map<String, Object> waiting = send('GET', 'paying', null, null);
+        System.assertEquals(1, ((List<Object>) waiting.get('items')).size(), 'tried again every time');
+        System.assertEquals(1, ((List<Object>) waiting.get('stuck')).size());
+
+        Test.startTest();
+        ok(post('submit', one.Id, new Map<String, Object>{ 'payment' => new Map<String, Object>{ 'ref' => 'cs_test_zz1', 'cents' => 35000, 'charge' => 'ch_zz' } }));
+        Test.stopTest();
+        d = [SELECT Status__c, Stuck_Since__c, Stuck_Why__c FROM WCF_App_Draft__c WHERE Contact__c = :one.Id];
+        System.assertEquals(null, d.Stuck_Since__c);
+        System.assertEquals(null, d.Stuck_Why__c);
+        ok(post('stuck', one.Id, new Map<String, Object>{ 'ref' => 'cs_test_zz1', 'why' => 'Late' }));
+        System.assertEquals('submitted', state(one.Id).get('status'));
+        System.assertEquals(0, ((List<Object>) send('GET', 'paying', null, null).get('stuck')).size());
     }
 
     @IsTest static void finishesAnApplicationTheOldFormStarted() {
