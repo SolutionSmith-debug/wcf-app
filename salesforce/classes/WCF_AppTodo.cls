@@ -25,8 +25,8 @@
 global with sharing class WCF_AppTodo {
     /** Every area this class can answer for, in no special order: the app sorts them. */
     public static final List<String> AREAS = new List<String>{
-        'asks', 'approvals', 'approved', 'boardActions', 'boardNotes', 'formErrors', 'binders', 'recordings', 'weeklyChecks', 'classQuestions', 'classRecords', 'quizzes', 'dogQuestions', 'uploads', 'sessions', 'heats', 'paidApps',
-        'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck', 'registrations'
+        'asks', 'approvals', 'approved', 'boardActions', 'boardNotes', 'formErrors', 'binders', 'missedSessions', 'recordings', 'weeklyChecks', 'classQuestions', 'classRecords', 'quizzes', 'dogQuestions', 'uploads', 'sessions', 'heats', 'paidApps',
+        'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck', 'registrations', 'cards'
     };
     /** The app's name for a track, and the custom permission of whoever manages it. */
     public static final Map<String, String> TRACK_PERMS = new Map<String, String>{
@@ -92,6 +92,7 @@ global with sharing class WCF_AppTodo {
         if (k == 'boardNotes') return boardNotes();
         if (k == 'formErrors') return formErrors();
         if (k == 'binders') return binders();
+        if (k == 'missedSessions') return WCF_AppNextClass.toReview();
         if (k == 'recordings') return recordings();
         if (k == 'weeklyChecks') return weeklyChecks();
         if (k == 'quizzes') return quizzes();
@@ -110,6 +111,7 @@ global with sharing class WCF_AppTodo {
         if (k == 'recurring') return recurring();
         if (k == 'thanks') return thanks();
         if (k == 'registrations') return WCF_AppRegistrations.waiting();
+        if (k == 'cards') return WCF_AppCards.waiting();
         return giftCheck();
     }
 

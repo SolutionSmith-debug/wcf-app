@@ -27,6 +27,7 @@ const AREAS = {
   followups: { track: "resiliency", label: "Follow-ups", one: "follow-up", many: "follow-ups", page: "All follow-ups", href: "/work?filter=all" },
   unreached: { track: "resiliency", label: "Couldn’t reach them", one: "person we couldn’t reach", many: "people we couldn’t reach", page: "everyone we couldn’t reach", href: "/work?filter=unreached" },
   accounts: { track: "resiliency", label: "App accounts to approve", one: "app account to approve", many: "app accounts to approve", page: "People", href: "/people#accounts" },
+  missedSessions: { track: "resiliency", label: "Missed classes to review", one: "person who missed classes to review", many: "people who missed classes to review", page: "Next class", href: "/resiliency/next#nc-missed" },
   recordings: { track: "resiliency", label: "Make-up recordings to approve", one: "make-up recording to approve", many: "make-up recordings to approve", page: "Resiliency", href: "/resiliency" },
   weeklyChecks: { track: "resiliency", label: "Weekly checks to approve", one: "weekly check to approve", many: "weekly checks to approve", page: "Weekly checks", href: "/weekly-checks" },
   classQuestions: { track: "resiliency", label: "Workbook questions to answer", one: "workbook question to answer", many: "workbook questions to answer", page: "Workbook questions", href: "/workbook?side=class" },
@@ -54,6 +55,7 @@ const AREAS = {
   boardActions: { track: "leadership", label: "Board actions to finish", one: "board action to finish", many: "board actions to finish", page: "Board review", href: "/board" },
   boardNotes: { track: "leadership", label: "Board questions to answer", one: "board question to answer", many: "board questions to answer", page: "Board review", href: "/board" },
   registrations: { track: "leadership", label: "State registrations due", one: "state registration due", many: "state registrations due", page: "State registrations", href: "/state-registrations" },
+  cards: { track: "leadership", label: "Card statements", one: "card statement to pay or add", many: "card statements to pay or add", page: "Card statements", href: "/finance/cards" },
   formErrors: { track: "leadership", label: "Website form problems", one: "website form problem", many: "website form problems", page: "Systems", href: "/systems#ferr" },
 } as const satisfies Record<string, AreaInfo>;
 export type TodoArea = keyof typeof AREAS;

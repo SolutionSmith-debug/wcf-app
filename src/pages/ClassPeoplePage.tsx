@@ -3,10 +3,12 @@ import { ClassRecordsDue } from "../components/ClassRecordParts";
 import { ClassScores, SCORES_HINT } from "../components/ClassScores";
 import { Filter } from "../components/Filter";
 import { FirstRows } from "../components/FirstRows";
+import { MissedSessions } from "../components/MissedSessions";
 import { LoadError } from "../components/LoadError";
 import { Section } from "../components/Section";
 import { addedText, nightsText, peopleHref, personHref, waitingText, type ClassPerson } from "../lib/class-people";
 import { peopleApi, peopleErrorText } from "../lib/class-people-api";
+import { classApi, classErrorText } from "../lib/class-plan-api";
 import { shortDate } from "../lib/format";
 import { navigate, onLink } from "../lib/router";
 import { chatApi, chatErrorText } from "../lib/team-chat-api";
@@ -26,6 +28,7 @@ export function ClassPeoplePage({ cohort, home = false }: { cohort: string | nul
         <p className="fresh">Everyone in the class: who came, what they asked or wrote, and their intake.</p>
       </div>
       {home && <AskedOfYou />}
+      <ToReview />
       {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && d.classes.length > 1 && (
@@ -50,6 +53,13 @@ export function ClassPeoplePage({ cohort, home = false }: { cohort: string | nul
       )}
     </>
   );
+}
+
+/** Missed sessions in every class running now, not only the one shown (Seth, Dec 29 2026: flagged for review by "the resiliency facilitator" too). */
+function ToReview() {
+  const { data: d, err, retry } = useData(() => classApi.missed(), "missed", { text: classErrorText });
+  if (err) return <LoadError err={err} retry={retry} />;
+  return d && d.missed.length > 0 ? <MissedSessions first={d} /> : null;
 }
 
 /** Their Home has no list of everything waiting, so what a colleague asked of them in Team chat is said here: how many, never the words. */

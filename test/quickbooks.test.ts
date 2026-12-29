@@ -121,6 +121,7 @@ describe("the connection", () => {
   const world = (): Seen[] => outside((u, init) => {
     if (u.href === "https://test.salesforce.com/services/oauth2/token") return json({ access_token: "access-1", refresh_token: "refresh-1", instance_url: SF, id: `https://test.salesforce.com/id/${ORG}/${STAFF}` });
     if (u.href.startsWith("https://test.salesforce.com/id/")) return json({ user_id: STAFF, organization_id: ORG, display_name: "Pat Staff", active: true });
+    if (u.pathname === "/services/apexrest/wcfapp/v1/cards/list") return spending ? json({ statements: ["2026-12-10", "2026-11-10"].map((closing, i) => ({ id: `a3CWK00000${i}CARDCAA`, card: "Sample Card", end: "1234", closing, balance: 250, last: false, changedOn: "2026-12-11T00:00:00.000Z" })) }) : json({ error: "forbidden" }, 403);
     if (u.pathname === "/services/apexrest/wcfapptime/v1/mine") return json({ spendingAdmin: spending, entries: [] });
     if (u.href === "https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer") {
       const answer = signIn === 200 ? json({ access_token: `qb-access-${++n}`, refresh_token: `qb-refresh-${n}`, expires_in: 3600 }) : json({ error: "invalid_grant" }, signIn);
@@ -131,6 +132,7 @@ describe("the connection", () => {
       const works = new Headers(init?.headers).get("authorization") === `Bearer qb-access-${n}`;
       if (!works || books !== 200) return new Response('{"Fault":{}}', { status: works ? books : 401, headers: { intuit_tid: "1-example-tid" } });
       if (u.pathname.includes("/companyinfo/")) return json({ CompanyInfo: { CompanyName: "Example Foundation", Email: { Address: "books@example.org" }, CompanyAddr: { Line1: "1 Example St" } } });
+      if (u.pathname.endsWith("/BalanceSheet")) return json({ Rows: { Row: [{ Header: line("Credit Cards", ""), group: "CreditCards", Rows: { Row: [line("Sample Card (1234)", "250.00"), line("Private Card (5678)", "77.00")] } }] } });
       return json(report());
     }
     return undefined;
@@ -244,6 +246,23 @@ describe("the connection", () => {
     expect((await call(e, `${APP}/api/finance/books?company=1`, { cookie })).status).toBe(400);
   });
 
+  it("sets card statements against the Balance Sheet: GET only, the statements' own days, and no other account", async () => {
+    const seen = world(), { e, cookie } = await connected(), get = async () => (await call(e, `${APP}/api/finance/cards/books`, { cookie })).json();
+    const all = { state: "ok", days: [{ id: "a3CWK000000CARDCAA", books: 250 }, { id: "a3CWK000001CARDCAA", books: 250 }] };
+    expect(await get()).toEqual(all);
+    const sheets = () => seen.filter((s) => s.url.includes("/BalanceSheet")), first = sheets();
+    expect(first.map((s) => [s.method, new URL(s.url).searchParams.get("end_date")])).toEqual([["GET", "2026-12-10"], ["GET", "2026-11-10"]]);
+    expect(await get()).toEqual(all);
+    expect(sheets()).toHaveLength(2); // still fresh, so not asked again
+    forgetBooks();
+    books = 503;
+    expect(await get()).toEqual({ state: "down" });
+    spending = false;
+    const before = toIntuit(seen).length;
+    expect(await get()).toEqual({ error: "forbidden" });
+    expect(toIntuit(seen)).toHaveLength(before);
+  });
+
   it("swaps the keys once when they run out, however many ask at the same time", async () => {
     const seen = world(), { e, cookie } = await connected();
     await env.DB.exec("UPDATE quickbooks_link SET access_until = 0");
@@ -272,7 +291,7 @@ describe("the connection", () => {
   });
 
   it("tells the browser not to keep the money pages", async () => {
-    for (const path of ["/finance", "/finance/spending"]) expect((await call(on(), `${APP}${path}`)).headers.get("Cache-Control")).toBe("no-store");
+    for (const path of ["/finance", "/finance/spending", "/finance/cards"]) expect((await call(on(), `${APP}${path}`)).headers.get("Cache-Control")).toBe("no-store");
   });
 
   it("tries a fresh key once when QuickBooks turns one down early", async () => {

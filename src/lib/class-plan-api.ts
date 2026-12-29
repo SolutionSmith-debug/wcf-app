@@ -1,6 +1,6 @@
 // The staff calls for planning classes: next class, facilitators' notes and time on forms (worker/next-class.ts, class-notes.ts, form-time.ts).
 import { ApiError, SIGNED_OUT_EVENT, errorText, send } from "./api";
-import type { ClassNoteInput, ClassNotes, FormTimes, MissRule, NextClass, SeatChange } from "./class-plan";
+import type { ClassNoteInput, ClassNotes, FormTimes, MissRule, MissedBoard, NextClass, SeatChange } from "./class-plan";
 
 async function call<T>(path: string, body?: unknown): Promise<T> {
   try {
@@ -15,9 +15,10 @@ export const classApi = {
   next: (id: string | null) => call<NextClass>(`/next-class${id ? `?id=${encodeURIComponent(id)}` : ""}`),
   change: (v: SeatChange) => call<NextClass>("/next-class/change", v),
   confirm: (offer: string) => call<NextClass>("/next-class/confirm", { offer }),
-  keep: (enrollment: string, keep: boolean) => call<NextClass>("/next-class/keep", { enrollment, keep }),
-  roll: (enrollment: string) => call<NextClass>("/next-class/roll", { enrollment }),
-  rule: (r: MissRule) => call<NextClass>("/next-class/rule", r),
+  missed: () => call<MissedBoard>("/next-class/missed"),
+  keep: (enrollment: string, keep: boolean) => call<MissedBoard>("/next-class/keep", { enrollment, keep }),
+  roll: (enrollment: string) => call<MissedBoard>("/next-class/roll", { enrollment }),
+  rule: (r: MissRule) => call<MissedBoard>("/next-class/rule", r),
   notes: (cohort: string) => call<ClassNotes>(`/class-notes/${encodeURIComponent(cohort)}`),
   addNote: ({ cohort, ...n }: ClassNoteInput) => call<ClassNotes>(`/class-notes/${encodeURIComponent(cohort)}`, n),
   removeNote: (cohort: string, note: string) => call<ClassNotes>(`/class-notes/${encodeURIComponent(cohort)}/remove`, { note }),

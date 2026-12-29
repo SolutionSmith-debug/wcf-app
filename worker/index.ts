@@ -96,6 +96,7 @@ import { classRecords } from "./class-records";
 import { formTimeMember, formTimeStaff } from "./form-time";
 import { donorPages } from "./donor-pages";
 import { development } from "./development";
+import { cards } from "./cards";
 import { finance } from "./finance";
 import { booksDaily, stripeBooks } from "./books-page";
 import { books, quickbooksCallback } from "./quickbooks";
@@ -686,6 +687,8 @@ app.route("/api/development", development);
 app.route("/api/finance", finance);
 // Finances: spending, read from QuickBooks (quickbooks.ts).
 app.route("/api/finance/books", books);
+// Card statements: what the credit cards owe and cost (cards.ts).
+app.route("/api/finance/cards", cards);
 // Finances: Stripe payments put into QuickBooks (books-page.ts). Practice company only.
 app.route("/api/finance/stripe", stripeBooks);
 app.get("/auth/quickbooks", quickbooksCallback);

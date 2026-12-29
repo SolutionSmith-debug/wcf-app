@@ -72,14 +72,14 @@ describe("what the menu offers", () => {
 });
 
 describe("the Finances tabs", () => {
-  const tabs = (...roles: MyTrack["roles"]) => (["received", "use", "spending", "stripe", "time"] as const).filter((v) => financeTab({ ...NO_TRACK, roles }, v));
+  const tabs = (...roles: MyTrack["roles"]) => (["received", "use", "spending", "cards", "stripe", "time"] as const).filter((v) => financeTab({ ...NO_TRACK, roles }, v));
   it("shows only the tabs a role opens", () => {
     expect(tabs("WCF_Development")).toEqual(["received"]);
     expect(tabs("WCF_Donor_Pages")).toEqual(["use"]);
-    expect(tabs("WCF_Spending_Admin")).toEqual(["received", "spending", "stripe", "time"]);
-    expect(tabs("WCF_Super_Admin", "WCF_Spending_Admin")).toHaveLength(5);
+    expect(tabs("WCF_Spending_Admin")).toEqual(["received", "spending", "cards", "stripe", "time"]);
+    expect(tabs("WCF_Super_Admin", "WCF_Spending_Admin")).toHaveLength(6);
   });
-  it("shows them all when Salesforce hasn't said which roles someone holds", () => expect(tabs()).toHaveLength(5));
+  it("shows them all when Salesforce hasn't said which roles someone holds", () => expect(tabs()).toHaveLength(6));
 });
 
 describe("the Class facilitator track", () => {
@@ -90,7 +90,7 @@ describe("the Class facilitator track", () => {
     expect(xml).not.toMatch(/<field>Contact\./);
     // People, places in a class and attendance are read only.
     for (const block of xml.match(/<objectPermissions>[\s\S]*?<\/objectPermissions>/g)!) if (!block.includes("WCF_Class_")) expect(block).not.toMatch(/<allow(Create|Edit)>true/);
-    expect([...xml.matchAll(/<apexClass>(\w+)</g)].map((m) => m[1])).toEqual(["WCF_AppBuddies", "WCF_AppClassNotes", "WCF_AppClassPeople", "WCF_AppClassRecords", "WCF_AppRunClass"]);
+    expect([...xml.matchAll(/<apexClass>(\w+)</g)].map((m) => m[1])).toEqual(["WCF_AppBuddies", "WCF_AppClassNotes", "WCF_AppClassPeople", "WCF_AppClassRecords", "WCF_AppNextClass", "WCF_AppRunClass"]);
   });
 });
 
