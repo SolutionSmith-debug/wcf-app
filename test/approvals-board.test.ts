@@ -5,14 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { json, outside } from "./member-helpers";
 import { readAsk, shapeQueue } from "../worker/approvals";
-import { resetApprovalsMock } from "../worker/approvals-mock";
+import { mockAsk, mockDecide, mockQueue, resetApprovalsMock, setMockApprovers } from "../worker/approvals-mock";
 import { OPS, readOp, sha256Bytes, shapeCycle, shapeRoles } from "../worker/board";
 import { resetBoardMock } from "../worker/board-mock";
 import { etTime, packetPdf } from "../worker/board-pdf";
 import { wrapText } from "../worker/pdf-pages";
 import { STANDARD_REGISTER } from "../worker/board-register";
-import { waitingForMe } from "../src/lib/approvals";
-import { OUTCOME_KEYS, outcomeStart, recipientBody, signing } from "../src/lib/board";
+import { askProblem, cutShort, newestFirst, waitingForMe } from "../src/lib/approvals";
+import { OUTCOME_KEYS, followThroughOpen, outcomeStart, recipientBody, signing } from "../src/lib/board";
 import type { ApprovalQueue, ApprovalRequest } from "../worker/approvals-types";
 import type { BoardCycle, BoardOverview, Register, Roster } from "../worker/board-types";
 
@@ -52,6 +52,13 @@ describe("approval requests: what the app accepts", () => {
     for (const amount of [0.001, 19.999, 64.105]) expect(readAsk({ ...cost, amount })).toBe("bad_request");
   });
 
+  it("says what is wrong with an amount or a count whenever the Worker would refuse it", () => {
+    const cost = { type: "k9cost", title: "Vet", reason: "Care", amount: 5 };
+    for (const n of [0.5, 19.99, 10_000_000, 10_000_001, 19.999, 0.001, 0, -4]) expect(askProblem({ amount: n }) === null, `amount ${n}`).toBe(readAsk({ ...cost, amount: n }) !== "bad_request");
+    for (const n of [0, 18, 1_000_000, 1_000_001, 1.5, -1]) expect(askProblem({ touches: n }) === null, `count ${n}`).toBe(readAsk({ ...cost, touches: n }) !== "bad_request");
+    expect([askProblem({ amount: 19.999 }), askProblem({ touches: 2_000_000 })]).toEqual([expect.stringContaining("whole cents"), expect.stringContaining("1,000,000 at most")]);
+  });
+
   it("reshapes Salesforce's answer field by field", () => {
     const q = shapeQueue({
       asOf: "2026-12-21T15:00:00.000+0000", me: STAFF,
@@ -70,11 +77,22 @@ describe("approval requests: what the app accepts", () => {
 describe("the Approvals page", () => {
   it("lists what waits for a decision oldest first, as it says it does", () => {
     const at = (day: number) => `2026-12-${day}T15:00:00.000Z`;
-    // Salesforce sends the newest request first (WCF_AppApprovals: ORDER BY Requested_On__c DESC), and so does the sample data.
+    // The answer comes in whatever order Salesforce has it: the page puts it in its own.
     const q = shapeQueue({ asOf: at(21), me: STAFF, types: [], requests: [20, 18, 12].map((day, k) => (
-      { id: `a2AWK0000000AAAAA${k}`, type: "message", status: "Waiting", title: `Asked on the ${day}th`, requestedOn: at(day), part: day === 18 ? null : "approver", canDecide: day !== 18 })) });
+      { id: `a2AWK0000000AAAAA${k}`, type: "message", status: "Waiting", title: `Asked on the ${day}th`, requestedOn: at(day), part: day === 18 ? null : "approver", canDecide: day !== 18, needsYes: day !== 18 })) });
     expect(q.requests.map((r) => r.title)).toEqual(["Asked on the 20th", "Asked on the 18th", "Asked on the 12th"]);
     expect(waitingForMe(q.requests).map((r) => r.title)).toEqual(["Asked on the 12th", "Asked on the 20th"]);
+  });
+});
+
+describe("a list of requests that didn't all fit", () => {
+  const row = (k: number, status: string, day: number) => ({ id: `a2AWK0000000AAAAA${k}`, type: "message", status, title: `T${k}`, requestedOn: `2026-12-${day}T15:00:00.000Z`, mine: true });
+  it("says how many are missing, and lists the newest first", () => {
+    const q = shapeQueue({ requests: [row(0, "Waiting", 12), row(1, "Done", 20)], missing: 4 });
+    expect(newestFirst(q.requests).map((r) => r.title)).toEqual(["T1", "T0"]);
+    expect([cutShort(q, "mine"), cutShort(q, "all"), cutShort(q, "waiting")]).toEqual(["4 older requests aren't in this list.", "4 older requests aren't in this list.", null]);
+    expect(cutShort(shapeQueue({ requests: [row(0, "Waiting", 12)], missing: 1 }), "waiting")).toMatch(/^1 more request didn't fit here\./);
+    expect(cutShort(shapeQueue({ requests: [row(0, "Waiting", 12)] }), "all")).toBeNull();
   });
 });
 
@@ -202,6 +220,23 @@ describe("sample data (localhost only)", () => {
     expect(await (await post(`/api/approvals/${asked.id}/decide`, { decision: "approve" })).json()).toEqual({ error: "own_request" });
   });
 
+  it("approvals: the named second person's yes is the second part, and nobody is asked again for a yes they gave", () => {
+    const me = "Sample Staff", lead = "Sample Program Lead", trainer = "Sample Trainer";
+    setMockApprovers("message", { second: "Always", secondApprover: me });
+    const ask = () => mockAsk(trainer, { type: "message", title: "T", reason: "R", after: "Words", audience: "All", touches: 3 }) as ApprovalRequest;
+    const waits = (who: string, id: string) => waitingForMe(shapeQueue(mockQueue(who)).requests).some((r) => r.id === id);
+    const a = ask();
+    const first = mockDecide(me, a.id, "approve", null) as ApprovalRequest;
+    expect([first.status, first.approvals.map((x) => x.part), first.needsYes, first.canRefer]).toEqual(["Waiting", ["second"], false, true]);
+    expect([waits(me, a.id), waits(lead, a.id)]).toEqual([false, true]);
+    expect(() => mockDecide(me, a.id, "approve", null)).toThrow();
+    expect((mockDecide(lead, a.id, "approve", null) as ApprovalRequest).status).toBe("Approved");
+    // The other way round: the approver's part first, and it leaves that list while the second one is missing.
+    const b = ask();
+    mockDecide(lead, b.id, "approve", null);
+    expect([waits(lead, b.id), waits(me, b.id)]).toEqual([false, true]);
+  });
+
   it("board: a draft is issued only when ready, and the packet handed out is the frozen one", async () => {
     const o = await (await call(m, `${LOCAL}/api/board`, { cookie })).json<BoardOverview>();
     expect(o.roles).toMatchObject({ secretary: true, chair: true });
@@ -263,6 +298,19 @@ describe("sample data (localhost only)", () => {
     const after = item(second.cycle);
     expect([after.recusals, after.ownerId, after.dueOn, after.carryForwardOn], "moving one date erased the recusals, the owner and the due date")
       .toEqual(["Sample Director Two", "005SAMPLE000000002", "2027-03-01", "2027-04-20"]);
+  });
+
+  it("board: after a formal outcome the Secretary can still change who follows through and by when, and nothing else", async () => {
+    const o = await (await call(m, `${LOCAL}/api/board`, { cookie })).json<BoardOverview>();
+    const past = o.cycles.find((c) => c.packetId === "2026-Q4-BR01")!;
+    const cy = await (await call(m, `${LOCAL}/api/board/cycle/${past.id}`, { cookie })).json<BoardCycle>();
+    const done = cy.items.find((x) => x.disposition === "Approved")!;
+    expect([followThroughOpen({ disposition: "Approved", completedOn: null }), followThroughOpen({ disposition: "Approved", completedOn: "2026-12-01" }), followThroughOpen({ disposition: "Not approved", completedOn: null })]).toEqual([true, false, false]);
+    const saved = await (await post("/api/board/closeout", { itemId: done.id, ownerId: "005SAMPLE000000002", dueOn: "2027-05-01" })).json<{ cycle: BoardCycle }>();
+    const now = saved.cycle.items.find((x) => x.id === done.id)!;
+    expect(now).toEqual({ ...done, ownerId: "005SAMPLE000000002", owner: "Sample Coordinator", dueOn: "2027-05-01" });
+    expect(await (await post("/api/board/closeout", { itemId: done.id, disposition: "Not approved" })).json()).toEqual({ error: "decision_is_final" });
+    expect(await (await post("/api/board/closeout", { itemId: done.id, ownerId: null })).json()).toEqual({ error: "owner_and_due_required" });
   });
 
   it("board: a new revision of a signed document can be issued to the seats that signed the last one", async () => {
@@ -341,11 +389,11 @@ describe("as the signed-in user in Salesforce", () => {
     const cookie = await staff();
     const r = await call(e, `${APP}/api/approvals/${REQ}/decide`, { cookie, method: "POST", write: true, body: JSON.stringify({ decision: "decline", note: "Private reason" }) });
     expect([r.status, await r.json()]).toEqual([400, { error: "own_request" }]);
-    const ask = await call(e, `${APP}/api/approvals/request`, { cookie, method: "POST", write: true,
+    const ask = await call(e, `${APP}/api/approvals/request`, { cookie, method: "POST", write: true, headers: { "X-WCF-Save": "press-0000000000000009" },
       body: JSON.stringify({ type: "message", title: "T", reason: "Secret reason", after: "Words", audience: "All", touches: 3 }) });
     expect(ask.status).toBe(200);
     expect(posted.find((p) => p.path.endsWith("/request"))!.body).toEqual({ type: "message", title: "T", reason: "Secret reason", after: "Words", audience: "All",
-      touches: 3, before: null, purpose: null, scope: null, delivery: null, evidence: null, recovery: null, clinical: false });
+      touches: 3, before: null, purpose: null, scope: null, delivery: null, evidence: null, recovery: null, clinical: false, saveKey: "press-0000000000000009" });
     expect(seen.filter((s) => s.url.includes("/apexrest/")).every((s) => s.auth === "Bearer access-1")).toBe(true);
     const log = await env.DB.prepare("SELECT action, record_id, outcome, detail FROM audit_log WHERE action LIKE 'approvals.%' ORDER BY id").all();
     expect(log.results).toEqual([
@@ -378,6 +426,31 @@ describe("as the signed-in user in Salesforce", () => {
     expect(await sha256Bytes(bytes)).toBe(sent.fingerprint);
     const log = await env.DB.prepare("SELECT action, record_id, outcome FROM audit_log WHERE action LIKE 'board.%'").all();
     expect(log.results).toEqual([{ action: "board.issue", record_id: CYCLE, outcome: "ok" }]);
+  });
+});
+
+describe("one press of Send request", () => {
+  const body = { type: "message", title: "T", reason: "R", after: "Words", audience: "All", touches: 3 };
+  const KEY = "press-0000000000000001";
+  it("is one request, however often it is sent, and another press makes another one", async () => {
+    resetApprovalsMock();
+    const m = makeEnv({ DEV_MOCK: "1" }), cookie = cookieFrom(await call(m, `${LOCAL}/auth/login`));
+    const send = async (key: string | null) =>
+      (await (await call(m, `${LOCAL}/api/approvals/request`, { cookie, method: "POST", write: true, headers: key ? { "X-WCF-Save": key } : {}, body: JSON.stringify(body) })).json<ApprovalRequest>()).id;
+    const first = await send(KEY);
+    expect(await send(KEY)).toBe(first);
+    expect(new Set([first, await send("press-0000000000000002"), await send(null)]).size).toBe(3);
+  });
+
+  it("carries a key of its own from the page", async () => {
+    // Loaded this way because the page's code is typechecked with the browser's types, not these.
+    const { api } = (await Object.values(import.meta.glob("../src/lib/api.ts"))[0]()) as { api: { askApproval: (ask: unknown) => Promise<unknown> } };
+    let page: { key: string | null; body: string } | null = null;
+    vi.stubGlobal("fetch", async (_: string, init: RequestInit) => { page = { key: new Headers(init.headers).get("X-WCF-Save"), body: String(init.body) }; return json({ id: REQ }); });
+    await api.askApproval({ type: "message", title: "T", reason: "R" });
+    vi.unstubAllGlobals();
+    expect(page!.key).toMatch(/^[A-Za-z0-9-]{16,40}$/);
+    expect(page!.body).not.toContain(page!.key!);
   });
 });
 

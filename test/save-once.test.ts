@@ -49,6 +49,21 @@ describe("a workout or a workbook note sent twice with one key (sample data)", (
   });
 });
 
+describe("staff time sent twice with one key (sample data)", () => {
+  it("is there once, and without a key it is more time", async () => {
+    const e = makeEnv({ DEV_MOCK: "1" }), L = "http://localhost:5173";
+    const cookie = ((await call(e, `${L}/auth/login`)).headers as unknown as { getSetCookie(): string[] }).getSetCookie().map((x) => x.split(";")[0]).join("; ");
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+    const count = async () => ((await (await call(e, `${L}/api/time?from=${today}&to=${today}`, { cookie })).json()) as { entries: unknown[] }).entries.length;
+    const send = async (p: string, body: unknown, key?: string) => (await call(e, `${L}/api/time${p}`, { cookie, write: true, method: "POST", body: JSON.stringify(body), headers: key ? { "X-WCF-Save": key } : {} })).status;
+    for (const [i, [p, body]] of ([["/save", { workedOn: today, minutes: 7, activity: "Grants", program: "General", note: "" }], ["/outreach", { outreachId: "a0XSAMPLE0000001", minutes: 5 }]] as const).entries()) {
+      const before = await count(), key = `press-time-00000000000${i}`;
+      expect([await send(p, body, key), await send(p, body, key), await count()], p).toEqual([200, 200, before + 1]);
+      expect([await send(p, body), await count()], p).toEqual([200, before + 2]);
+    }
+  });
+});
+
 describe("a staff save whose answer never came", () => {
   it("may be there; a page or a search that didn't load never is, nor a plain refusal", () => {
     expect(maybeSaved("/api/time/start", "POST", "salesforce_unavailable")).toBe(true);

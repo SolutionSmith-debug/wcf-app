@@ -352,11 +352,13 @@ export function mockBoardPost(op: string, b: Raw): unknown {
       if (!i) break;
       const ic = cycleOf(i.cycleId);
       if (!ic || ic.status !== "Closed") refuse("cycle_not_closed");
-      if ((FORMAL as readonly unknown[]).includes(i.disposition)) refuse("decision_is_final");
       const next: Raw = { ...i };
       pick(b, { actionPath: "actionPath", verifiedBy: "verifiedBy", verifiedOn: "verifiedOn", basis: "basis", recordUrl: "recordUrl", meetingSummary: "meetingSummary",
         effectiveAt: "effectiveAt", disposition: "disposition", revision: "dispositionRevision", recusals: "recusals", ownerId: "ownerId", dueOn: "dueOn",
         carryForwardOn: "carryForwardOn" }, next);
+      // A formal outcome is final: only who follows through, by when, and the day it is carried to can still change.
+      if ((FORMAL as readonly unknown[]).includes(i.disposition) && ["actionPath", "verifiedBy", "verifiedOn", "basis", "recordUrl", "meetingSummary", "effectiveAt", "disposition",
+        "dispositionRevision", "recusals"].some((k) => (next[k] ?? null) !== (i[k] ?? null))) refuse("decision_is_final");
       const d = next.disposition;
       const committee = ic!.kind === "Committee";
       const allowed = committee ? ["Pending formal action", "Information only", "Recommended to the board", "Not recommended", "Approved within committee authority", "Deferred", "Withdrawn"]

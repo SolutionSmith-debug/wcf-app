@@ -179,6 +179,42 @@ public without sharing class WCF_CohortSeats {
             update new WCF_Seat_Offer__c(Id = o.Id, Offer_Key__c = (key + '#' + past.size()).left(KEY_MAX));
         }
     }
+
+    /**
+     * After two records of one person became one, or were taken apart again, each of their offers gets the key of whoever it is
+     * with now. A key is held once for each person and class: an open offer comes first, and a closed one steps aside.
+     */
+    public static void rekey(Set<Id> people) {
+        Map<String, List<WCF_Seat_Offer__c>> byKey = new Map<String, List<WCF_Seat_Offer__c>>();
+        for (WCF_Seat_Offer__c o : [SELECT Id, Contact__c, Cohort__c, Status__c, Offer_Key__c FROM WCF_Seat_Offer__c
+                WHERE Contact__c IN :people AND Cohort__c != null ORDER BY Offered_On__c DESC NULLS LAST, Id DESC LIMIT 1000]) {
+            String key = keyOf(o.Contact__c, o.Cohort__c);
+            if (!byKey.containsKey(key)) byKey.put(key, new List<WCF_Seat_Offer__c>());
+            byKey.get(key).add(o);
+        }
+        List<WCF_Seat_Offer__c> aside = new List<WCF_Seat_Offer__c>(), holds = new List<WCF_Seat_Offer__c>();
+        for (String key : byKey.keySet()) {
+            WCF_Seat_Offer__c holder;
+            for (WCF_Seat_Offer__c o : byKey.get(key)) if (o.Status__c == OFFERED) { holder = o; break; }
+            // One staff set aside (freeKey) stays aside, so the class can still be offered again.
+            if (holder == null) for (WCF_Seat_Offer__c o : byKey.get(key)) if (o.Offer_Key__c != null && !o.Offer_Key__c.contains('#')) { holder = o; break; }
+            Set<String> used = new Set<String>();
+            for (WCF_Seat_Offer__c o : byKey.get(key)) if (o.Offer_Key__c != null) used.add(o.Offer_Key__c.toLowerCase());
+            Integer n = 1;
+            for (WCF_Seat_Offer__c o : byKey.get(key)) {
+                if (holder != null && o.Id == holder.Id) {
+                    if (o.Offer_Key__c == null || !o.Offer_Key__c.equalsIgnoreCase(key)) holds.add(new WCF_Seat_Offer__c(Id = o.Id, Offer_Key__c = key));
+                } else if (o.Offer_Key__c == null || !o.Offer_Key__c.toLowerCase().startsWith(key.toLowerCase() + '#')) {
+                    while (used.contains((key + '#' + n).toLowerCase())) n++;
+                    used.add((key + '#' + n).toLowerCase());
+                    aside.add(new WCF_Seat_Offer__c(Id = o.Id, Offer_Key__c = (key + '#' + n).left(KEY_MAX)));
+                }
+            }
+        }
+        // Apart, because a key has to be let go before another offer can take it.
+        if (!aside.isEmpty()) update aside;
+        if (!holds.isEmpty()) update holds;
+    }
     static String keyOf(Id contactId, Id cohortId) { return String.valueOf(contactId) + ':' + String.valueOf(cohortId); }
 
     /** Invocable for a staff button or a flow: make offers for the open seats in the given cohorts. */

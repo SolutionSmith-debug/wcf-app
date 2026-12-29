@@ -579,6 +579,7 @@ public without sharing class WCF_PersonMerge {
                 update s;
                 ch.put(STUDY, val(gone, STUDY));
             }
+            WCF_CohortSeats.rekey(new Set<Id>{ keepId });
         } finally {
             moving = false;
             WCF_ProgramRemoval.applying = false;
@@ -682,6 +683,7 @@ public without sharing class WCF_PersonMerge {
             bothSignedUp(rows, extra, keepId, back, u);
             putBack(rows, keepId, back, u);
             putBackExtras(extra, keepId, back, u);
+            WCF_CohortSeats.rekey(new Set<Id>{ keepId, back });
             result.put('undo', new Map<String, Object>{ 'moved' => u.moved, 'remade' => u.remade, 'left' => u.left, 'kept' => u.kept, 'notFilled' => u.notFilled, 'errors' => u.errors });
             update new WCF_Merge__c(Id = mid, Status__c = UNDONE, Undone_On__c = System.now(), Undone_By__c = UserInfo.getUserId(), Undo_Reason__c = reason, Gone_Id__c = back,
                 Result__c = JSON.serialize(result));

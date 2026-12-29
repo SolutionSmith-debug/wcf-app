@@ -4361,7 +4361,8 @@ describe("blood work: a member reaches only their own", () => {
     expect(await a.post(L, good)).toEqual({ status: 409, body: { error: "labs_full" } });
     const rows = (await env.DB.prepare("SELECT * FROM audit_log WHERE action = 'member.labs'").all<{ detail: string }>()).results;
     expect(rows.map((r) => r.detail)).toEqual(["blood test saved"]);
-    expect(JSON.stringify(rows)).not.toMatch(/Glucose|91|2026-12-01|Made-up/);
+    // Without the row's number and time: now and then their digits hold a 91.
+    expect(JSON.stringify(rows.map((r) => ({ ...r, id: 0, at: 0 })))).not.toMatch(/Glucose|91|2026-12-01|Made-up/);
   });
 });
 

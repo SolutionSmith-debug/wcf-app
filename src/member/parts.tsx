@@ -331,20 +331,25 @@ export function useBoxes(errorText: (e: unknown) => string, boxes: readonly Box[
 export const BotAsks = ({ on }: { on: boolean }) => <p className={on ? "notice-plain" : "sr-only"} role="status">{on ? "One more step: finish the security check here to carry on." : ""}</p>;
 
 /** The warning before sign-out. */
-export function StillThere({ minutes, onStay, onOut }: { minutes: number; onStay: () => void; onOut: () => void }) {
+export function StillThere({ minutes, cant, msg, onStay, onOut }: { minutes: number; cant: boolean; msg: { ok: boolean; text: string } | null; onStay: () => void; onOut: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
+  // Each button's trouble is its own: only the last one pressed says something.
+  const [last, setLast] = useState<"stay" | "out">("stay");
+  const stay = () => { setLast("stay"); onStay(); };
   useEffect(() => {
     const d = ref.current;
     d?.showModal();
     return () => d?.close();
   }, []);
   return (
-    <dialog ref={ref} className="still" aria-labelledby="still-h" aria-describedby="still-p" onCancel={(e) => { e.preventDefault(); onStay(); }}>
+    <dialog ref={ref} className="still" aria-labelledby="still-h" aria-describedby="still-p" onCancel={(e) => { e.preventDefault(); stay(); }}>
       <h2 id="still-h">Are you still there?</h2>
       <p id="still-p">To keep your information private, you&rsquo;ll be signed out in about {minutes} minute{minutes === 1 ? "" : "s"}.</p>
+      {last === "stay" ? cant && <p className="error" role="alert">We couldn&rsquo;t reach WCF, so that didn&rsquo;t work. Check your internet connection, then press Stay signed in again.</p>
+        : msg && !msg.ok && <p className="error" role="alert">{msg.text}</p>}
       <div className="search-row">
-        <button type="button" className="btn-red" onClick={onStay}>Stay signed in</button>
-        <button type="button" className="btn-line" onClick={onOut}>Sign out now</button>
+        <button type="button" className="btn-red" onClick={stay}>Stay signed in</button>
+        <button type="button" className="btn-line" onClick={() => { setLast("out"); onOut(); }}>Sign out now</button>
       </div>
     </dialog>
   );
@@ -354,8 +359,10 @@ export function StillThere({ minutes, onStay, onOut }: { minutes: number; onStay
  * The terms and the privacy notice have to be opened before anyone can agree to them (Seth, Dec 28 2026: "it should pull up the
  * agreement page first"). Which ones were opened is known only while this page is open, and is never sent.
  */
-function useNotices() {
+function useNotices(version = "") {
   const [seen, setSeen] = useState({ terms: false, privacy: false });
+  // Changed again while the page was open: what was opened before doesn't count.
+  useEffect(() => setSeen({ terms: false, privacy: false }), [version]);
   const link = (which: "terms" | "privacy", words: string, className?: string) => {
     const opened = () => setSeen((o) => ({ ...o, [which]: true }));
     return <a className={className} href={`/member/${which}`} target="_blank" rel="noopener" onClick={opened} onAuxClick={(e) => { if (e.button === 1) opened(); }}>{words}<span className="sr-only"> (opens in a new tab)</span></a>;
@@ -377,9 +384,9 @@ export function Agree({ checked, onChange, wrong }: { checked: boolean; onChange
 }
 
 /** The terms or privacy notice changed since this member last agreed to them. */
-export function NoticesChanged({ refresh }: { refresh: () => Promise<void> }) {
+export function NoticesChanged({ version, refresh }: { version: string; refresh: () => Promise<void> }) {
   const a = useAction(memberError);
-  const n = useNotices();
+  const n = useNotices(version);
   return (
     <section className="notice-plain" aria-label="Changed notices">
       <p>We changed our terms or privacy notice since you last agreed to them. Open both and read what&rsquo;s new, then agree.</p>
@@ -387,7 +394,10 @@ export function NoticesChanged({ refresh }: { refresh: () => Promise<void> }) {
       <Message near msg={a.msg} />
       <button type="button" className="btn-line" disabled={a.busy} onClick={() => void a.run(async () => {
         if (n.missing) throw new ApiError(0, n.missing);
-        await memberApi.acceptNotices();
+        await memberApi.acceptNotices(version).catch(async (e: unknown) => {
+          if (e instanceof ApiError && e.code === "notices_changed") await refresh();
+          throw e;
+        });
         await refresh();
       })}>I&rsquo;ve read them and agree</button>
     </section>

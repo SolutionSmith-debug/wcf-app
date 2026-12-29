@@ -13,10 +13,39 @@
 public without sharing class WCF_BoardShare {
     /** Permission sets a board-only user may hold. */
     static final Set<String> BOARD_SETS = new Set<String>{ 'WCF_Board_Director', 'WCF_Board_Chair', 'WCF_Board_Secretary' };
-    /** Records a board-only user must not be able to open. Those not in this org are skipped. */
-    static final List<String> SENSITIVE = new List<String>{ 'Contact', 'Account', 'Lead', 'Opportunity', 'Case', 'Campaign', 'Program_Enrollment__c', 'Placement__c',
-        'WCF_Outreach__c', 'Cohort__c', 'Dog__c', 'WCF_Dog_Heat__c', 'WCF_Handler_Upload__c', 'WCF_Approval_Request__c', 'Session_Feedback__c', 'WCF_Quiz_Attempt__c',
-        'WCF_Assessment__c', 'WCF_Module_Progress__c' };
+    /**
+     * Records a board-only user must not be able to open: every kind with someone's details, health, money, community words or
+     * staff work in it. Those not in this org are skipped. A new kind of record goes here, or on the short list of kinds with
+     * nothing private in test/board-access.test.ts, which fails until it is on one of them.
+     */
+    static final List<String> SENSITIVE = new List<String>{
+        // People, programs and what staff write about them.
+        'Contact', 'Account', 'Lead', 'Case', 'Campaign', 'Program_Enrollment__c', 'Placement__c', 'Attendance__c', 'Wave_Schedule__c',
+        'Zoom_Event__c', 'Makeup_Video__c', 'WCF_Outreach__c', 'Cohort__c', 'WCF_Seat_Offer__c', 'WCF_Program_Removal__c', 'WCF_Class_Note__c',
+        'WCF_Buddy_Call__c', 'Session_Feedback__c', 'Evaluation__c', 'Incident__c', 'npe4__Relationship__c', 'WCF_Merge__c', 'WCF_Staff_Message__c',
+        'WCF_Doctor__c', 'WCF_Doctor_Contact__c', 'WCF_Form_Error__c',
+        // Scores, health and answers.
+        'Assessment_Result__c', 'WCF_Assessment__c', 'WCF_Checkin_Draft__c', 'WCF_App_Draft__c', 'WCF_Application_Health__c', 'WCF_Lab_Report__c',
+        'WCF_Lab_Line__c', 'WCF_Quiz_Attempt__c', 'WCF_Module_Progress__c', 'WCF_Workbook_Entry__c', 'WCF_Workbook_Faq__c', 'WCF_Form_Time__c',
+        // Dogs and the people they go to.
+        'Dog__c', 'Litter__c', 'Dog_Follow_Up__c', 'Dog_Behavior_Assessment__c', 'Training_Record__c', 'WCF_Applicant_Dog__c', 'WCF_Reference__c',
+        'WCF_Reference_Contact__c', 'WCF_Dog_Heat__c', 'WCF_Dog_Test__c', 'WCF_Dog_DNA__c', 'WCF_Dog_Emergency__c', 'WCF_Handler_Upload__c',
+        'WCF_Practice_Session__c', 'WCF_Command_Level__c', 'WCF_Training_Session__c',
+        // Community and fitness.
+        'WCF_Community_Post__c', 'WCF_Community_Message__c', 'WCF_Community_Conversation__c', 'WCF_Community_Member__c',
+        'WCF_Community_Membership__c', 'WCF_Community_Block__c', 'WCF_Community_Report__c', 'WCF_Community_Setting__c', 'WCF_Workout_Log__c',
+        'WCF_Lift_Log__c', 'WCF_Member_Workout__c', 'WCF_Challenge_Entry__c', 'WCF_Fitness_Choice__c', 'WCF_Leader_Result__c',
+        // Money, donors and volunteers.
+        'Opportunity', 'npe01__OppPayment__c', 'npe03__Recurring_Donation__c', 'npsp__Grant_Deadline__c', 'WCF_Donation__c',
+        'WCF_Donation_Config__c', 'WCF_Stripe_Event__c', 'WCF_Donor_Thanks__c', 'WCF_Saved_Thanks__c', 'Fee_Waiver_Code__c', 'GW_Volunteers__Volunteer_Hours__c',
+        'GW_Volunteers__Volunteer_Job__c', 'GW_Volunteers__Volunteer_Shift__c', 'WCF_Volunteer_Agreement__c', 'WCF_Event_Plan__c',
+        'WCF_Event_Guest__c', 'WCF_Event_Table__c', 'WCF_Event_Role__c', 'WCF_Event_Note__c', 'WCF_Event_Check__c', 'WCF_Event_Cost__c',
+        'WCF_Event_Income__c',
+        // Staff.
+        'WCF_Approval_Request__c', 'WCF_Team_Post__c', 'WCF_Team_Step__c', 'WCF_Team_Read__c', 'WCF_Time_Entry__c', 'WCF_Staff_Cost_Rate__c',
+        'WCF_Access_Change__c', 'WCF_Access_Review__c', 'WCF_Alert_Inbox__c', 'WCF_Alert_Recipient__c', 'WCF_Alert_Setting__c',
+        'WCF_State_Registration__c', 'WCF_State_Filing__c'
+    };
 
     public static void shareCycles(Set<Id> cycleIds) {
         List<WCF_Board_Cycle__c> cycles = [SELECT Id, Responder__c, (SELECT Seat__r.User__c, Seat__r.Active__c, Seat__r.Access_Verified_On__c FROM Recipients__r)

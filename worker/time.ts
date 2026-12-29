@@ -8,6 +8,7 @@
 import { Hono } from "hono";
 import { useMock } from "./data";
 import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, type C } from "./guard";
+import { sampleOnce, saveKey } from "./save-key";
 import { SalesforceError, apex } from "./salesforce";
 import { audit } from "./session";
 import type { Env, StaffSession, Vars } from "./types";
@@ -248,6 +249,10 @@ function mockId(): string {
   return `a0TSAMPLE${String(s.n).padStart(7, "0")}`;
 }
 
+/** A new sample entry, once for each press of Save. */
+const mockAdd = (key: string | null, make: () => MockEntry): TimeEntry =>
+  mockEntryOut(sampleOnce("time", key, () => { const x = make(); mockStore().entries.push(x); return x; }));
+
 // ── routes ───────────────────────────────────────────────────────────────────
 
 const okId = (c: C) => (id: string) => isSfId(id) || (useMock(c.env, c.req.url) && SAMPLE_ID.test(id));
@@ -290,7 +295,7 @@ timeStaff.get("/", async (c) => {
 timeStaff.post("/save", requireAppWrite, async (c) => {
   const r = checkEntry(await jsonObject(c), todayEt(), okId(c));
   if (!r.ok) return c.json({ error: r.error }, 400);
-  const v = r.value;
+  const v = r.value, key = v.id ? null : saveKey(c);
   if (useMock(c.env, c.req.url)) {
     const s = mockStore();
     const fn = functionOf(v.activity, v.program);
@@ -301,13 +306,11 @@ timeStaff.post("/save", requireAppWrite, async (c) => {
       Object.assign(x, { workedOn: v.workedOn, minutes: v.minutes, activity: v.activity, program: v.program, fn, note: v.note });
       return c.json({ entry: mockEntryOut(x) });
     }
-    const x: MockEntry = { owner: ME, id: mockId(), workedOn: v.workedOn, minutes: v.minutes, startedAt: null, activity: v.activity as TimeEntry["activity"],
-      program: v.program as TimeEntry["program"], fn, note: v.note, personId: null, personName: null, source: "Entered", locked: false };
-    s.entries.push(x);
-    return c.json({ entry: mockEntryOut(x) });
+    return c.json({ entry: mockAdd(key, () => ({ owner: ME, id: mockId(), workedOn: v.workedOn, minutes: v.minutes, startedAt: null, activity: v.activity as TimeEntry["activity"],
+      program: v.program as TimeEntry["program"], fn, note: v.note, personId: null, personName: null, source: "Entered", locked: false })) });
   }
   try {
-    const entry = cleanEntry(obj(obj(await call(c, "POST", "/save", undefined, { ...v, note: v.note || null })).entry));
+    const entry = cleanEntry(obj(obj(await call(c, "POST", "/save", undefined, { ...v, note: v.note || null, ...(key ? { key } : {}) })).entry));
     if (!entry) return c.json({ error: "salesforce_unavailable" }, 502);
     await log(c, "time.save", "ok", entry.id, v.id ? "changed" : "added");
     return c.json({ entry });
@@ -387,18 +390,17 @@ timeStaff.post("/stop", requireAppWrite, async (c) => {
 timeStaff.post("/outreach", requireAppWrite, async (c) => {
   const b = await jsonObject(c);
   if (!b || !only(b, ["outreachId", "minutes"]) || typeof b.outreachId !== "string") return c.json({ error: "bad_request" }, 400);
-  const outreachId = b.outreachId;
+  const outreachId = b.outreachId, key = saveKey(c);
   const mockMode = useMock(c.env, c.req.url);
   if (!(isSfId(outreachId) || (mockMode && /^a0XSAMPLE[0-9]{7}$/.test(outreachId)))) return c.json({ error: "bad_request" }, 400);
   if (typeof b.minutes !== "number" || !Number.isInteger(b.minutes) || b.minutes < 1 || b.minutes > OUTREACH_MAX_MINUTES) return c.json({ error: "bad_minutes" }, 400);
   if (mockMode) {
-    const x: MockEntry = { owner: ME, id: mockId(), workedOn: todayEt(), minutes: b.minutes, startedAt: null, activity: "Outreach and follow-up", program: "Resiliency",
-      fn: "Program services", note: "", personId: "003SAMPLE0000001", personName: "Sample Member", source: "After outreach", locked: false };
-    mockStore().entries.push(x);
-    return c.json({ entry: mockEntryOut(x) });
+    const minutes = b.minutes;
+    return c.json({ entry: mockAdd(key, () => ({ owner: ME, id: mockId(), workedOn: todayEt(), minutes, startedAt: null, activity: "Outreach and follow-up", program: "Resiliency",
+      fn: "Program services", note: "", personId: "003SAMPLE0000001", personName: "Sample Member", source: "After outreach", locked: false })) });
   }
   try {
-    const entry = cleanEntry(obj(obj(await call(c, "POST", "/outreach", undefined, { outreachId, minutes: b.minutes })).entry));
+    const entry = cleanEntry(obj(obj(await call(c, "POST", "/outreach", undefined, { outreachId, minutes: b.minutes, ...(key ? { key } : {}) })).entry));
     if (!entry) return c.json({ error: "salesforce_unavailable" }, 502);
     await log(c, "time.save", "ok", entry.id, "after-outreach");
     return c.json({ entry });

@@ -211,7 +211,7 @@ function shapeAccess(raw: unknown): AccessCheck {
   const o = obj(raw) ?? {};
   return {
     ok: o.ok === true,
-    problems: Array.isArray(o.problems) ? o.problems.slice(0, 40).flatMap((p) => (str(p, 300) ? [str(p, 300)!] : [])) : [],
+    problems: Array.isArray(o.problems) ? o.problems.slice(0, 200).flatMap((p) => (str(p, 300) ? [str(p, 300)!] : [])) : [],
     user: str(o.user, 121), license: str(o.license, 80), profile: str(o.profile, 80),
   };
 }
