@@ -18,7 +18,8 @@ import { TODO_AREAS, byUrgency, type TodoArea, type TodoData, type TodoItem, typ
 import { useMock } from "./data";
 import { handleSfError, isSfId, requireSession, sfAnswer, source, type C } from "./guard";
 import { staffDue } from "./handler-staff";
-import { mockMyTrack } from "./my-track";
+import { mockMyTrack, myTrack } from "./my-track";
+import { ChatPeople } from "./team-chat-people";
 import { SalesforceError, apex } from "./salesforce";
 import { shopConfigured } from "./shop";
 import { openOrders } from "./store";
@@ -175,6 +176,11 @@ todo.get("/", async (c) => {
   if (trouble && sf.status === "rejected") return c.json({ error: safeError(trouble) }, 502);
 
   const got = sf.status === "fulfilled" ? cleanTodo(sf.value, mock) : { tracks: [], areas: [], items: [], failed: [], store: false };
+  if (s.profileId && got.items.some((i) => i.area === "asks")) {
+    // Under a shared login: only what waits on this person, and who asked by name (team-chat-people.ts).
+    const asks = await (await ChatPeople.open(c.env, s)).asks(got.items.filter((i) => i.area === "asks"), (mock ? mockMyTrack(c.env) : await myTrack(c)).track);
+    got.items = [...got.items.filter((i) => i.area !== "asks"), ...asks.map(({ asker, toOne, ...i }) => ({ ...i, title: asker ? `${asker} asked` : i.title, detail: toOne ? "Asked you" : i.detail }))];
+  }
   const out: TodoData = {
     asOf: new Date().toISOString(), tracks: got.tracks, areas: got.areas, work: [], withOthers: {}, more, items: got.items, failed: got.failed,
     listFailed: sf.status === "rejected", shop: got.store && (mock || shopConfigured(c.env)),

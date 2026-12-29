@@ -138,6 +138,8 @@ export interface MyTime {
   lockDays: number;
   spendingAdmin: boolean;
   running: TimeEntry | null;
+  /** Somebody else on this shared login has a timer going, and a login has one at a time. */
+  othersTimer?: boolean;
   entries: TimeEntry[];
 }
 

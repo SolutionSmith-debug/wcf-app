@@ -20,7 +20,7 @@ export function LoginPage({ reason, returnTo, whose }: { reason: string | null; 
         <img className="login-lock" src="/lockup-white.png" alt="Warriors Choice Foundation" width="220" height="138" />
         <div className="redbar" aria-hidden="true" />
         <h1>Team Room</h1>
-        <p>Staff sign-in. Use your WCF Salesforce login. You'll see the same records Salesforce lets you see.</p>
+        <p>Staff sign-in. Use the WCF Salesforce login you were given. If it is shared, you give your own last name and PIN next.</p>
         {msg && <p className="notice" role="status">{msg}</p>}
         {/* A plain link (full navigation), not fetch: the sign-in happens on Salesforce's own page. */}
         <a className="btn-red block" href={href}>Log in with Salesforce</a>

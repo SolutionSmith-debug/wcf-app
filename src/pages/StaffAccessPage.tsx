@@ -9,6 +9,8 @@ import { accessErrorText, changeAccess, getStaffAccess, resultErrorText, saveSte
 import { AccessReviewPanel } from "../components/Governance";
 import { PageTabs } from "../components/PageTabs";
 import { Section } from "../components/Section";
+import { StaffProfiles } from "../components/StaffProfiles";
+import type { AccessTab } from "../lib/router";
 
 const roleCount = (n: number) => `${n} ${n === 1 ? "role" : "roles"}`;
 /** "Resiliency track", "Resiliency track and 1 role", "3 roles" or "no roles". What comes with the track isn't counted twice. */
@@ -21,9 +23,10 @@ const SENSITIVE = ROLE_NAMES.filter((r) => roleInfo(r).sensitive);
 /** Everything but the everyday roles, one fold for each kind. */
 const FOLDS = (Object.keys(AREAS) as Area[]).filter((a) => a !== "everyday");
 
-const TabRow = ({ tab }: { tab: "roles" | "review" }) => (
+const TabRow = ({ tab }: { tab: AccessTab }) => (
   <PageTabs label="Staff access" tabs={[
     { href: "/staff-access", label: "Roles", on: tab === "roles" },
+    { href: "/staff-access?tab=profiles", label: "Profiles", on: tab === "profiles" },
     { href: "/staff-access?tab=review", label: "Quarterly access review", on: tab === "review" },
   ]} />
 );
@@ -33,8 +36,18 @@ const TabRow = ({ tab }: { tab: "roles" | "review" }) => (
  * (Salesforce admins; Seth, Dec 28 2026: "should be moved under staff access"). Each tab keeps its own rule, so one can be
  * closed to somebody who may open the other.
  */
-export function StaffAccessPage({ tab }: { tab: "roles" | "review" }) {
+export function StaffAccessPage({ tab }: { tab: AccessTab }) {
   if (tab === "roles") return <Roles />;
+  if (tab === "profiles") return (
+    <>
+      <div className="page-head">
+        <h1>Staff access</h1>
+        <p className="fresh">The people who share each Salesforce login. Each one signs in with their last name and a PIN only they know, so what they do carries their name.</p>
+      </div>
+      <TabRow tab="profiles" />
+      <StaffProfiles />
+    </>
+  );
   return (
     <>
       <div className="page-head">

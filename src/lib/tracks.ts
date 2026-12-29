@@ -8,6 +8,9 @@ export type TrackKey = (typeof TRACK_KEYS)[number];
 export const isTrackKey = (x: unknown): x is TrackKey => typeof x === "string" && (TRACK_KEYS as readonly string[]).includes(x);
 export const TRACK_LABEL: Record<TrackKey, string> = { resiliency: "Resiliency", facilitator: "Class facilitator", k9: "Canine operations", community: "Community relations" };
 
+/** Each track by its permission set group in Salesforce. */
+export const TRACK_OF = { WCF_Resiliency_Track: "resiliency", WCF_Facilitator_Track: "facilitator", WCF_Canine_Track: "k9", WCF_Community_Track: "community" } as const satisfies Record<string, TrackKey>;
+
 /** Custom permissions that open a page of their own. Keep in step with WCF_AppApi.MENU_ROLES. */
 export const MENU_ROLES = [
   "WCF_Weekly_Checks", "WCF_Participant_Progress", "WCF_Store_Orders", "WCF_Shop_Manager", "WCF_Website_Events", "WCF_Community_Moderator", "WCF_Fitness_Viewer", "WCF_Lab_Viewer", "WCF_Donor_Pages", "WCF_Development", "WCF_Spending_Admin",

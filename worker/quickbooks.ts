@@ -20,7 +20,7 @@ import type { Books, BooksAnswer, BooksRow } from "../src/lib/books";
 import { open, randomToken, seal, sha256Hex } from "./crypto";
 import { useMock } from "./data";
 import { todayEt } from "./development";
-import { handleSfError, requireAppWrite, requireSession, type C } from "./guard";
+import { handleSfError, needsProfile, requireAppWrite, requireSession, type C } from "./guard";
 import { stripeBooksReady } from "./books-stripe";
 import { apex } from "./salesforce";
 import { audit, loadSession, now } from "./session";
@@ -340,7 +340,7 @@ export async function quickbooksCallback(c: C): Promise<Response> {
   let w: Which = "books"; // until the one-time value says which was asked for
   const back = (said: string) => c.redirect(`${ABOUT[w].page}?quickbooks=${said}`, 302);
   const signedIn = await loadSession(c);
-  if (!signedIn.ok) return c.redirect("/login?error=expired", 302);
+  if (!signedIn.ok || needsProfile(c.env, signedIn.session)) return c.redirect("/login?error=expired", 302);
   const s = signedIn.session, q = (k: string) => c.req.query(k) ?? "";
   if (useMock(c.env, c.req.url)) return back("failed");
   const state = q("state"), code = q("code"), company = q("realmId");

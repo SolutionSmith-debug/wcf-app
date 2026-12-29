@@ -37,7 +37,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   someone not in Resiliency, weekly checks while a class runs or one is still open, Graduates once they finish. If that can't be read,
   every page shows. It only shapes the menu. The course has no page of its own: it is "About the course" on My class (`AboutCourse.tsx`).
 - **Salesforce is the system of record.** D1 holds only sign-in data: staff sessions (tokens
-  AES-GCM encrypted), one-time OAuth state, member accounts (hashed password, hashed email
+  AES-GCM encrypted), staff profiles (name, login, linked record) with scrambled PINs, who wrote which Team chat message and whose a time entry is (never the words or a note), one-time OAuth state, member accounts (hashed password, hashed email
   address, Salesforce Contact Id, passkey public keys), member sessions, known devices, short-lived codes,
   invitations (and, for a sign-up staff have to check, the name typed, encrypted until it's settled), slow-down counts, held emails (encrypted), photo and video storage counts, staff
   last-visit times ("since you were last here"), the QuickBooks and Google mail connections' encrypted keys and an audit log. No copies of people's records. Drafts of member forms go to Salesforce, not D1.
@@ -659,6 +659,18 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Never put a safety, score, money, board, agent or super admin role in a track. A new staff page, follow-up reason or
   program record says which track it belongs to: `src/lib/tracks.ts`, `WCF_AppTracks`, the `WCF_Track_*` permission sets.
   `WCF_App_User` opens no program records.
+
+## People under a shared staff login (Seth, Dec 29 2026)
+- One Salesforce login for each block of work, shared, and then "a separate screen where each individual signs in with a profile underneath that, so we can track individual usage": last name and a 6-digit
+  PIN they set (`worker/staff-profiles.ts`, `src/pages/ProfilePage.tsx`; Seth chose it after hearing that Salesforce says logins aren't to be shared). Super admins add people on Staff access > Profiles. Off unless `STAFF_PROFILES` is "1".
+- "These profiles will also be reflected in the team chat and logged everywhere": `displayName` in a staff session is the person, so every `audit` line has their name.
+- Salesforce knows nothing of profiles (Seth, same day: "every account permission set should behave the same. Salesforce does not need to record the different login pins in the app. That is just for the app"):
+  never send it a profile or build an Apex part for one. The app puts the names back: `team-chat-people.ts` (who wrote it, whom it is for), `staff-people.ts` (`timeOf`), and `staff-names.ts`, which reads the
+  activity log for any `by` or `…By` in a staff answer. So a new change needs its `audit` line with the record's Id, and an answer needs that Id and a time beside the name. It never guesses: unsure keeps the login's name.
+- A profile opens nothing: the login's permission sets do. Approvals, who a follow-up is assigned to and hourly cost go by login, so two people under one login can't approve each other's request.
+- Nothing but `/api/session` and `/api/profile` answers before the PIN (`requireSession`; those two take `requireLogin`). A staff call carries the page's mark, so a page one person left open can't save as the next.
+- A wrong name and a wrong PIN get the same answer, wrong tries slow down and never lock out, and the names under a login never reach the browser at the PIN screen. A PIN or start code is never logged, emailed or shown again.
+- A person's own participant record is closed to them when a super admin links it on their profile (`worker/own-record.ts`, on every Salesforce call). Nobody relinks or turns off their own. Never an agent tool.
 
 ## Rules carried from the WCF project
 - Salesforce changes go to the sandbox first, are tested end to end, and reach Production only

@@ -9,12 +9,12 @@ const real = env as unknown as Env;
 export const FLOOD_COUNTS = { NET_LIMIT: real.NET_LIMIT, DOOR_LIMIT: real.DOOR_LIMIT, DOOR_ALL_LIMIT: real.DOOR_ALL_LIMIT, PERSON_LIMIT: real.PERSON_LIMIT };
 
 /**
- * A test's settings, without the flood counts unless the test passes them. Those counts last a minute by the clock and are
+ * A test's settings, without the PIN screen or the flood counts unless the test passes them. Those counts last a minute by the clock and are
  * not in the test's database, and every test's browser comes from one made-up network. Left on, a whole file adds up to one
  * flood: a long file on a fast computer passed 3,000 calls in a minute and was turned away near its end (Dec 25 2026).
  */
 export function makeEnv(over: Partial<Env> = {}): Env {
-  return { ...real, NET_LIMIT: undefined, DOOR_LIMIT: undefined, DOOR_ALL_LIMIT: undefined, PERSON_LIMIT: undefined, ...over };
+  return { ...real, NET_LIMIT: undefined, DOOR_LIMIT: undefined, DOOR_ALL_LIMIT: undefined, PERSON_LIMIT: undefined, STAFF_PROFILES: "0", ...over };
 }
 
 export async function call(

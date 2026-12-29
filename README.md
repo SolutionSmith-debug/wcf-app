@@ -252,6 +252,16 @@ available. The page looks for new messages once a minute while someone is using 
 A conversation can hold several tasks, each with its own box and its own history of who checked it off or opened it again. Several added within an hour are one email.
 What is for everyone goes on the All staff board (`/team-chat/all-staff`), a page of its own with its messages and its activity. Team chat shows how much on it is new.
 
+## People under a shared staff login
+Staff log in with Salesforce as before, one login for each block of work. Then each person gives their last name and a 6-digit PIN they set,
+and what they do is saved under their name (`worker/staff-profiles.ts`, Staff access > Profiles).
+
+- Switch: `STAFF_PROFILES` (var), `1` = on. It needs D1 migration `0012` and nothing in Salesforce, which only ever sees the login. Anything else is off and nobody is asked. People can be added before it goes on. It needs `MEMBER_KEY`.
+- What Salesforce keeps is under the login. The app shows the person's name from its own records and its activity log (kept a year); where those can't tell, the login's name stays.
+- First time on: a super admin logs in, makes their own profile on the PIN screen, then adds everyone else. Each new person gets a start code (8 digits, 7 days, shown once) and sets their own PIN with it.
+- Forgotten PIN: a super admin makes a new start code. If every super admin's PIN is lost, delete their login's rows in `staff_pins`: the next super admin to log in types the name on their profile and sets a new PIN.
+- Turned off or given a new start code: that person's open pages go back to the PIN screen and their AI agents end at once.
+
 ## State registrations
 Super admins keep one list at `/state-registrations` of where WCF is registered to ask for gifts and where it files corporate reports, with due dates, next steps and
 what was filed. Home and Everything waiting show a place from 60 days before it is due. It has no switch: it works once `WCF_AppRegistrations`, its two objects and the class access in

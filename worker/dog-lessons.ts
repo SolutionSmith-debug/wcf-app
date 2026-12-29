@@ -9,7 +9,7 @@
 import type { MiddlewareHandler } from "hono";
 import { Hono } from "hono";
 import { useMock } from "./data";
-import { requireSession, type C } from "./guard";
+import { needsProfile, requireSession, type C } from "./guard";
 import { handlerInfo } from "./handler-data";
 import { loadMember, type MC } from "./member-store";
 import { loadSession, now } from "./session";
@@ -127,6 +127,7 @@ export const dogFiles: MiddlewareHandler<{ Bindings: Env; Variables: Vars }> = a
   if (c.req.method !== "GET" && c.req.method !== "HEAD") return c.json({ error: "not_found" }, 404);
   const front = path === "/dog3d" || path === "/dog3d/";
   const s = await loadSession(c as C);
+  if (s.ok && needsProfile(c.env, s.session)) return front ? c.redirect("/", 302) : c.json({ error: "profile_needed" }, 401);
   let list = "/dog-lessons";
   if (!s.ok) {
     const who = await handlerHere(c as unknown as MC);

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { api } from "../lib/api";
 import { onLink, type Route } from "../lib/router";
+import { forgetSaves } from "../lib/save-once";
 import { TRACK_LABEL, offered, type MyTrack, type TrackKey } from "../lib/tracks";
 import type { SessionInfo } from "../lib/types";
 import { LegalFooter } from "./LegalFooter";
@@ -99,6 +101,30 @@ const TITLES: Partial<Record<Route["name"], string>> = {
   dropoff: "Where people drop off", progress: "Participant progress", websiteEvents: "Website events", appEvents: "App events", marketing: "Ads and website results", donorPages: "Donor pages", sponsorShare: "Photos for sponsors", fitness: "Member fitness", labs: "Blood work", personLabs: "Blood work", eventSignups: "Event sign-ups", eventSignupsEvent: "Event sign-ups", eventSignupsPerson: "Event sign-ups", largeEvents: "Large events", largeEvent: "Large event", eventPlan: "Event", forum: "Member community",
 };
 
+/** Hands a shared login to the next person: they give their own PIN, with no second Salesforce sign-in. */
+export function SwitchPerson() {
+  const [busy, setBusy] = useState(false), [wrong, setWrong] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    setWrong(false);
+    try {
+      await api.profileLeave();
+      forgetSaves();
+      // The whole page is loaded again, so nothing this person had open stays in it.
+      location.assign("/");
+    } catch {
+      setBusy(false);
+      setWrong(true);
+    }
+  };
+  return (
+    <>
+      <button type="button" className="link-btn" disabled={busy} onClick={() => void go()}>{wrong ? "Try again: switch person" : "Switch person"}</button>
+      {wrong && <span className="sr-only" role="alert">That didn&rsquo;t work. Try again, or choose Sign out.</span>}
+    </>
+  );
+}
+
 export function Shell(props: { session: SessionInfo; route: Route; onSignOut: () => void; children: ReactNode }) {
   const { session, route } = props;
   const page = route.name === "person" ? `person/${route.id}` : route.name === "classPerson" ? `class/${route.id}` : route.name === "personLabs" ? `labs/${route.id}` : route.name === "boardCycle" ? `board/${route.id}` : route.name === "checkinEvent" ? `checkin/${route.id}` : route.name === "dogReview" ? `application/${route.id}` : route.name === "trainingSession" ? `session/${route.id}` : route.name === "dog" ? `dog/${route.id}` : route.name === "givingDonor" ? `giving/${route.id}`
@@ -155,12 +181,13 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
           <img src="/brand-white.png" alt="Warriors Choice Foundation" width="292" height="38" />
           <span className="brand-room">Team Room</span>
         </a>
-        <div className="top-right">
+        <div className={session.profiles ? "top-right with-switch" : "top-right"}>
           {!facilitator && <QuickFind pages={groups.flatMap((g) => g.items)} />}
           <ChatBell route={route} />
           {!facilitator && <AlertBell route={route} />}
           <span className="org" title="Which Salesforce org this app is reading">{session.org}</span>
           <span className="who">{session.user.name}{mine.track && <span className="who-track">{TRACK_LABEL[mine.track]}</span>}</span>
+          {session.profiles && <span className="top-switch"><SwitchPerson /></span>}
           <button type="button" className="link-btn" onClick={props.onSignOut}>Sign out</button>
         </div>
       </header>

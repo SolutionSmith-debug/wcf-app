@@ -5,6 +5,7 @@
   "vars": {
     "AGENTS": "1",
     "MEMBER_COMMUNITY": "1",
+    "STAFF_PROFILES": "1",
     "HEALTH_STUDIES": "1",
     "MEMBER_FITNESS": "1",
     "MEMBER_LABS": "1",
