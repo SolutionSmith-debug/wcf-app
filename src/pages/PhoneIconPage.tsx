@@ -16,14 +16,15 @@ const Tap = ({ children }: { children: ReactNode }) => <strong>{children}</stron
 export default function PhoneIconPage({ member, phone, signedIn }: { member: boolean; phone: Phone | null; signedIn: boolean }) {
   const show = phone ?? phoneOf(navigator.userAgent, navigator.maxTouchPoints) ?? "iphone";
   const name = ICON_FILES[member ? "member" : "staff"].name, here = member ? PHONE_ICON.member : PHONE_ICON.staff;
-  const page = <strong className="wrap">{location.host}{here}</strong>;
+  // Any page of a side makes that side's icon, so this is the shortest address to type.
+  const page = <strong className="wrap phone-address">{location.host}{member ? "/member" : ""}</strong>, opens = member ? "WCF" : "the Team Room";
   const signIn = <li>Tap the new icon. You may have to sign in the first time, even if you&rsquo;re signed in here.</li>;
   return (
     <PublicPage title={PHONE_ICON.label} member={member} reading={member} signedIn={signedIn}>
       <div className="phone-top">
         <figure className="phone-icon"><img src="/icon-192.png" alt="" width="72" height="72" /><figcaption>{name}</figcaption></figure>
         <p>
-          Add this icon to your home screen and {member ? "WCF" : "the Team Room"} opens with one tap, in its own window. It&rsquo;s still this website, so there&rsquo;s nothing to
+          Add this icon to your home screen and {opens} opens with one tap, in its own window. It&rsquo;s still this website, so there&rsquo;s nothing to
           get from an app store and nothing to update.
         </p>
       </div>
@@ -36,7 +37,7 @@ export default function PhoneIconPage({ member, phone, signedIn }: { member: boo
         <section aria-labelledby="phone-h">
           <h2 id="phone-h">On an iPhone or iPad</h2>
           <ol className="phone-steps">
-            <li>Open this page in <Tap>Safari</Tap>: {page}</li>
+            <li>Open {opens} in <Tap>Safari</Tap>: {page}</li>
             <li>
               Tap <Tap>Share</Tap> <Key name="share" />
               <span className="hint">Don&rsquo;t see it? Tap the three lines <Key name="menu" /> or the three dots <Key name="dotsRow" /> beside the address, then <Tap>Share</Tap>.</span>
@@ -53,7 +54,7 @@ export default function PhoneIconPage({ member, phone, signedIn }: { member: boo
         <section aria-labelledby="phone-h">
           <h2 id="phone-h">On an Android phone</h2>
           <ol className="phone-steps">
-            <li>Open this page in <Tap>Chrome</Tap>: {page}</li>
+            <li>Open {opens} in <Tap>Chrome</Tap>: {page}</li>
             <li>Tap the three dots <Key name="dotsUp" /> beside the address.</li>
             <li>
               Tap <Tap>Install and create shortcut</Tap>
@@ -64,7 +65,7 @@ export default function PhoneIconPage({ member, phone, signedIn }: { member: boo
           </ol>
           <h2>In Samsung&rsquo;s own browser</h2>
           <ol className="phone-steps">
-            <li>Open this page, then tap the three lines <Key name="menu" /></li>
+            <li>Open the same address, then tap the three lines <Key name="menu" /></li>
             <li>Tap <Tap>Add page to</Tap>, then <Tap>Home screen</Tap>.</li>
             <li>Tap <Tap>Add</Tap>.</li>
             {signIn}

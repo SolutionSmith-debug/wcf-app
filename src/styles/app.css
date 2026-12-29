@@ -439,6 +439,7 @@ details[open] > summary:not(:has(h2, h3)) { margin-bottom: 8px; }
 .phone-steps { margin: 12px 0 28px; padding: 0; list-style: none; counter-reset: step; }
 .phone-steps > li { counter-increment: step; position: relative; padding: 12px 0 12px 48px; border-top: 1px solid var(--line); min-height: 56px; }
 .phone-steps > li::before { content: counter(step); position: absolute; left: 0; top: 12px; width: 32px; height: 32px; line-height: 32px; text-align: center; font-weight: 700; background: var(--ink); color: var(--paper); }
+.phone-address { display: block; }
 .phone-steps .hint { display: block; margin: 6px 0 0; }
 .phone-key { display: inline-flex; vertical-align: middle; padding: 4px; border: 1px solid var(--edge); border-radius: var(--r2); color: var(--ink); }
 .phone-notes { padding-left: 20px; }
