@@ -7,6 +7,9 @@
  * has it on. Off = written while the page promised that only they could see it: WCF_AppWorkbook never selects those rows, and
  * nothing turns it on later. Shared__c on a prompt only sorts its answers: on = "What they said", off = "Notes".
  *
+ * BRANCH CUES (A.J.'s participant workbook, Dec 29 2026). WCF_Workbook_Cue__c is a familiar term from one service branch and what WCF
+ * uses it for: one or two for each class week, and each branch's full list (Week__c blank). WCF's own meanings, never the military's.
+ *
  * Runs without sharing: nobody has access to these objects, so the two REST classes decide who gets an answer.
  */
 public without sharing class WCF_Workbook {
@@ -17,6 +20,8 @@ public without sharing class WCF_Workbook {
     /** The same lists and limits as src/lib/workbook.ts. */
     public static final Set<String> TOPICS = new Set<String>{ 'What stood out', 'What was unclear', 'How I\'ll use this', 'What I\'d change', 'Something else' };
     public static final Integer TEXT_MAX = 2000, SLIDE_MAX = 200, PROMPT_MAX = 400, HELP_MAX = 600, SECTION_MAX = 80, QUESTION_MAX = 300;
+    /** As a person's record names them (Contact.Branch_or_Service__c). */
+    public static final Set<String> BRANCHES = new Set<String>{ 'Army', 'Marines', 'Navy', 'Air Force', 'Space Force', 'Coast Guard' };
 
     public static String side(String stored) { return stored == null ? null : stored.toLowerCase(); }
     /** A side the app sent, as Salesforce keeps it. */
@@ -42,7 +47,7 @@ public without sharing class WCF_Workbook {
 
     public static List<WCF_Workbook_Prompt__c> prompts(Boolean shownOnly) {
         List<WCF_Workbook_Prompt__c> out = new List<WCF_Workbook_Prompt__c>();
-        for (WCF_Workbook_Prompt__c p : [SELECT Id, Side__c, Number__c, Section__c, Text__c, Help__c, Shared__c, Again__c, Place__c, Shown__c FROM WCF_Workbook_Prompt__c
+        for (WCF_Workbook_Prompt__c p : [SELECT Id, Side__c, Number__c, Section__c, Text__c, Help__c, Shared__c, Again__c, Carry__c, Place__c, Shown__c FROM WCF_Workbook_Prompt__c
                 ORDER BY Place__c ASC NULLS LAST, CreatedDate ASC, Name ASC LIMIT 1000]) if (!shownOnly || p.Shown__c) out.add(p);
         return out;
     }
@@ -51,7 +56,15 @@ public without sharing class WCF_Workbook {
         return (p.Side__c == null || p.Side__c == storedSide) && (p.Number__c == null || p.Number__c == n);
     }
     public static Map<String, Object> view(WCF_Workbook_Prompt__c p) {
-        return new Map<String, Object>{ 'id' => p.Id, 'section' => p.Section__c, 'text' => p.Text__c, 'help' => p.Help__c, 'shared' => p.Shared__c, 'again' => p.Again__c };
+        return new Map<String, Object>{ 'id' => p.Id, 'section' => p.Section__c, 'text' => p.Text__c, 'help' => p.Help__c, 'shared' => p.Shared__c, 'again' => p.Again__c,
+            'every' => p.Number__c == null };
+    }
+
+    public static List<WCF_Workbook_Cue__c> cues() {
+        return [SELECT Id, Branch__c, Week__c, Cue__c, Meaning__c, Use__c, Goes_With__c, Place__c, Shown__c FROM WCF_Workbook_Cue__c ORDER BY Place__c ASC NULLS LAST, CreatedDate ASC, Name ASC LIMIT 1000];
+    }
+    public static Map<String, Object> view(WCF_Workbook_Cue__c c) {
+        return new Map<String, Object>{ 'id' => c.Id, 'branch' => c.Branch__c, 'week' => whole(c.Week__c), 'cue' => c.Cue__c, 'meaning' => c.Meaning__c, 'use' => c.Use__c, 'goesWith' => c.Goes_With__c };
     }
 
     public static Object whole(Decimal d) { return d == null ? null : (Object) d.intValue(); }

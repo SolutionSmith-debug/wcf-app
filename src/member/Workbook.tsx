@@ -4,21 +4,14 @@ import { ApiError } from "../lib/api";
 import { onLink } from "../lib/router";
 import { useAtHash } from "../lib/useAtHash";
 import {
-  READ_BY, THOUGHT_TOPICS, WORKBOOK_MAX, bySection, entryInput, lessonHref, lessonName, lessonsOf,
+  READ_BY, THOUGHT_TOPICS, WORKBOOK_MAX, bySection, entryInput, everyWeek, lessonHref, lessonName, lessonsOf,
   type EntryBox, type EntryKind, type Side, type ThoughtTopic, type WorkbookEntry, type WorkbookPage, type WorkbookPrompt,
 } from "../lib/workbook";
 import { memberApi, memberError } from "./api";
+import { draftsOf, type Drafts } from "./book-drafts";
 import { Sure, SupportNote, useActs, whichDay } from "./forum-parts";
 import { Message, useMemberRead } from "./parts";
-
-/** Words not saved yet, by lesson. In memory only: they last between pages, and go when the member signs out or closes the page. */
-const unsaved = new Map<string, Map<string, string>>();
-const draftsOf = (side: Side, n: number): Map<string, string> => {
-  const key = `${side}-${n}`, had = unsaved.get(key) ?? new Map<string, string>();
-  unsaved.set(key, had);
-  return had;
-};
-export const forgetDrafts = (): void => unsaved.clear();
+import { BranchCues, CarriedForward, WeekCheck, useSession } from "./WeekParts";
 
 type Slide = { n: number; title: string };
 /** Once at the top, never under a box (Seth, Dec 24 2026). */
@@ -48,7 +41,7 @@ export interface Book {
   at: string;
   save: (at: string, v: EntryBox) => Promise<boolean>;
   remove: (at: string, e: WorkbookEntry) => Promise<boolean>;
-  drafts: Map<string, string>;
+  drafts: Drafts;
 }
 export function useBook(side: Side, n: number, onEnd: (why: string) => void): Book {
   const get = useCallback(() => memberApi.workbookPage(side, n), [side, n]);
@@ -84,7 +77,7 @@ export function useBook(side: Side, n: number, onEnd: (why: string) => void): Bo
       return "Removed.";
     });
   };
-  return { side, n, page: r.data, problem: r.problem, retry: r.retry, entries, rows, gone, busy, msg, support, at, save, remove, drafts: draftsOf(side, n) };
+  return { side, n, page: r.data, problem: r.problem, retry: r.retry, entries, rows, gone, busy, msg, support, at, save, remove, drafts: useMemo(() => draftsOf(`${side}-${n}`), [side, n]) };
 }
 
 function Down({ book }: { book: Book }) {
@@ -98,14 +91,14 @@ function Said({ book, at }: { book: Book; at: string }) {
   return <><Message msg={book.msg} near />{book.support > 0 && <SupportNote key={book.support} />}</>;
 }
 
-/** One box. at names it, so words not saved yet are still there after a look at another slide. */
-function Box({ book, at, label, was = "", button, hold = false, onSave, onCancel }: {
-  book: Book; at: string; label: string; was?: string; button: string; hold?: boolean; onSave: (text: string) => Promise<boolean>; onCancel?: () => void;
+/** One box. at names it, so words not saved yet are still there after a look at another slide. still: it was open before anyone asked for it, so it leaves the focus where it is. */
+function Box({ book, at, label, was = "", button, hold = false, still = false, onSave, onDone, onCancel }: {
+  book: Book; at: string; label: string; was?: string; button: string; hold?: boolean; still?: boolean; onSave: (text: string) => Promise<boolean>; onDone?: () => void; onCancel?: () => void;
 }) {
   const id = useId();
   const [text, setText] = useState(() => book.drafts.get(at) ?? was);
   const ref = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => ref.current?.focus({ preventScroll: true }), []);
+  useEffect(() => { if (!still) ref.current?.focus({ preventScroll: true }); }, []);
   const left = WORKBOOK_MAX.text - text.trim().length;
   const type = (v: string) => { setText(v); book.drafts.set(at, v); };
   const submit = (e: FormEvent) => {
@@ -115,7 +108,7 @@ function Box({ book, at, label, was = "", button, hold = false, onSave, onCancel
       if (!ok) return;
       book.drafts.delete(at);
       setText("");
-      onCancel?.();
+      (onDone ?? onCancel)?.();
     });
   };
   return (
@@ -139,16 +132,18 @@ const WAYS = [
   { kind: "Thought", name: "Say what you think", label: "In your words", button: "Send" },
 ] as const;
 
-/** Take a note, ask a question, or say what you think. One box at a time. */
-function Writer({ book, slide, labelledBy }: { book: Book; slide: Slide | null; labelledBy: string }) {
-  const place = slide ? `s${slide.n}` : "all";
-  const [open, setOpen] = useState<EntryKind | null>(() => WAYS.find((w) => book.drafts.get(`${place}-${w.kind}`))?.kind ?? null);
+/** Take a note, ask a question, or say what you think. One box at a time. ready: the note box is open from the start, for someone told to write a thing down. */
+function Writer({ book, slide, labelledBy, ready = false }: { book: Book; slide: Slide | null; labelledBy: string; ready?: boolean }) {
+  const place = slide ? `s${slide.n}` : "all", rest: EntryKind | null = ready ? "Note" : null;
+  const [open, setOpen] = useState<EntryKind | null>(() => WAYS.find((w) => book.drafts.get(`${place}-${w.kind}`))?.kind ?? rest);
   const [topic, setTopic] = useState<ThoughtTopic | null>(null);
+  const [touched, setTouched] = useState(false);
   const way = WAYS.find((w) => w.kind === open), about = useId();
+  const go = (kind: EntryKind | null) => { setTouched(kind !== null && kind !== rest); setOpen(kind ?? rest); };
   return (
     <div className="book-write">
       <div className="quick" role="group" aria-labelledby={labelledBy}>
-        {WAYS.map((w) => <button key={w.kind} type="button" className="chip" aria-pressed={open === w.kind} onClick={() => setOpen(open === w.kind ? null : w.kind)}>{w.name}</button>)}
+        {WAYS.map((w) => <button key={w.kind} type="button" className="chip" aria-pressed={open === w.kind} onClick={() => { setTouched(true); setOpen(open === w.kind ? rest : w.kind); }}>{w.name}</button>)}
       </div>
       <Said book={book} at={place} />
       {way?.kind === "Thought" && (
@@ -161,7 +156,8 @@ function Writer({ book, slide, labelledBy }: { book: Book; slide: Slide | null; 
       )}
       {way && (
         <Box key={way.kind} book={book} at={`${place}-${way.kind}`} label={way.label} button={way.button} hold={way.kind === "Thought" && !topic}
-          onSave={(text) => book.save(place, { kind: way.kind, topic: way.kind === "Thought" ? topic : null, slide, text })} onCancel={() => { setOpen(null); setTopic(null); }} />
+          still={ready && !touched} onSave={(text) => book.save(place, { kind: way.kind, topic: way.kind === "Thought" ? topic : null, slide, text })}
+          onDone={() => { go(null); setTopic(null); }} onCancel={way.kind === rest ? undefined : () => { go(null); setTopic(null); }} />
       )}
     </div>
   );
@@ -297,32 +293,44 @@ export function ModuleBook({ book, lesson }: { book: Book; lesson: boolean }) {
 
 /** One week of the Resiliency workbook: /member/class/workbook/<week>. */
 export function WeekBookPage({ week, onEnd }: { week: number; onEnd: (why: string) => void }) {
-  const book = useBook("class", week, onEnd);
-  const sections = useMemo(() => bySection(book.page?.prompts ?? []), [book.page]);
+  const book = useBook("class", week, onEnd), session = useSession(week, onEnd);
+  // Once both are known, so the note box is never pushed down from under a thumb.
+  const page = session.ready ? book.page : null;
+  const every = page?.prompts.filter(everyWeek) ?? [];
   return (
     <>
       <h1>Week {week} workbook</h1>
-      {book.page?.title && <p className="lede">{book.page.title}</p>}
+      {page?.title && <p className="lede">{page.title}</p>}
       <nav className="book-weeks" aria-label="Weeks">
         {lessonsOf("class").map((w) => <a key={w} href={lessonHref("class", w)} onClick={onLink} className="chip" aria-current={w === week ? "page" : undefined}><span className="sr-only">Week </span>{w}</a>)}
       </nav>
-      {!book.page && !book.problem && <p className="empty">Loading…</p>}
+      {!page && !book.problem && <p className="empty">Loading…</p>}
       {book.problem === "off" && <p className="notice-plain">Your workbook will open here soon.</p>}
       <Down book={book} />
-      {book.page && (
+      {page && (
         <>
+          {session.line}
           <ReadBy />
           <section className="panel" aria-labelledby="write-h">
             <div className="panel-head"><h2 id="write-h">Notes and questions</h2></div>
-            <Writer book={book} slide={null} labelledBy="write-h" />
+            <Writer book={book} slide={null} labelledBy="write-h" ready />
             <Entries book={book} spot="week" pick={loose} />
           </section>
-          {sections.map((s, i) => (
+          <CarriedForward rows={page.carried} />
+          <BranchCues page={page} />
+          {bySection(page.prompts.filter((p) => !everyWeek(p))).map((s, i) => (
             <section key={s.section ?? ""} className="panel" aria-labelledby={`part-${i}`}>
               <div className="panel-head"><h2 id={`part-${i}`}>{s.section ?? "Questions to think about"}</h2><span className="progress">{answered(book, s.prompts)} of {s.prompts.length} answered</span></div>
               <ul className="book-prompts">{s.prompts.map((p) => <Prompt key={p.ref} book={book} p={p} />)}</ul>
             </section>
           ))}
+          {bySection(every).map((s, i) => (
+            <details key={s.section ?? ""} className="panel fold">
+              <summary><span className="fold-head"><h2 id={`every-${i}`}>{s.section ?? "Every week"}</h2><span className="fold-said">{answered(book, s.prompts)} of {s.prompts.length} answered</span></span></summary>
+              <div className="fold-body"><ul className="book-prompts">{s.prompts.map((p) => <Prompt key={p.ref} book={book} p={p} />)}</ul></div>
+            </details>
+          ))}
+          <WeekCheck week={week} onEnd={onEnd} />
         </>
       )}
     </>

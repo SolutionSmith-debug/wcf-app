@@ -7,5 +7,6 @@ let mark: string | null = null;
 
 /** From the check a page opens with. Kept in this page's memory only, also after sign-out: a last save still on its way carries it. */
 export const setPageMark = (m: string | null): void => { mark = m; };
+export const pageMark = (): string | null => mark;
 /** What a call to `path` carries. Nothing for staff calls, or before the first check. */
 export const markFor = (path: string): Record<string, string> => (mark && path.startsWith("/api/member/") ? { [PAGE_MARK]: mark } : {});

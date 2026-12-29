@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>A service branch cue in the Resiliency workbook of the WCF web app: a familiar term and what WCF uses it for. Written on the app&apos;s Workbook questions page. WCF course material: it lives only here. No profile or permission set opens this object.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Workbook Cue</label>
+    <nameField>
+        <displayFormat>WBC-{000000}</displayFormat>
+        <label>Workbook Cue Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Workbook Cues</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>
