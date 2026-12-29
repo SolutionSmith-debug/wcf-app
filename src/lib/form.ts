@@ -163,6 +163,20 @@ export function problems(form: FormDef, answers: Answers, files: ReadonlySet<str
   return out;
 }
 
+/** The questions Salesforce named when it wouldn't take an application, as problems. Only ones that show, so nothing else gets through. */
+export function questionsNamed(form: FormDef, answers: Answers, keys: string[], text: string): Problem[] {
+  const out: Problem[] = [];
+  for (const s of form.sections) for (const item of s.items) {
+    if (item.type === "note" || item.type === "fixed" || !shows(form, item, answers)) continue;
+    if (keys.includes(item.key)) out.push({ section: s.key, key: item.key, label: item.label, text });
+    if (item.type === "group") ((answers[item.key] ?? []) as Record<string, string>[]).forEach((_r, n) => item.items.forEach((q) => {
+      const key = `${item.key}.${n}.${q.key}`;
+      if (keys.includes(key)) out.push({ section: s.key, key, label: `${item.label} ${n + 1}: ${q.label}`, text });
+    }));
+  }
+  return out;
+}
+
 /** What is sent when the application goes in: only answers to questions that show. */
 export function finalAnswers(form: FormDef, answers: Answers): Answers {
   const out: Answers = {};

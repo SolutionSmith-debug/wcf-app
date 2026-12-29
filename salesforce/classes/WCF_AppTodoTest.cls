@@ -130,17 +130,44 @@ private class WCF_AppTodoTest {
             System.assert(!raw.containsIgnoreCase(secret), secret + ' must not be in the list');
     }
 
+    @IsTest static void aPaidApplicationThatWontSaveIsListed() {
+        Map<String, Contact> people = new Map<String, Contact>();
+        for (Contact c : [SELECT Id, LastName FROM Contact WHERE LastName IN ('TodoReady', 'TodoNeeded', 'TodoHandler')]) people.put(c.LastName, c);
+        insert new List<WCF_App_Draft__c>{
+            new WCF_App_Draft__c(Contact__c = people.get('TodoReady').Id, Key__c = 'todo:1', Status__c = 'Paying', Payment_Ref__c = 'cs_test_secret', Answers__c = '{"why":"A private answer"}',
+                Stuck_Since__c = System.now().addDays(-1), Stuck_Why__c = 'Invalid email address: Vet Email'),
+            new WCF_App_Draft__c(Contact__c = people.get('TodoNeeded').Id, Key__c = 'todo:2', Status__c = 'Paying', Payment_Ref__c = 'cs_test_two'),   // on the card page now
+            new WCF_App_Draft__c(Contact__c = people.get('TodoHandler').Id, Key__c = 'todo:3', Status__c = 'Submitted')
+        };
+        Map<String, Object> d = listFor(WCF_AppTestRoles.staff('todopaid', new List<String>{ WCF_AppTestRoles.APP })), row = only(d, 'paidApps');
+        System.assertEquals('Ann TodoReady', row.get('who'));
+        System.assertEquals('Invalid email address: Vet Email', row.get('why'));
+        System.assertEquals(String.valueOf(WCF_AppApi.todayEt().addDays(-1)), row.get('since'));
+        System.assert(!JSON.serialize(d).contains('private answer') && !JSON.serialize(d).contains('cs_test'), 'never an answer or the payment');
+    }
+
     @IsTest static void aReportedPostWaitsAgain() {
         WCF_Community_Post__c shown = [SELECT Id FROM WCF_Community_Post__c WHERE Status__c = 'Shown' LIMIT 1];
         insert new WCF_Community_Report__c(Post__c = shown.Id, Reason__c = 'Other', Status__c = 'Open');
         System.assertEquals(2, only(listFor(WCF_AppTestRoles.staff('todomod', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Community_Moderator' })), 'posts').get('n'));
     }
 
+    @IsTest static void aShownPostWithAWatchPhraseWaitsUntilSomeoneDecides() {
+        WCF_Community_Post__c shown = [SELECT Id FROM WCF_Community_Post__c WHERE Status__c = 'Shown' LIMIT 1];
+        shown.Watch_Match__c = true;
+        update shown;
+        User mod = WCF_AppTestRoles.staff('todoflag', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Community_Moderator' });
+        System.assertEquals(2, only(listFor(mod), 'posts').get('n'));
+        shown.Decision__c = 'Shown';
+        update shown;
+        System.assertEquals(1, only(listFor(mod), 'posts').get('n'), 'a moderator has read it');
+    }
+
     @IsTest static void staffWithoutARoleNeverLearnItExists() {
         Map<String, Object> d = listFor(plain('todoplain'));
         Map<String, Object> areas = (Map<String, Object>) d.get('areas');
         System.assertEquals(new List<Object>(), d.get('failed'), JSON.serialize(d));
-        for (String k : new List<String>{ 'boardNotes', 'binders', 'recordings', 'weeklyChecks', 'classQuestions', 'quizzes', 'dogQuestions', 'uploads', 'sessions', 'heats', 'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck', 'formErrors', 'registrations' })
+        for (String k : new List<String>{ 'boardNotes', 'binders', 'recordings', 'weeklyChecks', 'classQuestions', 'quizzes', 'dogQuestions', 'uploads', 'sessions', 'heats', 'paidApps', 'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck', 'formErrors', 'registrations' })
             System.assert(!areas.containsKey(k), k + ' should be left out: ' + JSON.serialize(d));
         System.assertEquals(0, rows(d, 'approvals').size());
     }
@@ -154,28 +181,42 @@ private class WCF_AppTodoTest {
         System.assertEquals('Todo Cohort', only(d, 'recordings').get('cohort'));
     }
 
-    @IsTest static void requestsWaitOnWhoeverDecidesThem() {
-        List<String> app = new List<String>{ WCF_AppTestRoles.APP };
-        User asker = WCF_AppTestRoles.staff('todoask', app), approver = WCF_AppTestRoles.staff('todoapp', app), second = WCF_AppTestRoles.staff('todosec', app),
-            other = WCF_AppTestRoles.staff('todooth', app);
+    /** A request one person asks for and two others decide. */
+    static WCF_Approval_Request__c exportAskedBy(User asker, User approver, User second) {
         insert new WCF_Decision_Authority__c(Request_Type__c = 'Personal-data export', Active__c = true, Approver__c = approver.Id, Second_Review__c = 'Always',
             Second_Approver__c = second.Id, Expires_After_Days__c = 7, Status__c = 'Recommended');
         WCF_Approval_Request__c r = new WCF_Approval_Request__c(Request_Type__c = 'Personal-data export', Title__c = 'A private title', Reason__c = 'A private reason',
             Purpose__c = 'Report', Scope__c = 'Names', Audience__c = 'Funder', Delivery__c = 'Encrypted', Touches__c = 3);
         System.runAs(asker) { insert r; }
+        return r;
+    }
+
+    // Each list reads every area, so a few lists are all one query allowance takes: hence two tests, each in two halves.
+    @IsTest static void requestsWaitOnWhoeverDecidesThem() {
+        List<String> app = new List<String>{ WCF_AppTestRoles.APP };
+        User asker = WCF_AppTestRoles.staff('todoask', app), approver = WCF_AppTestRoles.staff('todoapp', app), second = WCF_AppTestRoles.staff('todosec', app),
+            other = WCF_AppTestRoles.staff('todooth', app);
+        exportAskedBy(asker, approver, second);
 
         Map<String, Object> d = listFor(approver);
         System.assertEquals('export', only(d, 'approvals').get('kind'));
         System.assertEquals('Zz ZZTEST todoask', only(d, 'approvals').get('who'));
         System.assert(!JSON.serialize(d).contains('private'), 'never the request\'s wording');
         System.assertEquals('export', only(listFor(second), 'approvals').get('kind'));
+        Test.startTest();
         System.assertEquals(0, rows(listFor(asker), 'approvals').size(), 'nobody decides their own');
         System.assertEquals(0, rows(listFor(other), 'approvals').size());
+        Test.stopTest();
+    }
 
-        Test.startTest();   // each list reads every area: the second half gets its own query allowance
+    @IsTest static void aRequestMovesOnAsEachPartIsGiven() {
+        List<String> app = new List<String>{ WCF_AppTestRoles.APP };
+        User asker = WCF_AppTestRoles.staff('todoask', app), approver = WCF_AppTestRoles.staff('todoapp', app), second = WCF_AppTestRoles.staff('todosec', app);
+        WCF_Approval_Request__c r = exportAskedBy(asker, approver, second);
         System.runAs(approver) { update new WCF_Approval_Request__c(Id = r.Id, Status__c = 'Approved'); }
         System.assertEquals(0, rows(listFor(approver), 'approvals').size(), 'their part is given');
         System.assertEquals(1, rows(listFor(second), 'approvals').size());
+        Test.startTest();
         System.runAs(second) { update new WCF_Approval_Request__c(Id = r.Id, Status__c = 'Approved'); }
         System.assertEquals(0, rows(listFor(second), 'approvals').size());
         Map<String, Object> todo = only(listFor(asker), 'approved');
@@ -194,9 +235,11 @@ private class WCF_AppTodoTest {
         System.runAs(asker) { insert r; }
         System.assertEquals('system', only(listFor(admin), 'approvals').get('kind'));
         System.assertEquals(0, rows(listFor(asker), 'approvals').size(), 'nobody decides their own');
+        Test.startTest();   // four whole lists are close to one query allowance
         System.assertEquals(0, rows(listFor(plain), 'approvals').size(), 'ordinary staff decide nothing');
         System.runAs(admin) { update new WCF_Approval_Request__c(Id = r.Id, Status__c = 'Approved'); }
         System.assertEquals(0, rows(listFor(admin), 'approvals').size());
+        Test.stopTest();
     }
 
     @IsTest static void fundraisingNeedsTheDevelopmentRole() {
@@ -244,6 +287,28 @@ private class WCF_AppTodoTest {
         Map<String, Object> row = only(listFor(WCF_AppTestRoles.staff('todovol', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Volunteer_Staff' })), 'volunteerHours');
         System.assertEquals('ZZTEST Todo Pantry', row.get('event'));
         System.assertEquals(2, row.get('n'));
+    }
+
+    /** An event marked Private, such as an invite-only one, isn't in the app, so its hours never wait here. */
+    @IsTest static void aPrivateEventNeverWaitsForHours() {
+        Id rt = [SELECT Id FROM RecordType WHERE SobjectType = 'Campaign' AND DeveloperName = :WCF_AppEvents.RT LIMIT 1].Id;
+        Id who = [SELECT Id FROM Contact WHERE LastName = 'TodoReady'].Id;
+        Date day = WCF_AppApi.todayEt().addDays(-2);
+        List<Campaign> es = new List<Campaign>{
+            new Campaign(Name = 'ZZTEST Quiet evening', RecordTypeId = rt, StartDate = day, EndDate = day, IsActive = true, App_Listing__c = 'Private'),
+            new Campaign(Name = 'ZZTEST Todo Pantry', RecordTypeId = rt, StartDate = day, EndDate = day, IsActive = true) };
+        insert es;
+        List<GW_Volunteers__Volunteer_Job__c> jobs = new List<GW_Volunteers__Volunteer_Job__c>();
+        for (Campaign e : es) jobs.add(new GW_Volunteers__Volunteer_Job__c(Name = 'Event volunteers', GW_Volunteers__Campaign__c = e.Id));
+        insert jobs;
+        List<GW_Volunteers__Volunteer_Hours__c> hs = new List<GW_Volunteers__Volunteer_Hours__c>();
+        for (GW_Volunteers__Volunteer_Job__c j : jobs)
+            hs.add(new GW_Volunteers__Volunteer_Hours__c(GW_Volunteers__Contact__c = who, GW_Volunteers__Volunteer_Job__c = j.Id, GW_Volunteers__Status__c = WCF_AppEvents.SIGNED,
+                GW_Volunteers__Start_Date__c = day, Checked_In_At__c = System.now().addDays(-2)));
+        insert hs;
+        Map<String, Object> d = listFor(WCF_AppTestRoles.staff('todoquiet', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Volunteer_Staff' }));
+        System.assertEquals('ZZTEST Todo Pantry', only(d, 'volunteerHours').get('event'), 'only the event that isn\'t Private');
+        System.assert(!JSON.serialize(d).contains('ZZTEST Quiet evening'), 'nowhere on the page');
     }
 
     @IsTest static void nobodyGetsTheirOwnRecord() {

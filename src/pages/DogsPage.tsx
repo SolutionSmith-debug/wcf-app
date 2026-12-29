@@ -7,6 +7,7 @@ import { onLink } from "../lib/router";
 import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { DogFood } from "../components/DogFood";
+import { FamilyTrees } from "../components/FamilyTrees";
 import { Filter } from "../components/Filter";
 import { FirstRows } from "../components/FirstRows";
 import { HeatKey, HeatMonths, HeatStrip, heatWords } from "../components/HeatForm";
@@ -14,7 +15,7 @@ import { PageTabs } from "../components/PageTabs";
 import { PersonLink, Section } from "../components/Section";
 
 /** Every dog in Salesforce, and when each female was or may be in heat. A dog's name opens its own page. */
-export function DogsPage({ tab }: { tab: "list" | "heat" | "labs" | "food" }) {
+export function DogsPage({ tab }: { tab: "list" | "family" | "heat" | "labs" | "food" }) {
   return (
     <>
       <div className="page-head">
@@ -23,6 +24,7 @@ export function DogsPage({ tab }: { tab: "list" | "heat" | "labs" | "food" }) {
       </div>
       <PageTabs label="Dogs" tabs={[
         { href: "/service-dog/dogs", label: "All dogs", on: tab === "list" },
+        { href: "/service-dog/dogs?tab=family", label: "Family tree", on: tab === "family" },
         { href: "/service-dog/dogs?tab=heat", label: "Heat calendar", on: tab === "heat" },
         { href: "/service-dog/dogs?tab=labs", label: "Lab results", on: tab === "labs" },
         { href: "/service-dog/dogs?tab=food", label: "Food guide", on: tab === "food" },
@@ -32,10 +34,11 @@ export function DogsPage({ tab }: { tab: "list" | "heat" | "labs" | "food" }) {
   );
 }
 
-function DogLists({ tab }: { tab: "list" | "heat" }) {
+function DogLists({ tab }: { tab: "list" | "family" | "heat" }) {
   const { data: d, err, retry } = useData(api.dogs, "dogs");
   if (err) return <LoadError err={err} retry={retry} />;
   if (!d) return <p className="empty">Loading…</p>;
+  if (tab === "family") return <FamilyTrees dogs={d.dogs} />;
   return tab === "heat" ? <Heats dogs={d.dogs} /> : <All dogs={d.dogs} />;
 }
 

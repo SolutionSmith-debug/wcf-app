@@ -42,9 +42,10 @@
  *
  * HOW A WORRYING POST IS HANDLED is a setting, not code (WCF_Community_Setting__c, one record), because WCF has not
  * decided it yet (A.J.'s review, Dec 21 2026: moderators not named; "keyword flags assist, never replace, trained
- * human review"). With nothing saved the community is CLOSED, and when it is first opened every post waits until a
- * moderator has read it. A watch phrase only ever marks a post for a person to read closely and, if WCF chooses, holds
- * it until they have: it decides nothing about the person, opens no follow-up and tells no one by itself.
+ * human review"). With nothing saved the community is CLOSED, and once opened a post shows right away (Seth, Dec 28 2026:
+ * "Every post should not be read first. They should just go up."). One that matches a watch phrase shows too, and is on the
+ * moderators' list until one of them has read it. WCF can still choose to hold those, or every post, until then. A phrase
+ * decides nothing about the person, opens no follow-up and tells no one by itself.
  *
  * Runs without sharing on purpose: posts are private records (no profile or permission set grants the objects), read
  * for a member only through WCF_MemberForum's checks and for staff only after WCF_AppForum's permission check.
@@ -112,9 +113,9 @@ public without sharing class WCF_Forum {
     // =========================== settings ===========================
 
     public class Config {
-        public Boolean open = false, posting = true, reviewFirst = true, holdWatched = true, supportNote = true;
+        public Boolean open = false, posting = true, reviewFirst = false, holdWatched = false, supportNote = true;
         /** Private messages, photos in posts and the "something new" email: off until WCF switches them on. */
-        public Boolean messages = false, photos = false, reviewPhotos = true, emailNotices = false;
+        public Boolean messages = false, photos = false, reviewPhotos = false, emailNotices = false;
         /** The space for posts without a name: off until WCF switches it on. */
         public Boolean board = false;
         public Integer reportsToHide = 1;
@@ -134,7 +135,7 @@ public without sharing class WCF_Forum {
     /** Tests change settings, assignments and people mid-transaction: forget what was looked up. */
     @TestVisible static void reset() { cached = null; mods = null; outOf.clear(); spacesOf.clear(); blockedOf.clear(); }
 
-    /** The saved settings, or the built-in ones: closed, every post read first, the starter watch list. */
+    /** The saved settings, or the built-in ones: closed, posts show right away once it is open, the starter watch list. */
     public static Config config() {
         if (cached != null) return cached;
         Config c = new Config();

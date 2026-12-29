@@ -1,5 +1,5 @@
 // Staff: every dog, one dog's page and its family. /api/dogs/*.
-//   GET  /                        the list, who has each dog now, and the days of each female's heats
+//   GET  /                        the list, who has each dog now, its litter and parents, and the days of each female's heats
 //   GET  /labs                    every lab paper with its lines typed in, newest first
 //   GET  /:id                     one dog: facts, handlers, heats, papers with lab results, family, DNA
 //   POST /:id/heat                {on, signs, note}   a heat staff saw or were told about
@@ -53,7 +53,7 @@ export function shapeDogs(raw: unknown): DogList {
     dogs: list(o.dogs).flatMap((d) => {
       const f = facts(d);
       return f ? [{
-        ...f, handlerId: idOf(d.handlerId), handlerName: oneLine(d.handlerName, 120), litter: oneLine(d.litter, 80),
+        ...f, handlerId: idOf(d.handlerId), handlerName: oneLine(d.handlerName, 120), litter: oneLine(d.litter, 80), litterId: idOf(d.litterId), sireId: idOf(d.sireId), damId: idOf(d.damId),
         heats: f.sex === "Male" ? [] : list(d.heats, 100).flatMap((h) => (isDay(h.on) ? [{ on: h.on, seen: h.seen === true }] : [])),
       }] : [];
     }),

@@ -13,14 +13,16 @@ export const GROUPS = ["everyone", ...TRACK_KEYS, "leadership"] as const;
 export type ChatGroup = (typeof GROUPS)[number];
 export type ChatTo = ChatGroup | "person";
 export const isTo = (x: unknown): x is ChatTo => x === "person" || (GROUPS as readonly unknown[]).includes(x);
-export const GROUP_LABEL: Record<ChatGroup, string> = { everyone: "Everyone", ...TRACK_LABEL, leadership: "Leadership" };
+export const GROUP_LABEL: Record<ChatGroup, string> = { everyone: "All staff", ...TRACK_LABEL, leadership: "Leadership" };
 
 export const CHAT_VIEWS = [
   { key: "all", label: "All messages" }, { key: "me", label: "For me to do" }, { key: "asked", label: "I asked" }, { key: "done", label: "Done" },
 ] as const;
-export type ChatView = (typeof CHAT_VIEWS)[number]["key"];
+/** board: everything written to everyone (Seth, Dec 28 2026: "a running message board that is all staff"). It has a page of its own. */
+export type ChatView = (typeof CHAT_VIEWS)[number]["key"] | "board";
+export const BOARD_HREF = "/team-chat/all-staff";
 export const chatView = (x: unknown): ChatView => CHAT_VIEWS.find((v) => v.key === x)?.key ?? "all";
-export const chatHref = (v: ChatView): string => (v === "all" ? "/team-chat" : `/team-chat?show=${v}`);
+export const chatHref = (v: ChatView): string => (v === "all" ? "/team-chat" : v === "board" ? BOARD_HREF : `/team-chat?show=${v}`);
 
 /** text: null once its writer took it back. */
 export interface ChatWords { id: string; who: string; mine: boolean; text: string | null; at: string }
@@ -40,6 +42,8 @@ export interface ChatThread extends ChatWords {
   answers: ChatWords[];
   answered: number;
 }
+/** The All staff board from outside. news: new to this person. who wrote last, and when; null while it is empty. */
+export interface ChatBoard { total: number; news: number; who: string | null; mine: boolean; at: string | null }
 export interface ChatPerson { id: string; name: string; track: TrackKey | null }
 export interface ChatData {
   asOf: string;
@@ -52,6 +56,9 @@ export interface ChatData {
   /** How many there are in this view (messages, or things to do), and how many things wait on this person. */
   total: number;
   waiting: number;
+  /** Everything new to this person, the board included. */
+  news: number;
+  board: ChatBoard;
 }
 /** What became of the email about a new ask. null: none was due. */
 export type ChatTold = "sent" | "held" | "failed" | null;
@@ -62,7 +69,7 @@ export interface NewMessage { to: ChatTo; person: string | null; text: string; t
 /** Who a message is to, for the person reading it. */
 export function toWords(t: Pick<ChatThread, "to" | "person" | "mine">): string {
   if (t.to === "person") return t.mine ? t.person ?? "someone who left" : "you";
-  return t.to === "everyone" ? "everyone" : GROUP_LABEL[t.to];
+  return t.to === "everyone" ? "all staff" : GROUP_LABEL[t.to];
 }
 /** Who will see what is about to be sent. track: the writer's own. */
 export function seenBy(to: ChatTo, person: string | null, track: TrackKey | null): string {
@@ -88,6 +95,11 @@ export function chatHistory(tasks: ChatTask[]): ChatEvent[] {
     return [{ key: `${task.id}+`, at: task.at, who: task.who, did: "added", task }, ...steps.map((s, i): ChatEvent => ({ key: `${task.id}${i}`, at: s.at, who: s.who, did: s.done ? "done" : "opened", task }))];
   }).sort((a, b) => a.at.localeCompare(b.at));
 }
+
+export interface BoardEvent { key: string; w: ChatWords; to: ChatWords | null }
+/** Everything written on the board, newest first. to: the message a reply is under. */
+export const boardActivity = (threads: ChatThread[]): BoardEvent[] =>
+  threads.flatMap((t): BoardEvent[] => [...(t.removed ? [] : [{ key: t.id, w: t, to: null }]), ...t.answers.map((a) => ({ key: a.id, w: a, to: t }))]).sort((a, b) => b.w.at.localeCompare(a.w.at));
 
 /** The newest thing on the page, so what came in while it was being read still counts as new. */
 export const newestAt = (threads: ChatThread[]): string | null =>

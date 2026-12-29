@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Stuck_Since__c</fullName>
+    <description>The fee was paid and the application wouldn't save, first noticed then. The app tries again every 10 minutes and clears this once it goes in.</description>
+    <label>Stuck Since</label>
+    <required>false</required>
+    <type>DateTime</type>
+</CustomField>
