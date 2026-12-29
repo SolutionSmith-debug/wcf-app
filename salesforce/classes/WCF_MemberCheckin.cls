@@ -21,7 +21,9 @@
  * Handing in marks the WCF_Checkin_Draft__c Submitted and publishes WCF_Checkin_Submitted__e. The trigger
  * WCF_CheckinSubmitted (WCF_CheckinProcessor) then writes the Assessment Result as the user the website forms'
  * connector uses, so the high-risk alert, results letter, wave schedule and reports run exactly as after a website form.
- * Members never see scores, flags or what happens next with their answers.
+ * Members never see scores, flags or which answers mattered. One thing is told: when the answers handed in meet the rule
+ * that makes a high-risk follow-up, the answer says support: true and the app shows the words Seth approved on Dec 29 2026
+ * (the crisis lines, and that someone from WCF will reach out). See support().
  */
 @RestResource(urlMapping='/wcfmembercheckin/v1/*')
 global without sharing class WCF_MemberCheckin {
@@ -66,6 +68,9 @@ global without sharing class WCF_MemberCheckin {
             if (cid == null) { send(400, err('bad_id')); return; }
             Current n = current(cid);
             if (n == null) { send(404, err('not_found')); return; }
+            // Handed in a moment ago, but the answer never reached them, so they pressed again: say so again and change nothing.
+            WCF_Checkin_Draft__c before = r == 'submit' && b.get('wave') instanceof String ? justHandedIn(cid, (String) b.get('wave')) : null;
+            if (before != null) { send(200, received(cid, before)); return; }
             if (n.state != 'open' || !(b.get('wave') instanceof String) || !((String) b.get('wave')).equals(n.wave)) { send(409, err('not_open')); return; }
             try {
                 save(n, b, r == 'submit');
@@ -73,7 +78,7 @@ global without sharing class WCF_MemberCheckin {
                 send(400, err('bad_answers'));
                 return;
             }
-            send(200, new Map<String, Object>{ 'contactId' => cid, 'ok' => true, 'state' => r == 'submit' ? 'received' : 'open' });
+            send(200, r == 'submit' ? received(cid, draftOf(cid, n.wave)) : new Map<String, Object>{ 'contactId' => cid, 'ok' => true, 'state' => 'open' });
         } catch (Exception e) {
             System.debug(LoggingLevel.ERROR, 'WCF_MemberCheckin ' + e.getTypeName() + ': ' + e.getMessage());
             send(500, err('server_error'));
@@ -109,10 +114,65 @@ global without sharing class WCF_MemberCheckin {
             }
         }
         if (n.wave == null) return n;
-        List<WCF_Checkin_Draft__c> ds = [SELECT Id, Name, Status__c, Step__c, Data__c, Wave__c FROM WCF_Checkin_Draft__c WHERE Key__c = :key(cid, n.wave)];
-        n.draft = ds.isEmpty() ? null : ds[0];
+        n.draft = draftOf(cid, n.wave);
         n.state = n.draft != null && n.draft.Status__c != 'Draft' ? 'received' : 'open';
         return n;
+    }
+
+    static WCF_Checkin_Draft__c draftOf(Id cid, String wave) {
+        List<WCF_Checkin_Draft__c> ds = [SELECT Id, Name, Contact__c, Status__c, Step__c, Data__c, Wave__c, Submitted_On__c, Result__c
+                                         FROM WCF_Checkin_Draft__c WHERE Key__c = :key(cid, wave)];
+        return ds.isEmpty() ? null : ds[0];
+    }
+
+    /** Their check-in for this wave, when it was handed in within the hour. */
+    static WCF_Checkin_Draft__c justHandedIn(Id cid, String wave) {
+        WCF_Checkin_Draft__c d = draftOf(cid, wave);
+        return d != null && d.Status__c != 'Draft' && wave.equals(d.Wave__c) && d.Submitted_On__c != null
+            && d.Submitted_On__c > System.now().addHours(-1) ? d : null;
+    }
+
+    static Map<String, Object> received(Id cid, WCF_Checkin_Draft__c d) {
+        return new Map<String, Object>{ 'contactId' => cid, 'ok' => true, 'state' => 'received', 'support' => support(d) };
+    }
+
+    // =========================== the words after worrying answers ===========================
+    /**
+     * Whether what they handed in meets the rule that makes a high-risk follow-up. The rule is not copied: it is
+     * AssessmentInterpretationService.checkHighRiskProfile, the one WCF_Outreach flags with, so the app says "someone from
+     * WCF will also reach out" only when staff are asked to. The result itself is saved a moment later, so the scores are
+     * worked out here on a record that is never saved. Trouble here never stops a check-in from going in: the answer is
+     * then no, and the page they get has the crisis lines too.
+     */
+    @TestVisible static Boolean support(WCF_Checkin_Draft__c d) {
+        try {
+            Assessment_Result__c r;
+            if (d.Result__c != null) {
+                r = [SELECT Id, PCL5_Flag__c, PCL5_Fast_Screen__c, WHO5_Classification__c, DERS_Category__c, GAD7_Total__c, GAD2_Total__c
+                     FROM Assessment_Result__c WHERE Id = :d.Result__c];
+            } else {
+                r = new Assessment_Result__c(Contact__c = d.Contact__c, Assessment_Wave__c = d.Wave__c);
+                WCF_CheckinScoring.apply(r, WCF_CheckinScoring.answers(((Map<String, Object>) JSON.deserializeUntyped(d.Data__c)).get('answers')));
+                Formula.recalculateFormulas(new List<SObject>{ r }); // the GAD totals are formula fields
+            }
+            return AssessmentInterpretationService.checkHighRiskProfile(r, prior(d));
+        } catch (Exception e) {
+            System.debug(LoggingLevel.ERROR, 'WCF_MemberCheckin support ' + e.getTypeName() + ': ' + e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * The result before this one, chosen as AssessmentInterpretationService.findPriorResult does. That one is "with sharing",
+     * and the member service user has no results shared with it, so it would find none.
+     */
+    static Assessment_Result__c prior(WCF_Checkin_Draft__c d) {
+        if (d.Wave__c == BASELINE) return null;
+        List<Assessment_Result__c> rs = [SELECT Id, PCL5_Flag__c, WHO5_Classification__c FROM Assessment_Result__c
+                                         WHERE Contact__c = :d.Contact__c AND Id != :d.Result__c AND Administration_Date__c < :WCF_CheckinProcessor.todayEt()
+                                           AND Interpretation_Status__c IN ('Success', 'Manual_Review')
+                                         ORDER BY Administration_Date__c DESC LIMIT 1];
+        return rs.isEmpty() ? null : rs[0];
     }
 
     /** Whether the intake is what this person can fill in now, for the To do list (WCF_MemberApi). */
@@ -141,7 +201,10 @@ global without sharing class WCF_MemberCheckin {
         out.put('wave', n.wave);
         out.put('due', n.due == null ? null : String.valueOf(n.due));
         out.put('intake', n.wave == BASELINE);
-        if (n.state == 'received') return out;
+        if (n.state == 'received') {
+            out.put('support', support(n.draft));
+            return out;
+        }
 
         Map<String, String> t = texts();
         try {

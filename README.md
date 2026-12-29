@@ -82,6 +82,14 @@ Salesforce. Nothing releases it by itself: a merge reaches only the development 
 3. `npm run live:deploy`. It writes `wrangler.live.jsonc` first and stops if anything would mix the two copies
    (`scripts/live-site-config.mjs`), then applies the database changes and sends the Worker.
 
+**Its web address** is `https://wcf-app.warriorschoice.org` (Seth, Dec 29 2026). WCF's domain stays at GoDaddy, so the name is added with Cloudflare for SaaS:
+1. WCF's spare domain is added to the WCF Cloudflare account (Free plan), its records copied first, then its nameservers changed. That is the linking domain. Never move `warriorschoice.org` itself.
+2. On the linking domain: a proxied `AAAA` record `app` with the value `100::`, set as the fallback origin under SSL/TLS > Custom Hostnames, then the custom hostname `wcf-app.warriorschoice.org` (HTTP check).
+3. At GoDaddy, on `warriorschoice.org`: one `CNAME` named `wcf-app` that points to `app.` on the linking domain. Deleting it is the undo.
+4. In `wrangler.live-local.jsonc`: `link_zone` with the linking domain's name, and `APP_ORIGIN` with the web address. Send again: the route goes on and the workers.dev address goes off.
+
+Sign-in, QuickBooks and Google mail redirects, and passkeys, all belong to this address, so it is on before any of them is set up.
+
 What is on is `live-site.jsonc`. Only one copy may write to QuickBooks: switch `BOOKS_WRITE` off in `dev-site.jsonc` and release that
 before it goes on for the live app. The free photo and video storage is shared, so each copy keeps to its `MEDIA_SHARE`.
 
@@ -136,9 +144,8 @@ account, put its site key in `wrangler.local.jsonc` under `vars` as `TURNSTILE_S
 key with `wrangler secret put TURNSTILE_SECRET`. The check must be made on that form and that host name,
 so Cloudflare's test keys (which report `example.com`) are refused.
 
-Passkeys are tied to the host name they were made on. Moving the app to `app.warriorschoice.org` makes
-any passkeys made on the workers.dev address stop working there; members sign in with their password and
-add a new one.
+Passkeys are tied to the host name they were made on. The live app's is `wcf-app.warriorschoice.org`;
+a passkey made on any other address doesn't work there, so members sign in with their password and add a new one.
 
 Email: `MAIL_MODE="outbox"` keeps account emails, encrypted, on Systems & Governance for Salesforce
 admins. `"admin"` really sends, to `STAFF_ALERT_TO` only, and holds the rest: the dev site uses this. `"send"` really sends to
