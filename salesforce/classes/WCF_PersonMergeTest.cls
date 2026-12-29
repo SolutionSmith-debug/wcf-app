@@ -183,6 +183,35 @@ private class WCF_PersonMergeTest {
         System.assertEquals(2, [SELECT COUNT() FROM Contact WHERE Id IN (:k, :g)]);
     }
 
+    /** Both records were offered the same class. The open offer holds the one key a person has for a class; after an undo each has their own again. */
+    @IsTest
+    static void seatOffersTakeTheKeyOfWhoeverTheyAreWith() {
+        Id k = keep().Id, g = gone().Id;
+        Date day = Date.today().addDays(30);
+        Cohort__c c = new Cohort__c(Name = 'ZZTEST Merge class', Status__c = 'Planned', Capacity__c = 15, Cohort_Type__c = 'Veteran', MailChimp_Segment_ID__c = 123456,
+            MailChimp_Tag__c = 'ZZTEST Merge class', Start_Date__c = day, Session_1_Date__c = day);
+        insert c;
+        WCF_CohortSeats.systemOffer = true;
+        WCF_Seat_Offer__c past = new WCF_Seat_Offer__c(Contact__c = k, Cohort__c = c.Id, Status__c = 'Declined'), open = new WCF_Seat_Offer__c(Contact__c = g, Cohort__c = c.Id, Status__c = 'Offered');
+        insert new List<WCF_Seat_Offer__c>{ past, open };
+        WCF_CohortSeats.systemOffer = false;
+        Id mid = (Id) ask(k, g, null).get('id');
+        approve(mid);
+        Test.startTest();
+        Map<String, Object> r = post('Asker', 'run', new Map<String, Object>{ 'id' => mid });
+        System.assertEquals('merged', r.get('state'), String.valueOf(r));
+        String mine = k + ':' + c.Id;
+        System.assertEquals(mine, [SELECT Offer_Key__c FROM WCF_Seat_Offer__c WHERE Id = :open.Id].Offer_Key__c);
+        System.assertEquals(mine + '#1', [SELECT Offer_Key__c FROM WCF_Seat_Offer__c WHERE Id = :past.Id].Offer_Key__c);
+        r = post('Asker', 'undo', new Map<String, Object>{ 'id' => mid, 'reason' => 'They are two people after all' });
+        System.assertEquals('undone', r.get('state'), String.valueOf(r));
+        Test.stopTest();
+        WCF_Seat_Offer__c back = [SELECT Contact__c, Offer_Key__c FROM WCF_Seat_Offer__c WHERE Id = :open.Id];
+        System.assertNotEquals(k, back.Contact__c);
+        System.assertEquals(back.Contact__c + ':' + c.Id, back.Offer_Key__c);
+        System.assert([SELECT Offer_Key__c FROM WCF_Seat_Offer__c WHERE Id = :past.Id].Offer_Key__c.startsWith(mine));
+    }
+
     /** On its own, so the 100 queries a test may use are there for the whole merge and undo below. */
     @IsTest
     static void aMergeRunsOnceAndOnlyTheOneWhoAskedUndoesIt() {
