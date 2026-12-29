@@ -41,7 +41,7 @@ export function InvoicesView() {
       <Said text={said} />
       <Section id="inv-now" title="To settle" count={waiting.length} hint="Each line is held against the record of that class and the approved rate.">
         {waiting.length ? list(waiting) : <p className="empty">Nothing to settle right now.</p>}
-        {adding ? <InvoiceForm desk={d} onClose={() => setAdding(false)} onSaved={(x) => { done(x, "The invoice is added. Open it to see what doesn’t agree."); setOpen(x.invoices.at(-1)?.id ?? null); }} />
+        {adding ? <InvoiceForm desk={d} onClose={() => setAdding(false)} onSaved={(x) => { done(x, "The invoice is added. It is open below, with what was found."); setOpen(x.invoices.at(-1)?.id ?? null); }} />
           : <p className="form-actions"><button type="button" className="btn-red" onClick={() => { setSaid(null); setAdding(true); }}>Add an invoice</button></p>}
       </Section>
       {settled.length > 0 && <Section id="inv-done" title="Settled" count={settled.length} hint="Paid, or sent back to the instructor."><FirstRows rows={settled} what="invoices" first={12}>{list}</FirstRows></Section>}
