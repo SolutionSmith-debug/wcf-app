@@ -21,10 +21,12 @@ Sandbox (LetterFix) first; Production only after sign-off.
   Its only writes: `POST call` (a "Call Request" outreach, one waiting per person) and `POST rate` (an anonymous
   session rating in `Session_Feedback__c`).
 - Saving once: `classes/WCF_SaveOnce.cls` and `Save_Key__c` (unique) on `WCF_Practice_Session__c`, `WCF_Handler_Upload__c`,
-  `WCF_Workout_Log__c`, `WCF_Workbook_Entry__c` and `WCF_Time_Entry__c`, and `Last_Try_Key__c` on `WCF_Outreach__c`. The app sends a random key with a
+  `WCF_Workout_Log__c`, `WCF_Workbook_Entry__c`, `WCF_Time_Entry__c`,
+  `WCF_Approval_Request__c`, `WCF_Board_Note__c` and `WCF_Board_Disclosure__c`, and `Last_Try_Key__c` on `WCF_Outreach__c`. The app sends a random key with a
   save; when the answer was lost and it is sent again, the record made the first time comes back. The key starts with the
   person's own Id. Only Apex reads these fields, past field access, so no permission set names them. Deploy the fields and the
-  class first, then `WCF_AppApi`, `WCF_AppReach`, `WCF_MemberHandler`, `WCF_MemberFitness`, `WCF_MemberWorkbook`, `WCF_TimeEntries`, `WCF_AppTime`, and only then the Worker.
+  class first, then `WCF_AppApi`, `WCF_AppReach`, `WCF_MemberHandler`, `WCF_MemberFitness`, `WCF_MemberWorkbook`, `WCF_TimeEntries`, `WCF_AppTime`,
+  `WCF_AppApprovals`, `WCF_AppBoard`, and only then the Worker.
   `GET wcfmemberhandler/v1/stored?key=` says whether any record names a file in the app's storage: the daily run asks before
   it deletes one whose record nobody could confirm.
 - Dog handlers' uploads (training photos and videos, dog expense receipts, dog records):

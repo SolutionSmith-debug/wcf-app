@@ -320,7 +320,7 @@ function Item({ cy, i, take }: { cy: BoardCycle; i: BoardItem; take: (a: BoardAn
               ...(sec ? [{ name: "seatId", label: "From", kind: "select", options: seatOptions, required: true } as Field] : []),
               { name: "type", label: "Type", kind: "select", options: NOTE_TYPES.filter((t) => t !== "Pull from consent" || i.lane === "Proposed consent"), required: true },
               { name: "body", label: "Note", kind: "area", max: 4000, required: true, hint: "A note is not a vote. Only the Secretary, the Chair and the staff contact read it. Conflict details go to the Secretary privately, never here." },
-            ]} fixed={{ itemId: i.id }} submit="Send note" run={(b) => api.boardOp("note", b)} onDone={take} done="Sent." />
+            ]} fixed={{ itemId: i.id }} submit="Send note" run={(b) => api.boardAdd("note", b)} onDone={take} done="Sent." />
           </details>
         )}
         {cy.status === "Issued" && (mySeat || sec) && (
@@ -328,7 +328,7 @@ function Item({ cy, i, take }: { cy: BoardCycle; i: BoardItem; take: (a: BoardAn
             <summary>Record a conflict of interest</summary>
             <p className="hint">Only that a conflict exists and its outcome are kept here. Give the details to the Secretary privately.</p>
             <OpForm fields={sec ? [{ name: "seatId", label: "Director", kind: "select", options: seatOptions, required: true }] : []} fixed={{ itemId: i.id }}
-              submit={sec ? "Record it" : "Record that I have a conflict"} run={(b) => api.boardOp("disclosure", b)} onDone={take} done="Recorded. The Secretary will follow up." />
+              submit={sec ? "Record it" : "Record that I have a conflict"} run={(b) => api.boardAdd("disclosure", b)} onDone={take} done="Recorded. The Secretary will follow up." />
           </details>
         )}
         {canWrite && cy.status !== "Closed" && (

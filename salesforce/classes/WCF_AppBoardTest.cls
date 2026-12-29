@@ -178,6 +178,40 @@ private class WCF_AppBoardTest {
     }
 
     @IsTest
+    static void onePressIsOneNoteAndOneDisclosure() {
+        Map<String, Id> ids = ready('Board');
+        issue(ids.get('cycle'), null);
+        Id item = ids.get('decision');
+        Map<String, Object> note = new Map<String, Object>{ 'itemId' => item, 'type' => 'Question', 'body' => 'Who keeps the forms?', 'saveKey' => 'press-0000000000000001' };
+        Map<String, Object> conflict = new Map<String, Object>{ 'itemId' => item, 'saveKey' => 'press-0000000000000001' };
+        Test.startTest();
+        for (Integer i = 0; i < 2; i++) {
+            System.assertEquals(1, ((List<Object>) itemIn(call('Director', 'POST', 'note', note), item).get('notes')).size());
+            System.assertEquals(true, call('Director', 'POST', 'disclosure', conflict).get('ok'));
+        }
+        // The key is only ever this person's own: the Secretary's press with the same one is another record.
+        note.put('seatId', ids.get('seatTwo'));
+        conflict.put('seatId', ids.get('seatTwo'));
+        System.assertEquals(200, call('Secretary', 'POST', 'note', note).get('_status'));
+        Map<String, Object> seen = itemIn(call('Secretary', 'POST', 'disclosure', conflict), item);
+        Test.stopTest();
+        System.assertEquals(2, ((List<Object>) seen.get('notes')).size());
+        System.assertEquals(2, ((List<Object>) seen.get('disclosures')).size());
+        // The fields take a key once, whatever finds nothing first.
+        System.runAs(u('Secretary')) {
+            WCF_Board.saveKey = u('Secretary').Id + ':press-0000000000000001';
+            for (SObject r : new List<SObject>{ new WCF_Board_Note__c(Item__c = item, Seat__c = ids.get('seatTwo'), Type__c = 'Question', Body__c = 'Again'),
+                    new WCF_Board_Disclosure__c(Item__c = item, Seat__c = ids.get('seatTwo')) }) {
+                try {
+                    insert r;
+                    System.assert(false, 'should refuse');
+                } catch (DmlException e) { System.assertEquals(StatusCode.DUPLICATE_VALUE, e.getDmlType(0)); }
+            }
+            WCF_Board.saveKey = null;
+        }
+    }
+
+    @IsTest
     static void onlyAVerifiedFormalActionDecides() {
         insert new WCF_Decision_Authority__c(Request_Type__c = 'K9 operating cost', Active__c = true, Approver__c = u('Approver').Id, Max_Amount__c = 500);
         Id reqId;
