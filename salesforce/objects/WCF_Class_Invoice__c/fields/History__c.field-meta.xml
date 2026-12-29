@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>History__c</fullName>
+    <description>Every step, newest last, as JSON: when, who, what was done, and what a change replaced. Added to, never rewritten.</description>
+    <label>History</label>
+    <length>32768</length>
+    <type>LongTextArea</type>
+    <visibleLines>6</visibleLines>
+</CustomField>

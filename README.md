@@ -282,6 +282,12 @@ is 3 days late. It has no switch: it works once `WCF_AppCards`, its object and t
 "Do the books agree?" uses the Spending page's QuickBooks connection and reads one more report, the Balance Sheet, on each statement's closing date. It finds a card by the last four digits in the
 name of its credit card account, so keep those digits in the account's name in QuickBooks.
 
+## Instructor invoices
+Staff with `WCF_Spending_Admin` type in what an instructor's invoice says at **Finances > Instructor invoices**. The page holds each line against the record of that class (**Class records** under Resiliency) and
+against the rate WCF approved, and names what doesn't agree: no record, a record that isn't checked yet, a cancelled class, another day, a class billed before, another rate, or sums that are off. It approves
+nothing and pays nobody. It has no switch: it works once `WCF_AppInvoices`, its three objects and the class access in `WCF_Spending_Admin` are in the org, and it starts empty. Add each instructor's approved rate
+first, in the app and never in this repo: until there is one, no invoice can be found to agree.
+
 ## Event sign-ups
 Staff with `WCF_Volunteer_Staff` see on **Event sign-ups** who signed up for which events, who came, and who agreed to the volunteer
 policies, and add notes on how each person did and what kinds of event to ask them to first. The kinds are the `Prioritize_For__c` values in

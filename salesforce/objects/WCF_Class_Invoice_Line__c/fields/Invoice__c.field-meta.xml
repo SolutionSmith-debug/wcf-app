@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Invoice__c</fullName>
+    <description>The invoice it is on.</description>
+    <label>Class Invoice</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>WCF_Class_Invoice__c</referenceTo>
+    <relationshipLabel>Lines</relationshipLabel>
+    <relationshipName>Lines</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

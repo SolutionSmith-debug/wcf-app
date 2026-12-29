@@ -259,7 +259,7 @@ global with sharing class WCF_AppClassRecords {
         List<WCF_Class_Record_Change__c> kept = new List<WCF_Class_Record_Change__c>();
         for (String k : FORM.keySet()) {
             String before = said(valueOf(was, k)), after = said(valueOf(r, k));
-            if (before != after) kept.add(new WCF_Class_Record_Change__c(Record__c = was.Id, What__c = k, Was__c = before, Now__c = after, Why__c = why));
+            if (before == null ? after != null : !before.equals(after)) kept.add(new WCF_Class_Record_Change__c(Record__c = was.Id, What__c = k, Was__c = before, Now__c = after, Why__c = why));
         }
         // Sent back, and right as it was: it may be filed again without a change, with the reason.
         if (kept.isEmpty() && stage != 'back') throw no(409, 'no_change');
@@ -406,6 +406,28 @@ global with sharing class WCF_AppClassRecords {
         return rows;
     }
 
+    /**
+     * For WCF_AppInvoices, after its own check of who is asking: the classes in the list, and these, with each night and where its
+     * record stands. mine: this sign-in filed or last changed it. An ID only where there is a record. Never the words, or how many came.
+     */
+    public static List<Map<String, Object>> forInvoices(Set<Id> these) {
+        Map<Id, Cohort__c> cohorts = new Map<Id, Cohort__c>(SYS.cohorts());
+        Set<Id> more = new Set<Id>(these);
+        more.removeAll(cohorts.keySet());
+        if (!more.isEmpty()) cohorts.putAll(SYS.older(more));
+        Map<Id, List<WCF_Class_Record__c>> whose = new Map<Id, List<WCF_Class_Record__c>>();
+        for (Id c : cohorts.keySet()) whose.put(c, new List<WCF_Class_Record__c>());
+        for (WCF_Class_Record__c r : SYS.ofClasses(whose.keySet())) whose.get(r.Cohort__c).add(r);
+        List<Map<String, Object>> out = new List<Map<String, Object>>();
+        for (Cohort__c c : cohorts.values()) {
+            List<Object> nights = new List<Object>();
+            for (Slot n : nightsOf(c, whose.get(c.Id), '')) nights.add(new Map<String, Object>{ 'week' => n.week, 'again' => n.again, 'date' => ymd(n.planned), 'stage' => n.stage(), 'sessionId' => n.r == null ? null : n.r.Session_Id__c,
+                'happened' => n.r == null ? null : n.r.Happened__c, 'heldOn' => n.r == null ? null : ymd(n.r.Held_On__c), 'taught' => n.r == null ? null : n.r.Taught_By__c, 'mine' => n.r != null && mine(n.r) });
+            out.add(new Map<String, Object>{ 'id' => c.Id, 'name' => c.Name, 'nights' => nights });
+        }
+        return out;
+    }
+
     // =========================== plumbing ===========================
 
     static WCF_AppNextClass.StopException no(Integer status, String code) { return WCF_AppNextClass.stop(status, code); }
@@ -495,6 +517,10 @@ global with sharing class WCF_AppClassRecords {
             Date since = WCF_AppApi.todayEt().addDays(-BACK_DAYS);
             return [SELECT Id, Name, Status__c, Session_Start_Time__c, Session_1_Date__c, Session_2_Date__c, Session_3_Date__c, Session_4_Date__c, Session_5_Date__c, Session_6_Date__c, Session_7_Date__c FROM Cohort__c
                 WHERE Status__c IN ('Planned', 'Active') OR (Status__c = 'Completed' AND Session_7_Date__c >= :since) ORDER BY Session_1_Date__c ASC NULLS LAST, Name LIMIT 20];
+        }
+        Map<Id, Cohort__c> older(Set<Id> ids) {
+            return new Map<Id, Cohort__c>([SELECT Id, Name, Status__c, Session_Start_Time__c, Session_1_Date__c, Session_2_Date__c, Session_3_Date__c, Session_4_Date__c, Session_5_Date__c, Session_6_Date__c, Session_7_Date__c
+                FROM Cohort__c WHERE Id IN :ids]);
         }
         Cohort__c cohort(Id cid) {
             List<Cohort__c> cs = [SELECT Id, Name, Status__c, Session_Start_Time__c, Session_Length_Minutes__c, Session_1_Date__c, Session_2_Date__c, Session_3_Date__c, Session_4_Date__c,

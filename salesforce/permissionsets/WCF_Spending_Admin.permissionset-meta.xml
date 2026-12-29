@@ -15,6 +15,10 @@
         <apexClass>WCF_AppCards</apexClass>
         <enabled>true</enabled>
     </classAccesses>
+    <classAccesses>
+        <apexClass>WCF_AppInvoices</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
     <customPermissions>
         <enabled>true</enabled>
         <name>WCF_Spending_Admin</name>

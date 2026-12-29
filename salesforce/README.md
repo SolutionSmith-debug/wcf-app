@@ -539,6 +539,17 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - A change needs the time the record was last changed (`seen`), so two people can't undo each other. `Save_Key__c` keeps a press that was sent twice from being saved twice.
 - Deploy order: the object, `WCF_AppCards` with `WCF_AppTodo`, `WCF_AppCardsTest` and `WCF_AppTodoTest`, then the class access in `permissionsets/WCF_Spending_Admin`.
 
+## Instructor invoices (A.J. and Seth, Dec 29 2026)
+- **WCF_AppInvoices**: `/wcfapp/v1/invoices/*`. GET `list`; POST `save`, `check`, `reopen`, `paid`, `remove`, `rate`, `rate-end`, `rate-remove`. The Spending role only (`WCF_Spending_Admin`), checked on every call.
+  Every answer is the whole list. `waiting()` gives `WCF_AppTodo` the area `invoices` (an invoice's number and class, never an amount or who it is from), and is null for everyone else.
+- What doesn't agree is worked out each time from `WCF_AppClassRecords.forInvoices` and the rates, and never kept. While something in `STOPS` is found an invoice can't be found to agree, and never by the sign-in that filed
+  a class record on it. Two people adding the same invoice at once are stopped by `Invoice_Key__c`.
+- **WCF_Class_Invoice__c** (one for each instructor and invoice number, unless one was sent back), **WCF_Class_Invoice_Line__c** (one for each class it bills for) and **WCF_Class_Rate__c** (what was approved for one
+  instructor, from when, and where). Private, with no object or field access for anyone, so they are reached only through the class. A Salesforce administrator can still read them.
+- It approves no rate and no payment. A payment is a day someone types after it was made elsewhere.
+- Deploy order: the three objects; `WCF_AppInvoices`, `WCF_AppClassRecords`, `WCF_AppTodo` and `WCF_BoardShare` together; the class access in `permissionsets/WCF_Spending_Admin`; then `WCF_AppInvoicesTest`,
+  `WCF_AppClassRecordsTest`, `WCF_AppTodoTest` and `WCF_AppBoardTest`. No records to load.
+
 ## Reaching someone from a follow-up (Seth, Dec 23 2026)
 - `WCF_AppReach` (`/wcfappreach/v1/*`, in `WCF_App_User`): `ways` (phone, email, what stops a message), `start` (keeps the message before it goes),
   `done` (what became of it, and the line in the follow-up's log), `call` (voicemail or no answer). Runs as the signed-in staff member; the
