@@ -10,6 +10,7 @@ import { StepHeading, go } from "./forms";
 import { toJpeg } from "./photo-crop";
 import { PhotoPicker, PhotoWho, photoError, type Picked } from "./PhotoPicker";
 import { boxProblems } from "../lib/new-account";
+import { OfferPasskey, offersPasskey } from "./OfferPasskey";
 import { Agree, BotAsks, CodeField, EmailField, MemberFrame, Message, NewPassword, OutLink, SharedDevice, Wrong, useBoxes, wrongProps } from "./parts";
 
 const RESILIENCY = "https://warriorschoice.org/resiliency-program/";
@@ -27,7 +28,7 @@ function signupError(e: unknown): string {
 
 export function SignUp({ onIn }: { onIn: () => Promise<void> }) {
   const [open, setOpen] = useState<boolean | null>(null);
-  const [step, setStep] = useState<"email" | "you" | "review">("email");
+  const [step, setStep] = useState<"email" | "you" | "review" | "made">("email");
   const [email, setEmail] = useState("");
   const [v, setV] = useState({ code: "", first: "", last: "", password: "", accept: false, shared: false });
   const [again, setAgain] = useState("");
@@ -54,6 +55,8 @@ export function SignUp({ onIn }: { onIn: () => Promise<void> }) {
       </MemberFrame>
     );
   }
+
+  if (step === "made") return <OfferPasskey email={email} password={v.password} onIn={onIn} />;
 
   if (step === "review") {
     return (
@@ -93,7 +96,7 @@ export function SignUp({ onIn }: { onIn: () => Promise<void> }) {
     const out = await toJpeg(picked.bmp, picked.frame);
     if (!out) throw new ApiError(0, "cant_draw");
     const r = await memberApi.signupFinish({ ...v, photo: out.preview.slice(out.preview.indexOf(",") + 1) });
-    if (r.next === "home") return onIn();
+    if (r.next === "home") return offersPasskey(v.shared) ? setStep("made") : onIn();
     setStep("review");
   }));
   return (

@@ -98,14 +98,6 @@ async function pickPhoto(page, shows = ".photo-controls input[type=range]") {
   await page.waitForSelector(shows);
 }
 
-/** Opens the terms and the privacy notice, which has to happen before anyone can agree, and closes their tabs. */
-async function openNotices(page, where) {
-  for (const a of await page.locator(`${where} a[target=_blank]`).all()) {
-    const [tab] = await Promise.all([page.waitForEvent("popup"), a.click()]);
-    await tab.close();
-  }
-}
-
 /** Hides the menu beside the page (or shows it again). The button keeps the focus. A phone's width has no such button. */
 async function foldMenu(page, to) {
   if (page.viewportSize().width < 1000) return;
@@ -949,9 +941,8 @@ const memberSteps = (t) => [
     await t.page.fill("input[name=code]", "123456");
     await t.page.fill("input[name=given-name]", "Sam");
     await t.page.fill("input[name=family-name]", "Sample");
-    await t.page.fill("input[name=password]", "quiet-river-lantern-42");
-    await t.page.fill("input[name=password-again]", "quiet-river-lantern-42");
-    await openNotices(t.page, "form .check");
+    await t.page.fill("input[name=password]", "Quiet-river-lantern-42");
+    await t.page.fill("input[name=password-again]", "Quiet-river-lantern-42");
     await t.page.locator("form .check", { hasText: "I agree" }).locator("input").check();
     await t.page.click("form button[type=submit]");
     await t.page.waitForSelector("h1:has-text('Almost there')");
@@ -1530,6 +1521,18 @@ const memberSteps = (t) => [
   }],
   ["/join (framing the photo)", async () => {
     await pickPhoto(t.page);
+  }],
+  ["/join (the account is open: a passkey is offered)", async () => {
+    // Answered here as the Worker answers when the invitation is right.
+    await t.page.route("**/api/member/join", (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"next":"home"}' }));
+    await t.page.fill("input[name=email]", "sam@example.org");
+    await t.page.fill("input[name=code]", "123456");
+    await t.page.fill("input[name=password]", "Quiet-river-lantern-42");
+    await t.page.fill("input[name=password-again]", "Quiet-river-lantern-42");
+    await t.page.locator("form .check", { hasText: "I agree" }).locator("input").check();
+    await t.page.click("form button[type=submit]");
+    await t.page.waitForSelector("h1:has-text('Your account is ready')");
+    await t.page.unroute("**/api/member/join");
   }],
   ["/member/checkin/results", async () => {
     await t.go("/member/checkin/results");

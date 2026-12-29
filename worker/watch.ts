@@ -262,7 +262,7 @@ async function tell(env: Env, newlyBad: WatchFeed[], recovered: WatchFeed[], dro
   const lead = newlyBad.length || dropped.length ? "The app's hourly check found something that has stopped or gone wrong." : "The app's hourly check found these working again.";
   const to = (env.STAFF_ALERT_TO ?? "").trim().toLowerCase();
   let mailed = "no address";
-  if (to) mailed = await deliver(env, "watch", to, { subject, from: "admin", lead, after: [...lines, ...(origin ? [`Details: ${origin}/systems?tab=feeds`] : [])] });
+  if (to) mailed = await deliver(env, "watch", to, { subject, from: "admin", lead: [lead, ...lines].join("\n\n"), ...(origin ? { button: { text: "Open Systems", url: `${origin}/systems?tab=feeds` } } : {}), after: [] });
   let posted = false;
   const chat = !!space && !!webhookFor(env, space);
   if (space && chat) {

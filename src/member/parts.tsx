@@ -231,7 +231,7 @@ export function NewPassword({ value, again, onChange, onAgain, wrong, wrongAgain
     <>
       <div className="field">
         <label htmlFor={id}>Choose a password</label>
-        <p className="hint" id={`${id}-h`}>At least {PASSWORD_MIN} characters, with no spaces. A few words run together work well.</p>
+        <p className="hint" id={`${id}-h`}>At least {PASSWORD_MIN} characters, with a number and a capital letter. No spaces.</p>
         <Wrong id={id} text={wrong} />
         <div className="field-row">
           <input id={id} {...wrongProps(id, wrong, `${id}-h`)} {...box} name="password" value={value} onChange={(e) => onChange(e.target.value)} />
@@ -359,30 +359,30 @@ export function StillThere({ minutes, cant, msg, onStay, onOut }: { minutes: num
   );
 }
 
+/** A link to the terms or the privacy notice, in a tab of its own. */
+const NoticeLink = ({ which, className, opened, children }: { which: "terms" | "privacy"; className?: string; opened?: () => void; children: ReactNode }) => (
+  <a className={className} href={`/member/${which}`} target="_blank" rel="noopener" onClick={opened} onAuxClick={(e) => { if (e.button === 1) opened?.(); }}>{children}<span className="sr-only"> (opens in a new tab)</span></a>
+);
+
 /**
- * The terms and the privacy notice have to be opened before anyone can agree to them (Seth, Dec 28 2026: "it should pull up the
+ * Notices that changed have to be opened before a member agrees to them again (Seth, Dec 28 2026: "it should pull up the
  * agreement page first"). Which ones were opened is known only while this page is open, and is never sent.
  */
-function useNotices(version = "") {
+function useNotices(version: string) {
   const [seen, setSeen] = useState({ terms: false, privacy: false });
   // Changed again while the page was open: what was opened before doesn't count.
   useEffect(() => setSeen({ terms: false, privacy: false }), [version]);
-  const link = (which: "terms" | "privacy", words: string, className?: string) => {
-    const opened = () => setSeen((o) => ({ ...o, [which]: true }));
-    return <a className={className} href={`/member/${which}`} target="_blank" rel="noopener" onClick={opened} onAuxClick={(e) => { if (e.button === 1) opened(); }}>{words}<span className="sr-only"> (opens in a new tab)</span></a>;
-  };
+  const link = (which: "terms" | "privacy", words: string) => <NoticeLink which={which} className="go" opened={() => setSeen((o) => ({ ...o, [which]: true }))}>{words}</NoticeLink>;
   /** What still has to be opened, as the code the page has words for. */
   const missing = !seen.terms && !seen.privacy ? "open_both" : !seen.terms ? "open_terms" : !seen.privacy ? "open_privacy" : null;
   return { link, missing };
 }
 
-/** The box to agree on the forms that create an account. It can't be checked until both notices were opened, and says so. */
+/** The box to agree on the forms that create an account. Nobody has to open the notices first (Seth, Dec 29 2026: "drop the requirement at signup"). */
 export function Agree({ checked, onChange, wrong }: { checked: boolean; onChange: (v: boolean) => void; wrong?: string }) {
-  const n = useNotices();
-  const [early, setEarly] = useState(false);
   return (
-    <Check checked={checked} wrong={early && n.missing ? memberError(new ApiError(0, n.missing)) : wrong} onChange={(on) => { if (on && n.missing) setEarly(true); else onChange(on); }}>
-      I agree to the {n.link("terms", "terms")} and have read the {n.link("privacy", "privacy notice")}.
+    <Check checked={checked} wrong={wrong} onChange={onChange}>
+      I agree to the <NoticeLink which="terms">terms</NoticeLink> and have read the <NoticeLink which="privacy">privacy notice</NoticeLink>.
     </Check>
   );
 }
@@ -394,7 +394,7 @@ export function NoticesChanged({ version, refresh }: { version: string; refresh:
   return (
     <section className="notice-plain" aria-label="Changed notices">
       <p>We changed our terms or privacy notice since you last agreed to them. Open both and read what&rsquo;s new, then agree.</p>
-      <p className="after">{n.link("terms", "Read the terms", "go")} {n.link("privacy", "Read the privacy notice", "go")}</p>
+      <p className="after">{n.link("terms", "Read the terms")} {n.link("privacy", "Read the privacy notice")}</p>
       <Message near msg={a.msg} />
       <button type="button" className="btn-line" disabled={a.busy} onClick={() => void a.run(async () => {
         if (n.missing) throw new ApiError(0, n.missing);

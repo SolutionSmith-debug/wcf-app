@@ -156,14 +156,18 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Agreeing to the notices sends the version the page showed (`versionShown`): never record today's version for them.
 - Sign-in, reset and join answers never reveal whether an address has an account or invitation.
 - An account is bound to one Contact at invitation time. Anything ambiguous waits for staff.
-- Members see plain steps: never notes, scores, flags, staff names, or a decline. The one exception is the support words after a check-in ("Safety and scores").
+- Members see plain steps: never notes, scores, flags, staff names, or a decline. The exceptions are the support words after a check-in ("Safety and scores") and a person's own results letters ("Past results").
 - Emails never name a program and carry a code, not a link that signs in.
+- How emails look (Seth, Dec 29 2026: "branded emails with branded buttons" and "a short description of the app"): one layout, `layout` in `worker/mail.ts`, for members and staff. The header and buttons are pictures
+  (`npm run email-pictures`), because Gmail's dark mode turns CSS red pink: never red in an email's own styles. A page to open is a button, never an address in a sentence; its words are in `worker/email-buttons.json`.
+  An email whose code belongs to the page that asked (sign-up, new device, new password) says so and has no main button. The invitation says what the app is and names no program.
 - Who an email is from (Seth, Dec 24 2026, "Yes, as listed"; `src/lib/mail-setup.ts`, `worker/google-mail.ts`): Resiliency, service dog and community relations
   follow-ups go out from their own addresses, so the address can show the program. The sender's name is always Warriors Choice Foundation and the words still never name
   one. Accounts, codes, notices and high-risk or check-in follow-ups stay on the info address. The app can only send, never read a mailbox.
 - Create account, sign-up and new password (Seth, Dec 28 2026: "We need to catch any errors and display them"): every problem shows at once beside its box (`useBoxes` in `parts.tsx`, rules in
   `src/lib/new-account.ts`, which the Worker uses too), anything else right above the button. A new password is typed twice; the second never leaves the browser. The bot check ends with words, never a grey button.
-  Nobody can agree to the terms and privacy notice before opening both (`Agree`, `NoticesChanged`). A new answer from those routes needs its words in `memberError`, and its box in `boxOf` if it is about one.
+  A password is 8 characters or more with a number and a capital letter (Seth, Dec 29 2026), and one from a known leak is refused. Then a passkey is offered, recommended and easy to skip, never on a shared
+  device (`OfferPasskey.tsx`). Nobody has to open the notices to agree when creating an account (same day: "drop the requirement at signup"); a member asked again after a change still opens both (`NoticesChanged`). A new answer from those routes needs its words in `memberError`, and its box in `boxOf` if it is about one.
 - Every member screen shows the Veterans Crisis Line (`MemberFrame` does this).
 - Changing a notice in `src/legal/content.tsx` means changing `NOTICE_VERSION` in `src/legal/version.ts`
   (a new date, or the same date with `.2`, `.3` for another change that day); members are then asked to accept it.
@@ -583,6 +587,12 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Salesforce also emails check-in results to staff mailboxes, and those emails stay as they are (Seth, Dec 29 2026: "we are going to keep the emails that contain scores going to the mailboxes
   that they are currently going to"). Both privacy notices say only that results are summarized and sent to appropriate personnel, never who or how (Seth, same day). So neither notice may
   say or suggest that nothing is sent, or that no AI service is used.
+- Past results (Seth, Dec 29 2026: "We should be able to see the past summaries and progress under the check-in page", "It should have tabs and have deep links into lessons"; `worker/checkin-past.ts`,
+  `src/member/PastCheckins.tsx`): tabs on `/member/checkin` with each check-in's results letter, whole and scores included (Seth, same day: "Show the whole letter"), one area at a time. It is the letter WCF emailed
+  them and nothing else about the result. Only "What happens next" is left out, because its days are over. One still with staff shows as no letter. Never on the screen after a hand-in.
+- "Since you started" is a tab there too, off unless `MEMBER_PROGRESS` is "1": not for real members before a clinical reviewer signs off. Still never a score or a decline.
+- Each area links to its lessons (`/member/checkin/lessons/<name>`): short lessons on what the class teaches, in Salesforce only (`WCF_Form_Text__c`, `lesson.<name>.…`), never in this repo (the samples are about a
+  hike). Written from the slides, Weeks 1 to 6. With none loaded there is no Lessons tab. Real members see none before A.J. approves them. Never treatment or advice about a score.
 - After a check-in whose answers make a high-risk follow-up, the member reads `SupportWords` (`src/member/SupportWords.tsx`; Seth, Dec 29 2026: "approved as written"): never change a word without a new yes. `WCF_MemberCheckin.support`
   asks the same rule that makes the follow-up, so "someone from WCF will also reach out" stays true. The page never says which answers led to it, and the log never says it showed.
 - Member-facing copy never calls WCF crisis care or monitored, and never promises a response time while

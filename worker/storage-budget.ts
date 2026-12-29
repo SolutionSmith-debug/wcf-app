@@ -162,7 +162,7 @@ export async function checkStorageAlert(env: Env): Promise<void> {
       console.warn("storage_alert_no_address", u.level);
       return;
     }
-    await deliver(env, "storage", to, { ...alertMail(u), from: "admin" });
+    await deliver(env, "storage", to, { ...alertMail(u), ...(env.APP_ORIGIN ? { button: { text: "See photos and videos", url: `${env.APP_ORIGIN}/service-dog/uploads?show=media` } } : {}), from: "admin" });
   } catch (e) {
     console.error("storage_alert_failed", e instanceof Error ? e.message.slice(0, 120) : "unknown");
   }
