@@ -166,7 +166,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   one. Accounts, codes, notices and high-risk or check-in follow-ups stay on the info address. The app can only send, never read a mailbox.
 - Create account, sign-up and new password (Seth, Dec 28 2026: "We need to catch any errors and display them"): every problem shows at once beside its box (`useBoxes` in `parts.tsx`, rules in
   `src/lib/new-account.ts`, which the Worker uses too), anything else right above the button. A new password is typed twice; the second never leaves the browser. The bot check ends with words, never a grey button.
-  Nobody can agree to the terms and privacy notice before opening both (`Agree`, `NoticesChanged`). A new answer from those routes needs its words in `memberError`, and its box in `boxOf` if it is about one.
+  A password is 8 characters or more with a number and a capital letter (Seth, Dec 29 2026), and one from a known leak is refused. Then a passkey is offered, recommended and easy to skip, never on a shared
+  device (`OfferPasskey.tsx`). Nobody has to open the notices to agree when creating an account (same day: "drop the requirement at signup"); a member asked again after a change still opens both (`NoticesChanged`). A new answer from those routes needs its words in `memberError`, and its box in `boxOf` if it is about one.
 - Every member screen shows the Veterans Crisis Line (`MemberFrame` does this).
 - Changing a notice in `src/legal/content.tsx` means changing `NOTICE_VERSION` in `src/legal/version.ts`
   (a new date, or the same date with `.2`, `.3` for another change that day); members are then asked to accept it.

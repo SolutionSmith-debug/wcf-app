@@ -119,7 +119,8 @@ Cloudflare absorbs large network attacks for every site on it. The app adds its 
    (`INTEREST_INVITES="1"`, checked every minute). It is bound to the exact Contact. Forms that match
    more than one Contact, or a Contact that already has program records, wait under People.
 2. **Create the account** at `/join`: email address, 6-digit code (7 days, can be sent again),
-   password typed twice (12+ characters, no spaces, checked against known data leaks), photo, terms. Every problem shows beside its box.
+   password typed twice (8+ characters with a number and a capital letter, no spaces, checked against known data leaks), photo, terms. Every problem
+   shows beside its box. Then a passkey is offered, with "Not now" beside it; not on a shared device.
 3. **Sign in** at `/member/signin`. A new device needs an emailed code (15 minutes). Wrong guesses
    slow down and never lock out. 30 minutes idle with a warning, 12 hours at most.
 4. **Reset** at `/member/reset` by emailed code; it signs out every other device and removes passkeys.

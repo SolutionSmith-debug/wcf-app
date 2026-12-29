@@ -1,18 +1,21 @@
 // What a new password, and the forms that ask for one, have to have. The page checks before it sends, so every problem shows
 // at once beside its box; the Worker checks again and decides (worker/password.ts also asks about leaked passwords).
 
-export const PASSWORD_MIN = 12;
+/** Seth, Dec 29 2026: "minimum 8 characters, not 12. With a required complexity of a number, a capital letter". */
+export const PASSWORD_MIN = 8;
 export const PASSWORD_MAX = 128;
 
 /** The same characters can be encoded two ways on different keyboards; NFC makes them match. */
 export const normalPassword = (pw: string): string => pw.normalize("NFC");
 
-/** No spaces (Seth, Dec 21 2026), length and obvious choices. No rules about symbols or capitals: length is what helps. */
-export function localProblem(pw: string, email: string): "password_spaces" | "password_short" | "password_long" | "password_weak" | null {
+/** No spaces (Seth, Dec 21 2026), length, a number and a capital letter, and obvious choices. */
+export function localProblem(pw: string, email: string): "password_spaces" | "password_short" | "password_long" | "password_number" | "password_capital" | "password_mix" | "password_weak" | null {
   if (/\s/.test(pw)) return "password_spaces";
   const chars = [...normalPassword(pw)];
   if (chars.length < PASSWORD_MIN) return "password_short";
   if (chars.length > PASSWORD_MAX) return "password_long";
+  const number = /\p{Nd}/u.test(pw), capital = /\p{Lu}/u.test(pw);
+  if (!number || !capital) return number ? "password_capital" : capital ? "password_number" : "password_mix";
   if (new Set(chars).size < 5) return "password_weak";
   const low = pw.toLowerCase();
   const name = email.toLowerCase().split("@")[0];
@@ -49,4 +52,4 @@ const BOX_OF: Record<string, Box> = {
 };
 /** The box an answer from the Worker is about, or null when it isn't about one. */
 export const boxOf = (code: string): Box | null =>
-  Object.hasOwn(BOX_OF, code) ? BOX_OF[code] : /^password_(spaces|short|long|weak|breached)$/.test(code) ? "password" : null;
+  Object.hasOwn(BOX_OF, code) ? BOX_OF[code] : /^password_(spaces|short|long|number|capital|mix|weak|breached)$/.test(code) ? "password" : null;
