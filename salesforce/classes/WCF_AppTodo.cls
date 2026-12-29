@@ -25,7 +25,7 @@
 global with sharing class WCF_AppTodo {
     /** Every area this class can answer for, in no special order: the app sorts them. */
     public static final List<String> AREAS = new List<String>{
-        'asks', 'approvals', 'approved', 'boardActions', 'boardNotes', 'formErrors', 'binders', 'recordings', 'weeklyChecks', 'classQuestions', 'quizzes', 'dogQuestions', 'uploads', 'sessions', 'heats',
+        'asks', 'approvals', 'approved', 'boardActions', 'boardNotes', 'formErrors', 'binders', 'recordings', 'weeklyChecks', 'classQuestions', 'quizzes', 'dogQuestions', 'uploads', 'sessions', 'heats', 'paidApps',
         'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck', 'registrations'
     };
     /** The app's name for a track, and the custom permission of whoever manages it. */
@@ -98,6 +98,7 @@ global with sharing class WCF_AppTodo {
         if (k == 'uploads') return uploads();
         if (k == 'sessions') return sessions();
         if (k == 'heats') return heats();
+        if (k == 'paidApps') return WCF_AppTracks.opens(WCF_AppTracks.K9) ? SYS.paidApps() : null;
         if (k == 'posts') return FeatureManagement.checkPermission(WCF_Forum.PERM) ? SYS.posts() : null;
         if (k == 'volunteerHours') return volunteerHours();
         if (k == 'hoursToApprove') return hoursToApprove();
@@ -128,10 +129,7 @@ global with sharing class WCF_AppTodo {
         Map<Id, WCF_Decision_Authority__c> auth = new Map<Id, WCF_Decision_Authority__c>([SELECT Id, Approver__c, Alternate__c, Any_Admin__c, Second_Review__c, Second_Approver__c
                 FROM WCF_Decision_Authority__c WHERE Id IN :authIds WITH USER_MODE]);
         for (WCF_Approval_Request__c r : asked) {
-            if (r.First_Approved_By__c == uid || r.Second_Approved_By__c == uid) continue;
-            String part = WCF_Approvals.partFor(auth.get(r.Authority__c), r, uid);
-            // Another admin already gave the approver's part: what is left is the second person's.
-            if (part == null || (part == 'approver' && r.First_Approved_By__c != null)) continue;
+            if (!WCF_Approvals.needsYes(WCF_Approvals.partFor(auth.get(r.Authority__c), r, uid), r, uid)) continue;
             rows.add(new Map<String, Object>{ 'id' => r.Id, 'ref' => r.Name, 'kind' => WCF_Approvals.keyOf(r.Request_Type__c),
                 'who' => r.Requested_By__r == null ? null : r.Requested_By__r.Name, 'since' => day(r.Requested_On__c) });
             if (rows.size() >= MAX_ROWS) break;
@@ -285,7 +283,7 @@ global with sharing class WCF_AppTodo {
 
     // =========================== community relations ===========================
 
-    /** Events that are over, with volunteers checked in and no hours given. One row per event. */
+    /** Events that are over, with volunteers checked in and no hours given. One row per event, and none for an event marked Private. */
     static List<Object> volunteerHours() {
         if (!Schema.sObjectType.GW_Volunteers__Volunteer_Hours__c.fields.GW_Volunteers__Hours_Worked__c.isUpdateable()
             || !Schema.sObjectType.GW_Volunteers__Volunteer_Hours__c.fields.Checked_In_At__c.isAccessible()) return null;   // WCF_Volunteer_Staff
@@ -306,6 +304,8 @@ global with sharing class WCF_AppTodo {
             }
             byEvent.get(c).put('n', (Integer) byEvent.get(c).get('n') + 1);
         }
+        Set<Id> hidden = WCF_PersonActivity.privateAmong(byEvent.keySet().clone());
+        for (Integer i = rows.size() - 1; i >= 0; i--) if (hidden.contains((Id) ((Map<String, Object>) rows[i]).get('id'))) rows.remove(i);
         return rows;
     }
 
@@ -399,9 +399,19 @@ global with sharing class WCF_AppTodo {
     // =========================== helpers ===========================
 
     static final Records SYS = new Records();
-    /** Community posts are private records: counted in system mode, only after the moderator check in rowsFor. */
+    /** Community posts and unsent applications are private records: read in system mode, only after the check in rowsFor. */
     without sharing class Records {
-        /** Posts waiting to be read (one waiting for the yes of the person it is about isn't staff's to do), shown ones a member reported, and reported private messages. A moderator's own, as a participant, are left out. */
+        /** Service dog applications whose fee is paid and that wouldn't save (WCF_MemberApplication). Who, since when and what Salesforce refused, never an answer. */
+        List<Object> paidApps() {
+            List<Object> rows = new List<Object>();
+            for (WCF_App_Draft__c d : [SELECT Id, Contact__c, Contact__r.Name, Stuck_Since__c, Stuck_Why__c FROM WCF_App_Draft__c
+                    WHERE Status__c = :WCF_MemberApplication.PAYING AND Stuck_Since__c != null ORDER BY Stuck_Since__c LIMIT :MAX_ROWS]) {
+                if (WCF_AppSafety.isOwn(d.Contact__c)) continue;
+                rows.add(new Map<String, Object>{ 'id' => d.Id, 'personId' => d.Contact__c, 'who' => d.Contact__r.Name, 'why' => d.Stuck_Why__c, 'since' => day(d.Stuck_Since__c) });
+            }
+            return rows;
+        }
+        /** Posts waiting to be read (one waiting for the yes of the person it is about isn't staff's to do), shown ones a member reported or that matched a watch phrase and nobody has decided on, and reported private messages. A moderator's own, as a participant, are left out. */
         List<Object> posts() {
             Map<Id, DateTime> at = new Map<Id, DateTime>();
             for (WCF_Community_Post__c p : [SELECT Id, Author__c, CreatedDate FROM WCF_Community_Post__c WHERE Status__c = :WCF_Forum.WAITING
@@ -409,6 +419,8 @@ global with sharing class WCF_AppTodo {
             for (WCF_Community_Report__c r : [SELECT Post__c, Post__r.Author__c, CreatedDate FROM WCF_Community_Report__c
                     WHERE Status__c = :WCF_Forum.REPORT_OPEN AND Post__r.Status__c = :WCF_Forum.SHOWN ORDER BY CreatedDate ASC LIMIT 1000])
                 if (!at.containsKey(r.Post__c) && !WCF_AppSafety.isOwn(r.Post__r.Author__c)) at.put(r.Post__c, r.CreatedDate);
+            for (WCF_Community_Post__c p : [SELECT Id, Author__c, CreatedDate FROM WCF_Community_Post__c WHERE Status__c = :WCF_Forum.SHOWN AND Watch_Match__c = true
+                    AND Decision__c = null ORDER BY CreatedDate ASC LIMIT 1000]) if (!at.containsKey(p.Id) && !WCF_AppSafety.isOwn(p.Author__c)) at.put(p.Id, p.CreatedDate);
             // A private message one of its two people reported. Never one this moderator is part of.
             for (WCF_Community_Report__c r : [SELECT Message__c, Message__r.Conversation__r.Person_A__c, Message__r.Conversation__r.Person_B__c, CreatedDate FROM WCF_Community_Report__c
                     WHERE Status__c = :WCF_Forum.REPORT_OPEN AND Message__c != null ORDER BY CreatedDate ASC LIMIT 200])

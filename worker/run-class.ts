@@ -66,7 +66,8 @@ export function shapeRunClass(raw: unknown): RunClass {
 }
 
 const slideOut = (s: Record<string, unknown>): Slide => ({
-  title: line(s.title, TITLE_MAX), text: lines(s.text, TEXT_MAX), notes: details(s.notes, NOTES_MAX) ?? "", picture: pictureIn(s.picture, true) ? s.picture : null, hidden: s.hidden === true,
+  title: line(s.title, TITLE_MAX), text: lines(s.text, TEXT_MAX), notes: details(s.notes, NOTES_MAX) ?? "", picture: pictureIn(s.picture, true) ? s.picture : null,
+  whole: s.whole === true && pictureIn(s.picture, true), hidden: s.hidden === true,
 });
 /** Words over several lines. The spaces a line starts with mean something here, so they stay. */
 function lines(x: unknown, max: number): string {
@@ -94,7 +95,8 @@ export function cleanDeck(b: Record<string, unknown> | null, sample: boolean): D
   const slides: Slide[] = [];
   for (const raw of b.slides as unknown[]) {
     const s = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
-    if (!only(s, ["title", "text", "notes", "picture", "hidden"]) || typeof s.title !== "string" || typeof s.text !== "string" || typeof s.notes !== "string"
+    // A page opened before "whole" was added doesn't send it.
+    if (!s || !only({ whole: false, ...s }, ["title", "text", "notes", "picture", "whole", "hidden"]) || (s.whole !== undefined && typeof s.whole !== "boolean") || typeof s.title !== "string" || typeof s.text !== "string" || typeof s.notes !== "string"
       || typeof s.hidden !== "boolean" || (s.picture !== null && !pictureIn(s.picture, sample))) return "bad_request";
     if (s.title.length > TITLE_MAX || s.text.length > TEXT_MAX || s.notes.length > NOTES_MAX) return "too_long";
     slides.push(slideOut(s));

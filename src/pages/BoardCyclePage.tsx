@@ -3,7 +3,7 @@ import { api, packetUrl, type BoardAnswer } from "../lib/api";
 import { refusalText } from "../lib/refusals";
 import { etTime, shortDate } from "../lib/format";
 import { LoadError } from "../components/LoadError";
-import { outcomeStart, recipientBody } from "../lib/board";
+import { followThroughOpen, outcomeStart, recipientBody } from "../lib/board";
 import { useData } from "../lib/useData";
 import {
   ACTION_PATHS, AUTHORITIES, BOARD_DISPOSITIONS, CHECKS, COMMITTEE_DISPOSITIONS, DISCLOSURE_DISPOSITIONS, FORMAL, LANES, NOTE_STATUSES, NOTE_TYPES, SECTIONS,
@@ -320,7 +320,7 @@ function Item({ cy, i, take }: { cy: BoardCycle; i: BoardItem; take: (a: BoardAn
               ...(sec ? [{ name: "seatId", label: "From", kind: "select", options: seatOptions, required: true } as Field] : []),
               { name: "type", label: "Type", kind: "select", options: NOTE_TYPES.filter((t) => t !== "Pull from consent" || i.lane === "Proposed consent"), required: true },
               { name: "body", label: "Note", kind: "area", max: 4000, required: true, hint: "A note is not a vote. Only the Secretary, the Chair and the staff contact read it. Conflict details go to the Secretary privately, never here." },
-            ]} fixed={{ itemId: i.id }} submit="Send note" run={(b) => api.boardOp("note", b)} onDone={take} done="Sent." />
+            ]} fixed={{ itemId: i.id }} submit="Send note" run={(b) => api.boardAdd("note", b)} onDone={take} done="Sent." />
           </details>
         )}
         {cy.status === "Issued" && (mySeat || sec) && (
@@ -328,7 +328,7 @@ function Item({ cy, i, take }: { cy: BoardCycle; i: BoardItem; take: (a: BoardAn
             <summary>Record a conflict of interest</summary>
             <p className="hint">Only that a conflict exists and its outcome are kept here. Give the details to the Secretary privately.</p>
             <OpForm fields={sec ? [{ name: "seatId", label: "Director", kind: "select", options: seatOptions, required: true }] : []} fixed={{ itemId: i.id }}
-              submit={sec ? "Record it" : "Record that I have a conflict"} run={(b) => api.boardOp("disclosure", b)} onDone={take} done="Recorded. The Secretary will follow up." />
+              submit={sec ? "Record it" : "Record that I have a conflict"} run={(b) => api.boardAdd("disclosure", b)} onDone={take} done="Recorded. The Secretary will follow up." />
           </details>
         )}
         {canWrite && cy.status !== "Closed" && (
@@ -398,7 +398,12 @@ function Notes({ cy, i, take }: { cy: BoardCycle; i: BoardItem; take: (a: BoardA
 
 function Outcome({ cy, i, formal, decidable, take }: { cy: BoardCycle; i: BoardItem; formal: boolean; decidable: boolean; take: (a: BoardAnswer) => void }) {
   const sec = cy.roles.secretary;
-  const { data: staff } = useData(() => (sec && cy.status === "Closed" && !formal ? api.staff() : Promise.resolve({ staff: [] })), `staff-${sec && cy.status === "Closed" && !formal}`);
+  const follow = sec && cy.status === "Closed" && formal && followThroughOpen(i);
+  const needStaff = follow || (sec && cy.status === "Closed" && !formal);
+  const { data: staff, err: staffErr, retry: staffRetry } = useData(() => (needStaff ? api.staff() : Promise.resolve({ staff: [] })), `staff-${needStaff}`);
+  const people = (staff?.staff ?? []).map((s) => ({ value: s.id, label: s.name }));
+  // Whoever has it now stays in the list, also when they no longer use the app.
+  const owners = i.ownerId && !people.some((p) => p.value === i.ownerId) ? [{ value: i.ownerId, label: i.owner ?? "The person who has it now" }, ...people] : people;
   if (cy.status !== "Closed" && !i.disposition) return null;
   const options = (cy.kind === "Committee" ? COMMITTEE_DISPOSITIONS : BOARD_DISPOSITIONS).filter((x) => decidable || !(FORMAL as readonly string[]).includes(x));
   return (
@@ -420,6 +425,7 @@ function Outcome({ cy, i, formal, decidable, take }: { cy: BoardCycle; i: BoardI
       {sec && cy.status === "Closed" && !formal && (
         <details>
           <summary>Record the outcome</summary>
+          {staffErr && <LoadError err={`The list of people to follow through didn't load. ${staffErr}`} retry={staffRetry} />}
           <p className="hint">Approved or Not approved needs the verified path, who verified it, the basis, a link to the formal record and the current wording. Once saved, a formal outcome is final.</p>
           <OpForm key={`o-${i.revision}`} initial={outcomeStart(i)} fixed={{ itemId: i.id }} fields={[
             { name: "disposition", label: "Outcome", kind: "select", options, required: true },
@@ -432,10 +438,21 @@ function Outcome({ cy, i, formal, decidable, take }: { cy: BoardCycle; i: BoardI
             { name: "effectiveAt", label: "Effective", kind: "time" },
             { name: "revision", label: "Wording version it covers", kind: "number", min: 1, max: 999 },
             { name: "recusals", label: "Recusals", kind: "text", max: 255 },
-            { name: "ownerId", label: "Follow-through owner", kind: "select", options: (staff?.staff ?? []).map((s) => ({ value: s.id, label: s.name })) },
+            { name: "ownerId", label: "Follow-through owner", kind: "select", options: owners },
             { name: "dueOn", label: "Follow-through due", kind: "date" },
             { name: "carryForwardOn", label: "Carry forward to (deferred items)", kind: "date" },
           ]} submit="Record the outcome" run={(b) => api.boardOp("closeout", b)} onDone={take} />
+        </details>
+      )}
+      {follow && (
+        <details>
+          <summary>Change who follows through</summary>
+          {staffErr && <LoadError err={`The list of people to follow through didn't load. ${staffErr}`} retry={staffRetry} />}
+          <p className="hint">The outcome stays as recorded. This changes only who does the work and by when.</p>
+          <OpForm key={`f-${i.ownerId}-${i.dueOn}`} initial={i} fixed={{ itemId: i.id }} changedOnly fields={[
+            { name: "ownerId", label: "Follow-through owner", kind: "select", options: owners, required: true },
+            { name: "dueOn", label: "Follow-through due", kind: "date", required: true },
+          ]} submit="Save who follows through" run={(b) => api.boardOp("closeout", b)} onDone={take} />
         </details>
       )}
     </div>

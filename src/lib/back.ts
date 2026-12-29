@@ -12,7 +12,7 @@ const RECORD: Partial<Record<Route["name"], string>> = {
   mergePair: "the two records", merge: "record merge", dogReview: "application", trainingSession: "session", dog: "dog", personLabs: "blood work", boardCycle: "review", registration: "state registration", givingDonor: "giving history",
 };
 export const staffBackLabel = (r: Route, titles: Partial<Record<Route["name"], string>>): string =>
-  r.name === "work" && r.filter ? "follow-ups" : RECORD[r.name] ?? titles[r.name] ?? "Home";
+  r.name === "work" && r.filter ? "follow-ups" : r.name === "teamChat" && r.show === "board" ? "All staff board" : RECORD[r.name] ?? titles[r.name] ?? "Home";
 
 /** track: a class facilitator has no Resiliency page, and the class dashboard is their Home. */
 export function staffParent(r: Route, track: TrackKey | null = null): Parent | null {
@@ -44,6 +44,7 @@ export function staffParent(r: Route, track: TrackKey | null = null): Parent | n
     case "largeEvent": return r.view === "summary" ? { href: `/large-events/${r.id}/checklist`, label: "the checklist" } : { href: "/large-events", label: "Large events" };
     case "boardCycle": case "boardRoster": case "boardRegister": return { href: "/board", label: "Board review" };
     case "registration": return { href: "/state-registrations", label: "State registrations" };
+    case "teamChat": return r.show === "board" ? { href: "/team-chat", label: "Team chat" } : HOME;
     case "alertSettings": return { href: "/alerts", label: "Alerts" };
     case "givingDonor": return { href: "/development/giving", label: "giving histories" };
     case "geography": return r.state ? { href: "/donor-geography", label: "the whole map" } : HOME;
@@ -93,9 +94,9 @@ export function memberParent(r: Route, home: string): Parent | null {
     case "checks": return r.n === undefined ? { href: "/member", label: home } : { href: "/member/checks", label: "all weeks" };
     case "class": return r.n === undefined ? { href: "/member", label: home } : { href: "/member/class", label: "My class" };
     case "events": return r.event === undefined ? { href: "/member", label: home } : { href: "/member/events", label: "all events" };
-    case "practice": return r.command === undefined ? { href: "/member", label: home } : { href: "/member/practice", label: "Practice log" };
+    case "practice": return r.command === undefined ? { href: "/member", label: home } : { href: "/member/practice", label: "Training log" };
     case "dogHealth": case "dogFood": return { href: "/member/dog", label: "My dog" };
-    case "dogLessons": case "oneOnOne": return { href: "/member/training", label: "Training" };
+    case "dogLessons": case "oneOnOne": return { href: "/member/training", label: "Training lessons" };
     case "dogTag": return { href: "/member/dog", label: "My dog" };
     case "fitness": return r.athlete !== undefined ? { href: "/member/fitness/leaderboard", label: "Leaderboard" } : liftParent(r.lift) ?? mineParent(r.mine) ?? { href: "/member", label: home };
     case "certificate": return { href: "/member/class", label: "My class" };

@@ -10,6 +10,7 @@ export const REFUSALS: Record<string, string> = {
   not_approver: "You can't decide this kind of request. The table on this page says who can.",
   not_yours: "Only the person who asked can withdraw or mark this request.",
   note_required: "Say why in the note. The person who asked will see it.",
+  second_same_person: "The second approver has to be someone other than the approver and the alternate.",
   over_limit: "This is over the amount staff can approve. Send it to the board instead.",
   already_approved: "This part is already approved.",
   same_person: "The second approval has to come from a different person.",

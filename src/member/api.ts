@@ -1,4 +1,5 @@
 import { ApiError, send } from "../lib/api";
+import { NOTICE_VERSION } from "../legal/version";
 import { markFor, setPageMark } from "../lib/page-mark";
 import { saveOnce } from "../lib/save-once";
 import type { Answers, Problem } from "../lib/form";
@@ -14,7 +15,7 @@ import type { FromWcf } from "../lib/reach";
 import type { CommandLevel, PracticeLog, PracticeSession } from "../lib/practice";
 import type { WhereFound } from "../lib/training-weather";
 import type { Lesson } from "../lib/training-types";
-import type { ApplicationData, ApplicationPay, ApplicationView, BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberDevice, MemberGraduates, MemberHome, MemberNearby, MemberPasskeys, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
+import type { AppWindow, ApplicationData, ApplicationPay, ApplicationView, BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberDevice, MemberGraduates, MemberHome, MemberNearby, MemberPasskeys, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
 import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
 import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/knowledge-types";
 import { VOLUNTEER_TERMS, type MemberEvent, type MemberEvents, type MemberMe, type MemberPlace, type MemberVolunteering, type StillToAsk } from "../lib/member-events";
@@ -262,12 +263,12 @@ export const memberApi = {
   reset: (email: string, botToken?: string) => post<{ ok: true }>("/reset", { email, botToken }),
   finishReset: (code: string, password: string, shared: boolean) => post<{ next: "home" }>("/reset/finish", { code, password, shared }),
   /** photo: the framed JPEG, as base64. */
-  join: (v: { email: string; code: string; password: string; accept: boolean; shared: boolean; photo: string }, botToken?: string) => post<{ next: "home" }>("/join", { ...v, botToken }),
+  join: (v: { email: string; code: string; password: string; accept: boolean; shared: boolean; photo: string }, botToken?: string) => post<{ next: "home" }>("/join", { ...v, notices: NOTICE_VERSION, botToken }),
   resendInvite: (email: string, botToken?: string) => post<{ ok: true }>("/join/resend", { email, botToken }),
   /** Creating a volunteer or donor account without an invitation (worker/signup.ts). */
   signupOpen: () => send<{ open: boolean }>("/api/member/signup"),
   signupStart: (email: string, botToken?: string) => post<{ ok: true }>("/signup/start", { email, botToken }),
-  signupFinish: (v: { code: string; first: string; last: string; password: string; accept: boolean; shared: boolean; photo: string }) => post<{ next: "home" | "review" }>("/signup/finish", v),
+  signupFinish: (v: { code: string; first: string; last: string; password: string; accept: boolean; shared: boolean; photo: string }) => post<{ next: "home" | "review" }>("/signup/finish", { ...v, notices: NOTICE_VERSION }),
   botCheck: () => send<{ siteKey: string | null }>("/api/member/bot-check"),
   devices: () => send<{ devices: MemberDevice[] }>("/api/member/devices"),
   signOutDevice: (ref: string) => post<{ here: boolean; devices: MemberDevice[] }>("/devices/signout", { ref }),
@@ -277,15 +278,16 @@ export const memberApi = {
   removePasskey: (ref: string) => post<MemberPasskeys>("/passkeys/remove", { ref }),
   passkeyStart: () => post<{ options: Record<string, unknown> }>("/passkey/start"),
   passkeyFinish: (credential: Record<string, unknown>) => post<{ next: "home" }>("/passkey/finish", { credential }),
-  acceptNotices: () => post<{ ok: true }>("/notices"),
+  /** version: the one the page asked about, from its last check. */
+  acceptNotices: (version: string) => post<{ ok: true }>("/notices", { notices: version }),
   application: () => send<ApplicationData>("/api/member/application"),
-  saveApplication: (answers: Answers) => post<{ savedOn: string | null }>("/application/save", { answers }),
-  addFile: (slot: string, file: Blob) =>
-    keepPage(() => send<ApplicationView>(`/api/member/application/file/${encodeURIComponent(slot)}`, { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream" } })),
-  removeFile: (slot: string) => post<ApplicationView>(`/application/file/${encodeURIComponent(slot)}/remove`),
-  discardApplication: () => post<ApplicationView>("/application/discard"),
+  saveApplication: (answers: Answers, w: AppWindow) => post<{ savedOn: string | null; rev: string | null }>("/application/save", { answers, ...w }),
+  addFile: (slot: string, file: Blob, w: AppWindow) =>
+    keepPage(() => send<ApplicationView>(`/api/member/application/file/${encodeURIComponent(slot)}`, { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream", "X-WCF-Window": w.tab, "X-WCF-Seen": w.seen ?? "" } })),
+  removeFile: (slot: string, w: AppWindow) => post<ApplicationView>(`/application/file/${encodeURIComponent(slot)}/remove`, { ...w }),
+  discardApplication: (w: AppWindow) => post<ApplicationView>("/application/discard", { ...w }),
   checkWaiver: (code: string) => post<{ waiver: string }>("/application/waiver", { code }),
-  submitApplication: () => post<ApplicationView & { url?: string }>("/application/submit"),
+  submitApplication: (w: AppWindow) => post<ApplicationView & { url?: string }>("/application/submit", { ...w }),
   finishPayment: () => look<ApplicationPay>("/application/finish"),
   unlockApplication: () => post<ApplicationPay>("/application/unlock"),
   signOut: () => post<{ ok: true }>("/signout"),
@@ -332,6 +334,7 @@ export function memberError(e: unknown): string {
     case "open_both": return "Open the terms and the privacy notice and read them first. Each opens in a new tab.";
     case "open_terms": return "Open the terms and read them first. They open in a new tab.";
     case "open_privacy": return "Open the privacy notice and read it first. It opens in a new tab.";
+    case "notices_changed": return "The notices changed again since you opened this page. Open both and read what's new, then agree.";
     case "bot_check": return "We couldn't confirm a person is using this page. Reload the page and try again.";
     case "bot_check_stuck": return "The security check didn't finish, so nothing was sent. Press the button again. If it keeps happening, turn off any ad blocker for this page, or try another browser.";
     case "bot_check_unavailable": return "We can't finish the security check right now. Wait a minute and try again.";
@@ -348,11 +351,12 @@ export function memberError(e: unknown): string {
     case "class_changed": return "Your class has changed since this page opened. Have a look at the new details, then answer again.";
     case "paying": return "Your application is waiting for the card payment. Reload this page to carry on.";
     case "already": return "We already have your application, so there's nothing more to send.";
-    case "changed": return "Your application is open in another window. Reload this page to carry on.";
+    case "changed": return "Your application was changed in another window, so this wasn't saved. Reload this page to carry on with the newest copy.";
     case "too_long": return "Your answers are too long to save together. Shorten the longest ones and try again.";
     case "waiver_refused": return "That waiver code can't be used. Check it, or clear it and pay the fee.";
     case "pay_off": return "Card payments aren't switched on here yet. Your application is saved.";
     case "pay_unavailable": return "The card page didn't answer. Your application is saved. Reload this page to see where it stands.";
+    case "cant_save": return "WCF's records wouldn't take your application, so it hasn't been sent and you haven't been charged. Your answers are still here. If they look right, email info@warriorschoice.org and we'll sort it out.";
     case "incomplete": return "Some answers still need finishing.";
     case "not_set_up": return "Member accounts aren't open yet.";
     case "not_yet": return "That session hasn't ended yet. You can rate it once it has.";
@@ -375,7 +379,7 @@ export function memberError(e: unknown): string {
     case "place_not_found": return "We couldn't find that address. Type the street, city and state, or just the ZIP code.";
     case "place_down": return "The address search isn't answering right now. Type the ZIP code instead, or try again in a few minutes.";
     case "not_yet_time": return "That start time hasn't come yet where you are. Check the day and the time.";
-    case "place_again": return "The place and weather were looked up too long ago. Get the weather again, then log the practice.";
+    case "place_again": return "The place and weather were looked up too long ago. Get the weather again, then log the training.";
     case "bad_dog": case "not_your_dog": return "That dog isn't on your account. Reload the page and try again.";
     case "not_handler": return "This page is for service dog handlers. If you have a WCF dog, email WCF and we'll fix your account.";
     case "too_old": return "That can't be taken back any more. Email WCF if it needs to go.";
@@ -389,6 +393,7 @@ export function memberError(e: unknown): string {
     case "not_connected": case "storage_unavailable": case "salesforce_unavailable": return "We can't save that right now. Please try again in a few minutes.";
     case "address_missing": return "Fill in your street address, city, state and ZIP code.";
     case "address_long": return "One of those lines is too long. Use 120 characters or fewer in each.";
+    case "city_long": return "That city is too long. Use 40 characters or fewer, with only the city in that box.";
     case "bad_state": return "Choose your state from the list.";
     case "bad_zip": return "Type a 5-digit ZIP code, like 33458 (or ZIP+4, like 33458-1234).";
     case "bad_size": return "That picture is too small, or too long and thin. Choose another photo.";
@@ -420,4 +425,4 @@ export function trainingError(e: unknown): string {
 }
 
 /** The problems the server found when an application was sent. */
-export const problemsIn = (e: unknown): Problem[] => (e instanceof ApiError && e.code === "incomplete" && Array.isArray(e.body.problems) ? (e.body.problems as Problem[]) : []);
+export const problemsIn = (e: unknown): Problem[] => (e instanceof ApiError && (e.code === "incomplete" || e.code === "cant_save") && Array.isArray(e.body.problems) ? (e.body.problems as Problem[]) : []);

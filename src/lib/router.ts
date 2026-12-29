@@ -51,8 +51,8 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; progr
   { page: "shop", href: "/member/shop", label: "Shop", shopOnly: true },
   { page: "help", href: "/member/help", label: "Help near you" },
   { page: "dog", href: "/member/dog", label: "My dog", programOnly: true, handlerOnly: true },
-  { page: "practice", href: "/member/practice", label: "Practice log", programOnly: true, handlerOnly: true },
-  { page: "training", href: "/member/training", label: "Training", programOnly: true, handlerOnly: true },
+  { page: "practice", href: "/member/practice", label: "Training log", programOnly: true, handlerOnly: true },
+  { page: "training", href: "/member/training", label: "Training lessons", programOnly: true, handlerOnly: true },
   { page: "account", href: "/member/account", label: "Account" },
 ];
 
@@ -114,7 +114,7 @@ export type Route =
   | { name: "progress"; group: string | null; area: AreaKey | null; point: PointKey }
   | { name: "k9"; stage: string | null }
   /** Every dog, the heat calendar, everyone's lab papers, or the food guide; and one dog with its family. */
-  | { name: "dogs"; tab: "list" | "heat" | "labs" | "food" }
+  | { name: "dogs"; tab: "list" | "family" | "heat" | "labs" | "food" }
   | { name: "dog"; id: string }
   | { name: "handlerUploads"; show: "new" | "all" | "media" }
   | { name: "handlerPractice"; weeks: PracticeSpan }
@@ -204,6 +204,7 @@ export function parse(loc: Location): Route {
   const q = new URLSearchParams(loc.search);
   if (p === "/") return { name: "home" };
   if (p === "/work") return { name: "work", filter: q.get("filter"), track: TODO_TRACKS.find((t) => t.key === q.get("track"))?.key ?? null };
+  if (p === "/team-chat/all-staff") return { name: "teamChat", show: "board" };
   if (p === "/team-chat") return { name: "teamChat", show: chatView(q.get("show")) };
   if (p === "/people") return { name: "people", stage: stageOf(q.get("stage")) };
   const mg = /^\/merge\/([A-Za-z0-9]{15,18})(?:\/([A-Za-z0-9]{15,18}))?$/.exec(p);
@@ -233,7 +234,7 @@ export function parse(loc: Location): Route {
   if (p === "/service-dog") return { name: "k9", stage: q.get("stage") };
   const da = /^\/service-dog\/application\/([A-Za-z0-9]{15,18})$/.exec(p);
   if (da) return { name: "dogReview", id: da[1] };
-  if (p === "/service-dog/dogs") return { name: "dogs", tab: (["heat", "labs", "food"] as const).find((t) => t === q.get("tab")) ?? "list" };
+  if (p === "/service-dog/dogs") return { name: "dogs", tab: (["family", "heat", "labs", "food"] as const).find((t) => t === q.get("tab")) ?? "list" };
   const od = /^\/service-dog\/dogs\/([A-Za-z0-9]{15,18})$/.exec(p);
   if (od) return { name: "dog", id: od[1] };
   if (p === "/service-dog/uploads") return { name: "handlerUploads", show: q.get("show") === "all" ? "all" : q.get("show") === "media" ? "media" : "new" };
@@ -425,7 +426,8 @@ function pageKey(r: Route): string {
     case "work": return r.filter ? "work/follow-ups" : "work";
     case "development": case "giving": case "thankYous": return "development";
     case "eventSignupsEvent": case "eventPlan": case "checkinEvent": return `event/${r.id}`;
-    case "geography": return r.state ? "geography/state" : "geography";
+    case "teamChat": return r.show === "board" ? "teamChat/board" : "teamChat";
+    case "geography": return r.state ? "geography/state" : "development";
     default: return "id" in r ? `${r.name}/${r.id}` : "cohort" in r && r.name === "classNotes" ? `${r.name}/${r.cohort}` : r.name;
   }
 }

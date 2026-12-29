@@ -15,7 +15,7 @@ import "../styles/training-sessions.css";
 const PART: Record<PartKey, { label: string; hint: string }> = {
   workedOn: { label: "What you worked on", hint: "In plain words, so they remember the session." },
   howItWent: { label: "How it went", hint: "What the dog did well, and what is still hard." },
-  practiceNext: { label: "What to practice next", hint: "One thing a line. They see it as a list." },
+  practiceNext: { label: "What to work on next", hint: "One thing a line. They see it as a list." },
   watchFor: { label: "What to watch for", hint: "How this dog tells them to stop, slow down or ask again." },
 };
 

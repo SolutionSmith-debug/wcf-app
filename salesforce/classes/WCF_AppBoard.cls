@@ -147,6 +147,19 @@ global with sharing class WCF_AppBoard {
     public class BadInputException extends Exception {}
     public class NotFoundException extends Exception {}
 
+    /** A note or a disclosure, once for each press: the same key again adds nothing, and the answer is the same. */
+    static void insertOnce(SObject r, Map<String, Object> b) {
+        String key = WCF_SaveOnce.key(b.get('saveKey'), UserInfo.getUserId());
+        if (WCF_BoardShare.saved(r.getSObjectType(), key)) return;
+        WCF_Board.saveKey = key;
+        try {
+            Database.insert(r, AccessLevel.USER_MODE);
+        } catch (System.DmlException e) {
+            // Two presses at the same moment: the field takes a key once, and the other press made the record.
+            if (e.getDmlType(0) != StatusCode.DUPLICATE_VALUE || !WCF_BoardShare.saved(r.getSObjectType(), key)) throw e;
+        } finally { WCF_Board.saveKey = null; }
+    }
+
     static Object post(String op, Map<String, Object> b, Roles me) {
         if (op == 'cycle') {
             me.need(me.secretary);
@@ -223,7 +236,7 @@ global with sharing class WCF_AppBoard {
             WCF_Board_Note__c n = new WCF_Board_Note__c(Item__c = iid, Type__c = str(b.get('type')), Body__c = str(b.get('body')));
             if (me.secretary) n.Seat__c = needId(b.get('seatId'), WCF_Board_Seat__c.SObjectType);
             else me.need(me.seatId != null);
-            Database.insert(n, AccessLevel.USER_MODE);
+            insertOnce(n, b);
             return itemCycle(iid, me);
         }
         if (op == 'note-status') {
@@ -247,7 +260,7 @@ global with sharing class WCF_AppBoard {
             WCF_Board_Disclosure__c d = new WCF_Board_Disclosure__c(Item__c = iid);
             if (me.secretary) d.Seat__c = needId(b.get('seatId'), WCF_Board_Seat__c.SObjectType);
             else me.need(me.seatId != null);
-            Database.insert(d, AccessLevel.USER_MODE);
+            insertOnce(d, b);
             // A director sees that it was recorded; the disclosure itself stays with the Secretary and Chair.
             return me.secretary || me.chair ? itemCycle(iid, me) : new Map<String, Object>{ 'ok' => true };
         }

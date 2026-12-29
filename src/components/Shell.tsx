@@ -45,7 +45,7 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
     { href: "/service-dog", label: "Service Dog", route: "k9" },
     { href: "/service-dog/dogs", label: "Dogs", route: "dogs" },
     { href: "/service-dog/uploads", label: "Handler uploads", route: "handlerUploads" },
-    { href: "/service-dog/practice", label: "Handler practice", route: "handlerPractice" },
+    { href: "/service-dog/practice", label: "Handler training logs", route: "handlerPractice" },
     { href: "/training", label: "Handler training", route: "training" },
     { href: "/dog-lessons", label: "3D dog lessons", route: "dogLessons" },
   ] },
@@ -61,7 +61,6 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
   ] },
   { id: "money", label: "Fundraising & finance", items: [
     { href: "/development", label: "Development", route: "development" },
-    { href: "/donor-geography", label: "Donor Geography", route: "geography" },
     { href: "/donor-pages", label: "Donor pages", route: "donorPages" },
     { href: "/sponsor-share", label: "Photos for sponsors", route: "sponsorShare" },
     { href: "/store", label: "Shop", route: "store" },
@@ -95,7 +94,7 @@ const TITLES: Partial<Record<Route["name"], string>> = {
   approvals: "Approvals", board: "Board review", boardCycle: "Board review", boardRoster: "Board roster", boardRegister: "Governance register",
   registrations: "State registrations", registration: "State registration",
   alerts: "Alerts", alertSettings: "Alerts and reports settings",
-  development: "Development", giving: "Giving histories", givingDonor: "Giving history", thankYous: "Donor thank-yous", geography: "Donor Geography", handlerPractice: "Handler practice",
+  development: "Development", giving: "Giving histories", givingDonor: "Giving history", thankYous: "Donor thank-yous", geography: "Donor Geography", handlerPractice: "Handler training logs",
   checkin: "Event check-in", checkinEvent: "Event check-in", checkinScan: "Scan passes", volunteers: "Volunteers",
   dropoff: "Where people drop off", progress: "Participant progress", websiteEvents: "Website events", appEvents: "App events", marketing: "Ads and website results", donorPages: "Donor pages", sponsorShare: "Photos for sponsors", fitness: "Member fitness", labs: "Blood work", personLabs: "Blood work", eventSignups: "Event sign-ups", eventSignupsEvent: "Event sign-ups", eventSignupsPerson: "Event sign-ups", largeEvents: "Large events", largeEvent: "Large event", eventPlan: "Event", forum: "Member community",
 };
@@ -122,13 +121,13 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
 
   const BOARD: Route["name"][] = ["board", "boardCycle", "boardRoster", "boardRegister"];
   // Pages that sit inside another section: the team builder and running a class in Resiliency, one event and its scanner in Event check-in,
-  // one application in Service Dog, one-on-one sessions in Handler training, one dog in Dogs, giving histories and thank-yous in Development, one person and merging two records in People,
+  // one application in Service Dog, one-on-one sessions in Handler training, one dog in Dogs, giving histories, thank-yous and the donor map in Development, one person and merging two records in People,
   // one event or person in Event sign-ups, with its door and costs, and one large event in Large events. The full list of work opens from Home.
   const mine = session.mine, facilitator = mine.track === "facilitator";
   // Someone who only runs classes has the class dashboard as Home and Run a class in the menu itself.
   const forFacilitator: Partial<Record<Route["name"], Route["name"]>> = { classPeople: "home", classPerson: "home", classNotes: "home", runClass: "runClass", classSlides: "runClass", missionBrief: "runClass" };
   const current = facilitator && forFacilitator[route.name] ? forFacilitator[route.name]! : BOARD.includes(route.name) ? "board" : ["teams", "nextClass", "classNotes", "classPeople", "classPerson", "formTime", "runClass", "classSlides", "missionBrief"].includes(route.name) ? "resiliency" : route.name === "dogReview" ? "k9" : route.name === "trainingSessions" || route.name === "trainingSession" ? "training" : route.name === "dog" ? "dogs" : route.name === "checkinEvent" || route.name === "checkinScan" ? "checkin"
-    : route.name === "giving" || route.name === "givingDonor" || route.name === "thankYous" ? "development"
+    : route.name === "giving" || route.name === "givingDonor" || route.name === "thankYous" || route.name === "geography" ? "development"
     : route.name === "person" || route.name === "mergePair" || route.name === "merge" ? "people"
     : route.name === "eventSignupsEvent" || route.name === "eventSignupsPerson" || route.name === "eventPlan" ? "eventSignups" : route.name === "largeEvent" ? "largeEvents"
     : route.name === "work" ? "home" : route.name === "registration" ? "registrations" : route.name === "alertSettings" ? "alerts" : route.name === "connectAgent" ? "agents" : route.name;

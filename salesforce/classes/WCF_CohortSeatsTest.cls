@@ -36,6 +36,29 @@ private class WCF_CohortSeatsTest {
         return null;
     }
 
+    /** Offers of one person for one class: one holds the key, the rest step aside, and one that staff set aside stays so. */
+    @IsTest
+    static void eachOfferTakesTheKeyOfItsPerson() {
+        Contact p = waiting(1, 'Key', 10)[0];
+        Cohort__c a = cohort('ZZTEST Key A', 15, null), b = cohort('ZZTEST Key B', 15, null);
+        WCF_CohortSeats.systemOffer = true;
+        WCF_Seat_Offer__c first = new WCF_Seat_Offer__c(Contact__c = p.Id, Cohort__c = a.Id, Status__c = 'No Response');
+        insert first;
+        WCF_CohortSeats.freeKey(p.Id, a.Id);
+        WCF_Seat_Offer__c again = new WCF_Seat_Offer__c(Contact__c = p.Id, Cohort__c = a.Id, Status__c = 'Offered'), other = new WCF_Seat_Offer__c(Contact__c = p.Id, Cohort__c = b.Id, Status__c = 'Declined');
+        insert new List<WCF_Seat_Offer__c>{ again, other };
+        WCF_CohortSeats.systemOffer = false;
+        update new WCF_Seat_Offer__c(Id = again.Id, Offer_Key__c = 'someone:else');
+        WCF_CohortSeats.freeKey(p.Id, b.Id);
+        Test.startTest();
+        WCF_CohortSeats.rekey(new Set<Id>{ p.Id });
+        Test.stopTest();
+        Map<Id, WCF_Seat_Offer__c> now = new Map<Id, WCF_Seat_Offer__c>([SELECT Offer_Key__c FROM WCF_Seat_Offer__c WHERE Contact__c = :p.Id]);
+        System.assertEquals(p.Id + ':' + a.Id, now.get(again.Id).Offer_Key__c);
+        System.assertEquals(p.Id + ':' + a.Id + '#1', now.get(first.Id).Offer_Key__c);
+        System.assertEquals(p.Id + ':' + b.Id + '#1', now.get(other.Id).Offer_Key__c, 'closed and set aside: the class can be offered again');
+    }
+
     @IsTest
     static void newCohortOffersNothingUntilSetToOfferSeats_thenLongestWaitFirstUpToCapacity() {
         List<Contact> people = waiting(17, 'Cap', 100);

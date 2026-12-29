@@ -17,7 +17,7 @@
  * The emails and the Chat notices load this class by name (Callable), so they never have to compile against it and a
  * scheduled report job never blocks its deploys:
  *   call('active',     {report})               Boolean, true when nothing is saved
- *   call('recipients', {report, defaults})     List<String> staff keys, the defaults when nothing is saved
+ *   call('recipients', {report, defaults})     List<String> staff keys, the defaults when nothing is saved or everyone chosen has left
  *   call('shows',      {report, section})      Boolean, true when nothing is saved
  *   call('chatSpace',  {kind})                 'urgent', 'systems' or null
  * Settings hold no participant data and are read in system mode. Only holders of the WCF_Alerts_Admin custom permission
@@ -205,17 +205,16 @@ public without sharing class WCF_AlertSettings implements Callable {
         return s == null || s.Active__c == true;
     }
 
-    /** The staff keys an email goes to: the saved ones (still in the address book) plus the locked ones, else the defaults. */
+    /** The staff keys an email goes to: the saved ones (still in the address book) plus the locked ones, else the defaults. An email never goes to nobody because everyone chosen has left. */
     public static List<String> recipients(String reportKey, List<String> defaults) {
         Report r = report(reportKey);
         WCF_Alert_Setting__c s = reportSetting(reportKey);
         List<String> out = new List<String>();
-        if (s == null || s.Recipients__r.isEmpty()) {
-            if (defaults != null) out.addAll(defaults);
-        } else {
+        if (s != null && !s.Recipients__r.isEmpty()) {
             Map<String, List<String>> book = directory();
             for (WCF_Alert_Recipient__c x : s.Recipients__r) if (x.Staff_Key__c != null && book.containsKey(x.Staff_Key__c)) out.add(x.Staff_Key__c);
         }
+        if (out.isEmpty() && defaults != null) out.addAll(defaults);
         if (r != null) for (String k : r.locked()) if (!out.contains(k)) out.add(k);
         List<String> unique = new List<String>();
         for (String k : out) if (!unique.contains(k)) unique.add(k);

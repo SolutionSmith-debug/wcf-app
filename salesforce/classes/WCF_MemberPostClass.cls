@@ -133,9 +133,13 @@ global without sharing class WCF_MemberPostClass {
 
     @TestVisible class Addr { public String street, street2, city, region, postal; }
 
-    /** The checks WCF_AddressEndpoint makes, as codes the app turns into words. */
+    /** What a Contact's city holds. A longer one was refused by the save itself, with nothing to say which line it was. */
+    static final Integer CITY_MAX = Contact.MailingCity.getDescribe().getLength();
+
+    /** The checks WCF_AddressEndpoint makes, and the city's length, as codes the app turns into words. */
     @TestVisible static String validate(Addr a) {
         if (String.isBlank(a.street) || String.isBlank(a.city) || String.isBlank(a.region) || String.isBlank(a.postal)) return 'address_missing';
+        if (a.city.length() > CITY_MAX) return 'city_long';
         if (!STATES.contains(a.region)) return 'bad_state';
         if (!Pattern.matches('\\d{5}(-\\d{4})?', a.postal)) return 'bad_zip';
         return null;

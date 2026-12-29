@@ -236,9 +236,14 @@ global with sharing class WCF_AppAlerts {
         } else if (kind == 'event_signup') {
             Id rt = WCF_EventSignups.rtId();
             if (rt == null) return out;
+            // An event marked Private is left out whole, as on a person's timeline and Summaries. Found first, so its sign-ups never take up one of the n places.
+            Set<Id> events = new Set<Id>();
+            for (AggregateResult g : [SELECT CampaignId cid FROM CampaignMember WHERE Campaign.RecordTypeId = :rt AND CreatedDate >= :since
+                    AND Status NOT IN :WCF_AppEvents.INVITED WITH USER_MODE GROUP BY CampaignId]) events.add((Id) g.get('cid'));
+            Set<Id> hidden = WCF_PersonActivity.privateAmong(events);
             for (CampaignMember m : [SELECT Id, Name, ContactId, CreatedDate, Campaign.Name FROM CampaignMember
                     WHERE Campaign.RecordTypeId = :rt AND CreatedDate >= :since AND Status NOT IN :WCF_AppEvents.INVITED
-                    WITH USER_MODE ORDER BY CreatedDate DESC LIMIT :n])
+                    AND CampaignId NOT IN :hidden WITH USER_MODE ORDER BY CreatedDate DESC LIMIT :n])
                 out.add(new Item(m.Id, m.ContactId, m.Name, m.Campaign == null ? null : m.Campaign.Name, m.CreatedDate, null,
                     m.ContactId != null ? person(m.ContactId) : COMMUNITY_LINK));
         } else if (kind == 'form_error') {

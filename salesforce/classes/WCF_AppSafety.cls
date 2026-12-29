@@ -9,8 +9,9 @@
  *    Staff without a response duty don't see those flags in the app at all.
  *  - Score viewer (custom permission WCF_View_Scores, permission set WCF_Score_Viewer): may VIEW score totals and
  *    categories, one person at a time. Not answers, not editing, not exports. Approved for one person only.
- *    One exception (Seth and A.J., Dec 28 2026): whoever holds the Class facilitator track sees the totals and categories of
- *    the intake only, for someone in a class that is planned or running, one person at a time (WCF_AppClassPeople).
+ *    One exception (Seth, Dec 28 2026): for someone in a class that is planned or running, whoever holds the Class facilitator
+ *    track sees every check-in's totals, the intake's answers, and where a high-risk follow-up stands, one person at a time
+ *    (WCF_AppClassPeople). They don't work the follow-up and get none of its notices.
  *  - Nobody opens their own participant record with a staff account: a Contact whose WCF_Staff_User__c is the user,
  *    or whose email is the user's email, is refused (scores, flags, the person page, work items).
  *  - A new high-risk follow-up is routed to the safety lead (the deputy when there is no lead). If it is still not

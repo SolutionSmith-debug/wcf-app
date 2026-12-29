@@ -147,6 +147,7 @@ export function sampleStaffWorkbook(path: string, b: Record<string, unknown> | n
     const with_ = asked.filter((e) => e.faq === f.id);
     return { ...f, asked: with_.length, lastOn: with_.map((e) => e.on).sort().at(-1) ?? null };
   });
+  const none = { class: 0, dogs: 0 };
   const view = (p: Prompt) => {
     const all = entries.filter((e) => e.prompt === p.id);
     return { ...p, version: `sample${String(p.edits).padStart(4, "0")}`, answers: all.filter((e) => e.shared).length, used: all.length > 0 };
@@ -158,13 +159,13 @@ export function sampleStaffWorkbook(path: string, b: Record<string, unknown> | n
   };
   if (path === "/questions") {
     const open = asked.filter((e) => !e.answered).sort((x, y) => x.on.localeCompare(y.on)), done = asked.filter((e) => e.answered).sort((x, y) => (y.answeredOn ?? "").localeCompare(x.answeredOn ?? ""));
-    return { sides, questions: [...open, ...done].map(row), faqs: faqs(), more: false };
+    return { sides, questions: [...open, ...done].map(row), faqs: faqs(), missing: { open: none, done: none } };
   }
   if (path === "/tabs") return { sides, notes: sides, admin: true };
   if (path === "/said" || path === "/notes") {
     const heard = (e: Entry) => e.kind === "Thought" || (e.kind === "Answer" && prompts.some((p) => p.id === e.prompt && p.shared));
     const rows = entries.filter((e) => e.shared && e.kind !== "Question" && heard(e) === (path === "/said")).sort((x, y) => y.on.localeCompare(x.on)).map(row);
-    return { sides, [path.slice(1)]: rows, more: false };
+    return { sides, [path.slice(1)]: rows, missing: none };
   }
   if (path === "/prompts") return { sides, admin: true, prompts: [...prompts].sort((x, y) => x.order - y.order).map(view) };
   if (!b) throw new SampleStop(404, "not_found");

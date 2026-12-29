@@ -5,7 +5,7 @@ import { ago, dueDate, money, shortDate, timeOfDay } from "../lib/format";
 import { navigate, onLink } from "../lib/router";
 import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
-import { waitingForMe } from "../lib/approvals";
+import { askProblem, cutShort, newestFirst, waitingForMe } from "../lib/approvals";
 import { ASK_LIMITS, REQUIRED, type ApprovalAsk, type ApprovalQueue, type ApprovalRequest, type ApprovalRule, type ApprovalType, type Blocked } from "../lib/approvals-types";
 import { Section } from "../components/Section";
 import { Filter } from "../components/Filter";
@@ -56,8 +56,8 @@ export function ApprovalsPage({ show }: { show: "waiting" | "mine" | "all" }) {
   if (err) return <>{head}<LoadError err={err} retry={retry} /></>;
   if (!d) return <>{head}<p className="empty">Loading…</p></>;
   const waiting = waitingForMe(d.requests);
-  const mine = d.requests.filter((r) => r.mine);
-  const list = show === "waiting" ? waiting : show === "mine" ? mine : d.requests;
+  const every = newestFirst(d.requests), mine = every.filter((r) => r.mine), cut = cutShort(d, show);
+  const list = show === "waiting" ? waiting : show === "mine" ? mine : every;
   const tab = (k: typeof show, label: string, n: number) => (
     <button type="button" className="chip" aria-pressed={show === k} onClick={() => navigate(k === "waiting" ? "/approvals" : `/approvals?show=${k}`)}>{label} ({n})</button>
   );
@@ -81,6 +81,7 @@ export function ApprovalsPage({ show }: { show: "waiting" | "mine" | "all" }) {
             {list.map((r) => <RequestRow key={r.id} r={r} rule={d.rules.find((x) => x.key === r.type)} onChanged={changed} />)}
           </ul>
         )}
+        {cut && <p className="small">{cut}</p>}
       </Section>
       <Rules d={d} />
     </>
@@ -99,7 +100,7 @@ function RequestRow({ r, rule, onChanged }: { r: ApprovalRequest; rule: Approval
       <span className="row-meta">{rule?.label ?? TYPE_LABEL[r.type]}{r.ref ? ` · ${r.ref}` : ""} · asked by {r.mine ? "you" : r.requestedBy ?? "staff"} {ago(r.requestedOn)}</span>
       {statusTag(r)}
       {r.blocked && <span className="row-meta row-note">{BLOCKED_LABEL[r.blocked]}</span>}
-      <button type="button" className="btn-line rec" aria-expanded={open} onClick={() => setOpen((x) => !x)}>{open ? "Close" : r.canDecide ? "Decide" : "Open"}</button>
+      <button type="button" className="btn-line rec" aria-expanded={open} onClick={() => setOpen((x) => !x)}>{open ? "Close" : r.needsYes ? "Decide" : "Open"}</button>
       {open && <div className="row-form"><RequestDetail r={r} onChanged={onChanged} /></div>}
     </li>
   );
@@ -121,15 +122,17 @@ function RequestDetail({ r, onChanged }: { r: ApprovalRequest; onChanged: (text:
         {r.approvals.map((a, k) => <div key={k}><dt>{a.part === "second" ? "Second approval" : "Approved"}</dt><dd>{a.by ?? "Approver"}, {shortDate(a.on)}</dd></div>)}
         {r.needsSecond && !r.approvals.some((a) => a.part === "second") && <div><dt>Second approval</dt><dd>Still needed</dd></div>}
         {r.decidedBy && r.status !== "Approved" && <div><dt>Decided by</dt><dd>{r.decidedBy}, {shortDate(r.decidedOn)}</dd></div>}
-        {r.note && <div><dt>{r.status === "Awaiting board" ? "Why it went to the board" : "Reason given"}</dt><dd className="details-text">{r.note}</dd></div>}
+        {r.note && <div><dt>{r.status === "Awaiting board" || r.status === "Withdrawn" ? "Why it went to the board" : "Reason given"}</dt><dd className="details-text">{r.note}</dd></div>}
         {r.expiresOn && (r.status === "Approved" || r.status === "Expired") && <div><dt>Approval lasts to</dt><dd>{dueDate(r.expiresOn)}</dd></div>}
         {r.doneOn && <div><dt>Done</dt><dd>{r.doneBy ?? "Staff"}, {shortDate(r.doneOn)}{r.doneEvidence ? `: ${r.doneEvidence}` : ""}</dd></div>}
       </dl>
       {r.overLimit && <p className="notice">This is over the amount staff can approve, so it can only go to the board.</p>}
+      {r.status === "Withdrawn" && r.note && <p className="small">The board&rsquo;s Secretary recorded it as withdrawn or for information only, so nothing was decided. If it is still needed, ask again.</p>}
       {r.status === "Awaiting board" && <p className="small">The board&rsquo;s Secretary has it as a draft decision item. It moves once the board&rsquo;s formal action is recorded.</p>}
       {r.canDecide && <DecideForm r={r} onChanged={onChanged} />}
       {r.mergeId && <div className="row-actions"><a className="btn-line" href={`/merge/${r.mergeId}`} onClick={onLink}>{r.status === "Approved" ? "Open the merge to carry it out" : "See the two records side by side"}</a></div>}
       {r.canMarkDone && <DoneForm id={r.id} onChanged={onChanged} />}
+      {r.canWithdraw && r.status === "Approved" && <p className="small">If this merge no longer fits, withdraw it. Then you can look at the two records and ask again.</p>}
       {r.canWithdraw && <WithdrawButton id={r.id} onChanged={onChanged} />}
     </div>
   );
@@ -166,9 +169,10 @@ function DecideForm({ r, onChanged }: { r: ApprovalRequest; onChanged: (text: st
     <form className="stack" onSubmit={go} noValidate>
       <fieldset className="choices">
         <legend className="sub-h">Your decision{r.part === "second" ? " (second approval)" : ""}</legend>
-        {opt("approve", r.part === "second" ? "Approve as the second person" : "Approve exactly this", r.overLimit)}
+        {!r.needsYes && <p className="hint">This part is already approved. You can still stop it{r.canRefer ? " or send it to the board" : ""}.</p>}
+        {r.needsYes && opt("approve", r.part === "second" ? "Approve as the second person" : "Approve exactly this", r.overLimit)}
         {opt("decline", "Don't approve")}
-        {opt("board", "Send it to the board")}
+        {r.canRefer && opt("board", "Send it to the board")}
       </fieldset>
       <div className="field">
         <label htmlFor={`${id}-n`}>Note{decision === "approve" || !decision ? <span className="opt"> (optional when approving)</span> : ""}</label>
@@ -262,8 +266,8 @@ function AskForm({ rules, onSent }: { rules: ApprovalRule[]; onSent: (text: stri
       else ask[k] = s;
     }
     if (type === "export") ask.clinical = clinical;
-    if (typeof ask.touches === "number" && (!Number.isInteger(ask.touches) || ask.touches < 0)) return setMsg({ ok: false, text: "Give a whole number for how many." });
-    if (typeof ask.amount === "number" && (!Number.isFinite(ask.amount) || ask.amount <= 0)) return setMsg({ ok: false, text: "Give an amount above zero." });
+    const wrong = askProblem(ask);
+    if (wrong) return setMsg({ ok: false, text: wrong });
     setBusy(true);
     setMsg(null);
     try {

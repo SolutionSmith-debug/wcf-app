@@ -1,7 +1,7 @@
 // Made-up merges for local development with DEV_MOCK=1 (localhost only). Every person here is invented. Answers have the
 // same shape as WCF_AppMerge's, so they go through the same checks as the real thing.
 
-import { mockMergeDone, mockMergeRequest } from "./approvals-mock";
+import { mockMergeDone, mockMergeRequest, mockMergeWithdrawn } from "./approvals-mock";
 import { mockPerson } from "./mock";
 import type { MergeAsk, MergeState, PickKey, Side, Why } from "./merge-types";
 import { SalesforceError } from "./salesforce";
@@ -52,11 +52,16 @@ const seed = (): M[] => [
 let rows: M[] = seed();
 export function resetMergeMock(): void { rows = seed(); seq = 9003; }
 
+/** Every sample merge, after a request withdrawn in Approvals has closed its own. */
+const all = (): M[] => {
+  for (const m of rows) if ((m.state === "waiting" || m.state === "approved") && mockMergeWithdrawn(m.id)) m.state = "withdrawn";
+  return rows;
+};
 const nameOf = (id: string) => PEOPLE[id]?.facts.name ?? "Unknown person";
 /** A record that was merged into another one is gone until the merge is undone. */
 const isGone = (id: string) => rows.some((m) => m.state === "merged" && m.gone === id);
 const twin = (a: string, b: string) => TWINS.find((t) => (t[0] === a && t[1] === b) || (t[0] === b && t[1] === a));
-const openOne = (a: string, b: string, except?: string) => rows.find((m) => m.id !== except && ["waiting", "approved"].includes(m.state) && [m.keep, m.gone].some((x) => x === a || x === b));
+const openOne = (a: string, b: string, except?: string) => all().find((m) => m.id !== except && ["waiting", "approved"].includes(m.state) && [m.keep, m.gone].some((x) => x === a || x === b));
 const digits = (s: string | undefined) => (s ?? "").replace(/\D/g, "");
 
 function compared(keep: string, gone: string, picks: M["picks"]) {
@@ -96,7 +101,7 @@ export function mockMergePerson(id: string): unknown {
   });
   return {
     asOf: new Date().toISOString(), person: { id, name: person.name }, matches, more: 0, lookalikes: LOOKALIKES[id] ?? 0,
-    merges: rows.filter((m) => m.keep === id || m.gone === id).map((m) => ({
+    merges: all().filter((m) => m.keep === id || m.gone === id).map((m) => ({
       id: m.id, ref: m.ref, state: m.state, kept: m.keep === id, otherName: nameOf(m.keep === id ? m.gone : m.keep), on: at(m.undone ?? m.merged ?? m.asked),
     })),
   };
@@ -108,7 +113,7 @@ export function mockPair(keep: string, gone: string): unknown {
 }
 
 function find(id: string): M {
-  return rows.find((m) => m.id === id) ?? missing();
+  return all().find((m) => m.id === id) ?? missing();
 }
 export function mockOneMerge(id: string): unknown {
   const m = find(id);

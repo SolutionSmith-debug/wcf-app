@@ -188,7 +188,8 @@ export const api = {
   runMerge: (id: string) => req<MergeOne>(`/api/merge/${encodeURIComponent(id)}/run`, { method: "POST", body: "{}" }),
   undoMerge: (id: string, reason: string) => req<MergeOne>(`/api/merge/${encodeURIComponent(id)}/undo`, { method: "POST", body: JSON.stringify({ reason }) }),
   approvals: () => req<ApprovalQueue>("/api/approvals"),
-  askApproval: (ask: ApprovalAsk) => req<ApprovalRequest>("/api/approvals/request", { method: "POST", body: JSON.stringify(ask) }),
+  askApproval: (ask: ApprovalAsk) =>
+    saveOnce("approval", ask, (key) => req<ApprovalRequest>("/api/approvals/request", { method: "POST", body: JSON.stringify(ask), headers: { "X-WCF-Save": key } })),
   decideApproval: (id: string, decision: "approve" | "decline" | "board", note: string | null) =>
     req<ApprovalRequest>(`/api/approvals/${encodeURIComponent(id)}/decide`, { method: "POST", body: JSON.stringify({ decision, note }) }),
   withdrawApproval: (id: string) => req<ApprovalRequest>(`/api/approvals/${encodeURIComponent(id)}/withdraw`, { method: "POST", body: "{}" }),
@@ -202,6 +203,10 @@ export const api = {
   boardAccess: (seatId: string) => req<AccessCheck>(`/api/board/access/${encodeURIComponent(seatId)}`),
   /** One board operation (see OPS in worker/board.ts). A null clears a field. */
   boardOp: (op: string, body: Record<string, unknown>) => req<BoardAnswer>(`/api/board/${encodeURIComponent(op)}`, { method: "POST", body: JSON.stringify(body) }),
+  /** A note or a conflict on an item: one press is one record, also when its answer is lost. */
+  boardAdd: (op: "note" | "disclosure", body: Record<string, unknown>) =>
+    saveOnce(`board.${op}:${String(body.itemId)}`, body, (key) =>
+      req<BoardAnswer>(`/api/board/${op}`, { method: "POST", body: JSON.stringify(body), headers: { "X-WCF-Save": key } })),
   attendance: (cohortId: string) => req<AttendanceData>(`/api/attendance/cohort/${encodeURIComponent(cohortId)}`),
   approveRecording: (id: string, approved: boolean) => req<{ ok: true; approved: boolean }>("/api/attendance/recording", { method: "POST", body: JSON.stringify({ id, approved }) }),
   /** Group averages only; each look is logged. */
@@ -235,14 +240,16 @@ export const api = {
     req<{ next: string }>(`/api/agents/requests/${encodeURIComponent(id)}/approve`, { method: "POST", body: JSON.stringify({ write, started }) }),
   denyAgent: (id: string) => req<{ next: string }>(`/api/agents/requests/${encodeURIComponent(id)}/deny`, { method: "POST" }),
   myTime: (from: string, to: string) => req<MyTime>(`/api/time?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+  /** A new piece of time saves once. Changing one can be sent again safely: it only says the same thing twice. */
   saveTime: (e: { id?: string; workedOn: string; minutes: number; activity: string; program: string; note: string }) =>
-    req<{ entry: TimeEntry }>("/api/time/save", { method: "POST", body: JSON.stringify(e) }),
+    saveOnce(`time:${e.id ?? "new"}`, e, (key) => req<{ entry: TimeEntry }>("/api/time/save", { method: "POST", body: JSON.stringify(e), headers: { "X-WCF-Save": key } })),
   deleteTime: (id: string) => req<{ ok: true }>("/api/time/delete", { method: "POST", body: JSON.stringify({ id }) }),
   startTimer: (activity: string, program: string, note: string) =>
     req<{ entry: TimeEntry }>("/api/time/start", { method: "POST", body: JSON.stringify({ activity, program, note }) }),
   stopTimer: (id: string) => req<{ entry: TimeEntry; capped: boolean }>("/api/time/stop", { method: "POST", body: JSON.stringify({ id }) }),
   timeAfterOutreach: (outreachId: string, minutes: number) =>
-    req<{ entry: TimeEntry }>("/api/time/outreach", { method: "POST", body: JSON.stringify({ outreachId, minutes }) }),
+    saveOnce(`time-outreach:${outreachId}`, { minutes }, (key) =>
+      req<{ entry: TimeEntry }>("/api/time/outreach", { method: "POST", body: JSON.stringify({ outreachId, minutes }), headers: { "X-WCF-Save": key } })),
   spending: (months: SpendingMonths) => req<Spending>(`/api/time/spending?months=${months}`),
   setRate: (userId: string, hourlyCost: number, effectiveFrom: string) =>
     req<{ ok: true }>("/api/time/rate", { method: "POST", body: JSON.stringify({ userId, hourlyCost, effectiveFrom }) }),

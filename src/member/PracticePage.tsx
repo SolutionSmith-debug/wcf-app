@@ -30,16 +30,16 @@ export function practiceError(e: unknown): string {
 }
 
 /**
- * "Practice log": dog handlers log each practice with their dog (the day, minutes, skills, a note) and see their weeks.
+ * "Training log" (practice in code and addresses; Seth, Dec 28 2026: "It's not practice, it's training"): dog handlers log each practice with their dog (the day, minutes, skills, a note) and see their weeks.
  * Each command opens its lesson and has a slider for how often the dog does it when asked (Seth, Dec 23 2026).
  * Trainers see the same weekly numbers and levels on the staff side. The skills come from Salesforce, so WCF can change them.
  */
 export function PracticePage({ info, command, onEnd }: { info: HandlerInfo | null; command?: string; onEnd: (why: string) => void }) {
-  if (!info) return <><h1>Practice log</h1><p className="empty">Loading…</p></>;
+  if (!info) return <><h1>Training log</h1><p className="empty">Loading…</p></>;
   if (!info.handler) {
     return (
       <>
-        <h1>Practice log</h1>
+        <h1>Training log</h1>
         <p className="notice-plain">This page is for service dog handlers. It opens once your dog is placed with you. Questions? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
       </>
     );
@@ -59,12 +59,12 @@ function Practice({ dogs, command, onEnd }: { dogs: HandlerDog[]; command?: stri
       {command && log && <CommandPage key={command} slug={command} log={log} onLevel={setLevel} onEnd={onEnd} />}
       {/* The log stays on the page, so minutes and ticks are still there after a look at a lesson. */}
       <div hidden={!!command && !!log}>
-        <h1>Practice log</h1>
+        <h1>Training log</h1>
         <ul className="dog-names">{dogs.map((d) => <li key={d.ref}><DogFace src={d.photo ? memberDogPhoto(d.ref) : null} name={d.name} /><span className="lede">{d.name}</span></li>)}</ul>
-        <p className="lede-sub">Log each time you practice. Your trainer sees your minutes each week, the skills you worked on and how each command is going.</p>
+        <p className="lede-sub">Log each time you train. Your trainer sees your minutes each week, the skills you worked on and how each command is going.</p>
         {!log && !r.problem && <p className="empty">Loading…</p>}
         {r.problem && (
-          <p className="error" role="alert">We can&rsquo;t show your practice log right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>
+          <p className="error" role="alert">We can&rsquo;t show your training log right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>
         )}
         {log && (
           <>
@@ -103,7 +103,7 @@ function LogForm({ log, onLevel, onAdded }: { log: PracticeLog; onLevel: (dog: s
   const save = (e: FormEvent) => {
     e.preventDefault();
     const n = Number(minutes.trim());
-    if (!Number.isInteger(n) || n < 1 || n > MINUTES_MAX) return a.setMsg({ ok: false, text: `Type how many minutes you practiced, from 1 to ${MINUTES_MAX}.` });
+    if (!Number.isInteger(n) || n < 1 || n > MINUTES_MAX) return a.setMsg({ ok: false, text: `Type how many minutes you trained, from 1 to ${MINUTES_MAX}.` });
     const wrong = pickedProblem(picked);
     if (wrong) return a.setMsg({ ok: false, text: wrong });
     const missing = missingProblem({ place: !!where.got, note, dog: name });
@@ -124,7 +124,7 @@ function LogForm({ log, onLevel, onAdded }: { log: PracticeLog; onLevel: (dog: s
 
   return (
     <section className="panel" aria-labelledby="log-h">
-      <div className="panel-head"><h2 id="log-h">Log a practice</h2></div>
+      <div className="panel-head"><h2 id="log-h">Log training</h2></div>
       <form className="stack" onSubmit={save} noValidate>
         {dogs.length > 1 && (
           <div className="field">
@@ -154,13 +154,13 @@ function LogForm({ log, onLevel, onAdded }: { log: PracticeLog; onLevel: (dog: s
         </div>
         <div className="field">
           <p className="pick-label" id={skillsId}>What you worked on</p>
-          <p className="hint">Tick what you practiced. Press a name for its lesson. Slide to how often {name} does it when you ask: that saves by itself, and 100% ticks Proficient.</p>
+          <p className="hint">Tick what you worked on. Press a name for its lesson. Slide to how often {name} does it when you ask: that saves by itself, and 100% ticks Proficient.</p>
           <Commands log={log} dog={dogs.find((d) => d.ref === dog)} picked={picked} onChange={setPicked} onLevel={onLevel} labelledBy={skillsId} />
         </div>
         <EarlierNotes sessions={log.sessions} dog={name} picked={picked} />
         <WhereFields date={date} form={where} onChange={setWhere} />
         <NoteField dog={name} note={note} onChange={setNote} />
-        <button type="submit" className="btn-red" disabled={a.busy}><Icon name="malinois" />{a.busy ? "Saving…" : "Log practice"}</button>
+        <button type="submit" className="btn-red" disabled={a.busy}><Icon name="malinois" />{a.busy ? "Saving…" : "Log training"}</button>
         <Message msg={a.msg} near />
       </form>
     </section>
@@ -220,7 +220,7 @@ function Recent({ sessions, onRemoved }: { sessions: PracticeSession[]; onRemove
   return (
     <section className="panel" aria-labelledby="recent-h">
       <div className="panel-head"><h2 id="recent-h">What you&rsquo;ve logged</h2></div>
-      {shown.length === 0 ? <p>Nothing yet. Each practice you log shows here.</p> : (
+      {shown.length === 0 ? <p>Nothing yet. Each training session you log shows here.</p> : (
         <ul className="sent">
           {shown.map((s) => <SessionItem key={s.ref} s={s} onRemoved={onRemoved} />)}
         </ul>
@@ -245,7 +245,7 @@ function History({ dogs }: { dogs: PracticeDog[] }) {
   return (
     <section className="panel" aria-labelledby="history-h">
       <div className="panel-head"><h2 id="history-h">Training history</h2></div>
-      <p>A PDF to print or send if a court, a police department or a lawyer asks for {name}&rsquo;s training record: every practice you logged with its place and weather, evaluations passed, training and sign-offs. It has your full name on it, and a line for you to sign.</p>
+      <p>A PDF to print or send if a court, a police department or a lawyer asks for {name}&rsquo;s training record: every training session you logged with its place and weather, evaluations passed, training and sign-offs. It has your full name on it, and a line for you to sign.</p>
       <div className="stack">
         {dogs.length > 1 && (
           <div className="field">

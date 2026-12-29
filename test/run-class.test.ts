@@ -23,7 +23,7 @@ const board = (over: Record<string, unknown> = {}) => ({
   zoom: { meeting: "91234567890", people: 9, linked: 8, needs: ["time", "secret"], ...LEAK }, nights: [night(1, "2027-02-09"), night(2, "2027-02-16"), { week: 9 }],
   decks: [{ week: 2, title: "Week two", slides: 12, savedOn: "2027-01-01T00:00:00.000Z", ...LEAK }], ...over,
 });
-const slide = (over: Record<string, unknown> = {}) => ({ title: "Trail maps", text: "One\n  Under one", notes: "Say hello", picture: PIC, hidden: false, ...over });
+const slide = (over: Record<string, unknown> = {}) => ({ title: "Trail maps", text: "One\n  Under one", notes: "Say hello", picture: PIC, whole: false, hidden: false, ...over });
 const deck = (over: Record<string, unknown> = {}) => ({
   week: 2, title: "Week two", version: V2, savedOn: "2027-01-01T00:00:00.000Z", by: "Pat Staff", slides: JSON.stringify([slide(LEAK), slide({ picture: "x" })]),
   earlier: [{ id: V1, on: "2026-12-30T00:00:00.000Z", by: "Pat Staff", slides: 1, ...LEAK }, { id: "x" }], ...LEAK, ...over,
@@ -181,5 +181,14 @@ describe("the page's own rules", () => {
     expect(fit("Long words here. ".repeat(110), true).tooMuch).toBe(true);
     expect(meetingNumber("91234567890")).toBe("912 3456 7890");
     expect(meetingNumber("1234567890")).toBe("123 456 7890");
+  });
+
+  it("keeps a picture that is the whole slide, only while there is a picture, and takes slides from a page opened before that", () => {
+    const send = (one: unknown) => cleanDeck({ base: null, title: "T", slides: [one] }, false);
+    expect(send(slide({ whole: true }))).toMatchObject({ slides: [{ whole: true, picture: PIC, title: "Trail maps" }] });
+    expect(send(slide({ whole: true, picture: null }))).toMatchObject({ slides: [{ whole: false, picture: null }] });
+    const { whole: _, ...old } = slide();
+    expect(send(old)).toMatchObject({ slides: [{ whole: false }] });
+    expect(send(slide({ whole: "yes" }))).toBe("bad_request");
   });
 });

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, SIGNED_OUT_EVENT } from "./lib/api";
 import { navigate, useRoute, type Route } from "./lib/router";
 import { useIdleLogout } from "./lib/useIdleLogout";
@@ -18,7 +18,7 @@ const RealWcfPage = lazy(() => import("./pages/RealWcfPage"));
 
 const boot = <div className="boot" aria-busy="true" />;
 
-type State = { kind: "loading" } | { kind: "down" } | { kind: "out"; reason: string | null } | { kind: "in"; session: SessionInfo };
+type State = { kind: "loading" } | { kind: "down" } | { kind: "out"; reason: string | null; back?: string } | { kind: "in"; session: SessionInfo };
 
 export function App() {
   const route = useRoute();
@@ -58,13 +58,19 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" | "tag" }>
   // Nothing left from a save stays for the next person to sign in.
   useEffect(() => { if (state.kind === "out") forgetSaves(); }, [state.kind]);
 
+  // Whose page this was, for coming back to it: after a quiet sign-out the same person lands where they were, anyone else at Home.
+  const whose = useRef<string | null>(null);
+  if (state.kind === "in") whose.current = state.session.page;
+
   const signOut = useCallback(async (reason: string | null = null) => {
+    const back = reason === "idle" ? location.pathname + location.search : undefined;
     try {
       await api.logout();
     } catch {
       /* the cookie is cleared server-side either way */
     }
-    setState({ kind: "out", reason });
+    if (!back) whose.current = null;
+    setState({ kind: "out", reason, back });
     navigate("/login");
   }, []);
 
@@ -91,8 +97,8 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" | "tag" }>
     // and someone on Home when that comes has "/" to go back to as well, so only where the word came from tells them apart.
     const asked = route.name === "login" ? route.error : null;
     const reason = asked === "expired" ? "expired_state" : asked ?? (state.kind === "out" ? state.reason : null);
-    const back = route.name === "login" ? "/" : location.pathname + location.search;
-    return <LoginPage reason={reason} returnTo={back} />;
+    const back = route.name === "login" ? (state.kind === "out" && state.back) || "/" : location.pathname + location.search;
+    return <LoginPage reason={reason} returnTo={back} whose={whose.current} />;
   }
 
   if (state.kind === "down") return <CantCheck onRetry={check} />;

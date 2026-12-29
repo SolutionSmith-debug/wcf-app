@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Board_Read_On__c</fullName>
+    <description>The time of the newest thing on the All staff board when they last looked. Blank: they haven't opened it, and Read Up To counts.</description>
+    <label>Board Read Up To</label>
+    <required>false</required>
+    <type>DateTime</type>
+</CustomField>

@@ -5,9 +5,10 @@ import { cleanAnswers, fileType, finalAnswers, problemWith, problems, shows } fr
 import { createInvite } from "../worker/member-store";
 import { forgetForm } from "../worker/application-data";
 import { settlePayments } from "../worker/application";
+import { readOutbox } from "../worker/mail";
 import { call, makeEnv } from "./helpers";
 import { DRAFT_ID, FORM, FakeSalesforce, FakeStripe, GOOD, JPG, PDF, SF } from "./application-helpers";
-import { APP, Browser, CONTACT_A, GOOD_PHOTO, GOOD_PW, outside } from "./member-helpers";
+import { APP, Browser, CONTACT_A, GOOD_PHOTO, GOOD_PW, json, outside } from "./member-helpers";
 import type { Env } from "../worker/types";
 
 const e = makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP, SF_MEMBER_URL: SF, SF_MEMBER_CLIENT_ID: "svc-id", SF_MEMBER_CLIENT_SECRET: "svc-secret", STRIPE_KEY: "sk_test_unit", MEMBER_APPLY: "1" });
@@ -95,7 +96,7 @@ describe("filling it in", () => {
   });
   it("saves cleaned answers", async () => {
     const b = await member();
-    expect(await b.post(`${P}/save`, { answers: { name: "Ann", evil: "x" } })).toEqual({ status: 200, body: { savedOn: "2026-12-21T20:00:00Z" } });
+    expect(await b.post(`${P}/save`, { answers: { name: "Ann", evil: "x" } })).toEqual({ status: 200, body: { savedOn: "2026-12-21T20:00:00Z", rev: "page.1" } });
     expect(sf.calls.at(-1)).toMatchObject({ op: "save", contact: CONTACT_A, body: { answers: { name: "Ann" } } });
     for (const bad of [{}, { answers: null }, { answers: [] }, { answers: "x" }]) expect((await b.post(`${P}/save`, bad)).status).toBe(400);
   });
@@ -124,6 +125,49 @@ describe("filling it in", () => {
   });
 });
 
+describe("the same application in two windows", () => {
+  const ONE = "11111111-aaaa-4aaa-8aaa-111111111111", TWO = "22222222-bbbb-4bbb-8bbb-222222222222";
+  const changed = { status: 409, body: { error: "changed" } };
+  it("the newest saved copy wins, and the older window saves nothing until it is loaded again", async () => {
+    const b = await member();
+    ready();
+    const save = (tab: string, seen: unknown, name: string) => b.post(`${P}/save`, { tab, seen, answers: { ...GOOD, name } });
+    const start = (await (await b.go(P)).json<{ rev: string | null }>()).rev;
+    const first = await save(ONE, start, "First");
+    expect(first).toMatchObject({ status: 200, body: { rev: `${ONE}.1` } });
+    // Opened before that save: it is the older one now, whatever it does.
+    expect(await save(TWO, start, "Old")).toEqual(changed);
+    for (const p of ["file/dd214/remove", "discard", "submit"]) expect(await b.post(`${P}/${p}`, { tab: TWO, seen: start }), p).toEqual(changed);
+    const put = await call(e, `${APP}${P}/file/dd214`, { method: "POST", write: true, cookie: cookie(b), body: PDF, headers: { "content-type": "application/octet-stream", "Content-Length": String(PDF.byteLength), "X-WCF-Window": TWO, "X-WCF-Seen": "" } });
+    expect([put.status, await put.json()]).toEqual([409, { error: "changed" }]);
+    expect(sf.of(CONTACT_A)).toMatchObject({ status: "draft", answers: { name: "First" }, files: [{ slot: "dd214" }] });
+    expect(sf.calls.some((x) => x.op === "try" || x.op === "pay")).toBe(false);
+    expect(st.seen).toHaveLength(0);
+    // Loaded again, it is the newest, and the first one is the older.
+    const now = (await (await b.go(P)).json<{ rev: string }>()).rev;
+    expect(await save(TWO, now, "Second")).toMatchObject({ status: 200 });
+    expect(await save(ONE, first.body.rev, "Late")).toEqual(changed);
+    expect(sf.of(CONTACT_A).answers).toMatchObject({ name: "Second" });
+  });
+  it("a window whose last answer was lost carries on: the newest copy is its own", async () => {
+    const b = await member();
+    ready();
+    for (const name of ["One", "Two"]) expect((await b.post(`${P}/save`, { tab: ONE, seen: null, answers: { ...GOOD, name } })).status).toBe(200);
+    expect((await b.post(`${P}/submit`, { tab: ONE, seen: null })).body).toMatchObject({ status: "paying" });
+  });
+  it("a copy saved while the application is being signed isn't lost under it", async () => {
+    const b = await member();
+    ready();
+    vi.restoreAllMocks();
+    outside((u, init) => {
+      if (u.pathname.endsWith("/try")) Object.assign(sf.of(CONTACT_A), { rev: `${TWO}.9`, answers: { ...GOOD, name: "Newer" } });
+      return sf.answer(u, init) ?? st.answer(u, init);
+    });
+    expect(await b.post(`${P}/submit`, { tab: ONE, seen: null })).toEqual(changed);
+    expect(sf.of(CONTACT_A)).toMatchObject({ status: "draft", answers: { name: "Newer" } });
+  });
+});
+
 describe("sending it", () => {
   it("says what is missing and sends nothing", async () => {
     const b = await member();
@@ -138,7 +182,7 @@ describe("sending it", () => {
     const b = await member();
     ready({ ...GOOD, waiverCode: "FREE", bites: "Yes" }).files.push({ slot: "petFile", size: 5, type: "pdf" });
     expect((await b.post(`${P}/submit`, { answers: { name: "Forged" }, files: ["petFile"], ip: "1.1.1.1" })).body).toMatchObject({ status: "submitted", answers: {} });
-    expect(sf.of(CONTACT_A).sent).toEqual({ contact: CONTACT_A, answers: { ...GOOD, waiverCode: "FREE" }, files: ["dd214"], ip: "203.0.113.7" });
+    expect(sf.of(CONTACT_A).sent).toEqual({ contact: CONTACT_A, answers: { ...GOOD, waiverCode: "FREE" }, files: ["dd214"], ip: "203.0.113.7", rev: null });
     expect(st.seen).toHaveLength(0);
   });
   it("with a refused code stays a draft", async () => {
@@ -157,6 +201,8 @@ describe("sending it", () => {
     expect(Object.fromEntries(made.form!)).toEqual({
       mode: "payment", submit_type: "pay", client_reference_id: DRAFT_ID, "payment_intent_data[metadata][app_draft]": DRAFT_ID,
       success_url: `${APP}/member/apply?pay=back`, cancel_url: `${APP}/member/apply?pay=stopped`,
+      // Cards only, phone wallets included: a bank payment could come good days later, or not at all.
+      "allowed_payment_method_types[0]": "card", "wallet_options[link][display]": "never",
       "line_items[0][quantity]": "1", "line_items[0][price_data][currency]": "usd", "line_items[0][price_data][unit_amount]": "35000", "line_items[0][price_data][product_data][name]": "Test fee",
       "line_items[1][quantity]": "1", "line_items[1][price_data][currency]": "usd", "line_items[1][price_data][unit_amount]": "1079", "line_items[1][price_data][product_data][name]": "Test card fee",
     });
@@ -174,15 +220,129 @@ describe("sending it", () => {
     expect(log).toContain("sent, fee paid");
     expect(log).not.toMatch(/Ann|example\.org|cs_test|ch_1/);
   });
-  it.each([["a different amount", { amount_total: 100 }], ["a live charge", { livemode: true }], ["someone else's draft", { client_reference_id: "a0XWK0000000OTHER1" }], ["another currency", { currency: "cad" }]])(
+  it.each([["nothing", { amount_total: 0 }], ["a live charge", { livemode: true }], ["someone else's draft", { client_reference_id: "a0XWK0000000OTHER1" }], ["another currency", { currency: "cad" }]])(
     "does not send it on a payment for %s", async (_n, over) => {
       const b = await member();
       ready();
       await b.post(`${P}/submit`);
       st.pay("cs_test_000000000001", over);
-      expect(await b.post(`${P}/finish`)).toEqual({ status: 502, body: { error: "pay_unavailable" } });
+      expect(await b.post(`${P}/finish`)).toMatchObject({ status: 200, body: { status: "paying", pay: "stuck", listed: true } });
+      expect(sf.of(CONTACT_A).why).toBe("The payment doesn't match the application");
       expect(sf.calls.some((x) => x.op === "submit")).toBe(false);
     });
+  it("the fee changes while someone pays: what they were shown and paid is recorded, and the next person pays the new one", async () => {
+    const b = await member();
+    ready({ ...GOOD, coverFee: true });
+    await b.post(`${P}/submit`);
+    const was = { ...FORM.fee };
+    try {
+      Object.assign(FORM.fee, { cents: 40000, coverCents: 1229 });
+      forgetForm();
+      // Not paid yet: the page names what the card page asks, not the new fee.
+      expect((await b.post(`${P}/finish`)).body).toMatchObject({ pay: "open", cents: 36079 });
+      st.pay("cs_test_000000000001");
+      expect((await b.post(`${P}/finish`)).body).toMatchObject({ status: "submitted", pay: "sent" });
+      expect(sf.of(CONTACT_A).sent).toMatchObject({ payment: { cents: 36079 } });
+      ready();
+      await b.post(`${P}/submit`);
+      expect(st.sessions.get("cs_test_000000000002")).toMatchObject({ amount_total: 40000 });
+      // Never the same press as at the old price: Stripe refuses one key for two amounts.
+      const keys = st.seen.filter((x) => x.form && x.key).map((x) => x.key!);
+      expect(keys.map((k) => k.split("-").at(-1))).toEqual(["36079", "40000"]);
+    } finally {
+      Object.assign(FORM.fee, was);
+      forgetForm();
+    }
+  });
+  it("shows what Salesforce would refuse before the card page, and names the question", async () => {
+    const b = await member();
+    ready({ ...GOOD, pets: "Yes", dogs: [{ name: "Rex" }, { name: "Max" }] });
+    sf.refuses = { error: "cant_save", questions: ["name", "dogs.1.name", "why", "somethingElse"], why: "Invalid email address: Test Field" };
+    const r = await b.post(`${P}/submit`);
+    expect(r.status).toBe(409);
+    // "why" is hidden for these answers and the last one isn't on the form: neither is named.
+    expect(r.body).toEqual({ error: "cant_save", problems: [{ section: "a", key: "name", label: "Name", text: expect.any(String) }, { section: "a", key: "dogs.1.name", label: "Dog 2: Name", text: expect.any(String) }] });
+    expect(st.seen).toHaveLength(0);
+    expect(sf.of(CONTACT_A).status).toBe("draft");
+    expect(sf.calls.filter((x) => ["try", "pay"].includes(x.op))).toEqual([{ op: "try", contact: CONTACT_A, body: { contact: CONTACT_A, answers: { ...GOOD, pets: "Yes", dogs: [{ name: "Rex" }, { name: "Max" }] }, files: ["dd214"], ip: "203.0.113.7", rev: null } }]);
+    // With a waiver code it is refused the same way.
+    ready({ ...GOOD, waiverCode: "FREE" });
+    expect(await b.post(`${P}/submit`)).toMatchObject({ status: 409, body: { error: "cant_save", problems: [{ key: "name" }] } });
+    // Fixed: the card page opens.
+    sf.refuses = null;
+    ready();
+    expect((await b.post(`${P}/submit`)).body).toMatchObject({ status: "paying" });
+  });
+  it("a trial Salesforce doesn't answer opens no card page either", async () => {
+    const b = await member();
+    ready();
+    vi.restoreAllMocks();
+    outside((u, init) => (u.pathname.endsWith("/try") ? json({ error: "server_error" }, 500) : sf.answer(u, init) ?? st.answer(u, init)));
+    expect(await b.post(`${P}/submit`)).toEqual({ status: 502, body: { error: "salesforce_unavailable" } });
+    expect(st.seen).toHaveLength(0);
+  });
+  it("paid and it won't save: they are told, staff get one email that names nobody, and it goes in once it can", async () => {
+    const mails = async () => (await env.DB.prepare("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'paid-application'").first<{ n: number }>())!.n;
+    const staff = { ...e, STAFF_ALERT_TO: "admin@example.org" };
+    const b = await member();
+    ready();
+    await b.post(`${P}/submit`);
+    st.pay("cs_test_000000000001");
+    Object.assign(sf, { refuses: { error: "cant_save", questions: ["name"], why: "Invalid email address: Test Field" }, refusesTrial: false });
+    expect((await b.post(`${P}/finish`)).body).toMatchObject({ status: "paying", pay: "stuck", listed: true, answers: {} });
+    expect(sf.of(CONTACT_A)).toMatchObject({ status: "paying", why: "Invalid email address: Test Field" });
+    // Just now: the next round may still put it right.
+    await settlePayments(staff);
+    expect(await mails()).toBe(0);
+    sf.of(CONTACT_A).stuck = new Date(Date.now() - 12 * 60_000).toISOString();
+    await settlePayments(staff);
+    await settlePayments(staff);
+    expect(await mails()).toBe(1);
+    const held = (await readOutbox(staff)).find((m) => m.subject.includes("paid application"))!;
+    expect(held).toMatchObject({ to: "admin@example.org", subject: "WCF app: a paid application hasn't saved" });
+    expect(held.text).toContain(`${APP}/work`);
+    expect(held.text).not.toMatch(/Ann|003WK|cs_test|350|Invalid email|Test Field/);
+    // Someone else's, later, is a new email.
+    Object.assign(sf.of("003WK0000000BBBBBB"), { status: "paying", answers: GOOD, ref: "cs_test_000000000099", stuck: new Date(Date.now() - 10 * 60_000).toISOString() });
+    await settlePayments(staff);
+    expect(await mails()).toBe(2);
+    sf.refuses = null;
+    await settlePayments(staff);
+    expect(sf.of(CONTACT_A)).toMatchObject({ status: "submitted", stuck: null });
+    expect(await mails()).toBe(2);
+    const log = JSON.stringify((await env.DB.prepare("SELECT * FROM audit_log").all()).results);
+    expect(log.match(/fee paid, but the application did not save/g)).toHaveLength(1);
+    expect(log).not.toMatch(/Invalid email|cs_test|example\.org/);
+  });
+  it("it went in and only the answer was lost: it reads as sent", async () => {
+    const b = await member();
+    ready();
+    await b.post(`${P}/submit`);
+    st.pay("cs_test_000000000001");
+    vi.restoreAllMocks();
+    outside((u, init) => {
+      const r = sf.answer(u, init) ?? st.answer(u, init);
+      return u.pathname.endsWith("/submit") ? new Response("late", { status: 504 }) : r;
+    });
+    expect((await b.post(`${P}/finish`)).body).toMatchObject({ status: "submitted", pay: "sent" });
+  });
+  it("paid, and Salesforce is down altogether: says it is paid, and doesn't claim staff know", async () => {
+    const b = await member();
+    ready();
+    await b.post(`${P}/submit`);
+    st.pay("cs_test_000000000001");
+    vi.restoreAllMocks();
+    outside((u, init) => (/\/(submit|stuck)$/.test(u.pathname) ? new Response("no", { status: 503 }) : sf.answer(u, init) ?? st.answer(u, init)));
+    expect((await b.post(`${P}/finish`)).body).toMatchObject({ status: "paying", pay: "stuck", listed: false });
+  });
+  it("leaves off a payer's address Salesforce wouldn't take, rather than lose the application over it", async () => {
+    const b = await member();
+    ready();
+    await b.post(`${P}/submit`);
+    st.pay("cs_test_000000000001", { customer_details: { email: "jos\u00e9@example.org" } });
+    expect((await b.post(`${P}/finish`)).body).toMatchObject({ pay: "sent" });
+    expect(sf.of(CONTACT_A).sent).toMatchObject({ payment: { email: null } });
+  });
   it("going back to change something closes the card page first", async () => {
     const b = await member();
     ready();

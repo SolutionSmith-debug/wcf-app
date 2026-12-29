@@ -51,6 +51,8 @@ describe("the Back button", () => {
   it("goes to the page a page belongs to when it was opened from a link", () => {
     expect(staffParent(routeAt(`/resiliency/notes?cohort=${ID}`))?.href).toBe(`/resiliency?cohort=${ID}`);
     expect(staffParent(routeAt("/people"))?.href).toBe("/");
+    expect(staffParent(routeAt("/team-chat/all-staff"))).toEqual({ href: "/team-chat", label: "Team chat" });
+    expect(staffParent(routeAt("/team-chat?show=me"))?.href).toBe("/");
     expect(staffParent(routeAt("/"))).toBeNull();
     expect(memberParent(routeAt("/member/checks/3"), "My steps")?.href).toBe("/member/checks");
     expect(memberParent(routeAt("/member/events"), "Home")).toEqual({ href: "/member", label: "Home" });
@@ -107,6 +109,8 @@ describe("the Back button", () => {
     expect(["FL", "DC", "PR", "AE", "ZZ", "toString", null].map((x) => onMap(x))).toEqual([true, true, false, false, false, false, false]);
     expect(staffParent(routeAt(mapHref(fl)))?.href).toBe("/donor-geography");
     expect(nextCameFrom("/donor-geography", mapHref(fl), null)).toEqual({ from: "/donor-geography", steps: 1 });
+    // The whole map is a tab of Development, so Back leaves Development instead of stepping through its tabs.
+    expect(nextCameFrom("/development", "/donor-geography", { from: "/people", steps: 1 })).toEqual({ from: "/people", steps: 2 });
   });
 });
 

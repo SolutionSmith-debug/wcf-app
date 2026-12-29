@@ -3,9 +3,11 @@
  *
  *   GET  /services/apexrest/wcfmemberapply/v1/form                       the questions (static resource, no personal data)
  *   GET  .../state?contact=<Contact Id>                                  that person's draft, files and status
- *   GET  .../paying                                                      drafts waiting on a card payment (Ids only)
- *   POST .../save | discard | remove | waiver | pay | unpay | submit     JSON body, always with "contact"
- *   POST .../file?contact=&slot=&type=                                   one file, as the request body
+ *   GET  .../paying                                                      drafts waiting on a card payment (Ids only), and since when paid ones are stuck
+ *   POST .../save | discard | remove | waiver | pay | unpay | submit     JSON body, always with "contact"; a change says which window it is from
+ *   POST .../try                                                         saves the whole application and takes it all back: would it go in?
+ *   POST .../stuck                                                       paid, and it wouldn't save: marks it for staff until it does
+ *   POST .../file?contact=&slot=&type=&tab=&seen=                                   one file, as the request body
  *   POST .../prune                                                       deletes drafts nobody touched for 90 days
  *
  * Called by the same Salesforce user as WCF_MemberApi ("WCF App Member Service"), which has no object access of its
@@ -15,6 +17,10 @@
  * An unfinished application lives only in WCF_App_Draft__c. WCF_Program__c, its triggers, staff lists and reports see
  * nothing until it is submitted. Then the same triggers as the web form's applications do the rest: outreach, the
  * applicant's confirmation email, concern flags, the Resiliency bridge and spending a waiver code.
+ *
+ * The fee is charged before the application can go in, so "try" comes first (Seth, Dec 28 2026): a refusal shows, with the
+ * question it is about, before any money moves. One that still gets stuck after paying is kept, tried again every 10
+ * minutes, and listed for staff (WCF_AppTodo, "paidApps") with what Salesforce refused and never an answer.
  * Contract mirrored in the app's worker/application-data.ts.
  */
 @RestResource(urlMapping='/wcfmemberapply/v1/*')
@@ -87,7 +93,7 @@ global without sharing class WCF_MemberApplication {
     };
 
     /** An answer for the caller that isn't a success, such as 409 "already". */
-    class StopException extends Exception { Integer status; }
+    class StopException extends Exception { Integer status; Map<String, Object> more; }
     static StopException stop(Integer status, String code) { StopException s = new StopException(code); s.status = status; return s; }
 
     @HttpGet global static void doGet() { run(false); }
@@ -100,22 +106,23 @@ global without sharing class WCF_MemberApplication {
             String r = req.requestURI == null ? '' : req.requestURI.substringBefore('?').substringAfter('/wcfmemberapply/v1/').removeEnd('/').toLowerCase();
             if (!isPost) {
                 if (r == 'form') { sendRaw(200, formBody()); return; }
-                if (r == 'paying') { send(200, new Map<String, Object>{ 'items' => paying() }); return; }
+                if (r == 'paying') { send(200, paying()); return; }
                 if (r == 'state') { send(200, state(who(req.params.get('contact')))); return; }
                 throw stop(404, 'not_found');
             }
             if (r == 'file') {
                 Contact c = who(req.params.get('contact'));
-                addFile(c, req.params.get('slot'), req.params.get('type'), req.requestBody);
+                addFile(c, req.params.get('slot'), req.params.get('type'), req.requestBody, new Window(req.params.get('tab'), req.params.get('seen')));
                 send(200, state(c));
                 return;
             }
             Map<String, Object> b = body(req);
             if (r == 'prune') { send(200, new Map<String, Object>{ 'deleted' => prune() }); return; }
             Contact c = who(b.get('contact') instanceof String ? (String) b.get('contact') : null);
-            if (r == 'save') save(c, b.get('answers'));
-            else if (r == 'remove') removeSlot(c, (String) b.get('slot'));
-            else if (r == 'discard') discard(c);
+            Window w = new Window((String) b.get('tab'), (String) b.get('seen'));
+            if (r == 'save') save(c, b.get('answers'), w);
+            else if (r == 'remove') removeSlot(c, (String) b.get('slot'), w);
+            else if (r == 'discard') discard(c, w);
             else if (r == 'waiver') {
                 String s = WCF_WaiverCheckEndpoint.evaluate((String) b.get('code'), clientKey(c.Id));
                 send(200, new Map<String, Object>{ 'contactId' => c.Id, 'waiver' => s });
@@ -124,11 +131,15 @@ global without sharing class WCF_MemberApplication {
             else if (r == 'pay') pay(c, b);
             else if (r == 'unpay') unpay(c, (String) b.get('ref'));
             else if (r == 'submit') submit(c, b);
+            else if (r == 'try') { tryOut(c, b); Database.rollback(sp); }
+            else if (r == 'stuck') stuck(c, b);
             else throw stop(404, 'not_found');
             send(200, state(c));
         } catch (StopException s) {
             Database.rollback(sp);
-            send(s.status, new Map<String, Object>{ 'error' => s.getMessage() });
+            Map<String, Object> no = new Map<String, Object>{ 'error' => s.getMessage() };
+            if (s.more != null) no.putAll(s.more);
+            send(s.status, no);
         } catch (Exception e) {
             Database.rollback(sp);
             System.debug(LoggingLevel.ERROR, 'WCF_MemberApplication ' + e.getTypeName() + ': ' + e.getMessage() + ' ' + e.getStackTraceString());
@@ -174,7 +185,8 @@ global without sharing class WCF_MemberApplication {
         return new Map<String, Object>{
             'contactId' => c.Id, 'status' => status, 'answers' => answers, 'files' => mine ? files(d.Id) : new List<Object>(),
             'draftId' => mine ? d.Id : null, 'paymentRef' => status == 'paying' ? d.Payment_Ref__c : null,
-            'savedOn' => mine ? WCF_AppApi.iso(d.LastModifiedDate) : null,
+            'stuckSince' => status == 'paying' ? WCF_AppApi.iso(d.Stuck_Since__c) : null,
+            'savedOn' => mine ? WCF_AppApi.iso(d.LastModifiedDate) : null, 'rev' => mine ? d.Revision__c : null,
             'sentOn' => status == 'submitted' ? WCF_AppApi.iso(sentOn) : null,
             'me' => new Map<String, Object>{ 'firstName' => c.FirstName, 'lastName' => c.LastName, 'email' => c.Email,
                 'phone' => String.isNotBlank(c.MobilePhone) ? c.MobilePhone : String.isNotBlank(c.Phone) ? c.Phone : c.HomePhone }
@@ -197,8 +209,8 @@ global without sharing class WCF_MemberApplication {
     static WCF_App_Draft__c find(Id cid, Boolean lock) {
         String key = 'service-dog:' + cid;
         List<WCF_App_Draft__c> ds = lock
-            ? [SELECT Id, Contact__c, Status__c, Answers__c, Payment_Ref__c, Program__c, LastModifiedDate FROM WCF_App_Draft__c WHERE Key__c = :key FOR UPDATE]
-            : [SELECT Id, Contact__c, Status__c, Answers__c, Payment_Ref__c, Program__c, LastModifiedDate FROM WCF_App_Draft__c WHERE Key__c = :key];
+            ? [SELECT Id, Contact__c, Status__c, Answers__c, Payment_Ref__c, Stuck_Since__c, Stuck_Why__c, Revision__c, Program__c, LastModifiedDate FROM WCF_App_Draft__c WHERE Key__c = :key FOR UPDATE]
+            : [SELECT Id, Contact__c, Status__c, Answers__c, Payment_Ref__c, Stuck_Since__c, Stuck_Why__c, Revision__c, Program__c, LastModifiedDate FROM WCF_App_Draft__c WHERE Key__c = :key];
         return ds.isEmpty() ? null : ds[0];
     }
 
@@ -218,24 +230,48 @@ global without sharing class WCF_MemberApplication {
     }
 
     // =========================== the draft ===========================
-    /** This person's draft, locked and open for changes. Starts one when there is none. */
-    static WCF_App_Draft__c editable(Contact c) {
+    /**
+     * The same application open in two windows (Seth, Dec 28 2026): the newest saved copy wins, and the older window saves nothing until
+     * it is loaded again. Every change marks the draft with the window it came from and a time; "seen" is the mark a window last knew.
+     */
+    class Window {
+        String tab, seen;
+        Window(String tab, String seen) {
+            this.tab = tab != null && Pattern.matches('[a-z0-9-]{16,40}', tab) ? tab : null;
+            this.seen = String.isBlank(seen) ? null : seen;
+        }
+        /** Its own mark counts as well: the answer to its last save may have been lost. A page from before this names no window. */
+        void check(String mark) {
+            if (tab == null || mark == seen || (mark != null && mark.startsWith(tab + '.'))) return;
+            throw stop(409, 'changed');
+        }
+        void put(WCF_App_Draft__c d) { d.Revision__c = (tab == null ? 'page' : tab) + '.' + System.currentTimeMillis(); }
+    }
+    /** Signing and sending: the draft is still the copy the app just checked. */
+    static void sameCopy(WCF_App_Draft__c d, Map<String, Object> b) {
+        if (b.containsKey('rev') && d.Revision__c != b.get('rev')) throw stop(409, 'changed');
+    }
+
+    /** This person's draft, locked and open for changes from this window. Starts one when there is none. */
+    static WCF_App_Draft__c editable(Contact c, Window w) {
         WCF_App_Draft__c d = find(c.Id, true);
         if (d != null && d.Status__c == PAYING) throw stop(409, 'paying');
         if (openApplication(c.Id) != null) throw stop(409, 'already');
+        w.check(d == null || d.Status__c != DRAFT ? null : d.Revision__c); // deleted in another window counts as changed
         if (d == null) {
             d = new WCF_App_Draft__c(Contact__c = c.Id, Key__c = 'service-dog:' + c.Id, Status__c = DRAFT);
             insert d;
         } else if (d.Status__c != DRAFT) { // their earlier application was withdrawn: a fresh start
-            d.Status__c = DRAFT; d.Answers__c = null; d.Payment_Ref__c = null; d.Program__c = null;
+            d.Status__c = DRAFT; d.Answers__c = null; d.Payment_Ref__c = null; d.Program__c = null; d.Stuck_Since__c = null; d.Stuck_Why__c = null;
             unlinkFiles(d.Id);
             update d;
         }
+        w.put(d);
         return d;
     }
 
-    static void save(Contact c, Object answers) {
-        WCF_App_Draft__c d = editable(c);
+    static void save(Contact c, Object answers, Window w) {
+        WCF_App_Draft__c d = editable(c, w);
         d.Answers__c = asJson(answers);
         update d;
     }
@@ -246,19 +282,19 @@ global without sharing class WCF_MemberApplication {
         return s;
     }
 
-    static void addFile(Contact c, String slot, String type, Blob data) {
+    static void addFile(Contact c, String slot, String type, Blob data, Window w) {
         if (!SLOTS.containsKey(slot) || !TYPES.contains(type) || data == null || data.size() == 0) throw stop(400, 'bad_request');
         if (data.size() > MAX_FILE) throw stop(400, 'file_too_big');
-        WCF_App_Draft__c d = editable(c);
+        WCF_App_Draft__c d = editable(c, w);
         deleteFiles(d.Id, new Set<String>{ slot });
         String title = SLOTS.get(slot);
         insert new ContentVersion(Title = title, PathOnClient = title.replaceAll('[^A-Za-z0-9 -]', '') + '.' + type, VersionData = data,
             FirstPublishLocationId = d.Id, Description = MARK + slot);
         update d; // the draft was touched today
     }
-    static void removeSlot(Contact c, String slot) {
+    static void removeSlot(Contact c, String slot, Window w) {
         if (!SLOTS.containsKey(slot)) throw stop(400, 'bad_request');
-        WCF_App_Draft__c d = editable(c);
+        WCF_App_Draft__c d = editable(c, w);
         deleteFiles(d.Id, new Set<String>{ slot });
         update d;
     }
@@ -276,11 +312,12 @@ global without sharing class WCF_MemberApplication {
         List<ContentDocumentLink> ls = links(new Set<Id>{ draftId });
         if (!ls.isEmpty()) delete ls;
     }
-    static void discard(Contact c) {
+    static void discard(Contact c, Window w) {
         WCF_App_Draft__c d = find(c.Id, true);
         if (d == null) return;
         if (d.Status__c == PAYING) throw stop(409, 'paying');
         if (d.Status__c != DRAFT) return;
+        w.check(d.Revision__c);
         deleteFiles(d.Id, SLOTS.keySet());
         delete d;
         Database.emptyRecycleBin(new List<SObject>{ d });
@@ -302,9 +339,13 @@ global without sharing class WCF_MemberApplication {
         if (d == null || d.Status__c == SENT) throw stop(409, 'already');
         if (d.Payment_Ref__c != was) throw stop(409, 'changed'); // another tab got here first
         if (openApplication(c.Id) != null) throw stop(409, 'already');
+        sameCopy(d, b);
         d.Answers__c = asJson(signed(b));
         d.Status__c = PAYING;
         d.Payment_Ref__c = ref;
+        new Window(null, null).put(d); // a window still open on the draft is an older one now
+        d.Stuck_Since__c = null;
+        d.Stuck_Why__c = null;
         update d;
     }
     static void unpay(Contact c, String ref) {
@@ -312,15 +353,33 @@ global without sharing class WCF_MemberApplication {
         if (d == null || d.Status__c != PAYING || d.Payment_Ref__c != ref) return;
         d.Status__c = DRAFT;
         d.Payment_Ref__c = null;
+        d.Stuck_Since__c = null;
+        d.Stuck_Why__c = null;
         update d;
     }
-    static List<Object> paying() {
-        DateTime ready = System.now().addMinutes(-10);
-        List<Object> out = new List<Object>();
-        for (WCF_App_Draft__c d : [SELECT Contact__c, Payment_Ref__c FROM WCF_App_Draft__c WHERE Status__c = :PAYING AND LastModifiedDate < :ready
+    /** Paid, and the application wouldn't save. The first time counts; why is what Salesforce refused, never an answer. */
+    static void stuck(Contact c, Map<String, Object> b) {
+        WCF_App_Draft__c d = find(c.Id, true);
+        if (d == null || d.Status__c != PAYING || d.Payment_Ref__c != b.get('ref')) return; // it went in after all
+        String why = b.get('why') instanceof String ? ((String) b.get('why')).left(255) : null;
+        if (d.Stuck_Since__c != null && d.Stuck_Why__c == why) return;
+        if (d.Stuck_Since__c == null) d.Stuck_Since__c = System.now();
+        d.Stuck_Why__c = why;
+        update d;
+    }
+    /** Card pages opened a while ago. Stuck ones are apart, so they never hold up someone who has just paid. Nine minutes: the app asks every ten. */
+    static Map<String, Object> paying() {
+        DateTime ready = System.now().addMinutes(-9);
+        List<Object> items = new List<Object>(), since = new List<Object>();
+        for (WCF_App_Draft__c d : [SELECT Contact__c, Payment_Ref__c FROM WCF_App_Draft__c WHERE Status__c = :PAYING AND Stuck_Since__c = null AND LastModifiedDate < :ready
                 AND Payment_Ref__c != null ORDER BY LastModifiedDate LIMIT 25])
-            out.add(new Map<String, Object>{ 'contactId' => d.Contact__c, 'ref' => d.Payment_Ref__c });
-        return out;
+            items.add(new Map<String, Object>{ 'contactId' => d.Contact__c, 'ref' => d.Payment_Ref__c });
+        for (WCF_App_Draft__c d : [SELECT Contact__c, Payment_Ref__c, Stuck_Since__c FROM WCF_App_Draft__c WHERE Status__c = :PAYING AND Stuck_Since__c != null
+                AND Payment_Ref__c != null ORDER BY Stuck_Since__c LIMIT 25]) {
+            items.add(new Map<String, Object>{ 'contactId' => d.Contact__c, 'ref' => d.Payment_Ref__c });
+            since.add(WCF_AppApi.iso(d.Stuck_Since__c));
+        }
+        return new Map<String, Object>{ 'items' => items, 'stuck' => since };
     }
 
     /** The answers with who signed, when, from where, and which uploads belong to them. */
@@ -351,32 +410,57 @@ global without sharing class WCF_MemberApplication {
         } else {
             if (d.Status__c != DRAFT) throw stop(409, 'paying');
             if (openApplication(c.Id) != null) throw stop(409, 'already');
+            sameCopy(d, b);
             a = signed(b);
             if (!(a.get('waiverCode') instanceof String)) throw stop(409, 'fee_due');
         }
-        WCF_Program__c p = create(c, a, payment);
+        WCF_Program__c p = create(c, a, payment, false);
         if (payment == null && ![SELECT Fee_Waived__c FROM WCF_Program__c WHERE Id = :p.Id].Fee_Waived__c) throw stop(409, 'waiver_refused');
 
-        Map<String, Object> sign = (Map<String, Object>) a.get('_sign');
-        Set<Object> keep = new Set<Object>(sign.get('files') instanceof List<Object> ? (List<Object>) sign.get('files') : new List<Object>());
-        Set<String> extra = new Set<String>();
-        List<ContentDocumentLink> toProgram = new List<ContentDocumentLink>();
-        for (ContentDocumentLink l : links(new Set<Id>{ d.Id })) {
-            if (slotOf(l) == null) continue;
-            if (keep.contains(slotOf(l))) toProgram.add(new ContentDocumentLink(ContentDocumentId = l.ContentDocumentId, LinkedEntityId = p.Id, ShareType = 'V', Visibility = 'AllUsers'));
-            else extra.add(slotOf(l));
-        }
-        insert toProgram;
+        Set<String> extra = giveFiles(d.Id, p.Id, a);
         if (!extra.isEmpty()) deleteFiles(d.Id, extra);
 
         d.Status__c = SENT;
         d.Answers__c = null; // now on the application itself, so not kept twice
         d.Program__c = p.Id;
+        d.Stuck_Since__c = null;
+        d.Stuck_Why__c = null;
         update d;
         if (!Test.isRunningTest() || noticeInTests) System.enqueueJob(new Notice(p.Id));
     }
 
-    static WCF_Program__c create(Contact c, Map<String, Object> a, Map<String, Object> payment) {
+    /** Links the files that belong to what was signed to the application. Gives back the slots that don't. */
+    static Set<String> giveFiles(Id draftId, Id programId, Map<String, Object> a) {
+        Object signedFiles = ((Map<String, Object>) a.get('_sign')).get('files');
+        Set<Object> keep = new Set<Object>(signedFiles instanceof List<Object> ? (List<Object>) signedFiles : new List<Object>());
+        Set<String> extra = new Set<String>();
+        List<ContentDocumentLink> toProgram = new List<ContentDocumentLink>();
+        for (ContentDocumentLink l : links(new Set<Id>{ draftId })) {
+            if (slotOf(l) == null) continue;
+            if (keep.contains(slotOf(l))) toProgram.add(new ContentDocumentLink(ContentDocumentId = l.ContentDocumentId, LinkedEntityId = programId, ShareType = 'V', Visibility = 'AllUsers'));
+            else extra.add(slotOf(l));
+        }
+        insert toProgram;
+        return extra;
+    }
+
+    /**
+     * Would this application go in? Asked before the card page. The caller rolls everything back.
+     * The trial keeps the stage "Registration Started": the confirmation email, outreach and staff notices start only at
+     * "Application Submitted", so none of them can go out. A rule that looks at that stage alone is the one thing it can't catch.
+     */
+    static void tryOut(Contact c, Map<String, Object> b) {
+        WCF_App_Draft__c d = find(c.Id, true);
+        if (d == null) throw stop(409, 'no_draft');
+        if (d.Status__c == PAYING) throw stop(409, 'paying');
+        if (d.Status__c == SENT || openApplication(c.Id) != null) throw stop(409, 'already');
+        Map<String, Object> a = signed(b);
+        asJson(a); // too long to keep is too long to pay for
+        a.remove('waiverCode');
+        giveFiles(d.Id, create(c, a, null, true).Id, a);
+    }
+
+    static WCF_Program__c create(Contact c, Map<String, Object> a, Map<String, Object> payment, Boolean trial) {
         Map<String, Object> sign = (Map<String, Object>) a.get('_sign');
         DateTime signedOn = (DateTime) JSON.deserialize(JSON.serialize(sign.get('on')), DateTime.class);
         Boolean veteran = a.get('applicantType') == 'Veteran';
@@ -391,7 +475,9 @@ global without sharing class WCF_MemberApplication {
         k.Branch_or_Service__c = String.join(new List<String>(branches), ';');
         k.Population__c = c.Population__c == null || c.Population__c == kind ? kind : 'Both';
         if (c.Participant_Type__c == null) k.Participant_Type__c = kind;
-        update k;
+        Refusal no = new Refusal(a);
+        no.about(CONTACT_FIELDS, '');
+        try { update k; } catch (DmlException e) { throw no.of(e); }
 
         // The web form's first Save can leave a "Registration Started" record: finish that one instead of making a second.
         WCF_Program__c p = new WCF_Program__c(Contact__c = c.Id);
@@ -400,7 +486,7 @@ global without sharing class WCF_MemberApplication {
         if (a.get('relativeSame') == 'Yes') for (String x : new List<String>{ 'Name', 'Relationship', 'Phone' }) a.put('relative' + x, a.get('emergency' + x));
         fill(p, PROGRAM_FIELDS, a);
         p.Program_Type__c = WCF_ServiceDogPipeline.DOG_TYPE;
-        p.Service_Dog_Stage__c = WCF_ServiceDogPipeline.SUBMITTED;
+        p.Service_Dog_Stage__c = trial ? 'Registration Started' : WCF_ServiceDogPipeline.SUBMITTED;
         p.Application_Submitted_Date__c = System.now();
         p.Signature_Date__c = signedOn;
         p.ESignature_Completed_Date__c = signedOn;
@@ -413,27 +499,75 @@ global without sharing class WCF_MemberApplication {
             p.Stripe_Charge_Id__c = payment.get('charge') == null ? null : String.valueOf(payment.get('charge')).left(64);
             if (payment.get('email') instanceof String) p.Billing_Email__c = (String) payment.get('email');
         }
-        upsert p;
+        no = new Refusal(a);
+        no.about(PROGRAM_FIELDS, '');
+        try { upsert p; } catch (DmlException e) { throw no.of(e); }
 
         List<SObject> kids = new List<SObject>();
+        no = new Refusal(a);
         WCF_Application_Health__c health = new WCF_Application_Health__c(WCF_Program__c = p.Id);
-        if (fill(health, HEALTH_FIELDS, a)) kids.add(health);
+        if (fill(health, HEALTH_FIELDS, a)) { kids.add(health); no.about(HEALTH_FIELDS, ''); }
         for (Integer n = 1; n <= 3; n++) {
             String pre = 'ref' + n;
             if (!(a.get(pre + 'Name') instanceof String)) continue;
             WCF_Reference__c r = new WCF_Reference__c(WCF_Program__c = p.Id);
-            fill(r, new Map<String, String>{ pre + 'Name' => 'Name', pre + 'Relationship' => 'Relationship__c', pre + 'Phone' => 'Phone__c',
-                pre + 'Email' => 'Email__c', pre + 'Years' => 'Years_Known__c', pre + 'Last' => 'Last_Contact__c' }, a);
+            Map<String, String> fields = new Map<String, String>{ pre + 'Name' => 'Name', pre + 'Relationship' => 'Relationship__c', pre + 'Phone' => 'Phone__c',
+                pre + 'Email' => 'Email__c', pre + 'Years' => 'Years_Known__c', pre + 'Last' => 'Last_Contact__c' };
+            fill(r, fields, a);
             kids.add(r);
+            no.about(fields, '');
         }
+        Integer dogNo = 0;
         if (a.get('dogs') instanceof List<Object>) for (Object o : (List<Object>) a.get('dogs')) {
             Map<String, Object> row = (Map<String, Object>) o;
             WCF_Applicant_Dog__c g = new WCF_Applicant_Dog__c(WCF_Program__c = p.Id, Name = 'Dog (no name given)');
-            fill(g, new Map<String, String>{ 'name' => 'Name', 'breed' => 'Breed__c', 'age' => 'Age__c', 'weight' => 'Weight_lbs__c', 'temperament' => 'Temperament__c' }, row);
+            Map<String, String> fields = new Map<String, String>{ 'name' => 'Name', 'breed' => 'Breed__c', 'age' => 'Age__c', 'weight' => 'Weight_lbs__c', 'temperament' => 'Temperament__c' };
+            fill(g, fields, row);
             kids.add(g);
+            no.about(fields, 'dogs.' + dogNo++ + '.');
         }
-        insert kids;
+        try { insert kids; } catch (DmlException e) { throw no.of(e); }
         return p;
+    }
+
+    /** Turns what Salesforce refused into the questions it is about, for the applicant, and a reason for staff. Never what someone answered. */
+    class Refusal {
+        Map<String, Object> a;
+        /** For each record saved together, in order: which question filled each field. */
+        List<Map<String, List<String>>> rows = new List<Map<String, List<String>>>();
+        Refusal(Map<String, Object> a) { this.a = a; }
+        void about(Map<String, String> fields, String pre) {
+            Map<String, List<String>> m = new Map<String, List<String>>();
+            for (String key : fields.keySet()) {
+                String f = fields.get(key).toLowerCase();
+                if (!m.containsKey(f)) m.put(f, new List<String>());
+                m.get(f).add(pre + key);
+            }
+            rows.add(m);
+        }
+        Exception of(DmlException e) {
+            System.debug(LoggingLevel.ERROR, 'WCF_MemberApplication refused ' + e.getDmlType(0) + ' ' + e.getDmlFieldNames(0));
+            // Someone else has the record this second: asking again works, so it isn't about an answer.
+            if (e.getDmlType(0) == StatusCode.UNABLE_TO_LOCK_ROW) return e;
+            Set<String> questions = new Set<String>();
+            Integer n = e.getDmlIndex(0);
+            Map<String, List<String>> m = n < rows.size() ? rows[n] : new Map<String, List<String>>();
+            for (String f : e.getDmlFieldNames(0)) if (m.containsKey(f.toLowerCase())) for (String key : m.get(f.toLowerCase())) {
+                Boolean dog = key.startsWith('dogs.');
+                if (!dog && (a.get(key) == null || a.get(key) == '')) continue;
+                // "Same person as my emergency contact": those three were typed there.
+                if (a.get('relativeSame') == 'Yes' && new Set<String>{ 'relativeName', 'relativeRelationship', 'relativePhone' }.contains(key)) key = 'emergency' + key.removeStart('relative');
+                questions.add(key);
+            }
+            Boolean health = false;
+            for (String key : questions) if (HEALTH_FIELDS.containsKey(key)) health = true;
+            // A health question is never named to staff here: which ones someone answered is health information too.
+            String about = health ? 'a health question' : String.join(new List<String>(e.getDmlFieldNames(0)), ', ').replace('__c', '').replace('_', ' ');
+            StopException s = stop(409, 'cant_save');
+            s.more = new Map<String, Object>{ 'questions' => new List<String>(questions),
+                'why' => (e.getDmlType(0).name().toLowerCase().replace('_', ' ').capitalize() + (about == '' ? '' : ': ' + about)).left(255) };
+            return s;
+        }
     }
 
     /** Puts each answer in its field, in that field's own type and length. A question left blank changes nothing. True = something was filled in. */

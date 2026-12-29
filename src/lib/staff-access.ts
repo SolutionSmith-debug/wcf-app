@@ -95,12 +95,12 @@ export const TRACKS = {
   },
   WCF_Facilitator_Track: {
     title: "Class facilitator", roles: ["WCF_App_User"],
-    opens: "Running a Resiliency class: Zoom, slides, battle buddies, the Mission Brief, workbook questions and class notes. A page on each person in a class that is planned or running, with their class nights, what they asked and wrote, and their intake scores (totals only, each look logged).",
-    closed: "Onboarding and follow-ups, contact details, answers to check-ins, later scores, high-risk flags, service dog applications, gifts and spending.",
+    opens: "Running a Resiliency class: Zoom, slides, battle buddies, the Mission Brief, workbook questions and class notes. A page on each person in a class that is planned or running, with their class nights, what they asked and wrote, their phone and email, their check-in scores, their intake answers and where any high-risk follow-up stands (each look logged).",
+    closed: "Anyone who isn't in a class that is planned or running, onboarding, working follow-ups, high-risk notices, answers to later check-ins, service dog applications, gifts and spending.",
   },
   WCF_Canine_Track: {
     title: "Canine operations", roles: ["WCF_App_User", "WCF_Training_Staff", "WCF_Handler_Uploads", "WCF_Service_Dog_Health"],
-    opens: "Service dog applications and stages, the health answers on them, handler training, uploads and practice logs. Follow-ups from service dog applications.",
+    opens: "Service dog applications and stages, the health answers on them, handler training, uploads and training logs. Follow-ups from service dog applications.",
     closed: "Assessment scores, high-risk flags, Resiliency classes, gifts and spending.",
   },
   WCF_Community_Track: {

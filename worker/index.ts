@@ -125,7 +125,7 @@ import { websiteEvents } from "./website-events-routes";
 import { mockMyTrack, myTrack } from "./my-track";
 import { appEvents } from "./app-events";
 import { eventSignups } from "./event-signups";
-import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
+import { mac, open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
   ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
 } from "./session";
@@ -216,10 +216,23 @@ function safeReturn(p: string | undefined | null): string {
   }
 }
 
+/**
+ * Whose page an open staff page is, so after a quiet sign-out the same person comes back to it and anyone else starts at Home
+ * (Seth, Dec 28 2026). It goes to Salesforce and back with the address, kept as "<mark> <address>": an address has no space.
+ */
+const staffMark = async (env: Env, sfUserId: string): Promise<string> => (await mac(env.TOKEN_ENC_KEY, "staff-page", sfUserId)).slice(0, 32);
+const isMark = (x: string | undefined): x is string => x !== undefined && /^[0-9a-f]{32}$/.test(x);
+async function backFor(env: Env, kept: string, sfUserId: string): Promise<string> {
+  const [, whose, path] = /^(?:([0-9a-f]{32}) )?(.*)$/s.exec(kept)!;
+  return whose && whose !== (await staffMark(env, sfUserId)) ? "/" : safeReturn(path);
+}
+
 // ── Sign-in ──────────────────────────────────────────────────────────────────
 
 app.get("/auth/login", async (c) => {
-  const returnTo = safeReturn(c.req.query("return"));
+  const path = safeReturn(c.req.query("return")), whose = c.req.query("for");
+  // Something that isn't a mark is treated as someone else's: Home.
+  const returnTo = whose === undefined ? path : isMark(whose) ? `${whose} ${path}` : "/";
 
   if (useMock(c.env, c.req.url)) {
     await createSession(c, {
@@ -228,7 +241,7 @@ app.get("/auth/login", async (c) => {
       accessToken: "sample", refreshToken: null,
     });
     await audit(c.env, { sfUserId: "005SAMPLE000000001", actorName: "Sample Staff", action: "login", outcome: "ok", detail: "sample-data" });
-    return c.redirect(returnTo, 302);
+    return c.redirect(await backFor(c.env, returnTo, "005SAMPLE000000001"), 302);
   }
 
   if (!c.env.SF_CLIENT_ID || !c.env.SF_CLIENT_SECRET || !orgKnown(c.env)) return c.text("Sign-in is not configured yet.", 503);
@@ -269,7 +282,7 @@ app.get("/auth/callback", async (c) => {
       instanceUrl: tokens.instanceUrl, accessToken: tokens.accessToken, refreshToken: tokens.refreshToken,
     });
     await audit(c.env, { sfUserId: who.userId, actorName: who.displayName, action: "login", outcome: "ok" });
-    return c.redirect(safeReturn(row.return_to), 302);
+    return c.redirect(await backFor(c.env, row.return_to, who.userId), 302);
   } catch (e) {
     await audit(c.env, { action: "login", outcome: "error", detail: e instanceof Error ? e.message : "unknown" });
     return fail("salesforce");
@@ -294,6 +307,7 @@ app.get("/api/session", requireSession, async (c) => {
   const mock = useMock(c.env, c.req.url);
   return c.json({
     user: { name: s.displayName },
+    page: await staffMark(c.env, s.sfUserId),
     mine: mock ? mockMyTrack(c.env) : await myTrack(c),
     org: mock ? "Sample data" : c.env.SF_ORG_LABEL,
     sampleData: mock,

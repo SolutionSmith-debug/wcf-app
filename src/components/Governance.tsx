@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ApiError, SIGNED_OUT_EVENT, errorText, send } from "../lib/api";
+import { errorText, staffSend } from "../lib/api";
 import { dueDate, shortDate } from "../lib/format";
 import {
   FLAGS, NOTE_MAX, REASONS, SF_LIMITS, byPerson, levelOf, quarterLabel,
@@ -7,23 +7,18 @@ import {
 } from "../lib/governance";
 import { FirstRows } from "./FirstRows";
 import { LoadError } from "./LoadError";
+import { saveOnce } from "../lib/save-once";
 import { useData } from "../lib/useData";
 import { Section } from "./Section";
 
 // Panels for Salesforce admins: limits and storage meters (Systems & Governance), and the quarterly access review (Staff access).
 // Salesforce answers both only for users with "Modify All Data" (WCF_AppGovernance).
 
-async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-  try {
-    return await send<T>(path, init);
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 401) window.dispatchEvent(new CustomEvent(SIGNED_OUT_EVENT, { detail: e.code }));
-    throw e;
-  }
-}
-const health = () => call<HealthData>("/api/governance/health");
-const access = () => call<AccessData>("/api/governance/access");
-const review = (note: string) => call<AccessData>("/api/governance/access", { method: "POST", body: JSON.stringify(note ? { note } : {}) });
+const health = () => staffSend<HealthData>("/api/governance/health");
+const access = () => staffSend<AccessData>("/api/governance/access");
+/** One press is one review, also when its answer is lost and it is pressed again (src/lib/save-once.ts). */
+const review = (note: string) => saveOnce("access-review", { note }, (key) =>
+  staffSend<AccessData>("/api/governance/access", { method: "POST", body: JSON.stringify(note ? { note } : {}), headers: { "X-WCF-Save": key } }));
 
 const num = (n: number) => n.toLocaleString("en-US");
 const mb = (n: number) => (n >= 1024 ? `${(n / 1024).toFixed(1)} GB` : `${num(n)} MB`);

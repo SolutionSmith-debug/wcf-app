@@ -9,7 +9,7 @@ import { DogPhoto, staffDogPhoto } from "../components/DogPhoto";
 import { Filter } from "../components/Filter";
 
 /**
- * Service Dog: what handlers log in the member app's Practice log, so trainers see real numbers between visits.
+ * Service Dog: what handlers log in the member app's Training log, so trainers see real numbers between visits.
  * One row per handler and dog (placement Pending or Active), quiet ones first.
  */
 export function HandlerPracticePage({ weeks }: { weeks: PracticeSpan }) {
@@ -18,7 +18,7 @@ export function HandlerPracticePage({ weeks }: { weeks: PracticeSpan }) {
   return (
     <>
       <div className="page-head">
-        <h1>Handler practice</h1>
+        <h1>Handler training logs</h1>
         <p className="fresh">Minutes, skills and how each command is going, as handlers log them in the member app. Weeks start on Monday.</p>
       </div>
       <Filter label="Period">
@@ -59,7 +59,7 @@ function Row({ r, weeks }: { r: StaffPracticeRow; weeks: number }) {
         This week {minutesText(now?.minutes ?? 0)} · last week {minutesText(last?.minutes ?? 0)} · about {minutesText(Math.round(total / weeks))} a week over {weeks} weeks
         {" · "}{r.lastOn ? <>last logged {shortDate(r.lastOn)}</> : "never logged"}
       </p>
-      {r.topSkills.length > 0 && <p className="sent-meta">Most practiced: {r.topSkills.join(", ")}</p>}
+      {r.topSkills.length > 0 && <p className="sent-meta">Most worked on: {r.topSkills.join(", ")}</p>}
       {r.levels.length > 0 && (
         <p className="sent-meta">
           Handler says, when asked: {r.levels.map((l) => (l.percent === PROFICIENT ? `${l.skill} 100% (proficient)` : `${l.skill} ${l.percent}%`)).join(", ")}

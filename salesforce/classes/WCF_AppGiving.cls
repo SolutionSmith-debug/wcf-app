@@ -8,10 +8,13 @@
  *   POST .../wcfapp/v1/giving/answer  {"id","what":"Gift"|"Part gift"|"Not a gift"|"","value"}   what a payment was
  *   GET  .../wcfapp/v1/giving/thanks               thank-yous to do, and the ones settled in the last 30 days
  *   POST .../wcfapp/v1/giving/thanks  {"id","step":"done"|"skip"|"undo","tracking","reason"}
- *   POST .../wcfapp/v1/giving/add     {"donor","kind","item"}   a thank-you staff add by hand
+ *   POST .../wcfapp/v1/giving/add     {"donor","kind","item","key"}   a thank-you staff add by hand; the key of one press is one thank-you
  *   GET  .../wcfapp/v1/giving/rules                the thank-you rules, and whether this user may change them
- *   POST .../wcfapp/v1/giving/rule    {"id"?,"name","kind","when","minimum","item","itemCost","message","active"}
- *   POST .../wcfapp/v1/giving/sample  {"when","message"}   a sample of an email, to the signed-in user only
+ *   POST .../wcfapp/v1/giving/rule    {"id"?,"name","kind","when","minimum","item","itemCost","subject","message","active","key"?}
+ *   GET  .../wcfapp/v1/giving/saved                the thank-yous staff wrote and saved to use again
+ *   POST .../wcfapp/v1/giving/saved   {"id"?,"name","subject","message","key"} or {"id","removed"}
+ *   POST .../wcfapp/v1/giving/note    {"donor","thanks"?,"subject","message","key"}   one email to one donor, sent now
+ *   POST .../wcfapp/v1/giving/sample  {"when"?,"subject","message"}   a sample of an email, to the signed-in user only
  *
  * Gifts and donors are read "with sharing" and USER_MODE, so each person sees what Salesforce lets them see. Two writes
  * go through Desk (below, without sharing), because this role reads gifts and doesn't edit them: the answer to "is this
@@ -58,6 +61,7 @@ global with sharing class WCF_AppGiving implements Callable {
             }
             if (r == 'thanks' && p.isEmpty()) { send(200, thanks()); return; }
             if (r == 'rules' && p.isEmpty()) { send(200, rules()); return; }
+            if (r == 'saved' && p.isEmpty()) { send(200, saved()); return; }
             send(404, err('not_found'));
         } catch (System.QueryException e) {
             send(403, err('forbidden'));
@@ -83,9 +87,12 @@ global with sharing class WCF_AppGiving implements Callable {
             if (r == 'answer') { answer(b); return; }
             if (r == 'thanks') { settle(b); return; }
             if (r == 'add') { add(b); return; }
-            if (r == 'rule' || r == 'sample') {
+            if (r == 'saved') { saveWords(b); return; }
+            if (r == 'note') { note(b); return; }
+            if (r == 'sample') { sample(b); return; }
+            if (r == 'rule') {
                 if (!superAdmin()) { send(403, err('super_admin_only')); return; }
-                if (r == 'rule') rule(b); else sample(b);
+                rule(b);
                 return;
             }
             send(404, err('not_found'));
@@ -162,9 +169,18 @@ global with sharing class WCF_AppGiving implements Callable {
         who.put('id', d);
         who.put('gifts', WCF_Giving.donorLines(all));
         who.put('records', records);
+        Contact c = d.getSObjectType() == Contact.SObjectType ? new Desk().people(new Set<Id>{ d }).get(d) : null;
+        who.put('firstName', c == null ? null : c.FirstName);
+        who.put('cantEmail', c != null && !gave(all) ? 'no_gift' : WCF_Thanks.cantEmail(c));
         who.put('recordCount', all.size());
         who.put('truncated', WCF_Giving.truncated);
         return who;
+    }
+
+    /** Whether WCF is sure they gave something. Money given back, or that waits for an answer, isn't something to thank for. */
+    static Boolean gave(List<WCF_Giving.Line> all) {
+        for (WCF_Giving.Line l : all) if (l.counts() || (l.inKind && l.what == WCF_Giving.GIFT && l.problem == null)) return true;
+        return false;
     }
 
     static Map<String, Object> person(Id d) {
@@ -229,7 +245,9 @@ global with sharing class WCF_AppGiving implements Callable {
         List<WCF_Donor_Thanks__c> rows = new List<WCF_Donor_Thanks__c>();
         for (Integer i = toDo.size() - 1; i >= 0; i--) rows.add(toDo[i]);   // shown newest first
         rows.addAll(done);
-        Set<Id> donors = new Set<Id>();
+        Set<Id> donors = new Set<Id>(), toWrite = new Set<Id>();
+        for (WCF_Donor_Thanks__c t : rows) if (waiting.contains(t.Status__c) && t.Contact__c != null) toWrite.add(t.Contact__c);
+        Map<Id, Contact> people = new Desk().people(toWrite);
         for (WCF_Donor_Thanks__c t : rows) if (waiting.contains(t.Status__c) && t.Opportunity__c != null) donors.add(t.Account__c != null ? t.Account__c : t.Contact__c);
         // A gift can be refunded, or turn out to be a ticket, after its thank-you was made: say so before anything is mailed.
         Map<Id, WCF_Giving.Line> gifts = new Map<Id, WCF_Giving.Line>();
@@ -251,11 +269,14 @@ global with sharing class WCF_AppGiving implements Callable {
                     : (t.Contact__r == null ? new List<String>() : WCF_Giving.addressLines(t.Contact__r.MailingStreet, t.Contact__r.MailingCity, t.Contact__r.MailingState, t.Contact__r.MailingPostalCode)));
                 m.put('giftOn', g == null ? null : WCF_Giving.day(g.receivedOn));
                 m.put('warning', t.Opportunity__c != null && (g == null || !g.counts()));
+                m.put('firstName', people.containsKey(t.Contact__c) ? people.get(t.Contact__c).FirstName : null);
+                m.put('cantEmail', WCF_Thanks.cantEmail(people.get(t.Contact__c)));
                 todoRows.add(m);
             } else {
                 m.put('doneOn', WCF_Giving.day(t.Done_On__c));
                 m.put('doneBy', t.Done_By__r == null ? null : t.Done_By__r.Name);
                 m.put('tracking', t.Tracking__c);
+                m.put('subject', t.Subject__c);
                 m.put('skipReason', t.Skip_Reason__c);
                 settled.add(m);
             }
@@ -265,7 +286,7 @@ global with sharing class WCF_AppGiving implements Callable {
     }
 
     static List<WCF_Donor_Thanks__c> thanksRows(String which, String sortBy, Set<String> waiting, Date since) {
-        return Database.queryWithBinds('SELECT Id, Kind__c, Status__c, Item__c, Item_Cost__c, Reason__c, Done_On__c, Done_By__r.Name, Tracking__c, Skip_Reason__c, Problem__c, '
+        return Database.queryWithBinds('SELECT Id, Kind__c, Status__c, Item__c, Item_Cost__c, Reason__c, Done_On__c, Done_By__r.Name, Tracking__c, Skip_Reason__c, Problem__c, Subject__c, '
             + 'CreatedDate, Thanks_Key__c, Contact__c, Contact__r.Name, Contact__r.Email, Contact__r.MailingStreet, Contact__r.MailingCity, Contact__r.MailingState, Contact__r.MailingPostalCode, '
             + 'Account__c, Account__r.Name, Account__r.BillingStreet, Account__r.BillingCity, Account__r.BillingState, Account__r.BillingPostalCode, Opportunity__c '
             + 'FROM WCF_Donor_Thanks__c WHERE ' + which + ' ORDER BY ' + sortBy + ' LIMIT ' + MAX_ROWS,
@@ -279,7 +300,7 @@ global with sharing class WCF_AppGiving implements Callable {
         if (tid == null || !new Set<String>{ 'done', 'skip', 'undo' }.contains(step)) throw refuse('bad_request');
         if (step == 'skip' ? !SKIP_REASONS.contains(reason) : reason != '') throw refuse('bad_reason');
         if (step != 'done' && tracking != '') throw refuse('bad_request');
-        List<WCF_Donor_Thanks__c> ts = [SELECT Id, Kind__c, Status__c, Opportunity__c FROM WCF_Donor_Thanks__c WHERE Id = :tid WITH USER_MODE];
+        List<WCF_Donor_Thanks__c> ts = [SELECT Id, Kind__c, Status__c, Opportunity__c, Done_On__c FROM WCF_Donor_Thanks__c WHERE Id = :tid WITH USER_MODE];
         if (ts.isEmpty()) { send(404, err('not_found')); return; }
         WCF_Donor_Thanks__c t = ts[0];
         Boolean open = t.Status__c == WCF_Thanks.TODO || t.Status__c == WCF_Thanks.FAILED;
@@ -293,32 +314,132 @@ global with sharing class WCF_AppGiving implements Callable {
         if (step == 'done' && t.Kind__c == WCF_Thanks.EMAIL) up.Kind__c = WCF_Thanks.PERSONAL;
         Database.update(up, AccessLevel.USER_MODE);
         if (step == 'done' && t.Opportunity__c != null) WCF_Thanks.acknowledge(new Set<Id>{ t.Opportunity__c }, WCF_AppApi.todayEt());
+        if (step == 'undo' && t.Status__c == WCF_Thanks.DONE && t.Opportunity__c != null) WCF_Thanks.takeBack(t.Opportunity__c, t.Done_On__c);
         send(200, thanks());
     }
 
     static void add(Map<String, Object> b) {
-        only(b, new Set<String>{ 'donor', 'kind', 'item' });
+        only(b, new Set<String>{ 'donor', 'kind', 'item', 'key' });
+        String key = WCF_SaveOnce.key(b.get('key'), UserInfo.getUserId());
+        if (b.get('key') != null && key == null) throw refuse('bad_request');
         Id d = donorId(b.get('donor') instanceof String ? (String) b.get('donor') : null);
         String kind = str(b, 'kind', 30), item = str(b, 'item', 120);
         if (d == null || (kind != WCF_Thanks.MAIL && kind != WCF_Thanks.PERSONAL)) throw refuse('bad_request');
         if (kind == WCF_Thanks.MAIL && item == '') throw refuse('item_missing');
         Boolean org = d.getSObjectType() == Account.SObjectType;
         if ((org ? organization(d) : person(d)) == null) { send(404, err('not_found')); return; }
-        WCF_Donor_Thanks__c t = new WCF_Donor_Thanks__c(Kind__c = kind, Item__c = kind == WCF_Thanks.MAIL ? item : null, Status__c = WCF_Thanks.TODO, Reason__c = 'Added by staff');
+        // One press of "Add to the list" is one thank-you: a second one with the same key gets the first one back.
+        Desk desk = new Desk();
+        Id had = desk.added(key);
+        if (had != null) { send(200, new Map<String, Object>{ 'ok' => true, 'id' => had }); return; }
+        WCF_Donor_Thanks__c t = new WCF_Donor_Thanks__c(Kind__c = kind, Item__c = kind == WCF_Thanks.MAIL ? item : null, Status__c = WCF_Thanks.TODO, Reason__c = 'Added by staff', Save_Key__c = key);
         if (org) t.Account__c = d; else t.Contact__c = d;
-        Database.insert(t, AccessLevel.USER_MODE);
-        send(200, new Map<String, Object>{ 'ok' => true, 'id' => t.Id });
+        try {
+            Database.insert(t, AccessLevel.USER_MODE);
+        } catch (System.DmlException e) {
+            // Two that arrived together: the key is unique, so the other one is the thank-you.
+            had = desk.added(key);
+            if (had == null) throw e;
+        }
+        send(200, new Map<String, Object>{ 'ok' => true, 'id' => had == null ? t.Id : had });
+    }
+
+    // ── staff's own words ───────────────────────────────────────────────────
+
+    /** One email in this person's own words to one donor, sent now. With "thanks", it settles that line on the list. */
+    static void note(Map<String, Object> b) {
+        only(b, new Set<String>{ 'donor', 'thanks', 'subject', 'message', 'key' });
+        Id d = donorId(b.get('donor') instanceof String ? (String) b.get('donor') : null);
+        Id tid = b.get('thanks') == null ? null : recordId(b.get('thanks'), WCF_Donor_Thanks__c.SObjectType);
+        if (d == null || (b.get('thanks') != null && tid == null)) throw refuse('bad_request');
+        String subject = str(b, 'subject', 100), message = words(b.get('message'));
+        if (subject == '') throw refuse('subject_missing');
+        if (message == '') throw refuse('message_missing');
+        // Pressed again because the first answer was lost: it went, so it doesn't go twice.
+        String key = WCF_SaveOnce.key(b.get('key'), UserInfo.getUserId());
+        if (key != null && ![SELECT Id FROM WCF_Donor_Thanks__c WHERE Save_Key__c = :key WITH USER_MODE].isEmpty()) { send(200, thanks()); return; }
+        Id person = d.getSObjectType() == Contact.SObjectType ? d : null, gift;
+        if (tid != null) {
+            List<WCF_Donor_Thanks__c> held = [SELECT Id FROM WCF_Donor_Thanks__c WHERE Id = :tid FOR UPDATE];   // two people pressing Send at once
+            List<WCF_Donor_Thanks__c> ts = [SELECT Id, Kind__c, Status__c, Contact__c, Account__c, Opportunity__c FROM WCF_Donor_Thanks__c WHERE Id = :tid WITH USER_MODE];
+            if (held.isEmpty() || ts.isEmpty()) { send(404, err('not_found')); return; }
+            WCF_Donor_Thanks__c t = ts[0];
+            // An item to mail is settled by mailing it.
+            if (d != (t.Account__c != null ? t.Account__c : t.Contact__c) || t.Kind__c == WCF_Thanks.MAIL) throw refuse('bad_request');
+            if (t.Status__c != WCF_Thanks.TODO && t.Status__c != WCF_Thanks.FAILED) { send(409, err('bad_state')); return; }
+            person = t.Contact__c;
+            gift = t.Opportunity__c;
+        }
+        if (person != null && [SELECT COUNT() FROM Contact WHERE Id = :person WITH USER_MODE] == 0) { send(404, err('not_found')); return; }
+        Contact c = person == null ? null : new Desk().people(new Set<Id>{ person }).get(person);
+        String no = WCF_Thanks.cantEmail(c);
+        if (no != null) throw refuse(no);
+        if (tid == null && !gave(WCF_Giving.ofDonor(d, AccessLevel.USER_MODE))) throw refuse('no_gift');
+        WCF_Donor_Thanks__c row = new WCF_Donor_Thanks__c(Kind__c = WCF_Thanks.EMAIL, Status__c = WCF_Thanks.DONE, Done_On__c = WCF_AppApi.todayEt(), Done_By__c = UserInfo.getUserId(),
+            Subject__c = subject, Message__c = message, Save_Key__c = key);
+        Savepoint start = Database.setSavepoint();
+        if (tid == null) {
+            row.Contact__c = d;
+            row.Reason__c = 'Written by staff';
+            Database.insert(row, AccessLevel.USER_MODE);
+        } else {
+            row.Id = tid;
+            Database.update(row, AccessLevel.USER_MODE);
+        }
+        String problem = WCF_Thanks.note(c.Email, c.FirstName, subject, message);
+        if (problem != null) {
+            Database.rollback(start);   // it didn't go, so nothing says it did
+            System.debug(LoggingLevel.ERROR, 'WCF_AppGiving note ' + problem);
+            send(409, err('not_sent'));
+            return;
+        }
+        if (gift != null) WCF_Thanks.acknowledge(new Set<Id>{ gift }, WCF_AppApi.todayEt());
+        send(200, thanks());
+    }
+
+    static Map<String, Object> saved() {
+        List<Object> out = new List<Object>();
+        for (WCF_Saved_Thanks__c s : [SELECT Id, Name, Subject__c, Message__c FROM WCF_Saved_Thanks__c WHERE Removed__c = false WITH USER_MODE ORDER BY Name, CreatedDate LIMIT 200])
+            out.add(new Map<String, Object>{ 'id' => s.Id, 'name' => s.Name, 'subject' => s.Subject__c, 'message' => s.Message__c });
+        return new Map<String, Object>{ 'saved' => out };
+    }
+
+    static void saveWords(Map<String, Object> b) {
+        Id sid = b.get('id') == null ? null : recordId(b.get('id'), WCF_Saved_Thanks__c.SObjectType);
+        if (b.get('id') != null && sid == null) throw refuse('bad_request');
+        if (sid != null && [SELECT COUNT() FROM WCF_Saved_Thanks__c WHERE Id = :sid WITH USER_MODE] == 0) { send(404, err('not_found')); return; }
+        WCF_Saved_Thanks__c s;
+        if (b.containsKey('removed')) {
+            only(b, new Set<String>{ 'id', 'removed' });
+            if (sid == null || !(b.get('removed') instanceof Boolean)) throw refuse('bad_request');
+            s = new WCF_Saved_Thanks__c(Removed__c = (Boolean) b.get('removed'));
+        } else {
+            only(b, new Set<String>{ 'id', 'name', 'subject', 'message', 'key' });
+            s = new WCF_Saved_Thanks__c(Name = str(b, 'name', 80), Subject__c = str(b, 'subject', 100), Message__c = words(b.get('message')));
+            if (s.Name == '') throw refuse('name_missing');
+            if (s.Subject__c == '') throw refuse('subject_missing');
+            if (s.Message__c == '') throw refuse('message_missing');
+        }
+        if (sid != null) {
+            s.Id = sid;
+            Database.update(s, AccessLevel.USER_MODE);
+        } else {
+            s.Save_Key__c = WCF_SaveOnce.key(b.get('key'), UserInfo.getUserId());
+            Boolean had = s.Save_Key__c != null && ![SELECT Id FROM WCF_Saved_Thanks__c WHERE Save_Key__c = :s.Save_Key__c WITH USER_MODE].isEmpty();
+            if (!had) Database.insert(s, AccessLevel.USER_MODE);
+        }
+        send(200, saved());
     }
 
     // ── the rules ───────────────────────────────────────────────────────────
 
     static Map<String, Object> rules() {
         List<Object> out = new List<Object>();
-        for (WCF_Thanks_Rule__c r : [SELECT Id, Name, Kind__c, When__c, Minimum_Amount__c, Item__c, Item_Cost__c, Message__c, Active__c, Active_Since__c, Last_Checked__c
+        for (WCF_Thanks_Rule__c r : [SELECT Id, Name, Kind__c, When__c, Minimum_Amount__c, Item__c, Item_Cost__c, Subject__c, Message__c, Active__c, Active_Since__c, Last_Checked__c
                 FROM WCF_Thanks_Rule__c WITH USER_MODE ORDER BY Active__c DESC, Kind__c, Minimum_Amount__c, Name LIMIT 100]) {
             out.add(new Map<String, Object>{
                 'id' => r.Id, 'name' => r.Name, 'kind' => r.Kind__c, 'when' => r.When__c, 'minimum' => r.Minimum_Amount__c == null ? 0 : r.Minimum_Amount__c,
-                'item' => r.Item__c, 'itemCost' => r.Item_Cost__c, 'message' => r.Message__c, 'active' => r.Active__c,
+                'item' => r.Item__c, 'itemCost' => r.Item_Cost__c, 'subject' => r.Subject__c, 'message' => r.Message__c, 'active' => r.Active__c,
                 'since' => r.Active_Since__c == null ? null : r.Active_Since__c.formatGmt('yyyy-MM-dd\'T\'HH:mm:ss\'Z\''),
                 'checkedAt' => r.Last_Checked__c == null ? null : r.Last_Checked__c.formatGmt('yyyy-MM-dd\'T\'HH:mm:ss\'Z\'')
             });
@@ -327,14 +448,16 @@ global with sharing class WCF_AppGiving implements Callable {
     }
 
     static void rule(Map<String, Object> b) {
-        only(b, new Set<String>{ 'id', 'name', 'kind', 'when', 'minimum', 'item', 'itemCost', 'message', 'active' });
+        only(b, new Set<String>{ 'id', 'name', 'kind', 'when', 'minimum', 'item', 'itemCost', 'subject', 'message', 'active', 'key' });
+        String key = WCF_SaveOnce.key(b.get('key'), UserInfo.getUserId());
+        if (b.get('key') != null && key == null) throw refuse('bad_request');
         Id rid = null;
         if (b.get('id') != null) {
             rid = recordId(b.get('id'), WCF_Thanks_Rule__c.SObjectType);
             if (rid == null) throw refuse('bad_request');
         }
         WCF_Thanks_Rule__c r = new WCF_Thanks_Rule__c(Name = str(b, 'name', 80), Kind__c = str(b, 'kind', 30), When__c = str(b, 'when', 30),
-            Minimum_Amount__c = money(b, 'minimum'), Item__c = str(b, 'item', 120), Item_Cost__c = money(b, 'itemCost'), Message__c = words(b.get('message')));
+            Minimum_Amount__c = money(b, 'minimum'), Item__c = str(b, 'item', 120), Item_Cost__c = money(b, 'itemCost'), Subject__c = str(b, 'subject', 100), Message__c = words(b.get('message')));
         if (!(b.get('active') instanceof Boolean) || !WCF_Thanks.KINDS.contains(r.Kind__c) || !WCF_Thanks.WHENS.contains(r.When__c)) throw refuse('bad_request');
         if (r.Name == '') throw refuse('name_missing');
         if (r.Minimum_Amount__c == null) r.Minimum_Amount__c = 0;
@@ -343,39 +466,59 @@ global with sharing class WCF_AppGiving implements Callable {
         if (r.Kind__c == WCF_Thanks.EMAIL && r.Message__c == '') throw refuse('message_missing');
         if (r.Kind__c != WCF_Thanks.MAIL) { r.Item__c = null; r.Item_Cost__c = null; }
         if (r.Kind__c != WCF_Thanks.EMAIL) r.Message__c = null;
-        if (!new Desk().save(rid, r, (Boolean) b.get('active'))) { send(404, err('not_found')); return; }
+        if (r.Kind__c != WCF_Thanks.EMAIL || r.Subject__c == '') r.Subject__c = null;
+        if (!new Desk().save(rid, r, (Boolean) b.get('active'), key)) { send(404, err('not_found')); return; }
         send(200, rules());
     }
 
     static void sample(Map<String, Object> b) {
-        only(b, new Set<String>{ 'when', 'message' });
-        String w = str(b, 'when', 30), message = words(b.get('message'));
-        if (!WCF_Thanks.WHENS.contains(w)) throw refuse('bad_request');
+        only(b, new Set<String>{ 'when', 'subject', 'message' });
+        String w = str(b, 'when', 30), subject = str(b, 'subject', 100), message = words(b.get('message'));
+        if (w != '' && !WCF_Thanks.WHENS.contains(w)) throw refuse('bad_request');
         if (message == '') throw refuse('message_missing');
-        String problem = WCF_Thanks.sample(UserInfo.getUserEmail(), UserInfo.getFirstName(), message, w);
+        String problem = WCF_Thanks.sample(UserInfo.getUserEmail(), UserInfo.getFirstName(), subject, message, w);
         if (problem != null) { System.debug(LoggingLevel.ERROR, 'WCF_AppGiving sample ' + problem); send(409, err('not_sent')); return; }
         send(200, new Map<String, Object>{ 'ok' => true });
     }
 
     /**
-     * The two writes this role makes without edit access to the record: which fields, and nothing else. Only called after the
+     * Reading who may be emailed, and the two writes this role makes without edit access to the record: which fields, and nothing else. Only called after the
      * checks above (the custom permission, a gift the user can see, a super admin for a rule).
      */
     without sharing class Desk {
+        /** For people already on the user's own page: the first name, and what decides whether they may be emailed. */
+        Map<Id, Contact> people(Set<Id> ids) {
+            return new Map<Id, Contact>([SELECT Id, FirstName, Email, HasOptedOutOfEmail, npsp__Deceased__c, npsp__Do_Not_Contact__c, CreatedDate, LeadSource FROM Contact WHERE Id IN :ids]);
+        }
+        /** The thank-you this press already made. The key starts with the signed-in person's own Id, so it is never someone else's. */
+        Id added(String key) {
+            if (key == null) return null;
+            List<WCF_Donor_Thanks__c> ts = [SELECT Id FROM WCF_Donor_Thanks__c WHERE Save_Key__c = :key];
+            return ts.isEmpty() ? null : ts[0].Id;
+        }
         void answer(Id gift, String what, Decimal value) {
             update new Opportunity(Id = gift, Giving_History__c = what == '' ? null : what, Value_In_Return__c = value);
         }
-        /** False when there is no such rule. Switching it on starts it from now, never from an earlier time it was on. */
-        Boolean save(Id rid, WCF_Thanks_Rule__c r, Boolean active) {
-            Boolean was = false;
+        /**
+         * False when there is no such rule. Switching it on starts it from now, never from an earlier time it was on. So does a new
+         * amount, kind or "when" on a rule that is on (Seth, Dec 28 2026): it never reaches back to gifts already looked at.
+         * The key is for a new rule: when this press already made one, that rule stays as it is and nothing is added.
+         */
+        Boolean save(Id rid, WCF_Thanks_Rule__c r, Boolean active, String key) {
+            Boolean same = false;
+            if (rid == null && key != null) {
+                if (![SELECT Id FROM WCF_Thanks_Rule__c WHERE Save_Key__c = :key].isEmpty()) return true;
+                r.Save_Key__c = key;
+            }
             if (rid != null) {
-                List<WCF_Thanks_Rule__c> old = [SELECT Id, Active__c FROM WCF_Thanks_Rule__c WHERE Id = :rid];
+                List<WCF_Thanks_Rule__c> old = [SELECT Id, Active__c, Kind__c, When__c, Minimum_Amount__c FROM WCF_Thanks_Rule__c WHERE Id = :rid];
                 if (old.isEmpty()) return false;
-                was = old[0].Active__c;
+                Decimal least = old[0].Minimum_Amount__c == null ? 0 : old[0].Minimum_Amount__c;
+                same = old[0].Active__c && old[0].Kind__c == r.Kind__c && old[0].When__c == r.When__c && least == r.Minimum_Amount__c;
                 r.Id = rid;
             }
             r.Active__c = active;
-            if (active && !was) { r.Active_Since__c = System.now(); r.Last_Checked__c = null; }
+            if (active && !same) { r.Active_Since__c = System.now(); r.Last_Checked__c = null; }
             upsert r;
             return true;
         }

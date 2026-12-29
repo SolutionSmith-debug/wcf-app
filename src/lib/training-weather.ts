@@ -74,7 +74,7 @@ export const measuredText = (w: Weather, zone: string | null): string =>
 
 export const NO_WEATHER: Record<NoWeather, string> = {
   old: `The weather service only keeps the last ${WEATHER_DAYS} days, so this one is saved without weather.`,
-  soon: "The weather reading for that time isn't out yet. It can take an hour or two. Log this practice later today to get it, or save it now without weather.",
+  soon: "The weather reading for that time isn't out yet. It can take an hour or two. Log this training later today to get it, or save it now without weather.",
   none: "No weather station near there has a reading for that time, so this one is saved without weather.",
   down: "The weather service isn't answering right now. Try again in a few minutes, or save this one without weather.",
 };

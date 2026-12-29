@@ -105,7 +105,19 @@ export interface GiftRecord {
 export interface DonorRow { id: string; name: string; org: boolean; gifts: number; total: number; waiting: number }
 /** missing: how many more there are than one answer holds. */
 export interface DonorsData { asOf: string; today: string; year: number; donors: DonorRow[]; toCheck: GiftRecord[]; truncated: boolean; missing: { toCheck: number; donors: number } }
-export interface DonorData extends GivingHistory { id: string; org: boolean; asOf: string; url: string | null; records: GiftRecord[]; truncated: boolean; missing: number }
+export interface DonorData extends GivingHistory { id: string; org: boolean; asOf: string; url: string | null; records: GiftRecord[]; truncated: boolean; missing: number; firstName: string | null; cantEmail: CantEmail | null }
+
+/** Why a donor can't be written to from the app. Salesforce decides (WCF_Thanks.cantEmail) and says it again when Send is pressed. */
+export const CANT_EMAIL = ["no_contact", "do_not_contact", "imported", "no_email", "opted_out", "no_gift"] as const;
+export type CantEmail = (typeof CANT_EMAIL)[number];
+export const CANT_EMAIL_TEXT: Record<CantEmail, string> = {
+  no_contact: "An organization gave this and no person is named on it, so there is nobody to email from here.",
+  do_not_contact: "Marked do not contact in Salesforce, so they can’t be emailed.",
+  imported: "This contact came from the October 2026 import, which is never used for outreach, so they can’t be emailed.",
+  no_email: "No email address in Salesforce. Add one there, then refresh this page.",
+  opted_out: "They opted out of email. A call or a card is fine.",
+  no_gift: "Nothing here counts as a gift yet, so there is nothing to thank them for.",
+};
 
 export const THANKS_KINDS = ["Gift to mail", "Email", "Personal thank-you"] as const;
 export type ThanksKind = (typeof THANKS_KINDS)[number];
@@ -136,11 +148,14 @@ interface ThanksBase {
 export interface ThanksToDo extends ThanksBase {
   failed: boolean;
   address: string[];
+  /** How an email to them would greet them. */
+  firstName: string | null;
+  cantEmail: CantEmail | null;
   giftOn: string | null;
   /** The gift was given back, or turned out not to be one. */
   warning: boolean;
 }
-export interface ThanksSettled extends ThanksBase { skipped: boolean; doneOn: string | null; doneBy: string | null; tracking: string | null; skipReason: SkipReason | null }
+export interface ThanksSettled extends ThanksBase { skipped: boolean; doneOn: string | null; doneBy: string | null; tracking: string | null; skipReason: SkipReason | null; /** Of an email someone here wrote. */ subject: string | null }
 export interface ThanksData { asOf: string; settledDays: number; toDo: ThanksToDo[]; settled: ThanksSettled[]; missing: { mail: number; own: number; settled: number } }
 
 export interface ThanksRule {
@@ -151,15 +166,26 @@ export interface ThanksRule {
   minimum: number;
   item: string | null;
   itemCost: number | null;
+  /** null: THANKS_SUBJECT. */
+  subject: string | null;
   message: string | null;
   active: boolean;
   since: string | null;
   checkedAt: string | null;
 }
 export interface RulesData { asOf: string; today: string; canChange: boolean; rules: ThanksRule[] }
-export type RuleInput = Pick<ThanksRule, "name" | "kind" | "when" | "minimum" | "item" | "itemCost" | "message" | "active"> & { id?: string };
+export type RuleInput = Pick<ThanksRule, "name" | "kind" | "when" | "minimum" | "item" | "itemCost" | "subject" | "message" | "active"> & { id?: string };
 
-export const RULE_MAX = { name: 80, item: 120, message: 2000, money: 1_000_000 };
+/** An email staff wrote and saved to use again. Using one copies its words, so changing it later never changes a rule. */
+export interface SavedThanks { id: string; name: string; subject: string; message: string }
+export interface SavedData { saved: SavedThanks[] }
+export interface Note { donor: string; thanks: string | null; subject: string; message: string }
+/** The subject when a rule has none of its own (WCF_Thanks.SUBJECT). */
+export const THANKS_SUBJECT = "Thank you from Warriors Choice Foundation";
+/** How the emails open: the same as WCF_Thanks.greeting. */
+export const greeting = (firstName: string | null): string => (firstName?.trim() ? `Dear ${firstName.trim()},` : "Hello,");
+
+export const RULE_MAX = { name: 80, item: 120, subject: 100, message: 2000, money: 1_000_000 };
 
 /**
  * IRS limits for a thank-you item with WCF's name or logo on it: at or under this cost, for a gift of at least this much, it

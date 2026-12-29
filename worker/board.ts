@@ -11,6 +11,7 @@ import { Hono } from "hono";
 import { useMock } from "./data";
 import { handleSfError, jsonObject, requireAppWrite, requireSession, type C } from "./guard";
 import { SalesforceError, apex } from "./salesforce";
+import { sampleOnce, saveKey } from "./save-key";
 import { audit } from "./session";
 import { packetPdf } from "./board-pdf";
 import { STANDARD_REGISTER } from "./board-register";
@@ -211,7 +212,7 @@ function shapeAccess(raw: unknown): AccessCheck {
   const o = obj(raw) ?? {};
   return {
     ok: o.ok === true,
-    problems: Array.isArray(o.problems) ? o.problems.slice(0, 40).flatMap((p) => (str(p, 300) ? [str(p, 300)!] : [])) : [],
+    problems: Array.isArray(o.problems) ? o.problems.slice(0, 200).flatMap((p) => (str(p, 300) ? [str(p, 300)!] : [])) : [],
     user: str(o.user, 121), license: str(o.license, 80), profile: str(o.profile, 80),
   };
 }
@@ -501,6 +502,9 @@ board.get("/access/:seat", async (c) => {
   }
 });
 
+/** Each press of these adds a record of its own, so it carries a key and is saved once. */
+const ONCE = new Set(["note", "disclosure"]);
+
 board.post("/:op", requireAppWrite, async (c) => {
   const op = c.req.param("op");
   if (!OPS[op]) return c.json({ error: "not_found" }, 404);
@@ -521,7 +525,8 @@ board.post("/:op", requireAppWrite, async (c) => {
       send = { ...body, ...(await packetFor(cy, op === "reissue")) };
     }
     if (op === "doc-seed") send = { docs: STANDARD_REGISTER };
-    const raw = mock(c) ? mockBoardPost(op, send) : await sf(c, "POST", `/${op}`, undefined, send);
+    const key = ONCE.has(op) ? saveKey(c) : null;
+    const raw = mock(c) ? sampleOnce(`board.${op}`, key, () => mockBoardPost(op, send)) : await sf(c, "POST", `/${op}`, undefined, key ? { ...send, saveKey: key } : send);
     await log("ok", detailOf());
     return c.json(shapeAnswer(raw, open(c)));
   } catch (e) {

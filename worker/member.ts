@@ -13,7 +13,7 @@ import { createMiddleware } from "hono/factory";
 import { PAGE_MARK } from "../src/lib/page-mark";
 import { open, sameHex } from "./crypto";
 import { useMock } from "./data";
-import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
+import { jsonObject, requireAppWrite, sfAnswer, troubleName } from "./guard";
 import { sendMail, type MailKind } from "./mail";
 import { under } from "./counter";
 import {
@@ -41,6 +41,7 @@ import { botCheck, type BotNo } from "./turnstile";
 import { audit, now } from "./session";
 import { isShared, notShared } from "./shared-account";
 import { CALL_ABOUT, CALL_WHEN, NOTICE_VERSION, type Env, type MemberVars, type Rating } from "./types";
+import { versionShown } from "../src/legal/version";
 import { applyOpen } from "./application-data";
 import { tagOpen } from "./dog-tag-open";
 import { fitnessOpen } from "./fitness-data";
@@ -311,11 +312,11 @@ member.post("/join", requireAppWrite, async (c) => {
     await keepInvite(c.env, inv.id);
     await log(c, "member.photo", inv.contactId, "error", "added");
     if (e instanceof PhotoRefused) return c.json({ error: e.code === "bad_file" || e.code === "too_big" ? e.code : "rejected" }, 400);
-    console.error("member_join_photo_failed", e instanceof MemberServiceOff ? "not_connected" : sfAnswer(e).error);
+    console.error("member_join_photo_failed", e instanceof MemberServiceOff ? "not_connected" : troubleName(e));
     return c.json({ error: "photo_unsaved" }, 503);
   }
   await log(c, "member.photo", inv.contactId, "ok", "added");
-  const id = await openAccount(c.env, inv.id, hash, NOTICE_VERSION);
+  const id = await openAccount(c.env, inv.id, hash, versionShown(b?.notices));
   if (!id) return c.json({ error: "already_joined" }, 409);
   await clearSlowDown(c.env, "mail", from(c, eMac));
   // The code proved the address, so this browser counts as known unless it's a shared one.
@@ -377,13 +378,17 @@ member.get("/session", requireMember, noInput, async (c) =>
   c.json({
     page: await pageMark(c.env, c.get("member").memberId),
     idleSeconds: quietLeft(c.get("member").seenAt), expiresAt: c.get("member").createdAt + MEMBER_ABSOLUTE_S, sampleData: useMock(c.env, c.req.url),
-    noticesChanged: c.get("member").noticeVersion !== NOTICE_VERSION, applyOpen: applyOpen(c.env, c.req.url),
+    noticesChanged: c.get("member").noticeVersion !== NOTICE_VERSION, notices: NOTICE_VERSION, applyOpen: applyOpen(c.env, c.req.url),
     communityOpen: communityOpen(c.env, c.req.url), fitnessOpen: fitnessOpen(c.env, c.req.url), labsOpen: labsOpen(c.env, c.req.url), foodOpen: foodOpen(c.env, c.req.url), workbookOpen: workbookOpen(c.env, c.req.url), dogLessonsOpen: handlersMayLook(c.env, c.req.url), shopOpen: shopOpen(c.env, c.req.url), tagOpen: tagOpen(c.env, c.req.url),
     sharedAccount: isShared(c.env, c.get("member").contactId),
   }));
 
-/** The terms or privacy notice changed since this member last accepted them, and they have now read the new ones. */
-member.post("/notices", requireMember, requireAppWrite, async (c) => {
+/**
+ * The terms or privacy notice changed since this member last accepted them, and they have now read the new ones. The page says
+ * which version it asked about: when they changed again since then, nothing is recorded and the page asks again.
+ */
+member.post("/notices", requireMember, requireAppWrite, noInput, async (c) => {
+  if ((await jsonObject(c))?.notices !== NOTICE_VERSION) return c.json({ error: "notices_changed" }, 409);
   await c.env.DB.prepare("UPDATE members SET notice_version = ? WHERE id = ?").bind(NOTICE_VERSION, c.get("member").memberId).run();
   await log(c, "member.notices", c.get("member").contactId, "ok", NOTICE_VERSION);
   return c.json({ ok: true });
