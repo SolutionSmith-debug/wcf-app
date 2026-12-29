@@ -52,8 +52,7 @@ global without sharing class WCF_MemberSignup {
     }
 
     static Map<String, Object> account(String email, String first, String last) {
-        List<Contact> cs = [SELECT Id, FirstName, LastName, npsp__Deceased__c FROM Contact WHERE Email = :email OR npe01__HomeEmail__c = :email
-            OR npe01__WorkEmail__c = :email OR npe01__AlternateEmail__c = :email ORDER BY LastModifiedDate DESC LIMIT 2];
+        List<Contact> cs = withAddress(email);
         if (cs.isEmpty()) {
             Contact c = new Contact(FirstName = first, LastName = last, Email = email, LeadSource = 'Web');
             // Someone else with the same name is not this person: only the address decides, and no one has it.
@@ -66,6 +65,27 @@ global without sharing class WCF_MemberSignup {
         if (WCF_MemberEvents.inProgram(cs[0].Id) != false) return answer('review', 'has_records', cs[0].Id);
         if (cs[0].npsp__Deceased__c || !sameName(cs[0], first, last)) return answer('review', 'other_name', cs[0].Id);
         return answer('matched', null, cs[0].Id);
+    }
+
+    /** How many records the search may bring back. At this many it may have left some out, so every Contact is read instead. */
+    @TestVisible static Integer FOUND_MAX = 200;
+
+    /**
+     * The Contacts with this address in any of the four email fields, the one changed last first, two at most.
+     * Only Email has an index. Asking about all four at once read every Contact, over 500,000 in Production, and took 1 to 2.5
+     * seconds. So Email is asked by itself, which also finds a record made a moment ago, and Salesforce's search finds the other
+     * three. The search also finds addresses that only look alike, so what it found is read again and only the exact address counts.
+     */
+    static List<Contact> withAddress(String email) {
+        Set<Id> ids = new Map<Id, Contact>([SELECT Id FROM Contact WHERE Email = :email ORDER BY LastModifiedDate DESC LIMIT 2]).keySet().clone();
+        String words = '"' + email + '"';
+        List<SObject> found = [FIND :words IN EMAIL FIELDS RETURNING Contact(Id LIMIT :FOUND_MAX)][0];
+        if (found.size() >= FOUND_MAX)
+            return [SELECT Id, FirstName, LastName, npsp__Deceased__c FROM Contact WHERE Email = :email OR npe01__HomeEmail__c = :email
+                OR npe01__WorkEmail__c = :email OR npe01__AlternateEmail__c = :email ORDER BY LastModifiedDate DESC LIMIT 2];
+        for (SObject r : found) ids.add(r.Id);
+        return [SELECT Id, FirstName, LastName, npsp__Deceased__c FROM Contact WHERE Id IN :ids AND (Email = :email OR npe01__HomeEmail__c = :email
+            OR npe01__WorkEmail__c = :email OR npe01__AlternateEmail__c = :email) ORDER BY LastModifiedDate DESC LIMIT 2];
     }
 
     /** The person WCF invited at this address: theirs when the name is. Null when there is no such Contact. */
