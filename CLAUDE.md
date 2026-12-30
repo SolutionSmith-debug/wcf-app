@@ -595,7 +595,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   them and nothing else about the result. Only "What happens next" is left out, because its days are over. One still with staff shows as no letter. Never on the screen after a hand-in.
 - "Since you started" is a tab there too, off unless `MEMBER_PROGRESS` is "1": not for real members before a clinical reviewer signs off. Still never a score or a decline.
 - Each area links to its lessons (`/member/checkin/lessons/<name>`): short lessons on what the class teaches, in Salesforce only (`WCF_Form_Text__c`, `lesson.<name>.…`), never in this repo (the samples are about a
-  hike). Written from the slides, Weeks 1 to 6. With none loaded there is no Lessons tab. Real members see none before A.J. approves them. Never treatment or advice about a score.
+  hike). Written from the slides, Weeks 1 to 6. With none loaded there is no Lessons tab. Seth approved these for the live app (same day); a new or changed one needs a yes from Seth or A.J. first. Never treatment or advice about a score.
 - After a check-in whose answers make a high-risk follow-up, the member reads `SupportWords` (`src/member/SupportWords.tsx`; Seth, Dec 29 2026: "approved as written"): never change a word without a new yes. `WCF_MemberCheckin.support`
   asks the same rule that makes the follow-up, so "someone from WCF will also reach out" stays true. The page never says which answers led to it, and the log never says it showed.
 - Member-facing copy never calls WCF crisis care or monitored, and never promises a response time while
