@@ -140,10 +140,10 @@ function CallBody({ state, onAsked }: { state: MemberCall; onAsked: (c: MemberCa
         <textarea id={`${id}-n`} rows={4} maxLength={ASK_NOTE_MAX} value={note} disabled={busy} aria-describedby={`${id}-nh`} onChange={(e) => setNote(e.target.value)} />
         {note.length > ASK_NOTE_MAX - 200 && <p className="hint" role="status">{ASK_NOTE_MAX - note.length} characters left.</p>}
       </div>
-      {!(state.phoneEnding && other) && <p>{phone}</p>}
+      {!state.phoneEnding && <p>{phone}</p>}
       {typing && <PhoneField value={number} onChange={(v) => { setNumber(v); setBadNumber(false); }} busy={busy} bad={badNumber} box={phoneBox} />}
       {state.phoneEnding && (
-        <p><button type="button" className="link-btn" disabled={busy} onClick={() => { setOther(!other); setBadNumber(false); }}>
+        <p>{!other && <>{phone} </>}<button type="button" className="link-btn" disabled={busy} onClick={() => { setOther(!other); setBadNumber(false); }}>
           {other ? `Use the number ending in ${state.phoneEnding}` : "Use a different number"}
         </button></p>
       )}
