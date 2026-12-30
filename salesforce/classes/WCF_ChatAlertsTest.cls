@@ -80,6 +80,60 @@ private class WCF_ChatAlertsTest {
         System.assertEquals(0, ((List<Object>) later.get('items')).size());
     }
 
+    static Map<String, String> communityKinds() {
+        Map<String, String> out = new Map<String, String>();
+        for (Object o : (List<Object>) call('urgent', new Map<String, String>{ 'since' => WCF_AppApi.iso(System.now()) }).get('community')) {
+            Map<String, Object> i = (Map<String, Object>) o;
+            System.assertEquals(new Set<String>{ 'key', 'kind', 'openedOn', 'space' }, i.keySet());
+            System.assertEquals('urgent', i.get('space'));
+            out.put((String) i.get('key'), (String) i.get('kind'));
+        }
+        return out;
+    }
+
+    /** Posts and private messages a moderator still has to read: what kind and when, never the words or who. */
+    @IsTest
+    static void communityListsWhatAModeratorHasToRead() {
+        Map<String, String> before = communityKinds();   // an org can have its own waiting
+        Contact a = person('ChatPostWriter'), b = person('ChatPostReader');
+        List<WCF_Community_Post__c> ps = new List<WCF_Community_Post__c>();
+        for (String s : new List<String>{ WCF_Forum.SHOWN, WCF_Forum.WAITING, WCF_Forum.REMOVED, WCF_Forum.SHOWN, WCF_Forum.SHOWN, WCF_Forum.WAITING })
+            ps.add(new WCF_Community_Post__c(Author__c = a.Id, Space__c = 'Graduates', Body__c = 'private words', Status__c = s, Watch_Match__c = true));
+        ps[3].Decision__c = 'Shown';                     // a moderator read it
+        ps[4].Watch_Match__c = false;                    // reported below
+        ps[5].Held_For__c = WCF_Forum.HELD_YES;          // waits for the person it is about, not for staff
+        insert ps;
+        WCF_Community_Conversation__c talk = new WCF_Community_Conversation__c(Person_A__c = a.Id, Person_B__c = b.Id);
+        insert talk;
+        WCF_Community_Message__c m = new WCF_Community_Message__c(Conversation__c = talk.Id, Sender__c = a.Id, Body__c = 'private words', Status__c = 'Shown');
+        insert m;
+        List<WCF_Community_Report__c> rs = new List<WCF_Community_Report__c>{
+            new WCF_Community_Report__c(Post__c = ps[4].Id, Reporter__c = b.Id, Reason__c = 'Safety', Status__c = WCF_Forum.REPORT_OPEN),
+            new WCF_Community_Report__c(Post__c = ps[4].Id, Reporter__c = b.Id, Reason__c = 'Other', Status__c = WCF_Forum.REPORT_OPEN),
+            new WCF_Community_Report__c(Message__c = m.Id, Reporter__c = b.Id, Reason__c = 'Safety', Status__c = WCF_Forum.REPORT_OPEN),
+            new WCF_Community_Report__c(Post__c = ps[3].Id, Reporter__c = b.Id, Reason__c = 'Safety', Status__c = WCF_Forum.REPORT_CLOSED) };
+        insert rs;
+        Test.setCreatedDate(rs[0].Id, System.now().addHours(-1));
+
+        Map<String, String> got = communityKinds();
+        for (String k : before.keySet()) got.remove(k);
+        System.assertEquals(new Map<String, String>{ ps[0].Id => 'post_flagged', ps[1].Id => 'post_flagged', rs[0].Id => 'post_reported', rs[2].Id => 'message_reported' }, got);
+        String raw = (String) call('urgent', new Map<String, String>{ 'since' => WCF_AppApi.iso(System.now()) }).get('_raw');
+        for (String leak : new List<String>{ 'private words', 'ChatPost', 'Safety', 'Graduates', a.Id, b.Id, talk.Id }) System.assert(!raw.contains(leak), 'leaked ' + leak);
+
+        // The older report of the same post counts for both; past the look-back neither is said again.
+        Test.setCreatedDate(rs[0].Id, System.now().addDays(-9));
+        System.assert(!communityKinds().containsKey(rs[1].Id));
+
+        // One that can't be read never holds up the follow-ups.
+        insert outreach(a.Id, WCF_AppApi.REASON_CALL, WCF_Outreach.PENDING, null);
+        WCF_ChatAlerts.breakCommunity = true;
+        Map<String, Object> still = call('urgent', new Map<String, String>{ 'since' => WCF_AppApi.iso(System.now().addMinutes(-5)) });
+        System.assertEquals(200, still.get('_status'));
+        System.assert(!((List<Object>) still.get('items')).isEmpty());
+        System.assertEquals(0, ((List<Object>) still.get('community')).size());
+    }
+
     /** An import can open more follow-ups in one second than fit a page: the next page starts after the last one read. */
     @IsTest
     static void carriesOnAfterTheLastOneRead() {
@@ -111,6 +165,7 @@ private class WCF_ChatAlertsTest {
         System.assertEquals('urgent', WCF_ChatAlerts.chatSpace(WCF_ChatAlerts.KIND_RISK));
         System.assertEquals('urgent', WCF_ChatAlerts.chatSpace(WCF_ChatAlerts.KIND_CALL));
         System.assertEquals('systems', WCF_ChatAlerts.chatSpace(WCF_ChatAlerts.KIND_WATCH));
+        System.assertEquals('urgent', WCF_ChatAlerts.chatSpace(WCF_ChatAlerts.KIND_POST));
         System.assertEquals(null, WCF_ChatAlerts.chatSpace('made_up'));
     }
 

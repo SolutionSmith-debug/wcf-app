@@ -164,7 +164,7 @@ export interface Env {
   BOARD_DIRECTOR_SIGNIN?: string;
   /**
    * Google Chat incoming webhook addresses (secrets: each holds the space's token). URGENT = the small safety-only space
-   * (lead, deputy, responders; Seth, Dec 21 2026) for high-risk and call-request notices. SYSTEMS = optional space for
+   * (lead, deputy, responders; Seth, Dec 21 2026) for high-risk, call-request and community notices. SYSTEMS = optional space for
    * the watchdog. Unset = no Chat notices of that kind (the watchdog still emails STAFF_ALERT_TO).
    */
   CHAT_URGENT_WEBHOOK?: string;

@@ -16,7 +16,7 @@
 //  - members (participants) sign in separately: see member.ts
 //  - staff members' own AI agents (MCP, /mcp) sign in through the app's own OAuth server, approved by a staff
 //    member with the WCF App Agent permission set; never scores or safety flags: see agent-oauth.ts and mcp.ts
-//  - Google Chat notices for urgent follow-ups (chat.ts) and the hourly watchdog (watch.ts) carry counts, safety roles,
+//  - Google Chat notices for urgent follow-ups and community posts (chat.ts) and the hourly watchdog (watch.ts) carry counts, safety roles,
 //    times and job names only: never a person's name, an answer, a score or a record Id
 
 import { Hono } from "hono";

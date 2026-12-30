@@ -44,7 +44,7 @@ public without sharing class WCF_AlertSettings implements Callable {
     /**
      * One alert kind. gate: '' = the person's own Salesforce access decides, 'responder' = safety responders only,
      * 'admin' = Salesforce admins only. chat = the Google Chat space it posts to when nothing is saved ('urgent', 'systems'
-     * or null). inApp = false for a kind that only ever posts to Chat (the hourly systems check).
+     * or null). inApp = false for a kind that only ever posts to Chat (the hourly systems check, community posts to read).
      */
     public class Kind {
         public String key, area, label, about, gate, chat;
@@ -70,6 +70,8 @@ public without sharing class WCF_AlertSettings implements Callable {
         new Kind('partner', 'Community', 'Partnership inquiry', 'An organization asked about partnering with WCF.', '', null, true),
         new Kind('volunteer', 'Community', 'Volunteer application', 'Someone asked to volunteer.', '', null, true),
         new Kind('event_signup', 'Community', 'Event sign-up', 'Someone signed up for a WCF event.', '', null, true),
+        new Kind('community_post', 'Community', 'Community post to read',
+            'A post matched a watch phrase or was reported, or a private message was reported. Google Chat only.', '', URGENT, false),
         new Kind('form_error', 'Systems', 'Form problem', 'A website form could not save to Salesforce.', '', null, true),
         new Kind('job_failed', 'Systems', 'Scheduled job failed', 'An automatic Salesforce job failed. Salesforce admins only.', 'admin', null, true),
         new Kind('system_watch', 'Systems', 'Systems check',

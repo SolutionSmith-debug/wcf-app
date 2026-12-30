@@ -9,7 +9,7 @@ export type AlertArea = (typeof ALERT_AREAS)[number];
 export const ALERT_KINDS = [
   "interest", "intake", "high_risk", "call_request", "lapsed", "removal",
   "dog_app", "dog_checkin", "upload", "quiz",
-  "inquiry", "partner", "volunteer", "event_signup",
+  "inquiry", "partner", "volunteer", "event_signup", "community_post",
   "form_error", "job_failed", "system_watch",
 ] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
@@ -90,7 +90,7 @@ export interface AlertSettingRow {
   about: string;
   /** "" = each person's own Salesforce access; responder = safety responders only; admin = Salesforce admins only. */
   gate: "" | "responder" | "admin";
-  /** false: only ever a Google Chat notice (the hourly systems check). */
+  /** false: only ever a Google Chat notice (the hourly systems check, community posts to read). */
   inApp: boolean;
   /** High-risk results: always on, for every safety responder. */
   locked: boolean;
@@ -135,7 +135,7 @@ export type AlertSave =
 export const SETTING_ERRORS: Record<string, string> = {
   locked: "That one can't be changed: WCF Admin stays on every summary, info@ on every daily summary, and high-risk results stay on for every safety responder.",
   safety_space_only: "High-risk results can only go to the safety space in Google Chat, or nowhere.",
-  chat_only: "The systems check only posts to Google Chat; it isn't an alert in the app.",
+  chat_only: "That one only posts to Google Chat; it isn't an alert in the app.",
   not_app_user: "Only staff who can sign in to the app can be chosen. Ask an admin to add the WCF App permission set first.",
   choose_people: "Choose at least one person, or send it to everyone with access.",
   not_in_address_book: "That person isn't in the staff address book the report emails use.",

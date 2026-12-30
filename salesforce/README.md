@@ -614,6 +614,8 @@ them. Who may: the `WCF_App_Agent` custom permission, from `permissionsets/WCF_A
     8 days back, oldest first, 50 a page): the outreach Id (the app keeps only a one-way hash of it, to announce each
     once), kind, time, the safety ROLE it was routed to (lead or deputy, from `WCF_AppSafety.roleOf`) and the Chat
     space chosen for that kind. The app posts one content-free notice per space: counts, roles and a link.
+    With them comes `community`: every post that matched a watch phrase and nobody decided on, and every post or private
+    message with an open report, from the last 8 days (Id, kind, time and space, 100 of each; Seth, Dec 29 2026).
   - `GET feeds` — the health of each feed into Salesforce, for the hourly watchdog: Zoom attendance (quiet when a
     class met in the last week and no `Zoom_Event__c` arrived since; problem when events wait over 2 hours), the
     Resiliency interest form (quiet after 14 days), check-ins (quiet when some were due in the last 14 days and none
@@ -621,7 +623,7 @@ them. Who may: the `WCF_App_Agent` custom permission, from `permissionsets/WCF_A
     paused or in error) and failed background jobs in the last day. Times, counts and job names only.
   - `POST checkins-again` — hands those check-ins in again (`WCF_CheckinProcessor.again`). No input; answers how many.
   - The space for each alert kind comes from the dashboard alerts' settings (`WCF_AlertSettings`, loaded by name, so
-    this class deploys without it). Defaults: high-risk and call requests to the safety space, the watchdog to the
+    this class deploys without it). Defaults: high-risk, call requests and community posts (`community_post`) to the safety space, the watchdog to the
     systems space. High-risk can only ever go to the safety space, or nowhere.
 - `permissionsets/WCF_Alert_Service` — Apex class access to `WCF_ChatAlerts` only. Assign it to the member service
   user ("WCF App Member Service") beside `WCF_Member_Service`. Nobody else.
@@ -892,8 +894,10 @@ both are settings here, not code, and nothing below is a promise to anyone.
   `MEMBER_COMMUNITY` var to "1".
 - Before members are moved over (A.J., Dec 21 2026): a transition date, named moderators with their hours, and a test
   of member reporting and of handing an urgent post to the safety lead. None of that is decided here.
-- Not built yet: a Google Chat notice when a post is held or reported, and a moderator's "hand to the safety
-  responders" step, and pausing one person's posting or messages. All wait for A.J.'s answers.
+- A Google Chat notice says when a post matched a watch phrase or was reported, or a private message was (Seth, Dec 29
+  2026; `WCF_ChatAlerts`, above).
+- Not built yet: a moderator's "hand to the safety responders" step, and pausing one person's posting or messages. Both
+  wait for A.J.'s answers.
 - Production: same order, after the sandbox test and Seth's go-ahead.
 
 ## Alerts and report settings (Seth, Dec 21 2026)
