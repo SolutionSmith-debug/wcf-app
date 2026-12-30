@@ -20,7 +20,7 @@ import {
   CODE_LIMIT, DAY_MAX, MAIL_ALL_LIMIT, MAIL_LIMIT, MEMBER_ABSOLUTE_S, MEMBER_IDLE_S, NETWORK_LIMIT, PASSWORD_ALL_LIMIT, PASSWORD_LIMIT,
   alreadyJoined, checkCode, checkInvite, cleanEmail, clearSlowDown, countDay, createMemberSession, dropCookie, emailMac, endEverywhere, endMemberSession,
   keepCode, keepInvite, knownDevice, loadMember, memberKey, openAccount, pageMark, pendingCode, rememberDevice, renewInvite, slowDown,
-  labelOf, startCode, uncount, useCode, type MC,
+  labelOf, startCode, tidyDevices, uncount, useCode, type MC,
 } from "./member-store";
 import {
   MemberRefused, MemberServiceOff, askForCall, classCalendar, memberCall, memberClass, memberClassmates, memberCourse, memberGraduates, memberHome, rateSession,
@@ -734,6 +734,6 @@ member.post("/signout-everywhere", requireMember, notShared, requireAppWrite, as
   await c.env.DB.batch(endEverywhere(c.env, m.memberId));
   await log(c, "member.signout", m.contactId, "ok", "everywhere");
   dropCookie(c, "member");
-  dropCookie(c, "device");
+  await tidyDevices(c);
   return c.json({ ok: true });
 });
