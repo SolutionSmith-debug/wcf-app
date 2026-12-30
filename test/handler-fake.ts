@@ -141,6 +141,13 @@ export async function handlerFake(u: URL, init?: RequestInit): Promise<Response 
     const pic = fake.photos[dog];
     return pic ? new Response(pic, { headers: { "Content-Type": "image/jpeg", "X-WCF-Contact": fake.fileLie ?? contact } }) : json({ error: "not_found" }, 404);
   }
+  if (route === "dog-name") {
+    const d = dogs.find((x) => x.id === body.dog);
+    if (!d) return json({ error: "not_your_dog" }, 400);
+    if (dogs.some((x) => x !== d && x.name === body.name)) return json({ error: "same_name" }, 400);
+    d.name = body.name as string;
+    return answer({ dogId: d.id, name: d.name, earlier: "leak" });
+  }
   if (route === "me") {
     const records = fake.uploads.filter((x) => x.contact === contact && x.kind === "Dog document")
       .map((x) => ({ dogId: x.dogId, category: x.category, takenOn: x.takenOn, dueOn: x.dueOn, dueFor: x.dueFor, createdDate: x.createdDate, staffNote: "staff leak" }));

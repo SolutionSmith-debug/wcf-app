@@ -126,12 +126,13 @@ global with sharing class WCF_AppDogs {
 
     // =========================== one dog ===========================
     static Map<String, Object> dog(Id dogId) {
-        Dog__c d = [SELECT Id, Name, Sex__c, Status__c, Breed__c, Date_of_Birth__c, Microchip_Number__c, Program_Dog_ID__c, Litter__c, Litter__r.Name, Litter__r.Date_of_Birth__c,
+        Dog__c d = [SELECT Id, Name, Sex__c, Status__c, Breed__c, Date_of_Birth__c, Microchip_Number__c, Program_Dog_ID__c, Earlier_Names__c, Litter__c, Litter__r.Name, Litter__r.Date_of_Birth__c,
                 Litter__r.Sire__c, Litter__r.Dam__c FROM Dog__c WHERE Id = :dogId WITH USER_MODE];
         Map<String, Object> m = facts(d);
         m.put('photo', WCF_DogPhoto.photoOf(dogId) != null);
         m.put('chip', d.Microchip_Number__c);
         m.put('programId', d.Program_Dog_ID__c);
+        m.put('earlierNames', d.Earlier_Names__c);
         List<Object> handlers = new List<Object>(), heats = new List<Object>(), papers = new List<Object>();
         for (Placement__c p : [SELECT Recipient__c, Recipient__r.Name, Placement_Status__c, Placement_Date__c FROM Placement__c WHERE Dog__c = :dogId AND Recipient__c != null
                 WITH USER_MODE ORDER BY Placement_Date__c DESC NULLS LAST LIMIT 20])

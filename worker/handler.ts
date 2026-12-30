@@ -14,7 +14,7 @@ import { DogPhotoNo, dogPhoto, saveDogPhoto, sentPhoto } from "./dog-photo";
 import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
 import {
   MemberServiceOff, Refused, addPractice, amendUpload, createUpload, etToday, handlerInfo, handlerUploads, isStorageKey, newStorageKey, openDogRef, handlerExpenses,
-  commandLesson, openPracticeRef, openUploadRef, practiceLog, removePractice, removeUpload, setLevel, uploadFile, type UploadFields,
+  commandLesson, openPracticeRef, openUploadRef, practiceLog, removePractice, removeUpload, renameDog, setLevel, uploadFile, type UploadFields,
 } from "./handler-data";
 import { expensePdf } from "./expense-pdf";
 import { dogRecord } from "./dog-tag-data";
@@ -31,7 +31,7 @@ import { now } from "./session";
 import type { Env, MemberVars } from "./types";
 import {
   AMOUNT_MAX, DOC_TYPES, DUE_FOR_MAX, DUE_MAX_YEARS, MAX_DOC_BYTES, MAX_PARTS, MAX_PHOTO_BYTES, MAX_VIDEO_BYTES, NOTE_MAX, PART_BYTES, PHOTO_TYPES, VENDOR_MAX, VIDEO_TYPES,
-  addYears, categoriesFor, daysBetween, expenseFile, expensePeriod, isAmount, isDay, type UploadKind,
+  addYears, categoriesFor, daysBetween, dogNameFrom, expenseFile, expensePeriod, isAmount, isDay, type UploadKind,
 } from "../src/lib/handler";
 import { typedAmount } from "../src/lib/format";
 import { BACK_DAYS, MINUTES_MAX, SKILLS_MAX, SKILL_MAX_LEN, hasLevel, historyAsk, isPercent } from "../src/lib/practice";
@@ -49,6 +49,8 @@ const UPLOAD_LIMIT: Limit = { free: 40, capS: 3600, quietS: NIGHT_S };
 const PIECES: Limit = { free: 1200, capS: 600, quietS: NIGHT_S };
 const slowPieces = (c: MC) => slowDown(c.env, "handler-pieces", c.get("member").memberId, PIECES);
 const CHANGE_LIMIT: Limit = { free: 60, capS: 600, quietS: NIGHT_S };
+/** A dog's name changes once or twice, not all day: each change is kept on its record. */
+const NAME_LIMIT: Limit = { free: 10, capS: 3600, quietS: NIGHT_S };
 /** Practice sessions: a few a day is normal; this only stops a script. */
 const PRACTICE_LIMIT: Limit = { free: 30, capS: 3600, quietS: NIGHT_S };
 /** Looking up a place and its weather: a few tries for one practice is normal. */
@@ -66,7 +68,7 @@ const mock = (c: MC) => useMock(c.env, c.req.url);
 function trouble(c: MC, what: string, e: unknown) {
   if (e instanceof MemberServiceOff) return c.json({ error: "not_connected" }, 503);
   if (e instanceof Refused) {
-    const known = ["not_handler", "not_your_dog", "already_seen", "not_editable", "bad_request", "bad_file", "too_old"];
+    const known = ["not_handler", "not_your_dog", "bad_name", "same_name", "already_seen", "not_editable", "bad_request", "bad_file", "too_old"];
     return c.json({ error: known.includes(e.code) ? e.code : "rejected" }, 400);
   }
   console.error(`handler_${what}_failed`, e instanceof Error ? e.message.slice(0, 120) : "unknown");
@@ -170,6 +172,27 @@ handler.post("/dog/:ref/photo", noInput, requireAppWrite, async (c) => {
   } catch (e) {
     await log(c, "handler.dog_photo", m.contactId, "error");
     return e instanceof DogPhotoNo ? c.json({ error: e.code }, 400) : trouble(c, "dog_photo", e);
+  }
+});
+
+/** A new name for their dog. Salesforce checks again that the dog is placed with them, and keeps the name before. The log never gets a name. */
+handler.post("/dog/:ref/name", noInput, requireAppWrite, async (c) => {
+  const m = c.get("member");
+  const b = await jsonObject(c);
+  if (!b || Object.keys(b).some((k) => k !== "name")) return c.json({ error: "bad_request" }, 400);
+  const dog = await openDogRef(c.env, m.contactId, c.req.param("ref"));
+  if (!dog) return c.json({ error: "bad_dog" }, 400);
+  const name = dogNameFrom(b.name);
+  if (!name) return c.json({ error: "bad_name" }, 400);
+  const wait_s = await slowDown(c.env, "dog-name", m.memberId, NAME_LIMIT);
+  if (wait_s) return wait(c, wait_s);
+  try {
+    await renameDog(c.env, m.contactId, dog.id, name, mock(c));
+    await log(c, "handler.dog_name", m.contactId, "ok");
+    return c.json({ name });
+  } catch (e) {
+    await log(c, "handler.dog_name", m.contactId, "error");
+    return trouble(c, "dog_name", e);
   }
 });
 

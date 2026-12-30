@@ -3,7 +3,7 @@
 
 import { SAME_HEAT_DAYS } from "./dog-health";
 import { mockHasPhoto } from "./dog-photo";
-import { etToday } from "./handler-data";
+import { SAMPLE_DOG, etToday, sampleEarlierNames } from "./handler-data";
 import { SAMPLE_DNA, SAMPLE_DOG_LINES, SAMPLE_DOG_LINES_BEFORE } from "./labs-sample";
 import { SalesforceError } from "./salesforce";
 import { daysApart, plusDays } from "../src/lib/dog-health";
@@ -67,7 +67,7 @@ const dna = new Map<string, Record<string, unknown>>([
 const markersOf = (x: unknown) => dna.get(String(x))?.markers ?? null;
 
 const find = (x: unknown) => DOGS.find((d) => d.id === x);
-const facts = (d: Dog) => ({ id: d.id, name: d.name, sex: d.sex, status: d.status, breed: "Belgian Malinois", bornOn: plusDays(etToday(), -d.ageDays) });
+const facts = (d: Dog) => ({ id: d.id, name: d.id === SAMPLE_DOG.id ? SAMPLE_DOG.name : d.name, sex: d.sex, status: d.status, breed: "Belgian Malinois", bornOn: plusDays(etToday(), -d.ageDays) });
 const node = (x: unknown) => { const d = find(x); return d ? facts(d) : null; };
 const litterOf = (d: Dog) => litters.find((l) => l.n === d.litter) ?? null;
 const parentsOf = (d: Dog) => { const l = litterOf(d); return { litterId: l && id(9700 + l.n), sireId: l?.sire, damId: l?.dam }; };
@@ -106,7 +106,7 @@ export function mockDog(x: string): Record<string, unknown> | null {
   const today = etToday();
   const paper = (n: number, category: string, ago: number, more: Record<string, unknown> = {}) => ({ id: id(9500 + n), category, takenOn: plusDays(today, -ago), handlerName: d.handler?.name, tests: [], ...more });
   return {
-    ...facts(d), photo: mockHasPhoto(d.id), chip: "985000000000000", programId: `WCF-${d.id.slice(-4)}`, mayChange: true, family: family(d),
+    ...facts(d), photo: mockHasPhoto(d.id), chip: "985000000000000", programId: `WCF-${d.id.slice(-4)}`, earlierNames: d.id === SAMPLE_DOG.id ? sampleEarlierNames.join("\n") : null, mayChange: true, family: family(d),
     dna: dna.get(d.id) ?? null, familyDna: { sire: markersOf(litterOf(d)?.sire), dam: markersOf(litterOf(d)?.dam), onFile: [...dna.keys()] },
     handlers: d.handler ? [{ personId: d.handler.id, name: d.handler.name, status: "Active", on: plusDays(today, -300), now: true }] : [],
     heats: heatsOf(d.id).map((h) => ({ ...h, byStaff: h.byHandler === null })),

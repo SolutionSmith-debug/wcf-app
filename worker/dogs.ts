@@ -109,6 +109,10 @@ export function shapeDog(raw: unknown, instanceUrl: string): Omit<DogProfile, "p
     photo: o.photo === true,
     chip: oneLine(o.chip, 40),
     programId: oneLine(o.programId, 40),
+    earlierNames: typeof o.earlierNames === "string" ? o.earlierNames.split(/\r?\n/).slice(0, 20).flatMap((l) => {
+      const until = day(l.slice(0, 10)), name = oneLine(l.slice(11), 80);
+      return until && name ? [{ name, until }] : [];
+    }) : [],
     handlers: list(o.handlers, 20).flatMap((h) => {
       const personId = idOf(h.personId);
       return personId ? [{ personId, name: oneLine(h.name, 120) ?? "Handler", status: oneLine(h.status, 40), on: day(h.on), now: h.now === true }] : [];

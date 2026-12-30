@@ -8,7 +8,7 @@ import type { DogLessons } from "../lib/dog-lessons";
 import type { MemberDogHealth } from "../lib/dog-health";
 import type { DogFoodAnswer } from "../lib/dog-food";
 import type { LabLine, MemberLabs } from "../lib/labs";
-import type { HandlerInfo, HandlerUpload, HandlerUploads } from "../lib/handler";
+import { DOG_NAME_MAX, type HandlerInfo, type HandlerUpload, type HandlerUploads } from "../lib/handler";
 import type { OwnAnswers } from "../lib/about-you";
 import type { DogInsurance, MemberTags, TagPart, TagText } from "../lib/dog-tag";
 import type { FromWcf } from "../lib/reach";
@@ -220,6 +220,7 @@ export const memberApi = {
   startDogTag: (dog: string, agree: string) => post<MemberTags>("/dog-emergency/start", { dog, agree }),
   changeDogTag: (what: "stop" | "lost", dog: string) => post<MemberTags>(`/dog-emergency/${what}`, { dog }),
   saveDogInsurance: (dog: string, v: DogInsurance) => post<MemberTags>("/dog-emergency/insurance", { dog, ...v }),
+  renameDog: (ref: string, name: string) => post<{ name: string }>(`/handler/dog/${encodeURIComponent(ref)}/name`, { name }),
   uploads: () => send<HandlerUploads>("/api/member/handler/uploads"),
   amendUpload: (ref: string, v: Record<string, unknown>) => post<{ upload: HandlerUpload }>(`/handler/uploads/${encodeURIComponent(ref)}/amend`, v),
   removeUpload: (ref: string) => post<{ ok: true }>(`/handler/uploads/${encodeURIComponent(ref)}/remove`),
@@ -400,6 +401,8 @@ export function memberError(e: unknown): string {
     case "not_yet_time": return "That start time hasn't come yet where you are. Check the day and the time.";
     case "place_again": return "The place and weather were looked up too long ago. Get the weather again, then log the training.";
     case "bad_dog": case "not_your_dog": return "That dog isn't on your account. Reload the page and try again.";
+    case "bad_name": return `Type a name of up to ${DOG_NAME_MAX} characters, with letters in it. Numbers, spaces, hyphens and apostrophes are fine.`;
+    case "same_name": return "Your other dog has that name. Pick a different one, so you can tell them apart here.";
     case "not_handler": return "This page is for service dog handlers. If you have a WCF dog, email WCF and we'll fix your account.";
     case "too_old": return "That can't be taken back any more. Email WCF if it needs to go.";
     case "already_seen": return "WCF has already looked at this, so it can't be taken back here. Email WCF if it needs to go.";

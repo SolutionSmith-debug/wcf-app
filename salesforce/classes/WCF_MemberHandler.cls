@@ -13,6 +13,7 @@
  *   POST /services/apexrest/wcfmemberhandler/v1/amend   {contact, upload, category, date, amount, vendor, note, due, dueFor}
  *   POST /services/apexrest/wcfmemberhandler/v1/remove  {contact, upload}     only until staff have seen it
  *   GET, POST .../wcfmemberhandler/v1/dog-photo?contact=&dog=                  the photo of a dog placed with them; the body is the JPEG
+ *   POST /services/apexrest/wcfmemberhandler/v1/dog-name  {contact, dog, name}   a new name for a dog placed with them
  *   GET  /services/apexrest/wcfmemberhandler/v1/practice?contact=<Contact Id>  their practice sessions (last 13 weeks) and
  *                                                                              the skills to choose from
  *   POST /services/apexrest/wcfmemberhandler/v1/practice  {contact, dog, date, minutes, skills, note}   log a session
@@ -109,6 +110,7 @@ global without sharing class WCF_MemberHandler {
             Contact c = who(b.get('contact') instanceof String ? (String) b.get('contact') : null);
             if (r == 'amend') { send(200, amend(c, b)); return; }
             if (r == 'remove') { send(200, remove(c, b.get('upload') instanceof String ? (String) b.get('upload') : null)); return; }
+            if (r == 'dog-name') { send(200, renameDog(c, b)); return; }
             if (r == 'practice') { send(200, addPractice(c, b)); return; }
             if (r == 'practice/level') { send(200, setLevel(c, b)); return; }
             if (r == 'practice/remove') { send(200, removePractice(c, str(b.get('session')))); return; }
@@ -166,6 +168,33 @@ global without sharing class WCF_MemberHandler {
         Id dogId = idOf(raw, Dog__c.SObjectType);
         for (Placement__c p : placements(cid)) if (dogId != null && p.Dog__c == dogId) return dogId;
         throw fail(400, 'not_your_dog');
+    }
+
+    /** One line with a letter in it, and nothing that reads as a web address: the name can show on the dog's emergency page. The app has the same rule (dogNameFrom). */
+    @TestVisible static String dogName(Object raw) {
+        if (!(raw instanceof String)) return null;
+        String t = ((String) raw).trim();
+        if (t.length() > 40 || !Pattern.matches('[\\p{L}\\p{M}\\p{N} \'\\u2019.,&()"-]*\\p{L}[\\p{L}\\p{M}\\p{N} \'\\u2019.,&()"-]*', t)) return null;
+        return Pattern.compile('\\.\\p{L}{2}').matcher(t).find() ? null : t;
+    }
+
+    /**
+     * A handler names their own dog (Seth, Dec 30 2026). The dog is one record, so the new name shows everywhere. The name before
+     * goes on Earlier_Names__c, because papers and people may still use it. Two of their dogs can't share a name: forms tell them apart by it.
+     */
+    static Map<String, Object> renameDog(Contact c, Map<String, Object> b) {
+        Id dogId = theirDog(c.Id, b.get('dog') instanceof String ? (String) b.get('dog') : null);
+        String name = dogName(b.get('name'));
+        if (name == null) throw fail(400, 'bad_name');
+        for (Placement__c p : placements(c.Id)) if (p.Dog__c != dogId && name.equalsIgnoreCase(p.Dog__r.Name)) throw fail(400, 'same_name');
+        Dog__c d = [SELECT Id, Name, Earlier_Names__c FROM Dog__c WHERE Id = :dogId FOR UPDATE];
+        if (!name.equals(d.Name)) {
+            String was = System.now().format('yyyy-MM-dd', 'America/New_York') + ' ' + d.Name;
+            d.Earlier_Names__c = (String.isBlank(d.Earlier_Names__c) ? was : was + '\n' + d.Earlier_Names__c).left(32000);
+            d.Name = name;
+            update d;
+        }
+        return new Map<String, Object>{ 'contactId' => c.Id, 'dogId' => dogId, 'name' => name };
     }
 
     static Map<String, Object> me(Contact c) {

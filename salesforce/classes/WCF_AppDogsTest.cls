@@ -46,6 +46,7 @@ private class WCF_AppDogsTest {
     @IsTest
     static void theListAndOneDog() {
         Id girl = dogId('ZZTEST Girl');
+        update new Dog__c(Id = girl, Earlier_Names__c = '2026-01-02 ZZTEST Before');
         System.runAs(staff()) {
             Map<String, Object> r = call('GET', 'dogs', null, null);
             System.assertEquals(200, r.get('_status'), r);
@@ -61,6 +62,7 @@ private class WCF_AppDogsTest {
 
             r = call('GET', 'dog', girl, null);
             System.assertEquals(200, r.get('_status'), r);
+            System.assertEquals('2026-01-02 ZZTEST Before', r.get('earlierNames'));
             Map<String, Object> heat = (Map<String, Object>) ((List<Object>) r.get('heats'))[0];
             System.assertEquals('Restless', heat.get('note'));
             System.assertEquals('ZZTEST Dog Handler', heat.get('byHandler'));
