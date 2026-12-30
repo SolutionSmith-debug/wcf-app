@@ -805,6 +805,10 @@ their profile allows, as before. Who is on which track is in Salesforce only, ne
 - Production, one person at a time with Seth's yes for each: anyone who already has service dog access through
   `WCF_Service_Dog_Reviewer` gets the canine track INSTEAD of it, in the same sitting as the rule switch. `WCF_AppAccess`
   refuses the track until that set is taken away.
+- A login on no track that is not a Salesforce administrator (the January test's staff testers, Dec 29 2026): Minimum Access profile,
+  `WCF_App_User`, the roles it needs, and `permissionsets/WCF_All_Programs`. That set opens the records the four track sets open, plus
+  `Opportunity.AccountId` and the donor's billing address, which the Development and Giving pages read. It has no marker, no delete, no View All and
+  no admin power. It is given in Setup, not on Staff access. When a track set gets a new object or field, add it here too.
 
 ## Member community (Seth, Dec 20 2026: the community moves from Mighty Networks into the web app)
 Posts and replies between the people in a class, and between graduates. Built switched off: the app asks for none of
