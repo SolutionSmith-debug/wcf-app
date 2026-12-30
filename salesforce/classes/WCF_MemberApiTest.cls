@@ -574,7 +574,7 @@ private class WCF_MemberApiTest {
         System.assertEquals(true, c.SMS_Consent__c);
 
         for (Object bad : new List<Object>{ null, '', '3525550143', '(152) 555-0143', '+1 352 555 0143', 'call me', 5 })
-            System.assertEquals(400, post('phone', new Map<String, Object>{ 'contact' => one.Id, 'phone' => bad }).get('_status'), String.valueOf(bad));
+            System.assertEquals(400, post('phone', new Map<String, Object>{ 'contact' => one.Id, 'phone' => bad }).get('_status'), 'refused: ' + bad);
         System.assertEquals(400, post('phone', new Map<String, Object>{ 'contact' => one.Id, 'phone' => '(352) 555-0143', 'id' => two.Id }).get('_status'));
         System.assertEquals(null, [SELECT MobilePhone FROM Contact WHERE Id = :two.Id].MobilePhone, 'nobody else\'s record');
         delete two;
