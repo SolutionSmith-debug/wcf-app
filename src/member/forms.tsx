@@ -68,7 +68,7 @@ export function SignIn({ ended, onIn }: { ended: string | null; onIn: () => Prom
     return (
       <MemberFrame title="Sign in" narrow back={false}>
         <StepHeading move>Check your email</StepHeading>
-        <p>This device is new to us, so we sent a 6-digit code to <strong className="wrap">{email.trim()}</strong>. It works for 15 minutes.</p>
+        <p>This device is new to this account, so we sent a 6-digit code to <strong className="wrap">{email.trim()}</strong>. It works for 15 minutes.</p>
         <form className="stack" onSubmit={finish}>
           <Message msg={a.msg} />
           <CodeField value={code} onChange={setCode} />
