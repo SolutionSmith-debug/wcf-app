@@ -8,7 +8,7 @@ import type { MemberPlace } from "./member-events";
 export const MEMBER_AREAS: { id: string; label: string | null; pages: string[]; also?: { page: string; label: string } }[] = [
   { id: "top", label: null, pages: ["home", "fitness", "leaderboard", "labs", "feedback"] },
   { id: "dog", label: "My dog", pages: ["dog", "practice", "training"] },
-  { id: "resiliency", label: "Resiliency", pages: ["class", "checks", "checkin"] },
+  { id: "resiliency", label: "Resiliency", pages: ["class", "workbook", "checks", "checkin"] },
   { id: "community", label: "Community", pages: ["community", "graduates"] },
   { id: "events", label: "Events and volunteering", pages: ["events", "volunteer"] },
   { id: "giving", label: "Giving", pages: ["giving", "sponsor", "impact", "shop"], also: { page: "shop", label: "Giving and shop" } },
@@ -32,7 +32,7 @@ const RESILIENCY = ["class", "checkin"];
 
 /**
  * Whether a page belongs in this person's menu, by where they are (GET /api/member/place). Seth, Dec 23 2026: Graduates
- * once they finish, the weekly checks while a class runs or one is still open, no Resiliency area for someone who isn't
+ * once they finish, the weekly checks while a class runs or one is still open, the workbook from then on, no Resiliency area for someone who isn't
  * in Resiliency. undefined = not known yet: these wait, so the menu never
  * shows a line and then takes it away. null = it can't be known: everything shows, so trouble never hides something they have to do.
  * This only shapes the menu. It never decides who may open a page.
@@ -41,6 +41,7 @@ export function fits(page: string, place: MemberPlace | null | undefined): boole
   if (place === null) return true;
   if (RESILIENCY.includes(page)) return place?.resiliency === true;
   if (page === "checks") return place?.checks === true;
+  if (page === "workbook") return place?.resiliency === true && (place.checks || place.finished);
   if (page === "graduates") return place?.finished === true;
   return true;
 }

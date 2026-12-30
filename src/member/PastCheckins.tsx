@@ -1,10 +1,11 @@
-import { Fragment, useState } from "react";
+import { useState } from "react";
+import { ReadBlocks } from "../components/ReadBlocks";
 import { CONTACT_EMAIL } from "../legal/links";
-import { lessonPage, type CheckinTab, type CourseLesson, type PastCheckin, type PastCheckins, type TextBlock, type TextPart } from "../lib/checkin";
+import { lessonPage, type CheckinTab, type CourseLesson, type PastCheckin, type PastCheckins, type TextPart } from "../lib/checkin";
 import { titleClass } from "../lib/format";
 import { onLink } from "../lib/router";
 import type { MemberProgress } from "../lib/types";
-import { lessonHref } from "../lib/workbook";
+import { readingHref } from "../lib/workbook";
 import { SinceYouStarted } from "./AfterCourse";
 import { fullDate } from "./parts";
 
@@ -62,18 +63,12 @@ function Letter({ parts, shortened, lessons }: { parts: TextPart[]; shortened: b
       )}
       <div>
         {p.title && <h4>{p.title}</h4>}
-        <Blocks blocks={p.blocks} />
+        <ReadBlocks blocks={p.blocks} />
         {p.area && <LessonLinks area={p.area} lessons={lessons} />}
       </div>
       {shortened && at === 0 && <p className="hint">The last part of the letter is left out here. It was about the days right after this check-in.</p>}
     </div>
   );
-}
-
-function Blocks({ blocks }: { blocks: TextBlock[] }) {
-  return blocks.map((b, i) => (
-    <Fragment key={i}>{"p" in b ? <p>{b.p}</p> : <ul className="plain-list">{b.list.map((t, k) => <li key={k}>{t}</li>)}</ul>}</Fragment>
-  ));
 }
 
 /** The lessons that go with one area. Nothing when there are none. */
@@ -118,13 +113,13 @@ export function LessonPage({ read, lesson, book }: { read: Read; lesson: string;
     <>
       <h1 className={titleClass(l.title)}>{l.title}</h1>
       <p className="hint">A short lesson from Week {l.week} of the Resiliency class.{l.areas.length > 0 && <> It goes with {l.areas.join(" and ")}.</>}</p>
-      {l.parts.map((p, i) => !p.title ? <Blocks key={i} blocks={p.blocks} /> : (
+      {l.parts.map((p, i) => !p.title ? <ReadBlocks key={i} blocks={p.blocks} /> : (
         <section key={i} className="panel" aria-labelledby={`lp-${i}`}>
           <div className="panel-head"><h2 id={`lp-${i}`}>{p.title}</h2></div>
-          <Blocks blocks={p.blocks} />
+          <ReadBlocks blocks={p.blocks} />
         </section>
       ))}
-      {book && <p><a className="go" href={lessonHref("class", l.week)} onClick={onLink}>Open the Week {l.week} workbook</a></p>}
+      {book && <p><a className="go" href={readingHref(l)} onClick={onLink}>Open it in your Week {l.week} workbook</a></p>}
       {more.length > 0 && (
         <section className="panel" aria-labelledby="more-h">
           <div className="panel-head"><h2 id="more-h">Lessons close to this one</h2></div>

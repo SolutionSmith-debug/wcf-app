@@ -3,6 +3,7 @@ import type { LiftPlace } from "./lifting";
 import { MINE_HREF, builtHref, type MinePlace } from "./member-workouts";
 import { routeAt, type CameFrom, type Route } from "./router";
 import type { TrackKey } from "./tracks";
+import { BOOK_HREF } from "./workbook";
 
 /** The page a page belongs to, one level up: where its Back button goes. Null = a first page, with no Back button. */
 export type Parent = { href: string; label: string };
@@ -87,7 +88,7 @@ export function memberRecord(r: Route): string | null {
   if (r.name !== "member") return null;
   if (r.page === "training" && r.n !== undefined) return `Module ${r.n}`;
   if (r.page === "checks" && r.n !== undefined) return `Week ${r.n}`;
-  if (r.page === "class" && r.n !== undefined) return `the Week ${r.n} workbook`;
+  if (r.page === "workbook") return r.n !== undefined ? `the Week ${r.n} workbook` : r.all ? "the whole workbook" : null;
   if (r.lesson !== undefined) return "the lesson";
   if (r.checkin) return CHECKIN_TABS.find((t) => t.key === r.checkin)?.label ?? null;
   if (r.command !== undefined) return "the command";
@@ -107,7 +108,7 @@ export function memberParent(r: Route, home: string): Parent | null {
     case "reset": case "signup": case "join": return { href: "/member/signin", label: "sign-in" };
     case "training": return r.n === undefined ? { href: "/member", label: home } : { href: "/member/training", label: "all modules" };
     case "checks": return r.n === undefined ? { href: "/member", label: home } : { href: "/member/checks", label: "all weeks" };
-    case "class": return r.n === undefined ? { href: "/member", label: home } : { href: "/member/class", label: "My class" };
+    case "workbook": return r.n === undefined && !r.all ? { href: "/member", label: home } : { href: BOOK_HREF, label: "Workbook" };
     case "checkin": return r.lesson === undefined ? { href: "/member", label: home } : { href: checkinHref("lessons"), label: "all lessons" };
     case "events": return r.event === undefined ? { href: "/member", label: home } : { href: "/member/events", label: "all events" };
     case "practice": return r.command === undefined ? { href: "/member", label: home } : { href: "/member/practice", label: "Training log" };

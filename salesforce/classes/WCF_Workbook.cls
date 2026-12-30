@@ -10,6 +10,11 @@
  * BRANCH CUES (A.J.'s participant workbook, Dec 29 2026). WCF_Workbook_Cue__c is a familiar term from one service branch and what WCF
  * uses it for: one or two for each class week, and each branch's full list (Week__c blank). WCF's own meanings, never the military's.
  *
+ * WHAT THERE IS TO READ (Seth, Dec 29 2026: the workbook "should serve as a reference guide for resiliency program completers who can go
+ * back and review"). WCF_Workbook_Part__c is one thing a week teaches, or something for the whole program (Week__c blank). The short lessons
+ * of the Check-in page (WCF_Form_Text__c, lesson.<name>.title, .week and .body) stand in their week too, so nothing is written twice. Such a
+ * lesson can also have .when (when to reach for it) and .place (1 to 999; 500 without one), which only the workbook uses.
+ *
  * Runs without sharing: nobody has access to these objects, so the two REST classes decide who gets an answer.
  */
 public without sharing class WCF_Workbook {
@@ -19,7 +24,8 @@ public without sharing class WCF_Workbook {
     public static final String NOTE = 'Note', QUESTION = 'Question', THOUGHT = 'Thought', ANSWER = 'Answer';
     /** The same lists and limits as src/lib/workbook.ts. */
     public static final Set<String> TOPICS = new Set<String>{ 'What stood out', 'What was unclear', 'How I\'ll use this', 'What I\'d change', 'Something else' };
-    public static final Integer TEXT_MAX = 2000, SLIDE_MAX = 200, PROMPT_MAX = 400, HELP_MAX = 600, SECTION_MAX = 80, QUESTION_MAX = 300;
+    public static final Integer TEXT_MAX = 2000, SLIDE_MAX = 200, PROMPT_MAX = 400, HELP_MAX = 600, SECTION_MAX = 80, QUESTION_MAX = 300,
+        TITLE_MAX = 100, WHEN_MAX = 160, BODY_MAX = 8000;
     /** As a person's record names them (Contact.Branch_or_Service__c). */
     public static final Set<String> BRANCHES = new Set<String>{ 'Army', 'Marines', 'Navy', 'Air Force', 'Space Force', 'Coast Guard' };
 
@@ -65,6 +71,51 @@ public without sharing class WCF_Workbook {
     }
     public static Map<String, Object> view(WCF_Workbook_Cue__c c) {
         return new Map<String, Object>{ 'id' => c.Id, 'branch' => c.Branch__c, 'week' => whole(c.Week__c), 'cue' => c.Cue__c, 'meaning' => c.Meaning__c, 'use' => c.Use__c, 'goesWith' => c.Goes_With__c };
+    }
+
+    public static List<WCF_Workbook_Part__c> parts() {
+        return [SELECT Id, Week__c, Title__c, When__c, Body__c, Place__c, Shown__c FROM WCF_Workbook_Part__c ORDER BY Week__c ASC NULLS LAST, Place__c ASC NULLS LAST, CreatedDate ASC, Name ASC LIMIT 1000];
+    }
+    /** The Check-in page's short lessons, by name. One without a title, a week or words is left out. */
+    public static List<Map<String, Object>> lessons() {
+        Map<String, Map<String, String>> all = new Map<String, Map<String, String>>();
+        for (WCF_Form_Text__c t : [SELECT Key__c, Text__c FROM WCF_Form_Text__c WHERE Key__c LIKE 'lesson.%' ORDER BY Key__c LIMIT 600]) {
+            List<String> k = t.Key__c.split('\\.');
+            if (k.size() != 3 || String.isBlank(t.Text__c)) continue;
+            if (!all.containsKey(k[1])) all.put(k[1], new Map<String, String>());
+            all.get(k[1]).put(k[2], t.Text__c.trim());
+        }
+        List<Map<String, Object>> out = new List<Map<String, Object>>();
+        for (String name : all.keySet()) {
+            Map<String, String> t = all.get(name);
+            String week = t.get('week'), place = t.get('place');
+            if (t.get('title') == null || t.get('body') == null || week == null || !Pattern.matches('[1-7]', week)) continue;
+            out.add(new Map<String, Object>{ 'lesson' => name, 'week' => Integer.valueOf(week), 'title' => t.get('title'), 'when' => t.get('when'), 'body' => t.get('body'),
+                'order' => place != null && Pattern.matches('[1-9]\\d{0,2}', place) ? Integer.valueOf(place) : 500 });
+        }
+        return out;
+    }
+    /** Everything a member can read, in order: the parts WCF shows and the short lessons. n = one week only; null = every week, and then what is for the whole program. */
+    public static List<Object> reading(Integer n) {
+        List<Map<String, Object>> all = new List<Map<String, Object>>();
+        for (WCF_Workbook_Part__c p : parts()) if (p.Shown__c) all.add(view(p));
+        all.addAll(lessons());
+        Map<String, Object> sorted = new Map<String, Object>();
+        List<String> keys = new List<String>();
+        for (Integer i = 0; i < all.size(); i++) {
+            Integer w = (Integer) all[i].get('week');
+            if (n != null && w != n) continue;
+            String k = String.valueOf(w == null ? 8 : w) + '-' + String.valueOf(all[i].get('order')).leftPad(3, '0') + '-' + String.valueOf(i).leftPad(4, '0');
+            keys.add(k);
+            sorted.put(k, all[i]);
+        }
+        keys.sort();
+        List<Object> out = new List<Object>();
+        for (String k : keys) out.add(sorted.get(k));
+        return out;
+    }
+    public static Map<String, Object> view(WCF_Workbook_Part__c p) {
+        return new Map<String, Object>{ 'id' => p.Id, 'week' => whole(p.Week__c), 'title' => p.Title__c, 'when' => p.When__c, 'body' => p.Body__c, 'order' => p.Place__c == null ? 999 : p.Place__c.intValue() };
     }
 
     public static Object whole(Decimal d) { return d == null ? null : (Object) d.intValue(); }

@@ -5,7 +5,11 @@
  *        Where this member has written, and answers from WCF they haven't opened. Counts only.
  *   GET  /services/apexrest/wcfmemberworkbook/v1/lesson?contact=<Contact Id>&side=class|dogs&n=<number>
  *        One week's or module's prompts, and everything this member wrote in it. A class week also has its service branch cues with
- *        each branch's full list, and the branches on this member's own record. Week 7 has "carried": what they wrote in Weeks 1 to 6 to carry forward.
+ *        each branch's full list, the branches on this member's own record, and "reading": what that week teaches. Week 7 has "carried": what they
+ *        wrote in Weeks 1 to 6 to carry forward.
+ *   GET  /services/apexrest/wcfmemberworkbook/v1/book?contact=<Contact Id>
+ *        The whole class workbook to look back at: every week's title, everything there is to read, what they carried forward, and what they
+ *        wrote in every week. For whoever the class side is open to, so people who finished keep it.
  *   POST /services/apexrest/wcfmemberworkbook/v1/save   {"contact","side","n","kind","topic","prompt","entry","slide":{"n","title"},"text","shared"}
  *   POST /services/apexrest/wcfmemberworkbook/v1/remove {"contact","entry"}      gone for good; their own only
  *   POST /services/apexrest/wcfmemberworkbook/v1/seen   {"contact","side","n"}   the answers in this lesson are on their screen
@@ -35,9 +39,10 @@ global without sharing class WCF_MemberWorkbook {
         RestRequest req = RestContext.request;
         try {
             String r = WCF_Fitness.route(req, BASE);
-            if (r != 'all' && r != 'lesson') throw WCF_Fitness.stop(404, 'not_found');
+            if (r != 'all' && r != 'lesson' && r != 'book') throw WCF_Fitness.stop(404, 'not_found');
             Id cid = who(req.params.get('contact'));
             if (r == 'all') { WCF_Fitness.send(200, all(cid)); return; }
+            if (r == 'book') { WCF_Fitness.send(200, book(cid)); return; }
             String n = req.params.get('n');
             if (n == null || !Pattern.matches('\\d{1,2}', n)) throw WCF_Fitness.stop(400, 'bad_details');
             String side = WCF_Workbook.sideIn(req.params.get('side'));
@@ -111,8 +116,27 @@ global without sharing class WCF_MemberWorkbook {
         String own = [SELECT Branch_or_Service__c FROM Contact WHERE Id = :cid].Branch_or_Service__c;
         out.put('cues', cues);
         out.put('branches', own == null ? new List<String>() : own.split(';'));
+        out.put('reading', WCF_Workbook.reading(n));
         if (n == 7) out.put('carried', carried(cid));
         return out;
+    }
+
+    /** The newest entries when there are more than bookMax: "missing" says how many older ones aren't here. */
+    @TestVisible static Integer bookMax = 600;
+    static Map<String, Object> book(Id cid) {
+        open(cid, 'Class', 1);
+        Map<String, String> titles = WCF_Workbook.titles();
+        List<Object> weeks = new List<Object>(), entries = new List<Object>();
+        for (Integer n = 1; n <= 7; n++) weeks.add(new Map<String, Object>{ 'n' => n, 'title' => titles.get(WCF_Workbook.key('Class', n)) });
+        for (WCF_Workbook_Entry__c e : [SELECT Id, Number__c, Slide_Number__c, Slide_Title__c, Kind__c, Topic__c, Prompt__c, Prompt__r.Place__c, Prompt_Text__c, Body__c, Shared__c, Answered__c, Answer__c, Answer_Seen__c, CreatedDate
+                FROM WCF_Workbook_Entry__c WHERE Member__c = :cid AND Side__c = 'Class' ORDER BY CreatedDate DESC, Name DESC LIMIT :bookMax]) {
+            Map<String, Object> r = row(e);
+            r.put('n', WCF_Workbook.whole(e.Number__c));
+            r.put('place', e.Prompt__c == null ? null : WCF_Workbook.whole(e.Prompt__r.Place__c));
+            entries.add(r);
+        }
+        Integer missing = entries.size() < bookMax ? 0 : [SELECT COUNT() FROM WCF_Workbook_Entry__c WHERE Member__c = :cid AND Side__c = 'Class'] - bookMax;
+        return new Map<String, Object>{ 'contactId' => cid, 'weeks' => weeks, 'reading' => WCF_Workbook.reading(null), 'carried' => carried(cid), 'entries' => entries, 'missing' => missing };
     }
 
     /** What they wrote to carry forward, week by week, in their own words. A week without an answer yet is there too. The newest, where one can be written more than once. */

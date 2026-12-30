@@ -614,12 +614,14 @@ export function mockMemberClass(contactId: string, today: string): Record<string
   };
   const base = { contactId, course: mockMemberCourse(), ratings: [...(sampleRatings.get(contactId) ?? new Map<number, number>())].map(([week, rating]) => ({ week, rating })) };
   if (contactId.endsWith("2")) return { ...base, cohort: null, checkins: [] };
+  // The sample graduate's class ended two weeks ago; the others are in Week 3.
+  const graduate = contactId === SAMPLE_GRADUATE, first = graduate ? -56 : -14;
   return {
     ...base,
     cohort: {
-      name: "Sample Cohort (January)", status: "Active", finished: false, startDate: day(-14), endDate: day(28),
+      name: graduate ? "Sample Cohort (November)" : "Sample Cohort (January)", status: graduate ? "Completed" : "Active", finished: graduate, startDate: day(first), endDate: day(first + 42),
       startTime: "19:00", minutes: 90,
-      sessions: SAMPLE_WEEKS.map((_, i) => ({ week: i + 1, date: day(-14 + 7 * i) })),
+      sessions: SAMPLE_WEEKS.map((_, i) => ({ week: i + 1, date: day(first + 7 * i) })),
       joinUrl: "https://example.zoom.us/w/0000000000?tk=SAMPLE", team: "Bravo", teamChatUrl: "https://chat.google.com/room/SAMPLE",
       zoomTestedOn: sampleZoom.get(contactId) ?? null,
     },

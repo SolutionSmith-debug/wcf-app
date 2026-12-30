@@ -15,7 +15,7 @@ import { Classmates } from "./Classmates";
 import { OutLink, longDay, useMemberRead } from "./parts";
 import { SessionRow } from "./SessionRow";
 import { lessonHref } from "../lib/workbook";
-import { WeekBookPage, WorkbookPanel } from "./Workbook";
+import { WorkbookPanel } from "./Workbook";
 import { ZoomTest } from "./ZoomTest";
 
 type Cohort = NonNullable<MemberClass["cohort"]>;
@@ -24,13 +24,9 @@ type Cohort = NonNullable<MemberClass["cohort"]>;
  * "My class": their own dates, meeting time, Zoom link, team, classmates (first name and last initial), check-ins, and
  * their own attendance and make-ups under each session that has happened (held until Zoom attendance worked again,
  * which it has since Dec 22 2026). A night with no record is never shown as missed. Never the facilitator (a staff name).
- * week: that week of their workbook instead. book: the workbook in the app is switched on here (worker/workbook.ts).
+ * book: the workbook in the app is switched on here (worker/workbook.ts).
  */
-export function ClassPage({ week, book, onEnd }: { week?: number; book: boolean; onEnd: (why: string) => void }) {
-  return week === undefined ? <MyClass book={book} onEnd={onEnd} /> : <WeekBookPage key={week} week={week} onEnd={onEnd} />;
-}
-
-function MyClass({ book, onEnd }: { book: boolean; onEnd: (why: string) => void }) {
+export function ClassPage({ book, onEnd }: { book: boolean; onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.myClass, onEnd);
   const c = r.data;
   // Read here, not in the panel, so a link to it from My steps lands once it is on the page.

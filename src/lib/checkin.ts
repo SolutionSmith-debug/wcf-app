@@ -5,6 +5,8 @@
 // (WCF_Form_Text__c) and comes with the form. This file only knows how many questions each part has
 // and which answer values it takes, the same as WCF_CheckinScoring in Salesforce.
 
+import type { TextBlock } from "./plain-text";
+
 export type ScaleKey = "pcl5" | "who5" | "cdrisc" | "cope" | "ders" | "mspss" | "gad7";
 
 /** The seven parts, in the order the website forms ask them. */
@@ -68,7 +70,6 @@ export const CHECKIN_TABS = [
 export type CheckinTab = (typeof CHECKIN_TABS)[number]["key"];
 export const checkinHref = (tab: CheckinTab): string => (tab ? `/member/checkin/${tab}` : "/member/checkin");
 
-export type TextBlock = { p: string } | { list: string[] };
 /** One part of a letter or a lesson, under its heading. area: one of the letters' area names, when the part is about one. */
 export interface TextPart { title: string | null; area: string | null; blocks: TextBlock[] }
 /** The results letter WCF emailed for a past check-in. parts null: no letter to show. shortened: the part about the days after that check-in was left out. */

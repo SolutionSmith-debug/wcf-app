@@ -4,7 +4,7 @@ import { ApiError } from "../lib/api";
 import { onLink } from "../lib/router";
 import { useAtHash } from "../lib/useAtHash";
 import {
-  READ_BY, THOUGHT_TOPICS, WORKBOOK_MAX, bySection, entryInput, everyWeek, lessonHref, lessonName, lessonsOf,
+  BOOK_HREF, READ_BY, THOUGHT_TOPICS, WORKBOOK_MAX, bySection, entryInput, everyWeek, lessonHref, lessonName, lessonsOf,
   type EntryBox, type EntryKind, type Side, type ThoughtTopic, type WorkbookEntry, type WorkbookPage, type WorkbookPrompt,
 } from "../lib/workbook";
 import { memberApi, memberError } from "./api";
@@ -12,6 +12,7 @@ import { draftsOf, type Drafts } from "./book-drafts";
 import { Sure, SupportNote, useActs, whichDay } from "./forum-parts";
 import { Message, useMemberRead } from "./parts";
 import { BranchCues, CarriedForward, WeekCheck, useSession } from "./WeekParts";
+import { BookFrontPage, ReadPanel, WholeBookPage } from "./WorkbookGuide";
 
 type Slide = { n: number; title: string };
 /** Once at the top, never under a box (Seth, Dec 24 2026). */
@@ -291,12 +292,19 @@ export function ModuleBook({ book, lesson }: { book: Book; lesson: boolean }) {
   );
 }
 
-/** One week of the Resiliency workbook: /member/class/workbook/<week>. */
-export function WeekBookPage({ week, onEnd }: { week: number; onEnd: (why: string) => void }) {
+/** The class workbook: its front page, one week of it, or all of it on one page. */
+export function WorkbookPages({ week, all, onEnd }: { week?: number; all?: boolean; onEnd: (why: string) => void }) {
+  return all ? <WholeBookPage onEnd={onEnd} /> : week === undefined ? <BookFrontPage onEnd={onEnd} /> : <WeekBookPage key={week} week={week} onEnd={onEnd} />;
+}
+
+/** One week of the Resiliency workbook: /member/class/workbook/<week>. In a running class the note box comes first; for someone who finished, what the week teaches does. */
+function WeekBookPage({ week, onEnd }: { week: number; onEnd: (why: string) => void }) {
   const book = useBook("class", week, onEnd), session = useSession(week, onEnd);
   // Once both are known, so the note box is never pushed down from under a thumb.
   const page = session.ready ? book.page : null;
   const every = page?.prompts.filter(everyWeek) ?? [];
+  const read = page && <ReadPanel id="teach-h" title="What this week teaches" items={page.reading} />;
+  useAtHash(page !== null);
   return (
     <>
       <h1>Week {week} workbook</h1>
@@ -311,11 +319,13 @@ export function WeekBookPage({ week, onEnd }: { week: number; onEnd: (why: strin
         <>
           {session.line}
           <ReadBy />
+          {session.finished && read}
           <section className="panel" aria-labelledby="write-h">
             <div className="panel-head"><h2 id="write-h">Notes and questions</h2></div>
-            <Writer book={book} slide={null} labelledBy="write-h" ready />
+            <Writer book={book} slide={null} labelledBy="write-h" ready={!session.finished} />
             <Entries book={book} spot="week" pick={loose} />
           </section>
+          {!session.finished && read}
           <CarriedForward rows={page.carried} />
           <BranchCues page={page} />
           {bySection(page.prompts.filter((p) => !everyWeek(p))).map((s, i) => (
@@ -344,7 +354,7 @@ export function WorkbookPanel({ onEnd, pdf }: { onEnd: (why: string) => void; pd
   return (
     <section className="panel" aria-labelledby="book-h">
       <div className="panel-head"><h2 id="book-h">Your workbook</h2></div>
-      <p>Take notes, answer each week&rsquo;s questions and ask WCF anything. Pick a week.</p>
+      <p>What each week teaches, your notes and answers, and your questions for WCF. Pick a week.</p>
       {news.map((p) => <p key={p.n} className="notice-plain"><a className="go" href={lessonHref("class", p.n)} onClick={onLink}>WCF answered your question in {lessonName("class", p.n)}</a></p>)}
       <nav className="book-weeks" aria-label="Workbook weeks">
         {lessonsOf("class").map((w) => {
@@ -352,6 +362,7 @@ export function WorkbookPanel({ onEnd, pdf }: { onEnd: (why: string) => void; pd
           return <a key={w} href={lessonHref("class", w)} onClick={onLink} className="chip"><span className="sr-only">Week </span>{w}{wrote && <><span aria-hidden="true">&nbsp;✓</span><span className="sr-only">, you wrote here</span></>}</a>;
         })}
       </nav>
+      <p><a className="go" href={BOOK_HREF} onClick={onLink}>Open the whole workbook</a></p>
       {pdf}
     </section>
   );

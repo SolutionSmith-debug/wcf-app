@@ -25,18 +25,20 @@ export type EventView = "door" | "costs";
 export type LargeView = "plan" | "checklist" | "summary" | "tables" | "costs";
 /** A sealed handle for one community post (worker/forum-refs.ts): the Worker decides what it opens. */
 const POST_REF = /^[\w-]{20,600}$/;
-export type MemberPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "feedback" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "dogFood" | "labs" | "practice" | "fitness" | "leaderboard" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
+export type MemberPage = "home" | "class" | "workbook" | "checkin" | "checks" | "graduates" | "help" | "feedback" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "dogFood" | "labs" | "practice" | "fitness" | "leaderboard" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
 
 /**
  * Signed-in member pages, in menu order. programOnly pages are for people WCF has in a program (GET /api/member/me):
  * a volunteer or donor who isn't never sees them, and their first page is "Home" instead of "My steps".
  * handlerOnly pages show only to dog handlers (GET /api/member/handler); communityOnly pages show only where the member
  * community is switched on (the session's communityOpen), fitnessOnly the same for the Fitness page (fitnessOpen),
- * labsOnly for Blood work (labsOpen), and shopOnly where the members' shop is (shopOpen).
+ * labsOnly for Blood work (labsOpen), shopOnly where the members' shop is (shopOpen), and bookOnly for the class workbook (workbookOpen).
  */
-export const MEMBER_MENU: { page: MemberPage; href: string; label: string; programOnly?: boolean; handlerOnly?: boolean; communityOnly?: boolean; fitnessOnly?: boolean; labsOnly?: boolean; shopOnly?: boolean }[] = [
+export const MEMBER_MENU: { page: MemberPage; href: string; label: string; programOnly?: boolean; handlerOnly?: boolean; communityOnly?: boolean; fitnessOnly?: boolean; labsOnly?: boolean; shopOnly?: boolean; bookOnly?: boolean }[] = [
   { page: "home", href: "/member", label: "My steps" },
   { page: "class", href: "/member/class", label: "My class", programOnly: true },
+  // What the class teaches and what they wrote, during the class and after it (Seth, Dec 29 2026).
+  { page: "workbook", href: "/member/class/workbook", label: "Workbook", programOnly: true, bookOnly: true },
   { page: "checkin", href: "/member/checkin", label: "Check-in", programOnly: true },
   { page: "checks", href: "/member/checks", label: "Weekly checks", programOnly: true },
   { page: "graduates", href: "/member/alumni", label: "Alumni", programOnly: true },
@@ -145,7 +147,7 @@ export type Route =
   | { name: "dogLessons" }
   /** The Resiliency weekly checks: the questions of one week, or one class's scores. */
   /** What members ask and say in their lessons. side: the class or the dog training alone. */
-  | { name: "workbook"; tab: "questions" | "said" | "notes" | "faq" | "prompts" | "cues"; side: "class" | "dogs" | null; /** One week (with side=class) or module (with side=dogs) only. */ n: number | null }
+  | { name: "workbook"; tab: "questions" | "said" | "notes" | "faq" | "prompts" | "cues" | "reading"; side: "class" | "dogs" | null; /** One week (with side=class) or module (with side=dogs) only. */ n: number | null }
   | { name: "weeklyChecks"; tab: "questions" | "scores"; week: number | null; cohort: string | null }
   | { name: "approvals"; show: "mine" | "all" | "waiting" }
   | { name: "board" }
@@ -210,7 +212,7 @@ export type Route =
   /** How to put the icon on a phone. phone: the one picked; null = whichever they are holding. */
   | { name: "phoneIcon"; member: boolean; phone: Phone | null }
   /** n: a training module on /member/training/<n>, or a week on /member/checks/<n> or /member/class/workbook/<n>. event: one event on /member/events/<its day>. tab: one page of Fitness. lift: a program, a day, or an exercise under it. mine: one of their own workouts. checkin: a tab of the Check-in page. lesson: one short course lesson on /member/checkin/lessons/<name>. */
-  | { name: "member"; page: MemberPage; n?: number; event?: string; tab?: FitnessTab; lift?: LiftPlace; mine?: MinePlace; view?: ModuleView; command?: string; athlete?: string; post?: string; checkin?: CheckinTab; lesson?: string }
+  | { name: "member"; page: MemberPage; n?: number; /** The whole class workbook on one page. */ all?: boolean; event?: string; tab?: FitnessTab; lift?: LiftPlace; mine?: MinePlace; view?: ModuleView; command?: string; athlete?: string; post?: string; checkin?: CheckinTab; lesson?: string }
   | { name: "notfound" };
 
 export function parse(loc: Location): Route {
@@ -271,7 +273,7 @@ export function parse(loc: Location): Route {
   if (p === "/workbook") {
     const t = q.get("tab"), s = q.get("side"), side = s === "class" || s === "dogs" ? s : null, n = q.get("n") ?? "";
     return {
-      name: "workbook", tab: t === "said" || t === "notes" || t === "faq" || t === "prompts" || t === "cues" ? t : "questions", side,
+      name: "workbook", tab: t === "said" || t === "notes" || t === "faq" || t === "prompts" || t === "cues" || t === "reading" ? t : "questions", side,
       n: (side === "class" ? /^[1-7]$/ : side === "dogs" ? /^1?\d$/ : /^$/).test(n) && n ? Number(n) : null,
     };
   }
@@ -392,9 +394,10 @@ export function parse(loc: Location): Route {
   if (p === "/member/dog-emergency") return { name: "member", page: "dogTag" };
   const wk = /^\/member\/checks\/([1-7])$/.exec(p);
   if (wk) return { name: "member", page: "checks", n: Number(wk[1]) };
-  // One week of the workbook, a page of My class.
+  // One week of the class workbook, or all of it on one page. Its front page is in the menu.
   const wb = /^\/member\/class\/workbook\/([1-7])$/.exec(p);
-  if (wb) return { name: "member", page: "class", n: Number(wb[1]) };
+  if (wb) return { name: "member", page: "workbook", n: Number(wb[1]) };
+  if (p === "/member/class/workbook/all") return { name: "member", page: "workbook", all: true };
   // The Check-in page's tabs, and one lesson.
   const ls = /^\/member\/checkin\/lessons\/([^/]+)$/.exec(p);
   if (ls && LESSON_KEY.test(ls[1])) return { name: "member", page: "checkin", checkin: "lessons", lesson: ls[1] };
@@ -451,7 +454,7 @@ const mineKey = (m: MinePlace): string => (m.build ? `build/${m.workout ?? ""}` 
 /** Tabs and filters of one page share a key: moving between them isn't opening another page. */
 function pageKey(r: Route): string {
   switch (r.name) {
-    case "member": return `member/${r.page}/${r.n ?? ""}/${r.event ?? ""}/${r.command ?? ""}/${r.athlete ?? ""}/${r.post ?? ""}/${r.lift ? liftKey(r.lift) : r.mine ? mineKey(r.mine) : ""}`;
+    case "member": return `member/${r.page}/${r.n ?? (r.all ? "all" : "")}/${r.event ?? ""}/${r.command ?? ""}/${r.athlete ?? ""}/${r.post ?? ""}/${r.lift ? liftKey(r.lift) : r.mine ? mineKey(r.mine) : ""}`;
     case "work": return r.filter ? "work/follow-ups" : "work";
     case "development": case "giving": case "thankYous": return "development";
     case "eventSignupsEvent": case "eventPlan": case "checkinEvent": return `event/${r.id}`;

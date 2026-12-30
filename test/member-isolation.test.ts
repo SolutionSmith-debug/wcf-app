@@ -4233,6 +4233,10 @@ describe("the workbook: a member reaches only what they wrote", () => {
     calls.push({ route, contact, body: b });
     if (refuseWith) return json({ error: refuseWith }, 409);
     if (route === "all") return json({ contactId, places: [{ side: "class", n: 3, written: 1, news: 1, who: "Ann Example" }] });
+    if (route === "book") return json({
+      contactId, who: "Ann Example", missing: 0, weeks: [{ n: 3, title: "Weather" }], reading: [{ id: "a5TWK0000000R1AAAA", week: 3, title: "Slow down", when: null, body: "Walk slower.", order: 1, createdById: STAFF }],
+      carried: [{ n: 2, asked: "What did you keep?", text: own === NOTE_A ? "ann's words" : "bo's words", id: own }], entries: [{ ...row(own), n: 3, place: null }],
+    });
     if (route === "lesson") return json({
       contactId, side: u.searchParams.get("side"), n: Number(u.searchParams.get("n")), title: "Weather", waiting: 4,
       prompts: [{ id: PROMPT, section: null, text: "What does it mean to you?", help: null, shared: true, again: false, every: true, answers: 12 }],
@@ -4256,12 +4260,12 @@ describe("the workbook: a member reaches only what they wrote", () => {
     world();
     const a = await join(CONTACT_A, "ann@example.org");
     expect((await (await a.go("/api/member/session")).json<{ workbookOpen: boolean }>()).workbookOpen).toBe(false);
-    for (const p of ["", "/class/3"]) expect((await a.go(`${W}${p}`)).status, p).toBe(503);
+    for (const p of ["", "/class", "/class/all", "/class/3"]) expect((await a.go(`${W}${p}`)).status, p).toBe(503);
     for (const p of PATHS) expect((await a.post(`${W}/${p}`, good)).status, p).toBe(503);
     expect((await new Browser(ew).go(W)).status).toBe(401);
     part[CONTACT_B] = { ...part[CONTACT_B], program: false };
     const b = await join(CONTACT_B, "bo@example.org", ew);
-    for (const p of ["", "/class/3", "/dogs/1"]) expect((await b.go(`${W}${p}`)).status, p).toBe(404);
+    for (const p of ["", "/class", "/class/all", "/class/3", "/dogs/1"]) expect((await b.go(`${W}${p}`)).status, p).toBe(404);
     for (const p of PATHS) expect((await b.post(`${W}/${p}`, good)).status, p).toBe(404);
     expect(calls).toEqual([]);
   });
@@ -4281,6 +4285,35 @@ describe("the workbook: a member reaches only what they wrote", () => {
     expect(a.entries[1].prompt).toBe(a.prompts[0].ref);
     expect(JSON.stringify(a)).not.toMatch(/a5[NQRS]WK|003WK|005WK|Pat Staff|Ann Example|bo's|faq|answers|waiting/);
     expect(await (await x.go(W)).json()).toEqual({ places: [{ side: "class", n: 3, written: 1, news: 1 }] });
+  });
+
+  it("gives the whole workbook with their own words only, however someone else's record is asked for", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org", ew), b = await join(CONTACT_B, "bo@example.org", ew);
+    for (const [who, contact, own, other] of [[a, CONTACT_A, "ann's", "bo's"], [b, CONTACT_B, "bo's", "ann's"]] as const) {
+      calls = [];
+      const front = await (await who.go(`${W}/class`)).json<{ book: { weeks: { n: number; written: number; news: number }[]; carried: object[] } }>(), whole = await (await who.go(`${W}/class/all`)).json<{ entries: object[]; reading: object[] }>();
+      expect(calls.map((x) => [x.route, x.contact])).toEqual([["book", contact], ["book", contact]]);
+      expect(front.book.weeks.find((w) => w.n === 3)).toMatchObject({ written: 1, news: 1 });
+      expect(front.book.carried).toEqual([{ n: 2, asked: "What did you keep?", text: `${own} words` }]);
+      expect(whole.entries).toEqual([{ n: 3, kind: "Question", topic: null, asked: null, text: `${own} words`, on: "2026-12-20", answered: true, answer: "An answer." }]);
+      expect(JSON.stringify([front, whole])).not.toMatch(new RegExp(`${other}|a5[NQRST]WK|003WK|005WK|Pat Staff|Ann Example`));
+    }
+    calls = [];
+    for (const p of ["/class", "/class/all"]) for (const q of ["contact", "contactId", "id"]) expect((await a.go(`${W}${p}?${q}=${CONTACT_B}`)).status, `${p} ${q}`).toBe(400);
+    expect(calls).toEqual([]);
+    answerFor = CONTACT_B;
+    for (const p of ["/class", "/class/all"]) expect((await a.go(`${W}${p}`)).status, p).toBe(502);
+  });
+
+  it("says when it opens to someone who isn't in a class yet, and nothing else", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org", ew);
+    workbookFake = () => json({ error: "not_found" }, 404);
+    expect(await (await a.go(`${W}/class`)).json()).toEqual({ book: null });
+    expect((await a.go(`${W}/class/all`)).status).toBe(404);
+    workbookFake = () => json({ error: "boom" }, 500);
+    expect((await a.go(`${W}/class`)).status).toBe(502);
   });
 
   it("refuses someone else's words, a made-up record, and anything that names a record or a person", async () => {
