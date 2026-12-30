@@ -577,8 +577,10 @@ private class WCF_MemberApiTest {
             System.assertEquals(400, post('phone', new Map<String, Object>{ 'contact' => one.Id, 'phone' => bad }).get('_status'), 'refused: ' + bad);
         System.assertEquals(400, post('phone', new Map<String, Object>{ 'contact' => one.Id, 'phone' => '(352) 555-0143', 'id' => two.Id }).get('_status'));
         System.assertEquals(null, [SELECT MobilePhone FROM Contact WHERE Id = :two.Id].MobilePhone, 'nobody else\'s record');
-        delete two;
-        System.assertEquals(404, post('phone', new Map<String, Object>{ 'contact' => two.Id, 'phone' => '(352) 555-0143' }).get('_status'));
+        Contact gone = new Contact(FirstName = 'Zed', LastName = 'MemberApiGone', Email = 'zz.member.gone@example.com');
+        insert gone;
+        delete gone;
+        System.assertEquals(404, post('phone', new Map<String, Object>{ 'contact' => gone.Id, 'phone' => '(352) 555-0143' }).get('_status'));
     }
 
     // =========================== session ratings ===========================
