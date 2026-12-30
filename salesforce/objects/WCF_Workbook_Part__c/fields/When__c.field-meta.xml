@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>When__c</fullName>
+    <description>For a skill: when to reach for it, in a few words. One with this filled in is listed under &quot;Which skill do you need?&quot; on the front page of the workbook.</description>
+    <label>When To Use It</label>
+    <length>160</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

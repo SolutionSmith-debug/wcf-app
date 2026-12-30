@@ -31,7 +31,7 @@ import type { MemberLeaders, ResultInput } from "../lib/leaderboard";
 import { keepPage } from "./keep-page";
 import { sendInPieces } from "./upload";
 import type { MemberBuddies } from "../lib/buddies";
-import type { EntryInput, EntrySaved, MemberWorkbook, Side, WorkbookPage } from "../lib/workbook";
+import type { EntryInput, EntrySaved, MemberBookFront, MemberWorkbook, Side, WholeBook, WorkbookPage } from "../lib/workbook";
 import { SHARE_TERMS, type FitnessShare, type LoggedWorkout, type MemberFitness, type WorkoutInput } from "../lib/fitness";
 import type { LiftInput, MemberLifting } from "../lib/lifting";
 import type { BuiltLiftInput, BuiltWorkout, MyWorkout, MyWorkouts } from "../lib/member-workouts";
@@ -233,6 +233,9 @@ export const memberApi = {
   /** The workbook in the lessons: refs come from the page it answered with. */
   workbook: () => send<MemberWorkbook>("/api/member/workbook"),
   workbookPage: (side: Side, n: number) => send<WorkbookPage>(`/api/member/workbook/${side}/${n}`),
+  /** The class workbook to look back at: its front page, and all of it to print or save. */
+  workbookFront: () => send<MemberBookFront>("/api/member/workbook/class"),
+  workbookAll: () => send<WholeBook>("/api/member/workbook/class/all"),
   workbookSave: (v: EntryInput) => (v.entry ? post : postOnce)<EntrySaved>("/workbook/save", { ...v }),
   workbookRemove: (entry: string) => post<{ ok: true }>("/workbook/remove", { entry }),
   workbookSeen: (side: Side, n: number) => post<{ ok: true }>("/workbook/seen", { side, n }),

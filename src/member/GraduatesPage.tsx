@@ -1,4 +1,5 @@
 import { onLink } from "../lib/router";
+import { BOOK_HREF } from "../lib/workbook";
 import type { MemberGraduates } from "../lib/types";
 import { memberApi, peerPhotoUrl } from "./api";
 import { OpenContacts } from "./OpenContacts";
@@ -27,7 +28,7 @@ function byClass(list: Graduate[]): [string | null, Graduate[]][] {
  * photo if they added one. Seth, Dec 21 2026: after they are complete, members see everyone else who is complete, with
  * no opt-out, and whoever sees a name sees the photo. Coaches and alumni who chose to be open to contact come first (OpenContacts). community = the member community is switched on here. Events and giving back have pages of their own, for everyone.
  */
-export function GraduatesPage({ onEnd, community }: { onEnd: (why: string) => void; community: boolean }) {
+export function GraduatesPage({ onEnd, community, book }: { onEnd: (why: string) => void; community: boolean; book: boolean }) {
   const r = useMemberRead(memberApi.graduates, onEnd);
   const g = r.data;
   return (
@@ -50,6 +51,13 @@ export function GraduatesPage({ onEnd, community }: { onEnd: (why: string) => vo
           <p className="lede">Everyone who has finished the Resiliency Program</p>
           <p className="lede-sub">Other alumni see your first name, last initial, photo and when your class started, just as you see theirs. Please keep this list among alumni.</p>
           {community && <p className="row-actions"><a className="go" href="/member/community" onClick={onLink}>Talk with them in Community</a> <a className="go" href="/member/messages" onClick={onLink}>Send a private message</a></p>}
+          {book && (
+            <section className="panel" aria-labelledby="keep-h">
+              <div className="panel-head"><h2 id="keep-h">Go back over it</h2></div>
+              <p>Everything the class taught is still in your workbook, with what you wrote.</p>
+              <p><a className="go" href={BOOK_HREF} onClick={onLink}>Open your workbook</a></p>
+            </section>
+          )}
           {community && <OpenContacts onEnd={onEnd} />}
           {g.graduates.length === 0 && <p className="empty">No one else yet. Others will show here as their classes finish.</p>}
           {byClass(g.graduates).map(([classOf, people], i) => (

@@ -130,14 +130,21 @@ describe("the Back button", () => {
     expect(nextCameFrom("/tag", "/member", null)).toBeNull();
   });
 
-  it("opens Workbook questions on the questions, and a week's workbook leads back to My class", () => {
+  it("opens Workbook questions on the questions, and a week's workbook leads back to the workbook's front page", () => {
     expect(routeAt("/workbook")).toEqual({ name: "workbook", tab: "questions", side: null, n: null });
     expect(routeAt("/workbook?tab=faq&side=dogs")).toEqual({ name: "workbook", tab: "faq", side: "dogs", n: null });
     expect(routeAt("/workbook?tab=x&side=x&n=3")).toEqual({ name: "workbook", tab: "questions", side: null, n: null });
     expect(routeAt("/workbook?tab=notes&side=class&n=3")).toEqual({ name: "workbook", tab: "notes", side: "class", n: 3 });
     expect(routeAt("/workbook?tab=said&side=dogs&n=0")).toMatchObject({ side: "dogs", n: 0 });
     for (const bad of ["side=class&n=8", "side=class&n=0", "side=dogs&n=20", "n=3", "side=class&n="]) expect(routeAt(`/workbook?${bad}`)).toMatchObject({ n: null });
-    expect(memberParent(routeAt("/member/class/workbook/3"), "My steps")?.href).toBe("/member/class");
+    expect(routeAt("/workbook?tab=reading")).toMatchObject({ tab: "reading" });
+    // The class workbook: its front page is in the menu; a week, and all of it to print, are one level down.
+    expect(routeAt("/member/class/workbook")).toEqual({ name: "member", page: "workbook" });
+    expect(routeAt("/member/class/workbook/3")).toEqual({ name: "member", page: "workbook", n: 3 });
+    expect(routeAt("/member/class/workbook/all")).toEqual({ name: "member", page: "workbook", all: true });
+    for (const w of ["3", "all"]) expect(memberParent(routeAt(`/member/class/workbook/${w}`), "My steps")).toEqual({ href: "/member/class/workbook", label: "Workbook" });
+    expect(memberParent(routeAt("/member/class/workbook"), "My steps")?.href).toBe("/member");
+    for (const bad of ["0", "8", "x", "all/1"]) expect(routeAt(`/member/class/workbook/${bad}`), bad).toEqual({ name: "member", page: "home" });
   });
 
   it("goes up from an exercise to its day, and from a day to its program, whatever was opened beside it", () => {

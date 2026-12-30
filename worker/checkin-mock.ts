@@ -61,7 +61,8 @@ export function mockPast(contactId: string): Record<string, unknown> {
     lessons: mockLessons(),
   };
 }
-const mockLessons = () => [
+/** They stand in the sample workbook too (workbook-sample.ts), as the real ones do. */
+export const mockLessons = () => [
   { key: "pack-light", title: "Pack light", week: "1", areas: "Resilience, Coping Stability", body: "A made-up lesson about a hike.\nThe real ones come from Salesforce.\n\n## Try it\n\nBefore you set out:\n\n- Lay everything on the floor.\n- Put back what you won't use." },
   { key: "read-the-map", title: "Read the map", week: "4", areas: "Well-Being, PTSD Symptoms", body: "Another made-up lesson. Look at the whole route first, then only at the next turn." },
   { key: "rest-stops", title: "Plan your rest stops", week: "5", areas: "Emotional Regulation, Resilience", body: "A made-up lesson about stopping before you are tired." },

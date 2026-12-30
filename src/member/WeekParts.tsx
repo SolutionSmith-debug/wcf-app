@@ -6,13 +6,14 @@ import { OutLink, longDay, useMemberRead } from "./parts";
 
 // What stands around the questions in one week of the workbook (A.J.'s participant workbook, Dec 29 2026).
 
-/** The day of this week's class, with Zoom on the day itself. ready: known, or not to be had, so nothing on the page jumps later. */
-export function useSession(week: number, onEnd: (why: string) => void): { ready: boolean; line: ReactNode } {
+/** The day of this week's class, with Zoom on the day itself. ready: known, or not to be had, so nothing on the page jumps later. finished: they come back to look something up. */
+export function useSession(week: number, onEnd: (why: string) => void): { ready: boolean; finished: boolean; line: ReactNode } {
   const r = useMemberRead(memberApi.myClass, onEnd), k = r.data?.cohort;
   const s = k && k.state !== "finished" ? k.sessions.find((x) => x.week === week) : undefined;
   const today = s?.when === "today" && !s.canRate;
   return {
     ready: r.data !== null || r.problem !== null,
+    finished: k?.state === "finished",
     line: k && s && s.when !== "past" && (
       <p className="book-when">
         <span>{today ? <strong>Class today</strong> : longDay(s.date)}{k.time && `, ${k.time}`}</span>
@@ -75,12 +76,12 @@ function Cues({ label, cues }: { label: string; cues: WorkbookCue[] }) {
   );
 }
 
-/** Week 7: what they carried forward from each week, in their own words, and a way back to a week with nothing yet. */
-export function CarriedForward({ rows }: { rows: Carried[] }) {
+/** Week 7: what they carried forward from each week, in their own words, and a way back to a week with nothing yet. The front page lists only what they wrote, so it doesn't count. */
+export function CarriedForward({ rows, count = true }: { rows: Carried[]; count?: boolean }) {
   if (rows.length === 0) return null;
   return (
     <section className="panel" aria-labelledby="carried-h">
-      <div className="panel-head"><h2 id="carried-h">What you carried forward</h2><span className="progress">{rows.filter((r) => r.text).length} of {rows.length} written</span></div>
+      <div className="panel-head"><h2 id="carried-h">What you carried forward</h2>{count && <span className="progress">{rows.filter((r) => r.text).length} of {rows.length} written</span>}</div>
       <ol className="book-carried">
         {rows.map((r, i) => (
           <li key={i}>

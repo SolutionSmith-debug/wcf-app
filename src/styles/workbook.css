@@ -59,3 +59,54 @@
 .book-box .row-actions { margin-top: 16px; }
 .book-box .field + .search-row { margin-top: 16px; }
 .fold-body > .book-list > :first-child, .panel-head + .book-list > :first-child { border-top: 0; padding-top: 0; }
+
+/* What there is to read (src/member/WorkbookGuide.tsx): each thing folded under its title. */
+.read-item { border-top: 1px solid var(--line); }
+.read-item:first-child { border-top: 0; }
+.read-item > summary { align-items: flex-start; gap: 10px; padding: 12px 0; min-height: 48px; font-weight: 400; }
+.read-item > summary::before { font-size: 22px; line-height: 24px; }
+.read-item > summary:hover h3 { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.read-head { min-width: 0; }
+.read-head h3 { margin: 0; font-size: 18px; line-height: 1.35; overflow-wrap: anywhere; scroll-margin-top: 84px; }
+.read-when { display: block; margin: 2px 0 0; color: var(--soft); font-size: 16px; line-height: 1.4; }
+.read-body { padding: 0 0 16px 30px; }
+@media (max-width: 560px) { .read-body { padding-left: 0; } }
+
+/* The front page: a line and the way to it. */
+.book-find { list-style: none; margin: 0; padding: 0; }
+.book-find li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 320px); align-items: center; gap: 8px 20px; padding: 10px 0; border-top: 1px solid var(--line); }
+.book-find li:first-child { border-top: 0; }
+.book-find .go { width: 100%; }
+.book-find-sub { display: block; color: var(--muted); font-size: 15px; }
+@media (max-width: 560px) { .book-find li { grid-template-columns: minmax(0, 1fr); padding: 14px 0; } }
+
+/* All of it on one page, to print or save. */
+.book-print-item + .book-print-item { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
+.book-print-item > h3 { margin: 0 0 8px; font-size: 20px; line-height: 1.3; }
+.book-print-item > .read-when { margin: -4px 0 10px; }
+@media print {
+  .member:has(.book-print) :is(.skip, header.top, .redbar, .member-nav, .back, .legal-foot, .no-print, .reading-help) { display: none !important; }
+  .member:has(.book-print) main { padding: 0 !important; max-width: none; }
+  .member:has(.book-print) main h1 { padding: 0; min-height: 0; } /* its tile doesn't print */
+  .member:has(.book-print) main h1::before { content: none; }
+  .member:has(.book-print) :is(.crisis, .crisis *) { color: #000 !important; background: none !important; }
+  .book-print { border: 0; padding: 0; margin: 0; font-size: 11pt; break-before: page; }
+  h1 + .no-print + .book-print { break-before: auto; }
+  .book-print, .book-print * { color: #000 !important; background: none !important; border-color: #000; }
+  .book-print .read-fig li + li::before, .book-print .read-loop ol::after { background: #000 !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .book-print :is(h2, h3, h4) { break-after: avoid; }
+  .book-print :is(li, tr, .read-fig) { break-inside: avoid; }
+  .book-print p { orphans: 3; widows: 3; }
+}
+
+/* Staff: the Reading tab. */
+.wb-read { padding-top: 12px; }
+.wb-preview { margin: 16px 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r3); }
+.book-box details { margin-top: 12px; }
+.book-entry > details { margin-top: 8px; }
+.wb-marks { margin: 12px 0 0; }
+.book-box > details { margin-bottom: 14px; }
+.wb-marks > div { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 6px 0; border-top: 1px solid var(--line); }
+.wb-marks dt { flex: 0 0 180px; }
+.wb-marks dd { flex: 1 1 200px; min-width: 0; margin: 0; }
+.wb-marks code { font-size: 15px; overflow-wrap: anywhere; }

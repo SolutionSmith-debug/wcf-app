@@ -14,7 +14,7 @@ const NOT_PRIVATE: Record<string, string[]> = {
   "who decides what, which everyone on staff reads": ["WCF_Decision_Authority__c"],
   "Salesforce opens it with Campaign, or to every user": ["CampaignMember", "User"],
   "course material, wording and rules: nobody's details": ["WCF_Class_Deck__c", "WCF_Class_Deck_Version__c", "WCF_Class_Rule__c", "WCF_Command_Lesson__c", "WCF_Community_Group__c", "WCF_Fitness_Item__c",
-    "WCF_Form_Text__c", "WCF_Program__c", "WCF_Quiz_Question__c", "WCF_Retry_Rule__c", "WCF_Thanks_Rule__c", "WCF_Training_Module__c", "WCF_Workbook_Cue__c", "WCF_Workbook_Prompt__c"],
+    "WCF_Form_Text__c", "WCF_Program__c", "WCF_Quiz_Question__c", "WCF_Retry_Rule__c", "WCF_Thanks_Rule__c", "WCF_Training_Module__c", "WCF_Workbook_Cue__c", "WCF_Workbook_Part__c", "WCF_Workbook_Prompt__c"],
   "shown to donors": ["WCF_Fund_Line__c", "WCF_Fund_Report__c", "WCF_Sponsor_Listing__c", "WCF_Sponsor_Media__c"],
 };
 

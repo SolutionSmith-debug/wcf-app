@@ -3,6 +3,11 @@
 //
 // WCF staff can read all of it, notes too (Seth, Dec 24 2026), and READ_BY says so at the top of every workbook. `shared` is
 // that promise, kept with each entry: Salesforce refuses a save from an older page that still said notes were private.
+//
+// The class side is also what people come back to after they finish (Seth, Dec 29 2026: "a reference guide for resiliency program
+// completers who can go back and review"): what each week teaches, and their own words, on one front page and on one page to print.
+
+import type { ReadPart } from "./plain-text";
 
 export const SIDES = ["class", "dogs"] as const;
 export type Side = (typeof SIDES)[number];
@@ -14,6 +19,9 @@ export const lessonsOf = (side: Side): number[] => Array.from({ length: RANGE[si
 export const SIDE_LABEL: Record<Side, string> = { class: "Resiliency class", dogs: "Dog training" };
 export const lessonName = (side: Side, n: number): string => `${side === "class" ? "Week" : "Module"} ${n}`;
 export const lessonHref = (side: Side, n: number): string => (side === "class" ? `/member/class/workbook/${n}` : `/member/training/${n}`);
+/** The class workbook's front page, and all of it on one page to print or save. */
+export const BOOK_HREF = "/member/class/workbook";
+export const BOOK_ALL = `${BOOK_HREF}/all`;
 
 export const ENTRY_KINDS = ["Note", "Question", "Thought", "Answer"] as const;
 export type EntryKind = (typeof ENTRY_KINDS)[number];
@@ -24,7 +32,7 @@ export type ThoughtTopic = (typeof THOUGHT_TOPICS)[number];
 /** Said once, at the top of a workbook. Staff must never be able to read notes without it. It never says when anyone will read. */
 export const READ_BY = "WCF staff can read what you write here, with your name, and use it to make the lessons better. It isn’t watched, so if you need help now, call 988 and press 1.";
 
-export const WORKBOOK_MAX = { text: 2000, slide: 200, prompt: 400, help: 600, section: 80, question: 300, answer: 2000, cue: 40, meaning: 255, use: 255, goesWith: 20 } as const;
+export const WORKBOOK_MAX = { text: 2000, slide: 200, prompt: 400, help: 600, section: 80, question: 300, answer: 2000, cue: 40, meaning: 255, use: 255, goesWith: 20, title: 100, when: 160, body: 8000 } as const;
 
 /** The service branches with cues in the class workbook, as a person's record names them (Contact.Branch_or_Service__c). */
 export const BRANCHES = ["Army", "Marines", "Navy", "Air Force", "Space Force", "Coast Guard"] as const;
@@ -45,6 +53,12 @@ export const cueWeeks = (goesWith: string): string => {
 };
 /** What someone wrote in an earlier week to carry forward, for Week 7. text null = nothing yet. */
 export interface Carried { n: number; asked: string; text: string | null }
+
+/** One thing a week teaches, to read and come back to. week null = for the whole program. when: what someone would reach for it for. key names it in the address. */
+export interface Reading { key: string; week: number | null; title: string; when: string | null; parts: ReadPart[] }
+/** Where one stands on its page, as an id, and in an address. */
+export const readingId = (key: string): string => `r-${key}`;
+export const readingHref = (r: Pick<Reading, "key" | "week">): string => `${r.week === null ? BOOK_HREF : lessonHref("class", r.week)}#${readingId(r.key)}`;
 
 /** One question or exercise WCF put in a lesson's workbook. shared: WCF asked to hear about it, so staff find the answers under What they said, not Notes. again: it can be written more than once, such as a weekly report. every: it is in every week or module, not only this one. */
 export interface WorkbookPrompt { ref: string; section: string | null; text: string; help: string | null; shared: boolean; again: boolean; every: boolean }
@@ -67,11 +81,22 @@ export interface WorkbookEntry {
   /** An answer they haven't had on their screen yet. */
   fresh: boolean;
 }
-/** cues, branches (the ones on the member's own record) and carried are the class's only: empty for a dog module. */
-export interface WorkbookPage { side: Side; n: number; title: string | null; prompts: WorkbookPrompt[]; entries: WorkbookEntry[]; cues: WorkbookCue[]; branches: Branch[]; carried: Carried[] }
+/** reading, cues, branches (the ones on the member's own record) and carried are the class's only: empty for a dog module. */
+export interface WorkbookPage { side: Side; n: number; title: string | null; reading: Reading[]; prompts: WorkbookPrompt[]; entries: WorkbookEntry[]; cues: WorkbookCue[]; branches: Branch[]; carried: Carried[] }
 /** Where a member has written, and answers from WCF they haven't opened. */
 export interface WorkbookPlace { side: Side; n: number; written: number; news: number }
 export interface MemberWorkbook { places: WorkbookPlace[] }
+
+/** The class workbook's front page. items: everything the weeks teach, by title. whole: what is for the whole program, to read right there. */
+export interface BookFront {
+  weeks: { n: number; title: string | null; written: number; news: number }[];
+  items: Pick<Reading, "key" | "week" | "title" | "when">[]; whole: Reading[]; carried: Carried[];
+}
+/** book null: they aren't in a class yet. */
+export interface MemberBookFront { book: BookFront | null }
+export type BookEntry = Pick<WorkbookEntry, "kind" | "topic" | "asked" | "text" | "on" | "answered" | "answer"> & { n: number };
+/** All of it. missing: how many of their older entries there was no room for. */
+export interface WholeBook { weeks: { n: number; title: string | null }[]; reading: Reading[]; entries: BookEntry[]; missing: number }
 
 /** What a member sends. entry: the one they are changing. */
 export interface EntryInput {
@@ -143,6 +168,13 @@ export interface StaffCue extends WorkbookCue { id: string; version: string; ord
 export interface StaffCues { admin: boolean; cues: StaffCue[] }
 export type CueWords = WorkbookCue & Pick<StaffCue, "order">;
 
+/** One part of the class workbook's reading as staff keep it. body: the text with its marks (src/lib/plain-text.ts). */
+export interface StaffPart { id: string; version: string; week: number | null; title: string; when: string | null; body: string; order: number; shown: boolean }
+/** A short lesson from the Check-in page. It stands in its week too, and its words are changed only in Salesforce. */
+export type StaffLesson = Omit<StaffPart, "id" | "version" | "shown" | "week"> & { key: string; week: number };
+export interface StaffReading { admin: boolean; parts: StaffPart[]; lessons: StaffLesson[] }
+export type PartWords = Pick<StaffPart, "week" | "title" | "when" | "body" | "order">;
+
 export function promptProblems(p: PromptWords): string[] {
   const out: string[] = [];
   if (!p.text.trim()) out.push("Write the question.");
@@ -160,6 +192,15 @@ export function cueProblems(c: CueWords): string[] {
   if (!c.meaning.trim()) out.push("Write what it means here.");
   if (c.week !== null && !isLesson("class", c.week)) out.push("Choose a week from the list.");
   if (!isPlace(c.order)) out.push(PLACE);
+  return out;
+}
+/** parts: what its text comes to when it is read (readParts). */
+export function partProblems(p: PartWords, parts: ReadPart[]): string[] {
+  const out: string[] = [];
+  if (!p.title.trim()) out.push("Write a title.");
+  if (!parts.length) out.push("Write the text.");
+  if (p.week !== null && !isLesson("class", p.week)) out.push("Choose a week from the list.");
+  if (!isPlace(p.order)) out.push(PLACE);
   return out;
 }
 

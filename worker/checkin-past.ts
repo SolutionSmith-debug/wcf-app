@@ -12,52 +12,19 @@ import { mockPast } from "./checkin-mock";
 import { ownCheckin } from "./checkin-data";
 import { AREAS } from "./postclass";
 import type { Env } from "./types";
-import { LESSON_KEY, isWave, waveLabel, type CourseLesson, type PastCheckins, type TextBlock, type TextPart } from "../src/lib/checkin";
+import { LESSON_KEY, isWave, waveLabel, type CourseLesson, type PastCheckins, type TextPart } from "../src/lib/checkin";
+import { atHeadings, blocks, plain } from "../src/lib/plain-text";
 
 const MAX_LETTER = 30_000, MAX_LESSON = 8_000;
 const rows = (x: unknown, max: number): Record<string, unknown>[] =>
   (Array.isArray(x) ? x.filter((i) => i && typeof i === "object" && !Array.isArray(i)).slice(0, max) : []) as Record<string, unknown>[];
 const ymd = (x: unknown): string | null => (typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : null);
 
-/** Lines without control characters, and without the ** and __ that made words bold in the email. */
-const lines = (x: string): string[] => x.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, " ").split("\n").map((l) => l.trim());
-const plain = (l: string): string => l.replace(/\*\*|__/g, "").replace(/\s+/g, " ").trim();
-const BULLET = /^(?:[-•]|\*(?!\*))\s+/;
-
-/** Paragraphs and lists. A blank line ends either one. */
-export function blocks(x: string[]): TextBlock[] {
-  const out: TextBlock[] = [];
-  let open: TextBlock | null = null;
-  for (const l of x) {
-    const t = plain(l.replace(BULLET, ""));
-    if (!t) { open = null; continue; }
-    if (BULLET.test(l)) {
-      if (open && "list" in open) open.list.push(t);
-      else out.push((open = { list: [t] }));
-    } else if (open && "p" in open) open.p += ` ${t}`;
-    else out.push((open = { p: t }));
-  }
-  return out;
-}
-
-/** A heading: a whole line in bold, or one that starts with #. */
-function heading(l: string): string | null {
-  const m = /^#{1,4}\s+(.+)$/.exec(l) ?? /^\*\*([^*]+)\*\*:?$/.exec(l);
-  const t = m ? plain(m[1]).replace(/:$/, "") : "";
-  return t && t.length <= 80 ? t : null;
-}
 const NEXT = /^what happens next\b/i;
 
 /** Text split at its headings. A heading with nothing under it is left out. */
-function parts(text: string): TextPart[] {
-  const out: { title: string | null; lines: string[] }[] = [{ title: null, lines: [] }];
-  for (const l of lines(text)) {
-    const h = heading(l);
-    if (h) out.push({ title: h, lines: [] });
-    else out[out.length - 1].lines.push(l);
-  }
-  return out.map((p) => ({ title: p.title, area: AREAS.find((a) => a.toLowerCase() === p.title?.toLowerCase()) ?? null, blocks: blocks(p.lines) })).filter((p) => p.blocks.length > 0);
-}
+const parts = (text: string): TextPart[] =>
+  atHeadings(text).map((p) => ({ title: p.title, area: AREAS.find((a) => a.toLowerCase() === p.title?.toLowerCase()) ?? null, blocks: blocks(p.lines) })).filter((p) => p.blocks.length > 0);
 
 export function letterParts(text: string): { parts: TextPart[]; shortened: boolean } {
   const all = parts(text.slice(0, MAX_LETTER)), kept = all.filter((p) => !p.title || !NEXT.test(p.title));

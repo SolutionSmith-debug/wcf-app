@@ -489,6 +489,12 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - The class side is for the Class planning role, the dog side for the Handler training role, any admin keeps the prompts. Nobody sees or answers their own. A member never learns who answered.
 - "Questions we get" is staff only: no member route may give it. Staff put questions together by hand and thoughts are counted by the topic tapped: no AI (Seth).
 - Prompts are WCF's course material: in Salesforce only, never in this repo (the samples are invented). A prompt never asks someone to report that they need help now, because nobody is watching.
+- The class workbook is also a reference guide (Seth, Dec 29 2026: "It should serve as a reference guide for resiliency program completers who can go back and review"): its own menu line for people in a class
+  and people who finished, a front page (`/member/class/workbook`: "Find what fits right now", every week, what is for the whole program), what each week teaches, and all of it on one page to print
+  (`/all`, with or without their own words; `src/member/WorkbookGuide.tsx`). Someone who finished gets what a week teaches first; in a running class the notes come first.
+- What it teaches is `WCF_Workbook_Part__c` (staff tab Reading, any admin; new ones stay hidden until shown) and the Check-in page's short lessons, which stand in their week too: never write one twice. In
+  Salesforce only, never in this repo. The text is plain with a few marks (`src/lib/plain-text.ts`): never a link or a tag. A part with "When to use it" is also on the front page, so give one only to a tool someone
+  reaches for. Never treatment, advice about a score, or a summary of what someone wrote.
 - Each class week is its own tool (Seth and A.J., Dec 29 2026: "the workbook will be pulled up right there"): "Open the Week N workbook" stands beside Join on Zoom, and the page opens with the note box ready.
   Words not saved yet stay in that browser tab for that member only (`src/member/book-drafts.ts`), because a phone drops the page while Zoom is open; the notices say so. Signing out clears them, a quiet sign-out keeps them.
 - The questions come from A.J.'s participant workbook of Dec 29 2026, except Week 4, which follows the slides (Seth: "Let's stick with the slides"). A prompt with `Carry__c` shows the member their own answer again in

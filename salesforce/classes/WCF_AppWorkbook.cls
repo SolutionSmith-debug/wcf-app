@@ -9,6 +9,7 @@
  *   GET  /services/apexrest/wcfworkbook/v1/said/<side>/<n>, notes/<side>/<n>   the same for one week or module only
  *   GET  /services/apexrest/wcfworkbook/v1/prompts      every prompt, drafts included
  *   GET  /services/apexrest/wcfworkbook/v1/cues         every service branch cue for the class, drafts included
+ *   GET  /services/apexrest/wcfworkbook/v1/reading      everything there is to read in the class workbook, drafts included, and the short lessons that stand in it too
  *   POST /services/apexrest/wcfworkbook/v1/answer       {"id","answer":"..."|null,"change"}   null = answered in person. change = it was answered before
  *   POST /services/apexrest/wcfworkbook/v1/faq/link     {"id","faq"}                          put a question with a common one, or take it off (null)
  *   POST /services/apexrest/wcfworkbook/v1/faq/save     {"id","side","question","answer","link"}   link = the member question it was made from
@@ -18,9 +19,13 @@
  *   POST /services/apexrest/wcfworkbook/v1/cues/save    {"id","version","branch","week","cue","meaning","use","goesWith","order"}
  *   POST /services/apexrest/wcfworkbook/v1/cues/show | hide   {"branch"}   a whole branch at a time
  *   POST /services/apexrest/wcfworkbook/v1/cues/remove  {"id","version"}
+ *   POST /services/apexrest/wcfworkbook/v1/reading/save    {"id","version","week","title","when","body","order"}
+ *   POST /services/apexrest/wcfworkbook/v1/reading/show | hide   {"parts":[{"id","version"}]}   one, or a whole week at a time
+ *   POST /services/apexrest/wcfworkbook/v1/reading/remove  {"id","version"}
  *
  * WHO. The class side: the Class planning role (WCF_Class_Staff) and class facilitators. The dogs side: whoever may mark handlers' quizzes
- * (WCF_Training_Staff). A track sees its own side only. Prompts are read by either, the class's branch cues by its own side, and both are changed by any admin (WCF_Admins).
+ * (WCF_Training_Staff). A track sees its own side only. Prompts are read by either, the class's branch cues and reading by its own side, and all of them are changed by any admin (WCF_Admins).
+ * The short lessons are shown here and changed nowhere in the app: Seth or A.J. says yes to each one's words first.
  *
  * NOTES (Seth, Dec 24 2026: "The back office should be able to read private notes", meaning "super admins, resiliency, program managers /
  * facilitators, and moderators", and "service dogs staff should absolutely have dog lesson notes"): super admins and community moderators read
@@ -40,7 +45,7 @@
 @RestResource(urlMapping='/wcfworkbook/v1/*')
 global with sharing class WCF_AppWorkbook {
     static final String BASE = '/wcfworkbook/v1/';
-    static final Integer FAQ_MAX = 300, PROMPTS_MAX = 600, CUES_MAX = 400;
+    static final Integer FAQ_MAX = 300, PROMPTS_MAX = 600, CUES_MAX = 400, PARTS_MAX = 200;
     @TestVisible static Integer OPEN_MAX = 500, DONE_MAX = 200, SAID_MAX = 600;
 
     @HttpGet
@@ -55,6 +60,7 @@ global with sharing class WCF_AppWorkbook {
             else if (r == 'notes' || r.startsWith('notes/')) WCF_Fitness.send(200, notes(new Lesson(r)));
             else if (r == 'prompts') WCF_Fitness.send(200, prompts());
             else if (r == 'cues') WCF_Fitness.send(200, cues());
+            else if (r == 'reading') WCF_Fitness.send(200, reading());
             else throw WCF_Fitness.stop(404, 'not_found');
         } catch (Exception e) { WCF_Fitness.failed('WCF_AppWorkbook', e); }
     }
@@ -76,6 +82,9 @@ global with sharing class WCF_AppWorkbook {
             else if (r == 'cues/save') out = saveCue(b);
             else if (r == 'cues/show' || r == 'cues/hide') out = turnCues(b, r == 'cues/show');
             else if (r == 'cues/remove') out = removeCue(b);
+            else if (r == 'reading/save') out = savePart(b);
+            else if (r == 'reading/show' || r == 'reading/hide') out = turnParts(b, r == 'reading/show');
+            else if (r == 'reading/remove') out = removePart(b);
             else throw WCF_Fitness.stop(404, 'not_found');
             WCF_Fitness.send(200, out);
         } catch (Exception e) {
@@ -390,6 +399,67 @@ global with sharing class WCF_AppWorkbook {
         return cues();
     }
 
+    // =========================== what there is to read ===========================
+    static Map<String, Object> reading() {
+        Boolean admin = WCF_Admins.me();
+        if (!admin && !sides().contains('Class')) throw WCF_Fitness.stop(403, 'forbidden');
+        List<Object> out = new List<Object>();
+        for (WCF_Workbook_Part__c p : WCF_Workbook.parts()) {
+            Map<String, Object> v = WCF_Workbook.view(p);
+            v.putAll(new Map<String, Object>{ 'version' => version(p), 'shown' => p.Shown__c });
+            out.add(v);
+        }
+        return new Map<String, Object>{ 'admin' => admin, 'parts' => out, 'lessons' => WCF_Workbook.lessons() };
+    }
+    static String version(WCF_Workbook_Part__c p) {
+        return version(new List<Object>{ p.Week__c, p.Title__c, p.When__c, p.Body__c, p.Place__c, p.Shown__c });
+    }
+    /** These parts, locked, each as the page that asks last saw it. */
+    static List<WCF_Workbook_Part__c> holdParts(List<Object> asked) {
+        Map<Id, Object> want = new Map<Id, Object>();
+        for (Object o : asked) {
+            Map<String, Object> a = o instanceof Map<String, Object> ? (Map<String, Object>) o : new Map<String, Object>();
+            Id pid = WCF_Fitness.idOf(a.get('id'), WCF_Workbook_Part__c.SObjectType);
+            if (pid == null) throw WCF_Fitness.stop(404, 'not_found');
+            want.put(pid, a.get('version'));
+        }
+        REC.holdParts(want.keySet());
+        List<WCF_Workbook_Part__c> out = new List<WCF_Workbook_Part__c>();
+        for (WCF_Workbook_Part__c p : WCF_Workbook.parts()) if (want.containsKey(p.Id)) {
+            if (version(p) != want.get(p.Id)) throw WCF_Fitness.stop(409, 'changed');
+            out.add(p);
+        }
+        if (out.isEmpty() || out.size() != want.size()) throw WCF_Fitness.stop(404, 'not_found');
+        return out;
+    }
+    /** A changed one stays as it was, shown or hidden. A new one is hidden until an admin shows it. */
+    static Map<String, Object> savePart(Map<String, Object> b) {
+        admin();
+        WCF_Workbook_Part__c was = b.get('id') == null ? null : holdParts(new List<Object>{ b })[0];
+        WCF_Workbook_Part__c p = new WCF_Workbook_Part__c(Id = was == null ? null : was.Id, Week__c = b.get('week') == null ? null : WCF_Fitness.whole(b.get('week'), 1, 7),
+            Title__c = WCF_Fitness.text(b.get('title'), WCF_Workbook.TITLE_MAX), When__c = WCF_Fitness.text(b.get('when'), WCF_Workbook.WHEN_MAX), Body__c = WCF_Fitness.text(b.get('body'), WCF_Workbook.BODY_MAX),
+            Place__c = WCF_Fitness.whole(b.get('order'), 1, 999));
+        if (p.Title__c == null || p.Body__c == null) throw WCF_Fitness.stop(400, 'bad_details');
+        if (was == null && WCF_Workbook.parts().size() >= PARTS_MAX) throw WCF_Fitness.stop(409, 'full');
+        REC.save(p);
+        return reading();
+    }
+    static Map<String, Object> turnParts(Map<String, Object> b, Boolean toShown) {
+        admin();
+        if (!(b.get('parts') instanceof List<Object>)) throw WCF_Fitness.stop(400, 'bad_details');
+        List<WCF_Workbook_Part__c> ps = new List<WCF_Workbook_Part__c>();
+        for (WCF_Workbook_Part__c p : holdParts((List<Object>) b.get('parts'))) ps.add(new WCF_Workbook_Part__c(Id = p.Id, Shown__c = toShown));
+        REC.saveParts(ps);
+        return reading();
+    }
+    static Map<String, Object> removePart(Map<String, Object> b) {
+        admin();
+        WCF_Workbook_Part__c p = holdParts(new List<Object>{ b })[0];
+        if (p.Shown__c) throw WCF_Fitness.stop(409, 'changed');   // hide it first
+        REC.drop(p);
+        return reading();
+    }
+
     static final Records REC = new Records();
     /** The workbook objects, which nobody has access to of their own. Reached only after the checks above, and never a private entry's words. */
     without sharing class Records {
@@ -458,6 +528,8 @@ global with sharing class WCF_AppWorkbook {
         Boolean hold(Id pid) { return ![SELECT Id FROM WCF_Workbook_Prompt__c WHERE Id = :pid FOR UPDATE].isEmpty(); }
         Boolean holdCue(Id cid) { return ![SELECT Id FROM WCF_Workbook_Cue__c WHERE Id = :cid FOR UPDATE].isEmpty(); }
         void saveAll(List<WCF_Workbook_Cue__c> cs) { update cs; }
+        void holdParts(Set<Id> ids) { List<WCF_Workbook_Part__c> held = [SELECT Id FROM WCF_Workbook_Part__c WHERE Id IN :ids FOR UPDATE]; }
+        void saveParts(List<WCF_Workbook_Part__c> ps) { update ps; }
         void save(SObject r) { if (r.Id == null) insert r; else update r; }
         void drop(SObject r) { delete r; }
     }

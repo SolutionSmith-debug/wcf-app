@@ -81,14 +81,15 @@ describe("the member menu by area", () => {
   });
 
   it("fits the Resiliency pages to where the person is, and never hides one because of trouble", () => {
-    const seen = (place: Parameters<typeof fits>[1]) => MEMBER_MENU.map((x) => x.page).filter((p) => ["class", "checkin", "checks", "graduates"].includes(p) && fits(p, place));
+    const RES = ["class", "workbook", "checkin", "checks", "graduates"];
+    const seen = (place: Parameters<typeof fits>[1]) => MEMBER_MENU.map((x) => x.page).filter((p) => RES.includes(p) && fits(p, place));
     expect(seen({ resiliency: true, finished: false, checks: false })).toEqual(["class", "checkin"]);           // waiting for a class
-    expect(seen({ resiliency: true, finished: false, checks: true })).toEqual(["class", "checkin", "checks"]);  // in a class
-    expect(seen({ resiliency: true, finished: true, checks: false })).toEqual(["class", "checkin", "graduates"]);
+    expect(seen({ resiliency: true, finished: false, checks: true })).toEqual(["class", "workbook", "checkin", "checks"]);  // in a class
+    expect(seen({ resiliency: true, finished: true, checks: false })).toEqual(["class", "workbook", "checkin", "graduates"]); // finished: the workbook stays, to go back over
     expect(seen({ resiliency: false, finished: false, checks: false })).toEqual([]);                            // a dog application only
     expect(seen(undefined)).toEqual([]);
-    expect(seen(null)).toEqual(["class", "checkin", "checks", "graduates"]);
-    const others = MEMBER_MENU.map((x) => x.page).filter((p) => !["class", "checkin", "checks", "graduates"].includes(p));
+    expect(seen(null)).toEqual(RES);
+    const others = MEMBER_MENU.map((x) => x.page).filter((p) => !RES.includes(p));
     expect(others.every((p) => fits(p, undefined))).toBe(true);
   });
 

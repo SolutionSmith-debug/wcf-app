@@ -1,7 +1,8 @@
 // Past check-ins on the Check-in page: how a results letter and a course lesson are read, and what stays off until it is signed off.
 import { describe, expect, it, vi } from "vitest";
 import { makeEnv } from "./helpers";
-import { blocks, letterParts, shapePast } from "../worker/checkin-past";
+import { letterParts, shapePast } from "../worker/checkin-past";
+import { blocks } from "../src/lib/plain-text";
 import { mockPast } from "../worker/checkin-mock";
 import { AREAS, memberProgress } from "../worker/postclass";
 import dev from "../dev-site.jsonc?raw";

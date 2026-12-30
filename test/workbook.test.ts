@@ -6,11 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { Browser, json, outside, type Seen } from "./member-helpers";
 import { TOOLS } from "../worker/agent-tools";
-import { cleanCue, cleanPrompt } from "../worker/workbook-staff";
+import { readingIn } from "../worker/workbook-data";
+import { shapeFront, shapeWhole } from "../worker/workbook";
+import { cleanCue, cleanPart, cleanPrompt } from "../worker/workbook-staff";
 import { sampleMemberWorkbook, sampleStaffWorkbook } from "../worker/workbook-sample";
 import {
   BRANCHES, THOUGHT_TOPICS, byQuestion, bySection, cueWeeks, entryInput, everyWeek, isLesson, lessonsOf, missingOn, promptProblems, saidByLesson, READ_BY,
-  type CueWords, type EntrySaved, type PromptWords, type StaffThought, type WorkbookPage, type WorkbookPrompt,
+  partProblems, readingHref, type CueWords, type EntrySaved, type PartWords, type PromptWords, type StaffThought, type WorkbookPage, type WorkbookPrompt,
 } from "../src/lib/workbook";
 import memberPage from "../src/member/Workbook.tsx?raw";
 import notice from "../src/legal/content.tsx?raw";
@@ -24,6 +26,8 @@ const Q = "a1WWK0000000Q1AAAA", F = "a1QWK0000000F1AAAA", P = "a1PWK0000000P1AAA
 const WORDS: PromptWords = { side: "class", n: 3, section: "Trail words", text: "What does it mean to you?", help: null, shared: true, again: false, carry: false, order: 10 };
 const CUE: CueWords = { branch: "Navy", week: 3, cue: "BUOY", meaning: "Rest, then row", use: null, goesWith: "3/4", order: 10 }, C = "a1CWK0000000C1AAAA";
 const sfCue = { ...CUE, id: C, version: V, shown: false, createdById: PAT };
+const PART: PartWords = { week: 3, title: "Weather and pace", when: "it turns", body: "Slow down.\n\n- One\n- Two", order: 10 }, R = "a1RWK0000000R1AAAA";
+const sfPart = { ...PART, id: R, version: V, shown: false, createdById: PAT }, sfLesson = { lesson: "pack-light", week: 1, title: "Pack light", when: null, body: "Less.", order: 500 };
 const sfQuestion = { id: Q, side: "class", n: 3, title: "Weather", slide: null, personId: PERSON, person: "Ann Example", text: "secret question", on: "2026-12-20", answered: false, answer: null, answeredBy: null, answeredOn: null, faq: null, createdById: PAT, shared: true };
 const sfFaq = { id: F, side: null, question: "What if I miss a week?", answer: "Watch it later.", asked: 2, lastOn: "2026-12-20", ownerId: PAT };
 const sfPrompt = { ...WORDS, id: P, version: V, shown: false, answers: 0, used: false, createdById: PAT };
@@ -165,6 +169,61 @@ describe("one week of the class workbook", () => {
   });
 });
 
+describe("the class workbook to come back to", () => {
+  const body = (x: string) => ({ week: 1, title: "Same title", when: null, body: x });
+  it("reads what Salesforce holds: nothing without a title or words, and an address of its own for each part", () => {
+    const r = readingIn([body("a"), body("b"), { ...body("c"), week: 2 }, { ...body("d"), week: 9 }, { ...body("## Only a heading") }, { ...body("e"), title: "" }, { ...body("f"), lesson: "pack-light" }, { ...body("g"), lesson: "../x" }]);
+    expect(r.map((x) => [x.week, x.key])).toEqual([[1, "same-title"], [1, "same-title-2"], [2, "same-title"], [null, "same-title"], [1, "pack-light"], [1, "same-title-3"]]);
+    expect(Object.keys(r[0]!).sort()).toEqual(["key", "parts", "title", "week", "when"]);
+    expect([readingHref(r[1]!), readingHref(r[3]!)]).toEqual(["/member/class/workbook/1#r-same-title-2", "/member/class/workbook#r-same-title"]);
+  });
+
+  const entry = (n: number, on: string, more: object = {}) => ({ id: Q, n, kind: "Note", topic: null, prompt: null, asked: null, slide: null, text: `${n} ${on}`, shared: true, on, answered: false, answer: null, fresh: false, place: null, createdById: PAT, ...more });
+  const raw = {
+    weeks: [{ n: 1, title: "One" }, { n: 9, title: "Nine" }], reading: [{ ...sfPart }, { ...sfPart, week: null, title: "After" }], missing: 4, carried: [{ n: 2, asked: "Kept?", text: "Yes" }, { n: 8, asked: "x", text: "x" }],
+    // The newest first, as Salesforce sends them.
+    entries: [entry(1, "2026-12-20"), entry(3, "2026-12-19", { kind: "Question", answered: true, fresh: true, answer: "Because." }), entry(1, "2026-12-18", { kind: "Answer", prompt: P, asked: "Second?", place: 20 }),
+      entry(1, "2026-12-17", { kind: "Answer", prompt: P, asked: "First?", place: 10 }), entry(1, "2026-12-16"), entry(0, "2026-12-15"), entry(1, "2026-12-14", { kind: "Diary" })],
+  };
+  it("gives the front page how much there is in each week, never the words", () => {
+    const f = shapeFront(raw);
+    expect(f.weeks.map((w) => [w.n, w.title, w.written, w.news])).toEqual([[1, "One", 5, 0], [2, null, 0, 0], [3, null, 1, 1], [4, null, 0, 0], [5, null, 0, 0], [6, null, 0, 0], [7, null, 0, 0]]);
+    expect(f.items).toEqual([{ key: "weather-and-pace", week: 3, title: "Weather and pace", when: "it turns" }]);
+    expect(f.whole.map((x) => x.title)).toEqual(["After"]);
+    expect(f.carried).toEqual([{ n: 2, asked: "Kept?", text: "Yes" }]);
+    expect(JSON.stringify(f)).not.toMatch(/Because|Slow down.*Slow down|a1[QPR]WK|005WK/);
+    expect(() => shapeFront({ reading: [] })).toThrow(); // an answer that isn't the workbook is trouble, never an empty one
+  });
+
+  it("puts what they wrote in the workbook's order on the page to print: each answer where its question is, then the rest by day", () => {
+    const w = shapeWhole(raw);
+    expect(w.entries.map((e) => [e.n, e.asked ?? e.on])).toEqual([[1, "First?"], [1, "Second?"], [1, "2026-12-16"], [1, "2026-12-20"], [3, "2026-12-19"]]);
+    expect(w.entries.at(-1)).toEqual({ n: 3, kind: "Question", topic: null, asked: null, text: "3 2026-12-19", on: "2026-12-19", answered: true, answer: "Because." });
+    expect([w.missing, shapeWhole({ ...raw, missing: -2 }).missing]).toEqual([4, 0]);
+    expect(JSON.stringify(w)).not.toMatch(/a1[QPR]WK|005WK/);
+  });
+
+  it("says what a part is missing, and takes only what can be shown", () => {
+    expect(partProblems({ ...PART, title: " ", order: 0 }, [])).toHaveLength(3);
+    expect(cleanPart({ ...PART, title: " Weather\nand pace " })).toEqual(PART);
+    for (const bad of [{ week: 8 }, { week: "3" }, { week: undefined }, { title: "" }, { title: "x".repeat(101) }, { body: "## Only a heading" }, { body: "x".repeat(8001) }, { order: "10" }]) expect(cleanPart({ ...PART, ...bad }), JSON.stringify(bad).slice(0, 40)).toBeNull();
+    expect(cleanPart({ ...PART, week: null, when: null })).toEqual({ ...PART, week: null, when: null });
+  });
+
+  it("shows a hidden part in the sample to staff only, and refuses a change from a page that is out of date", () => {
+    type Kept = { parts: { id: string; version: string; title: string; shown: boolean }[] };
+    const staff = () => (sampleStaffWorkbook("/reading", null, "Pat") as unknown as Kept).parts, mine = () => JSON.stringify(sampleMemberWorkbook("/book", "003SAMPLE0000001", {}));
+    const draft = staff().find((p) => !p.shown)!;
+    expect(mine()).not.toContain(draft.title);
+    const turn = (act: string, p: { id: string; version: string }) => sampleStaffWorkbook(`/reading/${act}`, { parts: [{ id: p.id, version: p.version }] }, "Pat");
+    turn("show", draft);
+    expect(mine()).toContain(draft.title);
+    expect(() => turn("hide", draft)).toThrow();
+    turn("hide", staff().find((p) => p.id === draft.id)!);
+    expect(mine()).not.toContain(draft.title);
+  });
+});
+
 describe("words not saved yet", () => {
   const kept = new Map<string, string>();
   beforeEach(() => {
@@ -237,6 +296,7 @@ describe("the staff page", () => {
     await env.DB.batch(["sessions", "audit_log"].map((x) => env.DB.prepare(`DELETE FROM ${x}`)));
     answer = (p) => {
       if (p === "questions") return json({ sides: ["class", "cats"], questions: [sfQuestion, { ...sfQuestion, id: "nope" }], faqs: [sfFaq], missing: { open: { class: 7, cats: 4 }, done: { class: "9", dogs: 2 } } });
+      if (p.startsWith("reading")) return json({ admin: true, parts: [sfPart], lessons: [sfLesson, { ...sfLesson, lesson: "NOT ONE" }], people: 3 });
       if (p.startsWith("cues")) return json({ admin: true, cues: [sfCue], people: 3 });
       if (p === "said" || p.startsWith("said/")) return json({ sides: ["class"], said: [{ ...sfQuestion, kind: "Thought", topic: "What stood out", asked: null }, { ...sfQuestion, kind: "Note", text: "private" }], missing: { class: 12 } });
       if (p === "notes" || p.startsWith("notes/")) return json({ sides: ["class"], notes: [{ ...sfQuestion, kind: "Note", topic: null, asked: null, text: "secret note" }, { ...sfQuestion, kind: "Thought", text: "misplaced" }], missing: { class: 1, dogs: 3 } });
@@ -257,7 +317,7 @@ describe("the staff page", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("needs a sign-in, a write needs the app's header, and no list takes a question in its address", async () => {
-    for (const p of ["tabs", "questions", "said", "notes", "prompts", "cues", "said/class/3", "notes/dogs/0"]) {
+    for (const p of ["tabs", "questions", "said", "notes", "prompts", "cues", "reading", "said/class/3", "notes/dogs/0"]) {
       expect((await call(e, `${APP}/api/workbook/${p}`)).status).toBe(401);
       expect((await get(`/${p}?person=${PERSON}`)).status).toBe(400);
     }
@@ -366,6 +426,26 @@ describe("the staff page", () => {
     const l = await logged();
     expect(l.map((x) => x.detail)).toEqual(["add", "edit", "show a branch", "hide a branch", "remove"]);
     expect(JSON.stringify(l)).not.toMatch(/BUOY|Navy|row/);
+  });
+
+  it("keeps the reading: re-shaped, changed only as it was read, a week shown in one press, and never its words in the activity log", async () => {
+    expect(await (await get("/reading")).json()).toEqual({ admin: true, parts: [{ ...PART, id: R, version: V, shown: false }], lessons: [{ key: "pack-light", week: 1, title: "Pack light", when: null, body: "Less.", order: 500 }] });
+    seen.length = 0;
+    expect((await post("/reading", { id: null, version: null, ...PART })).status).toBe(200);
+    expect((await post("/reading", { id: R, version: V, ...PART, week: null })).status).toBe(200);
+    expect((await post("/reading/show", { parts: [{ id: R, version: V }, { id: P, version: V }] })).status).toBe(200);
+    expect((await post("/reading/hide", { parts: [{ id: R, version: V }] })).status).toBe(200);
+    expect((await post(`/reading/${R}/remove`, { version: V })).status).toBe(200);
+    expect(asked().map((s) => [s.url.split(`${BASE}/`)[1], JSON.parse(s.body!)])).toEqual([["reading/save", { id: null, version: null, ...PART }], ["reading/save", { id: R, version: V, ...PART, week: null }],
+      ["reading/show", { parts: [{ id: R, version: V }, { id: P, version: V }] }], ["reading/hide", { parts: [{ id: R, version: V }] }], ["reading/remove", { id: R, version: V }]]);
+    for (const [p, bad] of [["/reading", { ...PART, id: R, version: null }], ["/reading", { ...PART, id: null, version: null, shown: true }], ["/reading", { ...PART, id: null, version: null, body: "" }], ["/reading/show", { parts: [] }],
+      ["/reading/show", { parts: [{ id: R }] }], ["/reading/show", { parts: [{ id: "nope", version: V }] }], ["/reading/show", { week: 3 }], [`/reading/${R}/remove`, {}], ["/reading/nope/remove", { version: V }]] as const) expect((await post(p, bad)).status, JSON.stringify(bad)).toBe(400);
+    expect((await post("/reading/burn", { parts: [{ id: R, version: V }] })).status).toBe(404);
+    expect((await post("/reading", { id: null, version: null, ...PART }, false)).status).toBe(403);
+    expect(asked()).toHaveLength(5);
+    const l = await logged();
+    expect(l.map((x) => x.detail)).toEqual(["add", "edit", "show 2 parts", "hide", "remove"]);
+    expect(JSON.stringify(l)).not.toMatch(/Weather|Slow down|turns/);
   });
 
   it("is never an agent tool", () => {
