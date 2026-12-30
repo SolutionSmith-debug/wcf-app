@@ -7,6 +7,7 @@
 //   GET  /said/:side/:n, /notes/:side/:n   the same for one week or module only
 //   GET  /prompts                   every prompt, drafts included
 //   GET  /cues                      the class's service branch cues, drafts included
+//   GET  /reading                   what the class workbook has to read, drafts included, and the Check-in page's short lessons that stand in it too
 //   POST /questions/:id/answer      {answer, change}      answer null = answered in person; change = it was answered before
 //   POST /questions/:id/faq         {faq}                 put it with a common question, or null to take it off
 //   POST /faq                       {id, side, question, answer, link}     link = the member question it was made from
@@ -16,6 +17,9 @@
 //   POST /cues                      {id, version, ...}    any admin
 //   POST /cues/show | hide          {branch}              any admin: a whole branch at a time
 //   POST /cues/:id/remove           {version}             any admin
+//   POST /reading                   {id, version, ...}    any admin
+//   POST /reading/show | hide       {parts: [{id, version}]}     any admin: one, or a whole week at a time
+//   POST /reading/:id/remove        {version}             any admin: a hidden one
 //
 // The Apex class WCF_AppWorkbook decides who gets an answer, as the signed-in person: the Class planning role for the class,
 // the Handler training role for the dogs' side, and noteSides there says who reads notes (Seth, Dec 24 2026: super admins, Resiliency
@@ -32,10 +36,12 @@ import { audit } from "./session";
 import type { Env, Vars } from "./types";
 import { cueIn, lessonIn, slideIn } from "./workbook-data";
 import { SampleStop, sampleStaffWorkbook } from "./workbook-sample";
+import { LESSON_KEY } from "../src/lib/checkin";
 import { oneLine, prose } from "../src/lib/donor-pages";
+import { readParts } from "../src/lib/plain-text";
 import {
-  SIDES, THOUGHT_TOPICS, WORKBOOK_MAX, byAsked, cueProblems, isBranch, isLesson, isSide, isWorkbookRefusal, promptProblems,
-  type CueWords, type Faq, type Missing, type PromptWords, type Side, type StaffCue, type StaffCues, type StaffEntry, type StaffNotes, type StaffPrompt, type StaffPrompts, type StaffQuestion, type StaffQuestions, type StaffSaid, type StaffTabs, type StaffThought, type WorkbookRefusal,
+  SIDES, THOUGHT_TOPICS, WORKBOOK_MAX, byAsked, cueProblems, isBranch, isLesson, isSide, isWorkbookRefusal, partProblems, promptProblems,
+  type CueWords, type Faq, type Missing, type PartWords, type PromptWords, type Side, type StaffCue, type StaffCues, type StaffEntry, type StaffLesson, type StaffNotes, type StaffPart, type StaffPrompt, type StaffPrompts, type StaffQuestion, type StaffQuestions, type StaffReading, type StaffSaid, type StaffTabs, type StaffThought, type WorkbookRefusal,
 } from "../src/lib/workbook";
 
 export const workbookStaff = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -277,4 +283,58 @@ workbookStaff.post("/cues/:id/remove", requireAppWrite, async (c) => {
   const id = c.req.param("id"), b = await jsonObject(c);
   if (!isId(id) || !keysAre(b, ["version"]) || !isVersion(b.version)) return c.json({ error: "bad_request" }, 400);
   return change(c, "workbook.cue", id, "remove", "/cues/remove", { id, version: b.version }, shapeCues);
+});
+
+// ── what there is to read ────────────────────────────────────────────────────
+
+const PARTS_AT_ONCE = 60;
+/** A part's title, when to use it, text and place. Its text keeps its line breaks: they are its paragraphs, lists and tables. */
+const partIn = (o: Record<string, unknown>) => {
+  const title = line(o.title, WORKBOOK_MAX.title), body = text(o.body, WORKBOOK_MAX.body);
+  return title && body ? { title, when: line(o.when, WORKBOOK_MAX.when), body, order: count(o.order) || 999 } : null;
+};
+export function shapeReading(raw: Record<string, unknown>): StaffReading {
+  return {
+    admin: raw.admin === true,
+    parts: list(raw.parts, 300).map((o): StaffPart => {
+      const p = partIn(o);
+      if (!p || !isId(o.id) || !isVersion(o.version)) throw unreadable("the reading");
+      return { id: o.id, version: o.version, week: isLesson("class", o.week) ? o.week : null, ...p, shown: o.shown === true };
+    }),
+    lessons: list(raw.lessons, 60).flatMap((o): StaffLesson[] => {
+      const p = partIn(o);
+      return p && typeof o.lesson === "string" && LESSON_KEY.test(o.lesson) && isLesson("class", o.week) ? [{ key: o.lesson, week: o.week, ...p }] : [];
+    }),
+  };
+}
+workbookStaff.get("/reading", async (c) => {
+  try {
+    return c.json(shapeReading(await ask(c, "/reading")));
+  } catch (e) {
+    return trouble(c, e);
+  }
+});
+/** What was typed, tidied and checked. Null when it can't be saved. */
+export function cleanPart(b: Record<string, unknown>): PartWords | null {
+  const title = typed(b.title, WORKBOOK_MAX.title, oneLine), when = typed(b.when, WORKBOOK_MAX.when, oneLine), body = typed(b.body, WORKBOOK_MAX.body, prose);
+  if (!(b.week === null || typeof b.week === "number") || !title || when === undefined || !body || typeof b.order !== "number") return null;
+  const p: PartWords = { week: b.week, title, when, body, order: b.order };
+  return partProblems(p, readParts(body)).length ? null : p;
+}
+workbookStaff.post("/reading", requireAppWrite, async (c) => {
+  const b = await jsonObject(c), fresh = b?.id === null && b.version === null;
+  if (!keysAre(b, ["id", "version", "week", "title", "when", "body", "order"]) || !(fresh || (isId(b.id) && isVersion(b.version)))) return c.json({ error: "bad_request" }, 400);
+  const p = cleanPart(b);
+  if (!p) return c.json({ error: "rejected" }, 400);
+  return change(c, "workbook.reading", fresh ? null : (b.id as string), fresh ? "add" : "edit", "/reading/save", { id: b.id, version: b.version, ...p }, shapeReading);
+});
+workbookStaff.post("/reading/:act{show|hide}", requireAppWrite, async (c) => {
+  const act = c.req.param("act"), b = await jsonObject(c), parts = keysAre(b, ["parts"]) && Array.isArray(b.parts) ? b.parts.map(obj) : [];
+  if (!parts.length || parts.length > PARTS_AT_ONCE || !parts.every((p) => keysAre(p, ["id", "version"]) && isId(p.id) && isVersion(p.version))) return c.json({ error: "bad_request" }, 400);
+  return change(c, "workbook.reading", parts.length === 1 ? (parts[0]!.id as string) : null, parts.length === 1 ? act : `${act} ${parts.length} parts`, `/reading/${act}`, { parts }, shapeReading);
+});
+workbookStaff.post("/reading/:id/remove", requireAppWrite, async (c) => {
+  const id = c.req.param("id"), b = await jsonObject(c);
+  if (!isId(id) || !keysAre(b, ["version"]) || !isVersion(b.version)) return c.json({ error: "bad_request" }, 400);
+  return change(c, "workbook.reading", id, "remove", "/reading/remove", { id, version: b.version }, shapeReading);
 });

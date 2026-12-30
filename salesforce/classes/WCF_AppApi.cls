@@ -44,7 +44,7 @@ global with sharing class WCF_AppApi {
     public static final Set<String> FILTERS = new Set<String>{ 'all', 'overdue', 'risk', 'interest', 'k9', 'community', 'mine', 'unassigned', 'calls', 'unreached' };
     public static final Set<String> WRITE_STATUSES = new Set<String>{ WCF_Outreach.CONTACTED, WCF_Outreach.COMPLETE, WCF_Outreach.UNREACHABLE };
     @TestVisible static final String OFIELDS = 'SELECT Id, Name, Reason__c, Status__c, Opened_On__c, Last_Update_On__c, Last_Update_By__c, '
-        + 'Log__c, Contact__c, Contact__r.Name, Assigned_To__c, Assigned_To__r.Name, Follow_Up_On__c, ' + WCF_OutreachRetry.FIELDS + ' FROM WCF_Outreach__c ';
+        + 'Log__c, Contact__c, Contact__r.Name, Assigned_To__c, Assigned_To__r.Name, Follow_Up_On__c, Member_Note__c, ' + WCF_OutreachRetry.FIELDS + ' FROM WCF_Outreach__c ';
 
     @HttpGet
     global static void doGet() {
@@ -366,7 +366,7 @@ global with sharing class WCF_AppApi {
         if (o.Reason__c == WCF_Outreach.REASON_RISK) return o.Status__c == WCF_Outreach.CONTACTED ? 'Finish the follow-up call' : 'Call today';
         if (o.Reason__c == WCF_Outreach.REASON_SERVICE_DOG) return 'Call the applicant about next steps';
         if (o.Reason__c == WCF_Outreach.REASON_INTEREST) return 'Welcome call and intake reminder';
-        if (o.Reason__c == REASON_CALL) return 'Call them back: they asked in the app';
+        if (o.Reason__c == REASON_CALL) return String.isBlank(o.Member_Note__c) ? 'Call them back: they asked in the app' : 'Call them back: read their note first';
         if (o.Reason__c == WCF_BaselineComparison.REASON_FOLLOW_UP) return 'Check in by phone after their check-in results';
         return 'Reply to the inquiry';
     }
@@ -508,7 +508,7 @@ global with sharing class WCF_AppApi {
             outs.add(new Map<String, Object>{
                 'id' => o.Id, 'ref' => o.Name, 'reason' => o.Reason__c, 'status' => o.Status__c,
                 'openedOn' => iso(o.Opened_On__c), 'lastUpdateOn' => iso(o.Last_Update_On__c), 'lastUpdateBy' => o.Last_Update_By__c,
-                'log' => newest, 'open' => open, 'trying' => WCF_OutreachRetry.trying(o),
+                'log' => newest, 'memberNote' => o.Member_Note__c, 'open' => open, 'trying' => WCF_OutreachRetry.trying(o),
                 'assignedToId' => o.Assigned_To__c, 'assignedToName' => o.Assigned_To__r == null ? null : o.Assigned_To__r.Name,
                 'followUpOn' => o.Follow_Up_On__c == null ? null : String.valueOf(o.Follow_Up_On__c)
             });

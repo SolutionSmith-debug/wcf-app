@@ -89,7 +89,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
   return (
     <>
       <h1 className={titleClass(data?.firstName)}>{data?.firstName ? `Hello, ${data.firstName}` : "Hello"}</h1>
-      {finish ? <Finish cert={cert.data} community={community} onEnd={onEnd} /> : <ComingUp k={k} book={book} binder={settled && binderNeeded(cert.data)} />}
+      {finish ? <Finish cert={cert.data} community={community} book={book} onEnd={onEnd} /> : <ComingUp k={k} book={book} binder={settled && binderNeeded(cert.data)} />}
       {dog?.handler && <QuickPractice info={dog} onEnd={onEnd} />}
       {home.problem !== "off" && (
         <ToDo steps={steps} rate={rate} loading={reads.some((r) => !r.data && !r.problem) || (!dog && !dogDown) || (dog?.handler === true && ((training.data === NOT_A_HANDLER && !training.problem) || (oneOnOne.data === NO_SESSIONS && !oneOnOne.problem)))}

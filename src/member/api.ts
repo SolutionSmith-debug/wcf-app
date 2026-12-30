@@ -16,7 +16,8 @@ import type { FeedbackSend, MemberFeedback } from "../lib/feedback";
 import type { CommandLevel, PracticeLog, PracticeSession } from "../lib/practice";
 import type { WhereFound } from "../lib/training-weather";
 import type { Lesson } from "../lib/training-types";
-import type { AppWindow, ApplicationData, ApplicationPay, ApplicationView, BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberDevice, MemberGraduates, MemberHome, MemberNearby, MemberPasskeys, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
+import { PHONE_WORDS } from "../lib/call";
+import type { AppWindow, ApplicationData, ApplicationPay, ApplicationView, BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberDevice, MemberGraduates, MemberHome, MemberNearby, MemberPasskeys, MemberPhone, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
 import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
 import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/knowledge-types";
 import { VOLUNTEER_TERMS, type MemberEvent, type MemberEvents, type MemberMe, type MemberPlace, type MemberVolunteering, type StillToAsk } from "../lib/member-events";
@@ -30,7 +31,7 @@ import type { MemberLeaders, ResultInput } from "../lib/leaderboard";
 import { keepPage } from "./keep-page";
 import { sendInPieces } from "./upload";
 import type { MemberBuddies } from "../lib/buddies";
-import type { EntryInput, EntrySaved, MemberWorkbook, Side, WorkbookPage } from "../lib/workbook";
+import type { EntryInput, EntrySaved, MemberBookFront, MemberWorkbook, Side, WholeBook, WorkbookPage } from "../lib/workbook";
 import { SHARE_TERMS, type FitnessShare, type LoggedWorkout, type MemberFitness, type WorkoutInput } from "../lib/fitness";
 import type { LiftInput, MemberLifting } from "../lib/lifting";
 import type { BuiltLiftInput, BuiltWorkout, MyWorkout, MyWorkouts } from "../lib/member-workouts";
@@ -138,7 +139,10 @@ export const memberApi = {
   photoStatus: () => send<{ photo: boolean }>("/api/member/photo/status"),
   savePhoto: (jpeg: Blob) => keepPage(() => sendPhoto(jpeg)),
   call: () => send<MemberCall>("/api/member/call"),
-  askCall: (about: CallAbout, when: CallWhen) => post<MemberCall & { created: boolean }>("/call", { about, when }),
+  /** note: why they're asking, if they want to say. phone: a number to add or use from now on. */
+  askCall: (ask: { about: CallAbout; when: CallWhen; note?: string; phone?: string }) => post<MemberCall & { created: boolean; support: boolean }>("/call", ask),
+  phone: () => send<MemberPhone>("/api/member/phone"),
+  savePhone: (phone: string) => post<MemberPhone>("/phone", { phone }),
   zoomTested: () => post<{ zoomTestedOn: string }>("/zoom-tested"),
   /** First name, and whether WCF has them in a program: which pages they get. */
   me: () => send<MemberMe>("/api/member/me"),
@@ -229,6 +233,9 @@ export const memberApi = {
   /** The workbook in the lessons: refs come from the page it answered with. */
   workbook: () => send<MemberWorkbook>("/api/member/workbook"),
   workbookPage: (side: Side, n: number) => send<WorkbookPage>(`/api/member/workbook/${side}/${n}`),
+  /** The class workbook to look back at: its front page, and all of it to print or save. */
+  workbookFront: () => send<MemberBookFront>("/api/member/workbook/class"),
+  workbookAll: () => send<WholeBook>("/api/member/workbook/class/all"),
   workbookSave: (v: EntryInput) => (v.entry ? post : postOnce)<EntrySaved>("/workbook/save", { ...v }),
   workbookRemove: (entry: string) => post<{ ok: true }>("/workbook/remove", { entry }),
   workbookSeen: (side: Side, n: number) => post<{ ok: true }>("/workbook/seen", { side, n }),
@@ -384,6 +391,8 @@ export function memberError(e: unknown): string {
     case "bad_details": return "Check the details: pick what it is, a date that isn't in the future, and for a receipt an amount above $0.";
     case "nothing_shown": return "Tick and fill in what to do with your dog, who to call, or something about your health. Without one of them the page can't help anyone.";
     case "agree_first": return "Read what changed and tick that you understand first.";
+    case "own_phone": return PHONE_WORDS;
+    case "note_full": return "WCF already has your earlier notes, and there's no room for another. Someone from WCF will go over them with you on the call.";
     case "bad_phone": return "Check the phone numbers. Use digits, like (555) 010-0101.";
     case "bad_place": return "Type the time you started and where you were.";
     case "place_not_found": return "We couldn't find that address. Type the street, city and state, or just the ZIP code.";

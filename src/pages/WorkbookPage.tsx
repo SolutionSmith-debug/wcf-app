@@ -1,5 +1,5 @@
 import "../styles/workbook.css";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { Filter } from "../components/Filter";
 import { FirstRows } from "../components/FirstRows";
 import { PageTabs } from "../components/PageTabs";
@@ -12,11 +12,13 @@ import {
   BRANCHES, SIDE_LABEL, SIDES, WORKBOOK_MAX, branchName, byQuestion, cueProblems, cueWeeks, lessonName, lessonsOf, missingOn, promptProblems, saidByLesson,
   type Branch, type CueWords, type Faq, type Missing, type PromptWords, type Side, type StaffCue, type StaffCues, type StaffEntry, type StaffPrompt, type StaffQuestion, type StaffThought,
 } from "../lib/workbook";
-import { answerQuestion, getCues, getNotes, getPrompts, getQuestions, getSaid, getTabs, putWith, removeCue, removeFaq, saveCue, saveFaq, savePrompt, movedOn, turnCues, turnPrompt, workbookError } from "../lib/workbook-api";
+import { answerQuestion, getCues, getNotes, getPrompts, getQuestions, getSaid, getTabs, putWith, removeCue, removeFaq, saveCue, saveFaq, savePrompt, turnCues, turnPrompt, workbookError } from "../lib/workbook-api";
+import { Done, Waiting, useChange } from "./WorkbookParts";
+import { ReadingTab } from "./WorkbookReading";
 
-export type WorkbookTab = "questions" | "said" | "notes" | "faq" | "prompts" | "cues";
+export type WorkbookTab = "questions" | "said" | "notes" | "faq" | "prompts" | "cues" | "reading";
 const TABS: { key: WorkbookTab; label: string }[] = [
-  { key: "questions", label: "Questions" }, { key: "said", label: "What they said" }, { key: "notes", label: "Notes" }, { key: "faq", label: "Questions we get" }, { key: "prompts", label: "Prompts" }, { key: "cues", label: "Branch cues" },
+  { key: "questions", label: "Questions" }, { key: "said", label: "What they said" }, { key: "notes", label: "Notes" }, { key: "faq", label: "Questions we get" }, { key: "prompts", label: "Prompts" }, { key: "cues", label: "Branch cues" }, { key: "reading", label: "Reading" },
 ];
 const href = (tab: WorkbookTab, side: Side | null, n: number | null = null) => {
   const q = new URLSearchParams({ ...(tab === "questions" ? {} : { tab }), ...(side ? { side } : {}), ...(side && n !== null ? { n: String(n) } : {}) }).toString();
@@ -29,12 +31,12 @@ const LESSONS: WorkbookTab[] = ["said", "notes", "prompts"];
 /**
  * Workbook questions (staff): what members ask and say in the class and dog lessons, together in one place, the questions WCF
  * keeps getting, and the prompts members answer (Seth and A.J., Dec 24 2026). The class side is for the Class planning role, the
- * dogs' side for the Handler training role, and any admin keeps the prompts. Notes are for super
+ * dogs' side for the Handler training role, and any admin keeps the prompts, the branch cues and the reading. Notes are for super
  * admins, community moderators and whoever works on that side (Seth, Dec 24 2026); each look is logged, and the member's own page says that staff can read them.
  */
 export function WorkbookPage({ tab, side, n }: { tab: WorkbookTab; side: Side | null; n: number | null }) {
   const { data: mine, err, retry } = useData(getTabs, "workbook-tabs", { text: workbookError });
-  const tabs = TABS.filter(({ key }) => mine && (key === "notes" ? mine.notes.length : key === "cues" ? mine.admin || mine.sides.includes("class") : mine.sides.length || (key === "prompts" && mine.admin)));
+  const tabs = TABS.filter(({ key }) => mine && (key === "notes" ? mine.notes.length : key === "cues" || key === "reading" ? mine.admin || mine.sides.includes("class") : mine.sides.length || (key === "prompts" && mine.admin)));
   const now = tabs.find((t) => t.key === tab)?.key ?? tabs[0]?.key;
   return (
     <>
@@ -44,7 +46,7 @@ export function WorkbookPage({ tab, side, n }: { tab: WorkbookTab; side: Side | 
       </div>
       {!mine && <Waiting err={err} retry={retry} />}
       {tabs.length > 0 && <PageTabs label="Workbook questions" tabs={tabs.map((t) => ({ href: href(t.key, side, LESSONS.includes(t.key) ? n : null), label: t.label, on: t.key === now }))} />}
-      {now === "questions" ? <Questions side={side} /> : now === "said" || now === "notes" ? <Said key={now} tab={now} side={side} n={n} /> : now === "faq" ? <Common side={side} /> : now === "prompts" ? <Prompts side={side} n={n} /> : now === "cues" ? <Cues /> : null}
+      {now === "questions" ? <Questions side={side} /> : now === "said" || now === "notes" ? <Said key={now} tab={now} side={side} n={n} /> : now === "faq" ? <Common side={side} /> : now === "prompts" ? <Prompts side={side} n={n} /> : now === "cues" ? <Cues /> : now === "reading" ? <ReadingTab /> : null}
     </>
   );
 }
@@ -57,26 +59,6 @@ function Sides({ sides, side, tab }: { sides: Side[]; side: Side | null; tab: Wo
       {[null, ...SIDES].map((s) => <button key={s ?? "all"} type="button" className="chip" aria-pressed={side === s} onClick={() => navigate(href(tab, s))}>{s ? SIDE_LABEL[s] : "All"}</button>)}
     </Filter>
   );
-}
-const Waiting = ({ err, retry }: { err: string | null; retry: (() => void) | null }) => (err ? <LoadError err={err} retry={retry} /> : <p className="empty">Loading…</p>);
-
-/** What the last change did. It takes the focus, since the button that was pressed often goes away. */
-function Done({ text }: { text: string | null }) {
-  const ref = useRef<HTMLParagraphElement>(null);
-  useEffect(() => { if (text) ref.current?.focus(); }, [text]);
-  return text ? <p ref={ref} tabIndex={-1} className="notice-ok" role="status">{text}</p> : null;
-}
-/** One change at a time, with what went wrong kept beside what was being changed. onMoved: someone else changed it first, so the page is read again and says so. */
-function useChange(onMoved?: (why: string) => void) {
-  const [busy, setBusy] = useState(false);
-  const [bad, setBad] = useState<string | null>(null);
-  const run = async (work: () => Promise<void>) => {
-    if (busy) return;
-    setBusy(true);
-    setBad(null);
-    try { await work(); } catch (e) { if (onMoved && movedOn(e)) onMoved(workbookError(e)); else setBad(workbookError(e)); } finally { setBusy(false); }
-  };
-  return { busy, run, problem: bad && <p className="error" role="alert">{bad}</p> };
 }
 const Lines = ({ text }: { text: string }) => <p className="book-text">{text}</p>;
 

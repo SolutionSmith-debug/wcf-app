@@ -1,5 +1,5 @@
 import { ApiError, SIGNED_OUT_EVENT, errorText, send } from "./api";
-import { WORKBOOK_REFUSALS, isWorkbookRefusal, type Branch, type CueWords, type Faq, type PromptWords, type Side, type StaffCue, type StaffCues, type StaffNotes, type StaffPrompt, type StaffPrompts, type StaffQuestion, type StaffQuestions, type StaffSaid, type StaffTabs } from "./workbook";
+import { WORKBOOK_REFUSALS, isWorkbookRefusal, type Branch, type CueWords, type Faq, type PartWords, type PromptWords, type Side, type StaffCue, type StaffCues, type StaffNotes, type StaffPart, type StaffPrompt, type StaffPrompts, type StaffQuestion, type StaffQuestions, type StaffReading, type StaffSaid, type StaffTabs } from "./workbook";
 
 async function call<T>(path: string, body?: unknown): Promise<T> {
   try {
@@ -31,6 +31,11 @@ export const getCues = () => call<StaffCues>("/cues");
 export const saveCue = (c: StaffCue | null, v: CueWords) => call<StaffCues>("/cues", { id: c?.id ?? null, version: c?.version ?? null, ...v });
 export const turnCues = (branch: Branch, to: "show" | "hide") => call<StaffCues>(`/cues/${to}`, { branch });
 export const removeCue = (c: StaffCue) => call<StaffCues>(`/cues/${at(c.id)}/remove`, { version: c.version });
+
+export const getReading = () => call<StaffReading>("/reading");
+export const savePart = (p: StaffPart | null, v: PartWords) => call<StaffReading>("/reading", { id: p?.id ?? null, version: p?.version ?? null, ...v });
+export const turnParts = (parts: StaffPart[], to: "show" | "hide") => call<StaffReading>(`/reading/${to}`, { parts: parts.map(({ id, version }) => ({ id, version })) });
+export const removePart = (p: StaffPart) => call<StaffReading>(`/reading/${at(p.id)}/remove`, { version: p.version });
 
 /** Someone else got there first: the page has to be read again. */
 export const movedOn = (e: unknown): boolean => e instanceof ApiError && (e.code === "changed" || e.code === "answered" || e.code === "used" || e.code === "not_found");

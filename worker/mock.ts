@@ -23,6 +23,8 @@ interface MockOutreach {
   assignedToId?: string | null; followUpOn?: string | null;
   /** In the "Couldn't reach them" group (WCF_OutreachRetry). */
   trying?: Trying | null;
+  /** What they wrote with "Ask WCF to call me". */
+  memberNote?: string | null;
 }
 
 /** The rule as it ships: 2 days apart, 5 at most. The sample has them switched on. */
@@ -67,7 +69,8 @@ function seed(): MockOutreach[] {
     { id: "a0XSAMPLE000006", ref: "OUT-00106", reason: "Partnership Inquiry", track: "community", status: "Pending Outreach", personId: "003SAMPLE0000006", personName: "Riverside VFW Post", openedDaysAgo: 3, lastUpdateDaysAgo: null, lastUpdateBy: null, log: [`${s(3)} | System | Opened: Partnership Inquiry`] },
     { id: "a0XSAMPLE000007", ref: "OUT-00107", reason: "Service Dog Application", track: "k9", status: "Pending Outreach", personId: "003SAMPLE0000005", personName: "Tom Okafor", openedDaysAgo: 5, lastUpdateDaysAgo: null, lastUpdateBy: null, log: [`${s(5)} | System | Opened: Service Dog Application (Fee Paid)`] },
     { id: "a0XSAMPLE000008", ref: "OUT-00108", reason: "Website Inquiry", track: "community", status: "Pending Outreach", personId: null, personName: "Priya Nandan", phone: "(555) 010-3348", email: "priya.n@example.com", details: "Contact Us form. Prefers email. Message: How can my office volunteer at the next pack-out?", openedDaysAgo: 0, lastUpdateDaysAgo: null, lastUpdateBy: null, log: [`${s(0)} | System | Opened: Website Inquiry`] },
-    { id: "a0XSAMPLE000010", ref: "OUT-00110", reason: "Call Request", track: "resiliency", status: "Pending Outreach", personId: "003SAMPLE0000002", personName: "Dana Whitfield", openedDaysAgo: 0, lastUpdateDaysAgo: null, lastUpdateBy: null, log: [`${s(0)} | Member, in the WCF app | Asked for a call. About: A check-in. Best time: Afternoon (Eastern)`] },
+    { id: "a0XSAMPLE000010", ref: "OUT-00110", reason: "Call Request", track: "resiliency", status: "Pending Outreach", personId: "003SAMPLE0000002", personName: "Dana Whitfield", openedDaysAgo: 0, lastUpdateDaysAgo: null, lastUpdateBy: null, log: [`${s(0)} | Member, in the WCF app | Asked for a call. About: A check-in. Best time: Afternoon (Eastern). Left a note`],
+      memberNote: "I have a question about the next check-in.\nAfter 3 is easiest, I pick up my kids before that." },
     { id: "a0XSAMPLE000009", ref: "OUT-00109", reason: "Volunteer Application", track: "community", status: "Follow-up Complete", personId: "003SAMPLE0000004", personName: "Alicia Moreno", openedDaysAgo: 14, lastUpdateDaysAgo: 12, lastUpdateBy: "Sample Coordinator", log: [`${s(12)} | Sample Coordinator | Follow-up Complete`, `${s(14)} | System | Opened: Volunteer Application`] },
     { id: "a0XSAMPLE000011", ref: "OUT-00111", reason: "High-Risk Result", track: "resiliency", status: "Unable to Reach", personId: "003SAMPLE0000003", personName: "Marcus Bell", openedDaysAgo: 6, lastUpdateDaysAgo: 4, lastUpdateBy: "Sample Coordinator", trying: trying(4, 2), log: [`${s(1)} | WCF, automatic | Automatic email 2 of 5 sent`, `${s(3)} | WCF, automatic | Automatic email 1 of 5 sent`, `${s(4)} | Sample Coordinator | Unable to Reach: Called twice, no answer`, `${s(6)} | System | Opened: High-Risk Result`] },
     { id: "a0XSAMPLE000012", ref: "OUT-00112", reason: "Volunteer Application", track: "community", status: "Unable to Reach", personId: null, personName: "Robin Lindqvist", phone: "(555) 010-6120", email: "r.lindqvist@example.com", openedDaysAgo: 16, lastUpdateDaysAgo: 12, lastUpdateBy: "Sample Coordinator", trying: trying(12, 5, { state: "decide", why: "max", lastOn: ymd(3), nextOn: null }), log: [`${s(1)} | WCF, automatic | Automatic emails ended: no answer to the last one`, `${s(12)} | Sample Coordinator | Unable to Reach`, `${s(16)} | System | Opened: Volunteer Application`] },
@@ -102,7 +105,7 @@ function nextAction(o: MockOutreach): string {
   if (o.reason === "High-Risk Result") return o.status === "Contacted" ? "Finish the follow-up call" : "Call today";
   if (o.reason === "Service Dog Application") return "Call the applicant about next steps";
   if (o.reason === "New Interest") return "Welcome call and intake reminder";
-  if (o.reason === "Call Request") return "Call them back: they asked in the app";
+  if (o.reason === "Call Request") return o.memberNote ? "Call them back: read their note first" : "Call them back: they asked in the app";
   return "Reply to the inquiry";
 }
 
@@ -218,6 +221,7 @@ export function mockPerson(id: string, track: TrackKey | null = null): PersonDat
       lastUpdateOn: o.lastUpdateDaysAgo === null ? null : iso(o.lastUpdateDaysAgo), lastUpdateBy: o.lastUpdateBy,
       log: o.log, open: OPEN(o), trying: o.trying ?? null,
       assignedToId: o.assignedToId ?? null, assignedToName: staffName(o.assignedToId), followUpOn: o.followUpOn ?? null,
+      memberNote: o.memberNote ?? null,
     })),
     salesforceUrl: "#sample-data",
     canViewScores: track === null,
@@ -574,6 +578,8 @@ export function mockMemberCourse(): Record<string, unknown> {
 
 // ── the sample member's call request and ratings (local sample data only, kept until the dev server restarts) ──
 const sampleCalls = new Map<string, string>();
+const samplePhones = new Map<string, string>();
+const watched = (s: string): boolean => /sample watch phrase/i.test(s);
 const sampleZoom = new Map<string, string>();
 /** Like WCF_MemberApi /zoom-tested: the first day counts. null = no class to stamp (the second sample person). */
 export function mockZoomTested(contactId: string): Record<string, unknown> | null {
@@ -584,18 +590,25 @@ export function mockZoomTested(contactId: string): Record<string, unknown> | nul
 const sampleRatings = new Map<string, Map<number, number>>();
 
 /** Like WCF_MemberApi /call. Asking adds a "Call Request" to the sample staff work, so both sides can be tried locally. */
-export function mockMemberCall(contactId: string, ask?: { about: string; when: string }): Record<string, unknown> {
+export function mockMemberCall(contactId: string, ask?: { about: string; when: string; note?: string; phone?: string }): Record<string, unknown> {
   let created = false;
+  if (ask?.phone) samplePhones.set(contactId, ask.phone);
   if (ask && !sampleCalls.has(contactId)) {
     sampleCalls.set(contactId, todayEt());
     const p = PEOPLE[contactId];
     const at = new Date().toISOString().slice(0, 16).replace("T", " ");
     store.push({ id: `a0XSAMPLE${String(100 + store.length).padStart(6, "0")}`, ref: `OUT-00${200 + store.length}`, reason: "Call Request", track: "resiliency",
       status: "Pending Outreach", personId: contactId, personName: p?.name ?? "Sample Member", openedDaysAgo: 0, lastUpdateDaysAgo: null, lastUpdateBy: null,
-      log: [`${at} | Member, in the WCF app | Asked for a call. About: ${ask.about}. Best time: ${ask.when} (Eastern)`] });
+      log: [`${at} | Member, in the WCF app | Asked for a call. About: ${ask.about}. Best time: ${ask.when} (Eastern)${ask.note ? ". Left a note" : ""}`], memberNote: ask.note ?? null });
     created = true;
   }
-  return { contactId, waiting: sampleCalls.has(contactId), askedOn: sampleCalls.get(contactId) ?? null, phoneEnding: contactId.endsWith("2") ? null : "2231", ...(ask ? { created } : {}) };
+  const ending = samplePhones.get(contactId)?.slice(-4) ?? (contactId.endsWith("2") ? null : "2231");
+  return { contactId, waiting: sampleCalls.has(contactId), askedOn: sampleCalls.get(contactId) ?? null, phoneEnding: ending, ...(ask ? { created, support: !!ask.note && watched(ask.note) } : {}) };
+}
+/** Like WCF_MemberApi /phone. */
+export function mockMemberPhone(contactId: string, phone: string): Record<string, unknown> {
+  samplePhones.set(contactId, phone);
+  return mockMemberCall(contactId);
 }
 /** Like WCF_MemberApi /rate: one rating per session, tapping again changes it. */
 export function mockMemberRate(contactId: string, week: number, rating: number): Record<string, unknown> {
@@ -614,12 +627,14 @@ export function mockMemberClass(contactId: string, today: string): Record<string
   };
   const base = { contactId, course: mockMemberCourse(), ratings: [...(sampleRatings.get(contactId) ?? new Map<number, number>())].map(([week, rating]) => ({ week, rating })) };
   if (contactId.endsWith("2")) return { ...base, cohort: null, checkins: [] };
+  // The sample graduate's class ended two weeks ago; the others are in Week 3.
+  const graduate = contactId === SAMPLE_GRADUATE, first = graduate ? -56 : -14;
   return {
     ...base,
     cohort: {
-      name: "Sample Cohort (January)", status: "Active", finished: false, startDate: day(-14), endDate: day(28),
+      name: graduate ? "Sample Cohort (November)" : "Sample Cohort (January)", status: graduate ? "Completed" : "Active", finished: graduate, startDate: day(first), endDate: day(first + 42),
       startTime: "19:00", minutes: 90,
-      sessions: SAMPLE_WEEKS.map((_, i) => ({ week: i + 1, date: day(-14 + 7 * i) })),
+      sessions: SAMPLE_WEEKS.map((_, i) => ({ week: i + 1, date: day(first + 7 * i) })),
       joinUrl: "https://example.zoom.us/w/0000000000?tk=SAMPLE", team: "Bravo", teamChatUrl: "https://chat.google.com/room/SAMPLE",
       zoomTestedOn: sampleZoom.get(contactId) ?? null,
     },

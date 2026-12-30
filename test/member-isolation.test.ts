@@ -337,11 +337,16 @@ function salesforce() {
         const id = u.searchParams.get("contact") ?? "";
         return calls[id] ? json({ contactId: id, ...calls[id], phoneEnding: "4321", phone: "(555) 010-4321", details: "staff leak" }) : json({ error: "not_found" }, 404);
       }
-      const b = JSON.parse(String(init?.body)) as { contact: string };
+      const b = JSON.parse(String(init?.body)) as { contact: string; note?: string };
       if (u.search || !calls[b.contact]) return json({ error: "not_found" }, 404);
+      if (b.note === "one too many") return json({ error: "note_full" }, 409);
       const created = !calls[b.contact].waiting;
       calls[b.contact] = { waiting: true, askedOn: "2026-12-21" };
-      return json({ contactId: b.contact, ...calls[b.contact], phoneEnding: "4321", created, outreachId: "a0XWK0000000LEAKAA" });
+      return json({ contactId: b.contact, ...calls[b.contact], phoneEnding: "4321", created, support: b.note === "hard day", outreachId: "a0XWK0000000LEAKAA", note: b.note });
+    }
+    if (u.pathname === "/services/apexrest/wcfmember/v1/phone") {
+      const b = JSON.parse(String(init?.body)) as { contact: string; phone: string };
+      return json({ contactId: b.contact, waiting: true, askedOn: "2026-12-21", phoneEnding: b.phone.slice(-4), phone: b.phone, old: "(555) 010-4321" });
     }
     if (u.pathname === "/services/apexrest/wcfmember/v1/rate") {
       const b = JSON.parse(String(init?.body)) as { contact: string; week: number; rating: number };
@@ -790,24 +795,31 @@ describe("a member sees their own record and nothing else", () => {
     }
   });
 
-  it("\"Ask WCF to call me\" asks for the session's own Contact, with two fixed choices and nothing typed", async () => {
+  it("\"Ask WCF to call me\" asks for the session's own Contact, with two fixed choices, a note and a number if they add them", async () => {
     const seen = salesforce();
     const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
     expect(await (await a.go("/api/member/call")).json()).toEqual({ waiting: false, askedOn: null, phoneEnding: "4321" });
-    for (const bad of [{}, { about: "class" }, { about: "class", when: "any", note: "please call" }, { about: "I am not ok", when: "any" }, { about: "class", when: "now" },
+    for (const bad of [{}, { about: "class" }, { about: "class", when: "any", details: "please call" }, { about: "class", when: "any", note: 5 }, { about: "class", when: "any", note: "x".repeat(1001) }, { about: "class", when: "any", phone: "call me" }, { about: "class", when: "any", phone: null }, { about: "I am not ok", when: "any" }, { about: "class", when: "now" },
       { about: ["class"], when: "any" }, [], "class"]) {
       expect((await a.go("/api/member/call", { method: "POST", body: bad })).status, JSON.stringify(bad)).toBe(400);
     }
     const r = await a.post("/api/member/call", { about: "checkin", when: "evening" });
-    expect(r).toEqual({ status: 200, body: { waiting: true, askedOn: "2026-12-21", phoneEnding: "4321", created: true } });
+    expect(r).toEqual({ status: 200, body: { waiting: true, askedOn: "2026-12-21", phoneEnding: "4321", created: true, support: false } });
     expect((await a.post("/api/member/call", { about: "other", when: "any" })).body).toMatchObject({ waiting: true, created: false });
+    // The note goes to Salesforce cleaned up and doesn't come back; the number goes in the form WCF keeps.
+    expect(await a.post("/api/member/call", { about: "dog", when: "any", note: " hard\u0007day \r\n", phone: "352.555.0143" })).toEqual({ status: 200, body: { waiting: true, askedOn: "2026-12-21", phoneEnding: "4321", created: false, support: true } });
+    expect((await a.post("/api/member/call", { about: "dog", when: "any", note: "hard day" })).body).toMatchObject({ support: true });
+    expect(await a.post("/api/member/call", { about: "dog", when: "any", note: "one too many" })).toEqual({ status: 409, body: { error: "note_full" } });
     // Bo's request is his own.
     expect(await (await b.go("/api/member/call")).json()).toMatchObject({ waiting: false });
     const posts = seen.filter((s) => s.url.endsWith("/wcfmember/v1/call") && s.method === "POST");
-    expect(posts.map((s) => JSON.parse(s.body!))).toEqual([{ contact: CONTACT_A, about: "checkin", when: "evening" }, { contact: CONTACT_A, about: "other", when: "any" }]);
+    expect(posts.map((s) => JSON.parse(s.body!))).toEqual([{ contact: CONTACT_A, about: "checkin", when: "evening" }, { contact: CONTACT_A, about: "other", when: "any" },
+      { contact: CONTACT_A, about: "dog", when: "any", note: "hard day", phone: "(352) 555-0143" }, { contact: CONTACT_A, about: "dog", when: "any", note: "hard day" }, { contact: CONTACT_A, about: "dog", when: "any", note: "one too many" }]);
     expect(seen.filter((s) => s.url.includes("/wcfmember/v1/call?")).map((s) => new URL(s.url).searchParams.get("contact"))).toEqual([CONTACT_A, CONTACT_B]);
-    const log = (await env.DB.prepare("SELECT action, record_id, detail FROM audit_log WHERE action = 'member.call' ORDER BY id").all()).results;
-    expect(log).toEqual([{ action: "member.call", record_id: CONTACT_A, detail: "asked for a call" }, { action: "member.call", record_id: CONTACT_A, detail: "already waiting" }]);
+    const log = (await env.DB.prepare("SELECT action, record_id, detail FROM audit_log WHERE action IN ('member.call', 'member.phone') ORDER BY id").all()).results;
+    // The steps only: never the note, that it had a watch phrase in it, or the number.
+    const step = (action: string, detail: string) => ({ action, record_id: CONTACT_A, detail });
+    expect(log).toEqual([step("member.call", "asked for a call"), step("member.call", "already waiting"), step("member.call", "already waiting"), step("member.phone", "saved a phone number"), step("member.call", "already waiting")]);
     expect((await new Browser(e).go("/api/member/call")).status).toBe(401);
     // A wrong or unnamed answer shows nothing.
     for (const bad of [{ waiting: true, askedOn: "2026-12-21", phoneEnding: "4321", contactId: CONTACT_B }, { waiting: true }]) {
@@ -816,6 +828,27 @@ describe("a member sees their own record and nothing else", () => {
       expect((await a.go("/api/member/call")).status).toBe(502);
       expect((await a.go("/api/member/call", { method: "POST", body: { about: "class", when: "any" } })).status).toBe(502);
     }
+  });
+
+  it("a member's own phone number goes on their own Contact, and only its end comes back", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    expect(await (await a.go("/api/member/phone")).json()).toEqual({ phoneEnding: "4321" });
+    for (const [bad, error] of [[{}, "bad_request"], [{ phone: "call me" }, "own_phone"], [{ phone: 3525550143 }, "own_phone"], [{ phone: "555-0100" }, "own_phone"], [{ phone: "352-555-0143", contact: CONTACT_B }, "bad_request"], [{ phone: "352-555-0143", contactId: CONTACT_B }, "bad_request"], [[], "bad_request"]] as const) {
+      expect(await a.post("/api/member/phone", bad), JSON.stringify(bad)).toEqual({ status: 400, body: { error } });
+    }
+    expect((await a.post(`/api/member/phone?contact=${CONTACT_B}`, { phone: "352-555-0143" })).status).toBe(400);
+    expect((await a.go(`/api/member/phone?contact=${CONTACT_B}`)).status).toBe(400);
+    expect((await a.go(`/api/member/phone/${CONTACT_B}`)).status).toBe(404);
+    expect(await a.post("/api/member/phone", { phone: "+1 352 555 0143" })).toEqual({ status: 200, body: { phoneEnding: "0143" } });
+    expect(await a.post("/api/member/phone", { phone: "+44 20 7946 0958" })).toEqual({ status: 200, body: { phoneEnding: "0958" } });
+    expect(seen.filter((s) => s.url.endsWith("/wcfmember/v1/phone")).map((s) => JSON.parse(s.body!))).toEqual([{ contact: CONTACT_A, phone: "(352) 555-0143" }, { contact: CONTACT_A, phone: "+442079460958" }]);
+    expect((await env.DB.prepare("SELECT record_id, detail FROM audit_log WHERE action = 'member.phone'").all()).results).toEqual(Array(2).fill({ record_id: CONTACT_A, detail: "saved a phone number" }));
+    expect((await new Browser(e).go("/api/member/phone")).status).toBe(401);
+    vi.restoreAllMocks();
+    outside((u) => (u.pathname === "/services/oauth2/token" ? json({ access_token: "svc-x" }) : json({ contactId: CONTACT_B, phoneEnding: "9999" })));
+    expect((await a.go("/api/member/phone")).status).toBe(502);
+    expect((await a.go("/api/member/phone", { method: "POST", body: { phone: "352-555-0143" } })).status).toBe(502);
   });
 
   it("a session rating goes with a one-way key, never the Contact, and only for the member's own class", async () => {
@@ -4233,6 +4266,10 @@ describe("the workbook: a member reaches only what they wrote", () => {
     calls.push({ route, contact, body: b });
     if (refuseWith) return json({ error: refuseWith }, 409);
     if (route === "all") return json({ contactId, places: [{ side: "class", n: 3, written: 1, news: 1, who: "Ann Example" }] });
+    if (route === "book") return json({
+      contactId, who: "Ann Example", missing: 0, weeks: [{ n: 3, title: "Weather" }], reading: [{ id: "a5TWK0000000R1AAAA", week: 3, title: "Slow down", when: null, body: "Walk slower.", order: 1, createdById: STAFF }],
+      carried: [{ n: 2, asked: "What did you keep?", text: own === NOTE_A ? "ann's words" : "bo's words", id: own }], entries: [{ ...row(own), n: 3, place: null }],
+    });
     if (route === "lesson") return json({
       contactId, side: u.searchParams.get("side"), n: Number(u.searchParams.get("n")), title: "Weather", waiting: 4,
       prompts: [{ id: PROMPT, section: null, text: "What does it mean to you?", help: null, shared: true, again: false, every: true, answers: 12 }],
@@ -4256,12 +4293,12 @@ describe("the workbook: a member reaches only what they wrote", () => {
     world();
     const a = await join(CONTACT_A, "ann@example.org");
     expect((await (await a.go("/api/member/session")).json<{ workbookOpen: boolean }>()).workbookOpen).toBe(false);
-    for (const p of ["", "/class/3"]) expect((await a.go(`${W}${p}`)).status, p).toBe(503);
+    for (const p of ["", "/class", "/class/all", "/class/3"]) expect((await a.go(`${W}${p}`)).status, p).toBe(503);
     for (const p of PATHS) expect((await a.post(`${W}/${p}`, good)).status, p).toBe(503);
     expect((await new Browser(ew).go(W)).status).toBe(401);
     part[CONTACT_B] = { ...part[CONTACT_B], program: false };
     const b = await join(CONTACT_B, "bo@example.org", ew);
-    for (const p of ["", "/class/3", "/dogs/1"]) expect((await b.go(`${W}${p}`)).status, p).toBe(404);
+    for (const p of ["", "/class", "/class/all", "/class/3", "/dogs/1"]) expect((await b.go(`${W}${p}`)).status, p).toBe(404);
     for (const p of PATHS) expect((await b.post(`${W}/${p}`, good)).status, p).toBe(404);
     expect(calls).toEqual([]);
   });
@@ -4281,6 +4318,35 @@ describe("the workbook: a member reaches only what they wrote", () => {
     expect(a.entries[1].prompt).toBe(a.prompts[0].ref);
     expect(JSON.stringify(a)).not.toMatch(/a5[NQRS]WK|003WK|005WK|Pat Staff|Ann Example|bo's|faq|answers|waiting/);
     expect(await (await x.go(W)).json()).toEqual({ places: [{ side: "class", n: 3, written: 1, news: 1 }] });
+  });
+
+  it("gives the whole workbook with their own words only, however someone else's record is asked for", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org", ew), b = await join(CONTACT_B, "bo@example.org", ew);
+    for (const [who, contact, own, other] of [[a, CONTACT_A, "ann's", "bo's"], [b, CONTACT_B, "bo's", "ann's"]] as const) {
+      calls = [];
+      const front = await (await who.go(`${W}/class`)).json<{ book: { weeks: { n: number; written: number; news: number }[]; carried: object[] } }>(), whole = await (await who.go(`${W}/class/all`)).json<{ entries: object[]; reading: object[] }>();
+      expect(calls.map((x) => [x.route, x.contact])).toEqual([["book", contact], ["book", contact]]);
+      expect(front.book.weeks.find((w) => w.n === 3)).toMatchObject({ written: 1, news: 1 });
+      expect(front.book.carried).toEqual([{ n: 2, asked: "What did you keep?", text: `${own} words` }]);
+      expect(whole.entries).toEqual([{ n: 3, kind: "Question", topic: null, asked: null, text: `${own} words`, on: "2026-12-20", answered: true, answer: "An answer." }]);
+      expect(JSON.stringify([front, whole])).not.toMatch(new RegExp(`${other}|a5[NQRST]WK|003WK|005WK|Pat Staff|Ann Example`));
+    }
+    calls = [];
+    for (const p of ["/class", "/class/all"]) for (const q of ["contact", "contactId", "id"]) expect((await a.go(`${W}${p}?${q}=${CONTACT_B}`)).status, `${p} ${q}`).toBe(400);
+    expect(calls).toEqual([]);
+    answerFor = CONTACT_B;
+    for (const p of ["/class", "/class/all"]) expect((await a.go(`${W}${p}`)).status, p).toBe(502);
+  });
+
+  it("says when it opens to someone who isn't in a class yet, and nothing else", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org", ew);
+    workbookFake = () => json({ error: "not_found" }, 404);
+    expect(await (await a.go(`${W}/class`)).json()).toEqual({ book: null });
+    expect((await a.go(`${W}/class/all`)).status).toBe(404);
+    workbookFake = () => json({ error: "boom" }, 500);
+    expect((await a.go(`${W}/class`)).status).toBe(502);
   });
 
   it("refuses someone else's words, a made-up record, and anything that names a record or a person", async () => {

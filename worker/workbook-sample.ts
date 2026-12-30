@@ -2,6 +2,7 @@
 // question the sample member asks is one the sample staff member can answer. Every prompt, name and word here is invented:
 // WCF's own prompts are course material and live in Salesforce only.
 
+import { mockLessons } from "./checkin-mock";
 import { mockTraining } from "./training-mock";
 import { list } from "./donor-data";
 import { isLesson, type Branch, type EntryKind, type Side, type WorkbookCue } from "../src/lib/workbook";
@@ -25,8 +26,8 @@ interface Entry {
 }
 interface Common { id: string; side: Side | null; question: string; answer: string | null }
 
-const next = { p: 0, e: 0, f: 0, c: 0 };
-const id = (k: keyof typeof next): string => `${{ p: "a1P", e: "a1W", f: "a1Q", c: "a1C" }[k]}SAMPLE${String(++next[k]).padStart(6, "0")}`;
+const next = { p: 0, e: 0, f: 0, c: 0, r: 0 };
+const id = (k: keyof typeof next): string => `${{ p: "a1P", e: "a1W", f: "a1Q", c: "a1C", r: "a1R" }[k]}SAMPLE${String(++next[k]).padStart(6, "0")}`;
 const prompt = (p: Partial<Prompt> & Pick<Prompt, "text">): Prompt => ({ id: id("p"), side: null, n: null, section: null, help: null, shared: false, again: false, carry: false, order: next.p * 10, shown: true, edits: 0, ...p });
 const prompts: Prompt[] = [
   prompt({ side: "class", n: 3, section: "Before you set out", text: "Which part of the trail do you expect to be hardest?" }),
@@ -42,6 +43,23 @@ const prompts: Prompt[] = [
   prompt({ side: "class", n: 7, section: "The next trail", text: "In your own words: what did these walks teach you?" }),
   prompt({ side: "class", n: 7, section: "The next trail", text: "Where will you walk next, and who is coming?", help: "The trail. The day. The first thing you’ll pack." }),
 ];
+
+interface Part { id: string; week: number | null; title: string; when: string | null; body: string; order: number; shown: boolean; edits: number }
+const part = (week: number | null, title: string, when: string | null, body: string, shown = true): Part => ({ id: id("r"), week, title, when, body, order: next.r * 10, shown, edits: 0 });
+/** What the sample weeks have to read: all invented, all about a hike, with each kind of mark the pages know. */
+const parts: Part[] = [
+  part(1, "What a good pack is, and isn’t", null, "A good pack is one you can carry all day. It isn’t the one with the most in it.\n\n| It is | It isn’t |\n| Light enough to forget about | Everything you own |\n| Packed the night before | Packed in the parking lot |\n| Yours to change as you go | A test of how strong you are |"),
+  part(1, "Before, during and after a walk", "you have a walk coming up and don’t know where to start", "[flow]\n- Before: check the weather and tell someone where you’ll be.\n- During: stop before you’re tired.\n- After: dry your boots and say how it went.\n\n## Try it\n\n1. Pick one short walk this week.\n2. Tell one person about it.\n3. Write down what you’d change."),
+  part(2, "Landmarks", "you’ve lost track of where you are", "Stop walking. Look for the last thing you were sure of.\n\n- Something tall\n- Something that doesn’t move\n- Something you’d know from the other side"),
+  part(3, "How weather, pace and mood push each other", "one bad mile is turning into a bad day", "Each one changes the next, and it goes round again. You can step in at any point.\n\n[loop]\n- The weather turns\n- You walk faster\n- You get tired\n- Everything looks worse\n\nSlowing down is the easiest place to start."),
+  part(4, "Is it a cloud, or the weather?", "you’re sure the whole day is ruined", "A made-up page about one cloud. Look at the rest of the sky before you decide."),
+  part(6, "A week that keeps you walking", null, "| Habit | Keep it small |\n| Sleep | Boots by the door, lights out at the same time |\n| Food | Something warm before you leave |\n| Company | One person who’ll ask how it went |"),
+  part(null, "After the last walk", null, "The trail stays where it is. Come back to any page here when you need it.\n\n## The first month\n\n- One walk a week.\n- One message to someone from the group."),
+  part(null, "Who to call from the trail", "you need another person, not another page", "A made-up list. The real one comes from Salesforce."),
+  part(5, "A draft page nobody sees yet", null, "Still being written.", false),
+];
+const everythingToRead = (all: boolean) => [...parts.filter((p) => all || p.shown), ...mockLessons().map((l) => ({ lesson: l.key, week: Number(l.week), title: l.title, when: l.key === "rest-stops" ? "you’re running on empty" : null, body: l.body, order: 500 }))]
+  .sort((a, b) => (a.week ?? 8) - (b.week ?? 8) || a.order - b.order);
 
 /** Invented, like everything here: a made-up term for each branch every week, and three more on its full list. */
 const TERMS: Record<Branch, string> = { Army: "RUCK", Marines: "TREAD", Navy: "BUOY", "Air Force": "GLIDE", "Space Force": "ORBIT", "Coast Guard": "TIDE" };
@@ -132,17 +150,23 @@ export function sampleMemberWorkbook(path: string, contactId: string, b: Record<
     entries.splice(entries.indexOf(own()), 1);
     return out({ removed: true });
   }
+  const mineAgain = () => prompts.filter((p) => p.carry).sort((x, y) => x.n! - y.n!).flatMap((p) => {
+    const e = mine.find((x) => x.prompt === p.id);
+    return e || p.shown ? [{ n: p.n, asked: p.text, text: e?.text ?? null }] : [];
+  });
+  if (path === "/book") {
+    return out({
+      weeks: [1, 2, 3, 4, 5, 6, 7].map((w) => ({ n: w, title: titleOf("class", w) })), reading: everythingToRead(false), carried: mineAgain(), missing: 0,
+      entries: mine.filter((e) => e.side === "class").reverse().map((e) => ({ ...row(e), place: prompts.find((p) => p.id === e.prompt)?.order ?? null })),
+    });
+  }
   const side = b.side as Side, n = b.n as number;
   if (!isLesson(side, n) || (side === "dogs" && (stateOf(contactId, n)?.state ?? "locked") === "locked")) throw new SampleStop(404, "not_found");
   const here = prompts.filter((p) => p.shown && (p.side === null || p.side === side) && (p.n === null || p.n === n)).sort((x, y) => x.order - y.order);
   if (path === "/lesson") {
-    const mineAgain = prompts.filter((p) => p.carry).sort((x, y) => x.n! - y.n!).flatMap((p) => {
-      const e = mine.find((x) => x.prompt === p.id);
-      return e || p.shown ? [{ n: p.n, asked: p.text, text: e?.text ?? null }] : [];
-    });
     return out({
       side, n, title: titleOf(side, n), prompts: here.map((p) => ({ ...p, every: p.n === null })), entries: mine.filter((e) => e.side === side && e.n === n).reverse().map(row),
-      ...(side === "class" ? { cues: cues.filter((x) => x.shown && (x.week === null || x.week === n)), branches: SERVED[contactId] ?? [], ...(n === 7 ? { carried: mineAgain } : {}) } : {}),
+      ...(side === "class" ? { cues: cues.filter((x) => x.shown && (x.week === null || x.week === n)), branches: SERVED[contactId] ?? [], reading: everythingToRead(false).filter((r) => r.week === n), ...(n === 7 ? { carried: mineAgain() } : {}) } : {}),
     });
   }
   if (path === "/seen") {
@@ -202,7 +226,29 @@ export function sampleStaffWorkbook(path: string, b: Record<string, unknown> | n
   if (path === "/prompts") return { sides, admin: true, prompts: [...prompts].sort((x, y) => x.order - y.order).map(view) };
   const cueList = () => ({ admin: true, cues: cues.map((x) => ({ ...x, version: `sample${String(x.edits).padStart(4, "0")}` })) });
   if (path === "/cues") return cueList();
+  const versionOf = (x: { edits: number }) => `sample${String(x.edits).padStart(4, "0")}`;
+  const readingList = () => ({ admin: true, parts: everythingToRead(true).flatMap((p) => ("id" in p ? [{ ...p, version: versionOf(p) }] : [])), lessons: everythingToRead(true).filter((p) => "lesson" in p) });
+  if (path === "/reading") return readingList();
   if (!b) throw new SampleStop(404, "not_found");
+  if (path.startsWith("/reading/")) {
+    const same = (asks: Record<string, unknown>): Part => {
+      const x = find(parts, asks.id);
+      if (versionOf(x) !== asks.version) throw new SampleStop(409, "changed");
+      return x;
+    };
+    if (path === "/reading/show" || path === "/reading/hide") {
+      for (const x of (b.parts as Record<string, unknown>[]).map(same)) Object.assign(x, { shown: path === "/reading/show", edits: x.edits + 1 });
+    } else {
+      const { id: rid, version: _version, ...words } = b;
+      const x = rid === null ? null : same(b);
+      if (path === "/reading/remove") {
+        if (x!.shown) throw new SampleStop(409, "changed");
+        parts.splice(parts.indexOf(x!), 1);
+      } else if (x) Object.assign(x, words, { edits: x.edits + 1 });
+      else parts.push({ ...part(null, "", null, "", false), ...(words as Pick<Part, "week" | "title" | "when" | "body" | "order">) });
+    }
+    return readingList();
+  }
   if (path.startsWith("/cues/")) {
     const { id: cid, version: at, ...words } = b;
     if (path === "/cues/show" || path === "/cues/hide") for (const x of cues) { if (x.branch === b.branch) Object.assign(x, { shown: path === "/cues/show", edits: x.edits + 1 }); }

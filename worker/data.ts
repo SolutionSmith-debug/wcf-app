@@ -294,6 +294,7 @@ function cleanOutreach(x: unknown): OutreachEntry {
     assignedToId: idOrNull(o.assignedToId),
     assignedToName: strOrNull(o.assignedToName, 120),
     followUpOn: ymdOrNull(o.followUpOn),
+    memberNote: strOrNull(o.memberNote, 4000),
   };
 }
 

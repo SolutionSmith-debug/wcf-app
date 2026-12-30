@@ -1,0 +1,27 @@
+/* WCF's longer texts with their steps, figures and tables (src/components/ReadBlocks.tsx): the workbook and its staff tab. */
+.read-part { max-width: 72ch; }
+.read-part > :first-child { margin-top: 0; }
+.read-part + .read-part { margin-top: 18px; }
+.read-part :is(h4, h5) { margin: 0 0 6px; font-size: 17px; }
+.read-part p { margin: 0 0 12px; }
+
+.read-steps { margin: 12px 0; padding-left: 26px; }
+.read-steps li { margin: 8px 0; padding-left: 4px; }
+.read-steps li::marker { font-weight: 700; }
+
+/* A figure: boxes joined by arrows, one under the other. A loop has a line down its side that leads from the last back to the first. */
+.read-fig { margin: 14px 0; max-width: 560px; }
+.read-fig ol { position: relative; list-style: none; margin: 0; padding: 0; display: grid; gap: 24px; }
+.read-fig li { position: relative; padding: 10px 14px; background: var(--chip); border-left: var(--bar) solid var(--ink); border-radius: 0 var(--r2) var(--r2) 0; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+.read-fig li + li::before { content: ""; position: absolute; left: 14px; top: -20px; width: 12px; height: 16px; background: var(--ink); clip-path: polygon(40% 0, 60% 0, 60% 55%, 100% 55%, 50% 100%, 0 55%, 40% 55%); }
+.read-loop ol { padding-right: 34px; }
+.read-loop ol::before { content: ""; position: absolute; right: 8px; top: 20px; bottom: 20px; width: 20px; border: 2px solid var(--ink); border-left: 0; border-radius: 0 var(--r3) var(--r3) 0; }
+.read-loop ol::after { content: ""; position: absolute; right: 24px; top: 15px; width: 9px; height: 12px; background: var(--ink); clip-path: polygon(100% 0, 100% 100%, 0 50%); }
+.read-round { margin: 6px 0 0; color: var(--soft); font-size: 15px; text-align: right; }
+
+.read-table { width: 100%; margin: 12px 0; border-collapse: collapse; }
+.read-table :is(th, td) { padding: 9px 12px 9px 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.read-table th { overflow-wrap: break-word; }
+.read-table thead :is(th, td) { border-top: 0; border-bottom: 2px solid var(--ink); font-size: 14px; }
+.read-table tbody tr:first-child > * { border-top: 0; }
+.read-table tbody th { font-weight: 700; }

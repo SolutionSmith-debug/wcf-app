@@ -2,7 +2,10 @@
 // thoughts while people learn). Data from the Apex class WCF_MemberWorkbook, run by the member service user:
 //   GET  /            where they have written, and answers they haven't opened
 //   GET  /:side/:n    one week ("class", 1 to 7) or module ("dogs", 0 to 19): WCF's prompts and what they wrote. A week also has its
-//                     service branch cues and the branches on their own record; Week 7 what they wrote earlier to carry forward
+//                     service branch cues, the branches on their own record and what the week teaches; Week 7 what they wrote earlier to carry forward
+//   GET  /class       the class workbook's front page: every week, everything to read by title, what they carried forward
+//   GET  /class/all   all of it on one page: everything to read, and what they wrote in every week. For people in a class and people who
+//                     finished (Seth, Dec 29 2026: "a reference guide for resiliency program completers")
 //   POST /save        {side, n, kind, topic, prompt: ref, entry: ref, slide, text, shared}    entry = the one they are changing
 //   POST /remove      {entry: ref}
 //   POST /seen        {side, n}       the answers in this lesson are on their screen
@@ -29,30 +32,37 @@ import { NIGHT_S, slowDown, type Limit, type MC } from "./member-store";
 import { SalesforceError } from "./salesforce";
 import { sampleOnce, saveKey } from "./save-key";
 import type { Env, MemberVars } from "./types";
-import { cueIn, lessonIn, slideIn, workbookOpen } from "./workbook-data";
+import { cueIn, lessonIn, readingIn, slideIn, workbookOpen } from "./workbook-data";
 import { SampleStop, sampleMemberWorkbook } from "./workbook-sample";
 import { prose } from "../src/lib/donor-pages";
 import {
-  ENTRY_KINDS, THOUGHT_TOPICS, WORKBOOK_MAX, isBranch, isLesson, isSide, type Carried, type EntryKind, type EntrySaved, type MemberWorkbook, type WorkbookEntry, type WorkbookPage, type WorkbookPlace, type WorkbookPrompt,
+  ENTRY_KINDS, THOUGHT_TOPICS, WORKBOOK_MAX, isBranch, isLesson, isSide, lessonsOf, type BookEntry, type BookFront, type Carried, type EntryKind, type EntrySaved, type MemberBookFront, type MemberWorkbook, type WholeBook, type WorkbookEntry, type WorkbookPage,
+  type WorkbookPlace, type WorkbookPrompt,
 } from "../src/lib/workbook";
 
 export const WORKBOOK_BASE = "/services/apexrest/wcfmemberworkbook/v1";
 
-async function entry(env: Env, contactId: string, raw: unknown): Promise<WorkbookEntry | null> {
+function words(raw: unknown): (Omit<WorkbookEntry, "ref"> & { id: string }) | null {
   const o = obj(raw), kind = ENTRY_KINDS.find((k) => k === o.kind), body = text(o.text, WORKBOOK_MAX.text), on = day(o.on);
   if (!isId(o.id) || !kind || !body || !on) return null;
   const answered = kind === "Question" && o.answered === true;
   return {
-    ref: await refTo(env, contactId, "wbentry", o.id), kind, topic: THOUGHT_TOPICS.find((t) => t === o.topic) ?? null,
+    id: o.id, kind, topic: THOUGHT_TOPICS.find((t) => t === o.topic) ?? null,
     prompt: isId(o.prompt) ? o.prompt : null, asked: line(o.asked, WORKBOOK_MAX.prompt), slide: slideIn(o.slide), text: body,
     // Unknown reads as shared, so nobody is told something is private when it might not be.
     shared: o.shared !== false, on, answered, answer: answered ? text(o.answer, WORKBOOK_MAX.answer) : null, fresh: answered && o.fresh === true,
   };
 }
+async function entry(env: Env, contactId: string, raw: unknown): Promise<WorkbookEntry | null> {
+  const e = words(raw);
+  if (!e) return null;
+  const { id, ...rest } = e;
+  return { ref: await refTo(env, contactId, "wbentry", id), ...rest };
+}
 async function prompt(env: Env, contactId: string, raw: unknown): Promise<(WorkbookPrompt & { id: string }) | null> {
-  const o = obj(raw), words = line(o.text, WORKBOOK_MAX.prompt);
-  if (!isId(o.id) || !words) return null;
-  return { id: o.id, ref: await refTo(env, contactId, "wbprompt", o.id), section: line(o.section, WORKBOOK_MAX.section), text: words, help: text(o.help, WORKBOOK_MAX.help), shared: o.shared !== false, again: o.again === true, every: o.every === true };
+  const o = obj(raw), asks = line(o.text, WORKBOOK_MAX.prompt);
+  if (!isId(o.id) || !asks) return null;
+  return { id: o.id, ref: await refTo(env, contactId, "wbprompt", o.id), section: line(o.section, WORKBOOK_MAX.section), text: asks, help: text(o.help, WORKBOOK_MAX.help), shared: o.shared !== false, again: o.again === true, every: o.every === true };
 }
 const some = async <T>(all: Promise<T | null>[]): Promise<T[]> => (await Promise.all(all)).filter((x): x is Awaited<T> & T => x !== null);
 
@@ -66,14 +76,40 @@ export async function shapePage(env: Env, contactId: string, raw: Record<string,
     ...at, title: line(raw.title, 160), prompts: prompts.map(({ id: _id, ...p }) => p),
     // An answer whose prompt WCF took down still shows, by the words it was asked in.
     entries: entries.map((e) => ({ ...e, prompt: e.prompt ? refs.get(e.prompt) ?? null : null })),
-    ...(at.side === "class" ? { cues: list(raw.cues, 400).flatMap((c) => cueIn(c) ?? []), branches: Array.isArray(raw.branches) ? raw.branches.filter(isBranch) : [], carried: at.n === 7 ? list(raw.carried, 60).flatMap(carried) : [] }
-      : { cues: [], branches: [], carried: [] }),
+    ...(at.side === "class" ? { reading: readingIn(raw.reading), cues: list(raw.cues, 400).flatMap((c) => cueIn(c) ?? []), branches: Array.isArray(raw.branches) ? raw.branches.filter(isBranch) : [], carried: at.n === 7 ? list(raw.carried, 60).flatMap(carried) : [] }
+      : { reading: [], cues: [], branches: [], carried: [] }),
   };
 }
 /** Their own words from an earlier week. */
 function carried(raw: unknown): Carried[] {
   const o = obj(raw), asked = line(o.asked, WORKBOOK_MAX.prompt);
   return isLesson("class", o.n) && o.n < 7 && asked ? [{ n: o.n, asked, text: text(o.text, WORKBOOK_MAX.text) }] : [];
+}
+/** Every week of the class by its title, whether or not Salesforce has one for it. */
+function weeksIn(raw: Record<string, unknown>): { n: number; title: string | null }[] {
+  const all = list(raw.weeks, 20);
+  if (!all.length) throw unreadable("the workbook");
+  return lessonsOf("class").map((n) => ({ n, title: line(all.find((w) => w.n === n)?.title, 160) }));
+}
+/** The front page needs how much there is, not the words: those are on each week's own page. */
+export function shapeFront(raw: Record<string, unknown>): BookFront {
+  const reading = readingIn(raw.reading), mine = list(raw.entries, 1000);
+  return {
+    weeks: weeksIn(raw).map((w) => { const here = mine.filter((e) => e.n === w.n); return { ...w, written: here.length, news: here.filter((e) => e.answered === true && e.fresh === true).length }; }),
+    items: reading.filter((r) => r.week !== null).map(({ parts: _parts, ...r }) => r), whole: reading.filter((r) => r.week === null), carried: list(raw.carried, 60).flatMap(carried),
+  };
+}
+/** Their own entries stand in the workbook's order: each answer where its question is, then everything else by day. */
+export function shapeWhole(raw: Record<string, unknown>): WholeBook {
+  const rows = list(raw.entries, 1000).flatMap((o): (BookEntry & { place: number })[] => {
+    const e = words(o);
+    return e && isLesson("class", o.n) ? [{ n: o.n, kind: e.kind, topic: e.topic, asked: e.asked, text: e.text, on: e.on, answered: e.answered, answer: e.answer, place: e.kind === "Answer" && typeof o.place === "number" ? o.place : 1000 }] : [];
+  });
+  return {
+    weeks: weeksIn(raw), reading: readingIn(raw.reading), missing: typeof raw.missing === "number" && Number.isInteger(raw.missing) && raw.missing > 0 ? raw.missing : 0,
+    // Salesforce sends the newest first.
+    entries: rows.reverse().sort((a, b) => a.n - b.n || a.place - b.place || a.on.localeCompare(b.on)).map(({ place: _place, ...e }) => e),
+  };
 }
 export function shapePlaces(raw: Record<string, unknown>): MemberWorkbook {
   const whole = (x: unknown) => (typeof x === "number" && Number.isInteger(x) && x >= 0 ? x : 0);
@@ -139,6 +175,22 @@ workbook.get("/", async (c) => {
   }
 });
 
+workbook.get("/class", async (c) => {
+  try {
+    return c.json({ book: shapeFront(await ask(c, "/book")) } satisfies MemberBookFront);
+  } catch (e) {
+    // Not in a class yet: the page says when it opens.
+    if (sfAnswer(e).status === 404) return c.json({ book: null } satisfies MemberBookFront);
+    return trouble(c, "front", e);
+  }
+});
+workbook.get("/class/all", async (c) => {
+  try {
+    return c.json(shapeWhole(await ask(c, "/book")));
+  } catch (e) {
+    return trouble(c, "whole", e);
+  }
+});
 workbook.get("/:side/:n", async (c) => {
   const side = c.req.param("side"), raw = c.req.param("n"), n = /^\d{1,2}$/.test(raw) ? Number(raw) : -1;
   if (!isSide(side) || !isLesson(side, n)) return c.json({ error: "not_found" }, 404);
@@ -157,11 +209,11 @@ workbook.post("/save", requireAppWrite, async (c) => {
   const b = await jsonObject(c), m = c.get("member");
   if (!only(b, ["side", "n", "kind", "topic", "prompt", "entry", "slide", "text", "shared"])) return c.json({ error: "bad_request" }, 400);
   const at = lessonIn(b), kind = ENTRY_KINDS.find((k) => k === b.kind), topic = b.topic === null ? null : THOUGHT_TOPICS.find((t) => t === b.topic);
-  const words = typeof b.text === "string" ? prose(b.text) : "", slide = b.slide === null ? null : slideIn(b.slide);
+  const said = typeof b.text === "string" ? prose(b.text) : "", slide = b.slide === null ? null : slideIn(b.slide);
   // A new answer names the prompt it answers, and nothing else names one. A changed answer may come without: once WCF takes a
   // prompt down the page has none left to name, and the answer stays with the prompt it was written for either way.
   const promptFits = kind === "Answer" ? b.prompt !== null || b.entry !== null : b.prompt === null;
-  if (!at || !kind || topic === undefined || (kind === "Thought") !== (topic !== null) || !promptFits || !words || words.length > WORKBOOK_MAX.text ||
+  if (!at || !kind || topic === undefined || (kind === "Thought") !== (topic !== null) || !promptFits || !said || said.length > WORKBOOK_MAX.text ||
     (b.slide !== null && !slide) || typeof b.shared !== "boolean") return c.json({ error: "bad_details" }, 400);
   const was = b.entry === null ? null : await idIn(c.env, m.contactId, "wbentry", b.entry);
   const asked = b.prompt === null ? null : await idIn(c.env, m.contactId, "wbprompt", b.prompt);
@@ -169,7 +221,7 @@ workbook.post("/save", requireAppWrite, async (c) => {
   const w = await slow(c);
   if (w) return wait(c, w);
   try {
-    const key = was ? null : saveKey(c), save = () => ask(c, "/save", { ...at, kind, topic, prompt: asked, entry: was, slide, text: words, shared: b.shared, saveKey: key });
+    const key = was ? null : saveKey(c), save = () => ask(c, "/save", { ...at, kind, topic, prompt: asked, entry: was, slide, text: said, shared: b.shared, saveKey: key });
     const r = await (useMock(c.env, c.req.url) ? sampleOnce(`workbook:${m.contactId}`, key, save) : save());
     const done = await entry(c.env, m.contactId, r.entry);
     if (!done) throw unreadable("the entry");

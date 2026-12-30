@@ -348,6 +348,7 @@ private class WCF_WorkbookTest {
         System.assertEquals(new Set<Object>{ 'ZZ FOUR', 'ZZ LIST' }, values(rows(lesson(ann, 'class', 4, 200), 'cues'), 'cue'));
         System.assertEquals(new List<Object>(), lesson(who('Mate'), 'class', 3, 200).get('branches'), 'only what is on their own record');
         System.assert(!lesson(bo, 'dogs', 0, 200).containsKey('cues'), 'the class only');
+        Test.startTest();
         System.runAs(admin()) {
             Map<String, Object> c = find(rows(look('cues', 200), 'cues'), 'cue', 'ZZ THREE'), was = cue('Army', 3, 'ZZ NEW');
             was.put('id', c.get('id'));
@@ -361,6 +362,7 @@ private class WCF_WorkbookTest {
             staff('cues/hide', new Map<String, Object>{ 'branch' => 'Everyone' }, 400);
         }
         System.assertEquals(0, rows(lesson(ann, 'class', 3, 200), 'cues').size());
+        Test.stopTest();
     }
     @IsTest static void onlyAdminsChangeCuesAndTheClassSideReadsThem() {
         System.runAs(classStaff()) {
@@ -368,6 +370,107 @@ private class WCF_WorkbookTest {
             for (String route : new List<String>{ 'cues/save', 'cues/remove', 'cues/show', 'cues/hide' }) staff(route, cue('Army', 3, 'x'), 403);
         }
         System.runAs(trainer()) { look('cues', 403); }
+    }
+
+    static Map<String, Object> part(Integer week, String title, Integer place) {
+        return new Map<String, Object>{ 'id' => null, 'version' => null, 'week' => week, 'title' => title, 'when' => null, 'body' => 'What ' + title + ' says', 'order' => place };
+    }
+    /** Two of the Check-in page's short lessons, one of them not finished. */
+    static void ourLessons() {
+        insert new List<WCF_Form_Text__c>{ new WCF_Form_Text__c(Key__c = 'lesson.zz-boots.title', Text__c = 'ZZ boots'), new WCF_Form_Text__c(Key__c = 'lesson.zz-boots.week', Text__c = '3'),
+            new WCF_Form_Text__c(Key__c = 'lesson.zz-boots.areas', Text__c = ''), new WCF_Form_Text__c(Key__c = 'lesson.zz-boots.body', Text__c = 'Dry them.'),
+            new WCF_Form_Text__c(Key__c = 'lesson.zz-boots.when', Text__c = 'wet feet'), new WCF_Form_Text__c(Key__c = 'lesson.zz-boots.place', Text__c = '15'),
+            new WCF_Form_Text__c(Key__c = 'lesson.zz-half.title', Text__c = 'ZZ half written'), new WCF_Form_Text__c(Key__c = 'lesson.zz-half.week', Text__c = '3') };
+    }
+    static List<Object> titles(Map<String, Object> d) {
+        List<Object> out = new List<Object>();
+        for (Object o : rows(d, 'reading')) out.add(((Map<String, Object>) o).get('title'));
+        return out;
+    }
+    static Map<String, Object> book(Id c, Integer expected) { return call('GET', '/wcfmemberworkbook/v1/book', new Map<String, String>{ 'contact' => c }, null, expected); }
+    static Map<String, Object> only(Map<String, Object> p) { return new Map<String, Object>{ 'id' => p.get('id'), 'version' => p.get('version') }; }
+
+    @IsTest static void whatAWeekTeachesShowsOnceAnAdminShowsIt() {
+        Id ann = who('Class');
+        ourLessons();
+        System.runAs(admin()) {
+            staff('reading/save', part(3, 'ZZ first', 10), 200);
+            staff('reading/save', part(3, 'ZZ last', 20), 200);
+            staff('reading/save', part(4, 'ZZ fourth', 10), 200);
+            Map<String, Object> d = staff('reading/save', part(null, 'ZZ for good', 10), 200);
+            System.assertEquals(new Set<Object>{ false }, values(rows(d, 'parts'), 'shown'), 'hidden until someone shows it');
+            System.assertEquals(new Set<Object>{ 'zz-boots' }, values(rows(d, 'lessons'), 'lesson'), 'a half-written lesson is in no list');
+            for (Map<String, Object> bad : new List<Map<String, Object>>{ part(8, 'x', 1), part(3, ' ', 1), part(3, 'x', 0) }) staff('reading/save', bad, 400);
+        }
+        System.assertEquals(new List<Object>{ 'ZZ boots' }, titles(lesson(ann, 'class', 3, 200)), 'the approved lesson is there without anyone showing a part');
+        Test.startTest();
+        System.runAs(admin()) {
+            List<Object> ps = rows(look('reading', 200), 'parts');
+            Map<String, Object> first = find(ps, 'title', 'ZZ first'), last = find(ps, 'title', 'ZZ last'), good = find(ps, 'title', 'ZZ for good');
+            staff('reading/show', new Map<String, Object>{ 'parts' => new List<Object>{ only(first), new Map<String, Object>{ 'id' => last.get('id'), 'version' => 'old' } } }, 409);
+            staff('reading/show', new Map<String, Object>{ 'parts' => new List<Object>() }, 404);
+            staff('reading/show', new Map<String, Object>{ 'parts' => 'all' }, 400);
+            ps = rows(staff('reading/show', new Map<String, Object>{ 'parts' => new List<Object>{ only(first), only(last), only(good) } }, 200), 'parts');
+            System.assertEquals(false, find(ps, 'title', 'ZZ fourth').get('shown'));
+            // A shown one is hidden before it is deleted, and a changed one stays shown.
+            first = find(ps, 'title', 'ZZ first');
+            staff('reading/remove', only(first), 409);
+            Map<String, Object> words = part(3, 'ZZ first', 10);
+            words.putAll(only(first));
+            words.put('when', 'setting out');
+            ps = rows(staff('reading/save', words, 200), 'parts');
+            System.assertEquals(true, find(ps, 'title', 'ZZ first').get('shown'));
+            staff('reading/save', words, 409);
+        }
+        Test.stopTest();
+        Map<String, Object> three = lesson(ann, 'class', 3, 200);
+        System.assertEquals(new List<Object>{ 'ZZ first', 'ZZ boots', 'ZZ last' }, titles(three), 'in WCF\'s order, with the lesson at its place');
+        System.assertEquals('setting out', find(rows(three, 'reading'), 'title', 'ZZ first').get('when'));
+        System.assertEquals('wet feet', find(rows(three, 'reading'), 'title', 'ZZ boots').get('when'));
+        System.assertEquals(new List<Object>(), titles(lesson(ann, 'class', 4, 200)));
+        System.assert(!lesson(who('Dogs'), 'dogs', 0, 200).containsKey('reading'), 'the class only');
+        System.assertEquals(new List<Object>{ 'ZZ first', 'ZZ boots', 'ZZ last', 'ZZ for good' }, titles(book(ann, 200)), 'the whole program comes last');
+        System.runAs(admin()) {
+            Map<String, Object> p = find(rows(look('reading', 200), 'parts'), 'title', 'ZZ for good');
+            p = find(rows(staff('reading/hide', new Map<String, Object>{ 'parts' => new List<Object>{ only(p) } }, 200), 'parts'), 'title', 'ZZ for good');
+            System.assertEquals(null, find(rows(staff('reading/remove', only(p), 200), 'parts'), 'title', 'ZZ for good'));
+        }
+    }
+    @IsTest static void onlyAdminsChangeTheReadingAndTheClassSideReadsIt() {
+        System.runAs(classStaff()) {
+            System.assertEquals(false, look('reading', 200).get('admin'));
+            for (String route : new List<String>{ 'reading/save', 'reading/show', 'reading/hide', 'reading/remove' }) staff(route, part(3, 'x', 1), 403);
+        }
+        System.runAs(trainer()) { look('reading', 403); }
+    }
+    /** Seth, Dec 29 2026: "a reference guide for resiliency program completers who can go back and review". */
+    @IsTest static void someoneWhoFinishedKeepsTheWholeBookAndTheirOwnWords() {
+        Id cy = who('None'), mate = who('Mate');
+        book(cy, 404);
+        Date began = Date.today().addDays(-80);
+        Cohort__c over = new Cohort__c(Name = 'ZZTEST Workbook Over', Status__c = 'Completed', Start_Date__c = began, Session_1_Date__c = began, Capacity__c = 12);
+        insert over;
+        insert new Program_Enrollment__c(Contact__c = cy, Cohort__c = over.Id, Status__c = 'Completed');
+        saved(entry(cy, 'class', 3, 'Note', 'my note', true));
+        Map<String, Object> sheet = entry(cy, 'class', 3, 'Answer', 'my answer', true);
+        sheet.put('prompt', prompt('A worksheet'));
+        saved(sheet);
+        saved(entry(mate, 'class', 3, 'Note', 'their note', true));
+        Test.startTest();
+        Map<String, Object> d = book(cy, 200);
+        System.assertEquals(7, rows(d, 'weeks').size());
+        System.assertEquals('The third week', ((Map<String, Object>) rows(d, 'weeks')[2]).get('title'));
+        System.assertEquals(new Set<Object>{ 'my note', 'my answer' }, values(rows(d, 'entries'), 'text'));
+        System.assertEquals(1, find(rows(d, 'entries'), 'text', 'my answer').get('place'));
+        System.assertEquals(3, find(rows(d, 'entries'), 'text', 'my note').get('n'));
+        System.assertEquals(0, d.get('missing'));
+        System.assert(!JSON.serialize(d).contains('their note'));
+        WCF_MemberWorkbook.bookMax = 1;
+        d = book(cy, 200);
+        System.assertEquals(1, rows(d, 'entries').size());
+        System.assertEquals(1, d.get('missing'));
+        book(who('Dogs'), 404);
+        Test.stopTest();
     }
 
     @IsTest static void weekSevenShowsWhatTheyCarriedForward() {

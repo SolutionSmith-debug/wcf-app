@@ -477,6 +477,22 @@ const memberSteps = (t) => [
     await t.page.click(".book-box button[type=submit]");
     await t.page.waitForSelector(".book-box [role=alert]");
   }],
+  ["/workbook?tab=reading (one being changed, a new one with problems)", async () => {
+    await t.go("/workbook?tab=reading");
+    await t.page.locator(".book-entry button", { hasText: "Change" }).first().click();
+    await t.page.click("text=Add a part");
+    await t.page.$$eval(".book-box details", (ds) => ds.forEach((d) => { d.open = true; }));
+    await t.page.locator(".book-box button[type=submit]").first().click();
+    await t.page.waitForSelector(".book-box [role=alert]");
+    await t.page.waitForSelector(".wb-preview table");
+  }],
+  ["/workbook?tab=reading (all of a week open, taking one away)", async () => {
+    await t.go("/workbook?tab=reading");
+    await t.page.click(".chip:has-text('Week 5')");
+    await t.page.$$eval(".book-entry details", (ds) => ds.forEach((d) => { d.open = true; }));
+    await t.page.locator(".book-entry button", { hasText: "Delete" }).first().click();
+    await t.page.waitForSelector(".btn-stop");
+  }],
   ["/weekly-checks (remove confirm step, a new question with problems)", async () => {
     await t.go("/weekly-checks?week=2");
     await t.page.locator(".wc-list > li button", { hasText: "Remove" }).first().click();
@@ -1242,7 +1258,14 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".rate .notice-ok, .rate .error");
     await t.page.unroute("**/api/member/attendance");
     const ask = t.page.locator(".callme button[type=submit]");
-    if (await ask.count()) { await ask.click(); await t.page.waitForSelector("#about-err"); }
+    if (await ask.count()) {
+      // The sample member has a number on file: using another one opens its box.
+      const other = t.page.locator(".callme button", { hasText: "Use a different number" });
+      if (await other.count()) await other.click();
+      await ask.click();
+      await t.page.waitForSelector("#about-err");
+      await t.page.waitForSelector(".callme .field-error");
+    }
   }],
   ["/member (asked for a call)", async () => {
     await t.go("/member");
@@ -1253,6 +1276,8 @@ const memberSteps = (t) => [
     const ask = t.page.locator(".callme button[type=submit]");
     if (await ask.count()) {
       await t.page.locator(".callme label", { hasText: "My class" }).click();
+      // The sample watch phrase, so the crisis lines show again under the answer.
+      await t.page.fill(".callme textarea", "A question about week 3. Sample watch phrase.");
       await ask.click();
       await t.page.waitForSelector(".callme .notice-ok, .callme .error");
     }
@@ -1720,9 +1745,27 @@ const memberSteps = (t) => [
       await t.page.waitForSelector("#buddy-phone-err");
     }
   }],
+  ["/member/class/workbook", async () => {
+    await t.go("/member/class/workbook");
+    await t.page.waitForSelector("#weeks-h");
+    await t.page.click("button:has-text('Open all')");
+  }],
+  ["/member/class/workbook/all", async () => {
+    await t.go("/member/class/workbook/all");
+    await t.page.waitForSelector(".book-print");
+  }],
+  ["/member/class/workbook/1 (everything it teaches open)", async () => {
+    await t.go("/member/class/workbook/1");
+    await t.page.click("button:has-text('Open all')");
+    await t.page.waitForSelector(".read-table");
+  }],
   ["/member/class/workbook/3", async () => {
     await t.go("/member/class/workbook/3");
     await t.page.waitForSelector(".book-entry");
+  }],
+  ["/member/class/workbook/3 (opened at what it teaches, with its figure)", async () => {
+    await t.go("/member/class/workbook/3#r-how-weather-pace-and-mood-push-each-other");
+    await t.page.waitForSelector(".read-item[open] .read-loop");
   }],
   ["/member/class/workbook/3 (every cue of a branch open)", async () => {
     await t.page.locator(".book-cues summary").click();
@@ -1776,6 +1819,11 @@ const memberSteps = (t) => [
     await t.go("/member/fitness/leaderboard");
     await t.page.click(".lead-who a >> nth=0");
     await t.page.waitForSelector(".lead-results li");
+  }],
+  ["/member/class/workbook/2 (someone who finished: what it teaches comes first)", async () => {
+    await t.go("/member/class/workbook/2");
+    await t.page.waitForSelector("#teach-h");
+    if (!await t.page.evaluate(() => !!(document.getElementById("teach-h").compareDocumentPosition(document.getElementById("write-h")) & Node.DOCUMENT_POSITION_FOLLOWING))) fail("a finished member's workbook opens on the note box, not on what the week teaches");
   }],
   ["/member/fitness/stretch", async () => {
     await t.go("/member/fitness/stretch");
@@ -1996,6 +2044,13 @@ const memberSteps = (t) => [
   ["/member/account (adding a passkey)", async () => {
     await t.page.click("button:has-text('Add a passkey on this device')");
     await t.page.waitForSelector("#add-key-h");
+  }],
+  ["/member/account (a phone number that can't be read)", async () => {
+    await t.go("/member/account");
+    await t.page.click("button:has-text('your phone number')");
+    await t.page.fill("section[aria-labelledby=number-h] input", "555-0143");
+    await t.page.click("button:has-text('Save my number')");
+    await t.page.waitForSelector("section[aria-labelledby=number-h] .field-error");
   }],
   ["/member/class (menu hidden)", async () => {
     await t.go("/member/class");
