@@ -204,7 +204,7 @@ describe("a dog's name", () => {
     expect(await send(theirs, { name: "Taken" })).toEqual([400, "bad_dog"]);
     expect(await send(DOG_B, { name: "Taken" })).toEqual([400, "bad_dog"]);
     expect(await send(mine, { name: "Rex", contact: CONTACT_B })).toEqual([400, "bad_request"]);
-    for (const name of [undefined, "", "  ", "123", 5, "Rex\nBad", "evil.com", "a/b", "<b>Rex</b>", "x".repeat(41)]) expect(await send(mine, { name }), String(name)).toEqual([400, "bad_name"]);
+    for (const name of [undefined, "", "  ", "123", 5, "Rex\nBad", "evil.com", "a/b", "<b>Rex</b>", "x".repeat(41)]) expect(await send(mine, { name }), String(name)).toEqual([400, "bad_dog_name"]);
     expect(fake.asked).toEqual([]);
     expect(await send(mine, { name: "Comet" })).toEqual([400, "same_name"]);
     // A dog that has gone to someone else since the page opened.

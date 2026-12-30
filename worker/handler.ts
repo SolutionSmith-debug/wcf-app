@@ -68,7 +68,7 @@ const mock = (c: MC) => useMock(c.env, c.req.url);
 function trouble(c: MC, what: string, e: unknown) {
   if (e instanceof MemberServiceOff) return c.json({ error: "not_connected" }, 503);
   if (e instanceof Refused) {
-    const known = ["not_handler", "not_your_dog", "bad_name", "same_name", "already_seen", "not_editable", "bad_request", "bad_file", "too_old"];
+    const known = ["not_handler", "not_your_dog", "bad_dog_name", "same_name", "already_seen", "not_editable", "bad_request", "bad_file", "too_old"];
     return c.json({ error: known.includes(e.code) ? e.code : "rejected" }, 400);
   }
   console.error(`handler_${what}_failed`, e instanceof Error ? e.message.slice(0, 120) : "unknown");
@@ -183,7 +183,7 @@ handler.post("/dog/:ref/name", noInput, requireAppWrite, async (c) => {
   const dog = await openDogRef(c.env, m.contactId, c.req.param("ref"));
   if (!dog) return c.json({ error: "bad_dog" }, 400);
   const name = dogNameFrom(b.name);
-  if (!name) return c.json({ error: "bad_name" }, 400);
+  if (!name) return c.json({ error: "bad_dog_name" }, 400);
   const wait_s = await slowDown(c.env, "dog-name", m.memberId, NAME_LIMIT);
   if (wait_s) return wait(c, wait_s);
   try {

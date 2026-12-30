@@ -185,7 +185,7 @@ global without sharing class WCF_MemberHandler {
     static Map<String, Object> renameDog(Contact c, Map<String, Object> b) {
         Id dogId = theirDog(c.Id, b.get('dog') instanceof String ? (String) b.get('dog') : null);
         String name = dogName(b.get('name'));
-        if (name == null) throw fail(400, 'bad_name');
+        if (name == null) throw fail(400, 'bad_dog_name');
         for (Placement__c p : placements(c.Id)) if (p.Dog__c != dogId && name.equalsIgnoreCase(p.Dog__r.Name)) throw fail(400, 'same_name');
         Dog__c d = [SELECT Id, Name, Earlier_Names__c FROM Dog__c WHERE Id = :dogId FOR UPDATE];
         if (!name.equals(d.Name)) {

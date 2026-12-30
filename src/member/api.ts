@@ -401,7 +401,7 @@ export function memberError(e: unknown): string {
     case "not_yet_time": return "That start time hasn't come yet where you are. Check the day and the time.";
     case "place_again": return "The place and weather were looked up too long ago. Get the weather again, then log the training.";
     case "bad_dog": case "not_your_dog": return "That dog isn't on your account. Reload the page and try again.";
-    case "bad_name": return `Type a name of up to ${DOG_NAME_MAX} characters, with letters in it. Numbers, spaces, hyphens and apostrophes are fine.`;
+    case "bad_dog_name": return `Type a name of up to ${DOG_NAME_MAX} characters, with letters in it. Numbers, spaces, hyphens and apostrophes are fine.`;
     case "same_name": return "Your other dog has that name. Pick a different one, so you can tell them apart here.";
     case "not_handler": return "This page is for service dog handlers. If you have a WCF dog, email WCF and we'll fix your account.";
     case "too_old": return "That can't be taken back any more. Email WCF if it needs to go.";

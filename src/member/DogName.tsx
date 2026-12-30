@@ -21,7 +21,7 @@ export function DogName({ dog, onSaved, children }: { dog: HandlerDog; onSaved: 
   const save = (e: FormEvent) => {
     e.preventDefault();
     const name = dogNameFrom(text);
-    if (!name) { setMsg({ ok: false, text: memberError(new ApiError(400, "bad_name")) }); box.current?.focus(); return; }
+    if (!name) { setMsg({ ok: false, text: memberError(new ApiError(400, "bad_dog_name")) }); box.current?.focus(); return; }
     void run(async () => {
       if (name !== dog.name) onSaved((await memberApi.renameDog(dog.ref, name)).name);
       setOpen(false);
