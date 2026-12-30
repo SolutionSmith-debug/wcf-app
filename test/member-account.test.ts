@@ -6,6 +6,7 @@ import { PHOTO_PATH, pf, photoFake, resetPhotos, testJpeg } from "./photo-fake";
 import { createInvite } from "../worker/member-store";
 import { NOTICE_VERSION } from "../worker/types";
 import { now, prune } from "../worker/session";
+import { sha256Hex } from "../worker/crypto";
 
 const e = makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP, ...SF_SERVICE });
 const ANN = "ann@example.org";
@@ -219,6 +220,47 @@ describe("signing in", () => {
     await b.post("/api/member/signout");
     expect((await b.go("/api/member/session")).status).toBe(401);
     expect((await b.post("/api/member/signin", { email: ANN, password: GOOD_PW })).body).toEqual({ next: "home" });
+  });
+
+  it("stays known to every account used in one browser, so going from one to another asks for no new code", async () => {
+    const BEA = "bea@example.org";
+    await joined();
+    await joined(CONTACT_B, BEA);
+    const b = new Browser(e);
+    const first = async (email: string) => {
+      expect((await b.post("/api/member/signin", { email, password: GOOD_PW })).body).toEqual({ next: "code" });
+      expect((await b.post("/api/member/code", { code: await lastCode(e, email) })).body).toEqual({ next: "home" });
+    };
+    await first(ANN);
+    await first(BEA); // knowing Ann's account says nothing for Bea's
+    const sent = (await mails(e)).length;
+    for (const email of [ANN, BEA, ANN, BEA]) {
+      await b.post("/api/member/signout");
+      expect((await b.post("/api/member/signin", { email, password: GOOD_PW })).body, email).toEqual({ next: "home" });
+    }
+    expect((await mails(e)).length).toBe(sent);
+    // Forgetting one account's devices leaves the other's alone.
+    expect((await b.post("/api/member/signout-everywhere")).status).toBe(200); // signed in as Bea
+    expect((await b.post("/api/member/signin", { email: BEA, password: GOOD_PW })).body).toEqual({ next: "code" });
+    expect((await b.post("/api/member/signin", { email: ANN, password: GOOD_PW })).body).toEqual({ next: "home" });
+  });
+
+  it("keeps no more than 10 accounts in one browser, the newest first, and drops ones that ended", async () => {
+    await joined();
+    const b = new Browser(e), id = (await env.DB.prepare("SELECT id FROM members").first<{ id: string }>())!.id;
+    const old = Array.from({ length: 12 }, (_, i) => String(i).padStart(43, "x"));
+    const t = now();
+    for (const [i, raw] of old.entries()) await env.DB.prepare("INSERT INTO member_devices (id_hash, member_id, created_at, last_seen_at) VALUES (?, ?, ?, ?)")
+      .bind(await sha256Hex(raw), `other-${i}`, t, i === 1 ? t - 91 * 86400 : t).run();
+    b.jar.set("__Host-wcf_device", ["not a token", ...old].join("."));
+    await b.post("/api/member/signin", { email: ANN, password: GOOD_PW });
+    await b.post("/api/member/code", { code: await lastCode(e, ANN) });
+    const kept = b.jar.get("__Host-wcf_device")!.split(".");
+    expect(kept.length).toBeLessThanOrEqual(10);
+    expect(await count(`SELECT COUNT(*) n FROM member_devices WHERE id_hash = '${await sha256Hex(kept[0])}' AND member_id = '${id}'`)).toBe(1);
+    expect(kept).toContain(old[0]);
+    expect(kept).not.toContain(old[1]);
+    expect(kept).not.toContain(old[11]);
   });
 
   it("doesn't remember a shared computer", async () => {
