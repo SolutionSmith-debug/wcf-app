@@ -499,6 +499,13 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   reaches for. Never treatment, advice about a score, or a summary of what someone wrote.
 - Each class week is its own tool (Seth and A.J., Dec 29 2026: "the workbook will be pulled up right there"): "Open the Week N workbook" stands beside Join on Zoom, and the page opens with the note box ready.
   Words not saved yet stay in that browser tab for that member only (`src/member/book-drafts.ts`), because a phone drops the page while Zoom is open; the notices say so. Signing out clears them, a quiet sign-out keeps them.
+- A class week has three parts (Seth, Dec 30 2026: "rework the workbook so it has the lessons from the week and guided reflections and notes"; `WeekThree` and `LessonCard` in `src/member/Workbook.tsx`): this week's
+  lessons, the guided reflections and Your notes, with a row at the top that jumps to each. A lesson folds: its text, the questions WCF placed under it, and one note box. That note is an ordinary note with the lesson
+  in its slide (`lessonSlide`), so staff read it like any other. Only Your notes moves: first in a running class, last for someone who finished. `QUESTIONS_UNDER_LESSONS` in `src/lib/workbook.ts` set to false puts
+  every question back with the guided reflections. Dog modules keep their one page.
+- A question stands under a lesson by `WCF_Workbook_Prompt__c.Lesson__c`: a part's title, or `lesson.<name>` for a Check-in lesson, picked from a list on the Prompts tab and never typed. `WCF_AppWorkbook` refuses any
+  other name and takes a part's new title to its questions. Members get only that lesson's key on their own week's page (`lessonKeys` in `worker/workbook-data.ts`). Blank, hidden or gone means the guided reflections,
+  and the Prompts tab says which (`placeOf`). Which question goes under which lesson is course material: in Salesforce only, never in this repo.
 - The questions come from A.J.'s participant workbook of Dec 29 2026, except Week 4, which follows the slides (Seth: "Let's stick with the slides"). A prompt with `Carry__c` shows the member their own answer again in
   Week 7, where they write their own summary: nothing is written, summed up or suggested for them (Seth, Dec 29 2026, about a written overview with recommendations: "I'm not doing that").
 - Service branch cues (`src/member/WeekParts.tsx`, `WCF_Workbook_Cue__c`; staff tab Branch cues, any admin) open on the branch in the member's record, every branch one press away, and Week 7 has the full lists. Which
