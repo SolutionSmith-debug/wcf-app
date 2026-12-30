@@ -135,6 +135,8 @@ export interface DogProfile extends DogFacts {
   photoRef: string | null;
   chip: string | null;
   programId: string | null;
+  /** What it was called before a handler renamed it in the app, newest first, with the last day of each name. */
+  earlierNames: { name: string; until: string }[];
   handlers: { personId: string; name: string; status: string | null; on: string | null; now: boolean }[];
   heats: StaffHeat[];
   papers: StaffPaper[];

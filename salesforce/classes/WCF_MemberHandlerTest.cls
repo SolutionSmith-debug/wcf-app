@@ -79,6 +79,44 @@ private class WCF_MemberHandlerTest {
     }
 
     @IsTest
+    static void aHandlerRenamesTheirOwnDogOnly() {
+        Contact a = person('Handler A'), b = person('Handler B'), n = person('Not Handler');
+        Id dogId = dog('ZZTEST Ranger').Id, old = dog('ZZTEST Old').Id;
+        Map<String, Object> ask = new Map<String, Object>{ 'contact' => a.Id, 'dog' => dogId, 'name' => ' Zoë-Mae ' };
+        Map<String, Object> r = post('dog-name', ask);
+        System.assertEquals(200, r.get('_status'), r);
+        System.assertEquals(String.valueOf(a.Id), r.get('contactId'));
+        System.assertEquals(String.valueOf(dogId), r.get('dogId'));
+        System.assertEquals('Zoë-Mae', r.get('name'));
+        System.assertEquals(200, post('dog-name', ask).get('_status'), 'the same name again changes nothing');
+        ask.put('name', 'O\'Malley J.R.');
+        System.assertEquals(200, post('dog-name', ask).get('_status'));
+        Dog__c d = [SELECT Name, Earlier_Names__c FROM Dog__c WHERE Id = :dogId];
+        System.assertEquals('O\'Malley J.R.', d.Name);
+        String day = System.now().format('yyyy-MM-dd', 'America/New_York');
+        System.assertEquals(day + ' Zoë-Mae\n' + day + ' ZZTEST Ranger', d.Earlier_Names__c.replace('\r', ''));
+        List<Object> dogs = (List<Object>) call('GET', 'me', new Map<String, String>{ 'contact' => a.Id }, null).get('dogs');
+        System.assertEquals('O\'Malley J.R.', ((Map<String, Object>) dogs[0]).get('name'));
+
+        for (Object bad : new List<Object>{ null, '', '  ', '123', 5, 'Rex\nBad', 'evil.com', 'a/b', '<b>Rex</b>', 'x'.repeat(41) }) {
+            ask.put('name', bad);
+            System.assertEquals('bad_dog_name', post('dog-name', ask).get('error'), 'refused: ' + bad);
+        }
+        ask.put('name', 'Taken');
+        for (Contact other : new List<Contact>{ b, n }) {
+            ask.put('contact', other.Id);
+            System.assertEquals('not_your_dog', post('dog-name', ask).get('error'));
+        }
+        ask.put('dog', old);
+        System.assertEquals('not_your_dog', post('dog-name', ask).get('error'), 'an ended placement');
+        insert new Placement__c(Recipient__c = a.Id, Dog__c = old, Placement_Status__c = 'Active');
+        ask.put('contact', a.Id);
+        ask.put('name', 'o\'malley j.r.');
+        System.assertEquals('same_name', post('dog-name', ask).get('error'));
+        System.assertEquals('ZZTEST Old', [SELECT Name FROM Dog__c WHERE Id = :old].Name);
+    }
+
+    @IsTest
     static void receiptBecomesARecordAndAFileOnTheContact() {
         Contact a = person('Handler A');
         Id dogId = dog('ZZTEST Ranger').Id;

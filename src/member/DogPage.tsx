@@ -7,11 +7,12 @@ import { ApiError } from "../lib/api";
 import { typedAmount } from "../lib/format";
 import {
   DOCUMENT_CATEGORIES, DUE_FOR_MAX, DUE_MAX_YEARS, MAX_DOC_BYTES, MAX_PHOTO_BYTES, MAX_VIDEO_BYTES, NOTE_MAX, RECEIPT_CATEGORIES, VENDOR_MAX,
-  QUARTERS, addYears, expenseFile, expensePeriod, money, pickDog, pickedRef, uploadKeys, type DogPick, type DueReminder, type HandlerDog, type HandlerInfo, type HandlerUpload, type HandlerUploads, type ReceiptGuess,
+  QUARTERS, addYears, expenseFile, expensePeriod, money, pickDog, pickedRef, renamed, uploadKeys, type DogPick, type DueReminder, type HandlerDog, type HandlerInfo, type HandlerUpload, type HandlerUploads, type ReceiptGuess,
 } from "../lib/handler";
 import { onLink } from "../lib/router";
 import { memberApi, memberError } from "./api";
 import { Message, longDay, useAction, useMemberRead } from "./parts";
+import { DogName } from "./DogName";
 import { DueReminders } from "./Reminders";
 import { guessType, sendFile, sendMedia, shrinkPhoto } from "./upload";
 import { BUSY_EVENT } from "./useStaySignedIn";
@@ -87,7 +88,11 @@ function HandlerPages({ info, patch, food, onEnd, onChanged }: { info: HandlerIn
   return (
     <>
       <h1>My dog</h1>
-      <div className="dog-photos">{dogs.map((d, i) => <DogPhoto key={`${d.name}-${i}`} url={memberDogPhoto(d.ref)} name={d.name} has={d.photo} onSaved={reload} />)}</div>
+      <div className="dog-photos">{dogs.map((d, i) => (
+        <DogName key={i} dog={d} onSaved={(name) => { onChanged?.(renamed(info, d.ref, name)); r.retry(); }}>
+          {(button) => <DogPhoto key={d.name} url={memberDogPhoto(d.ref)} name={d.name} has={d.photo} beside={button} onSaved={reload} />}
+        </DogName>
+      ))}</div>
       <p className="lede-sub">Send WCF your training photos and videos, dog expense receipts and dog records.</p>
       {patch && <p><a className="go" href="/member/dog-emergency" onClick={onLink}>Emergency patch, insurance and training record</a></p>}
       <p><a className="go" href="/member/dog-health" onClick={onLink}>Health and travel</a> <span className="muted">Heats, shots, lab results, DNA and travel papers.</span></p>
@@ -128,6 +133,11 @@ function Field({ label, hint, children, id }: { label: string; hint?: string; id
 /** The dog a form is for, as the ref to send, and how the picker changes it. start: the name of the dog to begin with. */
 function useDog(dogs: HandlerDog[], start?: string): [string, (ref: string) => void] {
   const [pick, setPick] = useState<DogPick | null>(() => pickDog(dogs, dogs.find((d) => d.name === start)?.ref ?? ""));
+  // A dog renamed while a form is open is still the dog picked: its ref stays until the dogs are read again.
+  useEffect(() => {
+    const now = pick && pickDog(dogs, pick.ref);
+    if (now && now.name !== pick.name) setPick(now);
+  }, [dogs, pick]);
   return [pickedRef(dogs, pick), (ref) => setPick(pickDog(dogs, ref))];
 }
 

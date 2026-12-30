@@ -51,6 +51,7 @@ export function DogProfilePage({ id }: { id: string }) {
       <section className="panel" aria-labelledby="facts">
         <div className="panel-head"><h2 id="facts">About {d.name}</h2></div>
         <dl className="dog-facts">
+          {d.earlierNames.length > 0 && <Fact label="Earlier names">{d.earlierNames.map((n) => `${n.name} (until ${shortDate(n.until)})`).join(", ")}</Fact>}
           <Fact label="Sex">{d.sex}</Fact>
           <Fact label="Born">{d.bornOn && `${shortDate(d.bornOn)} (${dogAge(d.bornOn, todayEt())})`}</Fact>
           <Fact label="Breed">{d.breed}</Fact>

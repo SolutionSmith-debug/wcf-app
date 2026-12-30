@@ -3,12 +3,12 @@
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, makeEnv } from "./helpers";
-import { APP, Browser, CONTACT_A } from "./member-helpers";
-import { CONTACT_C, DOG_A, SF, JPEG, MP4, PDF, cookie, fake, member, putPart, receiptFields, resetFake, salesforce, sendForm, today, placeToken } from "./handler-fake";
+import { APP, Browser, CONTACT_A, CONTACT_B } from "./member-helpers";
+import { CONTACT_C, DOG_A, DOG_B, SF, JPEG, MP4, PDF, cookie, fake, member, putPart, receiptFields, resetFake, salesforce, sendForm, today, placeToken } from "./handler-fake";
 import { askLater, settleUnsure } from "../worker/storage-unsure";
 import { receiptTotals } from "../worker/handler-data";
 import { expensePdf } from "../worker/expense-pdf";
-import { PHOTO_TYPES, VIDEO_TYPES, expensePeriod, mediaLook, pickDog, pickedRef, uploadKeys, type HandlerInfo, type HandlerUpload } from "../src/lib/handler";
+import { PHOTO_TYPES, VIDEO_TYPES, expensePeriod, mediaLook, pickDog, pickedRef, renamed, uploadKeys, type HandlerInfo, type HandlerUpload } from "../src/lib/handler";
 import { fileHeaders, parseRange, sniff } from "../worker/media";
 import { cleanStaffUploads } from "../worker/handler-staff";
 import { guessReceipt } from "../src/lib/receipt-read";
@@ -177,6 +177,55 @@ describe("a handler with two dogs", () => {
     expect(pickedRef([again[0]], pick)).toBe(first[1].ref);
     // The dogs in another order: the name finds the dog.
     expect(pickedRef([again[1], again[0]], pick)).toBe(again[1].ref);
+  });
+});
+
+describe("a dog's name", () => {
+  const log = async () => (await env.DB.prepare("SELECT action, record_id, outcome, detail FROM audit_log WHERE action = 'handler.dog_name' ORDER BY id").all()).results;
+  const info = async (b: Browser) => (await b.go("/api/member/handler")).json<HandlerInfo>();
+
+  it("its handler changes it, and the log never gets the name", async () => {
+    salesforce();
+    const a = await member(e, CONTACT_A, "ann@example.org");
+    const { ref } = (await info(a)).dogs[0];
+    const r = await a.post(`/api/member/handler/dog/${ref}/name`, { name: "  Zoë-Mae  O’Dell " });
+    expect([r.status, r.body]).toEqual([200, { name: "Zoë-Mae O’Dell" }]);
+    expect((await info(a)).dogs[0].name).toBe("Zoë-Mae O’Dell");
+    expect(await log()).toEqual([{ action: "handler.dog_name", record_id: CONTACT_A, outcome: "ok", detail: null }]);
+  });
+
+  it("nobody else's dog, no bad name, and not the name of their other dog", async () => {
+    salesforce();
+    fake.dogs[CONTACT_A].push({ id: "a0XWK0000000DOGCCC", name: "Comet" });
+    const a = await member(e, CONTACT_A, "ann@example.org"), b = await member(e, CONTACT_B, "bo@example.org");
+    const mine = (await info(a)).dogs[0].ref, theirs = (await info(b)).dogs[0].ref;
+    const send = async (ref: string, body: Record<string, unknown>) => { const r = await a.post(`/api/member/handler/dog/${ref}/name`, body); return [r.status, r.body.error]; };
+    fake.asked = [];
+    expect(await send(theirs, { name: "Taken" })).toEqual([400, "bad_dog"]);
+    expect(await send(DOG_B, { name: "Taken" })).toEqual([400, "bad_dog"]);
+    expect(await send(mine, { name: "Rex", contact: CONTACT_B })).toEqual([400, "bad_request"]);
+    for (const name of [undefined, "", "  ", "123", 5, "Rex\nBad", "evil.com", "a/b", "<b>Rex</b>", "x".repeat(41)]) expect(await send(mine, { name }), String(name)).toEqual([400, "bad_dog_name"]);
+    expect(fake.asked).toEqual([]);
+    expect(await send(mine, { name: "Comet" })).toEqual([400, "same_name"]);
+    // A dog that has gone to someone else since the page opened.
+    fake.dogs[CONTACT_A].shift();
+    expect(await send(mine, { name: "Rex" })).toEqual([400, "not_your_dog"]);
+    expect(fake.dogs[CONTACT_B][0].name).toBe("Scout");
+  });
+
+  it("an answer about someone else is refused", async () => {
+    salesforce();
+    const a = await member(e, CONTACT_A, "ann@example.org");
+    const { ref } = (await info(a)).dogs[0];
+    fake.lie = CONTACT_B;
+    expect((await a.post(`/api/member/handler/dog/${ref}/name`, { name: "Rex" })).status).toBe(502);
+  });
+
+  it("the page shows it at once: same ref, and its reminders with it", () => {
+    const due = (dog: string) => ({ dog, what: "Rabies", category: "Vaccination record", dueFor: "Rabies", dueOn: "2027-01-01", days: 5 });
+    const now = renamed({ handler: true, dogs: [{ ref: "a", name: "Ranger", photo: true }, { ref: "b", name: "Scout", photo: false }], reminders: [due("Ranger"), due("Scout")] }, "a", "Rex");
+    expect(now.dogs).toEqual([{ ref: "a", name: "Rex", photo: true }, { ref: "b", name: "Scout", photo: false }]);
+    expect(now.reminders!.map((r) => r.dog)).toEqual(["Rex", "Scout"]);
   });
 });
 

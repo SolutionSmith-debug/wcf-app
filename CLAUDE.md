@@ -241,6 +241,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - A dog has one photo (Seth, Dec 23 2026: "The dogs should have pictures too"; `worker/dog-photo.ts`, `src/components/DogPhoto.tsx`, Apex `WCF_DogPhoto`): a
   Salesforce File on the Dog, not R2. Its handler changes it on My dog; staff who look after handlers' uploads do on Handler training logs, by a sealed ref. It
   stays with the dog, so it must never show a person.
+- A handler can rename a dog placed with them (Seth, Dec 30 2026; `src/member/DogName.tsx` on My dog). It is the dog's one record, so the name changes everywhere;
+  Salesforce keeps each earlier name (`Earlier_Names__c`), which only staff see, on the dog's page. The log never gets a name.
 - One-on-one sessions (Seth, Dec 24 2026; `/member/one-on-one`, `/training/one-on-one`, `worker/training-sessions.ts`, `training-sessions-staff.ts`, Apex
   `WCF_MemberTrainingSessions`, `WCF_AppTrainingSessions`): a handler asks for a Zoom session about their dog; whoever holds Handler training sets the time, pastes
   a link that joins (never one that starts it as host) and shares notes for that dog. The shared lessons stay general; what is particular to one dog goes here. The

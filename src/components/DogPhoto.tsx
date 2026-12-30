@@ -1,7 +1,7 @@
 // A dog's photo (Seth, Dec 23 2026: "The dogs should have pictures too"). Its handler adds or changes it on My dog; staff
 // do on Handler practice. The Practice log only shows it.
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ApiError } from "../lib/api";
 import { markFor } from "../lib/page-mark";
 import { keepPage } from "../member/keep-page";
@@ -29,8 +29,8 @@ export function DogFace({ src, name }: { src: string | null; name: string }) {
     : <span className="avatar avatar-none dog-face" aria-hidden="true">{name.trim()[0]?.toUpperCase()}</span>;
 }
 
-/** The dog's picture and name, and a button that opens the form to add or change it. */
-export function DogPhoto({ url, name, has, staff = false, onSaved }: { url: string; name: string; has: boolean; staff?: boolean; onSaved?: () => void }) {
+/** The dog's picture and name, and a button that opens the form to add or change it. beside: another button, next to that one. */
+export function DogPhoto({ url, name, has, staff = false, beside, onSaved }: { url: string; name: string; has: boolean; staff?: boolean; beside?: ReactNode; onSaved?: () => void }) {
   const formId = useId();
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<Picked | null>(null);
@@ -72,9 +72,9 @@ export function DogPhoto({ url, name, has, staff = false, onSaved }: { url: stri
         <DogFace src={saved ?? (has ? url : null)} name={name} />
         <div>
           <p className="lede">{name}</p>
-          <button ref={button} type="button" className="link-btn" aria-expanded={open} aria-controls={open ? formId : undefined} disabled={busy} onClick={() => (open ? close() : setOpen(true))}>
+          <div className="row-actions"><button ref={button} type="button" className="link-btn" aria-expanded={open} aria-controls={open ? formId : undefined} disabled={busy} onClick={() => (open ? close() : setOpen(true))}>
             {shown ? "Change photo" : "Add a photo"}<span className="sr-only"> of {name}</span>
-          </button>
+          </button>{beside}</div>
           {saved && !open && <p className="hint" role="status" tabIndex={-1} ref={status}>Photo saved.</p>}
         </div>
       </div>

@@ -183,6 +183,15 @@ export async function dueToday(env: Env, today: string): Promise<{ contactId: st
   return list(raw.people).slice(0, 500).flatMap((p) => (isRecordId(p.contactId) ? [{ contactId: p.contactId, email: p.email }] : []));
 }
 
+/** A new name for their dog. The answer has to be about that dog and that name. */
+export async function renameDog(env: Env, contactId: string, dogId: string, name: string, mock: boolean): Promise<string> {
+  const raw = mock
+    ? mockRename(contactId, dogId, name)
+    : own(await call(env, "/dog-name", {}, { type: "application/json", data: JSON.stringify({ contact: contactId, dog: dogId, name }) }), contactId);
+  if (raw.dogId !== dogId || raw.name !== name) throw new SalesforceError("upstream", "bad name answer");
+  return name;
+}
+
 // ── what they sent ───────────────────────────────────────────────────────────
 
 /** Today's year and month in Eastern time. */
@@ -503,6 +512,14 @@ export { MemberServiceOff };
 // ── sample data (localhost with DEV_MOCK=1 only) ─────────────────────────────
 
 export const SAMPLE_DOG = { id: "a0XSAMPLE0000101", name: "Ranger", get photo() { return mockHasPhoto("a0XSAMPLE0000101"); } };
+/** What the sample dog was called before, as Salesforce keeps it: the last day of the name, then the name. */
+export const sampleEarlierNames: string[] = [];
+function mockRename(contactId: string, dogId: string, name: string): Record<string, unknown> {
+  if (dogId !== SAMPLE_DOG.id) throw new Refused("not_your_dog");
+  if (name !== SAMPLE_DOG.name) sampleEarlierNames.unshift(`${etToday()} ${SAMPLE_DOG.name}`);
+  SAMPLE_DOG.name = name;
+  return { contactId, dogId, name };
+}
 interface MockRow extends Record<string, unknown> { id: string }
 const mockStore = new Map<string, MockRow[]>();
 const mockFiles = new Map<string, Uint8Array>();

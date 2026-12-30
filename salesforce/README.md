@@ -82,6 +82,8 @@ Sandbox (LetterFix) first; Production only after sign-off.
     Video Approved is ticked, and in a sandbox before that, marked as a draft.
   - A dog's photo: `classes/WCF_DogPhoto.cls` (no route; `WCF_MemberHandler` and `WCF_AppHandler` call it at `dog-photo`). A File titled
     "Dog photo (WCF app)" on the Dog. Deploy it before those two classes. Delete the File to take a photo down.
+  - A dog's name (Seth, Dec 30 2026): its handler changes it (`WCF_MemberHandler` `POST dog-name`). `Dog__c.Earlier_Names__c` keeps each name before with its last
+    day, and the dog's staff page shows it. Deploy the field first, then `WCF_MemberHandler`, `WCF_AppDogs`, their tests and `WCF_Handler_Uploads`.
   - Heats, lab results and family (Seth and A.J., Dec 24 2026): `objects/WCF_Dog_Heat__c` is one heat a handler or staff marked: the dog,
     who marked it, the day of the first signs, what was seen, a note, and whether staff have seen it. `objects/WCF_Dog_Test__c` is one
     line of a lab result, under its upload: what was tested for and what the paper says, with its unit and range

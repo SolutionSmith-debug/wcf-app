@@ -115,6 +115,22 @@ export function pickedRef(dogs: HandlerDog[], pick: DogPick | null): string {
   return dog?.ref ?? pick.ref;
 }
 
+export const DOG_NAME_MAX = 40;
+/**
+ * A dog's name as its handler typed it, tidied, or null. It needs a letter, stays on one line, and never reads as a web address,
+ * because it can show on the dog's emergency page. WCF_MemberHandler.dogName has the same rule.
+ */
+export function dogNameFrom(x: unknown): string | null {
+  if (typeof x !== "string" || x.length > 200) return null;
+  const t = x.normalize("NFC").trim().replace(/ +/g, " ");
+  return t.length <= DOG_NAME_MAX && /^[\p{L}\p{M}\p{N} '’.,&()"-]+$/u.test(t) && /\p{L}/u.test(t) && !/\.\p{L}{2}/u.test(t) ? t : null;
+}
+/** The handler's dogs and reminders with one dog's new name. Its ref stays, so a form open for it keeps its dog. */
+export function renamed(info: HandlerInfo, ref: string, name: string): HandlerInfo {
+  const was = info.dogs.find((d) => d.ref === ref)?.name;
+  return { ...info, dogs: info.dogs.map((d) => (d.ref === ref ? { ...d, name } : d)), ...(info.reminders ? { reminders: info.reminders.map((r) => (r.dog === was ? { ...r, dog: name } : r)) } : {}) };
+}
+
 /**
  * What names each row of "What you've sent" on My dog: the same every time the list is read. The ref can't be it. It is sealed
  * again on each read, and a row whose name changes starts over, so an open "Fix details" form closed and lost what was typed

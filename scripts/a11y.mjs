@@ -1940,6 +1940,13 @@ const memberSteps = (t) => [
     await t.page.click(".dog-photo-head button");
     await pickPhoto(t.page, ".dog-photo .photo-controls input[type=range]");
   }],
+  ["/member/dog (a new name for the dog)", async () => {
+    await t.go("/member/dog");
+    await t.page.click(".dog-photo-head button:has-text('Change name')");
+    await t.page.fill(".dog-photo form input", "123");
+    await t.page.click(".dog-photo form button[type=submit]");
+    await t.page.waitForSelector(".dog-photo .field-error:has-text('Type a name of up to')");
+  }],
   ["/member/dog (fixing a receipt)", async () => {
     await t.go("/member/dog");
     await t.page.waitForSelector(".sent");

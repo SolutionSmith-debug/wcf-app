@@ -2456,6 +2456,22 @@ describe("a dog handler's uploads are theirs alone", () => {
     expect((await (await b.go("/api/member/handler")).json<{ reminders: unknown[] }>()).reminders).toEqual([]);
   });
 
+  it("a dog's name: changed by its own handler only, for the session's Contact", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    const dogA = await dogOf(a), dogB = await dogOf(b), was = fake.dogs[CONTACT_A][0].name;
+    const asked = fake.asked.length;
+    expect((await b.post(`/api/member/handler/dog/${dogA}/name`, { name: "Rex" })).body).toEqual({ error: "bad_dog" });
+    expect((await b.post(`/api/member/handler/dog/${DOG_A}/name`, { name: "Rex" })).body).toEqual({ error: "bad_dog" });
+    expect((await b.post(`/api/member/handler/dog/${dogB}/name`, { name: "Rex", contact: CONTACT_A })).status).toBe(400);
+    expect(fake.asked.length).toBe(asked);
+    expect((await b.post(`/api/member/handler/dog/${dogB}/name`, { name: "Rex" })).status).toBe(200);
+    expect([fake.dogs[CONTACT_A][0].name, fake.dogs[CONTACT_B][0].name]).toEqual([was, "Rex"]);
+    // An answer about someone else is refused.
+    fake.lie = CONTACT_B;
+    expect((await a.post(`/api/member/handler/dog/${dogA}/name`, { name: "Rex" })).status).toBe(502);
+  });
+
   it("a dog's photo: added and seen by its own handler only, for the session's Contact", async () => {
     salesforce();
     const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");

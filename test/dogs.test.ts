@@ -185,6 +185,8 @@ describe("the staff routes", () => {
     const ck = await signIn(() => json(answer));
     const d = await (await call(E(), `${APP}/api/dogs/${DOG}`, { cookie: ck })).json<DogProfile & { photo?: boolean }>();
     expect([d.id, typeof d.photoRef, d.photo]).toEqual([DOG, "string", undefined]);
+    expect(d.earlierNames).toEqual([]);
+    expect(shapeDog({ ...dog(), earlierNames: "2026-12-30 Rex\r\n2026-01-02 Old Name\nnot a day" }, SF).earlierNames).toEqual([{ name: "Rex", until: "2026-12-30" }, { name: "Old Name", until: "2026-01-02" }]);
     answer = { ...dog(), id: DAD };
     expect((await call(E(), `${APP}/api/dogs/${DOG}`, { cookie: ck })).status).toBe(502);
     expect((await call(E(), `${APP}/api/dogs/not-an-id`, { cookie: ck })).status).toBe(400);
