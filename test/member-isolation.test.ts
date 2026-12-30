@@ -1641,7 +1641,7 @@ describe("a new interest form", () => {
     for (let i = 0; i < 6; i++) await poll();
     expect(await sent()).toHaveLength(112);
     expect((await env.DB.prepare("SELECT COUNT(*) n FROM audit_log WHERE action = 'account.invite'").first<{ n: number }>())!.n).toBe(112);
-  });
+  }, 30_000); // 112 invitations, one after another: 1 s here, 5.7 s once on a busy CI runner, over vitest's 5 s default
 
   it("holds anything that could attach the wrong record for staff, and emails no one", async () => {
     salesforce();
