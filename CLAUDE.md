@@ -387,6 +387,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Choice Foundation", never a staff name.
 - A Google Chat notice (Seth, Dec 29 2026: "Let's add the Google Chat alert"; `worker/chat.ts`, `WCF_ChatAlerts.community`) goes to the safety space, and pings it, when a post matches a watch phrase or is
   reported, or a private message is reported: how many of each and a link, once for each. Never the words, the phrase, the reason, the space or who. It doesn't change what members are told: nobody watches the community.
+  On a sandbox it says "Test site:", pings nobody and leaves out what was waiting at its first look.
 - A moderator never decides on a post they wrote as a participant. Agents never get community posts. The audit log gets
   post, reply, report, show, hide and its picked reason: never the words, the watch phrases or who wrote to whom. It keeps who sent a report (Seth, Dec 27 2026:
   "let's keep it, but only visible to the appropriate staff"): Systems leaves that off unless the person looking is a community moderator.

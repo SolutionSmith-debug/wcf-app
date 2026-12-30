@@ -22,6 +22,7 @@ import { mac } from "./crypto";
 import { ALERTS_BASE, serviceFetch, serviceReady } from "./member-data";
 import { SalesforceError } from "./salesforce";
 import { audit, now } from "./session";
+import { inSandbox } from "./shared-account";
 import type { Env } from "./types";
 export { dropState, getState, setState } from "./app-state";
 
@@ -39,6 +40,8 @@ const DEFAULT_SPACE: Record<AlertKind, ChatSpace> = { high_risk: "urgent", call_
 const CURSOR = "chat_cursor";
 /** While a rush is read page by page: the last item read, which the next page starts after. */
 const AFTER = "chat_after";
+/** Set once the community was looked at on a Salesforce sandbox, whose made-up posts share the real safety space. */
+const COMMUNITY_SEEN = "chat_community_seen";
 /** Last look that finished: Salesforce answered and every notice due was posted. */
 export const CHAT_OK = "chat_ok";
 /** Last notice posted. */
@@ -126,9 +129,10 @@ function routedLine(items: UrgentItem[]): string {
 /**
  * The words posted in the space: counts, safety roles and links only. High-risk notices ping everyone in the (small,
  * safety-only) space so the lead and deputy are told on their phones, and so do community posts, because nobody is
- * watching the community; a call request alone doesn't.
+ * watching the community; a call request alone doesn't. test = a copy of the app on a Salesforce sandbox: its community
+ * notices say so and ping nobody.
  */
-export function urgentText(items: UrgentItem[], origin: string): string {
+export function urgentText(items: UrgentItem[], origin: string, test = false): string {
   const risk = items.filter((i) => i.kind === "high_risk");
   const calls = items.filter((i) => i.kind === "call_request");
   const lines: string[] = [];
@@ -142,7 +146,7 @@ export function urgentText(items: UrgentItem[], origin: string): string {
   }
   const posts = communityCounts(items);
   if (posts.length) {
-    lines.push(`${risk.length ? "" : "<users/all> "}*Member community:* ${posts.join(", ")}. A moderator needs to read ${posts.length === 1 && posts[0].startsWith("1 ") ? "it" : "them"}.`);
+    lines.push(`${test ? "Test site: " : risk.length ? "" : "<users/all> "}*Member community:* ${posts.join(", ")}. A moderator needs to read ${posts.length === 1 && posts[0].startsWith("1 ") ? "it" : "them"}.`);
     lines.push(`<${origin}/member-community|Open Member community>`);
   }
   return lines.join("\n");
@@ -188,7 +192,7 @@ const iso = (s: number) => new Date(s * 1000).toISOString().replace(/\.\d{3}Z$/,
 export async function pollUrgent(env: Env): Promise<void> {
   if (!chatOn(env) || !serviceReady(env)) {
     // Switched off: forget the place, so switching on later doesn't announce everything in between.
-    await dropState(env, CURSOR, AFTER);
+    await dropState(env, CURSOR, AFTER, COMMUNITY_SEEN);
     return;
   }
   const t = now();
@@ -222,10 +226,13 @@ export async function pollUrgent(env: Env): Promise<void> {
     await addNew(r);
   }
   // The community's come whole each time and have no place to keep, so they never move the one above.
+  // On a sandbox the first look only remembers what is waiting: made-up posts must not reach the real safety space at once.
   const community = (answer as { community?: unknown } | null)?.community;
+  const test = inSandbox(env.SF_MEMBER_URL);
+  const firstLook = test && Array.isArray(community) && !(await getState(env, COMMUNITY_SEEN));
   for (const x of Array.isArray(community) ? community.slice(0, COMMUNITY_MAX) : []) {
     const r = cleanItem(x);
-    if (r) await addNew(r); else console.error("chat_row_skipped");
+    if (r) await addNew(firstLook ? { ...r, space: null } : r); else console.error("chat_row_skipped");
   }
 
   // One notice per space. An item whose space is off (or not set up here) is remembered without a notice.
@@ -238,7 +245,7 @@ export async function pollUrgent(env: Env): Promise<void> {
   const failing = await getState(env, CHAT_FAILING);
   let allPosted = true;
   for (const [space, list] of bySpace) {
-    const ok = await postChat(env, space, urgentText(list, env.APP_ORIGIN ?? ""));
+    const ok = await postChat(env, space, urgentText(list, env.APP_ORIGIN ?? "", test));
     const what = `${space === "urgent" ? "safety" : "systems"} space: ${[
       list.some((i) => i.kind === "high_risk") && many(list.filter((i) => i.kind === "high_risk").length, "urgent follow-up"),
       list.some((i) => i.kind === "call_request") && many(list.filter((i) => i.kind === "call_request").length, "call request"),
@@ -255,6 +262,7 @@ export async function pollUrgent(env: Env): Promise<void> {
     }
   }
   await remember(env, quiet, t);
+  if (firstLook) await setState(env, COMMUNITY_SEEN, String(t), t);
 
   if (!allPosted) {
     if (!failing) await setState(env, CHAT_FAILING, String(t), t);
