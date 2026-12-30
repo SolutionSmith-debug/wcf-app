@@ -106,6 +106,7 @@
 .book-entry > details { margin-top: 8px; }
 .wb-marks { margin: 12px 0 0; }
 .book-box > details { margin-bottom: 14px; }
-.wb-marks > div { display: grid; grid-template-columns: minmax(130px, 220px) minmax(0, 1fr); gap: 4px 16px; padding: 6px 0; border-top: 1px solid var(--line); }
-.wb-marks dd { margin: 0; }
+.wb-marks > div { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 6px 0; border-top: 1px solid var(--line); }
+.wb-marks dt { flex: 0 0 180px; }
+.wb-marks dd { flex: 1 1 200px; min-width: 0; margin: 0; }
 .wb-marks code { font-size: 15px; overflow-wrap: anywhere; }

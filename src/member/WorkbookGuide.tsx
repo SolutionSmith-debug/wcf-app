@@ -1,5 +1,5 @@
 import "../styles/workbook.css";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { JumpTo } from "../components/Section";
 import { ReadWords } from "../components/ReadBlocks";
 import { onLink } from "../lib/router";
@@ -16,7 +16,14 @@ type End = (why: string) => void;
 
 /** Things to read, each folded under its title. A link to one of them (#r-…) opens it. */
 export function ReadPanel({ id, title, items }: { id: string; title: string; items: Reading[] }) {
-  const [open, setOpen] = useState<readonly string[]>(() => items.filter((r) => location.hash === `#${readingId(r.key)}`).map((r) => r.key));
+  const named = () => items.filter((r) => location.hash === `#${readingId(r.key)}`).map((r) => r.key);
+  const [open, setOpen] = useState<readonly string[]>(named);
+  // The address can change to another one while the page is open.
+  useEffect(() => {
+    const on = () => setOpen((was) => [...new Set([...was, ...named()])]);
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  });
   if (items.length === 0) return null;
   const every = open.length === items.length;
   return (
