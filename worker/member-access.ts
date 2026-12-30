@@ -13,7 +13,7 @@ import { sendMail } from "./mail";
 import { log, network, noInput, origin, requireMember, wait } from "./member";
 import {
   DEVICE_S, MEMBER_ABSOLUTE_S, MEMBER_IDLE_S, NETWORK_LIMIT, PASSWORD_LIMIT, cleanEmail, clearSlowDown, createMemberSession, deviceLabel, dropCookie, emailMac,
-  isUnique, knownDevice, memberKey, slowDown, startChallenge, takeChallenge, uncount, type Limit, type MC,
+  isUnique, knownDevice, memberKey, slowDown, startChallenge, takeChallenge, tidyDevices, uncount, type Limit, type MC,
 } from "./member-store";
 import { verifyPassword, wastePasswordCheck } from "./password";
 import { now } from "./session";
@@ -133,7 +133,7 @@ access.post("/devices/signout", requireMember, notShared, requireAppWrite, async
   await log(c, "member.signout", m.contactId, "ok", hit.here ? "this device" : "another device");
   if (hit.here) {
     dropCookie(c, "member");
-    if (hit.kind === "d") dropCookie(c, "device");
+    if (hit.kind === "d") await tidyDevices(c);
     return c.json({ here: true, devices: [] });
   }
   return c.json({ here: false, devices: shown(await deviceRows(c)) });

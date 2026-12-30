@@ -149,25 +149,56 @@ export function endEverywhere(env: Env, memberId: string): D1PreparedStatement[]
 
 // ── known devices ────────────────────────────────────────────────────────────
 
+/**
+ * One browser can be known to several accounts: a couple who share a computer, or someone with an account of their own
+ * and one they look after. So the device cookie holds one random token for each of them, the newest first, with a dot
+ * between. It used to hold one, and each account signed in to made the browser forget the one before (Seth, Dec 29 2026).
+ * A token is worth nothing for any account but its own.
+ */
+export const DEVICE_ACCOUNTS = 10;
+const TOKEN = /^[\w-]{43}$/;
+async function deviceTokens(c: MC): Promise<{ raw: string; hash: string }[]> {
+  const parts = (getCookie(c, cookieName(c, "device")) ?? "").slice(0, DEVICE_ACCOUNTS * 44).split(".").filter((x) => TOKEN.test(x));
+  return Promise.all([...new Set(parts)].map(async (raw) => ({ raw, hash: await sha256Hex(raw) })));
+}
+/** The browser's tokens that still work for somebody. */
+async function liveTokens(c: MC): Promise<string[]> {
+  const mine = await deviceTokens(c);
+  if (!mine.length) return [];
+  const r = await c.env.DB.prepare(`SELECT id_hash FROM member_devices WHERE id_hash IN (${mine.map(() => "?").join(", ")}) AND last_seen_at > ?`)
+    .bind(...mine.map((x) => x.hash), now() - DEVICE_S).all<{ id_hash: string }>();
+  const live = new Set(r.results.map((x) => x.id_hash));
+  return mine.filter((x) => live.has(x.hash)).map((x) => x.raw);
+}
+const putDevices = (c: MC, raws: string[]) => put(c, "device", raws.slice(0, DEVICE_ACCOUNTS).join("."), DEVICE_S);
+
 /** When this browser already passed an emailed code for this member: that device's hash. Otherwise null. */
 export async function knownDevice(c: MC, memberId: string): Promise<string | null> {
-  const raw = getCookie(c, cookieName(c, "device")), hash = await cookieHash(c, "device");
-  if (!raw || !hash) return null;
+  const mine = await deviceTokens(c);
+  if (!mine.length) return null;
   const t = now();
-  const r = await c.env.DB.prepare("UPDATE member_devices SET last_seen_at = ? WHERE id_hash = ? AND member_id = ? AND last_seen_at > ?")
-    .bind(t, hash, memberId, t - DEVICE_S).run();
-  if (r.meta.changes !== 1) return null;
-  put(c, "device", raw, DEVICE_S);
+  const r = await c.env.DB.prepare(`UPDATE member_devices SET last_seen_at = ? WHERE id_hash IN (${mine.map(() => "?").join(", ")}) AND member_id = ? AND last_seen_at > ? RETURNING id_hash`)
+    .bind(t, ...mine.map((x) => x.hash), memberId, t - DEVICE_S).all<{ id_hash: string }>();
+  const hit = mine.find((x) => r.results.some((y) => y.id_hash === x.hash));
+  if (!hit) return null;
+  putDevices(c, [hit.raw, ...mine.filter((x) => x !== hit).map((x) => x.raw)]);
+  return hit.hash;
+}
+
+/** Remember this browser (it just passed an emailed code), beside any other account it is known to. Returns its hash. */
+export async function rememberDevice(c: MC, memberId: string): Promise<string> {
+  const raw = randomToken(), t = now(), hash = await sha256Hex(raw), others = await liveTokens(c);
+  await c.env.DB.prepare("INSERT INTO member_devices (id_hash, member_id, created_at, last_seen_at, label) VALUES (?, ?, ?, ?, ?)")
+    .bind(hash, memberId, t, t, labelOf(c)).run();
+  putDevices(c, [raw, ...others]);
   return hash;
 }
 
-/** Remember this browser (it just passed an emailed code). Returns its hash. */
-export async function rememberDevice(c: MC, memberId: string): Promise<string> {
-  const raw = randomToken(), t = now(), hash = await sha256Hex(raw);
-  await c.env.DB.prepare("INSERT INTO member_devices (id_hash, member_id, created_at, last_seen_at, label) VALUES (?, ?, ?, ?, ?)")
-    .bind(hash, memberId, t, t, labelOf(c)).run();
-  put(c, "device", raw, DEVICE_S);
-  return hash;
+/** After a member's devices were forgotten: take theirs out of this browser's cookie, and leave anyone else's. */
+export async function tidyDevices(c: MC): Promise<void> {
+  const left = await liveTokens(c);
+  if (left.length) putDevices(c, left);
+  else dropCookie(c, "device");
 }
 
 // ── slow-down ────────────────────────────────────────────────────────────────
