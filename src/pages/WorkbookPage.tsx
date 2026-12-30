@@ -9,8 +9,8 @@ import { navigate } from "../lib/router";
 import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import {
-  BRANCHES, SIDE_LABEL, SIDES, WORKBOOK_MAX, branchName, byQuestion, cueProblems, cueWeeks, lessonName, lessonsOf, missingOn, promptProblems, saidByLesson,
-  type Branch, type CueWords, type Faq, type Missing, type PromptWords, type Side, type StaffCue, type StaffCues, type StaffEntry, type StaffPrompt, type StaffQuestion, type StaffThought,
+  BRANCHES, SIDE_LABEL, SIDES, WORKBOOK_MAX, branchName, byQuestion, cueProblems, cueWeeks, lessonName, lessonsOf, missingOn, placeOf, promptProblems, saidByLesson, writtenAt,
+  type Branch, type CueWords, type Faq, type LessonChoice, type Missing, type PromptWords, type Side, type StaffCue, type StaffCues, type StaffEntry, type StaffPrompt, type StaffQuestion, type StaffThought,
 } from "../lib/workbook";
 import { answerQuestion, getCues, getNotes, getPrompts, getQuestions, getSaid, getTabs, putWith, removeCue, removeFaq, saveCue, saveFaq, savePrompt, turnCues, turnPrompt, workbookError } from "../lib/workbook-api";
 import { Done, Waiting, useChange } from "./WorkbookParts";
@@ -67,7 +67,7 @@ function Head({ e, lesson = true }: { e: StaffEntry; lesson?: boolean }) {
     <p className="book-meta">
       <strong><PersonLink id={e.personId} name={e.person ?? "A participant"} /></strong>
       {lesson && <span>{lessonName(e.side, e.n)}{e.title && `: ${e.title}`}</span>}
-      {e.slide && <span>Slide {e.slide.n}{e.slide.title && `: ${e.slide.title}`}</span>}
+      {e.slide && <span>{writtenAt(e.side, e.slide)}</span>}
       <span>{monthDay(e.on)}</span>
     </p>
   );
@@ -382,13 +382,13 @@ function Prompts({ side, n }: { side: Side | null; n: number | null }) {
       {err && <LoadError err={err} retry={retry} />}
       <Done text={done} />
       {moved && <p className="error" role="alert">{moved}</p>}
-      <p className="hint">Questions and exercises members see in their workbook. A new one stays hidden until {d.admin ? "you show it" : "an admin shows it"}.</p>
-      {d.admin && (adding ? <Section id="wb-new" title="New prompt"><PromptForm p={null} onDone={onDone} onCancel={() => setAdding(false)} /></Section>
+      <p className="hint">Questions and exercises members see in their workbook. A new one stays hidden until {d.admin ? "you show it" : "an admin shows it"}. A question for one class week can stand under one of that week&rsquo;s lessons; the rest are the week&rsquo;s guided reflections.</p>
+      {d.admin && (adding ? <Section id="wb-new" title="New prompt"><PromptForm p={null} lessons={d.lessons} onDone={onDone} onCancel={() => setAdding(false)} /></Section>
         : <p className="book-add"><button type="button" className="btn-line" onClick={() => { setDone(null); setAdding(true); }}>Add a prompt</button></p>)}
       {groups.length === 0 && <p className="notice-plain">No prompts yet.</p>}
       {groups.map((g) => (
         <Section key={`${g.where}-${g.rows[0]!.side}`} id={`wb-p-${rank(g.rows[0]!)}`} title={`${g.where}${g.rows[0]!.side && g.rows[0]!.n === null ? `, ${SIDE_LABEL[g.rows[0]!.side].toLowerCase()}` : ""}`} count={g.rows.length} fold={n !== null && g.rows[0]!.n === n ? undefined : [...new Set(g.rows.map((p) => p.section ?? "No heading"))].join(", ")}>
-          <ul className="book-list">{g.rows.map((p) => <PromptRow key={p.id} p={p} admin={d.admin} onDone={onDone} onMoved={onMoved} />)}</ul>
+          <ul className="book-list">{g.rows.map((p) => <PromptRow key={p.id} p={p} lessons={d.lessons} admin={d.admin} onDone={onDone} onMoved={onMoved} />)}</ul>
         </Section>
       ))}
     </>
@@ -396,12 +396,14 @@ function Prompts({ side, n }: { side: Side | null; n: number | null }) {
 }
 const rank = (p: StaffPrompt): number => (p.side === "class" ? 0 : p.side === "dogs" ? 100 : 200) + (p.n === null ? 0 : p.n + 1);
 
-function PromptRow({ p, admin, onDone, onMoved }: { p: StaffPrompt; admin: boolean; onDone: (text: string) => void; onMoved: (why: string) => void }) {
+/** A lesson as a question names it, for a person to read: a short lesson's name without its mark. */
+const lessonSaid = (value: string): string => value.replace(/^lesson\./, "");
+function PromptRow({ p, lessons, admin, onDone, onMoved }: { p: StaffPrompt; lessons: LessonChoice[]; admin: boolean; onDone: (text: string) => void; onMoved: (why: string) => void }) {
   const [doing, setDoing] = useState<"edit" | "remove" | null>(null);
   const { busy, run, problem } = useChange(onMoved);
   const turn = (to: "show" | "hide" | "remove", text: string) => void run(async () => { await turnPrompt(p, to); onDone(text); });
-  const name = <span className="sr-only">: {p.text}</span>;
-  if (doing === "edit") return <li className="book-entry"><PromptForm p={p} onDone={(t) => { setDoing(null); onDone(t); }} onMoved={onMoved} onCancel={() => setDoing(null)} /></li>;
+  const name = <span className="sr-only">: {p.text}</span>, place = placeOf(p, lessons), inWeek = p.side === "class" && p.n !== null;
+  if (doing === "edit") return <li className="book-entry"><PromptForm p={p} lessons={lessons} onDone={(t) => { setDoing(null); onDone(t); }} onMoved={onMoved} onCancel={() => setDoing(null)} /></li>;
   return (
     <li className="book-entry">
       <p className="book-meta">
@@ -409,11 +411,15 @@ function PromptRow({ p, admin, onDone, onMoved }: { p: StaffPrompt; admin: boole
         <span>{p.shared ? "Answers go to What they said" : "Answers go to Notes"}</span>
         {p.again && <span>Can be answered again</span>}
         {p.carry && <span>Shows again in Week 7</span>}
+        {inWeek && place.at === "lesson" && <span>Under the lesson &ldquo;{place.title}&rdquo;</span>}
+        {inWeek && place.at === "reflections" && <span>With the guided reflections</span>}
         {p.answers > 0 && <span>{p.answers} {p.answers === 1 ? "answer" : "answers"}</span>}
       </p>
       {p.section && <p className="book-topic">{p.section}</p>}
       <h3 className="book-q">{p.text}</h3>
       {p.help && <p className="book-text book-help">{p.help}</p>}
+      {place.at === "hidden" && <p className="notice-plain">Placed under the lesson &ldquo;{place.title}&rdquo;, which is hidden. Until that lesson is shown, members find this question with the guided reflections.</p>}
+      {place.at === "lost" && <p className="notice-plain">Placed under &ldquo;{lessonSaid(place.value)}&rdquo;, and {lessonName("class", p.n!)} has no lesson with that name now. Members find this question with the guided reflections. Change it to choose its lesson again.</p>}
       {problem}
       {admin && (doing === "remove" ? (
         <div className="row-actions">
@@ -434,9 +440,11 @@ function PromptRow({ p, admin, onDone, onMoved }: { p: StaffPrompt; admin: boole
 
 /** A question for one class week before the last. */
 const canCarry = (side: Side | null, n: number | null): boolean => side === "class" && n !== null && n < 7;
-function PromptForm({ p, onDone, onMoved, onCancel }: { p: StaffPrompt | null; onDone: (text: string) => void; onMoved?: (why: string) => void; onCancel: () => void }) {
-  const [v, setV] = useState<PromptWords>(() => (p ? { side: p.side, n: p.n, section: p.section, text: p.text, help: p.help, shared: p.shared, again: p.again, carry: p.carry, order: p.order }
-    : { side: "class", n: null, section: null, text: "", help: null, shared: false, again: false, carry: false, order: 100 }));
+function PromptForm({ p, lessons, onDone, onMoved, onCancel }: { p: StaffPrompt | null; lessons: LessonChoice[]; onDone: (text: string) => void; onMoved?: (why: string) => void; onCancel: () => void }) {
+  const [v, setV] = useState<PromptWords>(() => (p ? { side: p.side, n: p.n, section: p.section, text: p.text, help: p.help, shared: p.shared, again: p.again, carry: p.carry, lesson: p.lesson, order: p.order }
+    : { side: "class", n: null, section: null, text: "", help: null, shared: false, again: false, carry: false, lesson: null, order: 100 }));
+  // The lessons of the week chosen, each once. One the question already names stays a choice, so opening the form never moves it.
+  const choices = v.side === "class" && v.n !== null ? lessons.filter((l, i) => l.week === v.n && lessons.findIndex((x) => x.week === l.week && x.value === l.value) === i) : null;
   const { busy, run, problem } = useChange(onMoved);
   const [tried, setTried] = useState(false);
   const id = useId(), wrong = promptProblems(v);
@@ -448,14 +456,25 @@ function PromptForm({ p, onDone, onMoved, onCancel }: { p: StaffPrompt | null; o
   };
   return (
     <form className="book-box" onSubmit={save}>
-      <SidePick id={`${id}-s`} side={v.side ?? ""} sides={["class", "dogs"]} onPick={(s) => set({ side: s || null, n: null, carry: false })} />
+      <SidePick id={`${id}-s`} side={v.side ?? ""} sides={["class", "dogs"]} onPick={(s) => set({ side: s || null, n: null, carry: false, lesson: null })} />
       {v.side && (
         <div className="field">
           <label htmlFor={`${id}-n`}>{v.side === "class" ? "Week" : "Module"}</label>
-          <select id={`${id}-n`} value={v.n ?? ""} onChange={(e) => { const at = e.target.value === "" ? null : Number(e.target.value); set({ n: at, ...(canCarry(v.side, at) ? {} : { carry: false }) }); }}>
+          <select id={`${id}-n`} value={v.n ?? ""} onChange={(e) => { const at = e.target.value === "" ? null : Number(e.target.value); set({ n: at, lesson: null, ...(canCarry(v.side, at) ? {} : { carry: false }) }); }}>
             <option value="">{v.side === "class" ? "Every week" : "Every module"}</option>
             {lessonsOf(v.side).map((n) => <option key={n} value={n}>{lessonName(v.side!, n)}</option>)}
           </select>
+        </div>
+      )}
+      {choices && (
+        <div className="field">
+          <label htmlFor={`${id}-l`}>Lesson it stands under</label>
+          <select id={`${id}-l`} value={v.lesson ?? ""} aria-describedby={`${id}-lh`} onChange={(e) => set({ lesson: e.target.value || null })}>
+            <option value="">No lesson: with the guided reflections</option>
+            {choices.map((l) => <option key={l.value} value={l.value}>{l.title}{!l.shown && " (hidden)"}</option>)}
+            {v.lesson !== null && !choices.some((l) => l.value === v.lesson) && <option value={v.lesson}>{lessonSaid(v.lesson)} (not in {lessonName("class", v.n!)} now)</option>}
+          </select>
+          <p className="hint" id={`${id}-lh`}>{choices.length ? "Members answer it right under that lesson. With no lesson, it is one of the week’s guided reflections." : `${lessonName("class", v.n!)} has no lessons yet. Add them under Reading.`}</p>
         </div>
       )}
       <div className="field"><label htmlFor={`${id}-t`}>Question</label><textarea id={`${id}-t`} rows={2} value={v.text} maxLength={WORKBOOK_MAX.prompt} onChange={(e) => set({ text: e.target.value })} /></div>

@@ -26,16 +26,41 @@ export function slideIn(x: unknown): { n: number; title: string } | null {
   const o = obj(x);
   return typeof o.n === "number" && Number.isInteger(o.n) && o.n >= 1 && o.n <= 200 ? { n: o.n, title: line(o.title, WORKBOOK_MAX.slide) ?? "" } : null;
 }
-/** What there is to read. One whose words can't be read is left out. Two with one title in the same week get different names, so each has its own address. */
-export function readingIn(x: unknown): Reading[] {
+/** As a question names the lesson it stands under (WCF_Workbook_Prompt__c.Lesson__c): a short lesson from the Check-in page by its name, a part of the reading by its own title. */
+export const lessonValue = (name: string): string => `lesson.${name}`;
+type Named = Reading & { value: string };
+/** One whose words can't be read is left out. Two with one title in the same week get different names, so each has its own address. */
+function readAll(x: unknown): Named[] {
   const used = new Set<string>();
-  return list(x, 300).flatMap((o): Reading[] => {
+  return list(x, 300).flatMap((o): Named[] => {
     const title = line(o.title, WORKBOOK_MAX.title), parts = typeof o.body === "string" ? readParts(o.body.slice(0, WORKBOOK_MAX.body)) : [];
     if (!title || !parts.length) return [];
-    const week = isLesson("class", o.week) ? o.week : null, name = typeof o.lesson === "string" && LESSON_KEY.test(o.lesson) ? o.lesson : slugOf(title);
+    const short = typeof o.lesson === "string" && LESSON_KEY.test(o.lesson) ? o.lesson : null;
+    const week = isLesson("class", o.week) ? o.week : null, name = short ?? slugOf(title);
     let key = name;
     for (let i = 2; used.has(`${week}/${key}`); i++) key = `${name}-${i}`;
     used.add(`${week}/${key}`);
-    return [{ key, week, title, when: line(o.when, WORKBOOK_MAX.when), parts }];
+    return [{ key, week, title, when: line(o.when, WORKBOOK_MAX.when), parts, value: short ? lessonValue(short) : title }];
   });
+}
+/** What there is to read. */
+export const readingIn = (x: unknown): Reading[] => readAll(x).map(({ value: _value, ...r }) => r);
+/**
+ * Which lesson of a week something stands under, as the key the page knows that lesson by. named: a question, by the value WCF chose for it.
+ * titled: a note, by the title its lesson had when it was written. Null = nothing that members see in that week has that name, so it stands
+ * with the guided reflections or the notes. The value itself never leaves the Worker on the member side.
+ */
+export function lessonKeys(x: unknown): { named: (week: unknown, value: unknown) => string | null; titled: (week: unknown, title: unknown) => string | null } {
+  const named = new Map<string, string>(), titled = new Map<string, string>();
+  for (const r of readAll(x)) {
+    if (r.week === null) continue;
+    // The first of two with one name, as on the page.
+    if (!named.has(`${r.week}\n${r.value}`)) named.set(`${r.week}\n${r.value}`, r.key);
+    if (!titled.has(`${r.week}\n${r.title}`)) titled.set(`${r.week}\n${r.title}`, r.key);
+  }
+  const find = (from: Map<string, string>) => (week: unknown, name: unknown): string | null => {
+    const v = line(name, WORKBOOK_MAX.title);
+    return v && isLesson("class", week) ? from.get(`${week}\n${v}`) ?? null : null;
+  };
+  return { named: find(named), titled: find(titled) };
 }

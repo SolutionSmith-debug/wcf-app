@@ -2,7 +2,8 @@
 // thoughts while people learn). Data from the Apex class WCF_MemberWorkbook, run by the member service user:
 //   GET  /            where they have written, and answers they haven't opened
 //   GET  /:side/:n    one week ("class", 1 to 7) or module ("dogs", 0 to 19): WCF's prompts and what they wrote. A week also has its
-//                     service branch cues, the branches on their own record and what the week teaches; Week 7 what they wrote earlier to carry forward
+//                     service branch cues, the branches on their own record and what the week teaches; Week 7 what they wrote earlier to carry forward.
+//                     A week's reading is its lessons (Seth, Dec 30 2026): a prompt says which of them WCF placed it under, by that lesson's key on the page
 //   GET  /class       the class workbook's front page: every week, everything to read by title, what they carried forward
 //   GET  /class/all   all of it on one page: everything to read, and what they wrote in every week. For people in a class and people who
 //                     finished (Seth, Dec 29 2026: "a reference guide for resiliency program completers")
@@ -32,7 +33,7 @@ import { NIGHT_S, slowDown, type Limit, type MC } from "./member-store";
 import { SalesforceError } from "./salesforce";
 import { sampleOnce, saveKey } from "./save-key";
 import type { Env, MemberVars } from "./types";
-import { cueIn, lessonIn, readingIn, slideIn, workbookOpen } from "./workbook-data";
+import { cueIn, lessonIn, lessonKeys, readingIn, slideIn, workbookOpen } from "./workbook-data";
 import { SampleStop, sampleMemberWorkbook } from "./workbook-sample";
 import { prose } from "../src/lib/donor-pages";
 import {
@@ -59,17 +60,23 @@ async function entry(env: Env, contactId: string, raw: unknown): Promise<Workboo
   const { id, ...rest } = e;
   return { ref: await refTo(env, contactId, "wbentry", id), ...rest };
 }
-async function prompt(env: Env, contactId: string, raw: unknown): Promise<(WorkbookPrompt & { id: string }) | null> {
-  const o = obj(raw), asks = line(o.text, WORKBOOK_MAX.prompt);
+/** under: the lesson on this page that the question's own names, as the page knows it. One for every week stands under none. */
+async function prompt(env: Env, contactId: string, raw: unknown, under: (value: unknown) => string | null): Promise<(WorkbookPrompt & { id: string }) | null> {
+  const o = obj(raw), asks = line(o.text, WORKBOOK_MAX.prompt), every = o.every === true;
   if (!isId(o.id) || !asks) return null;
-  return { id: o.id, ref: await refTo(env, contactId, "wbprompt", o.id), section: line(o.section, WORKBOOK_MAX.section), text: asks, help: text(o.help, WORKBOOK_MAX.help), shared: o.shared !== false, again: o.again === true, every: o.every === true };
+  return {
+    id: o.id, ref: await refTo(env, contactId, "wbprompt", o.id), section: line(o.section, WORKBOOK_MAX.section), text: asks, help: text(o.help, WORKBOOK_MAX.help), shared: o.shared !== false, again: o.again === true, every,
+    lesson: every ? null : under(o.lesson),
+  };
 }
 const some = async <T>(all: Promise<T | null>[]): Promise<T[]> => (await Promise.all(all)).filter((x): x is Awaited<T> & T => x !== null);
 
 export async function shapePage(env: Env, contactId: string, raw: Record<string, unknown>): Promise<WorkbookPage> {
   const at = lessonIn(raw);
   if (!at) throw unreadable("the workbook");
-  const prompts = await some(list(raw.prompts, 200).map((p) => prompt(env, contactId, p)));
+  // A question stands under a lesson only where that lesson is on this page: a class week's own reading.
+  const keys = at.side === "class" ? lessonKeys(raw.reading) : null;
+  const prompts = await some(list(raw.prompts, 200).map((p) => prompt(env, contactId, p, (v) => keys?.named(at.n, v) ?? null)));
   const refs = new Map(prompts.map((p) => [p.id, p.ref]));
   const entries = await some(list(raw.entries, 500).map((e) => entry(env, contactId, e)));
   return {
@@ -99,11 +106,14 @@ export function shapeFront(raw: Record<string, unknown>): BookFront {
     items: reading.filter((r) => r.week !== null).map(({ parts: _parts, ...r }) => r), whole: reading.filter((r) => r.week === null), carried: list(raw.carried, 60).flatMap(carried),
   };
 }
-/** Their own entries stand in the workbook's order: each answer where its question is, then everything else by day. */
+/** Their own entries stand in the workbook's order: each answer where its question is, then everything else by day. Each says which lesson of its week it stands under, if any. */
 export function shapeWhole(raw: Record<string, unknown>): WholeBook {
+  const keys = lessonKeys(raw.reading);
   const rows = list(raw.entries, 1000).flatMap((o): (BookEntry & { place: number })[] => {
     const e = words(o);
-    return e && isLesson("class", o.n) ? [{ n: o.n, kind: e.kind, topic: e.topic, asked: e.asked, text: e.text, on: e.on, answered: e.answered, answer: e.answer, place: e.kind === "Answer" && typeof o.place === "number" ? o.place : 1000 }] : [];
+    if (!e || !isLesson("class", o.n)) return [];
+    const under = e.kind === "Answer" ? keys.named(o.n, o.lesson) : e.slide ? keys.titled(o.n, e.slide.title) : null;
+    return [{ n: o.n, kind: e.kind, topic: e.topic, asked: e.asked, text: e.text, on: e.on, answered: e.answered, answer: e.answer, under, place: e.kind === "Answer" && typeof o.place === "number" ? o.place : 1000 }];
   });
   return {
     weeks: weeksIn(raw), reading: readingIn(raw.reading), missing: typeof raw.missing === "number" && Number.isInteger(raw.missing) && raw.missing > 0 ? raw.missing : 0,

@@ -6,13 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { Browser, json, outside, type Seen } from "./member-helpers";
 import { TOOLS } from "../worker/agent-tools";
-import { readingIn } from "../worker/workbook-data";
-import { shapeFront, shapeWhole } from "../worker/workbook";
-import { cleanCue, cleanPart, cleanPrompt } from "../worker/workbook-staff";
+import { lessonKeys, readingIn } from "../worker/workbook-data";
+import { shapeFront, shapePage, shapeWhole } from "../worker/workbook";
+import { cleanCue, cleanPart, cleanPrompt, shapeLessons } from "../worker/workbook-staff";
 import { sampleMemberWorkbook, sampleStaffWorkbook } from "../worker/workbook-sample";
 import {
-  BRANCHES, THOUGHT_TOPICS, byQuestion, bySection, cueWeeks, entryInput, everyWeek, isLesson, lessonsOf, missingOn, promptProblems, saidByLesson, READ_BY,
-  partProblems, readingHref, type CueWords, type EntrySaved, type PartWords, type PromptWords, type StaffThought, type WorkbookPage, type WorkbookPrompt,
+  BRANCHES, QUESTIONS_UNDER_LESSONS, THOUGHT_TOPICS, byLesson, byQuestion, bySection, cueWeeks, entryInput, everyWeek, isLesson, lessonOf, lessonSlide, lessonsOf, missingOn, placeOf, promptProblems, saidByLesson, writtenAt, READ_BY,
+  partProblems, readingHref, type CueWords, type EntrySaved, type LessonChoice, type PartWords, type PromptWords, type Reading, type StaffPrompt, type StaffPrompts, type StaffThought, type WholeBook, type WorkbookEntry, type WorkbookPage, type WorkbookPrompt,
 } from "../src/lib/workbook";
 import memberPage from "../src/member/Workbook.tsx?raw";
 import notice from "../src/legal/content.tsx?raw";
@@ -23,7 +23,7 @@ import { setPageMark } from "../src/lib/page-mark";
 const APP = "https://app.warriorschoice.org";
 const ORG = "00DWK000000TEST1AA", PAT = "005WK000000TEST1AA", SF = "https://example--sandbox.sandbox.my.salesforce.com", BASE = "/services/apexrest/wcfworkbook/v1";
 const Q = "a1WWK0000000Q1AAAA", F = "a1QWK0000000F1AAAA", P = "a1PWK0000000P1AAAA", V = "0123456789abcdef", PERSON = "003WK0000000AAAAAA";
-const WORDS: PromptWords = { side: "class", n: 3, section: "Trail words", text: "What does it mean to you?", help: null, shared: true, again: false, carry: false, order: 10 };
+const WORDS: PromptWords = { side: "class", n: 3, section: "Trail words", text: "What does it mean to you?", help: null, shared: true, again: false, carry: false, lesson: null, order: 10 };
 const CUE: CueWords = { branch: "Navy", week: 3, cue: "BUOY", meaning: "Rest, then row", use: null, goesWith: "3/4", order: 10 }, C = "a1CWK0000000C1AAAA";
 const sfCue = { ...CUE, id: C, version: V, shown: false, createdById: PAT };
 const PART: PartWords = { week: 3, title: "Weather and pace", when: "it turns", body: "Slow down.\n\n- One\n- Two", order: 10 }, R = "a1RWK0000000R1AAAA";
@@ -49,7 +49,7 @@ describe("the rules both sides use", () => {
   });
 
   it("groups prompts under their headings, and what people said by lesson and then by question", () => {
-    const p = (ref: string, section: string | null): WorkbookPrompt => ({ ref, section, text: ref, help: null, shared: false, again: false, every: false });
+    const p = (ref: string, section: string | null): WorkbookPrompt => ({ ref, section, text: ref, help: null, shared: false, again: false, every: false, lesson: null });
     expect(bySection([p("a", "One"), p("b", null), p("c", "One")]).map((s) => [s.section, s.prompts.length])).toEqual([["One", 2], [null, 1]]);
     const t = (n: number, topic: StaffThought["topic"]): StaffThought => ({ id: `${n}`, side: "class", n, title: null, slide: null, personId: null, person: null, text: "x", on: "2026-12-20", kind: topic ? "Thought" : "Answer", topic, asked: null, place: null });
     const g = saidByLesson([t(1, THOUGHT_TOPICS[0]), t(3, THOUGHT_TOPICS[1]), t(3, THOUGHT_TOPICS[0]), t(3, THOUGHT_TOPICS[0]), t(3, null)]);
@@ -73,8 +73,55 @@ describe("the rules both sides use", () => {
   it("says what a prompt is missing", () => {
     expect(promptProblems(WORDS)).toEqual([]);
     for (const bad of [{ text: " " }, { side: null }, { n: 8 }, { order: 0 }, { order: Number.NaN }, { n: 7, carry: true }, { n: null, carry: true }, { side: "dogs" as const, carry: true }]) expect(promptProblems({ ...WORDS, ...bad }), JSON.stringify(bad)).toHaveLength(1);
+    // Under a lesson: only a question for one class week, and the lesson is one from the list.
+    expect(promptProblems({ ...WORDS, lesson: "Weather and pace" })).toEqual([]);
+    for (const bad of [{ lesson: "Weather and pace", n: null }, { lesson: "Weather and pace", side: "dogs" as const }, { lesson: " " }, { lesson: "x".repeat(101) }]) expect(promptProblems({ ...WORDS, ...bad }), JSON.stringify(bad).slice(0, 60)).toHaveLength(1);
     expect(cleanPrompt({ ...WORDS, text: "  What does\nit mean? " })?.text).toBe("What does it mean?");
     for (const bad of [{ shared: "yes" }, { carry: undefined }, { text: "x".repeat(401) }, { n: "3" }, { side: "cats" }]) expect(cleanPrompt({ ...WORDS, ...bad }), JSON.stringify(bad)).toBeNull();
+    // The lesson's name comes from the page's list, so it is taken as it stands or not at all: never tidied into another one.
+    expect([cleanPrompt({ ...WORDS, lesson: "lesson.pack-light" })?.lesson, cleanPrompt({ ...WORDS })?.lesson]).toEqual(["lesson.pack-light", null]);
+    for (const bad of [{ lesson: 7 }, { lesson: "" }, { lesson: " Weather and pace" }, { lesson: "Weather\nand pace" }, { lesson: undefined }, { lesson: "x".repeat(101) }, { lesson: "Weather and pace", n: null }, { lesson: "Weather and pace", side: "dogs" }])
+      expect(cleanPrompt({ ...WORDS, ...bad }), JSON.stringify(bad).slice(0, 60)).toBeNull();
+  });
+
+  it("sorts a week's questions under its lessons, and leaves the rest for the guided reflections", () => {
+    const r = (key: string, title: string): Reading => ({ key, week: 3, title, when: null, parts: [] });
+    const q = (ref: string, lesson: string | null, every = false): WorkbookPrompt => ({ ref, section: null, text: ref, help: null, shared: false, again: false, every, lesson });
+    const reading = [r("first", "First"), r("second", "Second")], prompts = [q("a", "second"), q("b", null), q("c", "first"), q("d", "gone"), q("e", "first", true), q("f", "second")];
+    const w = byLesson(reading, prompts);
+    expect(w.lessons.map((l) => [l.lesson.key, l.n, l.of, l.prompts.map((p) => p.ref)])).toEqual([["first", 1, 2, ["c"]], ["second", 2, 2, ["a", "f"]]]);
+    // Placed nowhere, under a lesson this page doesn't have, or in every week: with the guided reflections, in WCF's order.
+    expect(w.rest.map((p) => p.ref)).toEqual(["b", "d", "e"]);
+    expect(byLesson([], prompts)).toEqual({ lessons: [], rest: prompts });
+    // "Three parts down the page" is the same page with the one constant off: the lessons still numbered, every question below them.
+    expect(QUESTIONS_UNDER_LESSONS).toBe(true);
+    const flat = byLesson(reading, prompts, false);
+    expect([flat.lessons.map((l) => [l.n, l.prompts.length]), flat.rest]).toEqual([[[1, 0], [2, 0]], prompts]);
+  });
+
+  it("keeps a note under a lesson in the entry's slide, and finds the lesson again by its title", () => {
+    const reading: Reading[] = [{ key: "first", week: 3, title: "First", when: null, parts: [] }, { key: "second", week: 3, title: "Second", when: null, parts: [] }];
+    expect(lessonSlide(byLesson(reading, []).lessons[1]!)).toEqual({ n: 2, title: "Second" });
+    const e = (kind: WorkbookEntry["kind"], slide: WorkbookEntry["slide"]) => lessonOf(reading, { kind, slide })?.key ?? null;
+    // A lesson that was renamed or taken away, a note under none, and an answer, which stands with its question.
+    expect([e("Note", { n: 2, title: "Second" }), e("Question", { n: 9, title: "First" }), e("Note", { n: 2, title: "An older name" }), e("Note", null), e("Answer", { n: 1, title: "First" })]).toEqual(["second", "first", null, null, null]);
+    // What it says beside the words: the lesson by the title it had then, where a dog module says the slide.
+    expect([writtenAt("class", { n: 2, title: "Second" }), writtenAt("class", { n: 2, title: "" }), writtenAt("dogs", { n: 2, title: "Short and often" }), writtenAt("dogs", { n: 2, title: "" })])
+      .toEqual(["Lesson: Second", "Lesson: 2", "Slide 2: Short and often", "Slide 2"]);
+  });
+
+  it("tells staff where members find a question: under a lesson, with the guided reflections, or nowhere they can see", () => {
+    const lessons: LessonChoice[] = [{ week: 3, value: "Weather and pace", title: "Weather and pace", shown: true }, { week: 3, value: "A draft", title: "A draft", shown: false },
+      { week: 1, value: "lesson.pack-light", title: "Pack light", shown: true }, { week: 4, value: "Twice", title: "Twice", shown: false }, { week: 4, value: "Twice", title: "Twice", shown: true }];
+    const at = (more: Partial<Pick<StaffPrompt, "side" | "n" | "lesson">>) => placeOf({ side: "class", n: 3, lesson: null, ...more }, lessons);
+    expect(at({})).toEqual({ at: "reflections" });
+    expect(at({ lesson: "Weather and pace" })).toEqual({ at: "lesson", title: "Weather and pace" });
+    expect(at({ lesson: "A draft" })).toEqual({ at: "hidden", title: "A draft" });
+    expect(at({ n: 1, lesson: "lesson.pack-light" })).toEqual({ at: "lesson", title: "Pack light" });
+    expect(at({ n: 4, lesson: "Twice" })).toEqual({ at: "lesson", title: "Twice" }); // the one members see
+    // Another week's lesson, or a name nothing has: staff are told, and members find the question with the guided reflections.
+    expect([at({ lesson: "lesson.pack-light" }), at({ lesson: "An older name" })]).toEqual([{ at: "lost", value: "lesson.pack-light" }, { at: "lost", value: "An older name" }]);
+    expect([at({ side: "dogs", lesson: "Weather and pace" }), at({ n: null, lesson: "Weather and pace" })]).toEqual([{ at: "reflections" }, { at: "reflections" }]);
   });
 });
 
@@ -169,6 +216,108 @@ describe("one week of the class workbook", () => {
   });
 });
 
+// Seth, Dec 30 2026: "rework the workbook so it has the lessons from the week and guided reflections and notes".
+describe("a class week as its lessons, the guided reflections and their notes", () => {
+  const P2 = "a1PWK0000000P2AAAA", P3 = "a1PWK0000000P3AAAA", P4 = "a1PWK0000000P4AAAA";
+  const start = async (who = "") => {
+    const m = new Browser(makeEnv({ DEV_MOCK: "1" }), "http://localhost:5173");
+    await m.go(`/api/member/sample${who}`);
+    return m;
+  };
+  const week = async (m: Browser, n: number) => (await (await m.go(`/api/member/workbook/class/${n}`)).json<WorkbookPage>());
+
+  it("turns the name WCF chose into the lesson's key on that page, and a name nothing there has into no lesson", async () => {
+    const sfPrompts = [{ id: P, text: "Under the part?", lesson: "Weather and pace" }, { id: P2, text: "Under the short one?", lesson: "lesson.pack-light" }, { id: P3, text: "An older name?", lesson: "An older name" },
+      { id: P4, text: "Every week?", every: true, lesson: "Weather and pace" }];
+    const page = await shapePage(makeEnv(), PERSON, { side: "class", n: 3, title: "Three", prompts: sfPrompts, entries: [], reading: [{ ...sfPart }, { ...sfLesson, week: 3 }, { ...sfPart, week: 4, title: "An older name" }] });
+    expect(page.prompts.map((x) => [x.text, x.lesson])).toEqual([["Under the part?", "weather-and-pace"], ["Under the short one?", "pack-light"], ["An older name?", null], ["Every week?", null]]);
+    expect(Object.keys(page.prompts[0]!).sort()).toEqual(["again", "every", "help", "lesson", "ref", "section", "shared", "text"]);
+    expect(JSON.stringify(page.prompts)).not.toMatch(/lesson\.|a1PWK/);
+    // A dog module has slides, not lessons: nothing stands under one there.
+    const dogs = await shapePage(makeEnv(), PERSON, { side: "dogs", n: 1, title: "One", prompts: sfPrompts, entries: [], reading: [{ ...sfPart, week: 1 }] });
+    expect(dogs.prompts.map((x) => x.lesson)).toEqual([null, null, null, null]);
+  });
+
+  it("gives the page each question under its lesson, and the rest with the guided reflections", async () => {
+    const m = await start(), three = await week(m, 3), w = byLesson(three.reading, three.prompts);
+    expect(w.lessons.map((l) => [l.lesson.key, l.n, l.of, l.prompts.length])).toEqual([["how-weather-pace-and-mood-push-each-other", 1, 3, 2], ["pick-your-turnaround-time", 2, 3, 1], ["the-pace-of-the-slowest-boot", 3, 3, 0]]);
+    expect([w.rest.length, w.rest.filter((x) => x.every).length, three.prompts.filter((x) => x.every && x.lesson !== null).length]).toEqual([5, 2, 0]);
+    // A short lesson from the Check-in page holds a question too.
+    expect((await week(m, 1)).prompts.flatMap((x) => x.lesson ?? [])).toEqual(["pack-light"]);
+    // Under a lesson members don't see yet (Week 5), or one whose name nothing has any more (Week 2): with the guided reflections.
+    for (const n of [2, 5]) {
+      const page = await week(m, n);
+      expect([n, page.prompts.length > 2, byLesson(page.reading, page.prompts).rest.length === page.prompts.length]).toEqual([n, true, true]);
+    }
+    // What was written under a lesson is found there by its title; a note under an older title stays with the week's notes.
+    const at = three.entries.filter((x) => x.slide).map((x) => [x.slide!.title, lessonOf(three.reading, x)?.key ?? null]);
+    expect(at).toEqual([["An older page about boots", null], ["How weather, pace and mood push each other", "how-weather-pace-and-mood-push-each-other"]]);
+    // Someone who finished keeps theirs.
+    const done = await week(await start("/graduate"), 3);
+    expect(done.entries.flatMap((x) => lessonOf(done.reading, x)?.key ?? [])).toEqual(["the-pace-of-the-slowest-boot"]);
+  });
+
+  it("saves a note under a lesson, and gives it back there on the week's page, on the page to print and to staff", async () => {
+    const m = await start(), three = await week(m, 3), l = byLesson(three.reading, three.prompts).lessons[1]!, words = "zz the hour I turn around zz";
+    const r = await m.post("/api/member/workbook/save", entryInput("class", 3, { kind: "Note", slide: lessonSlide(l), text: words }));
+    expect([r.status, r.body.error]).toEqual([200, undefined]);
+    const saved = (r.body as unknown as EntrySaved).entry;
+    try {
+      expect([saved.kind, saved.slide, saved.prompt]).toEqual(["Note", { n: 2, title: "Pick your turnaround time" }, null]);
+      const mine = (await week(m, 3)).entries.find((x) => x.text === words)!;
+      expect([mine.slide, lessonOf(three.reading, mine)?.key]).toEqual([saved.slide, "pick-your-turnaround-time"]);
+      // The page to print: the note under its lesson, each answer under its question's, the rest under none.
+      const whole = await (await m.go("/api/member/workbook/class/all")).json<WholeBook>();
+      expect(whole.entries.find((x) => x.text === words)?.under).toBe("pick-your-turnaround-time");
+      const under = whole.entries.filter((x) => x.n === 3).map((x) => [x.kind, x.under]);
+      expect(under).toContainEqual(["Answer", "how-weather-pace-and-mood-push-each-other"]);
+      expect(under).toContainEqual(["Answer", null]);
+      expect(under.filter(([kind, key]) => kind === "Note" && key === null)).toHaveLength(2);
+      expect(whole.entries.every((x) => x.under === null || whole.reading.some((y) => y.week === x.n && y.key === x.under))).toBe(true);
+      // Staff find it under Notes with the lesson it was written under.
+      const notes = (sampleStaffWorkbook("/notes", null, "Pat") as unknown as { notes: { text: string; slide: unknown }[] }).notes;
+      expect(notes.find((x) => x.text === words)?.slide).toEqual({ n: 2, title: "Pick your turnaround time" });
+    } finally {
+      expect((await m.post("/api/member/workbook/remove", { entry: saved.ref })).status).toBe(200);
+    }
+    expect((await week(m, 3)).entries.map((x) => x.text).sort()).toEqual(three.entries.map((x) => x.text).sort());
+  });
+
+  it("keeps the sample to Salesforce's rule: only a lesson of that week, and a new title takes its questions along", () => {
+    type Kept = { id: string; version: string; text: string; lesson: string | null };
+    type Part = { id: string; version: string; week: number | null; title: string; when: string | null; body: string; order: number };
+    const words = { side: "class", n: 3, section: null, text: "zz placed zz", help: null, shared: false, again: false, carry: false, order: 50 };
+    const save = (more: object) => sampleStaffWorkbook("/prompts/save", { id: null, version: null, ...words, ...more }, "Pat") as unknown as Kept;
+    const now = () => (sampleStaffWorkbook("/prompts", null, "Pat").prompts as Kept[]).find((x) => x.text === words.text)!;
+    const parts = () => (sampleStaffWorkbook("/reading", null, "Pat") as unknown as { parts: Part[] }).parts;
+    const rename = (from: string, to: string) => {
+      const { id, version, week, when, body, order } = parts().find((x) => x.title === from)!;
+      sampleStaffWorkbook("/reading/save", { id, version, week, title: to, when, body, order }, "Pat");
+    };
+    // Another week's lesson, a short lesson by its bare name, a name nothing has, and a question that isn't for one class week.
+    for (const bad of [{ lesson: "Landmarks" }, { lesson: "pack-light" }, { lesson: "An older name" }, { lesson: "Pick your turnaround time", n: null }, { lesson: "Pick your turnaround time", side: "dogs", n: 0 }])
+      expect(() => save(bad), JSON.stringify(bad)).toThrow("bad_details");
+    const lessons = sampleStaffWorkbook("/prompts", null, "Pat").lessons as LessonChoice[];
+    expect(lessons.filter((x) => x.week === 3).map((x) => [x.value, x.shown])).toEqual([["How weather, pace and mood push each other", true], ["Pick your turnaround time", true], ["The pace of the slowest boot", true]]);
+    expect(lessons.filter((x) => x.week === 1 && x.value.startsWith("lesson.")).map((x) => [x.value, x.title])).toEqual([["lesson.pack-light", "Pack light"]]);
+    expect(save({ lesson: "Pick your turnaround time" }).lesson).toBe("Pick your turnaround time");
+    try {
+      rename("Pick your turnaround time", "Pick the hour to turn around");
+      try {
+        expect(now().lesson).toBe("Pick the hour to turn around");
+        // Its words can change while its lesson stays; a name the week no longer has can't be chosen.
+        expect((sampleStaffWorkbook("/prompts/save", { id: now().id, version: now().version, ...words, help: "zz", lesson: "Pick the hour to turn around" }, "Pat") as unknown as Kept).lesson).toBe("Pick the hour to turn around");
+        expect(() => sampleStaffWorkbook("/prompts/save", { id: now().id, version: now().version, ...words, lesson: "Pick your turnaround time" }, "Pat")).toThrow("bad_details");
+      } finally {
+        rename("Pick the hour to turn around", "Pick your turnaround time");
+      }
+      expect(now().lesson).toBe("Pick your turnaround time");
+    } finally {
+      sampleStaffWorkbook("/prompts/remove", { id: now().id, version: now().version }, "Pat");
+    }
+  });
+});
+
 describe("the class workbook to come back to", () => {
   const body = (x: string) => ({ week: 1, title: "Same title", when: null, body: x });
   it("reads what Salesforce holds: nothing without a title or words, and an address of its own for each part", () => {
@@ -198,9 +347,32 @@ describe("the class workbook to come back to", () => {
   it("puts what they wrote in the workbook's order on the page to print: each answer where its question is, then the rest by day", () => {
     const w = shapeWhole(raw);
     expect(w.entries.map((e) => [e.n, e.asked ?? e.on])).toEqual([[1, "First?"], [1, "Second?"], [1, "2026-12-16"], [1, "2026-12-20"], [3, "2026-12-19"]]);
-    expect(w.entries.at(-1)).toEqual({ n: 3, kind: "Question", topic: null, asked: null, text: "3 2026-12-19", on: "2026-12-19", answered: true, answer: "Because." });
+    expect(w.entries.at(-1)).toEqual({ n: 3, kind: "Question", topic: null, asked: null, text: "3 2026-12-19", on: "2026-12-19", answered: true, answer: "Because.", under: null });
     expect([w.missing, shapeWhole({ ...raw, missing: -2 }).missing]).toEqual([4, 0]);
     expect(JSON.stringify(w)).not.toMatch(/a1[QPR]WK|005WK/);
+  });
+
+  it("finds the lesson a question or a note stands under by the name WCF gave it, in its own week only", () => {
+    const k = lessonKeys([body("a"), body("b"), { ...body("c"), week: 2, title: "Second week" }, { ...body("f"), lesson: "pack-light", title: "Pack light" }, { ...body("g"), week: null, title: "After" }, { ...body("## Only a heading"), title: "No words" }]);
+    // A part by its title (the first of two with one title, as on the page), a short lesson by "lesson." and its name.
+    expect([k.named(1, "Same title"), k.named(1, "lesson.pack-light"), k.named(2, "Second week")]).toEqual(["same-title", "pack-light", "second-week"]);
+    // Another week's, a short lesson by its bare name or its title, what is for the whole program, one members can't read, and anything that isn't a name.
+    expect([k.named(2, "Same title"), k.named(1, "pack-light"), k.named(1, "Pack light"), k.named(null, "After"), k.named(8, "After"), k.named(1, "No words"), k.named(1, null), k.named(1, 7), k.named("1", "Same title"), k.named(1, "same title")])
+      .toEqual([null, null, null, null, null, null, null, null, null, null]);
+    // A note goes by the title its lesson has on the page.
+    expect([k.titled(1, "Pack light"), k.titled(1, "Same title"), k.titled(1, "lesson.pack-light"), k.titled(3, "Pack light")]).toEqual(["pack-light", "same-title", null, null]);
+  });
+
+  it("says on the page to print which lesson each thing was written under, and nothing when that lesson isn't there", () => {
+    const lessons = { ...raw, reading: [{ ...sfPart, week: 1 }, { ...sfLesson }, { ...sfPart, week: 3, title: "Third" }], entries: [
+      entry(1, "2026-12-20", { kind: "Answer", prompt: P, asked: "Under the part?", place: 10, lesson: "Weather and pace" }), entry(1, "2026-12-19", { kind: "Answer", prompt: P, asked: "Under the short one?", place: 20, lesson: "lesson.pack-light" }),
+      entry(1, "2026-12-18", { kind: "Answer", prompt: P, asked: "Another week's?", place: 30, lesson: "Third" }), entry(1, "2026-12-17", { kind: "Answer", prompt: P, asked: "Nowhere?", place: 40, lesson: null }),
+      entry(1, "2026-12-16", { slide: { n: 2, title: "Pack light" } }), entry(1, "2026-12-15", { slide: { n: 1, title: "An older name" } }), entry(1, "2026-12-14", { kind: "Answer", prompt: P, asked: "By its slide?", place: 50, slide: { n: 2, title: "Pack light" } }), entry(3, "2026-12-13", { slide: { n: 1, title: "Third" } })] };
+    const w = shapeWhole(lessons) as WholeBook;
+    expect(w.entries.map((e) => [e.asked ?? e.on, e.under])).toEqual([["Under the part?", "weather-and-pace"], ["Under the short one?", "pack-light"], ["Another week's?", null], ["Nowhere?", null], ["By its slide?", null],
+      ["2026-12-15", null], ["2026-12-16", "pack-light"], ["2026-12-13", "third"]]);
+    expect(w.entries.every((e) => e.under === null || w.reading.some((r) => r.week === e.n && r.key === e.under))).toBe(true);
+    expect(JSON.stringify(w.entries)).not.toMatch(/lesson\./);
   });
 
   it("says what a part is missing, and takes only what can be shown", () => {
@@ -300,7 +472,8 @@ describe("the staff page", () => {
       if (p.startsWith("cues")) return json({ admin: true, cues: [sfCue], people: 3 });
       if (p === "said" || p.startsWith("said/")) return json({ sides: ["class"], said: [{ ...sfQuestion, kind: "Thought", topic: "What stood out", asked: null }, { ...sfQuestion, kind: "Note", text: "private" }], missing: { class: 12 } });
       if (p === "notes" || p.startsWith("notes/")) return json({ sides: ["class"], notes: [{ ...sfQuestion, kind: "Note", topic: null, asked: null, text: "secret note" }, { ...sfQuestion, kind: "Thought", text: "misplaced" }], missing: { class: 1, dogs: 3 } });
-      if (p === "prompts") return json({ sides: ["class"], admin: true, prompts: [sfPrompt] });
+      if (p === "prompts") return json({ sides: ["class"], admin: true, prompts: [sfPrompt, { ...sfPrompt, lesson: "Weather and pace" }, { ...sfPrompt, side: "dogs", n: 0, lesson: "Weather and pace" }, { ...sfPrompt, n: null, lesson: "Weather and pace" }],
+        lessons: [{ week: 3, value: "Weather and pace", title: "Weather and pace", shown: true, id: R, createdById: PAT }, { week: 1, value: "lesson.pack-light", title: "Pack light", shown: "yes" }, { week: 8, value: "x", title: "x", shown: true }, { week: 3, value: "", title: "x" }, { week: 3, value: "x" }] });
       if (p === "answer" || p === "faq/link") return json({ question: { ...sfQuestion, answered: true }, faqs: [sfFaq] });
       if (p.startsWith("faq/")) return json({ id: F, faqs: [sfFaq] });
       return p === "prompts/remove" ? json({ removed: true }) : json(sfPrompt);
@@ -400,6 +573,28 @@ describe("the staff page", () => {
     for (const bad of [{ id: P, version: null }, { shown: true }, { n: 9 }]) expect((await post("/prompts", { id: null, version: null, ...WORDS, ...bad })).status).toBe(400);
     expect(asked()).toHaveLength(4);
     expect((await logged()).map((x) => x.detail)).toEqual(["add", "show", "hide", "remove"]);
+  });
+
+  it("gives the Prompts tab each week's lessons to choose from, passes the one chosen on as it is, and refuses anything else in its place", async () => {
+    const d = await (await get("/prompts")).json<StaffPrompts>();
+    expect(d.lessons).toEqual([{ week: 3, value: "Weather and pace", title: "Weather and pace", shown: true }, { week: 1, value: "lesson.pack-light", title: "Pack light", shown: false }]);
+    // Only a question for one class week keeps a lesson, whatever Salesforce sends.
+    expect(d.prompts.map((p) => [p.side, p.n, p.lesson])).toEqual([["class", 3, null], ["class", 3, "Weather and pace"], ["dogs", 0, null], ["class", null, null]]);
+    expect(placeOf(d.prompts[1]!, d.lessons)).toEqual({ at: "lesson", title: "Weather and pace" });
+    expect(shapeLessons("no")).toEqual([]);
+    seen.length = 0;
+    expect((await post("/prompts", { id: P, version: V, ...WORDS, lesson: "lesson.pack-light", n: 1 })).status).toBe(200);
+    expect(JSON.parse(asked()[0]!.body!)).toEqual({ id: P, version: V, ...WORDS, lesson: "lesson.pack-light", n: 1 });
+    const { lesson: _lesson, ...without } = WORDS;
+    for (const bad of [{ ...WORDS, lesson: 7 }, { ...WORDS, lesson: "" }, { ...WORDS, lesson: " Weather and pace " }, { ...WORDS, lesson: "Weather and pace", n: null }, { ...WORDS, lesson: "Weather and pace", side: "dogs", n: 0 }, without, { ...WORDS, lessonId: R }])
+      expect((await post("/prompts", { id: null, version: null, ...bad })).status, JSON.stringify(bad).slice(-60)).toBe(400);
+    expect(asked()).toHaveLength(1);
+    // Salesforce's own no, for a name that week doesn't have, comes back as one.
+    answer = () => json({ error: "bad_details" }, 400);
+    expect((await post("/prompts", { id: null, version: null, ...WORDS, lesson: "An older name" })).status).toBe(400);
+    const l = await logged();
+    expect(l.map((x) => [x.record_id, x.detail])).toEqual([[P, "edit"], [null, "add (bad_request)"]]);
+    expect(JSON.stringify(l)).not.toMatch(/pack-light|older name|Weather/);
   });
 
   it("reads one week or module alone, and refuses one that isn't there", async () => {

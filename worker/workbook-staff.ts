@@ -5,14 +5,14 @@
 //   GET  /said                      their thoughts, and answers to the prompts WCF asked to hear about
 //   GET  /notes                     their notes, and answers to every other prompt. Each look is logged
 //   GET  /said/:side/:n, /notes/:side/:n   the same for one week or module only
-//   GET  /prompts                   every prompt, drafts included
+//   GET  /prompts                   every prompt, drafts included, and the lessons of each class week that one can stand under
 //   GET  /cues                      the class's service branch cues, drafts included
 //   GET  /reading                   what the class workbook has to read, drafts included, and the Check-in page's short lessons that stand in it too
 //   POST /questions/:id/answer      {answer, change}      answer null = answered in person; change = it was answered before
 //   POST /questions/:id/faq         {faq}                 put it with a common question, or null to take it off
 //   POST /faq                       {id, side, question, answer, link}     link = the member question it was made from
 //   POST /faq/:id/remove            {}
-//   POST /prompts                   {id, version, ...}    any admin
+//   POST /prompts                   {id, version, ...}    any admin. lesson: one of that week's lessons as /prompts named it, or null; Salesforce refuses any other
 //   POST /prompts/:id/show | hide | remove   {version}    any admin
 //   POST /cues                      {id, version, ...}    any admin
 //   POST /cues/show | hide          {branch}              any admin: a whole branch at a time
@@ -41,7 +41,7 @@ import { oneLine, prose } from "../src/lib/donor-pages";
 import { readParts } from "../src/lib/plain-text";
 import {
   SIDES, THOUGHT_TOPICS, WORKBOOK_MAX, byAsked, cueProblems, isBranch, isLesson, isSide, isWorkbookRefusal, partProblems, promptProblems,
-  type CueWords, type Faq, type Missing, type PartWords, type PromptWords, type Side, type StaffCue, type StaffCues, type StaffEntry, type StaffLesson, type StaffNotes, type StaffPart, type StaffPrompt, type StaffPrompts, type StaffQuestion, type StaffQuestions, type StaffReading, type StaffSaid, type StaffTabs, type StaffThought, type WorkbookRefusal,
+  type CueWords, type Faq, type LessonChoice, type Missing, type PartWords, type PromptWords, type Side, type StaffCue, type StaffCues, type StaffEntry, type StaffLesson, type StaffNotes, type StaffPart, type StaffPrompt, type StaffPrompts, type StaffQuestion, type StaffQuestions, type StaffReading, type StaffSaid, type StaffTabs, type StaffThought, type WorkbookRefusal,
 } from "../src/lib/workbook";
 
 export const workbookStaff = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -81,9 +81,17 @@ export function shapePrompt(raw: unknown): StaffPrompt {
   if (!isId(o.id) || !isVersion(o.version) || !words) throw unreadable("a prompt");
   return {
     id: o.id, version: o.version, side, n: side && isLesson(side, o.n) ? o.n : null, section: line(o.section, WORKBOOK_MAX.section), text: words, help: text(o.help, WORKBOOK_MAX.help),
-    shared: o.shared === true, again: o.again === true, carry: o.carry === true, order: count(o.order) || 999, shown: o.shown === true, answers: count(o.answers), used: o.used === true,
+    shared: o.shared === true, again: o.again === true, carry: o.carry === true,
+    // Only a question for one class week stands under a lesson.
+    lesson: side === "class" && isLesson(side, o.n) ? line(o.lesson, WORKBOOK_MAX.title) : null,
+    order: count(o.order) || 999, shown: o.shown === true, answers: count(o.answers), used: o.used === true,
   };
 }
+/** The lessons of each class week that a question can stand under, as Salesforce names them. */
+export const shapeLessons = (raw: unknown): LessonChoice[] => list(raw, 300).flatMap((o): LessonChoice[] => {
+  const value = line(o.value, WORKBOOK_MAX.title), title = line(o.title, WORKBOOK_MAX.title);
+  return isLesson("class", o.week) && value && title ? [{ week: o.week, value, title, shown: o.shown === true }] : [];
+});
 
 // ── Salesforce, or the sample ────────────────────────────────────────────────
 
@@ -97,7 +105,7 @@ async function ask(c: C, path: string, data?: Record<string, unknown>): Promise<
     if (useMock(c.env, c.req.url)) return sampleStaffWorkbook(path, data ?? null, c.get("session").displayName);
     return obj(await apex(c.env, c.get("session"), data ? "POST" : "GET", path, undefined, data, BASE));
   } catch (e) {
-    if (e instanceof SampleStop) throw isWorkbookRefusal(e.code) ? new Refused(e.code) : new SalesforceError("not_found", e.code);
+    if (e instanceof SampleStop) throw isWorkbookRefusal(e.code) ? new Refused(e.code) : new SalesforceError(e.status === 400 ? "bad_request" : "not_found", e.code);
     if (e instanceof SalesforceError && isWorkbookRefusal(e.apexCode)) throw new Refused(e.apexCode);
     throw e;
   }
@@ -213,19 +221,21 @@ workbookStaff.post("/faq/:id/remove", requireAppWrite, async (c) => {
 workbookStaff.get("/prompts", async (c) => {
   try {
     const r = await ask(c, "/prompts");
-    return c.json({ sides: sidesIn(r.sides), admin: r.admin === true, prompts: list(r.prompts, 1000).map(shapePrompt) } satisfies StaffPrompts);
+    return c.json({ sides: sidesIn(r.sides), admin: r.admin === true, prompts: list(r.prompts, 1000).map(shapePrompt), lessons: shapeLessons(r.lessons) } satisfies StaffPrompts);
   } catch (e) {
     return trouble(c, e);
   }
 });
 
-const PROMPT_KEYS = ["side", "n", "section", "text", "help", "shared", "again", "carry", "order"];
+const PROMPT_KEYS = ["side", "n", "section", "text", "help", "shared", "again", "carry", "lesson", "order"];
 /** What was typed, tidied and checked. Null when it can't be saved. */
 export function cleanPrompt(b: Record<string, unknown>): PromptWords | null {
   const section = typed(b.section, WORKBOOK_MAX.section, oneLine), words = typed(b.text, WORKBOOK_MAX.prompt, oneLine), help = typed(b.help, WORKBOOK_MAX.help, prose);
-  if (!(b.side === null || isSide(b.side)) || !(b.n === null || typeof b.n === "number") || section === undefined || !words || help === undefined ||
+  // The lesson it stands under comes from the page's list, so it is taken only as it stands: nothing tidied into another name.
+  const lesson = b.lesson === null ? null : typeof b.lesson === "string" && b.lesson !== "" && oneLine(b.lesson) === b.lesson ? b.lesson : undefined;
+  if (!(b.side === null || isSide(b.side)) || !(b.n === null || typeof b.n === "number") || section === undefined || !words || help === undefined || lesson === undefined ||
     typeof b.shared !== "boolean" || typeof b.again !== "boolean" || typeof b.carry !== "boolean" || typeof b.order !== "number") return null;
-  const p: PromptWords = { side: b.side, n: b.n, section, text: words, help, shared: b.shared, again: b.again, carry: b.carry, order: b.order };
+  const p: PromptWords = { side: b.side, n: b.n, section, text: words, help, shared: b.shared, again: b.again, carry: b.carry, lesson, order: b.order };
   return promptProblems(p).length ? null : p;
 }
 workbookStaff.post("/prompts", requireAppWrite, async (c) => {

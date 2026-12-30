@@ -6,6 +6,10 @@
 //
 // The class side is also what people come back to after they finish (Seth, Dec 29 2026: "a reference guide for resiliency program
 // completers who can go back and review"): what each week teaches, and their own words, on one front page and on one page to print.
+//
+// A class week is three parts (Seth, Dec 30 2026: "rework the workbook so it has the lessons from the week and guided reflections and
+// notes"): the week's lessons, which are its reading, each with the questions WCF placed under it and a box for notes on it; the guided
+// reflections, which are every other question; and the member's notes. byLesson sorts a week that way.
 
 import type { ReadPart } from "./plain-text";
 
@@ -60,8 +64,12 @@ export interface Reading { key: string; week: number | null; title: string; when
 export const readingId = (key: string): string => `r-${key}`;
 export const readingHref = (r: Pick<Reading, "key" | "week">): string => `${r.week === null ? BOOK_HREF : lessonHref("class", r.week)}#${readingId(r.key)}`;
 
-/** One question or exercise WCF put in a lesson's workbook. shared: WCF asked to hear about it, so staff find the answers under What they said, not Notes. again: it can be written more than once, such as a weekly report. every: it is in every week or module, not only this one. */
-export interface WorkbookPrompt { ref: string; section: string | null; text: string; help: string | null; shared: boolean; again: boolean; every: boolean }
+/**
+ * One question or exercise WCF put in a lesson's workbook. shared: WCF asked to hear about it, so staff find the answers under What they said, not Notes. again: it can be
+ * written more than once, such as a weekly report. every: it is in every week or module, not only this one. lesson: the key of the reading on this page that WCF placed it
+ * under; null = it stands with the guided reflections, which is also where one goes whose lesson isn't showing in this week.
+ */
+export interface WorkbookPrompt { ref: string; section: string | null; text: string; help: string | null; shared: boolean; again: boolean; every: boolean; lesson: string | null }
 export interface WorkbookEntry {
   ref: string;
   kind: EntryKind;
@@ -69,7 +77,7 @@ export interface WorkbookEntry {
   /** The prompt it answers, while WCF still shows it, and its words as they were asked. */
   prompt: string | null;
   asked: string | null;
-  /** The slide it was written on. */
+  /** The slide it was written on. In a class week: the lesson it was written under, by its place in the week and its title as it was then. */
   slide: { n: number; title: string } | null;
   text: string;
   shared: boolean;
@@ -94,7 +102,8 @@ export interface BookFront {
 }
 /** book null: they aren't in a class yet. */
 export interface MemberBookFront { book: BookFront | null }
-export type BookEntry = Pick<WorkbookEntry, "kind" | "topic" | "asked" | "text" | "on" | "answered" | "answer"> & { n: number };
+/** under: the key of the lesson in its week that it stands under: an answer by its question's place, a note by the lesson it was written under. */
+export type BookEntry = Pick<WorkbookEntry, "kind" | "topic" | "asked" | "text" | "on" | "answered" | "answer"> & { n: number; under: string | null };
 /** All of it. missing: how many of their older entries there was no room for. */
 export interface WholeBook { weeks: { n: number; title: string | null }[]; reading: Reading[]; entries: BookEntry[]; missing: number }
 
@@ -131,6 +140,34 @@ export function bySection(prompts: WorkbookPrompt[]): { section: string | null; 
   return out;
 }
 
+// ── a week as lessons, guided reflections and notes ──────────────────────────
+
+/**
+ * Whether a question WCF placed under a lesson stands there, with that lesson's reading. false = "three parts down the page": every
+ * question stands with the guided reflections, and nothing else changes.
+ */
+export const QUESTIONS_UNDER_LESSONS = true;
+
+/** One lesson of a week: n of how many, and the questions that stand under it. */
+export interface WeekLesson<P> { lesson: Reading; n: number; of: number; prompts: P[] }
+/**
+ * A week's questions under its lessons, in WCF's order. rest: the guided reflections, which is every question no lesson on this page holds:
+ * one placed nowhere, one that is in every week, and one whose lesson isn't showing here.
+ */
+export function byLesson<P extends Pick<WorkbookPrompt, "lesson" | "every">>(reading: Reading[], prompts: P[], nest: boolean = QUESTIONS_UNDER_LESSONS): { lessons: WeekLesson<P>[]; rest: P[] } {
+  const under = (p: P, r: Reading): boolean => nest && !p.every && p.lesson !== null && p.lesson === r.key;
+  const lessons = reading.map((lesson, i) => ({ lesson, n: i + 1, of: reading.length, prompts: prompts.filter((p) => under(p, lesson)) }));
+  return { lessons, rest: prompts.filter((p) => !reading.some((r) => under(p, r))) };
+}
+/** What a note under a lesson carries, in the entry's slide: where the lesson stands in its week, and its title. */
+export const lessonSlide = (l: Pick<WeekLesson<unknown>, "lesson" | "n">): { n: number; title: string } => ({ n: l.n, title: l.lesson.title });
+/** The lesson on this page that something was written under, by its title. Null: not under one, or that lesson was renamed or is gone. Never an answer: it stands with its question. */
+export const lessonOf = (reading: Reading[], e: Pick<WorkbookEntry, "kind" | "slide">): Reading | null =>
+  (e.kind === "Answer" || !e.slide ? null : reading.find((r) => r.title === e.slide!.title) ?? null);
+/** "Slide 2: Short and often" in a dog module. In a class week, the lesson it was written under, by the title it had then. */
+export const writtenAt = (side: Side, slide: { n: number; title: string }): string =>
+  (side === "class" ? `Lesson: ${slide.title || slide.n}` : `Slide ${slide.n}${slide.title && `: ${slide.title}`}`);
+
 // ── staff side ───────────────────────────────────────────────────────────────
 
 /** Who wrote it and where. No name when the staff member may not open that person in Salesforce. Never one written when notes were private: Salesforce doesn't send those. */
@@ -158,12 +195,30 @@ export interface StaffPrompt {
   id: string; version: string; side: Side | null; n: number | null; section: string | null; text: string; help: string | null; shared: boolean; again: boolean;
   /** Week 7 shows the member's own answer again. Only for a question in one class week, 1 to 6. */
   carry: boolean;
+  /** The lesson of its week it stands under, as Salesforce keeps it (LessonChoice.value). Null = with the guided reflections. Only for a question in one class week. */
+  lesson: string | null;
   order: number; shown: boolean;
   /** Answers staff can read. used: somebody answered it, so it can only be hidden. */
   answers: number; used: boolean;
 }
-export interface StaffPrompts { sides: Side[]; admin: boolean; prompts: StaffPrompt[] }
-export type PromptWords = Pick<StaffPrompt, "side" | "n" | "section" | "text" | "help" | "shared" | "again" | "carry" | "order">;
+/**
+ * One lesson of a class week that a question can stand under: a part of the reading, or a short lesson from the Check-in page. value is what the
+ * question keeps: a part's title, or "lesson." and a short lesson's name. The same in every org, so nobody types it. shown false = members don't see it yet.
+ */
+export interface LessonChoice { week: number; value: string; title: string; shown: boolean }
+/** lessons: empty for someone who doesn't work on the class side. */
+export interface StaffPrompts { sides: Side[]; admin: boolean; prompts: StaffPrompt[]; lessons: LessonChoice[] }
+export type PromptWords = Pick<StaffPrompt, "side" | "n" | "section" | "text" | "help" | "shared" | "again" | "carry" | "lesson" | "order">;
+/**
+ * Where members find a question in its week. lesson: under that lesson. hidden: its lesson isn't shown to members yet. lost: nothing in that
+ * week has that name any more. Members find the last two with the guided reflections, and the staff list says so.
+ */
+export type PromptPlace = { at: "reflections" } | { at: "lesson" | "hidden"; title: string } | { at: "lost"; value: string };
+export function placeOf(p: Pick<StaffPrompt, "side" | "n" | "lesson">, lessons: LessonChoice[]): PromptPlace {
+  if (p.lesson === null || p.side !== "class" || p.n === null) return { at: "reflections" };
+  const all = lessons.filter((l) => l.week === p.n && l.value === p.lesson), l = all.find((x) => x.shown) ?? all[0];
+  return l ? { at: l.shown ? "lesson" : "hidden", title: l.title } : { at: "lost", value: p.lesson };
+}
 export interface StaffCue extends WorkbookCue { id: string; version: string; order: number; shown: boolean }
 export interface StaffCues { admin: boolean; cues: StaffCue[] }
 export type CueWords = WorkbookCue & Pick<StaffCue, "order">;
@@ -181,6 +236,8 @@ export function promptProblems(p: PromptWords): string[] {
   if (p.n !== null && p.side === null) out.push("Choose the class or the dog training before a week or module.");
   if (p.n !== null && p.side !== null && !isLesson(p.side, p.n)) out.push("Choose a week or module from the list.");
   if (p.carry && (p.side !== "class" || p.n === null || p.n > 6)) out.push("Only a question for one class week, 1 to 6, can show again in Week 7.");
+  if (p.lesson !== null && (p.side !== "class" || p.n === null)) out.push("Only a question for one class week can stand under a lesson.");
+  if (p.lesson !== null && (!p.lesson.trim() || p.lesson.length > WORKBOOK_MAX.title)) out.push("Choose the lesson from the list.");
   if (!isPlace(p.order)) out.push(PLACE);
   return out;
 }

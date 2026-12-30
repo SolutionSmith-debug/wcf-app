@@ -18,7 +18,7 @@ const PEOPLE: Record<string, string> = { [JORDAN]: "Jordan Reyes", "003SAMPLE000
 const back = (days: number): string => new Date(Date.now() - days * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 const TITLES: Record<string, string> = { "class-1": "Packing for the walk", "class-2": "Reading the map", "class-3": "Weather and pace" };
 
-interface Prompt { id: string; side: Side | null; n: number | null; section: string | null; text: string; help: string | null; shared: boolean; again: boolean; carry: boolean; order: number; shown: boolean; edits: number }
+interface Prompt { id: string; side: Side | null; n: number | null; section: string | null; text: string; help: string | null; shared: boolean; again: boolean; carry: boolean; lesson: string | null; order: number; shown: boolean; edits: number }
 interface Cue extends WorkbookCue { id: string; order: number; shown: boolean; edits: number }
 interface Entry {
   id: string; member: string; side: Side; n: number; slide: { n: number; title: string } | null; kind: EntryKind; topic: string | null; prompt: string | null; asked: string | null; text: string;
@@ -28,7 +28,9 @@ interface Common { id: string; side: Side | null; question: string; answer: stri
 
 const next = { p: 0, e: 0, f: 0, c: 0, r: 0 };
 const id = (k: keyof typeof next): string => `${{ p: "a1P", e: "a1W", f: "a1Q", c: "a1C", r: "a1R" }[k]}SAMPLE${String(++next[k]).padStart(6, "0")}`;
-const prompt = (p: Partial<Prompt> & Pick<Prompt, "text">): Prompt => ({ id: id("p"), side: null, n: null, section: null, help: null, shared: false, again: false, carry: false, order: next.p * 10, shown: true, edits: 0, ...p });
+const prompt = (p: Partial<Prompt> & Pick<Prompt, "text">): Prompt => ({ id: id("p"), side: null, n: null, section: null, help: null, shared: false, again: false, carry: false, lesson: null, order: next.p * 10, shown: true, edits: 0, ...p });
+/** As a question names the lesson it stands under: a part of the reading by its title, a short lesson from the Check-in page by "lesson." and its name. */
+const PACE = "How weather, pace and mood push each other", TURN = "Pick your turnaround time";
 const prompts: Prompt[] = [
   prompt({ side: "class", n: 3, section: "Before you set out", text: "Which part of the trail do you expect to be hardest?" }),
   prompt({ side: "class", n: 3, section: "Before you set out", text: "Who will know where you are?", help: "One name is enough." }),
@@ -42,6 +44,14 @@ const prompts: Prompt[] = [
   prompt({ side: "class", n: 3, section: "Pack it for later", text: "The sky that tells me to turn around", carry: true }),
   prompt({ side: "class", n: 7, section: "The next trail", text: "In your own words: what did these walks teach you?" }),
   prompt({ side: "class", n: 7, section: "The next trail", text: "Where will you walk next, and who is coming?", help: "The trail. The day. The first thing you’ll pack." }),
+  // Questions WCF placed under one lesson of their week. The rest stand with the guided reflections.
+  prompt({ side: "class", n: 3, text: "When did one of the three last push the other two?", lesson: PACE }),
+  prompt({ side: "class", n: 3, text: "Where would you step in first?", help: "The weather, your pace, or your mood.", lesson: PACE }),
+  prompt({ side: "class", n: 3, text: "What time will you turn around on your next walk?", help: "A time on the clock, picked at home.", lesson: TURN }),
+  prompt({ side: "class", n: 1, text: "What will you leave at home this time?", lesson: "lesson.pack-light" }),
+  // Two that members find with the guided reflections, and the staff list says why: a lesson that isn't shown yet, and one that was renamed.
+  prompt({ side: "class", n: 5, text: "Where is your first rest stop?", lesson: "A draft page nobody sees yet" }),
+  prompt({ side: "class", n: 2, text: "Which landmark would you know from the other side?", lesson: "Landmarks, an older name" }),
 ];
 
 interface Part { id: string; week: number | null; title: string; when: string | null; body: string; order: number; shown: boolean; edits: number }
@@ -57,7 +67,11 @@ const parts: Part[] = [
   part(null, "After the last walk", null, "The trail stays where it is. Come back to any page here when you need it.\n\n## The first month\n\n- One walk a week.\n- One message to someone from the group."),
   part(null, "Who to call from the trail", "you need another person, not another page", "A made-up list. The real one comes from Salesforce."),
   part(5, "A draft page nobody sees yet", null, "Still being written.", false),
+  part(3, TURN, "the top looks close and the sky doesn’t", "Pick the time you head back before you leave the house. On the trail the top always looks close.\n\n## Try it\n\n1. Count the hours of light.\n2. Halve them.\n3. Write the time on your hand."),
+  part(3, "The pace of the slowest boot", null, "A group walks at the pace of whoever is slowest today. Some days that is you.\n\n- Put the slowest walker in front.\n- Stop when they stop.\n- Nobody waits alone."),
 ];
+/** Every lesson of a class week that a question can stand under, a draft page too. */
+const choices = () => everythingToRead(true).flatMap((p) => (p.week === null ? [] : [{ week: p.week, value: "lesson" in p ? `lesson.${p.lesson}` : p.title, title: p.title, shown: "id" in p ? p.shown : true }]));
 const everythingToRead = (all: boolean) => [...parts.filter((p) => all || p.shown), ...mockLessons().map((l) => ({ lesson: l.key, week: Number(l.week), title: l.title, when: l.key === "rest-stops" ? "you’re running on empty" : null, body: l.body, order: 500 }))]
   .sort((a, b) => (a.week ?? 8) - (b.week ?? 8) || a.order - b.order);
 
@@ -117,6 +131,12 @@ add(MARCUS, "dogs", 1, 6, "Thought", "Shorter videos would help.", { topic: "Wha
 add(DANA, "dogs", 1, 5, "Answer", "When her ears go flat, we’re done for the day.", answers(prompts[4]!));
 add(JORDAN, "class", 1, 14, "Answer", "Dry socks. Always the dry socks.", answers(prompts[7]!));
 add(JORDAN, "class", 2, 8, "Answer", "The water tower by the old mill.", answers(prompts[8]!));
+// Written under a lesson: a note carries the lesson's place in its week and its title, an answer stands with its question.
+add(JORDAN, "class", 3, 2, "Note", "Slowing down is the one I can reach.", { slide: { n: 1, title: PACE } });
+add(JORDAN, "class", 3, 2, "Answer", "Last Sunday. The rain came in and I started to rush.", answers(prompts[12]!));
+add(JORDAN, "class", 3, 1, "Note", "Break the new boots in before the long walk.", { slide: { n: 2, title: "An older page about boots" } });
+add(ALICIA, "class", 3, 40, "Note", "Front of the line on bad-knee days.", { slide: { n: 3, title: "The pace of the slowest boot" } });
+add(ALICIA, "class", 3, 40, "Answer", "Two in the afternoon, whatever the top looks like.", answers(prompts[14]!));
 
 // ── member side ──────────────────────────────────────────────────────────────
 
@@ -157,7 +177,10 @@ export function sampleMemberWorkbook(path: string, contactId: string, b: Record<
   if (path === "/book") {
     return out({
       weeks: [1, 2, 3, 4, 5, 6, 7].map((w) => ({ n: w, title: titleOf("class", w) })), reading: everythingToRead(false), carried: mineAgain(), missing: 0,
-      entries: mine.filter((e) => e.side === "class").reverse().map((e) => ({ ...row(e), place: prompts.find((p) => p.id === e.prompt)?.order ?? null })),
+      entries: mine.filter((e) => e.side === "class").reverse().map((e) => {
+        const p = prompts.find((x) => x.id === e.prompt);
+        return { ...row(e), place: p?.order ?? null, lesson: p?.shown && p.n === e.n ? p.lesson : null };
+      }),
     });
   }
   const side = b.side as Side, n = b.n as number;
@@ -223,7 +246,7 @@ export function sampleStaffWorkbook(path: string, b: Record<string, unknown> | n
     const rows = entries.filter((e) => e.shared && e.kind !== "Question" && heard(e) === (what === "said") && (!side || (e.side === side && e.n === Number(n)))).sort((x, y) => y.on.localeCompare(x.on)).map((e) => ({ ...row(e), place: prompts.find((p) => p.id === e.prompt)?.order ?? null }));
     return { sides, [what!]: rows, missing: none };
   }
-  if (path === "/prompts") return { sides, admin: true, prompts: [...prompts].sort((x, y) => x.order - y.order).map(view) };
+  if (path === "/prompts") return { sides, admin: true, prompts: [...prompts].sort((x, y) => x.order - y.order).map(view), lessons: choices() };
   const cueList = () => ({ admin: true, cues: cues.map((x) => ({ ...x, version: `sample${String(x.edits).padStart(4, "0")}` })) });
   if (path === "/cues") return cueList();
   const versionOf = (x: { edits: number }) => `sample${String(x.edits).padStart(4, "0")}`;
@@ -244,8 +267,14 @@ export function sampleStaffWorkbook(path: string, b: Record<string, unknown> | n
       if (path === "/reading/remove") {
         if (x!.shown) throw new SampleStop(409, "changed");
         parts.splice(parts.indexOf(x!), 1);
-      } else if (x) Object.assign(x, words, { edits: x.edits + 1 });
-      else parts.push({ ...part(null, "", null, "", false), ...(words as Pick<Part, "week" | "title" | "when" | "body" | "order">) });
+      } else if (x) {
+        // A new title on the same week goes to the questions under it too, as in Salesforce.
+        const title = words.title as string;
+        if (x.week !== null && x.week === words.week && title !== x.title && !parts.some((y) => y !== x && y.week === x.week && y.title === x.title)) {
+          for (const q of prompts) if (q.side === "class" && q.n === x.week && q.lesson === x.title) Object.assign(q, { lesson: title, edits: q.edits + 1 });
+        }
+        Object.assign(x, words, { edits: x.edits + 1 });
+      } else parts.push({ ...part(null, "", null, "", false), ...(words as Pick<Part, "week" | "title" | "when" | "body" | "order">) });
     }
     return readingList();
   }
@@ -285,6 +314,10 @@ export function sampleStaffWorkbook(path: string, b: Record<string, unknown> | n
     return { id: b.id, faqs: faqs() };
   }
   const { id: pid, version, ...words } = b;
+  /** Only a lesson of that class week, by the name the list gave it. One that was already there stays until someone changes it. */
+  const lessonFits = (was: Prompt | null): boolean => words.lesson === null || (words.side === "class" && typeof words.n === "number" &&
+    ((was !== null && was.lesson === words.lesson && was.n === words.n) || choices().some((x) => x.week === words.n && x.value === words.lesson)));
+  if (path === "/prompts/save" && !lessonFits(pid === null ? null : find(prompts, pid))) throw new SampleStop(400, "bad_details");
   if (path === "/prompts/save" && pid === null) {
     const p = prompt({ ...(words as unknown as Prompt), shown: false });
     prompts.push(p);
