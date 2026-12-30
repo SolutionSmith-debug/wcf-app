@@ -61,7 +61,7 @@ function salesforce(over: Partial<Fake> = {}): Fake {
         tracks: [{ key: "resiliency", label: "Resiliency Program", current: "In a cohort", steps: [] }],
         outreach: [
           { id: RISK_ITEM, ref: "OUT-1", reason: "High-Risk Result", status: "Pending Outreach", log: ["flagged at baseline"], open: true },
-          { id: OPEN_ITEM, ref: "OUT-2", reason: "New Interest", status: "Pending Outreach", log: ["opened"], open: true },
+          { id: OPEN_ITEM, ref: "OUT-2", reason: "New Interest", status: "Pending Outreach", log: ["opened"], open: true, memberNote: "why I want a call" },
         ],
       });
     }
@@ -298,7 +298,7 @@ describe("connecting an agent", () => {
     const person = await (await rpc(t.access_token, "tools/call", { name: "get_person", arguments: { personId: PERSON } })).json<ToolResult>();
     const p = person.result.structuredContent as { outreach: { id: string }[] };
     expect(p.outreach.map((o) => o.id)).toEqual([OPEN_ITEM]);
-    expect(person.result.content[0].text).not.toMatch(/canViewScores|flagged at baseline|High-Risk/);
+    expect(person.result.content[0].text).not.toMatch(/canViewScores|flagged at baseline|High-Risk|memberNote|why I want a call/);
 
     const connectLog = await auditRows("agent.connect");
     expect(connectLog.at(-1)).toMatchObject({ outcome: "ok", sf_user_id: USER, detail: "Test Agent (read only)" });

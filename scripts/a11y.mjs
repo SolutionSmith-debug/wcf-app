@@ -1242,7 +1242,14 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".rate .notice-ok, .rate .error");
     await t.page.unroute("**/api/member/attendance");
     const ask = t.page.locator(".callme button[type=submit]");
-    if (await ask.count()) { await ask.click(); await t.page.waitForSelector("#about-err"); }
+    if (await ask.count()) {
+      // The sample member has a number on file: using another one opens its box.
+      const other = t.page.locator(".callme button", { hasText: "Use a different number" });
+      if (await other.count()) await other.click();
+      await ask.click();
+      await t.page.waitForSelector("#about-err");
+      await t.page.waitForSelector(".callme .field-error");
+    }
   }],
   ["/member (asked for a call)", async () => {
     await t.go("/member");
@@ -1253,6 +1260,8 @@ const memberSteps = (t) => [
     const ask = t.page.locator(".callme button[type=submit]");
     if (await ask.count()) {
       await t.page.locator(".callme label", { hasText: "My class" }).click();
+      // The sample watch phrase, so the crisis lines show again under the answer.
+      await t.page.fill(".callme textarea", "A question about week 3. Sample watch phrase.");
       await ask.click();
       await t.page.waitForSelector(".callme .notice-ok, .callme .error");
     }
@@ -1996,6 +2005,13 @@ const memberSteps = (t) => [
   ["/member/account (adding a passkey)", async () => {
     await t.page.click("button:has-text('Add a passkey on this device')");
     await t.page.waitForSelector("#add-key-h");
+  }],
+  ["/member/account (a phone number that can't be read)", async () => {
+    await t.go("/member/account");
+    await t.page.click("button:has-text('your phone number')");
+    await t.page.fill("section[aria-labelledby=number-h] input", "555-0143");
+    await t.page.click("button:has-text('Save my number')");
+    await t.page.waitForSelector("section[aria-labelledby=number-h] .field-error");
   }],
   ["/member/class (menu hidden)", async () => {
     await t.go("/member/class");

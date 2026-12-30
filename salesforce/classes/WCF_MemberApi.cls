@@ -13,7 +13,10 @@
  *   GET /services/apexrest/wcfmember/v1/interest?since=<ISO time>    new Resiliency interest forms, to send account invitations
  *                                       &after=<outreach Id>          (the next page: what follows that record, opened at that time)
  *   GET /services/apexrest/wcfmember/v1/call?contact=<Contact Id>    whether that person has asked for a call that is still waiting
- *   POST /services/apexrest/wcfmember/v1/call  {"contact","about","when"}   "Ask WCF to call me": opens a Call Request outreach
+ *   POST /services/apexrest/wcfmember/v1/call  {"contact","about","when","note","phone"}   "Ask WCF to call me": opens a Call Request
+ *                                                                    outreach. note (why they're asking) and phone (a number to add or
+ *                                                                    change) are optional
+ *   POST /services/apexrest/wcfmember/v1/phone {"contact","phone"}   that person's own phone number, added or changed on their Contact
  *   POST /services/apexrest/wcfmember/v1/rate  {"contact","rater","week","rating"}   one-tap session rating (Session_Feedback__c)
  *   POST /services/apexrest/wcfmember/v1/zoom-tested  {"contact"}   "I tested Zoom" before the first class: stamps
  *                                                                    Program_Enrollment__c.Zoom_Tested_On__c on their class
@@ -26,8 +29,8 @@
  * It is called by one Salesforce user, "WCF App Member Service", whose permission set (WCF_Member_Service) grants
  * this class and no object at all. So the class runs "without sharing" and in system mode on purpose, and these
  * answers are everything that user can reach: its key opens no record, list, report or search by itself. Its only writes
- * are a call request (one waiting at a time per person), a session rating (one per session per member) and the day they
- * tested Zoom on their own class enrollment.
+ * are a call request (one waiting at a time per person), their own phone number, a session rating (one per session per member)
+ * and the day they tested Zoom on their own class enrollment.
  *
  * The app sends the Contact Id of the signed-in member's own session and checks it again on the answer.
  * Members see plain steps. Never notes, scores, flags, staff names (so no facilitator), attendance, or a decision not
@@ -107,13 +110,14 @@ global without sharing class WCF_MemberApi {
         }
     }
 
-    /** The member's writes. Each names the Contact from the app's session, and nothing else from the member is free text. */
+    /** The member's writes. Each names the Contact from the app's session. The note on a call request is the only free text. */
     @HttpPost
     global static void doPost() {
         RestRequest req = RestContext.request;
+        Savepoint sp = Database.setSavepoint();
         try {
             String r = req.requestURI == null ? '' : req.requestURI.substringBefore('?').substringAfter('/wcfmember/v1/').removeEnd('/').toLowerCase();
-            if (r != 'call' && r != 'rate' && r != 'zoom-tested') { send(404, err('not_found')); return; }
+            if (r != 'call' && r != 'phone' && r != 'rate' && r != 'zoom-tested') { send(404, err('not_found')); return; }
             if (!req.params.isEmpty()) { send(400, err('bad_request')); return; }
             Map<String, Object> body;
             try {
@@ -124,23 +128,36 @@ global without sharing class WCF_MemberApi {
             Id cid = contactId(body.get('contact') instanceof String ? (String) body.get('contact') : null);
             if (cid == null) { send(400, err('bad_id')); return; }
             if (r == 'call') { askForCall(cid, body); return; }
+            if (r == 'phone') { changePhone(cid, body); return; }
             if (r == 'zoom-tested') { zoomTested(cid, body); return; }
             rate(cid, body);
         } catch (Exception e) {
+            Database.rollback(sp);
             System.debug(LoggingLevel.ERROR, 'WCF_MemberApi POST ' + e.getTypeName() + ': ' + e.getMessage());
             send(500, err('server_error'));
         }
     }
 
     // =========================== "Ask WCF to call me" ===========================
-    /** What the member picked, in the words staff see on the outreach. No free text: a crisis can't be typed into a box no one is watching. */
+    /**
+     * What the member picked, in the words staff see on the outreach. Since Dec 29 2026 (Seth: "a details box where you can enter
+     * free text if you want to include a note on why you are requesting") they can add a note too. It is kept in a field of its
+     * own, Member_Note__c, and never in Details__c or Log__c: staff emails, reports and AI agents read those.
+     */
     @TestVisible static final Map<String, String> CALL_ABOUT = new Map<String, String>{
         'class' => 'My class', 'checkin' => 'A check-in', 'dog' => 'The service dog program', 'other' => 'Something else' };
     @TestVisible static final Map<String, String> CALL_WHEN = new Map<String, String>{
         'morning' => 'Morning', 'afternoon' => 'Afternoon', 'evening' => 'Evening', 'any' => 'Any time' };
 
+    static final Set<String> CALL_KEYS = new Set<String>{ 'contact', 'about', 'when', 'note', 'phone' };
+    /** Longest note, and the most one request holds when a second window adds to it. NOTE_MAX is mirrored in the app's src/lib/call.ts. */
+    @TestVisible static final Integer NOTE_MAX = 1000, NOTES_MAX = 4000;
+    /** A number as the app writes it: "(352) 555-0100", or + and the country code for one outside the US and Canada. */
+    static final String PHONE_FORM = '\\([2-9]\\d{2}\\) [2-9]\\d{2}-\\d{4}|\\+[2-9]\\d{7,14}';
+    static final String MEMBER_IN_APP = ' | Member, in the WCF app | ';
+
     static WCF_Outreach__c waitingCall(Id cid) {
-        List<WCF_Outreach__c> os = [SELECT Id, Opened_On__c FROM WCF_Outreach__c WHERE Contact__c = :cid
+        List<WCF_Outreach__c> os = [SELECT Id, Opened_On__c, Member_Note__c, Log__c FROM WCF_Outreach__c WHERE Contact__c = :cid
             AND Reason__c = :WCF_AppApi.REASON_CALL AND Status__c = :WCF_Outreach.PENDING ORDER BY Opened_On__c DESC LIMIT 1];
         return os.isEmpty() ? null : os[0];
     }
@@ -163,23 +180,76 @@ global without sharing class WCF_MemberApi {
         };
     }
 
-    /** Opens one Call Request outreach for staff (My Work in the app, and the open-outreach lists). One waiting at a time. */
+    /**
+     * Opens one Call Request outreach for staff (My Work in the app, and the open-outreach lists). One waiting at a time: a note sent
+     * while one waits is added to it, so it is never lost. support = the note has a watch phrase in it (WCF_Forum's list), so the app
+     * shows the writer the crisis lines. Nothing is kept about that and nobody is told.
+     */
     static void askForCall(Id cid, Map<String, Object> body) {
         String about = CALL_ABOUT.get(body.get('about') instanceof String ? (String) body.get('about') : '');
         String whenText = CALL_WHEN.get(body.get('when') instanceof String ? (String) body.get('when') : '');
-        if (about == null || whenText == null || body.size() != 3) { send(400, err('bad_request')); return; }
-        if ([SELECT COUNT() FROM Contact WHERE Id = :cid] == 0) { send(404, err('not_found')); return; }
+        Object n = body.get('note'), p = body.get('phone');
+        if (about == null || whenText == null || !CALL_KEYS.containsAll(body.keySet())
+            || (n != null && (!(n instanceof String) || ((String) n).length() > NOTE_MAX)) || (p != null && !isPhone(p))) { send(400, err('bad_request')); return; }
+        String note = n == null || String.isBlank((String) n) ? null : ((String) n).trim();
+        // One at a time for one person, so two windows can't open two requests.
+        if ([SELECT Id FROM Contact WHERE Id = :cid FOR UPDATE].isEmpty()) { send(404, err('not_found')); return; }
         Boolean created = false;
-        if (waitingCall(cid) == null) {
-            String details = 'Asked for a call in the WCF app. About: ' + about + '. Best time: ' + whenText + ' (Eastern).';
+        WCF_Outreach__c had = waitingCall(cid);
+        if (had == null) {
+            String details = 'Asked for a call in the WCF app. About: ' + about + '. Best time: ' + whenText + ' (Eastern).'
+                + (note == null ? '' : ' They left a note: read it on their page in the app.');
             WCF_Outreach__c o = WCF_Outreach.newOutreach(cid, null, WCF_AppApi.REASON_CALL, details);
-            o.Log__c = WCF_Outreach.stamp(System.now()) + ' | Member, in the WCF app | Asked for a call. About: ' + about + '. Best time: ' + whenText + ' (Eastern)';
+            o.Log__c = WCF_Outreach.stamp(System.now()) + MEMBER_IN_APP + 'Asked for a call. About: ' + about + '. Best time: ' + whenText + ' (Eastern)'
+                + (note == null ? '' : '. Left a note');
+            o.Member_Note__c = note;
             insert o;
             created = true;
+        } else if (note != null && (had.Member_Note__c == null || !had.Member_Note__c.contains(note))) {
+            String both = had.Member_Note__c == null ? note : had.Member_Note__c + '\n\n' + note;
+            if (both.length() > NOTES_MAX) { send(409, err('note_full')); return; }
+            update new WCF_Outreach__c(Id = had.Id, Member_Note__c = both,
+                Log__c = WCF_AppApi.withLine(had.Log__c, WCF_Outreach.stamp(System.now()) + MEMBER_IN_APP + 'Left a note'));
         }
+        if (p != null) savePhone(cid, (String) p);
         Map<String, Object> out = callState(cid);
         out.put('created', created);
+        WCF_Forum.Config cfg = WCF_Forum.config();
+        out.put('support', note != null && cfg.supportNote && WCF_Forum.watched(note, cfg.phrases));
         send(200, out);
+    }
+
+    // =========================== their own phone number ===========================
+    static Boolean isPhone(Object raw) { return raw instanceof String && Pattern.matches(PHONE_FORM, (String) raw); }
+    static String phoneDigits(String s) {
+        String d = s == null ? '' : s.replaceFirst(EXTENSION, '').replaceAll('[^0-9]', '');
+        return d.length() == 11 ? d.removeStart('1') : d;
+    }
+
+    /** "If a phone number is not stored, it should be able to be added directly from the web app" (Seth, Dec 29 2026). */
+    static void changePhone(Id cid, Map<String, Object> body) {
+        if (body.size() != 2 || !isPhone(body.get('phone'))) { send(400, err('bad_request')); return; }
+        if ([SELECT COUNT() FROM Contact WHERE Id = :cid] == 0) { send(404, err('not_found')); return; }
+        savePhone(cid, (String) body.get('phone'));
+        send(200, callState(cid));
+    }
+
+    /**
+     * Saves to Mobile, the number staff and the app read first. A different mobile number that was there moves to Other Phone when that
+     * is empty, because Mobile has no history. A yes to texts was for the old number, so it ends with it. A call request that is waiting
+     * says the number changed, never the number.
+     */
+    static void savePhone(Id cid, String phone) {
+        Contact c = [SELECT Id, MobilePhone, OtherPhone, SMS_Consent__c FROM Contact WHERE Id = :cid FOR UPDATE];
+        if (phoneDigits(c.MobilePhone) == phoneDigits(phone)) return;
+        Contact up = new Contact(Id = cid, MobilePhone = phone);
+        if (String.isNotBlank(c.MobilePhone)) {
+            if (String.isBlank(c.OtherPhone)) up.OtherPhone = c.MobilePhone;
+            if (c.SMS_Consent__c == true) { up.SMS_Consent__c = false; up.SMS_Consent_Date__c = null; }
+        }
+        update up;
+        WCF_Outreach__c o = waitingCall(cid);
+        if (o != null) update new WCF_Outreach__c(Id = o.Id, Log__c = WCF_AppApi.withLine(o.Log__c, WCF_Outreach.stamp(System.now()) + MEMBER_IN_APP + 'Updated their phone number'));
     }
 
     // =========================== one-tap session rating ===========================

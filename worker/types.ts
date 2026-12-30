@@ -483,6 +483,8 @@ export interface OutreachEntry {
   assignedToId: string | null;
   assignedToName: string | null;
   followUpOn: string | null;
+  /** What they wrote when they asked WCF to call them ("Ask WCF to call me"). Never in a list, an email or an agent's answer. */
+  memberNote: string | null;
 }
 
 /** Someone work can be assigned to: an active user with the WCF App permission set. */

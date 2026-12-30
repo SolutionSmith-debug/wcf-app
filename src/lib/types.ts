@@ -30,6 +30,8 @@ export interface OutreachEntry {
   lastUpdateOn: string | null; lastUpdateBy: string | null; log: string[]; open: boolean;
   assignedToId: string | null; assignedToName: string | null; followUpOn: string | null;
   trying: Trying | null;
+  /** What they wrote when they asked WCF to call them. */
+  memberNote: string | null;
 }
 export interface StaffMember { id: string; name: string; me: boolean; responder: boolean; role: "lead" | "deputy" | null; track: TrackKey | null }
 /** Follow-ups that say something about a person's scores: only staff with a safety role see or take them. */
@@ -363,6 +365,8 @@ export interface MemberClass {
 export interface MemberCourse { weeks: { week: number; title: string }[]; workbookUrl: string | null }
 export type Rating = 1 | 2 | 3 | 4 | 5;
 export interface MemberCall { waiting: boolean; askedOn: string | null; phoneEnding: string | null }
+/** The last four digits of the number WCF has for them, or null. Never the whole number. */
+export interface MemberPhone { phoneEnding: string | null }
 export type CallAbout = "class" | "checkin" | "dog" | "other";
 /** "Help near you": one VA place from VA's public facility directory. Nothing in it is about the member. */
 export interface NearbyPlace {

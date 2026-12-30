@@ -4,6 +4,7 @@ import { PHONE_ICON } from "../lib/phone-icon";
 import { onLink } from "../lib/router";
 import type { MemberDevice, MemberPasskeys } from "../lib/types";
 import { MY_PHOTO_URL, memberApi, memberError } from "./api";
+import { PhonePanel } from "./MyPhone";
 import { EmailField, Message, PasswordField, useAction, useMemberRead } from "./parts";
 import { makePasskey, passkeysWork } from "./passkey";
 
@@ -23,6 +24,7 @@ export function AccountPage({ onEnd, supporter }: { onEnd: (why: string) => void
         <p><a className="go" href="/member/photo" onClick={onLink}>{photo.data?.photo ? "Change your photo" : "Add your photo"}</a></p>
         <p className="hint">{supporter ? "WCF staff see it on your record. If you have a result on the leaderboard, other members see it there." : "The people in your class see it next to your first name and last initial and, once your class finishes, so do other alumni. If you have a result on the leaderboard, every member sees it there. WCF staff see it on your record."}</p>
       </section>
+      <PhonePanel onEnd={onEnd} />
       <section className="panel" aria-labelledby="pw-h">
         <div className="panel-head"><h2 id="pw-h">Password</h2></div>
         <p><a className="go" href="/member/reset" onClick={onLink}>Change your password</a></p>
