@@ -25,6 +25,8 @@ const CALL_1 = "a2XWK0000000CCCCCC";
 
 interface Posted { space: string; text: string }
 let items: unknown[] = [];
+/** What a moderator still has to read; undefined = a Salesforce from before the community notices. */
+let community: unknown[] | undefined;
 let feeds: Record<string, unknown> = {};
 let chatStatus = 200;
 let sfStatus = 200;
@@ -40,13 +42,13 @@ const onePage = (all: Opened[], u: URL) => {
     .sort((a, b) => Date.parse(a.openedOn) - Date.parse(b.openedOn) || (a.key < b.key ? -1 : 1)).slice(0, 50);
 };
 
-function fakes() {
+function fakes(sf = SF) {
   posted = [];
   return outside((u, init) => {
-    if (u.href === `${SF}/services/oauth2/token`) return json({ access_token: "svc-1", instance_url: SF });
-    if (u.origin === SF && u.pathname === "/services/apexrest/wcfchatalerts/v1/urgent") return sfStatus === 200 ? json({ asOf: "x", items: paged ? onePage(items as Opened[], u) : items }) : json({ error: "x" }, sfStatus);
-    if (u.origin === SF && u.pathname === "/services/apexrest/wcfchatalerts/v1/feeds") return sfStatus === 200 ? json(feeds) : json({ error: "x" }, sfStatus);
-    if (u.origin === SF && u.pathname === "/services/apexrest/wcfchatalerts/v1/checkins-again") {
+    if (u.href === `${sf}/services/oauth2/token`) return json({ access_token: "svc-1", instance_url: sf });
+    if (u.origin === sf && u.pathname === "/services/apexrest/wcfchatalerts/v1/urgent") return sfStatus === 200 ? json({ asOf: "x", items: paged ? onePage(items as Opened[], u) : items, community }) : json({ error: "x" }, sfStatus);
+    if (u.origin === sf && u.pathname === "/services/apexrest/wcfchatalerts/v1/feeds") return sfStatus === 200 ? json(feeds) : json({ error: "x" }, sfStatus);
+    if (u.origin === sf && u.pathname === "/services/apexrest/wcfchatalerts/v1/checkins-again") {
       handedInAgain.push(`${init?.method} ${String(init?.body)}`);
       return againStatus === 200 ? json({ asOf: "x", again: 1 }) : json({ error: "server_error" }, againStatus);
     }
@@ -69,6 +71,7 @@ const startAt = (secondsAgo: number) => setState(e, "chat_cursor", String(now() 
 beforeEach(async () => {
   for (const t of ["app_state", "chat_seen", "audit_log", "outbox"]) await env.DB.exec(`DELETE FROM ${t}`);
   items = [];
+  community = undefined;
   feeds = {};
   chatStatus = 200;
   sfStatus = 200;
@@ -98,6 +101,7 @@ describe("where a notice may go", () => {
     expect(chatSpaceFor("system_watch")).toBe("systems");
     expect(chatSpaceFor("call_request", "systems")).toBe("systems");
     expect(chatSpaceFor("call_request", null)).toBeNull();
+    expect(chatSpaceFor("community_post")).toBe("urgent");
     expect(chatSpaceFor("high_risk", "systems")).toBeNull();
     expect(chatSpaceFor("high_risk", "everyone")).toBeNull();
     expect(chatSpaceFor("system_watch", "urgent")).toBe("urgent");
@@ -115,6 +119,77 @@ describe("where a notice may go", () => {
     expect(call).toBe(`*1 new call request* in the WCF app: a member asked WCF to call them.\n<${APP}/work?filter=calls|Open call requests>`);
     expect(call).not.toContain("<users/all>");
     expect(urgentText([i("high_risk", "lead"), i("call_request", null)], APP)).not.toContain(RISK_1);
+  });
+});
+
+describe("community posts a moderator has to read (Seth, Dec 29 2026)", () => {
+  const POST = "a3XWK0000000AAAAAA", REPORT = "a4XWK0000000AAAAAA", MESSAGE = "a4XWK0000000BBBBBB";
+  // The live app: its Salesforce is not a sandbox, so what is already waiting is announced and pings.
+  const LIVE = "https://example.my.salesforce.com";
+  const live = makeEnv({ ...e, SF_MEMBER_URL: LIVE });
+
+  it("says how many of each and nothing about them, once", async () => {
+    fakes(LIVE);
+    await startAt(60);
+    community = [
+      item(POST, "post_flagged", 2, { text: "the words", phrase: "a phrase", author: "Jordan Sample", routed: undefined }),
+      item(REPORT, "post_reported", 1, { reason: "Safety" }), item(MESSAGE, "message_reported", 1),
+    ];
+    await pollUrgent(live);
+    expect(posted).toEqual([{ space: "TESTSAFETY", text:
+      `<users/all> *Member community:* 1 post matched a watch phrase, 1 post was reported, 1 private message was reported. A moderator needs to read them.\n<${APP}/member-community|Open Member community>` }]);
+    expect(await log("chat.notice")).toEqual([{ actor_name: "Google Chat", outcome: "ok",
+      detail: "safety space: 1 post matched a watch phrase, 1 post was reported, 1 private message was reported" }]);
+    // They come again every minute until a moderator decides, and are said once.
+    await pollUrgent(live);
+    expect(posted).toHaveLength(1);
+    community = [...community, item("a3XWK0000000BBBBBB", "post_flagged", 0)];
+    await pollUrgent(live);
+    expect(posted).toHaveLength(2);
+    expect(posted[1].text).toContain("*Member community:* 1 post matched a watch phrase. A moderator needs to read it.");
+  });
+
+  it("tries again when Chat refuses, and pings once when a follow-up comes with it", async () => {
+    fakes(LIVE);
+    await startAt(60);
+    community = [item(POST, "post_flagged", 1), item("a3XWK0000000BBBBBB", "post_flagged", 1)];
+    chatStatus = 500;
+    await pollUrgent(live);
+    expect(await seen()).toBe(0);
+    chatStatus = 200;
+    items = [item(RISK_1, "high_risk", 1)];
+    await pollUrgent(live);
+    expect(posted[1].text.split("<users/all>")).toHaveLength(2);
+    expect(posted[1].text).toContain("*1 new urgent follow-up*");
+    expect(posted[1].text).toContain("2 posts matched a watch phrase. A moderator needs to read them.");
+    expect(await seen()).toBe(3);
+  });
+
+  it("follows its own setting, skips what isn't one, and never moves the follow-ups' place", async () => {
+    fakes(LIVE);
+    await startAt(60);
+    community = [item(POST, "post_flagged", 1, { space: null }), item("bad", "post_flagged", 1), item(REPORT, "post_liked", 1), null,
+      item(MESSAGE, "message_reported", -600)];   // a time that is still to come
+    await pollUrgent(live);
+    expect(posted.map((p) => p.text)).toEqual([expect.stringContaining("1 private message was reported. A moderator needs to read it.")]);
+    expect(await seen()).toBe(2);
+    expect(Number((await getState(e, "chat_cursor"))!.value)).toBeLessThanOrEqual(now());
+  });
+
+  it("on a sandbox: keeps quiet about what is already waiting, then says it is the test site and pings nobody", async () => {
+    fakes();
+    await startAt(60);
+    await pollUrgent(e);   // a Salesforce without the community list yet is not the first look
+    community = [item(POST, "post_flagged", 5)];
+    items = [item(RISK_1, "high_risk", 1)];
+    await pollUrgent(e);
+    expect(posted).toHaveLength(1);
+    expect(posted[0].text).not.toContain("Member community");
+    expect(await seen()).toBe(2);
+    community = [...community, item(REPORT, "post_reported", 0)];
+    await pollUrgent(e);
+    expect(posted).toHaveLength(2);
+    expect(posted[1].text).toBe(`Test site: *Member community:* 1 post was reported. A moderator needs to read it.\n<${APP}/member-community|Open Member community>`);
   });
 });
 

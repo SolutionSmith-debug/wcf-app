@@ -4,6 +4,9 @@
  *   GET /services/apexrest/wcfchatalerts/v1/urgent?since=<ISO time>[&after=<key>]
  *       Open High-Risk Result and Call Request follow-ups opened since then (at most 8 days back), oldest first, 50 a page:
  *       { items: [{ key, kind: high_risk | call_request, openedOn, routed: lead | deputy | null, space: urgent | systems | null }] }
+ *       and with them community: [{ key, kind: post_flagged | post_reported | message_reported, openedOn, space }], every community
+ *       post or private message from the last 8 days that a moderator still has to read, whatever since says (Seth, Dec 29 2026).
+ *       Never the words, the phrase, the reason, the space it is in or who. One that can't be read never holds up the follow-ups.
  *       after: the next page, what follows the last item of a full one (its key, and its openedOn as since).
  *   GET /services/apexrest/wcfchatalerts/v1/feeds
  *       Whether each feed into Salesforce still arrives: { feeds: [{ key, state, last, date, count, names }], jobs, space }
@@ -27,6 +30,9 @@
 global without sharing class WCF_ChatAlerts {
     public static final String KIND_RISK = 'high_risk';
     public static final String KIND_CALL = 'call_request';
+    /** The community's own setting. What each one is: FLAGGED, REPORTED or MESSAGE. */
+    public static final String KIND_POST = 'community_post';
+    static final String FLAGGED = 'post_flagged', REPORTED = 'post_reported', MESSAGE = 'message_reported';
     public static final String KIND_WATCH = 'system_watch';
     public static final String URGENT = 'urgent';
     public static final String SYSTEMS = 'systems';
@@ -64,7 +70,8 @@ global without sharing class WCF_ChatAlerts {
                 if (since == null) { send(400, err('bad_since')); return; }
                 Id after = req.params.containsKey('after') ? outreachId(req.params.get('after')) : FIRST;
                 if (after == null) { send(400, err('bad_after')); return; }
-                send(200, new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'items' => urgent(since, after, System.now()) });
+                send(200, new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'items' => urgent(since, after, System.now()),
+                    'community' => community(System.now()) });
                 return;
             }
             if (r == 'feeds') { send(200, feeds(System.now())); return; }
@@ -116,13 +123,52 @@ global without sharing class WCF_ChatAlerts {
         return items;
     }
 
+    /** At most this many flagged posts, and this many reported things, in one answer: the newest first. */
+    static final Integer COMMUNITY_EACH = 100;
+    /** Tests: what happens to the follow-ups when the community can't be read. */
+    @TestVisible static Boolean breakCommunity = false;
+
+    /**
+     * What a moderator still has to read: posts that matched a watch phrase and nobody decided on, and posts and private
+     * messages with an open report (WCF_AppTodo counts the same). A report's key is the first open one on that post, so more
+     * reports of it aren't announced again, and a report after a moderator's decision is.
+     */
+    @TestVisible static List<Object> community(DateTime now) {
+        List<Object> items = new List<Object>();
+        try {
+            if (breakCommunity) throw new WCF_Forum.StopException('test');
+            DateTime floor = now.addDays(-MAX_BACK_DAYS);
+            String space = chatSpace(KIND_POST);
+            Set<String> up = new Set<String>{ WCF_Forum.SHOWN, WCF_Forum.WAITING };
+            for (WCF_Community_Post__c p : [SELECT Id, CreatedDate FROM WCF_Community_Post__c WHERE Watch_Match__c = true AND Decision__c = null
+                    AND Status__c IN :up AND (Held_For__c = null OR Held_For__c != :WCF_Forum.HELD_YES) AND CreatedDate >= :floor
+                    ORDER BY CreatedDate DESC LIMIT :COMMUNITY_EACH]) items.add(toRead(p.Id, FLAGGED, p.CreatedDate, space));
+            Map<Id, WCF_Community_Report__c> first = new Map<Id, WCF_Community_Report__c>();
+            for (WCF_Community_Report__c r : [SELECT Id, Post__c, Message__c, CreatedDate FROM WCF_Community_Report__c
+                    WHERE Status__c = :WCF_Forum.REPORT_OPEN AND (Post__c != null OR Message__c != null) ORDER BY CreatedDate DESC, Id DESC LIMIT 1000])
+                first.put(r.Post__c == null ? r.Message__c : r.Post__c, r);   // newest first, so the oldest stays
+            Integer n = 0;
+            for (WCF_Community_Report__c r : first.values()) {
+                if (r.CreatedDate < floor || n == COMMUNITY_EACH) continue;
+                items.add(toRead(r.Id, r.Post__c == null ? MESSAGE : REPORTED, r.CreatedDate, space));
+                n++;
+            }
+        } catch (Exception e) {
+            System.debug(LoggingLevel.ERROR, 'WCF_ChatAlerts community ' + e.getTypeName() + ': ' + e.getMessage());
+        }
+        return items;
+    }
+    static Map<String, Object> toRead(Id key, String kind, DateTime at, String space) {
+        return new Map<String, Object>{ 'key' => key, 'kind' => kind, 'openedOn' => WCF_AppApi.iso(at), 'space' => space };
+    }
+
     /**
      * The Chat space for an alert kind: 'urgent' (the safety space), 'systems', or null (no Chat notice). The super admin
-     * setting decides when it is in the org; otherwise high-risk and call requests go to the safety space and the watchdog
+     * setting decides when it is in the org; otherwise high-risk, call requests and community posts go to the safety space and the watchdog
      * to the systems space. High-risk never goes to the systems space, whatever is saved.
      */
     public static String chatSpace(String kind) {
-        String chosen = kind == KIND_WATCH ? SYSTEMS : (kind == KIND_RISK || kind == KIND_CALL ? URGENT : null);
+        String chosen = kind == KIND_WATCH ? SYSTEMS : (kind == KIND_RISK || kind == KIND_CALL || kind == KIND_POST ? URGENT : null);
         try {
             Type t = Type.forName('WCF_AlertSettings');
             Object settings = t == null ? null : t.newInstance();
