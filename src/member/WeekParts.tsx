@@ -35,15 +35,16 @@ export function WeekCheck({ week, onEnd }: { week: number; onEnd: (why: string) 
  * and which one they look at is kept nowhere. Week 7 shows each branch's full list. The meanings are WCF's own, and the page says so:
  * the same letters mean something else in the service, and the questions ask about that meaning.
  */
-export function BranchCues({ page }: { page: WorkbookPage }) {
+export function BranchCues({ page, sub = false }: { page: WorkbookPage; sub?: boolean }) {
   const theirs = page.branches.filter((b) => page.cues.some((c) => c.branch === b));
   const all = [...theirs, ...BRANCHES.filter((b) => !theirs.includes(b) && page.cues.some((c) => c.branch === b))];
   const [branch, setBranch] = useState<Branch | null>(theirs[0] ?? null);
   if (all.length === 0) return null;
+  const H = sub ? "h3" : "h2";
   const has = page.cues.filter((c) => c.branch === branch), week = has.filter((c) => c.week !== null), full = has.filter((c) => c.week === null);
   return (
     <section className="panel" aria-labelledby="cues-h">
-      <div className="panel-head"><h2 id="cues-h">Service branch cues</h2></div>
+      <div className="panel-head"><H id="cues-h">Service branch cues</H></div>
       <p>Familiar words, used for this program. These are WCF&rsquo;s own meanings, not official military definitions. Use any branch&rsquo;s, or your own plain words.</p>
       <div className="quick" role="group" aria-labelledby="cues-h">
         {all.map((b) => <button key={b} type="button" className="chip" aria-pressed={branch === b} onClick={() => setBranch(b)}>{branchName(b)}</button>)}
@@ -76,16 +77,20 @@ function Cues({ label, cues }: { label: string; cues: WorkbookCue[] }) {
   );
 }
 
-/** Week 7: what they carried forward from each week, in their own words, and a way back to a week with nothing yet. The front page lists only what they wrote, so it doesn't count. */
-export function CarriedForward({ rows, count = true }: { rows: Carried[]; count?: boolean }) {
+/**
+ * Week 7: what they carried forward from each week, in their own words, and a way back to a week with nothing yet. The front page lists only what they
+ * wrote, so it doesn't count. sub: it stands inside a part of the page that has its own heading (a week's guided reflections), so its headings are one step down.
+ */
+export function CarriedForward({ rows, count = true, sub = false }: { rows: Carried[]; count?: boolean; sub?: boolean }) {
   if (rows.length === 0) return null;
+  const H = sub ? "h3" : "h2", Each = sub ? "h4" : "h3";
   return (
     <section className="panel" aria-labelledby="carried-h">
-      <div className="panel-head"><h2 id="carried-h">What you carried forward</h2>{count && <span className="progress">{rows.filter((r) => r.text).length} of {rows.length} written</span>}</div>
+      <div className="panel-head"><H id="carried-h">What you carried forward</H>{count && <span className="progress">{rows.filter((r) => r.text).length} of {rows.length} written</span>}</div>
       <ol className="book-carried">
         {rows.map((r, i) => (
           <li key={i}>
-            <h3><span className="book-carried-n">Week {r.n}</span> {r.asked}</h3>
+            <Each><span className="book-carried-n">Week {r.n}</span> {r.asked}</Each>
             {r.text ? <p className="book-text">{r.text}</p> : <p className="muted">Nothing here yet.</p>}
             <p><a className="link-btn" href={lessonHref("class", r.n)} onClick={onLink}>{r.text ? "Open" : "Write it in"} Week {r.n}</a></p>
           </li>

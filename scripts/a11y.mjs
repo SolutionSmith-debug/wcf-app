@@ -470,6 +470,15 @@ const memberSteps = (t) => [
     await t.page.click(".book-box button[type=submit]");
     await t.page.waitForSelector(".book-box [role=alert]");
   }],
+  ["/workbook?tab=prompts (a week's questions: one under a hidden lesson)", async () => {
+    await t.go("/workbook?tab=prompts&side=class&n=5");
+    await t.page.waitForSelector(".book-entry .notice-plain");
+  }],
+  ["/workbook?tab=prompts (a question being placed under a lesson)", async () => {
+    await t.go("/workbook?tab=prompts&side=class&n=3");
+    await t.page.locator(".book-entry button", { hasText: "Change" }).first().click();
+    await t.page.getByLabel("Lesson it stands under").selectOption({ index: 1 });
+  }],
   ["/workbook?tab=cues (a new one with problems, taking one off)", async () => {
     await t.go("/workbook?tab=cues");
     await t.page.locator(".book-entry button", { hasText: "Delete" }).first().click();
@@ -1754,18 +1763,29 @@ const memberSteps = (t) => [
     await t.go("/member/class/workbook/all");
     await t.page.waitForSelector(".book-print");
   }],
-  ["/member/class/workbook/1 (everything it teaches open)", async () => {
+  ["/member/class/workbook/1 (every lesson open)", async () => {
     await t.go("/member/class/workbook/1");
     await t.page.click("button:has-text('Open all')");
-    await t.page.waitForSelector(".read-table");
+    await t.page.waitForSelector(".book-lesson[open] .read-table");
   }],
   ["/member/class/workbook/3", async () => {
     await t.go("/member/class/workbook/3");
     await t.page.waitForSelector(".book-entry");
+    // In a running class the note box is ready first, before the lessons (Seth and A.J., Dec 29 2026).
+    if (!await t.page.evaluate(() => !!(document.getElementById("notes-h").compareDocumentPosition(document.getElementById("lessons-h")) & Node.DOCUMENT_POSITION_FOLLOWING))) fail("in a running class the workbook opens on the lessons, not on the note box");
   }],
-  ["/member/class/workbook/3 (opened at what it teaches, with its figure)", async () => {
+  ["/member/class/workbook/3 (opened at a lesson, with its figure)", async () => {
     await t.go("/member/class/workbook/3#r-how-weather-pace-and-mood-push-each-other");
-    await t.page.waitForSelector(".read-item[open] .read-loop");
+    await t.page.waitForSelector(".book-lesson[open] .read-loop");
+  }],
+  ["/member/class/workbook/3 (a lesson open: an answer being written under it, a note typed)", async () => {
+    await t.page.locator(".book-lesson[open] .book-prompt button", { hasText: "Write your answer" }).first().click();
+    await t.page.waitForSelector(".book-lesson[open] .book-prompt textarea");
+    await t.page.fill(".book-lesson[open] .book-lesson-notes textarea", "Slow down before the ridge.");
+  }],
+  ["/member/class/workbook/3 (on to the next lesson)", async () => {
+    await t.page.click(".book-lesson[open] .book-next .go");
+    await t.page.waitForSelector(".book-lesson[open] #r-pick-your-turnaround-time");
   }],
   ["/member/class/workbook/3 (every cue of a branch open)", async () => {
     await t.page.locator(".book-cues summary").click();
@@ -1781,7 +1801,8 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".book-entry");
     await t.page.click(".book-write .chip:has-text('Say what you think')");
     await t.page.click(".book-write .chip:has-text('What stood out')");
-    await t.page.locator(".book-prompt button", { hasText: "Write your answer" }).first().click();
+    // The first question in view: the ones under a lesson are folded away with it.
+    await t.page.locator(".book-prompt button:visible", { hasText: "Write your answer" }).first().click();
     await t.page.waitForSelector(".book-prompt textarea");
   }],
   ["/member/class/workbook/3 (removing one)", async () => {
@@ -1820,10 +1841,14 @@ const memberSteps = (t) => [
     await t.page.click(".lead-who a >> nth=0");
     await t.page.waitForSelector(".lead-results li");
   }],
-  ["/member/class/workbook/2 (someone who finished: what it teaches comes first)", async () => {
+  ["/member/class/workbook/2 (someone who finished: the lessons come first)", async () => {
     await t.go("/member/class/workbook/2");
-    await t.page.waitForSelector("#teach-h");
-    if (!await t.page.evaluate(() => !!(document.getElementById("teach-h").compareDocumentPosition(document.getElementById("write-h")) & Node.DOCUMENT_POSITION_FOLLOWING))) fail("a finished member's workbook opens on the note box, not on what the week teaches");
+    await t.page.waitForSelector("#lessons-h");
+    if (!await t.page.evaluate(() => !!(document.getElementById("lessons-h").compareDocumentPosition(document.getElementById("notes-h")) & Node.DOCUMENT_POSITION_FOLLOWING))) fail("a finished member's workbook opens on the note box, not on the week's lessons");
+  }],
+  ["/member/class/workbook/3 (someone who finished: a lesson open, with what they wrote under it)", async () => {
+    await t.go("/member/class/workbook/3#r-the-pace-of-the-slowest-boot");
+    await t.page.waitForSelector(".book-lesson[open] .book-lesson-notes .book-entry");
   }],
   ["/member/fitness/stretch", async () => {
     await t.go("/member/fitness/stretch");
