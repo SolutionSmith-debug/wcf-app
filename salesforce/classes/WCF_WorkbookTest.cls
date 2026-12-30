@@ -348,6 +348,7 @@ private class WCF_WorkbookTest {
         System.assertEquals(new Set<Object>{ 'ZZ FOUR', 'ZZ LIST' }, values(rows(lesson(ann, 'class', 4, 200), 'cues'), 'cue'));
         System.assertEquals(new List<Object>(), lesson(who('Mate'), 'class', 3, 200).get('branches'), 'only what is on their own record');
         System.assert(!lesson(bo, 'dogs', 0, 200).containsKey('cues'), 'the class only');
+        Test.startTest();
         System.runAs(admin()) {
             Map<String, Object> c = find(rows(look('cues', 200), 'cues'), 'cue', 'ZZ THREE'), was = cue('Army', 3, 'ZZ NEW');
             was.put('id', c.get('id'));
@@ -361,6 +362,7 @@ private class WCF_WorkbookTest {
             staff('cues/hide', new Map<String, Object>{ 'branch' => 'Everyone' }, 400);
         }
         System.assertEquals(0, rows(lesson(ann, 'class', 3, 200), 'cues').size());
+        Test.stopTest();
     }
     @IsTest static void onlyAdminsChangeCuesAndTheClassSideReadsThem() {
         System.runAs(classStaff()) {
