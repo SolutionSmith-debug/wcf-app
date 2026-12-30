@@ -100,7 +100,7 @@ private class WCF_MemberHandlerTest {
 
         for (Object bad : new List<Object>{ null, '', '  ', '123', 5, 'Rex\nBad', 'evil.com', 'a/b', '<b>Rex</b>', 'x'.repeat(41) }) {
             ask.put('name', bad);
-            System.assertEquals('bad_name', post('dog-name', ask).get('error'), bad);
+            System.assertEquals('bad_name', post('dog-name', ask).get('error'), 'refused: ' + bad);
         }
         ask.put('name', 'Taken');
         for (Contact other : new List<Contact>{ b, n }) {
