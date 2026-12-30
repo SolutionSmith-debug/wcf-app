@@ -94,15 +94,15 @@ export function useActs(errorText: (e: unknown) => string) {
 }
 export type Act = ReturnType<typeof useActs>["act"];
 
-/** Shown after a post or a message when WCF has the note switched on. It never says why it is there, and promises nothing. */
-export function SupportNote() {
+/** Shown after a post or a message when WCF has the note switched on. It never says why it is there, and promises nothing. asked = they just asked WCF for a call, so it doesn't send them to do that. */
+export function SupportNote({ asked = false }: { asked?: boolean }) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => ref.current?.focus(), []);
   return (
     <section ref={ref} tabIndex={-1} className="notice-plain forum-support" aria-labelledby="support-h">
       <h2 id="support-h">If today is a hard day</h2>
       <p>You don&rsquo;t have to carry it alone. You can talk with someone right now: <a href="tel:988">call 988</a> and press 1, or <a href="sms:838255">text 838255</a>, the Veterans Crisis Line, day or night. In immediate danger in the U.S., <a href="tel:911">call 911</a>.</p>
-      <p>To talk with someone at WCF, choose &ldquo;Ask WCF to call me&rdquo; on My steps. <a className="link-btn" href="/member" onClick={onLink}>Open My steps</a></p>
+      {!asked && <p>To talk with someone at WCF, choose &ldquo;Ask WCF to call me&rdquo; on My steps. <a className="link-btn" href="/member" onClick={onLink}>Open My steps</a></p>}
     </section>
   );
 }

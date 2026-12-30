@@ -480,7 +480,12 @@ private class WCF_MemberApiTest {
         Contact one = who('MemberApiOne');
         System.assertEquals(400, ask(one.Id, 'crisis', 'evening').get('_status'), 'fixed choices only');
         System.assertEquals(400, ask(one.Id, 'class', 'midnight').get('_status'));
-        System.assertEquals(400, post('call', new Map<String, Object>{ 'contact' => one.Id, 'about' => 'class', 'when' => 'any', 'note' => 'free text' }).get('_status'), 'no free text');
+        for (Map<String, Object> extra : new List<Map<String, Object>>{ new Map<String, Object>{ 'details' => 'x' }, new Map<String, Object>{ 'note' => 5 },
+            new Map<String, Object>{ 'note' => 'x'.repeat(WCF_MemberApi.NOTE_MAX + 1) }, new Map<String, Object>{ 'phone' => '555-0100' }, new Map<String, Object>{ 'phone' => 5 } }) {
+            Map<String, Object> body = new Map<String, Object>{ 'contact' => one.Id, 'about' => 'class', 'when' => 'any' };
+            body.putAll(extra);
+            System.assertEquals(400, post('call', body).get('_status'), JSON.serialize(extra).left(60));
+        }
         System.assertEquals(400, post('call', null).get('_status'));
         System.assertEquals(400, ask([SELECT Id FROM WCF_Outreach__c LIMIT 1].Id, 'class', 'any').get('_status'), 'wrong kind of record');
         System.assertEquals(404, post('person', new Map<String, Object>{ 'contact' => one.Id }).get('_status'));
@@ -490,6 +495,90 @@ private class WCF_MemberApiTest {
         delete gone;
         System.assertEquals(404, ask(gone.Id, 'class', 'any').get('_status'));
         System.assertEquals(404, call('call', new Map<String, String>{ 'contact' => gone.Id }).get('_status'));
+    }
+
+    static Map<String, Object> askWith(Id cid, Map<String, Object> more) {
+        Map<String, Object> body = new Map<String, Object>{ 'contact' => cid, 'about' => 'class', 'when' => 'any' };
+        body.putAll(more);
+        return post('call', body);
+    }
+    static WCF_Outreach__c request(Id cid) {
+        return [SELECT Details__c, Log__c, Member_Note__c FROM WCF_Outreach__c WHERE Contact__c = :cid AND Reason__c = :WCF_AppApi.REASON_CALL];
+    }
+
+    @IsTest static void theNoteIsKeptApartAndStaffReadItOnThePersonsPage() {
+        Contact one = who('MemberApiOne');
+        String phrase = 'Well, ' + WCF_Forum.config().phrases[0] + '.';
+        Map<String, Object> a = askWith(one.Id, new Map<String, Object>{ 'note' => ' A question about week 3.\nAfter 3 is best. ' });
+        System.assertEquals(200, a.get('_status'));
+        System.assertEquals(false, a.get('support'));
+        System.assert(!JSON.serialize(a).contains('week 3'), 'the note is not sent back');
+        WCF_Outreach__c o = request(one.Id);
+        System.assertEquals('A question about week 3.\nAfter 3 is best.', o.Member_Note__c);
+        System.assert(o.Log__c.contains('Left a note'), o.Log__c);
+        System.assert(!(o.Details__c + o.Log__c).contains('week 3'), 'emails, reports and agents read these');
+
+        // A second window: its note is added, the same one sent again is not, and a full box says so.
+        System.assertEquals(true, askWith(one.Id, new Map<String, Object>{ 'note' => phrase }).get('support'), 'the writer sees the crisis lines');
+        System.assertEquals(false, askWith(one.Id, new Map<String, Object>{ 'note' => 'After 3 is best.' }).get('created'));
+        System.assertEquals('A question about week 3.\nAfter 3 is best.\n\n' + phrase, request(one.Id).Member_Note__c);
+        update new WCF_Outreach__c(Id = o.Id, Member_Note__c = 'y'.repeat(WCF_MemberApi.NOTES_MAX - 5));
+        System.assertEquals('note_full', askWith(one.Id, new Map<String, Object>{ 'note' => 'One more' }).get('error'));
+        update new WCF_Outreach__c(Id = o.Id, Member_Note__c = 'A question');
+
+        User staff = WCF_AppTestRoles.staff('callnote', new List<String>{ WCF_AppTestRoles.APP });
+        String work, person;
+        System.runAs(staff) {
+            work = staffGet('work', new Map<String, String>{ 'filter' => 'calls' });
+            person = staffGet('person', new Map<String, String>{ 'id' => one.Id });
+        }
+        System.assert(work.contains('Call them back: read their note first') && !work.contains('A question'), 'a list says there is one, never what it says');
+        System.assert(person.contains('"memberNote":"A question"'), person.left(500));
+    }
+    static String staffGet(String path, Map<String, String> params) {
+        RestRequest req = new RestRequest();
+        req.requestURI = '/services/apexrest/wcfapp/v1/' + path;
+        req.httpMethod = 'GET';
+        for (String k : params.keySet()) req.params.put(k, params.get(k));
+        RestContext.request = req;
+        RestContext.response = new RestResponse();
+        WCF_AppApi.doGet();
+        return RestContext.response.responseBody.toString();
+    }
+
+    @IsTest static void aMemberAddsAndChangesTheirOwnPhoneNumber() {
+        Contact one = who('MemberApiOne'), two = who('MemberApiTwo');
+        update new Contact(Id = one.Id, MobilePhone = null, HomePhone = null, Phone = null, OtherPhone = null);
+        // Added while asking for a call.
+        System.assertEquals('0143', askWith(one.Id, new Map<String, Object>{ 'phone' => '(352) 555-0143' }).get('phoneEnding'));
+        System.assertEquals('(352) 555-0143', [SELECT MobilePhone FROM Contact WHERE Id = :one.Id].MobilePhone);
+        System.assert(request(one.Id).Log__c.contains('Updated their phone number'));
+        System.assert(!request(one.Id).Log__c.contains('0143'), 'the number stays on the record only');
+
+        // Changed by itself: the old one is kept, and a yes to texts was for that one.
+        update new Contact(Id = one.Id, SMS_Consent__c = true, SMS_Consent_Date__c = System.today());
+        Map<String, Object> r = post('phone', new Map<String, Object>{ 'contact' => one.Id, 'phone' => '+442079460958' });
+        System.assertEquals(new Map<String, Object>{ 'contactId' => String.valueOf(one.Id), 'waiting' => true, 'askedOn' => r.get('askedOn'), 'phoneEnding' => '0958', '_status' => 200 }, r);
+        Contact c = [SELECT MobilePhone, OtherPhone, SMS_Consent__c, SMS_Consent_Date__c FROM Contact WHERE Id = :one.Id];
+        System.assertEquals('+442079460958', c.MobilePhone);
+        System.assertEquals('(352) 555-0143', c.OtherPhone);
+        System.assertEquals(false, c.SMS_Consent__c);
+        System.assertEquals(null, c.SMS_Consent_Date__c);
+
+        // The same number written another way changes nothing.
+        update new Contact(Id = one.Id, MobilePhone = '352.555.0143', OtherPhone = null, SMS_Consent__c = true);
+        System.assertEquals(200, post('phone', new Map<String, Object>{ 'contact' => one.Id, 'phone' => '(352) 555-0143' }).get('_status'));
+        c = [SELECT MobilePhone, OtherPhone, SMS_Consent__c FROM Contact WHERE Id = :one.Id];
+        System.assertEquals('352.555.0143', c.MobilePhone);
+        System.assertEquals(null, c.OtherPhone);
+        System.assertEquals(true, c.SMS_Consent__c);
+
+        for (Object bad : new List<Object>{ null, '', '3525550143', '(152) 555-0143', '+1 352 555 0143', 'call me', 5 })
+            System.assertEquals(400, post('phone', new Map<String, Object>{ 'contact' => one.Id, 'phone' => bad }).get('_status'), String.valueOf(bad));
+        System.assertEquals(400, post('phone', new Map<String, Object>{ 'contact' => one.Id, 'phone' => '(352) 555-0143', 'id' => two.Id }).get('_status'));
+        System.assertEquals(null, [SELECT MobilePhone FROM Contact WHERE Id = :two.Id].MobilePhone, 'nobody else\'s record');
+        delete two;
+        System.assertEquals(404, post('phone', new Map<String, Object>{ 'contact' => two.Id, 'phone' => '(352) 555-0143' }).get('_status'));
     }
 
     // =========================== session ratings ===========================

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import notices from "../src/legal/content.tsx?raw";
+import { ownPhone } from "../src/lib/call";
 import callMe from "../src/member/CallMe.tsx?raw";
 import trainingPage from "../src/member/TrainingPage.tsx?raw";
 
@@ -29,6 +30,16 @@ describe("what a member reads when an answer is refused", () => {
     expect(callMe).toContain('"Someone from WCF will call you during business hours."');
     expect(callMe).not.toMatch(/\bdays?\b[^\n]*"|within \d/i);
     expect(notices.replace(/\s+/g, " ")).toContain("call you back during business hours");
+  });
+
+  it("reads a phone number however it is typed, in the form Salesforce takes", () => {
+    for (const s of ["352-555-0143", "(352) 555 0143", "1 352 555 0143", "+1 (352) 555-0143", " 3525550143 "]) expect(ownPhone(s), s).toBe("(352) 555-0143");
+    expect(ownPhone("+44 20 7946 0958")).toBe("+442079460958");
+    // Ten digits with a country code are not a U.S. number.
+    expect(ownPhone("+45 23 45 67 89")).toBe("+4523456789");
+    for (const s of ["", "555-0143", "052-555-0143", "352-555-0143 x2", "call me", "+", "+1", "+352", "+123", "44 20 7946 0958"]) expect(ownPhone(s), s).toBeNull();
+    const form = /^(?:\([2-9]\d{2}\) [2-9]\d{2}-\d{4}|\+[2-9]\d{7,14})$/;
+    for (const s of ["352-555-0143", "+44 20 7946 0958"]) expect(ownPhone(s)).toMatch(form);
   });
 
   it("after the sign-in has ended, says so, instead of blaming WCF's side and saying to try again in a minute", async () => {

@@ -6,7 +6,7 @@ import { mac, open, seal } from "./crypto";
 import { readAgain } from "./d1-read";
 import { icsClock, icsDay, icsFile, icsStamp, icsText } from "./ics";
 import { memberKey } from "./member-store";
-import { mockMemberCall, mockMemberClass, mockMemberClassmates, mockMemberCourse, mockMemberGraduates, mockMemberHome, mockMemberRate, mockZoomTested } from "./mock";
+import { mockMemberCall, mockMemberClass, mockMemberClassmates, mockMemberCourse, mockMemberGraduates, mockMemberHome, mockMemberPhone, mockMemberRate, mockZoomTested } from "./mock";
 import { SalesforceError, isSalesforceHost } from "./salesforce";
 import { isPhotoId, withPhotoRefs } from "./photo-data";
 import { now } from "./session";
@@ -79,7 +79,7 @@ async function savedToken(env: Env): Promise<{ token: string | null; nearlyOut: 
 export class MemberRefused extends Error {
   constructor(public code: string) { super(code); }
 }
-const REFUSALS = ["not_yet", "too_late", "no_class", "no_makeup", "no_email"];
+const REFUSALS = ["not_yet", "too_late", "no_class", "no_makeup", "no_email", "note_full"];
 
 /** One call as the service user, with one fresh sign-in if the saved one has ended. `always`: a read that goes even when calls are kept back. */
 export async function serviceCall(env: Env, path: string, query: Record<string, string> = {}, body?: { type: string; data: string | Uint8Array }, timeoutMs = TIMEOUT_MS, always = false): Promise<Response> {
@@ -350,10 +350,23 @@ export async function memberCall(env: Env, contactId: string, mock: boolean): Pr
   return shapeCall(mock ? mockMemberCall(contactId) : await ownRecord(env, "/call", contactId));
 }
 
-/** Opens a Call Request for staff, unless one is already waiting. created = false when one was. */
-export async function askForCall(env: Env, contactId: string, about: string, when: string, mock: boolean): Promise<MemberCall & { created: boolean }> {
-  const raw = mock ? mockMemberCall(contactId, { about, when }) : mustBeFor(await servicePost(env, "/call", { contact: contactId, about, when }), contactId);
-  return { ...shapeCall(raw), created: raw.created === true };
+export interface CallAsk { about: string; when: string; note?: string; phone?: string }
+/**
+ * Opens a Call Request for staff, unless one is already waiting (created = false; a new note is added to it). A phone number goes on
+ * their Contact. support = the note has a watch phrase in it, so the page shows the writer the crisis lines and nothing else happens.
+ */
+export async function askForCall(env: Env, contactId: string, ask: CallAsk, mock: boolean): Promise<MemberCall & { created: boolean; support: boolean }> {
+  const raw = mock ? mockMemberCall(contactId, ask) : mustBeFor(await servicePost(env, "/call", { contact: contactId, ...ask }), contactId);
+  return { ...shapeCall(raw), created: raw.created === true, support: raw.support === true };
+}
+
+/** The end of the number on their record, and a new number for it. */
+export async function memberPhone(env: Env, contactId: string, mock: boolean): Promise<{ phoneEnding: string | null }> {
+  return { phoneEnding: (await memberCall(env, contactId, mock)).phoneEnding };
+}
+export async function savePhone(env: Env, contactId: string, phone: string, mock: boolean): Promise<{ phoneEnding: string | null }> {
+  const raw = mock ? mockMemberPhone(contactId, phone) : mustBeFor(await servicePost(env, "/phone", { contact: contactId, phone }), contactId);
+  return { phoneEnding: shapeCall(raw).phoneEnding };
 }
 
 // ── one-tap session rating ───────────────────────────────────────────────────

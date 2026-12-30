@@ -155,6 +155,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Only a read as something opens goes to the sign-in page.
 - After a quiet sign-out the same person comes back to the page they were on, and anyone else starts at Home (same day): members in `MemberApp.tsx`, staff by the mark sent with `/auth/login`.
   Agreeing to the notices sends the version the page showed (`versionShown`): never record today's version for them.
+- "Ask WCF to call me" (`src/member/CallMe.tsx`, `src/lib/call.ts`; Seth, Dec 29 2026: "a details box where you can enter free text if you want to include a note on why you are requesting", "if a phone number is not
+  stored, it should be able to be added directly from the web app"): the note is optional, kept only in `WCF_Outreach__c.Member_Note__c` and shown only on the person's page, under that follow-up. A row says there
+  is one, never what it says. Never in Details, the log, an email, Google Chat or an agent's answer. A watch phrase only shows the writer the crisis lines. A member's phone number (`MyPhone.tsx`, also on Account, for every
+  account) goes on their Contact, the app shows its last four digits only, and the log says only that one was saved.
 - Sign-in, reset and join answers never reveal whether an address has an account or invitation.
 - An account is bound to one Contact at invitation time. Anything ambiguous waits for staff.
 - Members see plain steps: never notes, scores, flags, staff names, or a decline. The exceptions are the support words after a check-in ("Safety and scores") and a person's own results letters ("Past results").

@@ -9,7 +9,7 @@ import { OUTREACH_STATUSES, type IntakeData, type OutreachEntry, type PersonRow 
 const NOW = Date.parse("2026-12-23T15:00:00Z"), TODAY = "2026-12-23";
 const entry = (id: string, x: Partial<OutreachEntry> = {}): OutreachEntry => ({
   id, ref: id, reason: "New Interest", status: "Pending Outreach", openedOn: "2026-12-23T12:00:00Z", lastUpdateOn: null, lastUpdateBy: null,
-  log: [], open: true, assignedToId: null, assignedToName: null, followUpOn: null, trying: null, ...x,
+  log: [], open: true, assignedToId: null, assignedToName: null, followUpOn: null, trying: null, memberNote: null, ...x,
 });
 const row = (personId: string, date: string | null, x: Partial<PersonRow> = {}): PersonRow => ({ personId, name: `Person ${personId}`, status: "", date, days: 1, ...x });
 const block = (...rows: PersonRow[]) => ({ available: true, count: rows.length, rows });

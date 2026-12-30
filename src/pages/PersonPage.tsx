@@ -6,6 +6,7 @@ import { ago, dueDate, shortDate, todayEt } from "../lib/format";
 import { initials } from "../lib/photo";
 import { classWords, standing, stepsLine, type Fact } from "../lib/standing";
 import { mayTake } from "../lib/tracks";
+import { LinkCaution } from "../components/LinkCaution";
 import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { FLAG_REASONS, type OutreachEntry, type PersonData, type PersonTrack, type StaffMember } from "../lib/types";
@@ -104,6 +105,7 @@ export function PersonPage({ id }: { id: string }) {
               <article key={o.id} className="earlier" aria-label={`${reasonWords(o.reason)}, ${o.ref}`}>
                 <p><strong>{reasonWords(o.reason)}</strong> <span className="ref">{o.ref}</span></p>
                 <p className="row-meta">{[sentence(statusWords(o.status, false)), `opened ${ago(o.openedOn)}`, o.lastUpdateBy && `last update by ${o.lastUpdateBy}, ${ago(o.lastUpdateOn)}`].filter(Boolean).join(" · ")}</p>
+                <TheirNote text={o.memberNote} />
                 <History log={o.log} />
               </article>
             ))}
@@ -150,6 +152,18 @@ function Standing({ tracks, facts }: { tracks: PersonTrack[]; facts: Fact[] | nu
   );
 }
 
+/** What they wrote when they pressed "Ask WCF to call me". It shows here and nowhere else. */
+function TheirNote({ text }: { text: string | null }) {
+  if (!text) return null;
+  return (
+    <div className="fu-note">
+      <p><strong>Their note:</strong></p>
+      <p className="as-typed">{text}</p>
+      <LinkCaution text={text} staff />
+    </div>
+  );
+}
+
 function History({ log }: { log: string[] }) {
   if (log.length === 0) return null;
   return (
@@ -187,6 +201,7 @@ function FollowUp({ o, name, phone, staff, main, onSaved }: { o: OutreachEntry; 
           </button>
         )}
       </div>
+      <TheirNote text={o.memberNote} />
       {/* Their number and address are at the top of the page. */}
       {o.open && <ReachOut to={{ id: o.id, reason: o.reason, name, phone, email: null, trying: o.trying }} contact={false} onReached={() => { setStart("Contacted"); setOpen(true); }} onTried={onSaved} />}
       {o.open && open && <OutreachForm id={o.id} reason={o.reason} busy={busy} onSave={save} start={start} key={start} />}

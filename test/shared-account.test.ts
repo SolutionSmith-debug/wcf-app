@@ -72,7 +72,7 @@ describe("the shared test account", () => {
   it("can't be taken over, sign other people out, or send staff a notice", async () => {
     const { b } = await signIn(e);
     const other = (await signIn(e)).b;
-    const posts = ["/call", "/signout-everywhere", "/devices/signout", "/passkeys/add/start", "/passkeys/add/finish", "/passkeys/remove", "/photo"];
+    const posts = ["/call", "/phone", "/signout-everywhere", "/devices/signout", "/passkeys/add/start", "/passkeys/add/finish", "/passkeys/remove", "/photo"];
     for (const p of posts) expect(await b.post(`/api/member${p}`, {}), p).toEqual({ status: 403, body: { error: "shared_account" } });
     expect((await other.go("/api/member/session")).status).toBe(200);
     // Only the browser asking is on the list: the rest are other people's.

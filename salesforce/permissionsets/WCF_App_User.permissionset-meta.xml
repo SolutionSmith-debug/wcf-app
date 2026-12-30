@@ -341,6 +341,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
+        <field>WCF_Outreach__c.Member_Note__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
         <field>WCF_Outreach__c.Retry_Count__c</field>
         <readable>true</readable>
     </fieldPermissions>

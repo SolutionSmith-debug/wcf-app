@@ -23,7 +23,7 @@ import {
   labelOf, startCode, uncount, useCode, type MC,
 } from "./member-store";
 import {
-  MemberRefused, MemberServiceOff, askForCall, classCalendar, memberCall, memberClass, memberClassmates, memberCourse, memberGraduates, memberHome, rateSession,
+  MemberRefused, MemberServiceOff, askForCall, classCalendar, memberCall, memberClass, memberClassmates, memberCourse, memberGraduates, memberHome, memberPhone, rateSession, savePhone,
   zoomTested,
 } from "./member-data";
 import { fromWcf, isMessageTime, readFromWcf } from "./member-from-wcf";
@@ -42,6 +42,8 @@ import { audit, now } from "./session";
 import { isShared, notShared } from "./shared-account";
 import { CALL_ABOUT, CALL_WHEN, NOTICE_VERSION, type Env, type MemberVars, type Rating } from "./types";
 import { versionShown } from "../src/legal/version";
+import { ASK_NOTE_MAX, ownPhone } from "../src/lib/call";
+import { prose } from "../src/lib/donor-pages";
 import { applyOpen } from "./application-data";
 import { tagOpen } from "./dog-tag-open";
 import { fitnessOpen } from "./fitness-data";
@@ -465,22 +467,47 @@ member.get("/class.ics", requireMember, noInput, async (c) => {
 member.get("/call", requireMember, noInput, programOnly, (c) => read(c, "call", (id, mock) => memberCall(c.env, id, mock)));
 
 /**
- * Opens a call request for staff (My Work, "Asked for a call"). Two fixed choices and nothing typed: this is not crisis care,
- * and a crisis must never sit in a box no one is watching. The page shows the Veterans Crisis Line beside it.
+ * Opens a call request for staff (My Work, "Asked for a call"): two fixed choices, a note if they want to say why, and a phone number to
+ * add or use instead. Not crisis care: the page shows the crisis lines above the box, and again when the note has a watch phrase in it.
+ * The log gets the step only, never the note, that a phrase was in it, or the number.
  */
 member.post("/call", requireMember, notShared, requireAppWrite, noInput, programOnly, async (c) => {
   const b = await jsonObject(c);
   const about = oneOf(b?.about, CALL_ABOUT), when = oneOf(b?.when, CALL_WHEN);
-  if (!b || !about || !when || Object.keys(b).length !== 2) return c.json({ error: "bad_request" }, 400);
+  if (!b || !about || !when || Object.keys(b).some((k) => !["about", "when", "note", "phone"].includes(k))) return c.json({ error: "bad_request" }, 400);
+  if (b.note !== undefined && (typeof b.note !== "string" || b.note.length > ASK_NOTE_MAX)) return c.json({ error: "bad_request" }, 400);
+  const note = prose(b.note ?? ""), phone = b.phone === undefined ? null : phoneIn(b.phone);
+  if (b.phone !== undefined && !phone) return c.json({ error: "own_phone" }, 400);
   const m = c.get("member");
   const w = await slowDown(c.env, "member-write", m.memberId, WRITE_LIMIT);
   if (w) return wait(c, w);
   try {
-    const r = await askForCall(c.env, m.contactId, about, when, useMock(c.env, c.req.url));
+    const r = await askForCall(c.env, m.contactId, { about, when, ...(note ? { note } : {}), ...(phone ? { phone } : {}) }, useMock(c.env, c.req.url));
     await log(c, "member.call", m.contactId, "ok", r.created ? "asked for a call" : "already waiting");
+    if (phone) await log(c, "member.phone", m.contactId, "ok", "saved a phone number");
     return c.json(r);
   } catch (e) {
     return trouble(c, "call", e);
+  }
+});
+
+const phoneIn = (x: unknown): string | null => (typeof x === "string" && x.length <= 40 ? ownPhone(x) : null);
+/** The member's own phone number, on their Contact: its last four digits, and a new one. Every account has it, in a program or not. */
+member.get("/phone", requireMember, noInput, (c) => read(c, "phone", (id, mock) => memberPhone(c.env, id, mock)));
+member.post("/phone", requireMember, notShared, requireAppWrite, noInput, async (c) => {
+  const b = await jsonObject(c);
+  if (!b || Object.keys(b).length !== 1 || !("phone" in b)) return c.json({ error: "bad_request" }, 400);
+  const phone = phoneIn(b.phone);
+  if (!phone) return c.json({ error: "own_phone" }, 400);
+  const m = c.get("member");
+  const w = await slowDown(c.env, "member-write", m.memberId, WRITE_LIMIT);
+  if (w) return wait(c, w);
+  try {
+    const r = await savePhone(c.env, m.contactId, phone, useMock(c.env, c.req.url));
+    await log(c, "member.phone", m.contactId, "ok", "saved a phone number");
+    return c.json(r);
+  } catch (e) {
+    return trouble(c, "phone", e);
   }
 });
 

@@ -165,7 +165,8 @@ export function agentPerson(p: PersonData) {
   const { id, name, email, phone, city, state } = p.person;
   return {
     asOf: p.asOf, person: { id, name, email, phone, city, state }, tracks: p.tracks, salesforceUrl: p.salesforceUrl,
-    outreach: p.outreach.filter((o: OutreachEntry) => !flagged(o.reason)),
+    // Never what someone wrote to WCF about why they want a call.
+    outreach: p.outreach.filter((o: OutreachEntry) => !flagged(o.reason)).map(({ memberNote: _, ...o }) => o),
   };
 }
 export function agentResiliency(r: ResiliencyData) {

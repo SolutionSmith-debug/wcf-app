@@ -503,7 +503,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>You see your own information. Other members see only your first name, last initial and photo: the people in your class (with your team), and, once you finish the course, other alumni (everyone who has finished it). If you choose to be open to contact, or say yes to a post WCF wrote about you, everyone in a class sees that too. If you send a result to the leaderboard and WCF approves it, everyone with a WCF account sees it with your name and photo, and can watch the video if you chose to show it. If WCF gives you a battle buddy in your class, your buddy sees your phone number only if you choose to show it. If you aren&rsquo;t in a program, no other member sees anything about you except that, and the people at your table at a WCF event if you choose to share your card with them.</li>
           <li>If you create an account without an invitation, WCF adds you to its Salesforce with your name and email address, or matches you to the record it already has.</li>
           <li>Your program records stay in WCF's Salesforce, including the answers you send here. This website shows you your steps, your class and your certificate, and does not keep a copy. A mailing address you give for your binder is saved straight to Salesforce.</li>
-          <li>When you ask WCF to call you, rate a session, say Zoom works, sign up for a WCF event, offer to volunteer or log volunteer hours, that goes to WCF's Salesforce. Session ratings don't carry your name.</li>
+          <li>When you ask WCF to call you, rate a session, say Zoom works, sign up for a WCF event, offer to volunteer or log volunteer hours, that goes to WCF's Salesforce. So does a note you add when you ask for a call, and a phone number you add or change here. Session ratings don't carry your name.</li>
           <li>Your Resiliency check-in results are summarized and sent, with your name, to appropriate WCF personnel. You get a letter about them by email.</li>
           <li>When you send feedback here, it is saved with your record in WCF&rsquo;s Salesforce, and WCF&rsquo;s admins read it with your name.</li>
           <li>WCF staff can write to you here. Their messages are kept with your record in WCF&rsquo;s Salesforce, and no other member sees them.</li>
@@ -575,9 +575,13 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <ul>
           <li>
             <strong>&ldquo;Ask WCF to call me&rdquo;</strong> adds a call request to your record in Salesforce: what it&rsquo;s about and
-            the best time to call, from the choices on the page. WCF staff who work with your program see it and call you back during
-            business hours. The page shows the last 4 digits of the phone number WCF has for you, so you can check it. This is not
-            crisis care.
+            the best time to call, from the choices on the page, and a note about why you&rsquo;d like a call if you write one. WCF staff who work with your program see it and call you back during
+            business hours. They read a note before they call, not right away. This is not crisis care.
+          </li>
+          <li>
+            <strong>Your phone number.</strong> You can add or change it on your Account page or when you ask for a call. It is saved to your record
+            in Salesforce, not on this website, and WCF staff who can open your record see it. If you change it, WCF may keep the old one on your record as another number, and a yes to text
+            messages on the old number ends. The page shows only the last 4 digits of the number WCF has for you, so you can check it.
           </li>
           <li>
             <strong>Feedback</strong> (a bug report, feedback or a suggestion) is saved with your record in Salesforce: what you wrote, the page you say
