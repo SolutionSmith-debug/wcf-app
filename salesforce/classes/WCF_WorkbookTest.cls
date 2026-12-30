@@ -503,6 +503,108 @@ private class WCF_WorkbookTest {
         }
     }
 
+    /** Seth, Dec 30 2026: "rework the workbook so it has the lessons from the week and guided reflections and notes". */
+    static void twoWeeksOfLessons() {
+        ourLessons();
+        insert new List<WCF_Workbook_Part__c>{ new WCF_Workbook_Part__c(Week__c = 3, Title__c = 'ZZ first', Body__c = 'Words', Place__c = 10, Shown__c = true),
+            new WCF_Workbook_Part__c(Week__c = 3, Title__c = 'ZZ draft', Body__c = 'Words', Place__c = 20), new WCF_Workbook_Part__c(Week__c = 4, Title__c = 'ZZ fourth', Body__c = 'Words', Place__c = 10, Shown__c = true),
+            new WCF_Workbook_Part__c(Title__c = 'ZZ for good', Body__c = 'Words', Place__c = 10, Shown__c = true) };
+    }
+    static Map<String, Object> under(Object lesson) {
+        return new Map<String, Object>{ 'id' => null, 'side' => 'class', 'n' => 3, 'section' => 'Plan', 'text' => 'Under a lesson', 'help' => null, 'shared' => true, 'again' => false, 'carry' => false, 'lesson' => lesson, 'order' => 4 };
+    }
+    @IsTest static void aQuestionStandsUnderALessonOfItsOwnWeek() {
+        Id ann = who('Class');
+        twoWeeksOfLessons();
+        Object pid;
+        System.runAs(admin()) {
+            List<Object> names = rows(look('prompts', 200), 'lessons');
+            System.assertEquals(new List<Object>{ 'ZZ first', 'lesson.zz-boots', 'ZZ draft', 'ZZ fourth' }, new List<Object>{ ((Map<String, Object>) names[0]).get('value'), ((Map<String, Object>) names[1]).get('value'),
+                ((Map<String, Object>) names[2]).get('value'), ((Map<String, Object>) names[3]).get('value') }, 'each week in the workbook\'s order, drafts too');
+            System.assertEquals(4, names.size(), 'never a half-written lesson, or what is for the whole program');
+            System.assertEquals(false, find(names, 'value', 'ZZ draft').get('shown'));
+            System.assertEquals('ZZ boots', find(names, 'value', 'lesson.zz-boots').get('title'));
+            System.assertEquals(3, find(names, 'value', 'lesson.zz-boots').get('week'));
+            Map<String, Object> p = staff('prompts/save', under('ZZ first'), 200);
+            pid = p.get('id');
+            System.assertEquals('ZZ first', p.get('lesson'));
+            staff('prompts/show', new Map<String, Object>{ 'id' => pid, 'version' => p.get('version') }, 200);
+            Map<String, Object> boots = under('lesson.zz-boots');
+            boots.put('text', 'Under the boots');
+            System.assertEquals('lesson.zz-boots', staff('prompts/save', boots, 200).get('lesson'));
+        }
+        Test.startTest();
+        System.runAs(admin()) {
+            // Only a lesson that week has, by the name the list gave it, and only a question for one class week.
+            for (Object bad : new List<Object>{ 'ZZ fourth', 'zz first', 'ZZ for good', 'lesson.zz-half', 'zz-boots', 7 }) staff('prompts/save', under(bad), 400);
+            Map<String, Object> q = under('ZZ first');
+            q.put('n', null);
+            staff('prompts/save', q, 400);
+            q.put('side', null);
+            staff('prompts/save', q, 400);
+            q.put('side', 'dogs');
+            q.put('n', 0);
+            staff('prompts/save', q, 400);
+        }
+        System.runAs(classStaff()) { System.assertEquals(4, rows(look('prompts', 200), 'lessons').size()); }
+        System.runAs(trainer()) { System.assertEquals(0, rows(look('prompts', 200), 'lessons').size(), 'the class workbook\'s titles stay with the class side'); }
+        Test.stopTest();
+        // The member's week says which lesson, and a note under a lesson carries it where a dog module's carries its slide.
+        Map<String, Object> answer = entry(ann, 'class', 3, 'Answer', 'my answer', true), note = entry(ann, 'class', 3, 'Note', 'my note there', true);
+        answer.put('prompt', pid);
+        answer.put('slide', null);
+        note.put('slide', new Map<String, Object>{ 'n' => 1, 'title' => 'ZZ first' });
+        saved(answer);
+        saved(note);
+        Map<String, Object> three = lesson(ann, 'class', 3, 200);
+        System.assertEquals('ZZ first', find(rows(three, 'prompts'), 'id', pid).get('lesson'));
+        System.assertEquals(null, find(rows(three, 'prompts'), 'text', 'A worksheet').get('lesson'), 'the rest stay with the week');
+        System.assertEquals(null, find(rows(three, 'prompts'), 'text', 'Read by WCF').get('lesson'));
+        Map<String, Object> mine = find(rows(three, 'entries'), 'text', 'my note there');
+        System.assertEquals('ZZ first', ((Map<String, Object>) mine.get('slide')).get('title'));
+        System.assertEquals(1, ((Map<String, Object>) mine.get('slide')).get('n'));
+        List<Object> whole = rows(book(ann, 200), 'entries');
+        System.assertEquals('ZZ first', find(whole, 'text', 'my answer').get('lesson'));
+        System.assertEquals(null, find(whole, 'text', 'my note there').get('lesson'), 'a note goes by what it carries');
+        // Taken down later: the answer stays theirs, with the week's other words.
+        update new WCF_Workbook_Prompt__c(Id = prompt('Under a lesson'), Shown__c = false);
+        System.assertEquals(null, find(rows(book(ann, 200), 'entries'), 'text', 'my answer').get('lesson'));
+    }
+    @IsTest static void aNewTitleTakesItsQuestionsAlong() {
+        twoWeeksOfLessons();
+        insert new List<WCF_Workbook_Prompt__c>{ new WCF_Workbook_Prompt__c(Side__c = 'Class', Number__c = 3, Text__c = 'Under the first', Lesson__c = 'ZZ first', Place__c = 5),
+            new WCF_Workbook_Prompt__c(Side__c = 'Class', Number__c = 4, Text__c = 'Another week', Lesson__c = 'ZZ first', Place__c = 6) };
+        Test.startTest();
+        System.runAs(admin()) {
+            List<Object> ps = rows(look('reading', 200), 'parts');
+            Map<String, Object> words = part(3, 'ZZ renamed', 10);
+            words.putAll(only(find(ps, 'title', 'ZZ first')));
+            ps = rows(staff('reading/save', words, 200), 'parts');
+            List<Object> qs = rows(look('prompts', 200), 'prompts');
+            Map<String, Object> q = find(qs, 'text', 'Under the first');
+            System.assertEquals('ZZ renamed', q.get('lesson'));
+            System.assertEquals('ZZ first', find(qs, 'text', 'Another week').get('lesson'), 'that week only');
+            // The part moves to another week: its questions stay in theirs, and the Prompts tab says the lesson isn't there.
+            words = part(4, 'ZZ renamed', 30);
+            words.putAll(only(find(ps, 'title', 'ZZ renamed')));
+            staff('reading/save', words, 200);
+            Map<String, Object> d = look('prompts', 200);
+            q = find(rows(d, 'prompts'), 'text', 'Under the first');
+            System.assertEquals('ZZ renamed', q.get('lesson'));
+            System.assertEquals(4, find(rows(d, 'lessons'), 'value', 'ZZ renamed').get('week'));
+            // Its words can still change as it is. Another lesson has to be one of that week's, and blank takes it out from under any.
+            Map<String, Object> b = under('ZZ renamed');
+            b.putAll(new Map<String, Object>{ 'id' => q.get('id'), 'version' => q.get('version'), 'text' => 'New words' });
+            q = staff('prompts/save', b, 200);
+            System.assertEquals('ZZ renamed', q.get('lesson'));
+            b.putAll(new Map<String, Object>{ 'version' => q.get('version'), 'lesson' => 'ZZ gone' });
+            staff('prompts/save', b, 400);
+            b.put('lesson', null);
+            System.assertEquals(null, staff('prompts/save', b, 200).get('lesson'));
+        }
+        Test.stopTest();
+    }
+
     @IsTest static void oneWeekCanBeReadAlone() {
         Id ann = who('Class');
         saved(entry(ann, 'class', 3, 'Note', 'third', true));

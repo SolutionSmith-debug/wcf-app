@@ -4,12 +4,13 @@
  *   GET  /services/apexrest/wcfmemberworkbook/v1/all?contact=<Contact Id>
  *        Where this member has written, and answers from WCF they haven't opened. Counts only.
  *   GET  /services/apexrest/wcfmemberworkbook/v1/lesson?contact=<Contact Id>&side=class|dogs&n=<number>
- *        One week's or module's prompts, and everything this member wrote in it. A class week also has its service branch cues with
+ *        One week's or module's prompts, and everything this member wrote in it. A class prompt says which lesson of its week it stands under
+ *        ("lesson", WCF_Workbook.lessonNames). A class week also has its service branch cues with
  *        each branch's full list, the branches on this member's own record, and "reading": what that week teaches. Week 7 has "carried": what they
  *        wrote in Weeks 1 to 6 to carry forward.
  *   GET  /services/apexrest/wcfmemberworkbook/v1/book?contact=<Contact Id>
  *        The whole class workbook to look back at: every week's title, everything there is to read, what they carried forward, and what they
- *        wrote in every week. For whoever the class side is open to, so people who finished keep it.
+ *        wrote in every week, each answer with the lesson its question stands under. For whoever the class side is open to, so people who finished keep it.
  *   POST /services/apexrest/wcfmemberworkbook/v1/save   {"contact","side","n","kind","topic","prompt","entry","slide":{"n","title"},"text","shared"}
  *   POST /services/apexrest/wcfmemberworkbook/v1/remove {"contact","entry"}      gone for good; their own only
  *   POST /services/apexrest/wcfmemberworkbook/v1/seen   {"contact","side","n"}   the answers in this lesson are on their screen
@@ -128,11 +129,13 @@ global without sharing class WCF_MemberWorkbook {
         Map<String, String> titles = WCF_Workbook.titles();
         List<Object> weeks = new List<Object>(), entries = new List<Object>();
         for (Integer n = 1; n <= 7; n++) weeks.add(new Map<String, Object>{ 'n' => n, 'title' => titles.get(WCF_Workbook.key('Class', n)) });
-        for (WCF_Workbook_Entry__c e : [SELECT Id, Number__c, Slide_Number__c, Slide_Title__c, Kind__c, Topic__c, Prompt__c, Prompt__r.Place__c, Prompt_Text__c, Body__c, Shared__c, Answered__c, Answer__c, Answer_Seen__c, CreatedDate
+        for (WCF_Workbook_Entry__c e : [SELECT Id, Number__c, Slide_Number__c, Slide_Title__c, Kind__c, Topic__c, Prompt__c, Prompt__r.Place__c, Prompt__r.Lesson__c, Prompt__r.Number__c, Prompt__r.Shown__c, Prompt_Text__c, Body__c, Shared__c, Answered__c, Answer__c, Answer_Seen__c, CreatedDate
                 FROM WCF_Workbook_Entry__c WHERE Member__c = :cid AND Side__c = 'Class' ORDER BY CreatedDate DESC, Name DESC LIMIT :bookMax]) {
             Map<String, Object> r = row(e);
             r.put('n', WCF_Workbook.whole(e.Number__c));
             r.put('place', e.Prompt__c == null ? null : WCF_Workbook.whole(e.Prompt__r.Place__c));
+            // The lesson its question stands under, as on that week's own page: while WCF shows the question, and only in its own week.
+            r.put('lesson', e.Prompt__c != null && e.Prompt__r.Shown__c && e.Prompt__r.Number__c == e.Number__c ? e.Prompt__r.Lesson__c : null);
             entries.add(r);
         }
         Integer missing = entries.size() < bookMax ? 0 : [SELECT COUNT() FROM WCF_Workbook_Entry__c WHERE Member__c = :cid AND Side__c = 'Class'] - bookMax;

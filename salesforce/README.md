@@ -724,6 +724,12 @@ placed service dog, at each check-in point.
 - `objects/WCF_Workbook_Part__c` is one thing a week of the class workbook teaches, or with no week the whole program (Seth, Dec 29 2026): a title, when to use it, the text and its place. Private, opened by no
   profile or permission set. Members in a class, and those who finished, read a part once an admin shows it. The Check-in page's lessons (`WCF_Form_Text__c`, `lesson.<name>.title`, `.week` and `.body`) stand in
   their week too; `lesson.<name>.when` and `.place` (1 to 999; 500 without one) are read by the workbook only. `GET book` on `WCF_MemberWorkbook` is all of it with the member's own entries.
+- `Lesson__c` on a prompt (Seth, Dec 30 2026: a week is its lessons, the guided reflections and the member's notes) names the lesson of its class week that the question stands under: a part by its
+  `Title__c`, a Check-in lesson by `lesson.<name>`, so the same value fits every org. Staff choose it from that week's list (`lessons` in `GET prompts`, `WCF_Workbook.lessonNames`) and `prompts/save` refuses any
+  other name; blank, or a name nothing shown in that week has, and members find the question with the guided reflections. A new title on a part goes to its questions in the same save. A part moved to another
+  week, or deleted, leaves them where the Prompts tab says so. A member's note under a lesson is an entry with the lesson's place and title in `Slide_Number__c` and `Slide_Title__c`: no field of its own.
+  To add it to an org that has the workbook: deploy the field, then `WCF_Workbook`, `WCF_AppWorkbook`, `WCF_MemberWorkbook` and `WCF_WorkbookTest` together, run `WCF_WorkbookTest`, then choose each
+  question's lesson (WCF's list is kept outside this repo; through `POST prompts/save` as an admin). Until a lesson is chosen the app shows every question with the guided reflections.
 - `classes/WCF_Workbook.cls` has the rules both sides share (not a REST class). `WCF_MemberWorkbook` (`/wcfmemberworkbook/v1/*`, class access in `WCF_Member_Service`) answers for the
   signed-in member. `WCF_AppWorkbook` (`/wcfworkbook/v1/*`, class access in `WCF_App_User`): the class side for `WCF_Class_Staff`, the dogs' side for the Handler training role, prompts and branch cues for any admin.
   `WCF_WorkbookTest` covers all three.
