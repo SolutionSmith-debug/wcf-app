@@ -701,8 +701,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - A person's page (`/person/:id`; Seth, Dec 23 2026) opens on their open follow-ups, high-risk first, each with one button, "Record what happened".
   Then where they stand, said once (`src/lib/standing.ts`: the stage from the timeline, the steps folded), then the timeline. A panel with nothing
   in it isn't shown. Staff read plain words for Salesforce's values (`src/lib/followups.ts`), and the form says whether saving closes the follow-up: keep that true.
-- Participants (`/people`; Seth, Dec 31 2026: "People to participants") is one list by step between the interest form and a class (`src/lib/intake.ts`), each person once, longest wait first.
-  A new intake status needs a step there and a block in `WCF_AppViews.intake`, or the people on it are in no list.
+- Participants (`/people`; Seth, Dec 31 2026: "People to participants", "We also need to be able to see all participants in the Participants tab") lists everyone who is or was in a program, each once, with
+  their step, class and app account (`src/lib/participants.ts`, `worker/participants.ts`, Apex `WCF_Participants`). Who counts is `WCF_MemberEvents.inProgram`; a test holds the two together, so change both. A new
+  intake status needs a step in `stepOf`, or its people read "No step yet". `?stage=`, `?account=` and `?class=<Id>` narrow it. Leadership and the Resiliency track have it; what someone can't read is named. Agents keep the
+  short intake lists (`WCF_AppViews.intake`). Someone WCF never put in Salesforce can't be on it.
 - Each area keeps its own access rule. A list someone may not work in is left out; one that breaks is named on the page and
   never blanks the rest. Rows link to the page where the work is done and have no buttons of their own.
 - Never in a row: scores, notes, answers, a request's or board item's wording, a post's words, a buyer's name or an amount.

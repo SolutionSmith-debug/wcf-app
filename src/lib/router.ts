@@ -17,7 +17,7 @@ import { FITNESS_TABS, type FitnessKind, type FitnessTab } from "./fitness";
 import { CHECKIN_TABS, LESSON_KEY, checkinHref, type CheckinTab } from "./checkin";
 import { EVENT_KEY } from "./member-events";
 import { FEEDING_TABS, type FeedingTab } from "./feeding";
-import { stageOf, type StageKey } from "./intake";
+import { narrowedIn, type Narrowed } from "./participants";
 import { TODO_TRACKS, type TodoTrack } from "./todo";
 import type { RegKind } from "./registrations";
 import { isDocTab, type DocTab } from "./documents";
@@ -128,8 +128,8 @@ export type Route =
   /** Two records of one person side by side (keep stays), and one merge from the request to undoing it. */
   | { name: "mergePair"; keep: string; gone: string }
   | { name: "merge"; id: string }
-  /** stage: the People list narrowed to one step between the interest form and a class. */
-  | { name: "people"; stage: StageKey | null }
+  /** The participants, narrowed to one step, to where their app account stands, or to the people in one class. */
+  | ({ name: "people" } & Narrowed)
   | { name: "resiliency"; cohort: string | null }
   | { name: "teams"; cohort: string }
   | { name: "nextClass"; cohort: string | null }
@@ -265,7 +265,7 @@ export function parse(loc: Location): Route {
   if (p === "/social") return { name: "social", tab: q.get("tab") === "numbers" ? "numbers" : "list" };
   const sm = /^\/social\/([A-Za-z0-9]{15,18})$/.exec(p);
   if (sm) return { name: "socialChat", id: sm[1] };
-  if (p === "/people") return { name: "people", stage: stageOf(q.get("stage")) };
+  if (p === "/people") return { name: "people", ...narrowedIn(q) };
   const mg = /^\/merge\/([A-Za-z0-9]{15,18})(?:\/([A-Za-z0-9]{15,18}))?$/.exec(p);
   if (mg) return mg[2] ? { name: "mergePair", keep: mg[1], gone: mg[2] } : { name: "merge", id: mg[1] };
   if (p === "/resiliency") return { name: "resiliency", cohort: q.get("cohort") };
