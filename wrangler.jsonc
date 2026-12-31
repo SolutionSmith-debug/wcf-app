@@ -27,8 +27,8 @@
   //   SHOP_PRODUCTS_KEY                a second key from the website, for products and the members' shop. WCF's admin makes
   //                                    it on the website: WooCommerce > WCF App Shop. Not a WooCommerce key.
   //   GOOGLE_MAIL_CLIENT_ID, GOOGLE_MAIL_CLIENT_SECRET   WCF's own Google app, for sending email as the info address
-  //                                    and for WCF's Google calendar (README "Booking a time")
-  //                                    (README "Email"). MAIL_SENDERS: the program addresses, as JSON.
+  //                                    (README "Email") and for WCF's Google calendar (README "Booking a time").
+  //                                    MAIL_SENDERS: the program addresses, as JSON.
   //   QBO_CLIENT_ID, QBO_CLIENT_SECRET WCF's own Intuit app, for WCF's real books (README "Spending from
   //                                    QuickBooks"). Without them the page says it isn't connected.
   //   QBO_TEST_CLIENT_ID, QBO_TEST_CLIENT_SECRET   the same Intuit app's development keys, for the practice company
