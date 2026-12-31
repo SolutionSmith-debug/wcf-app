@@ -203,7 +203,7 @@ function FollowUp({ o, name, phone, staff, main, onSaved }: { o: OutreachEntry; 
       </div>
       <TheirNote text={o.memberNote} />
       {/* Their number and address are at the top of the page. */}
-      {o.open && <ReachOut to={{ id: o.id, reason: o.reason, name, phone, email: null, trying: o.trying }} contact={false} onReached={() => { setStart("Contacted"); setOpen(true); }} onTried={onSaved} />}
+      {o.open && <ReachOut to={{ id: o.id, reason: o.reason, name, phone, email: null, trying: o.trying, withVolunteer: o.withVolunteer }} contact={false} onReached={() => { setStart("Contacted"); setOpen(true); }} onTried={onSaved} />}
       {o.open && open && <OutreachForm id={o.id} reason={o.reason} busy={busy} onSave={save} start={start} key={start} />}
       {/* Outside the form: saving closes the form, but the result must still show. */}
       {result}

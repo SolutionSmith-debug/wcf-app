@@ -3,6 +3,7 @@ import { navigate, type Route } from "./lib/router";
 import type { SessionInfo } from "./lib/types";
 import { Shell } from "./components/Shell";
 import { HomePage } from "./pages/HomePage";
+import { OutreachVolunteerPage } from "./pages/OutreachVolunteerPage";
 import { RegistrationPage } from "./pages/RegistrationPage";
 import { RegistrationsPage } from "./pages/RegistrationsPage";
 import { RoadmapItemPage } from "./pages/RoadmapItemPage";
@@ -26,6 +27,7 @@ import { MissionBriefPage } from "./pages/MissionBriefPage";
 import { PresentPage, SlideShowPage } from "./pages/PresentPage";
 import { FormTimePage } from "./pages/FormTimePage";
 import { ServiceDogPage } from "./pages/ServiceDogPage";
+import { DocumentsPage } from "./pages/DocumentsPage";
 import { DogsPage } from "./pages/DogsPage";
 import { DogFeedingPage } from "./pages/DogFeedingPage";
 import { DogProfilePage } from "./pages/DogProfilePage";
@@ -117,6 +119,7 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "k9" && <ServiceDogPage stage={route.stage} />}
       {route.name === "dogReview" && <DogReviewPage key={route.id} id={route.id} />}
       {route.name === "dogs" && <DogsPage tab={route.tab} />}
+      {route.name === "documents" && <DocumentsPage tab={route.tab} />}
       {route.name === "dogFeeding" && <DogFeedingPage key={route.id} id={route.id} tab={route.tab} />}
       {route.name === "dog" && <DogProfilePage key={route.id} id={route.id} />}
       {route.name === "handlerUploads" && <HandlerUploadsPage show={route.show} />}
@@ -168,6 +171,7 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "checkinEvent" && <CheckInEventPage id={route.id} />}
       {route.name === "checkinScan" && <Suspense fallback={<p className="empty">Opening the scanner…</p>}><ScanPage id={route.id} /></Suspense>}
       {route.name === "volunteers" && <VolunteersPage {...route} />}
+      {route.name === "outreachVolunteer" && <OutreachVolunteerPage key={route.id} id={route.id} />}
       {route.name === "websiteEvents" && <WebsiteEventsPage />}
       {route.name === "marketing" && <MarketingPage period={route.period} />}
       {route.name === "appEvents" && <AppEventsPage />}

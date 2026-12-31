@@ -10,6 +10,7 @@ import type { DueReminder } from "./handler";
 import { newNotes, sessionOver, type MemberTrainingSession } from "./training-sessions";
 import { canDoNow, nextModule, signLeft } from "./training-next";
 import type { TrainingCard } from "./training-types";
+import type { MyOutreach } from "./volunteer-outreach";
 import type { Side, WorkbookPlace } from "./workbook";
 
 /** One thing to do. Its due day is Eastern, YYYY-MM-DD; null = no date. */
@@ -39,6 +40,8 @@ export type Step =
   | { kind: "notes"; due: null; dog: string; at: string | null }
   /** Something WCF’s board waits for from them: they sit on it. */
   | { kind: "board"; due: string | null; what: BoardMine; n: number }
+  /** An outreach volunteer's open tasks, due with the first of them. agreed false = the volunteer policies come first. */
+  | { kind: "outreach"; due: string | null; agreed: boolean; count: number; late: number }
   | { kind: "photo"; due: null };
 
 export interface StepsFrom {
@@ -67,6 +70,8 @@ export interface StepsFrom {
   rate?: { week: number; title: string | null };
   /** What waits on them as a member of WCF’s board. */
   board?: BoardMine[];
+  /** What they do as an outreach volunteer. */
+  outreach?: Pick<MyOutreach, "named" | "agreed" | "tasks">;
   /** True only when WCF was asked and has no photo of them. */
   needsPhoto?: boolean;
 }
@@ -105,6 +110,11 @@ export function memberSteps(from: StepsFrom, today: string): Step[] {
   const next = nextModule(from.modules ?? []);
   if (next && canDoNow(next)) steps.push({ kind: "module", due: null, n: next.number, title: next.title, todo: signLeft(next) ? "sign" : next.lastTry ? "again" : "start" });
   for (const [n, what] of (from.board ?? []).entries()) steps.push({ kind: "board", due: what.due, what, n });
+  const o = from.outreach;
+  if (o?.named && (!o.agreed || o.tasks.length > 0)) {
+    const days = o.tasks.flatMap((t) => t.due ?? []).sort();
+    steps.push({ kind: "outreach", due: days[0] ?? null, agreed: o.agreed, count: o.tasks.length, late: days.filter((d) => d < today).length });
+  }
   if (from.aboutYou) steps.push({ kind: "about", due: null, count: from.aboutYou });
   if (from.needsPhoto) steps.push({ kind: "photo", due: null });
 

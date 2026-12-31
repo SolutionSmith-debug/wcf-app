@@ -19,6 +19,7 @@ import { FEEDING_TABS, type FeedingTab } from "./feeding";
 import { stageOf, type StageKey } from "./intake";
 import { TODO_TRACKS, type TodoTrack } from "./todo";
 import type { RegKind } from "./registrations";
+import { isDocTab, type DocTab } from "./documents";
 import { chatView, type ChatView } from "./team-chat";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
@@ -29,16 +30,18 @@ const POST_REF = /^[\w-]{20,600}$/;
 export const DOGS_TABS = ["list", "family", "heat", "labs", "feeding", "foods", "handbook", "food"] as const;
 export type DogsTab = (typeof DOGS_TABS)[number];
 
-export type MemberPage = "home" | "class" | "workbook" | "checkin" | "checks" | "graduates" | "help" | "feedback" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "dogFood" | "dogFeeding" | "labs" | "practice" | "fitness" | "leaderboard" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "board" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
+export type MemberPage = "home" | "class" | "workbook" | "checkin" | "checks" | "graduates" | "help" | "feedback" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "dogFood" | "dogFeeding" | "labs" | "practice" | "fitness" | "leaderboard" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "board" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "outreach" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
 
 /**
  * Signed-in member pages, in menu order. programOnly pages are for people WCF has in a program (GET /api/member/me):
  * a volunteer or donor who isn't never sees them, and their first page is "Home" instead of "My steps".
  * handlerOnly pages show only to dog handlers (GET /api/member/handler); communityOnly pages show only where the member
  * community is switched on (the session's communityOpen), fitnessOnly the same for the Fitness page (fitnessOpen),
- * labsOnly for Blood work (labsOpen), shopOnly where the members' shop is (shopOpen), bookOnly for the class workbook (workbookOpen), and boardOnly for WCF’s board members (GET /api/member/board/me).
+ * labsOnly for Blood work (labsOpen), shopOnly where the members' shop is (shopOpen), and bookOnly for the class workbook (workbookOpen).
+ * outreachOnly pages show only to volunteers WCF named for outreach (outreach in GET /api/member/me), and boardOnly to WCF’s board members
+ * (GET /api/member/board/me).
  */
-export const MEMBER_MENU: { page: MemberPage; href: string; label: string; programOnly?: boolean; handlerOnly?: boolean; communityOnly?: boolean; fitnessOnly?: boolean; labsOnly?: boolean; shopOnly?: boolean; bookOnly?: boolean; boardOnly?: boolean }[] = [
+export const MEMBER_MENU: { page: MemberPage; href: string; label: string; programOnly?: boolean; handlerOnly?: boolean; communityOnly?: boolean; fitnessOnly?: boolean; labsOnly?: boolean; shopOnly?: boolean; bookOnly?: boolean; boardOnly?: boolean; outreachOnly?: boolean }[] = [
   { page: "home", href: "/member", label: "My steps" },
   // WCF’s board members only (GET /api/member/board/me).
   { page: "board", href: "/member/board", label: "Board", boardOnly: true },
@@ -57,6 +60,7 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; progr
   { page: "feedback", href: "/member/feedback", label: "Feedback" },
   { page: "events", href: "/member/events", label: "Events" },
   { page: "volunteer", href: "/member/volunteer", label: "Volunteer" },
+  { page: "outreach", href: "/member/outreach", label: "Outreach", outreachOnly: true },
   { page: "giving", href: "/member/giving", label: "My giving" },
   { page: "sponsor", href: "/member/sponsor", label: "Sponsor" },
   { page: "impact", href: "/member/impact", label: "Where the money goes" },
@@ -104,7 +108,7 @@ export const PRACTICE_SPANS = [4, 8, 13] as const;
 export type PracticeSpan = (typeof PRACTICE_SPANS)[number];
 
 /** state: on the county map, the state whose counties are open, or "all" for the whole country. Null leaves it to the page. */
-export interface VolunteersView { tab: "people" | "hours" | "approve" | "map"; where: "fl" | "us" | "county"; state: string | null; group: string | null; skill: string | null; area: string | null }
+export interface VolunteersView { tab: "people" | "hours" | "approve" | "map" | "outreach"; where: "fl" | "us" | "county"; state: string | null; group: string | null; skill: string | null; area: string | null }
 
 /** The address of a Volunteers tab with these picked. */
 export function volunteersHref(v: Partial<VolunteersView>): string {
@@ -155,6 +159,7 @@ export type Route =
   | { name: "k9"; stage: string | null }
   /** Every dog, the heat calendar, everyone's lab papers, the nutrition handbook, or the food guide; and one dog with its family. */
   | { name: "dogs"; tab: DogsTab }
+  | { name: "documents"; /** null: the first tab this person has. */ tab: DocTab | null }
   | { name: "dog"; id: string }
   | { name: "dogFeeding"; id: string; tab: FeedingTab }
   | { name: "handlerUploads"; show: "new" | "all" | "media" }
@@ -199,7 +204,7 @@ export type Route =
   | { name: "forum"; tab: ForumTab }
   | { name: "alerts"; area: string | null }
   | { name: "alertSettings" }
-  | { name: "development"; view: "overview" | "grants" | "report"; period: OutcomesPeriod }
+  | { name: "development"; view: "overview" | "grants" | "asks" | "report"; period: OutcomesPeriod }
   /** Giving histories of a year, one donor, and the thank-you list. */
   | { name: "giving"; year: number | null }
   | { name: "givingDonor"; id: string }
@@ -211,6 +216,8 @@ export type Route =
   | { name: "checkinScan"; id: string }
   /** map: volunteers and their skills by area; the skill and area picked there carry over to the People list. */
   | ({ name: "volunteers" } & VolunteersView)
+  /** One outreach volunteer: their tasks and what they recorded. id: their Contact. */
+  | { name: "outreachVolunteer"; id: string }
   | { name: "websiteEvents" }
   /** What WCF's ads cost and brought in, and visits to the website. */
   | { name: "marketing"; period: Span }
@@ -297,6 +304,7 @@ export function parse(loc: Location): Route {
   if (fd) return { name: "dogFeeding", id: fd[1], tab: FEEDING_TABS.find((t) => t === q.get("tab")) ?? "log" };
   const od = /^\/service-dog\/dogs\/([A-Za-z0-9]{15,18})$/.exec(p);
   if (od) return { name: "dog", id: od[1] };
+  if (p === "/documents") { const t = q.get("tab"); return { name: "documents", tab: isDocTab(t) ? t : null }; }
   if (p === "/service-dog/uploads") return { name: "handlerUploads", show: q.get("show") === "all" ? "all" : q.get("show") === "media" ? "media" : "new" };
   if (p === "/service-dog/practice") return { name: "handlerPractice", weeks: PRACTICE_SPANS.find((w) => String(w) === q.get("weeks")) ?? 8 };
   const sum = /^\/summary(?:\/(resiliency|service-dog|community))?$/.exec(p);
@@ -359,9 +367,9 @@ export function parse(loc: Location): Route {
   if (p === "/member-community") return { name: "forum", tab: FORUM_TABS.find((t) => t === q.get("tab")) ?? "read" };
   if (p === "/alerts") return { name: "alerts", area: q.get("area") };
   if (p === "/alerts/settings") return { name: "alertSettings" };
-  if (p === "/development" || p === "/development/grants" || p === "/development/report") {
+  if (p === "/development" || p === "/development/grants" || p === "/development/grants/asks" || p === "/development/report") {
     const period = OUTCOME_PERIODS.find((x) => x.key === q.get("period"))?.key ?? "ytd";
-    return { name: "development", view: p === "/development" ? "overview" : p === "/development/grants" ? "grants" : "report", period };
+    return { name: "development", view: p === "/development" ? "overview" : p === "/development/grants" ? "grants" : p === "/development/grants/asks" ? "asks" : "report", period };
   }
   if (p === "/development/giving") return { name: "giving", year: /^20\d{2}$/.test(q.get("year") ?? "") ? Number(q.get("year")) : null };
   const gd = /^\/development\/giving\/([A-Za-z0-9]{15,18})$/.exec(p);
@@ -380,11 +388,13 @@ export function parse(loc: Location): Route {
   if (p === "/volunteers") {
     const tab = q.get("tab"), area = q.get("area"), where = q.get("where");
     return {
-      name: "volunteers", tab: tab === "hours" || tab === "map" || tab === "approve" ? tab : "people", where: where === "us" || where === "county" ? where : "fl",
+      name: "volunteers", tab: tab === "hours" || tab === "map" || tab === "approve" || tab === "outreach" ? tab : "people", where: where === "us" || where === "county" ? where : "fl",
       state: (where === "county" && /^([A-Z]{2}|all)$/.exec(q.get("state") ?? "")?.[0]) || null,
       group: q.get("group")?.slice(0, 80) || null, skill: q.get("skill")?.slice(0, 80) || null, area: area && isAreaId(area) ? area : null,
     };
   }
+  const ov = /^\/volunteers\/outreach\/(003[A-Za-z0-9]{12,15})$/.exec(p);
+  if (ov) return { name: "outreachVolunteer", id: ov[1] };
   if (p === "/website-events") return { name: "websiteEvents" };
   if (p === "/ads") return { name: "marketing", period: spanOf(q.get("period")) };
   if (p === "/app-events") return { name: "appEvents" };

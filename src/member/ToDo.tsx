@@ -54,6 +54,10 @@ const FEEDING: Record<FeedingTold, (dog: string) => { title: string; detail: str
   changes: (dog) => ({ title: `Change ${dog}’s feeding plan`, detail: "WCF looked at it and asked you to change something." }),
 };
 
+/** Also on a volunteer's Home (SupporterHome). */
+export const outreachWords = (s: { due: string | null; agreed: boolean; count: number; late: number }): string =>
+  !s.agreed ? "Read the volunteer policies first." : s.late > 0 ? `${s.late === s.count && s.count === 1 ? "It’s" : `${s.late} ${s.late === 1 ? "is" : "are"}`} past due.` : s.due ? `${s.count === 1 ? "Due" : "The next one is due"} ${longDay(s.due)}.` : "No due date.";
+
 export function Item({ s, rate }: { s: Step; rate?: Session }) {
   switch (s.kind) {
     case "message": return (
@@ -143,6 +147,11 @@ export function Item({ s, rate }: { s: Step; rate?: Session }) {
     case "notes": return (
       <Row title={`Read your trainer’s notes for ${s.dog}`} detail={s.at ? `From your session on ${whenEt(s.at).split(" at ")[0]}.` : "From your one-on-one session."}>
         <Go href="/member/one-on-one#notes-h" about={`the notes for ${s.dog}`}>Read</Go>
+      </Row>
+    );
+    case "outreach": return (
+      <Row title={s.agreed ? `Your outreach for WCF: ${s.count === 1 ? "1 task" : `${s.count} tasks`}` : "Get started with outreach for WCF"} detail={outreachWords(s)} late={s.late > 0}>
+        <Go href="/member/outreach" about="your outreach">Open</Go>
       </Row>
     );
     case "photo": return (

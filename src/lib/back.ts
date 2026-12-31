@@ -18,7 +18,7 @@ export function asLeft(parent: Parent, came: CameFrom | null): CameFrom | null {
 
 /** What a staff page is called in plain words: its menu name, or what kind of record it is. */
 const RECORD: Partial<Record<Route["name"], string>> = {
-  person: "person", classPerson: "person", classRecord: "class record", eventSignupsEvent: "event", eventPlan: "event", checkinEvent: "event", eventSignupsPerson: "sign-ups for one person", largeEvent: "large event",
+  person: "person", classPerson: "person", classRecord: "class record", eventSignupsEvent: "event", eventPlan: "event", checkinEvent: "event", eventSignupsPerson: "sign-ups for one person", outreachVolunteer: "outreach volunteer", largeEvent: "large event",
   mergePair: "the two records", merge: "record merge", dogReview: "application", trainingSession: "session", dog: "dog", dogFeeding: "feeding tracker", personLabs: "blood work", boardCycle: "review", boardMeeting: "board meeting", boardItem: "review item", registration: "state registration", roadmapItem: "line of the roadmap", socialChat: "social message", givingDonor: "giving history",
 };
 export const staffPageLabel = (r: Route, titles: Partial<Record<Route["name"], string>>): string =>
@@ -56,6 +56,7 @@ export function staffParent(r: Route, track: TrackKey | null = null): Parent | n
     case "checkinScan": return { href: `/check-in/${r.id}`, label: "the list" };
     case "eventSignupsEvent": case "eventPlan": return { href: "/event-signups", label: "all events" };
     case "eventSignupsPerson": return { href: "/volunteers", label: "Volunteers" };
+    case "outreachVolunteer": return { href: "/volunteers?tab=outreach", label: "Outreach volunteers" };
     case "largeEvent": return r.view === "summary" ? { href: `/large-events/${r.id}/checklist`, label: "the checklist" } : { href: "/large-events", label: "Large events" };
     case "boardMeeting": case "boardReviews": return { href: "/board", label: "Board" };
     case "boardItem": return { href: "/board?tab=items", label: "Review items" };

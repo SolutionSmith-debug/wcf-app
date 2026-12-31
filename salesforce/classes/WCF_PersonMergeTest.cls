@@ -302,6 +302,9 @@ private class WCF_PersonMergeTest {
         // And a seat on the board, which nobody but the Secretary may change otherwise.
         WCF_Board_Seat__c seat = new WCF_Board_Seat__c(Name = 'ZZTEST Seat', Seat_Type__c = 'Director', Active__c = true, Verified_Basis__c = 'Annual report 2026', Contact__c = g, App_Open__c = true);
         System.runAs(WCF_AppTestRoles.staff('mergesec', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Board_Secretary' })) { insert seat; }
+        // And a volunteer who records outreach: the one record moves, and their tasks and records hang on that.
+        WCF_Outreach_Volunteer__c v = new WCF_Outreach_Volunteer__c(Contact__c = g, Active__c = true);
+        insert v;
         Id mid = (Id) ask(k, g, new Map<String, Object>()).get('id');
         approve(mid);
         Test.startTest();
@@ -310,11 +313,13 @@ private class WCF_PersonMergeTest {
         System.assertEquals(new List<Object>{ k, true }, seatNow(seat.Id));
         System.assertEquals(k, [SELECT Member__c FROM WCF_App_Feedback__c WHERE Id = :f.Id].Member__c);
         System.assertEquals(k, [SELECT Contact__c FROM WCF_Social_Chat__c WHERE Id = :s.Id].Contact__c);
+        System.assertEquals(k, [SELECT Contact__c FROM WCF_Outreach_Volunteer__c WHERE Id = :v.Id].Contact__c);
         r = post('Asker', 'undo', new Map<String, Object>{ 'id' => mid, 'reason' => 'They are two people after all' });
         Test.stopTest();
         System.assertEquals(200, r.get('_status'), String.valueOf(r));
         System.assertEquals(g, [SELECT Member__c FROM WCF_App_Feedback__c WHERE Id = :f.Id].Member__c);
         System.assertEquals(g, [SELECT Contact__c FROM WCF_Social_Chat__c WHERE Id = :s.Id].Contact__c);
+        System.assertEquals(g, [SELECT Contact__c FROM WCF_Outreach_Volunteer__c WHERE Id = :v.Id].Contact__c);
         System.assertEquals(new List<Object>{ g, true }, seatNow(seat.Id));
     }
     static List<Object> seatNow(Id id) {

@@ -8,7 +8,7 @@ import { GivingPanel } from "./GivingPanel";
 import type { BoardMe } from "../lib/board-meetings";
 import { memberSteps } from "../lib/steps";
 import { todayEt } from "../lib/format";
-import { Item } from "./ToDo";
+import { Item, outreachWords } from "./ToDo";
 import { PhotoReminder } from "./PhotoReminder";
 import { Message, OutLink, useMemberRead } from "./parts";
 import { sayHours } from "../lib/volunteer-hours";
@@ -23,7 +23,7 @@ export interface BoardRead { data: BoardMe | null; problem: "off" | "down" | nul
  * experience that isn't necessarily resiliency program focused"): what they've said yes to, what's coming up, and ways
  * to help and give. Nothing here comes from a program or a health record.
  */
-export function SupporterHome({ firstName, onEnd, applyOpen, board }: { firstName: string | null; onEnd: (why: string) => void; applyOpen: boolean; /** What waits on them as a member of WCF’s board. */ board: BoardRead }) {
+export function SupporterHome({ firstName, outreach, onEnd, applyOpen, board }: { firstName: string | null; outreach: boolean; onEnd: (why: string) => void; applyOpen: boolean; /** What waits on them as a member of WCF’s board. */ board: BoardRead }) {
   const ev = useEvents(onEnd);
   const next = ev.events?.find((e) => e.going);
   // The featured ones first, then the soonest.
@@ -33,6 +33,7 @@ export function SupporterHome({ firstName, onEnd, applyOpen, board }: { firstNam
       <h1>{firstName ? `Hello, ${firstName}` : "Hello"}</h1>
       <NewMessage onEnd={onEnd} />
       <FromBoard read={board} />
+      {outreach && <Outreach onEnd={onEnd} />}
       {next && <Next e={next} page={ev.pageOf(next)} />}
       <PhotoReminder onEnd={onEnd} />
       <Promoted ev={ev} show={show} />
@@ -70,6 +71,21 @@ function FromBoard({ read }: { read: BoardRead }) {
     <section className="panel" aria-labelledby="board-h">
       <div className="panel-head"><h2 id="board-h">For the board</h2></div>
       <ul className="to-do">{memberSteps({ board: mine }, todayEt()).map((s, n) => <Item key={n} s={s} />)}</ul>
+    </section>
+  );
+}
+
+/** An outreach volunteer's work comes before what's coming up at WCF. */
+function Outreach({ onEnd }: { onEnd: (why: string) => void }) {
+  const { data: d, problem, retry } = useMemberRead(memberApi.outreach, onEnd);
+  const step = d ? memberSteps({ outreach: d }, d.today || todayEt()).find((s) => s.kind === "outreach") : undefined;
+  return (
+    <section className="panel" aria-labelledby="outreach-h">
+      <div className="panel-head"><h2 id="outreach-h">Your outreach for WCF</h2></div>
+      {problem ? <p className="error" role="alert">We can&rsquo;t show your tasks right now. <button type="button" className="link-btn" onClick={retry}>Try again</button></p>
+        : !d ? <p className="empty">Loading…</p>
+          : <p>{!step ? "No open tasks right now." : step.agreed ? <><strong>{step.count === 1 ? "1 task" : `${step.count} tasks`}</strong> to do. {outreachWords(step)}</> : outreachWords(step)}</p>}
+      <p><a className="btn-red" href="/member/outreach" onClick={onLink}>{d && !d.agreed ? "Get started" : "Open your outreach"}</a></p>
     </section>
   );
 }

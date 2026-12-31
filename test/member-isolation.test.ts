@@ -23,6 +23,8 @@ import { CONSENT_VERSION, CONSENT_WORDS, newAgenda } from "../src/lib/board-meet
 import { WORKBOOK_BASE } from "../worker/workbook";
 import { LABS_BASE } from "../worker/labs";
 import { FEEDBACK_BASE } from "../worker/member-feedback";
+import { OUTREACH_BASE } from "../worker/member-outreach";
+import type { MyOutreach } from "../src/lib/volunteer-outreach";
 import { LEADER_BASE, leaderFake, leaderId, lf, resetLeaders } from "./leader-fake";
 import { resetTags, tagFake, tf } from "./dog-tag-fake";
 import { TAG_TERMS, type MemberTags } from "../src/lib/dog-tag";
@@ -416,6 +418,8 @@ function salesforce() {
     if (u.pathname.startsWith(`${LABS_BASE}/`)) return labsFake(u, init);
     // Bug reports, feedback and suggestions (WCF_MemberFeedback).
     if (u.pathname.startsWith(`${FEEDBACK_BASE}/`)) return feedbackFake(u, init);
+    // An outreach volunteer's page (WCF_MemberOutreach).
+    if (u.pathname.startsWith(`${OUTREACH_BASE}/`)) return outreachFake(u, init);
     // The workbook in the lessons (WCF_MemberWorkbook).
     if (u.pathname.startsWith(`${WORKBOOK_BASE}/`)) return workbookFake(u, init);
     // The graduates' leaderboard (WCF_MemberLeaderboard).
@@ -440,6 +444,7 @@ let buddiesFake: (u: URL, init?: RequestInit) => Response = () => json({ error: 
 let boardFake: (u: URL, init?: RequestInit) => Response = () => json({ error: "not_found" }, 404);
 let labsFake: (u: URL, init?: RequestInit) => Response = () => json({ error: "not_found" }, 404);
 let feedbackFake: (u: URL, init?: RequestInit) => Response = () => json({ error: "not_found" }, 404);
+let outreachFake: (u: URL, init?: RequestInit) => Response = () => json({ error: "not_found" }, 404);
 let workbookFake: (u: URL, init?: RequestInit) => Response = () => json({ error: "not_found" }, 404);
 let staffItems: unknown[] = [];
 let staffDue: unknown[] = [], staffHandlers: unknown[] = [], staffSessions: unknown[] = [];
@@ -2882,8 +2887,8 @@ describe("Test your Zoom, events and volunteering: the member's own, and nothing
   it("a volunteer or donor learns only that they're in no program, and nothing program-only opens for them", async () => {
     const seen = salesforce();
     const a = await join(CONTACT_A, "ann@example.org"), s = await join(CONTACT_S, "sam@example.org");
-    expect(await (await s.go("/api/member/me")).json()).toEqual({ firstName: "Sam", program: false });
-    expect(await (await a.go("/api/member/me")).json()).toEqual({ firstName: "Sam", program: true });
+    expect(await (await s.go("/api/member/me")).json()).toEqual({ firstName: "Sam", program: false, outreach: false });
+    expect(await (await a.go("/api/member/me")).json()).toEqual({ firstName: "Sam", program: true, outreach: false });
     for (const p of ["course", "call", "checkin"]) expect(await (await s.go(`/api/member/${p}`)).json(), p).toEqual({ error: "not_in_program" });
     for (const [p, body] of [["call", { about: "class", when: "any" }], ["checkin/draft", { wave: "Baseline", step: 1, answers: {} }], ["checkin/submit", { wave: "Baseline", step: 1, answers: {} }]] as const)
       expect(await s.post(`/api/member/${p}`, body), p).toEqual({ status: 404, body: { error: "not_in_program" } });
@@ -5415,5 +5420,100 @@ describe("battle buddies: a member sees only their own buddy, and what that pers
     refuse = true;
     const r = await a.post(`${B}/talked`, {});
     expect([r.status, r.body.error]).toEqual([409, "buddy_changed"]);
+  });
+});
+
+/** An outreach volunteer's page (WCF_MemberOutreach; Seth, Dec 31 2026): their own tasks and records, and an inquiry only while it is theirs. */
+describe("an outreach volunteer's page", () => {
+  const O = "/api/member/outreach";
+  /** Whose each task and record is, by the letter in its Id. */
+  const id = (kind: "T" | "R", contact: string, n = 1) => `a1${kind}WK00000000${n}${contact.slice(-1)}AAA`;
+  const ENTRY = { day: todayEt(), how: "call", kind: "veterans", who: "Post 9", people: 4, result: "later", notes: "SECRETWORD", wants: false, reach: null };
+  let calls: { route: string; body: Record<string, unknown> }[] = [], named: Set<string>, agreed: Set<string>, answerFor: string | null = null, refuse: string | null = null, reads: string[] = [];
+  const page = (contact: string) => ({
+    contactId: answerFor ?? contact, agreedVersion: agreed.has(contact) ? TERMS : null, agreed: agreed.has(contact), handedBy: "Pat Staff LEAK",
+    tasks: [
+      { id: id("T", contact), title: `Task of ${contact.slice(-1)}`, details: null, due: null, fromWcf: true, since: "2026-12-20", givenBy: "Pat Staff LEAK",
+        inquiry: { reason: "Website Inquiry", name: `Writer ${contact.slice(-1)}`, phone: "(555) 010-3348", email: "writer@example.org", noCall: true, noEmail: false, message: "How can we help?", on: "2026-12-20", contactId: "003WK0000000LEAKAA", outreachId: "a0XWK0000000LEAKAA", score: 27 } },
+      { id: id("T", contact, 2), title: "Unreadable", fromWcf: true, inquiry: { reason: "High-Risk Assessment", name: "LEAK Participant", phone: "LEAK" } },
+    ],
+    done: [], moreDone: 0, moreEntries: 0, totals: { month: { records: 1, people: 4 }, year: { records: 1, people: 4 } },
+    entries: [{ id: id("R", contact), ...ENTRY, notes: `Notes of ${contact.slice(-1)}`, handledOn: null, handledBy: "Pat Staff LEAK", task: null, inquiry: false }],
+  });
+  const fake = (u: URL, init?: RequestInit): Response => {
+    const route = u.pathname.slice(OUTREACH_BASE.length + 1), body = init?.method === "POST" ? JSON.parse(String(init.body)) as Record<string, unknown> : null, contact = String(body?.contact ?? u.searchParams.get("contact"));
+    if (body) calls.push({ route, body }); else reads.push(contact);
+    if (refuse) return json({ error: refuse }, 409);
+    if (!named.has(contact)) return json({ error: "not_named" }, 403);
+    if (route === "agree") agreed.add(contact);
+    return json(page(contact));
+  };
+  const world = () => { outreachFake = fake; salesforce(); };
+  const mine = async (b: Browser) => (await b.go(O)).json<MyOutreach>();
+  beforeEach(() => { calls = []; reads = []; named = new Set([CONTACT_A, CONTACT_B]); agreed = new Set([CONTACT_A, CONTACT_B]); answerFor = refuse = null; });
+
+  it("is each volunteer's own, without an Id, a staff name, or anyone who isn't an inquiry staff can hand over", async () => {
+    world();
+    expect((await new Browser(e).go(O)).status).toBe(401);
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org"), da = await mine(a), db = await mine(b);
+    expect([da.tasks.map((t) => t.title), db.tasks.map((t) => t.title)]).toEqual([["Task of A"], ["Task of B"]]);
+    expect([da.entries[0].notes, db.entries[0].notes]).toEqual(["Notes of A", "Notes of B"]);
+    // They asked not to be called, so the number isn't there.
+    expect(da.tasks[0].inquiry).toEqual({ reason: "Website Inquiry", name: "Writer A", phone: null, email: "writer@example.org", noCall: true, noEmail: false, message: "How can we help?", on: "2026-12-20" });
+    expect(unsealed([da, db])).not.toMatch(/LEAK|a1[TR]WK|003WK|a0XWK|score|Pat Staff/);
+    expect(reads).toEqual([CONTACT_A, CONTACT_B]);
+  });
+
+  it("someone else's task or record is refused before Salesforce is asked, and so is anything that names a person", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org"), theirs = await mine(b), own = await mine(a), task = theirs.tasks[0].ref, rec = theirs.entries[0].ref;
+    for (const [step, body] of [["save", { ...ENTRY, ref: rec }], ["save", { ...ENTRY, task }], ["remove", { ref: rec }], ["done", { ref: task, done: true, note: null }], ["drop", { ref: task }], ["back", { ref: task, note: null }],
+      ["remove", { ref: own.tasks[0].ref }], ["drop", { ref: own.entries[0].ref }], ["drop", { ref: id("T", CONTACT_B) }], ["remove", { ref: "made-up" }]] as const)
+      expect((await a.post(`${O}/${step}`, body)).status, `${step} ${JSON.stringify(body)}`).toBe(404);
+    for (const k of ["contact", "contactId", "id", "personId", "volunteer"]) for (const [step, body] of [["save", ENTRY], ["task", { title: "x", details: null, due: null }], ["agree", { agree: TERMS }], ["remove", { ref: own.entries[0].ref }]] as const)
+      expect((await a.post(`${O}/${step}`, { ...body, [k]: CONTACT_B })).status, `${step} ${k}`).toBe(400);
+    expect((await a.go(`${O}?contact=${CONTACT_B}`)).status).toBe(400);
+    expect((await a.go(`${O}/remove`, { body: { ref: own.entries[0].ref }, write: false })).status).toBe(403);
+    expect(calls).toEqual([]);
+    // Their own go out under their own Contact, by the real Id.
+    expect((await a.post(`${O}/done`, { ref: own.tasks[0].ref, done: true, note: null })).status).toBe(200);
+    expect(calls).toEqual([{ route: "done", body: { contact: CONTACT_A, terms: TERMS, id: id("T", CONTACT_A), done: true, note: null } }]);
+  });
+
+  it("nobody else learns the page exists, and it stops the moment staff stop it", async () => {
+    world();
+    named = new Set([CONTACT_A]);
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org"), ref = (await mine(a)).tasks[0].ref;
+    expect(await mine(b)).toEqual({ named: false, agreed: false, today: todayEt(), tasks: [], done: [], moreDone: 0, entries: [], moreEntries: 0, totals: { month: { records: 0, people: 0 }, year: { records: 0, people: 0 } }, support: false });
+    expect(await b.post(`${O}/save`, ENTRY)).toMatchObject({ status: 403, body: { error: "not_named" } });
+    named.clear();
+    expect(unsealed(await mine(a))).not.toMatch(/Writer|Task of/);
+    expect((await a.post(`${O}/done`, { ref, done: true, note: null })).status).toBe(403);
+  });
+
+  it("nothing but the policies until they agree to the version in force, whatever Salesforce sends", async () => {
+    world();
+    agreed.delete(CONTACT_A);
+    const a = await join(CONTACT_A, "ann@example.org");
+    expect(await mine(a)).toMatchObject({ named: true, agreed: false, tasks: [], entries: [] });
+    expect((await a.post(`${O}/agree`, { agree: "2020-01-01" })).status).toBe(400);
+    const r = await a.post(`${O}/agree`, { agree: TERMS });
+    expect(r.body).toMatchObject({ agreed: true, tasks: [{ title: "Task of A" }] });
+    expect(calls).toEqual([{ route: "agree", body: { contact: CONTACT_A, terms: TERMS, wording: WORDING } }]);
+  });
+
+  it("refuses an answer about someone else, passes on why not, and logs the step only", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org");
+    answerFor = CONTACT_B;
+    expect((await a.go(O)).status).toBe(502);
+    expect((await a.post(`${O}/save`, ENTRY)).status).toBe(502);
+    answerFor = null;
+    for (const why of ["agree_first", "task_gone", "handled", "enough", "too_many", "from_wcf"]) { refuse = why; expect(await a.post(`${O}/save`, ENTRY), why).toEqual({ status: 409, body: { error: why } }); }
+    refuse = null;
+    expect((await a.post(`${O}/save`, ENTRY)).status).toBe(200);
+    const rows = (await env.DB.prepare("SELECT * FROM audit_log WHERE action = 'member.outreach'").all<{ detail: string; record_id: string }>()).results;
+    expect(rows.map((x) => [x.record_id, x.detail])).toEqual([[CONTACT_A, "outreach recorded"]]);
+    expect(JSON.stringify(rows)).not.toMatch(/SECRETWORD|Post 9|Writer/);
   });
 });

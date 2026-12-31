@@ -123,7 +123,7 @@ function keepBlock<T>(b: Block<T>, keep: (r: T) => boolean): Block<T> {
 const noFlags = <T extends { reason?: string | null }>(b: Block<T>) => keepBlock(b, (r) => !flagged(r.reason));
 
 /** A work item without the phone number and address the staff pages show on it: a list is for choosing work, and get_person has them for one person. */
-export function agentItem({ phone: _p, email: _e, ...rest }: WorkItem) { return rest; }
+export function agentItem({ phone: _p, email: _e, withVolunteer: _v, ...rest }: WorkItem) { return rest; }
 /** The same for a list in a summary: its rows keep the name and the person's id, never the phone number or address. */
 function listed<T extends { phone: string | null; email: string | null }>(b: Block<T>) {
   return { ...b, rows: b.rows.map(({ phone: _p, email: _e, ...rest }) => rest) };
@@ -166,7 +166,7 @@ export function agentPerson(p: PersonData) {
   return {
     asOf: p.asOf, person: { id, name, email, phone, city, state }, tracks: p.tracks, salesforceUrl: p.salesforceUrl,
     // Never what someone wrote to WCF about why they want a call.
-    outreach: p.outreach.filter((o: OutreachEntry) => !flagged(o.reason)).map(({ memberNote: _, ...o }) => o),
+    outreach: p.outreach.filter((o: OutreachEntry) => !flagged(o.reason)).map(({ memberNote: _, withVolunteer: _v, ...o }) => o),
   };
 }
 export function agentResiliency(r: ResiliencyData) {
