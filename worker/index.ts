@@ -41,6 +41,7 @@ import { handler } from "./handler";
 import { handlerStaff } from "./handler-staff";
 import { dogFeeding } from "./feeding";
 import { dogHealth } from "./dog-health";
+import { documents } from "./documents";
 import { dogs } from "./dogs";
 import { impact, sponsor } from "./member-donor";
 import { member } from "./member";
@@ -619,6 +620,8 @@ app.route("/api/doctor", doctor);
 app.route("/api/handler-uploads", handlerStaff);
 // Every dog, its heats, papers and family (dogs.ts).
 app.route("/api/dogs", dogs);
+// Documents that staff keep for dogs and programs, as Salesforce Files (documents.ts).
+app.route("/api/documents", documents);
 app.route("/api/accounts", accounts);
 // Systems & Governance for Salesforce admins: limits and storage meters, the quarterly access review (governance.ts).
 app.route("/api/governance", governance);

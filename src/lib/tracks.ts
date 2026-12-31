@@ -35,10 +35,10 @@ const FACILITATORS = ["home", "teamChat", "time", "feedback"];
 /** Pages everyone has, and the ones each track adds. By route name; a page left out here is simply not offered. */
 const EVERYONE = ["home", "teamChat", "calendar", "social", "work", "alerts", "summary", "people", "time", "feedback", "approvals", "agents"];
 const PAGES: Record<TrackKey, string[]> = {
-  resiliency: ["resiliency", "dropoff", "weeklyChecks", "workbook"],
+  resiliency: ["resiliency", "dropoff", "weeklyChecks", "workbook", "documents"],
   facilitator: ["runClass", "workbook"],
-  k9: ["k9", "dropoff", "dogs", "handlerUploads", "handlerPractice", "training", "trainingSessions", "trainingSession", "workbook", "dogLessons"],
-  community: ["largeEvents", "checkin", "eventSignups", "volunteers", "websiteEvents", "appEvents", "store", "sponsorShare", "marketing"],
+  k9: ["k9", "dropoff", "dogs", "handlerUploads", "handlerPractice", "training", "trainingSessions", "trainingSession", "workbook", "dogLessons", "documents"],
+  community: ["largeEvents", "checkin", "eventSignups", "volunteers", "websiteEvents", "appEvents", "store", "sponsorShare", "marketing", "documents"],
 };
 /** Pages that come with a role held on top of the track. */
 const BY_ROLE: Partial<Record<MenuRole, string[]>> = {

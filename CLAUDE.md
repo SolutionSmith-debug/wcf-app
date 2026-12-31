@@ -284,6 +284,17 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Retired. A real brand never goes in this repo (the samples are invented).
 - Red here is only a main button, where you are, or late. Totals, week bars and done ticks are grey or black.
 
+## Documents (Seth, Dec 31 2026: "Add and edit documents from the back office side for dogs and other programs", "Sync docs in salesforce for dogs")
+- On a dog's staff page (`src/components/DogDocuments.tsx`) and `/documents` (`src/pages/DocumentsPage.tsx`: every dog, Resiliency, Service dog, Community relations; `src/lib/documents.ts`, `worker/documents.ts`,
+  Apex `WCF_AppDocuments`, `WCF_Document__c`). A document is a Salesforce File and there is no other copy: what is on a dog in the app is what is under Files on that dog in Salesforce, so adding, renaming, replacing
+  or taking off in either place is the same in both. Never keep a copy, or a job that syncs one. `WCF_Document__c` holds only what a File has no room for: what kind, its dates, a note, who took it off.
+- `WCF_AppDocuments` alone decides who: a dog's are for whoever sees what handlers send, a program's for its track and leadership. A file added in the app hangs on the dog and on its own `WCF_Document__c`, so it follows the dog's access in Salesforce.
+- Taking one off keeps the file and it can be put back; a newer version keeps the earlier ones. The app never deletes a file: that is done in Salesforce. Editing the words inside a file is done in Word or Excel, then added as a newer version.
+- What handlers send stays apart, in its own lists on the dog's page. A dog's photo and handlers' receipts are never listed. A file on a shot, a vet visit, an evaluation or a training record shows on the dog's page and is changed on that record.
+  "Shots and vet visits on record" is read only: they are typed in Salesforce.
+- A paper about one person belongs on that person's record, never here, and the page says so. A file is known by its first bytes; one with macros is refused, and where a photo was taken is left out.
+- Handlers and members never get this list. Never an agent tool. The audit log gets the step and the document: never its name, kind or note.
+
 ## Emergency patch (Seth and A.J., Dec 24 2026)
 - `/member/dog-emergency` (`worker/dog-tag.ts`, `src/member/DogTagPage.tsx`, Apex `WCF_MemberDogTag`), reached from My dog: a page for each dog that opens at `/tag#<code>` when someone
   scans the vest patch (`src/tag/TagPage.tsx`, no sign-in). Off unless `DOG_EMERGENCY` is "1". Rules both share: `src/lib/dog-tag.ts`.
