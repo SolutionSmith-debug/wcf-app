@@ -27,7 +27,7 @@ function joinFake(u: URL, init?: RequestInit): Response | undefined {
   return u.pathname === `${PHOTO_PATH}photo` && init?.method === "POST" ? json({ contactId: u.searchParams.get("contact"), photo: true }) : undefined;
 }
 /** Stub the outside world: the breached-password list, plus whatever the test adds. */
-export function outside(extra: (u: URL, init?: RequestInit) => Response | Promise<Response> | undefined = () => undefined, opts: { breachDown?: boolean } = {}): Seen[] {
+export function outside(extra: (u: URL, init?: RequestInit) => Response | Promise<Response | undefined> | undefined = () => undefined, opts: { breachDown?: boolean } = {}): Seen[] {
   const seen: Seen[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
     const u = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);

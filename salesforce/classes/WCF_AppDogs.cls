@@ -5,6 +5,8 @@
  *   GET  /services/apexrest/wcfappdogs/v1/dog?id=        one dog: facts, handlers, heats, papers with lab results, family
  *   GET  /services/apexrest/wcfappdogs/v1/training?id=   one dog's evaluations, training, commands, training log and its handlers' modules
  *   GET  /services/apexrest/wcfappdogs/v1/labs           every lab paper with its lines typed in, newest first
+ *   GET  /services/apexrest/wcfappdogs/v1/handbook       WCF's nutrition handbook, for whoever sees the dogs (WCF_DogHandbook)
+ *   GET  /services/apexrest/wcfappdogs/v1/handbook/file?file=   the same as a PDF, or its tracker workbook
  *   POST /services/apexrest/wcfappdogs/v1/dna            {dog, testedOn, lab, reportNumber, breeds, markers, inbreeding, father, mother}
  *   POST /services/apexrest/wcfappdogs/v1/dna/remove     {dog}
  *   POST /services/apexrest/wcfappdogs/v1/heat           {dog, on, signs, note}   a heat staff saw or were told about
@@ -32,6 +34,8 @@ global with sharing class WCF_AppDogs {
             if (r == 'labs') { send(200, labs()); return; }
             if (r == 'dog') { send(200, dog(theDog(req.params.get('id')))); return; }
             if (r == 'training') { send(200, training(theDog(req.params.get('id')))); return; }
+            if (r == 'handbook') { maySee(); send(200, WCF_DogHandbook.book()); return; }
+            if (r == 'handbook/file') { maySee(); sendHandbook(req.params.get('file')); return; }
             throw fail(404, 'not_found');
         } catch (StopException s) {
             send(s.status, err(s.code));
@@ -367,6 +371,18 @@ global with sharing class WCF_AppDogs {
     }
     static String route(RestRequest req) {
         return req.requestURI == null ? '' : req.requestURI.substringBefore('?').substringAfter('/wcfappdogs/v1/').removeEnd('/').toLowerCase();
+    }
+    /** The handbook is no record, so nothing else would refuse someone who can't see the dogs. */
+    static void maySee() { if (!Schema.SObjectType.Dog__c.isAccessible()) throw fail(403, 'forbidden'); }
+    static void sendHandbook(String f) {
+        Blob b = WCF_DogHandbook.file(f);
+        if (b == null) throw fail(404, 'not_found');
+        RestResponse res = RestContext.response;
+        if (res == null) return;
+        res.statusCode = 200;
+        res.addHeader('Content-Type', WCF_DogHandbook.TYPES.get(f));
+        res.addHeader('Cache-Control', 'no-store');
+        res.responseBody = b;
     }
     static Map<String, Object> err(String code) { return new Map<String, Object>{ 'error' => code }; }
     static void send(Integer status, Object o) {

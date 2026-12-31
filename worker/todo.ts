@@ -17,6 +17,7 @@ import { INVOICE_WAITS, invoiceHref, type InvoiceWait } from "../src/lib/invoice
 import { weekList } from "../src/lib/class-plan";
 import { eventOf } from "../src/lib/leaderboard";
 import { isPlace, placeName, regHref } from "../src/lib/registrations";
+import { isSocialPlatform, isSocialTopic, platformLabel, socialHref, topicLabel } from "../src/lib/social";
 import { GROUP_LABEL, isTo } from "../src/lib/team-chat";
 import { TODO_AREAS, byUrgency, type TodoArea, type TodoData, type TodoItem, type TodoShop, type TodoTrack } from "../src/lib/todo";
 import { useMock } from "./data";
@@ -32,6 +33,7 @@ import { sampleCardsWaiting } from "./cards-sample";
 import { sampleFeedbackWaiting } from "./feedback-sample";
 import { sampleInvoicesWaiting } from "./invoices-sample";
 import { sampleRegistrationsWaiting } from "./registrations-sample";
+import { sampleSocialWaiting } from "./social-sample";
 import { sampleAsks } from "./team-chat-sample";
 import type { TrackKey } from "../src/lib/tracks";
 import type { Env, Vars, WorkItem } from "./types";
@@ -130,6 +132,13 @@ const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
     const n = count(r.n), bugs = Math.min(count(r.bugs), n);
     return n ? { title: some(n, "thing people sent", "things people sent"), detail: bugs ? `${bugs === n ? (n === 1 ? "It’s a bug report" : "All bug reports") : some(bugs, "is a bug report", "are bug reports")}` : null, n } : null;
   },
+  // Where it came from and what it is about: never the name they go by there, or a word of it.
+  social: (r, ok) => {
+    const id = ok(r.id);
+    if (!id || !isSocialPlatform(r.platform)) return null;
+    const title = `Message on ${platformLabel(r.platform)}`, href = socialHref(id);
+    return r.urgent === true ? { title: `${title}: someone may need help now`, detail: "Their words match the watch list", href, now: true } : { title, detail: topicLabel(isSocialTopic(r.topic) ? r.topic : null), href };
+  },
   // Which card, never how much.
   cards: (r) => (/^\d{4}$/.test(line(r.end, 10)) ? {
     title: cardLabel(line(r.card, 60) || "A credit card", line(r.end, 4)), detail: r.why === "add" ? "The next statement should be out: add it" : "Pay the statement, then record it",
@@ -147,7 +156,7 @@ const counted = (r: Raw, one: string, many: string): Said | null => (count(r.n) 
 function item(area: TodoArea, id: string, said: Said, since: string | null, due: string | null, now = today()): TodoItem {
   return {
     area, id, title: said.title, detail: said.detail || null, href: said.href ?? TODO_AREAS[area].href, since, due,
-    late: said.late ?? (due !== null && due < now), n: Math.max(1, said.n ?? 1),
+    late: said.late ?? (due !== null && due < now), n: Math.max(1, said.n ?? 1), ...(said.now ? { now: true } : {}),
   };
 }
 
@@ -283,6 +292,7 @@ function mockTodo(track: TrackKey | null): unknown {
   const all = mockLists(track);
   if (!track) return all;
   const open: Record<TrackKey, TodoArea[]> = { resiliency: ["missedSessions", "recordings", "weeklyChecks", "classQuestions", "classRecords", "binders"], facilitator: ["classQuestions"], k9: ["quizzes", "dogQuestions", "sessions", "uploads", "heats", "paidApps"], community: ["volunteerHours", "hoursToApprove"] };
+  for (const t of ["resiliency", "k9", "community"] as const) open[t].push("social");
   return { ...all, tracks: [track], store: track === "community", areas: Object.fromEntries(Object.entries(all.areas).filter(([a]) => ["asks", "approvals", "approved", ...open[track]].includes(a))) };
 }
 function mockLists(track: TrackKey | null) {
@@ -330,6 +340,7 @@ function mockLists(track: TrackKey | null) {
       giftCheck: [{ id: "giftCheck", n: 4 }],
       registrations: sampleRegistrationsWaiting(),
       feedback: sampleFeedbackWaiting(),
+      social: track === "facilitator" ? [] : sampleSocialWaiting(track),
       cards: sampleCardsWaiting(),
       invoices: sampleInvoicesWaiting("Sample Staff"),
     },

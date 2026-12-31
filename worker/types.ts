@@ -65,6 +65,18 @@ export interface Env {
   GOOGLE_ADS_MANAGER?: string;
   META_ADS_TOKEN?: string;
   META_ADS_ACCOUNT?: string;
+  /**
+   * Social messages (worker/social-hook.ts). "1" = messages to WCF's Facebook Page and Instagram account come in at /hooks/meta. The
+   * secrets are WCF's own Meta app's: its app secret, the words typed for Meta's check of the address, and a Page access token. The two
+   * account numbers are kept with the secrets. META_HUMAN_AGENT "1" = Meta has allowed answers by a person for 7 days instead of 24 hours.
+   */
+  SOCIAL_INBOX?: string;
+  META_HUMAN_AGENT?: string;
+  META_APP_SECRET?: string;
+  META_VERIFY_TOKEN?: string;
+  META_PAGE_TOKEN?: string;
+  META_PAGE_ID?: string;
+  META_IG_ID?: string;
 
   // ── Member side. Without MEMBER_KEY the member routes answer "not set up yet". ──
   /** base64 32-byte key for the email, code and password hashes. Changing it ends every member account. */

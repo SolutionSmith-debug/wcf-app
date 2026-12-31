@@ -3,10 +3,11 @@ import { api } from "../lib/api";
 import { heatNow, nextHeat, type DogRow } from "../lib/dog-health";
 import { shortDate, todayEt } from "../lib/format";
 import { outside } from "../lib/labs";
-import { onLink } from "../lib/router";
+import { onLink, type DogsTab } from "../lib/router";
 import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { DogFood } from "../components/DogFood";
+import { DogHandbook } from "../components/DogHandbook";
 import { FamilyTrees } from "../components/FamilyTrees";
 import { Filter } from "../components/Filter";
 import { FirstRows } from "../components/FirstRows";
@@ -15,7 +16,7 @@ import { PageTabs } from "../components/PageTabs";
 import { PersonLink, Section } from "../components/Section";
 
 /** Every dog in Salesforce, and when each female was or may be in heat. A dog's name opens its own page. */
-export function DogsPage({ tab }: { tab: "list" | "family" | "heat" | "labs" | "food" }) {
+export function DogsPage({ tab }: { tab: DogsTab }) {
   return (
     <>
       <div className="page-head">
@@ -27,11 +28,20 @@ export function DogsPage({ tab }: { tab: "list" | "family" | "heat" | "labs" | "
         { href: "/service-dog/dogs?tab=family", label: "Family tree", on: tab === "family" },
         { href: "/service-dog/dogs?tab=heat", label: "Heat calendar", on: tab === "heat" },
         { href: "/service-dog/dogs?tab=labs", label: "Lab results", on: tab === "labs" },
+        { href: "/service-dog/dogs?tab=handbook", label: "Nutrition handbook", on: tab === "handbook" },
         { href: "/service-dog/dogs?tab=food", label: "Food guide", on: tab === "food" },
       ]} />
-      {tab === "labs" ? <Labs /> : tab === "food" ? <DogFood lookUp={api.dogFood} staff /> : <DogLists tab={tab} />}
+      {tab === "labs" ? <Labs /> : tab === "handbook" || tab === "food" ? <Feeding guide={tab === "food"} /> : <DogLists tab={tab} />}
     </>
   );
+}
+
+/** WCF's nutrition handbook, or the food guide. The guide leaves its ages out where the handbook has them. */
+function Feeding({ guide }: { guide: boolean }) {
+  const { data, err, retry } = useData(api.dogHandbook, "dog-handbook");
+  if (guide) return data || err ? <DogFood lookUp={api.dogFood} staff ages={!data?.book} /> : <p className="empty">Loading…</p>;
+  if (err) return <LoadError err={err} retry={retry} />;
+  return data ? <DogHandbook data={data} from="/api/dogs/handbook" /> : <p className="empty">Loading…</p>;
 }
 
 function DogLists({ tab }: { tab: "list" | "family" | "heat" }) {

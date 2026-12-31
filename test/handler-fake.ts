@@ -26,6 +26,10 @@ export const SKILLS = ["Focus and name", "Sit", "Down", "Recall", "Heel", "Settl
 export interface FakeHeat { id: string; contact: string; dogId: string; on: string; signs: string[]; note: string | null; seen: boolean }
 const HEALTH = "/services/apexrest/wcfmemberdoghealth/v1/";
 
+/** WCF's nutrition handbook as Salesforce gives it: invented text in the lesson format. */
+export const HANDBOOK = JSON.stringify({ v: 1, steps: [{ title: "Sample part", notes: [{ k: "p", t: "Sample text." }, { k: "leak", t: "leak" }], staffNote: "leak" }] });
+export const HANDBOOK_TYPES = { pdf: "application/pdf", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
+
 export const fake = {
   heats: [] as FakeHeat[],
   tests: {} as Record<string, unknown>,
@@ -151,7 +155,13 @@ export async function handlerFake(u: URL, init?: RequestInit): Promise<Response 
   if (route === "me") {
     const records = fake.uploads.filter((x) => x.contact === contact && x.kind === "Dog document")
       .map((x) => ({ dogId: x.dogId, category: x.category, takenOn: x.takenOn, dueOn: x.dueOn, dueFor: x.dueFor, createdDate: x.createdDate, staffNote: "staff leak" }));
-    return answer({ handler: dogs.length > 0, dogs: dogs.map((d) => ({ ...d, photo: !!fake.photos[d.id], microchip: "leak" })), records });
+    return answer({ handler: dogs.length > 0, dogs: dogs.map((d) => ({ ...d, photo: !!fake.photos[d.id], microchip: "leak" })), records, handbook: true });
+  }
+  if (route === "handbook" || route === "handbook/file") {
+    if (!dogs.length) return json({ error: "not_handler" }, 400);
+    if (route === "handbook") return answer({ handbook: HANDBOOK, files: ["pdf", "xlsx", "leak"], note: "leak" });
+    const type = HANDBOOK_TYPES[p.get("file") as "pdf" | "xlsx"];
+    return new Response("%PDF or a workbook", { headers: { "Content-Type": type, "X-WCF-Contact": fake.fileLie ?? contact } });
   }
   if (route === "practice" && init?.method !== "POST") {
     const sessions = fake.sessions.filter((s) => s.contact === contact).sort((a, b) => b.date.localeCompare(a.date))

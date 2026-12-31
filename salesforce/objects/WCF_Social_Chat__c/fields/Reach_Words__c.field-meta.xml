@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Reach_Words__c</fullName>
+    <description>The version of the words they said yes to (src/lib/social.ts in the app).</description>
+    <label>Words They Agreed To</label>
+    <externalId>false</externalId>
+    <length>20</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

@@ -31,6 +31,8 @@ import { DogProfilePage } from "./pages/DogProfilePage";
 import { HandlerPracticePage } from "./pages/HandlerPracticePage";
 import { HandlerUploadsPage } from "./pages/HandlerUploadsPage";
 import { FeedbackPage } from "./pages/FeedbackPage";
+import { SocialPage } from "./pages/SocialPage";
+import { SocialChatPage } from "./pages/SocialChatPage";
 import { SummaryPage } from "./pages/SummaryPage";
 import { SystemsPage } from "./pages/SystemsPage";
 import { StaffAccessPage } from "./pages/StaffAccessPage";
@@ -118,6 +120,8 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "systems" && <SystemsPage tab={route.tab} />}
       {route.name === "staffAccess" && <StaffAccessPage tab={route.tab} />}
       {route.name === "feedback" && <FeedbackPage tab={route.tab} />}
+      {route.name === "social" && <SocialPage tab={route.tab} />}
+      {route.name === "socialChat" && <SocialChatPage key={route.id} id={route.id} />}
       {route.name === "registrations" && <RegistrationsPage kind={route.kind} />}
       {route.name === "registration" && <RegistrationPage key={route.id} id={route.id} />}
       {route.name === "roadmap" && <RoadmapPage tab={route.tab} />}

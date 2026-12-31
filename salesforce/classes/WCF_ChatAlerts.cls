@@ -7,6 +7,9 @@
  *       and with them community: [{ key, kind: post_flagged | post_reported | message_reported, openedOn, space }], every community
  *       post or private message from the last 8 days that a moderator still has to read, whatever since says (Seth, Dec 29 2026).
  *       Never the words, the phrase, the reason, the space it is in or who. One that can't be read never holds up the follow-ups.
+ *       and social: [{ key, kind: social_urgent, openedOn, space }], every Facebook or Instagram message from the last 8 days whose words
+ *       matched the watch list and that no safety responder has looked after (WCF_Social). They go where high-risk notices go. The
+ *       platform isn't said.
  *       after: the next page, what follows the last item of a full one (its key, and its openedOn as since).
  *   GET /services/apexrest/wcfchatalerts/v1/feeds
  *       Whether each feed into Salesforce still arrives: { feeds: [{ key, state, last, date, count, names }], jobs, space }
@@ -32,7 +35,7 @@ global without sharing class WCF_ChatAlerts {
     public static final String KIND_CALL = 'call_request';
     /** The community's own setting. What each one is: FLAGGED, REPORTED or MESSAGE. */
     public static final String KIND_POST = 'community_post';
-    static final String FLAGGED = 'post_flagged', REPORTED = 'post_reported', MESSAGE = 'message_reported';
+    static final String FLAGGED = 'post_flagged', REPORTED = 'post_reported', MESSAGE = 'message_reported', SOCIAL = 'social_urgent';
     public static final String KIND_WATCH = 'system_watch';
     public static final String URGENT = 'urgent';
     public static final String SYSTEMS = 'systems';
@@ -71,7 +74,7 @@ global without sharing class WCF_ChatAlerts {
                 Id after = req.params.containsKey('after') ? outreachId(req.params.get('after')) : FIRST;
                 if (after == null) { send(400, err('bad_after')); return; }
                 send(200, new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'items' => urgent(since, after, System.now()),
-                    'community' => community(System.now()) });
+                    'community' => community(System.now()), 'social' => social(System.now()) });
                 return;
             }
             if (r == 'feeds') { send(200, feeds(System.now())); return; }
@@ -155,6 +158,24 @@ global without sharing class WCF_ChatAlerts {
             }
         } catch (Exception e) {
             System.debug(LoggingLevel.ERROR, 'WCF_ChatAlerts community ' + e.getTypeName() + ': ' + e.getMessage());
+        }
+        return items;
+    }
+    /** One key for each time a chat needs a safety responder: a new message after it was looked after is said again. */
+    @TestVisible static List<Object> social(DateTime now) {
+        List<Object> items = new List<Object>();
+        try {
+            if (breakCommunity) throw new WCF_Forum.StopException('test');
+            DateTime floor = now.addDays(-MAX_BACK_DAYS);
+            String space = chatSpace(KIND_RISK);
+            for (WCF_Social_Chat__c c : [SELECT Id, Urgent_On__c FROM WCF_Social_Chat__c WHERE Urgent__c = true AND Cleared_On__c = null AND Urgent_On__c >= :floor
+                    ORDER BY Urgent_On__c DESC LIMIT :COMMUNITY_EACH]) {
+                Map<String, Object> row = toRead(c.Id, SOCIAL, c.Urgent_On__c, space);
+                row.put('key', c.Id + '-' + c.Urgent_On__c.getTime());
+                items.add(row);
+            }
+        } catch (Exception e) {
+            System.debug(LoggingLevel.ERROR, 'WCF_ChatAlerts social ' + e.getTypeName() + ': ' + e.getMessage());
         }
         return items;
     }

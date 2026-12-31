@@ -21,6 +21,8 @@
  *   GET  /services/apexrest/wcfmemberhandler/v1/practice/lesson?contact=&skill=  one command's lesson, once WCF shows it
  *   POST /services/apexrest/wcfmemberhandler/v1/practice/level  {contact, dog, skill, percent}   how often the dog does it
  *   POST /services/apexrest/wcfmemberhandler/v1/practice/remove  {contact, session}   only for 14 days after logging it
+ *   GET  /services/apexrest/wcfmemberhandler/v1/handbook?contact=                WCF's nutrition handbook, for a handler (WCF_DogHandbook)
+ *   GET  /services/apexrest/wcfmemberhandler/v1/handbook/file?contact=&file=     the same as a PDF, or its tracker workbook
  *   GET  /services/apexrest/wcfmemberhandler/v1/stored?key=                     does any record name this file in the app's storage (no Contact)
  *   GET  /services/apexrest/wcfmemberhandler/v1/due?day=<YYYY-MM-DD>            for the app's daily reminder run (no Contact):
  *                                                                              handlers with a dog record due again 30 or 7
@@ -76,6 +78,8 @@ global without sharing class WCF_MemberHandler {
             if (r == 'dog-photo') { WCF_MemberPhoto.sendPicture(c.Id, WCF_DogPhoto.photoOf(theirDog(c.Id, req.params.get('dog')))); return; }
             if (r == 'practice') { send(200, practice(c)); return; }
             if (r == 'practice/lesson') { send(200, commandLesson(c, req.params.get('skill'))); return; }
+            if (r == 'handbook') { send(200, handbook(c)); return; }
+            if (r == 'handbook/file') { sendHandbook(c, req.params.get('file')); return; }
             throw fail(404, 'not_found');
         } catch (WCF_MemberPhoto.StopException s) {
             send(s.status, err(s.code)); // a dog without a photo: sendPicture says so in its own words
@@ -199,7 +203,28 @@ global without sharing class WCF_MemberHandler {
 
     static Map<String, Object> me(Contact c) {
         List<Placement__c> ps = placements(c.Id);
-        return new Map<String, Object>{ 'contactId' => c.Id, 'handler' => !ps.isEmpty(), 'dogs' => dogList(ps), 'records' => dogRecords(c.Id, ps) };
+        return new Map<String, Object>{ 'contactId' => c.Id, 'handler' => !ps.isEmpty(), 'dogs' => dogList(ps), 'records' => dogRecords(c.Id, ps),
+            'handbook' => !ps.isEmpty() && WCF_DogHandbook.ready() };
+    }
+
+    /** WCF's nutrition handbook: for handlers only, and the same for each of them. */
+    static Map<String, Object> handbook(Contact c) {
+        if (placements(c.Id).isEmpty()) throw fail(400, 'not_handler');
+        Map<String, Object> out = WCF_DogHandbook.book();
+        out.put('contactId', c.Id);
+        return out;
+    }
+    static void sendHandbook(Contact c, String f) {
+        if (placements(c.Id).isEmpty()) throw fail(400, 'not_handler');
+        Blob b = WCF_DogHandbook.file(f);
+        if (b == null) throw fail(404, 'not_found');
+        RestResponse res = RestContext.response;
+        if (res == null) return;
+        res.statusCode = 200;
+        res.addHeader('Content-Type', WCF_DogHandbook.TYPES.get(f));
+        res.addHeader('Cache-Control', 'no-store');
+        res.addHeader('X-WCF-Contact', c.Id);
+        res.responseBody = b;
     }
 
     /** Their dog records for the dogs they have now, newest first, with the dates the app's reminders work from. */

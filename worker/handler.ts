@@ -14,7 +14,7 @@ import { DogPhotoNo, dogPhoto, saveDogPhoto, sentPhoto } from "./dog-photo";
 import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
 import {
   MemberServiceOff, Refused, addPractice, amendUpload, createUpload, etToday, handlerInfo, handlerUploads, isStorageKey, newStorageKey, openDogRef, handlerExpenses,
-  commandLesson, openPracticeRef, openUploadRef, practiceLog, removePractice, removeUpload, renameDog, setLevel, uploadFile, type UploadFields,
+  commandLesson, handlerHandbook, handlerHandbookFile, openPracticeRef, openUploadRef, practiceLog, removePractice, removeUpload, renameDog, setLevel, uploadFile, type UploadFields,
 } from "./handler-data";
 import { expensePdf } from "./expense-pdf";
 import { dogRecord } from "./dog-tag-data";
@@ -33,6 +33,7 @@ import {
   AMOUNT_MAX, DOC_TYPES, DUE_FOR_MAX, DUE_MAX_YEARS, MAX_DOC_BYTES, MAX_PARTS, MAX_PHOTO_BYTES, MAX_VIDEO_BYTES, NOTE_MAX, PART_BYTES, PHOTO_TYPES, VENDOR_MAX, VIDEO_TYPES,
   addYears, categoriesFor, daysBetween, dogNameFrom, expenseFile, expensePeriod, isAmount, isDay, type UploadKind,
 } from "../src/lib/handler";
+import { isHandbookFile } from "../src/lib/dog-handbook";
 import { typedAmount } from "../src/lib/format";
 import { BACK_DAYS, MINUTES_MAX, SKILLS_MAX, SKILL_MAX_LEN, hasLevel, historyAsk, isPercent } from "../src/lib/practice";
 import { PLACE_MAX, PLACE_NAME_MAX, isTime } from "../src/lib/training-weather";
@@ -620,6 +621,26 @@ handler.get("/practice/lesson/:skill", noInput, async (c) => {
     return c.json({ lesson: await commandLesson(c.env, c.get("member").contactId, skill, mock(c)) });
   } catch (e) {
     return trouble(c, "practice_lesson", e);
+  }
+});
+
+// ── WCF's nutrition handbook (dog-handbook.ts) ───────────────────────────────
+
+handler.get("/handbook", noInput, async (c) => {
+  try {
+    return c.json(await handlerHandbook(c.env, c.get("member").contactId, mock(c)));
+  } catch (e) {
+    return trouble(c, "handbook", e);
+  }
+});
+
+handler.get("/handbook/:file", noInput, async (c) => {
+  const f = c.req.param("file");
+  if (!isHandbookFile(f)) return c.json({ error: "not_found" }, 404);
+  try {
+    return await handlerHandbookFile(c.env, c.get("member").contactId, f, mock(c));
+  } catch (e) {
+    return trouble(c, "handbook_file", e);
   }
 });
 

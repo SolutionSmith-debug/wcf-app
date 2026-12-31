@@ -31,6 +31,7 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
     { href: "/", label: "Home", route: "home" },
     { href: "/resiliency/run", label: "Run a class", route: "runClass", only: "facilitator" },
     { href: "/team-chat", label: "Team chat", route: "teamChat" },
+    { href: "/social", label: "Social messages", route: "social" },
     { href: "/alerts", label: "Alerts", route: "alerts" },
     { href: "/summary", label: "Summaries", route: "summary" },
     { href: "/time", label: "My time", route: "time" },
@@ -93,7 +94,7 @@ const UNDER_MORE = new Set<Route["name"]>(PAGES.map((x) => x.route).filter((r) =
 
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
-  home: "Home", teamChat: "Team chat", feedback: "Feedback", work: "Everything waiting", person: "Person", mergePair: "Two records side by side", merge: "Record merge", people: "People", resiliency: "Resiliency", teams: "Resiliency teams", nextClass: "Next class", classNotes: "Class notes", classPeople: "Class dashboard", classPerson: "One person in a class", runClass: "Run a class", missionBrief: "Mission Brief", classSlides: "Class slides", classRecords: "Class records", classRecord: "Class record", formTime: "Time on forms", k9: "Service Dog", dogReview: "Application review", dogs: "Dogs", dog: "One dog", handlerUploads: "Handler uploads",
+  home: "Home", teamChat: "Team chat", social: "Social messages", socialChat: "Social message", feedback: "Feedback", work: "Everything waiting", person: "Person", mergePair: "Two records side by side", merge: "Record merge", people: "People", resiliency: "Resiliency", teams: "Resiliency teams", nextClass: "Next class", classNotes: "Class notes", classPeople: "Class dashboard", classPerson: "One person in a class", runClass: "Run a class", missionBrief: "Mission Brief", classSlides: "Class slides", classRecords: "Class records", classRecord: "Class record", formTime: "Time on forms", k9: "Service Dog", dogReview: "Application review", dogs: "Dogs", dog: "One dog", handlerUploads: "Handler uploads",
   summary: "Summaries", systems: "Systems & Governance", staffAccess: "Staff access", training: "Handler training", trainingSessions: "One-on-one sessions", trainingSession: "One-on-one session", dogLessons: "3D dog lessons", weeklyChecks: "Weekly checks", workbook: "Workbook questions", time: "My time", finance: "Finances", store: "Shop", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
   approvals: "Approvals", board: "Board review", boardCycle: "Board review", boardRoster: "Board roster", boardRegister: "Governance register",
   registrations: "State registrations", registration: "State registration", roadmap: "Executive roadmap", roadmapItem: "Executive roadmap", roadmapWorkbook: "Bring in a workbook",
@@ -132,7 +133,7 @@ export function SwitchPerson() {
 
 export function Shell(props: { session: SessionInfo; route: Route; onSignOut: () => void; children: ReactNode }) {
   const { session, route } = props;
-  const page = route.name === "person" ? `person/${route.id}` : route.name === "classPerson" ? `class/${route.id}` : route.name === "classRecord" ? `record/${route.cohort}/${route.week}/${route.again}` : route.name === "personLabs" ? `labs/${route.id}` : route.name === "boardCycle" ? `board/${route.id}` : route.name === "checkinEvent" ? `checkin/${route.id}` : route.name === "dogReview" ? `application/${route.id}` : route.name === "trainingSession" ? `session/${route.id}` : route.name === "dog" ? `dog/${route.id}` : route.name === "givingDonor" ? `giving/${route.id}`
+  const page = route.name === "person" ? `person/${route.id}` : route.name === "classPerson" ? `class/${route.id}` : route.name === "classRecord" ? `record/${route.cohort}/${route.week}/${route.again}` : route.name === "personLabs" ? `labs/${route.id}` : route.name === "boardCycle" ? `board/${route.id}` : route.name === "checkinEvent" ? `checkin/${route.id}` : route.name === "dogReview" ? `application/${route.id}` : route.name === "trainingSession" ? `session/${route.id}` : route.name === "dog" ? `dog/${route.id}` : route.name === "givingDonor" ? `giving/${route.id}` : route.name === "socialChat" ? `social/${route.id}`
     : route.name === "eventSignupsEvent" || route.name === "eventSignupsPerson" ? `${route.name}/${route.id}`
     : route.name === "eventPlan" ? `events/${route.id}/${route.view}` : route.name === "largeEvent" ? `large/${route.id}/${route.view}`
     : route.name === "roadmapItem" ? `roadmap/${route.id}` : route.name === "mergePair" ? `merge/${route.keep}/${route.gone}` : route.name === "merge" ? `merge/${route.id}` : route.name;

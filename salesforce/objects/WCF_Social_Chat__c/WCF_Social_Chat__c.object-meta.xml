@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>One person writing to WCF on one platform: Facebook, Instagram or LinkedIn (WCF_Social). What they asked about, who should answer, and whether WCF may reach them another way. No permission set opens this object: staff reach it through WCF_AppSocial, by track.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Social Chat</label>
+    <nameField>
+        <displayFormat>SOC-{00000}</displayFormat>
+        <label>Chat</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Social Chats</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>
