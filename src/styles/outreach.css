@@ -22,3 +22,11 @@
 .ov-totals dd { margin: 0; font-size: 18px; font-weight: 700; }
 .ov-done { margin-top: 14px; }
 .ov-done .rows { margin-top: 8px; }
+
+/* The staff side. */
+.ov-facts { display: block; margin-top: 4px; }
+.ov-day input { max-width: 240px; }
+.ov-hand { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); }
+.ov-hand > p { margin: 0; }
+.ov-hand > .hint { margin-top: 8px; }
+.ov-hand .ov-form { border-top: 0; margin-top: 6px; padding-top: 6px; }
