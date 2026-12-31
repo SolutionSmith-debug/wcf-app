@@ -26,7 +26,9 @@ public without sharing class WCF_CohortStartNotices implements Schedulable {
     public static final Integer FIRST_WORD_DAYS = 7;
     public static final String KIND_7 = '7-day';
     public static final String KIND_DAY = 'Morning of';
-    public static final String WORKBOOK_URL = 'https://warriorschoice.org/wp-content/uploads/2026/07/WCF-Resiliency-Program-Participant-Workbook.pdf';
+    /** The workbook is in the app (Seth, Dec 31 2026), at whichever address the app has in this org. */
+    public static final String WORKBOOK_URL = WCF_AppSafety.APP_URL + '/member/class/workbook';
+    static final String WORKBOOK_WORDS = 'Your workbook is in the WCF app. If you don&rsquo;t have an account yet, make one first with the invitation we emailed you, or reply to this email and we&rsquo;ll send it again.';
     static final String LOGO_URL = 'https://warriorschoice.org/wp-content/uploads/2025/04/WCF-Landing-Page-Script_-e1743697050452-1024x132.png';
     /** Brand red as a picture (#DB0000, 600x4): Gmail dark mode recolours CSS red, never a picture. */
     static final String RED_BAR_URL = 'https://warriorschoice.org/wp-content/uploads/2026/12/WCF-Email-Red-DB0000.png';
@@ -174,8 +176,8 @@ public without sharing class WCF_CohortStartNotices implements Schedulable {
             body = hello
                 + p('Your Resiliency Program class starts tonight' + (classTime == null ? '' : ', <strong>' + classTime + '</strong>') + ', live on Zoom.')
                 + p('Join with the personal link Zoom emailed you (from no-reply@zoom.us). We also send you a reminder with your link at 5 PM on every class day.')
-                + p('Attending Week 1 is what keeps your seat in this cohort.')
-                + p('Have your workbook handy:') + button('Open your workbook', WORKBOOK_URL)
+                + p('Week 1 sets up everything that follows, so please plan to be there. If you can&rsquo;t make it, reply to this email and we&rsquo;ll help.')
+                + p(WORKBOOK_WORDS) + button('Open your workbook', WORKBOOK_URL)
                 + p('Can&rsquo;t find your Zoom link? Reply to this email and someone from our team will help.');
         } else {
             headline = days == 7 ? 'One week to go' : 'Your class starts in ' + days + ' days';
@@ -184,9 +186,9 @@ public without sharing class WCF_CohortStartNotices implements Schedulable {
                 + box(line('First class', firstClass) + line('Where', 'Live on Zoom')
                     + '<p style="margin:10px 0 0 0;color:#1B1E22;font-size:14px;line-height:1.8;">' + WCF_ParticipantEmail.weekList(sessionDates(c)) + '</p>')
                 + p('Before the first class, Zoom will email you your personal join link (from no-reply@zoom.us). Use that link every week.')
-                + (days == 7 ? p('Attending Week 1 is what keeps your seat in this cohort.') : '')
-                + p('Take a look at your workbook before the first class:') + button('Download your workbook', WORKBOOK_URL)
-                + p('If this day or time no longer works for you, reply to this email and someone from our team will reach out.');
+                + p('Week 1 sets up everything that follows, so please plan to be there.')
+                + p(WORKBOOK_WORDS) + button('Open your workbook', WORKBOOK_URL)
+                + p('If you can&rsquo;t make Week 1, or this day or time no longer works for you, reply to this email and we&rsquo;ll help.');
         }
         return shell(headline, body);
     }

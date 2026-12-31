@@ -70,7 +70,8 @@ private class WCF_CohortStartNoticesTest {
         System.assert(n.html.contains('Hi Dana,'));
         System.assert(n.html.contains('One week to go'));
         System.assert(n.html.contains('7:00 to 8:30 PM ET'));
-        System.assert(n.html.contains('Download your workbook'));
+        System.assert(n.html.contains('Open your workbook') && n.html.contains(WCF_AppSafety.APP_URL + '/member/class/workbook'), 'the workbook in the app');
+        System.assert(!n.html.contains('.pdf'), 'never the old workbook file');
         System.assert(n.html.contains('988'));
         System.assert(!n.html.containsIgnoreCase('#C8102E') && !n.html.containsIgnoreCase('#DB0000'), 'red only as a picture');
         System.assertEquals(first, marks(a.Id).Start_Notice_7_For__c);
@@ -92,7 +93,8 @@ private class WCF_CohortStartNoticesTest {
         System.assertEquals(WCF_CohortStartNotices.KIND_7, r.notices[0].kind);
         System.assertEquals('One week until your first Resiliency Program class', r.notices[0].subject);
         System.assert(r.notices[0].html.contains('One week to go'));
-        System.assert(r.notices[0].html.contains('keeps your seat'));
+        // Nobody loses a seat by itself (Seth, Dec 29 2026), so no email says so.
+        System.assert(r.notices[0].html.contains('please plan to be there') && !r.notices[0].html.contains('your seat'));
         System.assertEquals(first, marks(a.Id).Start_Notice_7_For__c);
         System.assertEquals(0, WCF_CohortStartNotices.runFor(ids, first.addDays(-3)).sent, '7-day notice already sent for this date');
 
@@ -103,6 +105,7 @@ private class WCF_CohortStartNoticesTest {
         System.assert(r.notices[0].html.contains('Your first class is tonight'));
         System.assert(r.notices[0].html.contains('<strong>7:00 to 8:30 PM ET</strong>'));
         System.assert(r.notices[0].html.contains('at 5 PM on every class day'));
+        System.assert(r.notices[0].html.contains('If you can&rsquo;t make it, reply to this email') && !r.notices[0].html.contains('your seat'));
         System.assertEquals(first, marks(a.Id).Start_Notice_Day_For__c);
         System.assertEquals(0, WCF_CohortStartNotices.runFor(ids, first).sent, 'morning-of only once');
         System.assertEquals(0, WCF_CohortStartNotices.runFor(ids, first.addDays(1)).sent, 'nothing after the first class');
