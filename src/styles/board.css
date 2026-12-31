@@ -1,7 +1,7 @@
 /* The board's meetings (src/components/BoardParts.tsx): the same parts on the staff pages and on the board members' own. */
 .board-words { margin: 10px 0; padding: 12px 16px; border-left: var(--bar) solid var(--ink); background: var(--chip); max-width: 76ch; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 17px; line-height: 1.5; }
 .board-notes { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 76ch; }
-.board-motion { padding: 18px 0; border-top: 1px solid var(--line); min-width: 0; }
+.board-motion { margin-top: 14px; padding: 18px 0; border-top: 1px solid var(--line); min-width: 0; }
 .board-motion > h3 { margin: 0 0 4px; font-size: 18px; }
 .board-motion.is-open { margin: 14px 0; padding: 16px 18px; border: 2px solid var(--ink); }
 .board-says { margin: 10px 0; }
@@ -29,6 +29,14 @@
 .board-save p { margin: 0 0 8px; }
 .board-more { margin-top: 16px; }
 .board-more > :not(summary) { margin-top: 12px; }
+
+.board-forms .op-form { max-width: 640px; }
+.board-forms .op-form > .btn-line { align-self: flex-start; }
+#bm-now ~ .row-actions, .board-motion > .row-actions { align-items: flex-start; }
+.board-seat { align-items: center; }
+.board-seat > .row-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* The next step and the quieter ones beside it stand on one line. */
+#bm-now ~ .row-actions .btn-red, .board-motion > .row-actions .btn-red { margin: 0; }
 
 .board-minutes > h3 { margin: 20px 0 6px; font-size: 18px; }
 .board-minutes .board-motion:first-of-type { border-top: 0; }

@@ -169,7 +169,7 @@ function OneMeeting({ at, onEnd }: { at: Extract<BoardPlace, { at: "meeting" }>;
       {voting.map((x) => <Section key={x.ref} id={`now-${x.ref}`} title="The board is voting now"><VoteBox x={x} m={m} load={load} /></Section>)}
       <PageTabs here label="This meeting" tabs={[link("agenda", "Agenda"), link("votes", "Votes"), link("actions", "Action items"), ...(out ? [link("minutes", "Minutes")] : []), link("chat", "Chat")]} />
       <div hidden={tab !== "agenda"}>
-        <Section id="agenda" title="Agenda"><p><PdfLink href={myBoardPdf(m.id, "agenda")}>Agenda (PDF)</PdfLink></p><AgendaView m={m} notes={false} /></Section>
+        <Section id="agenda" title="Agenda"><p><PdfLink href={myBoardPdf(m.id, "agenda")}>Agenda (PDF)</PdfLink></p><AgendaView m={m} as="plan" /></Section>
         {m.items.length > 0 && <Section id="for" title="To review for this meeting" count={m.items.length}><ItemList items={m.items} links={LINKS} meetings={[]} empty="" /></Section>}
       </div>
       <div hidden={tab !== "votes"}>
@@ -196,8 +196,11 @@ function Now({ m, join, load, call, onCall }: { m: MeetingFull; join: string | n
       {m.status === "Ended" && <p>It ended {etTime(m.adjournedAt)}.</p>}
       {m.status === "Cancelled" && <p>This meeting isn&rsquo;t taking place.</p>}
       {soon && (
-        <div className="chips wrap" role="group" aria-label="Are you coming?">
+        <div role="group" aria-labelledby="mb-coming">
+          <p id="mb-coming"><strong>Are you coming?</strong></p>
+          <div className="chips wrap">
           {(["Coming", "Not coming"] as const).map((p) => <button key={p} type="button" className="chip" disabled={a.busy} aria-pressed={me?.plan === p} onClick={() => plan(p)}>{p === "Coming" ? "I’m coming" : "I can’t come"}</button>)}
+          </div>
         </div>
       )}
       {here && (me?.state ? <p>You are marked {me.state === "Left" ? "as having left" : me.state.toLowerCase()}{me.state === "Present" ? ", so your vote counts" : ""}. Tell whoever runs the meeting if that isn&rsquo;t right.</p>
@@ -299,7 +302,7 @@ function OneItem({ at, onEnd }: { at: Extract<BoardPlace, { at: "item" }>; onEnd
       </section>
       <Section id="about" title="The item"><ItemFacts i={i} /></Section>
       {mine && <MyReview t={mine} load={load} />}
-      {reviews.some((t) => !t.mine) && <Section id="asked" title="Others reviewing it"><TaskRows tasks={reviews.filter((t) => !t.mine)} seats={i.seats} links={LINKS} empty="" /></Section>}
+      {reviews.some((t) => !t.mine) && <Section id="asked" title="Others reviewing it"><TaskRows onItem tasks={reviews.filter((t) => !t.mine)} seats={i.seats} links={LINKS} empty="" /></Section>}
       {i.motions.length > 0 && <Section id="votes" title="Votes on it"><ItemVotes i={i} load={load} /></Section>}
       <Talk on what="item" refNow={i.id} place={i.code ?? i.topic} />
     </>

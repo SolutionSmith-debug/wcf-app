@@ -1,12 +1,12 @@
 import "../styles/board.css";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
-  MAX, STAGES, agendaTimes, minutesWords, motionSays, presentVoters, seatName, statusWords, whereItStands,
+  MAX, STAGES, agendaTimes, minutesWords, motionSays, rollWords, seatName, statusWords, whereItStands,
   type BoardChat, type BoardTask, type ChatMessage, type ItemFull, type ItemHead, type MeetingFull, type MeetingHead, type Motion, type Seat, type Stage,
 } from "../lib/board-meetings";
 import { announce } from "../lib/announce";
 import { BUSY_EVENT } from "../lib/busy";
-import { dueDate, etTime, shortDate, timeOfDay } from "../lib/format";
+import { dueDate, etClock, etTime, shortDate, todayEt } from "../lib/format";
 import { onLink } from "../lib/router";
 import { Filter } from "./Filter";
 import { FirstRows } from "./FirstRows";
@@ -30,7 +30,9 @@ export function VoteRules({ written }: { written: boolean }) {
 }
 
 const length = (n: number | null) => (n ? `${n} minutes` : "");
-export const whenWhere = (m: MeetingHead): string => [etTime(m.startsAt) || "No day set yet", length(m.minutes), m.place, m.zoom && "on Zoom"].filter(Boolean).join(" · ");
+/** Where it takes place, saying Zoom once: many write "Zoom" as the place too. */
+const where = (m: Pick<MeetingHead, "place" | "zoom">): string => [m.place, m.zoom && !/zoom/i.test(m.place ?? "") && "Zoom"].filter(Boolean).join(" and ");
+export const whenWhere = (m: MeetingHead): string => [etTime(m.startsAt) || "No day set yet", length(m.minutes), where(m)].filter(Boolean).join(" · ");
 
 export function MeetingRows({ meetings, links, empty }: { meetings: MeetingHead[]; links: BoardLinks; empty: string }) {
   if (!meetings.length) return <p className="empty">{empty}</p>;
@@ -98,8 +100,8 @@ export function MotionCard({ x, seats, topic, children }: { x: Motion; seats: Se
       <Wording text={x.wording} />
       {!written && (x.movedById || x.secondedById) && <p className="row-meta">Moved by {x.movedById ? seatName(seats, x.movedById) : "nobody yet"}, seconded by {x.secondedById ? seatName(seats, x.secondedById) : "nobody yet"}.</p>}
       {x.setNeeded !== null && <p className="row-meta">Needs {x.setNeeded} votes for it: {x.neededWhy}</p>}
-      <p className="board-says"><strong>{motionSays(x)}</strong>{x.dueOn && x.state === "Open" ? ` Please answer by ${shortDate(x.dueOn)}.` : ""}{x.closedAt && x.state === "Closed" ? ` ${etTime(x.closedAt)}.` : ""}</p>
-      {x.votes.length > 0 && (
+      <p className="board-says"><strong>{motionSays(x).replace(/\.$/, "")}.</strong>{x.dueOn && x.state === "Open" ? ` Please answer by ${shortDate(x.dueOn)}.` : ""}{x.closedAt && x.state === "Closed" ? ` ${etTime(x.closedAt)}.` : ""}</p>
+      {x.votes.length > 0 && (written || x.state !== "Open") && (
         <ul className="rows cols board-votes" aria-label={written ? "Who has signed" : "How each director voted"}>
           {x.votes.map((v) => (
             <li key={v.seatId}>
@@ -116,17 +118,18 @@ export function MotionCard({ x, seats, topic, children }: { x: Motion; seats: Se
   );
 }
 
-export function TaskRows({ tasks, seats, links, empty, act }: { tasks: BoardTask[]; seats: Seat[]; links: BoardLinks; empty: string; act?: (t: BoardTask) => ReactNode }) {
+export function TaskRows({ tasks, seats, links, empty, act, onItem }: { tasks: BoardTask[]; seats: Seat[]; links: BoardLinks; empty: string; act?: (t: BoardTask) => ReactNode; /** On the item's own page a row is who was asked, not the item again. */ onItem?: boolean }) {
   if (!tasks.length) return <p className="empty">{empty}</p>;
+  const who = (t: BoardTask) => (t.seatId ? seatName(seats, t.seatId) : t.person), today = todayEt();
   return (
     <FirstRows rows={tasks} what="of these">
       {(shown) => (
         <ul className="rows">
           {shown.map((t) => (
             <li key={t.ref}>
-              {t.kind === "Review" && t.itemId ? <a className="go" href={links.item(t.itemId)} onClick={onLink}>{t.item ?? "Review item"}</a> : <span className="work-name">{t.what}</span>}
-              <span className="row-meta">{[t.kind === "Review" ? "To review" : null, t.seatId ? seatName(seats, t.seatId) : t.person, t.dueOn && !t.doneOn && `due ${dueDate(t.dueOn)}`].filter(Boolean).join(" · ")}</span>
-              <span className={t.doneOn ? "status" : "status is-open"}>{t.doneOn ? `Done ${shortDate(t.doneOn)}` : "Open"}</span>
+              {onItem ? <span className="work-name">{who(t)}</span> : t.kind === "Review" && t.itemId ? <a className="go" href={links.item(t.itemId)} onClick={onLink}>{t.item ?? "Review item"}</a> : <span className="work-name">{t.what}</span>}
+              <span className="row-meta">{[t.kind === "Review" && !onItem && "To review", !onItem && who(t), t.dueOn && !t.doneOn && `due ${dueDate(t.dueOn)}`].filter(Boolean).join(" · ")}</span>
+              <span className={t.doneOn ? "status" : "status is-open"}>{t.doneOn ? `Done ${shortDate(t.doneOn)}` : t.dueOn && t.dueOn < today ? "Late" : "Open"}</span>
               {t.answer && <span className="row-meta row-note">{t.answer}</span>}
               {t.answer && <LinkCaution text={t.answer} staff />}
               {act?.(t)}
@@ -138,8 +141,8 @@ export function TaskRows({ tasks, seats, links, empty, act }: { tasks: BoardTask
   );
 }
 
-/** The agenda in order, with the time each part starts and what was written down under it. */
-export function AgendaView({ m, notes = true }: { m: MeetingFull; notes?: boolean }) {
+/** The agenda in order. As a plan, each part has its time and what it covers; as minutes, only what was written down: a planned time never stands there as one that was kept. */
+export function AgendaView({ m, as }: { m: MeetingFull; as: "plan" | "minutes" }) {
   const { total, starts } = agendaTimes(m.agenda, m.startsAt);
   if (!m.agenda.length) return <p className="empty">No agenda yet.</p>;
   return (
@@ -148,46 +151,37 @@ export function AgendaView({ m, notes = true }: { m: MeetingFull; notes?: boolea
         {m.agenda.map((p, k) => (
           <li key={p.key}>
             <h3>{p.title}</h3>
-            <p className="row-meta">{[starts[k] && timeOfDay(starts[k]), length(p.minutes), p.who].filter(Boolean).join(" · ")}</p>
-            {p.about && <p>{p.about}</p>}
-            {notes && p.notes && <p className="board-notes">{p.notes}</p>}
+            {as === "plan" ? <><p className="row-meta">{[etClock(starts[k]), length(p.minutes), p.who].filter(Boolean).join(" · ")}</p>{p.about && <p>{p.about}</p>}</>
+              : p.notes ? <p className="board-notes">{p.notes}</p> : <p className="row-meta">Nothing was written down.</p>}
           </li>
         ))}
       </ol>
-      {total > 0 && <p className="row-meta">{total} minutes in all.</p>}
+      {as === "plan" && total > 0 && <p className="row-meta">{total} minutes in all.</p>}
     </>
   );
 }
 
-function names(m: MeetingFull, state: "Present" | "Absent" | "Left"): string {
-  return m.attendance.filter((a) => a.state === state).flatMap((a) => {
-    const s = m.seats.find((x) => x.id === a.seatId);
-    if (!s) return [];
-    const more = [s.office, !s.voting && "not voting", a.how === "Zoom" ? "by Zoom" : a.how === "Phone" ? "by phone" : null].filter(Boolean).join(", ");
-    return [more ? `${s.name} (${more})` : s.name];
-  }).join("; ");
-}
-
 /** The minutes as they read now: what whoever runs the meeting wrote, with the roll call, the votes and the action items the app already has. */
 export function MinutesView({ m }: { m: MeetingFull }) {
-  const voted = m.motions.filter((x) => x.state !== "Draft"), todo = m.tasks.filter((t) => t.kind === "Action");
+  const roll = rollWords(m), voted = m.motions.filter((x) => x.state !== "Draft"), todo = m.tasks.filter((t) => t.kind === "Action");
   const row = (label: string, value: ReactNode) => (value ? <div><dt>{label}</dt><dd>{value}</dd></div> : null);
   return (
     <div className="board-minutes">
       <dl className="kv">
         {row("Meeting", `${m.title} (${m.kind.toLowerCase()})`)}
         {row("Called to order", etTime(m.openedAt))}
-        {row("Where", [m.place, m.zoom && "Zoom"].filter(Boolean).join(", "))}
+        {row("Where", where(m))}
         {row("Presiding", m.presidingId && seatName(m.seats, m.presidingId))}
         {row("Recorded by", m.recorder)}
         {row("Notice", [m.noticeOn && `given ${shortDate(m.noticeOn)}`, m.noticeHow].filter(Boolean).join(", "))}
-        {row("Present", names(m, "Present"))}
-        {row("Left early", names(m, "Left"))}
-        {row("Absent", names(m, "Absent"))}
+        {row("Directors present", roll.present)}
+        {row("Left early", roll.left)}
+        {row("Directors absent", roll.absent || "None")}
+        {row("Others from the board", roll.others)}
         {row("Guests", m.guests)}
-        {row("Quorum", m.openedAt && `${presentVoters(m)} of ${m.inOffice} voting directors present, ${m.quorumNeeded} needed${m.quorumBasis ? ` (${m.quorumBasis})` : ""}`)}
+        {row("Quorum", m.openedAt && roll.quorum)}
       </dl>
-      <AgendaView m={m} />
+      <AgendaView m={m} as="minutes" />
       <h3>Votes</h3>
       {voted.length ? voted.map((x) => <MotionCard key={x.ref} x={x} seats={m.seats} />) : <p>No votes were taken.</p>}
       <h3>Action items</h3>

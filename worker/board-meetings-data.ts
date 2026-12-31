@@ -36,7 +36,7 @@ const shapeSeats = (x: unknown): Seat[] => list(x).slice(0, 200).flatMap((s): Se
   const id = rid(s.id), name = line(s.name, 80);
   if (!id || !name) return [];
   return [{
-    id, name, office: say(s.office, 40), type: say(s.type, 40), voting: s.voting === true, active: s.active === true,
+    id, name, office: s.office === "None" ? null : say(s.office, 40), type: say(s.type, 40), voting: s.voting === true, active: s.active === true,
     ...("verified" in s ? { verified: s.verified === true, open: s.open === true, personId: rid(s.personId), person: say(s.person, 121) } : {}),
   }];
 });

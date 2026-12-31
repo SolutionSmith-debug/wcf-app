@@ -97,6 +97,12 @@ export function fromEtInput(local: string): string | null {
 }
 
 /** "Mon, Jan 11, 2027, 9:00 AM ET": board times are stored in UTC and always shown in Eastern time. */
+/** The time alone, Eastern, for something whose day is said beside it. */
+export function etClock(iso: string | null | undefined): string {
+  const t = Date.parse(iso ?? "");
+  return Number.isNaN(t) ? "" : `${new Date(t).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" })} ET`;
+}
+
 export function etTime(iso: string | null): string {
   if (!iso) return "";
   const t = Date.parse(iso);

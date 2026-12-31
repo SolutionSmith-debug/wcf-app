@@ -11,11 +11,11 @@ import { PageTabs } from "../components/PageTabs";
 import { Section } from "../components/Section";
 import { ApiError } from "../lib/api";
 import {
-  HOWS, MAX, MEETING_KINDS, NOTE_HELP, VOTES, isJoinLink, minutesWords, presentVoters, seatName, statusWords, stillToAnswer,
+  HOWS, MAX, MEETING_KINDS, NOTE_HELP, VOTES, agendaTimes, isJoinLink, minutesWords, presentVoters, seatName, statusWords, stillToAnswer,
   type AgendaPart, type Attendance, type BoardHome, type How, type MeetingFull, type MeetingStatus, type Motion, type Seat,
 } from "../lib/board-meetings";
 import { boardApi, boardErrorText, boardPdf } from "../lib/board-meetings-api";
-import { etTime, shortDate } from "../lib/format";
+import { etClock, etTime, shortDate } from "../lib/format";
 import type { MeetingTab } from "../lib/router";
 import { useData } from "../lib/useData";
 import { BOARD_LINKS, OutcomeForm } from "./BoardHomePage";
@@ -76,9 +76,9 @@ function Now({ m, runs, reload, inCall, onCall }: { m: MeetingFull; runs: boolea
       {m.status === "Ended" && <p>Adjourned {etTime(m.adjournedAt)}.</p>}
       {(m.status === "Planning" || m.status === "Planned") && <p>{m.inOffice} voting directors are in office, and a quorum is {m.quorumNeeded}{m.quorumSet ? "" : " (a majority, unless you set another number under Details)"}.</p>}
       {m.status === "Planned" && (coming.length > 0 || not.length > 0) && <p>{[coming.length > 0 && `Coming: ${coming.map((a) => seatName(m.seats, a.seatId)).join(", ")}.`, not.length > 0 && `Not coming: ${not.map((a) => seatName(m.seats, a.seatId)).join(", ")}.`].filter(Boolean).join(" ")}</p>}
-      {runs && m.zoom && canHost && <HostZoom m={m} inCall={inCall} onCall={onCall} />}
       {runs && (
         <div className="row-actions">
+          {m.zoom && canHost && !inCall && <HostZoom m={m} onCall={onCall} />}
           {m.status === "Planning" && <OpButton {...btn} label="Share it with the board" red confirm="Board members whose pages are open will see it and can say whether they’re coming. No email goes out." run={to("Planned")} disabled={!m.startsAt} />}
           {m.status === "Planned" && <OpButton {...btn} label="Call it to order" red={canOpen} run={to("In session")} disabled={!canOpen} />}
           {m.status === "In session" && <OpButton {...btn} label="End the meeting" confirm="This notes the time it adjourned. Votes can’t be opened after it." run={to("Ended")} />}
@@ -105,7 +105,7 @@ function ZoomSetUp({ m, btn }: { m: MeetingFull; btn: { onDone: () => void; text
 }
 
 /** Opening the call as its host, inside this page where that is switched on, and in Zoom itself always. */
-function HostZoom({ m, inCall, onCall }: { m: MeetingFull; inCall: boolean; onCall: () => void }) {
+function HostZoom({ m, onCall }: { m: MeetingFull; onCall: () => void }) {
   const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), [link, setLink] = useState<string | null>(null);
   const start = async () => {
     // The window has to open on the click itself, or the browser blocks it; its address comes a moment later.
@@ -121,13 +121,10 @@ function HostZoom({ m, inCall, onCall }: { m: MeetingFull; inCall: boolean; onCa
       setErr(boardErrorText(e));
     } finally { setBusy(false); }
   };
-  if (inCall) return null;
   return (
     <>
-      <p className="form-actions">
-        {m.callHere && <button type="button" className="btn-red" onClick={onCall}>Start Zoom here, beside the agenda</button>}
-        <button type="button" className={m.callHere ? "btn-line" : "btn-red"} disabled={busy} onClick={() => void start()}>{busy ? "Opening Zoom…" : m.callHere ? "Start it in the Zoom app instead" : "Start it on Zoom"}</button>
-      </p>
+      {m.callHere && <button type="button" className="btn-line" onClick={onCall}>Start Zoom here, beside the agenda</button>}
+      <button type="button" className="btn-line" disabled={busy} onClick={() => void start()}>{busy ? "Opening Zoom…" : m.callHere ? "Start it in the Zoom app instead" : "Start it on Zoom"}</button>
       {link && <p role="status">Your browser blocked the new window. <a className="go" href={link} target="_blank" rel="noreferrer">Open the meeting here</a></p>}
       {err && <p className="error" role="alert">{err}</p>}
     </>
@@ -180,7 +177,7 @@ function useAgenda(m: MeetingFull, reload: Reload) {
 }
 
 function Agenda({ m, reload }: { m: MeetingFull; reload: Reload }) {
-  const can = editable(m), a = useAgenda(m, reload), [plan, setPlan] = useState(false);
+  const can = editable(m), a = useAgenda(m, reload), [plan, setPlan] = useState(false), { total, starts } = agendaTimes(a.parts, m.startsAt);
   const started = m.status === "In session" || m.status === "Ended";
   const set = (k: number, v: Partial<AgendaPart>) => a.change(a.parts.map((p, i) => (i === k ? { ...p, ...v } : p)));
   const move = (k: number, by: -1 | 1) => { const next = [...a.parts], [one] = next.splice(k, 1); next.splice(k + by, 0, one); a.change(next); };
@@ -194,7 +191,7 @@ function Agenda({ m, reload }: { m: MeetingFull; reload: Reload }) {
     <>
       <Section id="agenda" title={started ? "Agenda and notes" : "Agenda"} hint={can && started ? "Write down what was said and done under each part. It becomes the minutes, with the roll call, votes and action items filled in by themselves." : undefined}>
         {can && <div className="row-actions"><button type="button" className="btn-line" aria-expanded={plan} onClick={() => setPlan((x) => !x)}>{plan ? "Done changing the order" : "Change the agenda"}</button></div>}
-        {!can ? <AgendaView m={m} /> : (
+        {!can ? <AgendaView m={m} as={started ? "minutes" : "plan"} /> : (
           <ol className="board-agenda is-edit">
             {a.parts.map((p, k) => (
               <li key={p.key}>
@@ -216,7 +213,7 @@ function Agenda({ m, reload }: { m: MeetingFull; reload: Reload }) {
                 ) : (
                   <>
                     <h3>{p.title}</h3>
-                    <p className="row-meta">{[p.minutes && `${p.minutes} minutes`, p.who].filter(Boolean).join(" · ")}</p>
+                    <p className="row-meta">{[etClock(starts[k]), p.minutes && `${p.minutes} minutes`, p.who].filter(Boolean).join(" · ")}</p>
                     {p.about && <p>{p.about}</p>}
                     {started && (
                       <div className="field">
@@ -231,6 +228,7 @@ function Agenda({ m, reload }: { m: MeetingFull; reload: Reload }) {
             ))}
           </ol>
         )}
+        {can && total > 0 && <p className="row-meta">{total} minutes in all.</p>}
         {plan && can && a.parts.length < MAX.parts && <div className="row-actions"><button type="button" className="btn-line" onClick={() => a.change([...a.parts, newPart(a.parts)])}>Add a part</button></div>}
         {bar}
       </Section>
@@ -279,7 +277,7 @@ function RollCall({ m, runs, reload }: { m: MeetingFull; runs: boolean; reload: 
   };
   return (
     <Section id="roll" title="Roll call" hint={can ? "Only someone marked present can vote. A board member who pressed “I’m here” on their own page says so here, and you still mark them." : m.status === "Planned" || m.status === "Planning" ? "This opens when the meeting is called to order." : undefined}>
-      <p><strong>{presentVoters(m)} of {m.inOffice} voting directors present.</strong> A quorum is {m.quorumNeeded}.</p>
+      {m.openedAt && <p><strong>{presentVoters(m)} of {m.inOffice} voting directors present.</strong> A quorum is {m.quorumNeeded}.</p>}
       {err && <p className="error" role="alert">{err}</p>}
       <ul className="rows">
         {seats.map((s) => {
@@ -287,8 +285,8 @@ function RollCall({ m, runs, reload }: { m: MeetingFull; runs: boolean; reload: 
           return (
             <li key={s.id}>
               <span className="work-name">{s.name}</span>
-              <span className="row-meta">{[s.office, s.voting ? "votes" : "doesn’t vote", !a?.state && a?.plan, a?.hereAt && !a.state && "says they’re here"].filter(Boolean).join(" · ")}</span>
-              {!can && <span className="status">{a?.state ? `${a.state === "Left" ? "Left early" : a.state}${a.how ? `, ${a.how.toLowerCase()}` : ""}` : "Not marked"}</span>}
+              <span className="row-meta">{[s.office, s.voting ? "votes" : "doesn’t vote", can && !a?.state && a?.plan, a?.hereAt && !a.state && "says they’re here"].filter(Boolean).join(" · ")}</span>
+              {!can && <span className="status">{a?.state ? `${a.state === "Left" ? "Left early" : a.state}${a.how ? `, ${a.how.toLowerCase()}` : ""}` : m.openedAt ? "Not marked" : a?.plan ?? "Hasn’t said yet"}</span>}
               {can && (
                 <div className="row-form chips wrap" role="group" aria-label={`${s.name}: here or not`}>
                   {HOWS.map((h) => <button key={h} type="button" className="chip" disabled={busy === s.id} aria-pressed={a?.state === "Present" && a.how === h} onClick={() => void mark(s, "Present", h)}>{h === "In person" ? "Here in person" : `Here by ${h === "Zoom" ? "Zoom" : "phone"}`}</button>)}
@@ -420,7 +418,7 @@ function Actions({ m, runs, reload }: { m: MeetingFull; runs: boolean; reload: R
 
 function Minutes({ m, runs, reload }: { m: MeetingFull; runs: boolean; reload: Reload }) {
   const btn = { onDone: () => void reload(), text: boardErrorText }, current = m.replies.filter((r) => r.version === m.minutesVersion), before = m.replies.filter((r) => r.version !== m.minutesVersion);
-  const sec = m.roles.secretary, out = m.minutesStatus === "With the board";
+  const sec = m.roles.secretary, out = m.minutesStatus === "With the board", missed = m.seats.filter((s) => s.active && !m.attendance.some((a) => a.seatId === s.id && a.state));
   if (!m.openedAt) return <Section id="minutes" title="Minutes"><p className="empty">They start when the meeting is called to order.</p></Section>;
   return (
     <>
@@ -432,6 +430,7 @@ function Minutes({ m, runs, reload }: { m: MeetingFull; runs: boolean; reload: R
             {out && <OpButton {...btn} label="Take them back" confirm="The board can’t read them until you send them again." run={() => boardApi.step("minutes", { id: m.id, out: false })} />}
           </div>
         )}
+        {runs && editable(m) && missed.length > 0 && <p className="hint">Not marked on the roll call, so not in these minutes: {missed.map((s) => s.name).join(", ")}.</p>}
         {out && <p className="hint">The board approves them with a vote at its next meeting: write a motion there about approving earlier minutes. Everyone saying they look right isn&rsquo;t an approval.</p>}
         {sec && m.status === "Ended" && out && (
           <details className="board-more">
@@ -502,7 +501,7 @@ function RecordForm({ m, fields, start, whole, reload }: { m: MeetingFull; field
 function Details({ m, reload }: { m: MeetingFull; reload: Reload }) {
   const seats = m.seats.filter((s) => s.active).map((s) => ({ value: s.id, label: s.name })), started = !!m.openedAt, voted = m.motions.some((x) => x.openedAt);
   return (
-    <>
+    <div className="board-forms">
       {!editable(m) && <p className="notice">{m.status === "Cancelled" ? "This meeting was cancelled, so nothing on it can change." : "The board has approved these minutes, so nothing on this meeting can change."}</p>}
       <Section id="when" title="When and where">
         <RecordForm m={m} reload={reload} fields={[
@@ -527,6 +526,6 @@ function Details({ m, reload }: { m: MeetingFull; reload: Reload }) {
           { name: "minutesBy", label: "Minutes prepared by", kind: "text", max: MAX.name }, { name: "nextAt", label: "Next meeting", kind: "time" },
         ]} />
       </Section>
-    </>
+    </div>
   );
 }

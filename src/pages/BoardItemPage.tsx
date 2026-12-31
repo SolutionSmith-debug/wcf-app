@@ -73,10 +73,13 @@ function OnAgenda({ i, meeting, meetings, locked, reload }: { i: ItemFull; meeti
   const ahead = meetings.filter((m) => (m.status === "Planning" || m.status === "Planned" || m.status === "In session") && m.id !== i.meetingId);
   if (i.meetingId) {
     return (
+      <>
+      {meeting && <p className="row-meta">{whenWhere(meeting)}</p>}
       <div className="row-actions">
-        <a className="go" href={BOARD_LINKS.meeting(i.meetingId)} onClick={onLink}>{meeting ? `${meeting.title}, ${whenWhere(meeting)}` : "Its meeting"}</a>
+        <a className="go" href={BOARD_LINKS.meeting(i.meetingId)} onClick={onLink}>{meeting?.title ?? "Its meeting"}</a>
         {!locked && meeting?.status !== "Ended" && <OpButton label="Take it off that agenda" run={() => boardApi.step("agenda", { id: i.id, meetingId: null })} onDone={reload} text={boardErrorText} />}
       </div>
+      </>
     );
   }
   if (!ahead.length) return <p className="hint">No meeting is planned yet. Once one is, you can put this on its agenda here.</p>;
@@ -91,7 +94,7 @@ function Asked({ i, runs, reload }: { i: ItemFull; runs: boolean; reload: () => 
   const free = i.seats.filter((s) => s.active && !rows.some((t) => t.seatId === s.id)).map((s) => ({ value: s.id, label: s.office ? `${s.name} (${s.office})` : s.name }));
   return (
     <Section id="asked" title="Who is reviewing it" count={rows.length} hint="Each one sees it on their own board pages and can write back. What they write is advice, not a vote.">
-      <TaskRows tasks={rows} seats={i.seats} links={BOARD_LINKS} empty="Nobody has been asked yet."
+      <TaskRows onItem tasks={rows} seats={i.seats} links={BOARD_LINKS} empty="Nobody has been asked yet."
         act={runs ? (t) => !t.doneOn && <OpButton label="Take them off" confirm="They won’t see it as something to do any more." run={() => boardApi.step("drop", { id: t.id })} onDone={reload} text={boardErrorText} /> : undefined} />
       {runs && free.length > 0 && <div className="row-actions"><button type="button" className="btn-line" aria-expanded={adding} onClick={() => setAdding((x) => !x)}>{adding ? "Close the form" : "Ask board members to review it"}</button></div>}
       {runs && adding && <div className="row-form"><OpForm fields={[{ name: "seatIds", label: "Who", kind: "pick", options: free, required: true }, { name: "dueOn", label: "By", kind: "date" }]} fixed={{ id: i.id }} submit="Ask them" text={boardErrorText} run={(b) => boardApi.step("assign", b)} onDone={() => { setAdding(false); reload(); }} /></div>}

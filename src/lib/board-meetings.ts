@@ -168,6 +168,18 @@ export function motionSays(m: Motion): string {
 }
 
 export const presentVoters = (m: Pick<MeetingFull, "attendance" | "seats">): number => m.attendance.filter((a) => a.state === "Present" && m.seats.some((s) => s.id === a.seatId && s.voting)).length;
+/** The roll call as the minutes say it, the same on the page and in the PDF. Someone who left early had come, so a quorum counts them; a director nobody marked is said to be that. */
+export function rollWords(m: Pick<MeetingFull, "attendance" | "seats" | "inOffice" | "quorumNeeded" | "quorumBasis">): { present: string; others: string; left: string; absent: string; quorum: string } {
+  const mark = (s: Seat) => m.attendance.find((a) => a.seatId === s.id), how = (h: string | null | undefined) => (h === "Zoom" ? "by Zoom" : h === "Phone" ? "by phone" : h === "In person" ? "in person" : null);
+  const list = (state: Attendance, voting: boolean | null) => m.seats.filter((s) => mark(s)?.state === state && (voting === null || s.voting === voting)).map((s) => { const more = [s.office, how(mark(s)?.how)].filter(Boolean).join(", "); return more ? `${s.name} (${more})` : s.name; });
+  const came = m.seats.filter((s) => s.voting && (mark(s)?.state === "Present" || mark(s)?.state === "Left")).length;
+  return {
+    present: list("Present", true).join("; "), others: list("Present", false).join("; "), left: list("Left", null).join("; "),
+    absent: [...list("Absent", true), ...m.seats.filter((s) => s.active && s.voting && !mark(s)?.state).map((s) => `${s.name} (not marked)`)].join("; "),
+    quorum: `${came >= m.quorumNeeded ? "Met" : "Not met"}: ${came} of ${m.inOffice} voting directors in office came, ${m.quorumNeeded} needed${m.quorumBasis ? ` (${m.quorumBasis})` : " (a majority of the directors in office)"}`,
+  };
+}
+
 /** Who hasn't answered an open vote: the voting directors marked present, or every one in office for a written consent. */
 export function stillToAnswer(x: Motion, seats: Seat[], attendance: MeetingFull["attendance"]): Seat[] {
   return seats.filter((s) => s.active && s.voting && !x.answered.includes(s.id) && (x.way === "Written" || attendance.some((a) => a.seatId === s.id && a.state === "Present")));

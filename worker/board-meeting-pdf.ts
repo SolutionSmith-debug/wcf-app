@@ -4,14 +4,13 @@
 //
 // Brand: red (#DB0000) only as the bar across the top of the first page; all text is black or grey.
 
-import { agendaTimes, minutesWords, seatName, type MeetingFull, type Motion, type Seat } from "../src/lib/board-meetings";
+import { agendaTimes, minutesWords, rollWords, seatName, type MeetingFull, type Motion, type Seat } from "../src/lib/board-meetings";
 import { etTime } from "./board-pdf";
 import { H, M, Pages, W } from "./pdf-pages";
 
 const GREY = "#555555", INK = "#1A1A1A";
 const clock = (iso: string | null): string => (iso ? new Date(iso).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }) + " ET" : "Not recorded");
 const longDay = (ymd: string | null): string => (ymd ? new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" }) : "Not recorded");
-const withOffice = (s: Seat): string => [s.name, s.office && s.office !== "None" ? s.office : s.voting ? "Director" : s.type ?? ""].filter(Boolean).join(", ");
 const gap = "Not recorded";
 
 /** The answer that hands someone the file. */
@@ -72,7 +71,7 @@ function voted(p: Pages, x: Motion, seats: Seat[]) {
 }
 
 export function minutesPdf(m: MeetingFull): Uint8Array {
-  const p = new Pages(), done = m.minutesStatus === "Approved" || m.minutesStatus === "Filed", bySeat = new Map(m.seats.map((s) => [s.id, s]));
+  const p = new Pages(), done = m.minutesStatus === "Approved" || m.minutesStatus === "Filed";
   top(p, "Board meeting minutes", m);
   p.para(done ? `Approved on ${longDay(m.minutesApprovedOn)}. ${m.minutesBasis ?? ""}`.trim() : `Draft${m.minutesVersion ? `, version ${m.minutesVersion}` : ""}. Not approved: nothing here is final until the board approves these minutes.`, "F2", 10.5, INK, 0, 6);
   p.field("Meeting", m.title);
@@ -83,17 +82,15 @@ export function minutesPdf(m: MeetingFull): Uint8Array {
   p.field("Recording secretary", m.recorder ?? gap);
 
   p.heading("Who was there", 13, 14);
-  const here = (state: string, voting: boolean) => m.attendance.flatMap((a) => { const s = bySeat.get(a.seatId); return s && a.state === state && s.voting === voting ? [`${withOffice(s)}${a.how ? ` (${a.how})` : ""}`] : []; });
-  p.field("Directors present", here("Present", true).join("; ") || gap);
-  p.field("Left early", [...here("Left", true), ...here("Left", false)].join("; ") || null);
-  p.field("Directors absent", [...here("Absent", true), ...m.seats.filter((s) => s.active && s.voting && !m.attendance.some((a) => a.seatId === s.id && a.state)).map((s) => `${withOffice(s)} (not marked)`)].join("; ") || "None");
-  p.field("Others from the board", here("Present", false).join("; ") || null);
+  const roll = rollWords(m);
+  p.field("Directors present", roll.present || gap);
+  p.field("Left early", roll.left || null);
+  p.field("Directors absent", roll.absent || "None");
+  p.field("Others from the board", roll.others || null);
   p.field("Guests", m.guests);
   p.field("Notice", m.noticeOn || m.noticeHow ? [m.noticeOn ? longDay(m.noticeOn) : "", m.noticeHow ?? ""].filter(Boolean).join(", ") : gap);
   p.field("Notice record", m.noticeRecord);
-  // Someone who left had been there: a quorum is counted on who was marked present at all.
-  const came = m.attendance.filter((a) => (a.state === "Present" || a.state === "Left") && bySeat.get(a.seatId)?.voting).length;
-  p.field("Quorum", `${came >= m.quorumNeeded ? "Met" : "Not met"}: ${came} of ${m.inOffice} voting directors in office came, ${m.quorumNeeded} needed${m.quorumBasis ? ` (${m.quorumBasis})` : " (a majority of the directors in office)"}`);
+  p.field("Quorum", roll.quorum);
 
   m.agenda.forEach((a, k) => {
     p.heading(`${String(k + 1).padStart(2, "0")}  ${a.title}`, 13, 14);
@@ -107,8 +104,9 @@ export function minutesPdf(m: MeetingFull): Uint8Array {
   for (const x of motions) voted(p, x, m.seats);
 
   p.heading("Action items", 13, 14);
-  if (!m.tasks.length) p.para("None.", "F3", 10.5, GREY);
-  for (const t of m.tasks) p.para(`${t.ref}  ${t.what ?? ""}. ${t.seatId ? seatName(m.seats, t.seatId) : t.person ?? "Nobody named"}${t.dueOn ? `, due ${longDay(t.dueOn)}` : ", no due date"}.`, "F1", 10.5, INK, 0, 3);
+  const todo = m.tasks.filter((t) => t.kind === "Action");
+  if (!todo.length) p.para("None.", "F3", 10.5, GREY);
+  for (const t of todo) p.para(`${t.ref}  ${t.what ?? ""}. ${t.seatId ? seatName(m.seats, t.seatId) : t.person ?? "Nobody named"}${t.dueOn ? `, due ${longDay(t.dueOn)}` : ", no due date"}.`, "F1", 10.5, INK, 0, 3);
 
   p.heading("Close", 13, 14);
   p.field("Adjourned", clock(m.adjournedAt));

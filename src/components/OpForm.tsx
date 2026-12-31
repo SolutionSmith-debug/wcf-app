@@ -184,7 +184,7 @@ export function OpButton<T>(props: { label: string; run: () => Promise<T>; onDon
     <div className="op-btn">
       {asking && <p className="small" role="status">{props.confirm}</p>}
       <div className="row-actions">
-        <button type="button" className={props.red ? "btn-red" : "btn-line"} onClick={go} disabled={busy || props.disabled}>{asking ? `Yes, ${props.label.toLowerCase()}` : props.label}</button>
+        <button type="button" className={props.red ? "btn-red" : "btn-line"} onClick={go} disabled={busy || props.disabled}>{asking ? `Yes, ${props.label.charAt(0).toLowerCase()}${props.label.slice(1)}` : props.label}</button>
         {asking && <button type="button" className="btn-line" onClick={() => setAsking(false)}>Cancel</button>}
       </div>
       {msg && <p className={msg.ok ? "ok" : "error"} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}

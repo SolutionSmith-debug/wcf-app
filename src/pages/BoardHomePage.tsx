@@ -200,7 +200,7 @@ function Members({ d, reload }: { d: BoardHome; reload: () => void }) {
   const seats = d.seats.filter((s) => s.active);
   return (
     <Section id="members" title="Members and their accounts" count={seats.length}
-      hint="Seats, titles and who may vote come from the roster. Here you say whose record a seat is, and open that person’s own board pages. They sign in with an ordinary WCF account.">
+      hint="Seats, titles and who may vote come from the roster. Here you say whose record a seat is, and open that person’s own board pages. They sign in with an ordinary WCF account: whether someone has one, and the invitation for it, are on their record’s page.">
       {!d.accountsOpen && <p className="notice">Board members&rsquo; own pages are switched off here. You can link each seat to a person now, and open the pages once they are switched on.</p>}
       {seats.length === 0 ? <p className="empty">The roster has nobody on it yet.</p> : <ul className="rows">{seats.map((s) => <Member key={s.id} s={s} on={d.accountsOpen} reload={reload} />)}</ul>}
     </Section>
@@ -217,8 +217,8 @@ function Member({ s, on, reload }: { s: Seat; on: boolean; reload: () => void })
       <span className="row-meta">{[s.office, s.type, s.voting ? "votes" : "doesn’t vote", s.verified ? "verified" : "not verified on the roster yet"].filter(Boolean).join(" · ")}</span>
       <span className={s.open ? "status is-open" : "status"}>{s.open ? "Pages open" : s.personId ? "Pages closed" : "No person linked"}</span>
       <div className="row-form">
-        {s.personId && <p className="row-meta">This seat is <PersonLink id={s.personId} name={s.person ?? "a person in Salesforce"} />{s.open && " Whether they have a WCF account, and the invitation for one, are on their page."}</p>}
-        <div className="row-actions">
+        <div className="row-actions board-seat">
+          {s.personId && <span className="row-meta">Their record: <PersonLink id={s.personId} name={s.person ?? "a person in Salesforce"} /></span>}
           {s.personId && !s.open && on && <OpButton label="Open their board pages" confirm={`${s.person ?? "This person"} will see the board’s meetings, items, minutes and chat${s.voting ? ", and can vote" : ""}. No email goes out.`} run={() => save({ contactId: s.personId!, open: true })} onDone={reload} text={boardErrorText} />}
           {s.open && <OpButton label="Close their board pages" confirm="They can’t open the board’s pages from now on. Their votes and messages stay on record." run={() => save({ contactId: s.personId!, open: false })} onDone={reload} text={boardErrorText} />}
           {!s.open && <button type="button" className="btn-line" aria-expanded={finding} onClick={() => setFinding((x) => !x)}>{finding ? "Close" : s.personId ? "Link someone else" : "Link their record"}</button>}
