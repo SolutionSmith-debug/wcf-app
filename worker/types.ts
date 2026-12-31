@@ -567,15 +567,12 @@ export interface PersonRow {
   possibleDuplicate?: boolean;
 }
 
+/** For staff members' agents only (agent-tools.ts). The Participants page has its own list (participants.ts). */
 export interface IntakeData {
   asOf: string;
   recentDays: number;
   newInterest: Block<PersonRow>;
-  /** Interest form in, not invited yet. Missing (like assessed) while Salesforce doesn't send it. */
-  interested?: Block<PersonRow>;
   invited: Block<PersonRow>;
-  /** Intake done, not on the class list yet. */
-  assessed?: Block<PersonRow>;
   awaitingCohort: Block<PersonRow>;
   newIntake: Block<PersonRow>;
 }

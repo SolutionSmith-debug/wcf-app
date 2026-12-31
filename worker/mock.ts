@@ -178,7 +178,7 @@ export function mockPerson(id: string, track: TrackKey | null = null): PersonDat
   const hasDog = mine.some((o) => o.track === "k9");
   // A donor: nothing on file in a program.
   const none = id === "003SAMPLE0000031";
-  // The same days and steps as mockIntake, so the People list and a person's page agree.
+  // The same days and steps as participants-sample.ts, so the Participants list and a person's page agree.
   const form = { "1": 12, "3": 21, "4": 1, "5": 5 }[id.slice(-1)] ?? 110;
   const inClass = id.endsWith("2"), intake = inClass ? 100 : id.endsWith("1") ? 2 : id.endsWith("3") ? 15 : null;
   const tracks: PersonData["tracks"] = [
@@ -331,8 +331,6 @@ export function mockIntake(): IntakeData {
       row("003SAMPLE0000005", "Intake Invited", 5, { possibleDuplicate: true }),
       row("003SAMPLE0000004", "Intake Invited", 1, { possibleDuplicate: false }),
     ]),
-    interested: block([]),
-    assessed: block([row("003SAMPLE0000003", "Assessed", 21)]),
     awaitingCohort: block([row("003SAMPLE0000001", "Awaiting Cohort", 12)]),
     newIntake: block([row("003SAMPLE0000001", "Intake completed", 2)]),
   };

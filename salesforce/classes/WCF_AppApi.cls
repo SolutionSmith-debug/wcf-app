@@ -64,9 +64,10 @@ global with sharing class WCF_AppApi {
                 return;
             }
             // Someone on a track opens their own track's pages only, whatever else their Salesforce access would show.
-            if ((route == 'intake' || route == 'resiliency') && WCF_AppTracks.closed(WCF_AppTracks.RESILIENCY)) { send(403, err('forbidden')); return; }
+            if ((route == 'intake' || route == 'participants' || route == 'resiliency') && WCF_AppTracks.closed(WCF_AppTracks.RESILIENCY)) { send(403, err('forbidden')); return; }
             if (route == 'k9' && WCF_AppTracks.closed(WCF_AppTracks.K9)) { send(403, err('forbidden')); return; }
             if (route == 'intake') { send(200, WCF_AppViews.intake()); return; }
+            if (route == 'participants') { send(200, WCF_Participants.page()); return; }
             if (route == 'resiliency') { send(200, WCF_AppViews.resiliency()); return; }
             if (route == 'k9') { send(200, WCF_AppViews.k9()); return; }
             if (route == 'systems') { send(200, WCF_AppViews.systems()); return; }

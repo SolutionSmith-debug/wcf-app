@@ -101,28 +101,6 @@ export interface Block<T> {
   rows: T[];
 }
 
-export interface PersonRow {
-  personId: string;
-  name: string;
-  status: string;
-  date: string | null;     // YYYY-MM-DD
-  days: number | null;     // days since that date
-  possibleDuplicate?: boolean;
-}
-
-export interface IntakeData {
-  asOf: string;
-  recentDays: number;
-  newInterest: Block<PersonRow>;
-  /** Interest form in, not invited yet. Missing (like assessed) while Salesforce doesn't send it. */
-  interested?: Block<PersonRow>;
-  invited: Block<PersonRow>;
-  /** Intake done, not on the class list yet. */
-  assessed?: Block<PersonRow>;
-  awaitingCohort: Block<PersonRow>;
-  newIntake: Block<PersonRow>;
-}
-
 /** by: what matched, a name, the email or a phone number. phone: the number that matched, only when one did. */
 export interface SearchRow {
   id: string; name: string; email: string | null; place: string | null; status: string | null;
