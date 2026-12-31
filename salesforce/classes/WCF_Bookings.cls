@@ -158,15 +158,25 @@ public without sharing class WCF_Bookings {
         List<WCF_Booking_Kind__c> ks = Database.query('SELECT ' + KIND_FIELDS + ' FROM WCF_Booking_Kind__c WHERE Id = :id');
         return ks.isEmpty() ? null : ks[0];
     }
+    /** Asked once in a request: a booking looks at what someone can book twice, and being in a program can take six queries. */
+    @TestVisible static Map<Id, Boolean> programs = new Map<Id, Boolean>(), handlers = new Map<Id, Boolean>();
+    static Boolean fits(WCF_Booking_Kind__c k, Id cid) {
+        if (k.Who__c == 'program') {
+            if (!programs.containsKey(cid)) programs.put(cid, WCF_MemberEvents.inProgram(cid) == true);
+            return programs.get(cid);
+        }
+        if (k.Who__c == 'handlers') {
+            if (!handlers.containsKey(cid)) handlers.put(cid, WCF_Training.isHandler(cid));
+            return handlers.get(cid);
+        }
+        return k.Who__c == 'everyone';
+    }
     /** What this person can book. */
     public static List<WCF_Booking_Kind__c> kindsFor(Id cid) {
         List<WCF_Booking_Kind__c> out = new List<WCF_Booking_Kind__c>();
-        Boolean program, handler;
         for (WCF_Booking_Kind__c k : Database.query('SELECT ' + KIND_FIELDS + ' FROM WCF_Booking_Kind__c WHERE On__c = true ORDER BY Name LIMIT 50')) {
             if (String.isBlank(k.Hours__c)) continue;   // a long text can't be asked for in the query
-            if (k.Who__c == 'program' && program == null) program = WCF_MemberEvents.inProgram(cid) == true;
-            if (k.Who__c == 'handlers' && handler == null) handler = WCF_Training.isHandler(cid);
-            if (k.Who__c == 'everyone' || (k.Who__c == 'program' && program) || (k.Who__c == 'handlers' && handler)) out.add(k);
+            if (fits(k, cid)) out.add(k);
         }
         return out;
     }
