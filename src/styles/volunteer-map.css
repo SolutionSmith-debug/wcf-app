@@ -52,6 +52,11 @@
   .am-n { font-size: 16px; }
   .am-us .am-n { font-size: 13px; }
 }
+/* counties: the donor map's picture in this page's shades */
+.vm-county { --geo-1: var(--g1); --geo-2: var(--g2); --geo-3: var(--g3); --geo-4: var(--g4); --geo-5: var(--g5); }
+.vm-county .geo-0 { fill: var(--g0); }
+.vm-nozip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.vm-split + .hint { margin-top: 16px; }
 .vm-key { margin-top: 16px; }
 .am-swatch-0 { background: var(--g0); }
 .am-swatch-picked { background: #DB0000; border-color: #DB0000; }
