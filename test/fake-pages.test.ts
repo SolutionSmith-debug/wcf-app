@@ -41,7 +41,9 @@ describe("emails that carry a code", () => {
 describe("how every email looks", () => {
   const KINDS: MailKind[] = ["invite", "signup", "exists", "device", "reset", "changed", "passkey", "reminder", "news", "message"];
   const pictures = Object.keys(import.meta.glob("../public/email/**/*.png")).map((f) => f.replace("../public", ""));
-  const links = (html: string) => [...html.matchAll(/ (?:href|src)="([^"]+)"/g)].map((m) => m[1]);
+  /** Everything an email opens or loads, without the emergency box's own phone numbers. */
+  const CALLS = ["tel:988", "sms:838255", "tel:911"];
+  const links = (html: string) => [...html.matchAll(/ (?:href|src)="([^"]+)"/g)].map((m) => m[1]).filter((l) => !CALLS.includes(l));
 
   it("has a picture for the header and every button", () => {
     for (const f of ["header", ...Object.values(BUTTONS).map((b) => b.file)]) expect(pictures).toContain(`${PICTURES}/${f}.png`);
@@ -57,7 +59,8 @@ describe("how every email looks", () => {
     for (const l of links(html)) expect(l).not.toContain("123456");
     expect(/<div style="display:none[^>]*>([^<]*)</.exec(html)![1]).not.toContain("123456");
     expect(text).toContain(`${APP}/is-it-wcf`);
-    expect(html + text).not.toMatch(/resiliency|service dog|veteran/i);
+    // The crisis line's own name says nothing about who the email is for.
+    expect((html + text).replaceAll("Veterans Crisis Line", "")).not.toMatch(/resiliency|service dog|veteran/i);
   });
   it("sends no main button with a code that belongs to the page that asked for it", () => {
     for (const kind of ["signup", "device", "reset"] as const) expect(render(kind, APP, "123456").html).not.toContain("/member/signin\"");
@@ -69,6 +72,14 @@ describe("how every email looks", () => {
     expect(m.html).toContain('alt="Create your account"');
     expect(m.text).toContain("About the WCF app: It's your own place");
     expect(m.text).toContain(`Create your account: ${APP}/join`);
+  });
+  // Seth, Dec 31 2026: invitations carry the emergency numbers. The words are the ones he was shown.
+  it("gives someone invited the numbers to call in a crisis, as words and as links", () => {
+    const m = render("invite", APP, "123456");
+    expect(m.text).toContain("In crisis right now? Call 988 and press 1, or text 838255, for the Veterans Crisis Line, day or night. If anyone is in immediate danger, call 911.");
+    for (const to of ["tel:988", "sms:838255", "tel:911"]) expect(m.html).toContain(`href="${to}"`);
+    expect(m.html).not.toMatch(/\[Call|\]\(tel/);
+    expect(render("reset", APP, "123456").text).not.toContain("988");
   });
 });
 
