@@ -116,6 +116,9 @@ export function mockPair(keep: string, gone: string): unknown {
   return { asOf: new Date().toISOString(), state: "new", open: true, decider: null, anyAdmin: true, own: true, blocked: null, compare: compare(keep, gone, {}) };
 }
 
+/** Asked under this person's own name, or under the login they share, as Salesforce sees it. */
+const mine = (m: M, me: string) => m.by === me || m.by === ME;
+
 function find(id: string): M {
   return all().find((m) => m.id === id) ?? missing();
 }
@@ -124,8 +127,8 @@ export function mockOneMerge(me: string, id: string): unknown {
   const before = m.state === "waiting" || m.state === "approved";
   const n = Object.values(PEOPLE[m.gone].counts).reduce((a, b) => a + b, 0);
   return {
-    asOf: new Date().toISOString(), id: m.id, ref: m.ref, state: m.state, open: true, decider: null, anyAdmin: true, own: m.by === me, blocked: null, keepId: m.keep, keepName: nameOf(m.keep), goneId: m.state === "merged" ? null : m.gone, goneName: nameOf(m.gone),
-    askedBy: m.by, askedOn: at(m.asked), canMerge: m.state === "approved" && m.by === me, canUndo: m.state === "merged",
+    asOf: new Date().toISOString(), id: m.id, ref: m.ref, state: m.state, open: true, decider: null, anyAdmin: true, own: mine(m, me), blocked: null, keepId: m.keep, keepName: nameOf(m.keep), goneId: m.state === "merged" ? null : m.gone, goneName: nameOf(m.gone),
+    askedBy: m.by, askedOn: at(m.asked), canMerge: m.state === "approved" && mine(m, me), canUndo: m.state === "merged",
     request: { id: "a0XSAMPLE0001006", ref: "APR-01006", reason: m.reason, note: null, decidedBy: m.approved === undefined ? null : m.approvedBy ?? LEAD, decidedOn: m.approved === undefined ? null : at(m.approved), expiresOn: m.approved === undefined ? null : day(m.approved - 7) },
     ...(before ? { compare: compare(m.keep, m.gone, m.picks, m.id), changed: false }
       : { rows: compared(m.keep, m.gone, m.picks), moved: n, notesFull: false, mergedOn: m.merged === undefined ? null : at(m.merged), mergedBy: m.mergedBy }),
