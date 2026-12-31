@@ -34,7 +34,7 @@ export function staffParent(r: Route, track: TrackKey | null = null): Parent | n
   switch (r.name) {
     case "home": case "menu": case "login": case "legal": case "realWcf": case "phoneIcon": case "member": case "tag": return null;
     case "work": return r.filter ? { href: "/work", label: "Everything waiting" } : HOME;
-    case "person": case "mergePair": case "merge": return { href: "/people", label: "People" };
+    case "person": case "mergePair": case "merge": return { href: "/people", label: "Participants" };
     case "teams": case "classNotes": return { href: `/resiliency?cohort=${encodeURIComponent(r.cohort)}`, label: "the class" };
     case "runClass": return { href: `/resiliency${r.cohort ? `?cohort=${encodeURIComponent(r.cohort)}` : ""}`, label: "Resiliency" };
     case "classRecords": return { href: `/resiliency/run${r.cohort ? `?cohort=${encodeURIComponent(r.cohort)}` : ""}`, label: "Run a class" };
