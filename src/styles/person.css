@@ -45,3 +45,10 @@
 @media (max-width: 560px) {
   .fu-head > button { width: 100%; }
 }
+
+/* Inviting several people to the app at once (components/InviteMany.tsx). */
+.invite-pick { border: 0; margin: 0 0 16px; padding: 0; }
+.invite-pick legend { font-weight: 700; padding: 0; margin-bottom: 8px; }
+.invite-names { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 0 20px; margin-top: 8px; }
+.invite-names .check { min-height: 44px; align-items: center; }
+.invite-names .check span { min-width: 0; overflow-wrap: anywhere; }

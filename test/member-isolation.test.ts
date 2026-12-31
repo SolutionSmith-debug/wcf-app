@@ -7,11 +7,11 @@ import { APP, Browser, CONTACT_A, CONTACT_B, GOOD_PHOTO, GOOD_PW, json, outside 
 import { FakeSalesforce, FakeStripe, GOOD, PDF as APP_PDF } from "./application-helpers";
 import { forgetHeldToken } from "../worker/member-data";
 import { forgetForm } from "../worker/application-data";
-import { createInvite } from "../worker/member-store";
+import { createInvite, renewInvite } from "../worker/member-store";
 import { SoftPasskey } from "./passkey-fake";
 import { todayEt } from "../worker/member-data";
 import { pollInterest } from "../worker/interest";
-import { mails } from "./member-helpers";
+import { lastCode, mails, notCode } from "./member-helpers";
 import { checkinFake, ck, resetCheckins } from "./checkin-fake";
 import { DOG_A, HANDBOOK_TYPES, JPEG, MP4, PDF, cookie, dogHealthFake, fake, handlerFake, putPart, receiptFields, resetFake, sendForm, today, placeToken } from "./handler-fake";
 import { PHOTO_PATH, pf, photoDoc, photoFake, resetPhotos, testJpeg } from "./photo-fake";
@@ -1569,7 +1569,7 @@ describe("staff invitations", () => {
     const r = await post(cookie, `invite/${CONTACT_A}`, { email: "someone.else@example.org" });
     expect(await r.json()).toMatchObject({ account: { state: "invited" }, held: true });
     const [m] = await mails(e);
-    expect(m).toMatchObject({ to: "ann@example.org", subject: "You have something waiting from WCF" });
+    expect(m).toMatchObject({ to: "ann@example.org", subject: "Set up your Warriors Choice Foundation account" });
     expect(m.text).toContain(`${APP}/join`);
     expect(m.subject + m.text).not.toMatch(/resiliency|assessment|ptsd|veteran.?s? program|service dog/i);
     const person = await (await call(e, `${APP}/api/person/${CONTACT_A}`, { cookie })).json<{ account: unknown }>();
@@ -1601,6 +1601,38 @@ describe("staff invitations", () => {
     await join(CONTACT_A, "ann@example.org");
     expect(await (await post(cookie, `invite/${CONTACT_A}`)).json()).toEqual({ error: "has_account" });
     expect((await call(e, `${APP}/api/accounts/invite/${CONTACT_A}`, { method: "POST", cookie })).status).toBe(403);
+  });
+});
+
+describe("an invitation's code", () => {
+  const tryCode = (code: string) => new Browser(e).post("/api/member/join", { email: "ann@example.org", code, password: GOOD_PW, accept: true, photo: GOOD_PHOTO });
+  const again = async () => { await env.DB.exec("DELETE FROM throttle"); expect((await new Browser(e).post("/api/member/join/resend", { email: "ann@example.org" })).status).toBe(200); return renewInvite(e, "ann@example.org"); };
+  const wrong = (code: string, n: number) => notCode(code, n);
+
+  it("is the same in every email about it, so an older email works too", async () => {
+    salesforce();
+    const first = (await createInvite(e, { contactId: CONTACT_A, email: "ann@example.org", source: "form" }))!;
+    expect(await again()).toBe(first);
+    expect(await lastCode(e, "ann@example.org")).toBe(first);
+    // Somebody else's is another one, and so is a new invitation's.
+    expect(await createInvite(e, { contactId: CONTACT_B, email: "bo@example.org", source: "form" })).not.toBe(first);
+    expect((await tryCode(first)).status).toBe(200);
+  });
+
+  it("gives nobody more guesses by asking for the email again, and changes once the tries are used up", async () => {
+    salesforce();
+    const first = (await createInvite(e, { contactId: CONTACT_A, email: "ann@example.org", source: "form" }))!;
+    for (let i = 1; i <= 4; i++) { expect((await tryCode(wrong(first, i))).body.error).toBe("bad_invite"); await env.DB.exec("DELETE FROM throttle"); }
+    expect(await again()).toBe(first);
+    expect((await tryCode(wrong(first, 5))).body.error).toBe("bad_invite");
+    await env.DB.exec("DELETE FROM throttle");
+    // Five wrong ones: the right one is no use now either, and the next email has a new code.
+    expect((await tryCode(first)).body.error).toBe("bad_invite");
+    const next = (await again())!;
+    expect(next).not.toBe(first);
+    await env.DB.exec("DELETE FROM throttle");
+    expect((await tryCode(first)).body.error).toBe("bad_invite");
+    expect((await tryCode(next)).status).toBe(200);
   });
 });
 

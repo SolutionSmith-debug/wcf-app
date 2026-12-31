@@ -24,6 +24,7 @@ import { useMock } from "./data";
 import { handleSfError, isSfId, requireSession, sfAnswer, source, type C } from "./guard";
 import { staffDue } from "./handler-staff";
 import { mockMyTrack, myTrack } from "./my-track";
+import { countToCall } from "./member-store";
 import { ChatPeople } from "./team-chat-people";
 import { SalesforceError, apex } from "./salesforce";
 import { shopConfigured } from "./shop";
@@ -195,6 +196,12 @@ async function accountsToCheck(env: Env, area: "accounts" | "signups"): Promise<
   return [item(area, area, { title, n: r.n }, r.oldest ? etDay(r.oldest * 1000) : null, null)];
 }
 
+/** Every daily reminder went out and there is still no account (invite-reminders.ts): staff call. */
+async function accountsToCall(env: Env): Promise<TodoItem[]> {
+  const { n, since } = await countToCall(env);
+  return n ? [item("toCall", "toCall", { title: `${some(n, "person", "people")} to call about their app account`, detail: "They had every reminder", n }, since ? etDay(since * 1000) : null, null)] : [];
+}
+
 async function dogRecords(c: C): Promise<TodoItem[]> {
   return (await staffDue(c)).items.slice(0, MAX_ROWS).map((d) =>
     item("dogRecords", `${d.handlerId}:${d.what}:${d.dueOn}`, { title: `${d.dogName}: ${d.what}`, detail: `Handler: ${d.handlerName}` }, null, d.dueOn));
@@ -221,9 +228,9 @@ todo.get("/", async (c) => {
     trouble = e;
     note("followups", e);
   }
-  const [sf, dogs, accounts, signups] = await Promise.allSettled([
+  const [sf, dogs, accounts, signups, toCall] = await Promise.allSettled([
     mock ? Promise.resolve(mockTodo(mockMyTrack(c.env).track)) : apex<unknown>(c.env, s, "GET", "/todo/list"), dogRecords(c),
-    accountsToCheck(c.env, "accounts"), accountsToCheck(c.env, "signups"),
+    accountsToCheck(c.env, "accounts"), accountsToCheck(c.env, "signups"), accountsToCall(c.env),
   ]);
   if (sf.status === "rejected") note("list", sf.reason);
   // Nothing from Salesforce at all: say so, rather than show a list that looks short.
@@ -246,7 +253,7 @@ todo.get("/", async (c) => {
       else out.withOthers[w.track] = (out.withOthers[w.track] ?? 0) + 1;
     }
   } else out.failed.push("followups");
-  for (const [area, r] of [["dogRecords", dogs], ["accounts", accounts], ["signups", signups]] as const) {
+  for (const [area, r] of [["dogRecords", dogs], ["accounts", accounts], ["signups", signups], ["toCall", toCall]] as const) {
     // Salesforce refuses dog records to whoever may not work in them. App accounts are the app's own: an interest form's go by
     // track, and anyone can approve a volunteer's or donor's.
     if (area !== "signups" && (area !== "dogRecords" || mock) && got.tracks.length > 0 && !got.tracks.includes(TODO_AREAS[area].track)) continue;

@@ -37,6 +37,7 @@ import { PracticePage } from "./PracticePage";
 import { ForumPage } from "./ForumPage";
 import { GraduatesPage } from "./GraduatesPage";
 import { HoursLinkPage } from "./HoursLinkPage";
+import { StopRemindersPage } from "./StopRemindersPage";
 import { HomePage } from "./HomePage";
 import { MessagesPage } from "./MessagesPage";
 import { NearbyPage } from "./NearbyPage";
@@ -129,6 +130,8 @@ export default function MemberApp({ page: at, n, all, event, tab, lift, mine, vi
   if (page === "signup") return <SignUp onIn={onIn} />;
   // A volunteer's own link works without an account, signed in or not.
   if (page === "hours") return <HoursLinkPage />;
+  // So does the link that stops the reminders to create an account.
+  if (page === "stopReminders") return <StopRemindersPage />;
   if (page === "reset") return <Reset onIn={onIn} />;
   if (state.kind === "loading") return <div className="boot" aria-busy="true" />;
   if (state.kind === "out") return <SignIn ended={state.ended} onIn={onIn} />;

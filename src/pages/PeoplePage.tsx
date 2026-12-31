@@ -2,7 +2,9 @@ import "../styles/person.css";
 import { useMemo, useState } from "react";
 import { ApiError, api, errorText } from "../lib/api";
 import { shortDate, timeOfDay } from "../lib/format";
+import { REMINDERS_MOST } from "../lib/invites";
 import { STAGES, recentList, stageList, type StageKey } from "../lib/intake";
+import { telHref } from "../lib/dog-tag";
 import { useMyTrack } from "../lib/my-track";
 import { onLink, restate } from "../lib/router";
 import { standingWords } from "../lib/standing";
@@ -49,6 +51,7 @@ export function PeoplePage({ stage }: { stage: StageKey | null }) {
       </PersonFind>
 
       <AccountsToApprove signupsOnly={!intakeToo} />
+      {intakeToo && <ToCallList />}
       {intake.err && <LoadError err={intake.err} retry={intake.retry} />}
       {intakeToo && !d && !intake.err && <p className="empty">Loading…</p>}
       {d && <OnTheWay d={d} stage={stage} />}
@@ -122,6 +125,44 @@ function Recent({ d }: { d: IntakeData }) {
         </FirstRows>
       </details>
     </section>
+  );
+}
+
+/**
+ * Whoever had every daily reminder and still has no account (Seth, Dec 31 2026: "14 days, then staff call"). Everyone shows, because someone has
+ * to act on each. Hidden when there is nobody.
+ */
+function ToCallList() {
+  const { data, err: unread, reload } = useData(() => api.toCall(), "to-call", { keep: true, text: unreadText });
+  const { list, used } = useKeepPlace<HTMLUListElement>(data);
+  const [err, setErr] = useState<string | null>(null);
+  if (!data && unread) return <p className="error" role="alert">Couldn&rsquo;t check who to call about their app account. {unread} <button type="button" className="link-btn" onClick={reload}>Try again</button></p>;
+  if (!data || data.total === 0) return null;
+  const called = (id: string, i: number) => {
+    setErr(null);
+    api.reminders(id, "called").then(() => { used(i); reload(); }).catch((e) => setErr(errorText(e)));
+  };
+  return (
+    <Section id="to-call" title="Call them about their app account" count={data.total}
+      hint={`These people were invited, got ${REMINDERS_MOST} reminders and still have no account. Call them, and send a new code from their page if they want one.`}>
+      {err && <p className="error" role="alert">{err}</p>}
+      <ul ref={list} className="rows">
+        {data.rows.map((r, i) => (
+          <li key={r.personId}>
+            <PersonLink id={r.name ? r.personId : null} name={r.name ?? "A record you can't open"} />
+            <span className="row-meta">Invited {shortDate(r.invited)}{r.name && !r.phone && !r.doNotContact && " · No phone number on file"}</span>
+            {r.doNotContact && <span className="row-note">Marked do not contact in Salesforce. Don&rsquo;t call them.</span>}
+            {r.name && (
+              <div className="row-actions">
+                {r.phone && <a className="link-btn" href={telHref(r.phone)}><span className="sr-only">Call {r.name}, </span>{r.phone}</a>}
+                <button type="button" className="btn-line rec" onClick={() => called(r.personId, i)}>{r.doNotContact ? "Take off the list" : "Called"}<span className="sr-only">: {r.name}</span></button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      {data.total > data.rows.length && <p className="hint">Showing the {data.rows.length} who have waited longest. The other {data.total - data.rows.length} show as these are done.</p>}
+    </Section>
   );
 }
 

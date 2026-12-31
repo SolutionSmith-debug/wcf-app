@@ -2,6 +2,7 @@ import type { Answers, FormDef } from "./form";
 import type { ReferenceCounts } from "./dog-review";
 
 // Mirror of worker/types.ts data contract (kept separate: client and worker typecheck apart).
+import type { Reminders } from "./invites";
 import type { DogStage, FollowUp, ResStage } from "./journey";
 import type { MyTrack, TrackKey } from "./tracks";
 import type { Trying } from "./trying";
@@ -68,6 +69,8 @@ export interface AccountStatus {
   since: string | null; lastSignIn: string | null; codeExpires: string | null; reason: string | null;
   /** Waiting for approval: an interest form, or their own sign-up with the name they typed. */
   from: "form" | "signup" | null; typedName: string | null;
+  /** Invited, and no account yet: the daily reminders. */
+  reminders: Reminders | null;
 }
 /** from: an interest form, or someone signing up by themselves (then typedName is the name they gave). */
 export interface ReviewRow { id: string; personId: string; name: string | null; reason: string; at: string; from: "form" | "signup"; typedName: string | null }

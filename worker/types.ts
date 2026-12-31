@@ -1,5 +1,7 @@
 // Cloudflare bindings + shared types for the WCF web app Worker.
 
+import type { Reminders } from "../src/lib/invites";
+
 /** Cloudflare's rate limiting binding. */
 export interface Counter {
   limit(o: { key: string; delta?: number }): Promise<{ success: boolean }>;
@@ -100,6 +102,8 @@ export interface Env {
   BOOKS_FROM?: string;
   /** "1" = send the account email when a new interest form arrives. */
   INTEREST_INVITES?: string;
+  /** "1" sends the daily reminder to people who were invited and have no account yet (invite-reminders.ts). A day ("2027-01-05") sends it from that day on. */
+  INVITE_REMINDERS?: string;
   /** "1" = members can open the service dog application. Only once WCF_MemberApplication and its fields are in that org. */
   MEMBER_APPLY?: string;
   /**
@@ -380,6 +384,8 @@ export interface AccountStatus {
   /** Waiting for approval: an interest form, or their own sign-up with the name they typed. */
   from: "form" | "signup" | null;
   typedName: string | null;
+  /** Invited, and no account yet: the daily reminders (invite-reminders.ts). */
+  reminders: Reminders | null;
 }
 /** An email held in the outbox while real sending is off. Admins only. */
 export interface OutboxMail { id: number; at: string; to: string; subject: string; text: string }

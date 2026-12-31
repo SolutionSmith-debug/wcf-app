@@ -106,7 +106,7 @@ export function memberRecord(r: Route): string | null {
 export function memberParent(r: Route, home: string): Parent | null {
   if (r.name !== "member") return null;
   switch (r.page) {
-    case "home": case "signin": case "hours": return null;
+    case "home": case "signin": case "hours": case "stopReminders": return null;
     case "reset": case "signup": case "join": return { href: "/member/signin", label: "sign-in" };
     case "training": return r.n === undefined ? { href: "/member", label: home } : { href: "/member/training", label: "all modules" };
     case "checks": return r.n === undefined ? { href: "/member", label: home } : { href: "/member/checks", label: "all weeks" };
