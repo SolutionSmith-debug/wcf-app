@@ -2,7 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { shortDate, todayEt } from "../../lib/format";
 import { plusDays } from "../../lib/dog-health";
 import {
-  BLANK_PLAN, EXTRAS_SHARE, FOOD_MAX, LB_PER_KG, LOG_BACK_DAYS, MUSCLES, NOT_ADVICE, PLAN_LIMITS, SCALE_FACTORS, SCALE_WEIGHTS, STAGES, SUPPLEMENT_MAX, VET_MAX, batchSums, oz, planSums, restingKcal,
+  BLANK_PLAN, EXTRAS_SHARE, FOOD_MAX, LB_PER_KG, LOG_BACK_DAYS, MUSCLES, NOT_ADVICE, PLAN_LIMITS, SCALE_FACTORS, SCALE_WEIGHTS, STAGES, SUPPLEMENT_MAX, VET_MAX, batchSums, mealWords, noExtras, oz, planSums, restingKcal,
   type FeedingBook, type FeedingPlan, type PlanSums,
 } from "../../lib/feeding";
 import { Section } from "../Section";
@@ -33,7 +33,7 @@ export function FeedingPlanTab({ name, book, edit }: { name: string; book: Pick<
           <From p={plan} s={s} />
         </Section>
       ) : <p className="empty">No feeding plan yet.</p>}
-      {plan && s && open === null && <Scale kcalKg={plan.foodKcalKg} />}
+      {plan && s && open === null && <Scale kcalKg={s.mainG === null ? null : plan.foodKcalKg} />}
       {plan && s && open === null && <Batch mainKcal={s.mainKcal} />}
       {book.earlier.length > 0 && open === null && (
         <Section id="plan-before" title="Earlier plans" count={book.earlier.length} fold={`The last one started ${shortDate(book.earlier[0].startsOn)}.`}>
@@ -55,14 +55,18 @@ function missing(p: FeedingPlan): string[] {
     p.stage === null && "life stage", p.weightLb === null && "weight", p.vetKcal === null && p.factor === null && "energy factor, or your vet’s calories", p.foodKcalKg === null && "the main food’s calories in a kilogram", p.meals === null && "meals a day",
   ].filter((x): x is string => typeof x === "string");
 }
+/** Why there is no amount yet, and what to do about it. */
 function said(p: FeedingPlan, s: PlanSums): string {
   switch (s.state) {
+    case "newborn": return "The app gives no amounts for a newborn. Go by your vet’s own plan.";
+    case "nursing": return "For a dog that is breeding or nursing, the amount has to come from your vet. Fill in the calories a day your vet gave you.";
     case "incomplete": return `Still to fill in: ${missing(p).join(", ")}.`;
-    case "treats": return "Training food needs its calories in a kilogram, and whether it comes out of the main food. Until then the amounts can’t be worked out.";
-    case "extras_over": return "The extras alone reach the whole day’s calories. Check the numbers.";
-    case "extras_share": return `Extras are ${pct(s.share)} of the day. From ${EXTRAS_SHARE * 100}% on, ask your vet if the food still balances.`;
-    case "special": return "At this life stage, have your vet look at the plan before you use it.";
-    case "ready": return "Everything needed is filled in.";
+    case "extras_blank": return "Say whether anything is fed besides the main food, and its calories. Until then there’s no amount.";
+    case "treats": return "Training food needs to say where it comes from, and its calories in a kilogram if it’s on top of the main food. Until then there’s no amount.";
+    case "extras_over": return "The extras alone reach the whole day’s calories, so there’s no amount of main food to give. Check the numbers.";
+    case "rewards_over": return "The rewards that come out of the main food are more than the whole day’s main food. Check the numbers.";
+    case "extras_share": return `Extras are ${pct(s.share)} of the day. From ${EXTRAS_SHARE * 100}% on, the food may no longer balance, so there’s no amount until your vet has looked at this plan. Then fill in the day they did.`;
+    case "ready": return p.vetOn === null ? "Everything needed is filled in. It’s an estimate until your vet has looked at it." : `Your vet looked at this plan on ${shortDate(p.vetOn)}.`;
   }
 }
 function Result({ p, s }: { p: FeedingPlan; s: PlanSums }) {
@@ -71,8 +75,8 @@ function Result({ p, s }: { p: FeedingPlan; s: PlanSums }) {
       <dl className="facts">
         <Fact label="Calories a day">{s.target === null ? "Not yet" : n0(s.target)}</Fact>
         <Fact label="Main food a day" sub={s.mainG !== null && `${n1(oz(s.mainG))} oz`}>{s.mainG === null ? "Not yet" : `${n0(s.mainG)} g`}</Fact>
-        <Fact label="Each meal" sub={s.mealG !== null && `${n1(oz(s.mealG))} oz, ${p.meals} a day`}>{s.mealG === null ? "Not yet" : `${n0(s.mealG)} g`}</Fact>
-        <Fact label="Extras" sub={s.share !== null && `${pct(s.share)} of the day`}>{s.extras === null ? "None" : `${n0(s.extras)} cal`}</Fact>
+        <Fact label="Each meal" sub={s.mealsG !== null && `${n1(oz(s.mealsG[0]))} oz, ${s.mealsG.length} a day${s.rewardsG > 0 ? `, with ${n0(s.rewardsG)} g kept back for rewards` : ""}`}>{s.mealsG === null ? "Not yet" : mealWords(s.mealsG)}</Fact>
+        <Fact label="Extras" sub={s.share !== null && s.extras! > 0 && `${pct(s.share)} of the day`}>{s.extras === null ? "Not yet" : s.extras === 0 ? "None" : `${n0(s.extras)} cal`}</Fact>
       </dl>
       <p className={s.state === "ready" ? undefined : "notice-plain"}><strong>{said(p, s)}</strong></p>
       <p className="hint">{NOT_ADVICE}</p>
@@ -89,33 +93,41 @@ function From({ p, s }: { p: FeedingPlan; s: PlanSums }) {
     ["Body condition", p.body !== null && `${p.body} of 9`], ["Muscle", p.muscle], ["Calories at rest", s.resting !== null && n0(s.resting)],
     ["Energy factor", p.factor !== null && (p.vetKcal === null ? p.factor : `${p.factor} (not used: your vet gave a number)`)], ["Calories a day from your vet", p.vetKcal !== null && n0(p.vetKcal)],
     ["Main food", p.food], ["Its calories in a kilogram", p.foodKcalKg !== null && n0(p.foodKcalKg)], ["Meals a day", p.meals],
-    ["Supplements and toppers", p.supplement], ["Their calories", p.supplementKcal !== null && n0(p.supplementKcal)],
-    ["Training food 1", treat(p.treatOneG, p.treatOneKcalKg, p.treatOneInMain)], ["Training food 2", treat(p.treatTwoG, p.treatTwoKcalKg, p.treatTwoInMain)], ["Other reward calories", p.rewardKcal !== null && n0(p.rewardKcal)],
-    ["The other food instead", s.otherG !== null && `${n0(s.otherG)} g a day in place of the main food (${n0(p.otherKcalKg!)} calories a kilogram)`], ["What your vet said", p.vet],
+    ["Besides the main food", noExtras(p) && "Nothing"], ["Supplements and toppers", p.supplement], ["Their calories", p.supplementKcal !== null && !noExtras(p) && n0(p.supplementKcal)],
+    ["Training food 1", treat(p.treatOneG, p.treatOneKcalKg, p.treatOneInMain)], ["Training food 2", treat(p.treatTwoG, p.treatTwoKcalKg, p.treatTwoInMain)], ["Other reward calories", p.rewardKcal !== null && !noExtras(p) && n0(p.rewardKcal)],
+    ["The other food instead", s.otherG !== null && `${n0(s.otherG)} g a day in place of the main food (${n0(p.otherKcalKg!)} calories a kilogram)`], ["Your vet looked at this plan", p.vetOn !== null && shortDate(p.vetOn)], ["What your vet said", p.vet],
   ];
   return <dl className="dog-facts">{rows.filter(([, v]) => v !== null && v !== false && v !== "").map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{v}</dd></div>)}</dl>;
 }
 
 // ── the form ─────────────────────────────────────────────────────────────────
 
-function read(v: Typed): { p: FeedingPlan; wrong: Typed } {
+/** The boxes for what is fed besides the main food. "No" to that question is a 0 for all of it, and unanswered is blank. */
+const EXTRA_BOXES = ["supplement", "supplementKcal", "rewardKcal", "treatOneG", "treatOneKcalKg", "treatOneInMain", "treatTwoG", "treatTwoKcalKg", "treatTwoInMain"] as const;
+function read(typed: Typed): { p: FeedingPlan; wrong: Typed } {
+  const v = typed.extras === "yes" ? typed : { ...typed, ...Object.fromEntries(EXTRA_BOXES.map((k) => [k, typed.extras === "no" && (k === "supplementKcal" || k === "rewardKcal") ? "0" : ""])) };
   const { n, wrong } = numbersIn(v, PLAN_LIMITS);
   return {
     p: {
-      ...n, startsOn: orNull(v.startsOn), stage: orNull(v.stage) as FeedingPlan["stage"], muscle: orNull(v.muscle) as FeedingPlan["muscle"], food: orNull(v.food), supplement: orNull(v.supplement), vet: orNull(v.vet),
+      ...n, startsOn: orNull(v.startsOn), stage: orNull(v.stage) as FeedingPlan["stage"], muscle: orNull(v.muscle) as FeedingPlan["muscle"], food: orNull(v.food), supplement: orNull(v.supplement), vet: orNull(v.vet), vetOn: orNull(v.vetOn),
       treatOneInMain: yesNo(v.treatOneInMain), treatTwoInMain: yesNo(v.treatTwoInMain),
     },
     wrong,
   };
 }
+/** Anything the amounts come from is different now, so a vet hasn't looked at these numbers. */
+const changed = (a: FeedingPlan, b: FeedingPlan) => (Object.keys(BLANK_PLAN) as (keyof FeedingPlan)[]).some((k) => k !== "vet" && k !== "vetOn" && k !== "goalLb" && k !== "otherKcalKg" && a[k] !== b[k]);
 
 function PlanForm({ was, fix, first, edit, onDone }: { was: FeedingPlan | null; fix: boolean; first: boolean; edit: Edit; onDone: () => void }) {
-  const today = todayEt(), f = useForm(asTyped({ ...(was ?? BLANK_PLAN), startsOn: fix ? was?.startsOn : today }));
-  const { p, wrong } = read(f.v), s = planSums(p), extra = was !== null && [was.supplementKcal, was.supplement, was.treatOneG, was.treatTwoG, was.rewardKcal].some((x) => x !== null);
+  const today = todayEt(), extras = !was ? "" : noExtras(was) ? "no" : EXTRA_BOXES.some((k) => was[k] !== null) ? "yes" : "";
+  const f = useForm({ ...asTyped({ ...(was ?? BLANK_PLAN), startsOn: fix ? was?.startsOn : today, vetOn: fix ? was?.vetOn : null }), extras });
+  const { p, wrong } = read(f.v), s = planSums(p);
   const save = (e: FormEvent) => {
     e.preventDefault();
     if (p.startsOn === null) wrong.startsOn = "Pick the day this plan starts.";
     if (p.weightLb === null && !wrong.weightLb) wrong.weightLb = "Type the dog’s weight. The rest can wait.";
+    if (p.vetOn !== null && p.vetOn > today) wrong.vetOn = "Pick today or an earlier day.";
+    else if (fix && was?.vetOn && was.vetOn < today && p.vetOn === was.vetOn && changed(was, p)) wrong.vetOn = "The plan is different now. Fill in the day your vet looked at the new numbers, or clear this box.";
     if (f.check(wrong)) void edit.save("plan", { plan: p }, "Plan saved.").then((ok) => { if (ok) onDone(); });
   };
   const treat = (one: "treatOne" | "treatTwo", n: number) => (
@@ -123,7 +135,7 @@ function PlanForm({ was, fix, first, edit, onDone }: { was: FeedingPlan | null; 
       <legend>Training food {n}</legend>
       <div className="feed-grid">
         <Num f={f} k={`${one}G`} label="Grams a day" />
-        <Num f={f} k={`${one}KcalKg`} label="Calories in a kilogram" />
+        <Num f={f} k={`${one}KcalKg`} label="Calories in a kilogram" hint="Only if it’s on top." />
         <YesNo f={f} k={`${one}InMain`} label="Where does it come from?" yes="Out of the main food" no="On top of it" />
       </div>
     </fieldset>
@@ -159,21 +171,32 @@ function PlanForm({ was, fix, first, edit, onDone }: { was: FeedingPlan | null; 
           <Num f={f} k="meals" label="Meals a day" whole />
         </div>
       </fieldset>
-      <details className="more" open={extra || undefined}>
-        <summary>Supplements, toppers, training food and rewards</summary>
-        <div className="feed-grid">
-          <Words f={f} k="supplement" label="Supplements and toppers" hint="What, and how much." max={SUPPLEMENT_MAX} />
-          <Num f={f} k="supplementKcal" label="Their calories a day" />
-          <Num f={f} k="rewardKcal" label="Other reward calories a day" />
-        </div>
-        {treat("treatOne", 1)}
-        {treat("treatTwo", 2)}
-      </details>
+      <fieldset className="feed-part">
+        <legend>Besides the main food</legend>
+        <div className="feed-grid"><YesNo f={f} k="extras" label="Does the dog get treats, toppers, supplements or training food?" /></div>
+        {f.v.extras === "yes" && (
+          <>
+            <div className="feed-grid feed-more">
+              <Words f={f} k="supplement" label="Supplements and toppers" hint="What, and how much." max={SUPPLEMENT_MAX} />
+              <Num f={f} k="supplementKcal" label="Their calories a day" hint="0 if none." />
+              <Num f={f} k="rewardKcal" label="Other reward calories a day" hint="0 if none." />
+            </div>
+            {treat("treatOne", 1)}
+            {treat("treatTwo", 2)}
+          </>
+        )}
+      </fieldset>
       <details className="more" open={was?.otherKcalKg != null || undefined}>
         <summary>Compare with another food</summary>
         <div className="feed-grid"><Num f={f} k="otherKcalKg" label="The other food’s calories in a kilogram" hint="Shows how much of it would take the main food’s place. Never both." /></div>
       </details>
-      <Words f={f} k="vet" label="What your vet said (optional)" hint="About the dog’s feeding only." max={VET_MAX} area />
+      <fieldset className="feed-part">
+        <legend>Your vet</legend>
+        <div className="feed-grid">
+          <Day f={f} k="vetOn" label="Day your vet looked at this plan" hint="Leave blank until they have." min={plusDays(today, -730)} max={today} optional />
+          <Words f={f} k="vet" label="What your vet said (optional)" hint="About the dog’s feeding only." max={VET_MAX} area />
+        </div>
+      </fieldset>
       <div aria-live="polite"><h3 className="feed-h">This works out to</h3><Result p={p} s={s} /></div>
       {edit.said}
       <div className="row-actions">
@@ -224,7 +247,7 @@ function Batch({ mainKcal }: { mainKcal: number | null }) {
         <Num f={f} k="kcalKg" label="Or calories in a kilogram" hint="Only if you don’t have the line above." />
       </div>
       <div aria-live="polite">
-        {bad ? <p className="field-error feed-batch">{bad}</p> : mainKcal === null ? <p className="empty">The plan needs its calories first.</p> : (
+        {bad ? <p className="field-error feed-batch">{bad}</p> : mainKcal === null ? <p className="empty">The plan has no amount yet.</p> : (
           <dl className="facts feed-batch">
             <Fact label="Of the batch a day" sub={b.dayG !== null && `${n1(oz(b.dayG))} oz, for ${kcal(mainKcal)}`}>{b.dayG === null ? "Not yet" : `${n0(b.dayG)} g`}</Fact>
             <Fact label="Whole days it lasts">{b.days === null ? "Not yet" : n0(b.days)}</Fact>

@@ -47,7 +47,7 @@ const words = (max: number): Rule => (x) => (typeof x === "string" && x.length <
 const numbers = (l: Record<string, Bounds>): Record<string, Rule> => Object.fromEntries(Object.entries(l).map(([k, v]) => [k, number(v)]));
 
 const PLAN: Record<string, Rule> = {
-  ...numbers(PLAN_LIMITS), startsOn: (x) => (isDay(x) ? x : undefined), stage: pick(STAGES), muscle: pick(MUSCLES), food: words(FOOD_MAX), supplement: words(SUPPLEMENT_MAX), vet: words(VET_MAX),
+  ...numbers(PLAN_LIMITS), startsOn: (x) => (isDay(x) ? x : undefined), vetOn: (x) => (isDay(x) ? x : undefined), stage: pick(STAGES), muscle: pick(MUSCLES), food: words(FOOD_MAX), supplement: words(SUPPLEMENT_MAX), vet: words(VET_MAX),
   treatOneInMain: yesNo, treatTwoInMain: yesNo,
 };
 const DAY: Record<string, Rule> = { ...numbers(DAY_LIMITS), water: yesNo, appetite: pick(APPETITES), recovery: pick(RECOVERIES), muscle: pick(MUSCLES), note: words(NOTE_MAX) };
@@ -73,7 +73,7 @@ const recent = (d: unknown, today: string): d is string => isDay(d) && d <= toda
 /** A plan needs the day it starts and the dog's weight; the rest can wait. */
 export function planFrom(x: unknown, today: string): (FeedingPlan & { startsOn: string }) | null {
   const p = strict(x, PLAN, BLANK_PLAN);
-  return p && p.weightLb !== null && recent(p.startsOn, today) ? { ...p, startsOn: p.startsOn } : null;
+  return p && p.weightLb !== null && recent(p.startsOn, today) && (p.vetOn === null || p.vetOn <= today) ? { ...p, startsOn: p.startsOn } : null;
 }
 export function dayFrom(x: unknown, today: string): Omit<FeedingDay, "targetKcal" | "foodKcalKg"> | null {
   const { day, ...rest } = obj(x), d = strict(rest, DAY, BLANK_DAY);
