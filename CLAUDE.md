@@ -263,6 +263,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Dog food (same call; `/member/dog-food` from My dog, a tab on the staff Dogs page; `src/lib/dog-food.ts`, `worker/dog-food.ts`): off for handlers unless `DOG_FOOD` is "1", and not in Production before a
   vet reads it. Every line has a public source listed on the page. Never a brand to buy, an amount for one dog, or a dose. A barcode is read on the device; only its number goes to Open
   Pet Food Facts, from the Worker, never who asked. Anyone can edit that list, so the page says to go by the bag. Nothing looked up is kept.
+- WCF's nutrition and feeding handbook (Seth, Dec 30 2026: "Get this on the live app.", "It's approved."; `src/components/DogHandbook.tsx`, `worker/dog-handbook.ts`, Apex `WCF_DogHandbook`): on Dog food for handlers and a
+  tab on the staff Dogs page, with the PDF and the Excel tracker to download. It has no switch: it shows once its text is in that org. Unlike the food guide it names brands and amounts, because WCF wrote and approved it. Its
+  words and numbers are WCF's: in Salesforce only, never in this repo (the sample is about a hike), and changed only when WCF sends a new version. Never add a line of our own, and never say a vet approved it: nobody told us
+  so. Where it is loaded, the food guide leaves out its own ages (`ages`), because the two differ on how many meals. Never an agent tool.
 - Red here is only a main button, where you are, or late. Totals, week bars and done ticks are grey or black.
 
 ## Emergency patch (Seth and A.J., Dec 24 2026)

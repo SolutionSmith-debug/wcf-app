@@ -2,6 +2,7 @@
 import { env } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
+import { HANDBOOK, HANDBOOK_TYPES } from "./handler-fake";
 import { json, outside } from "./member-helpers";
 import { heatFrom } from "../worker/dog-health";
 import { shapeDog, shapeDogLabs, shapeDogs } from "../worker/dogs";
@@ -209,6 +210,29 @@ describe("the staff routes", () => {
       ["dog.heat_added", DOG, "ok"], ["dog.heat_seen", HEAT, "ok"], ["dog.heat_removed", HEAT, "ok"], ["dog.parents", DOG, "ok"],
     ]);
     expect(JSON.stringify(rows)).not.toMatch(/private|Swelling/);
+  });
+
+  it("the nutrition handbook: its text piece by piece, its files as downloads, and only what is really there", async () => {
+    let answer: () => Response = () => json({ handbook: HANDBOOK, files: ["xlsx", "leak"], note: "leak" });
+    const ck = await signIn(() => answer()), get = (p: string, cookie: string | undefined = ck) => call(E(), `${APP}/api/dogs/handbook${p}`, { cookie });
+    expect((await call(E(), `${APP}/api/dogs/handbook`)).status).toBe(401);
+    const r = await get("");
+    expect(r.status).toBe(200);
+    const text = await r.text();
+    expect(JSON.parse(text)).toMatchObject({ book: { steps: [{ title: "Sample part", notes: [{ kind: "p", text: "Sample text." }] }] }, files: ["xlsx"] });
+    expect(text).not.toContain("leak");
+    // Not loaded yet: no text and no files, whatever else is there.
+    answer = () => json({ handbook: null, files: ["pdf"] });
+    expect(await (await get("")).json()).toEqual({ book: null, files: [] });
+    answer = () => new Response("a workbook", { headers: { "Content-Type": HANDBOOK_TYPES.xlsx } });
+    const f = await get("/xlsx");
+    expect([f.status, f.headers.get("Content-Type"), f.headers.get("Content-Disposition"), await f.text()]).toEqual([200, HANDBOOK_TYPES.xlsx, 'attachment; filename="WCF-canine-feeding-tracker.xlsx"', "a workbook"]);
+    // A file of another kind is not passed on, nor is a name that isn't one of the two.
+    expect((await get("/pdf")).status).toBe(502);
+    expect((await get("/docx")).status).toBe(404);
+    answer = () => json({ error: "forbidden" }, 403);
+    expect((await get("")).status).toBe(403);
+    expect((await get("/pdf")).status).toBe(403);
   });
 
   it("a DNA report: the whole of it goes on, and the log gets the dog only", async () => {

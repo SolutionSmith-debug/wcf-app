@@ -1,4 +1,4 @@
-/* A training module's lesson (src/member/Lesson.tsx): one slide at a time, its written part under it. */
+/* A training module's lesson (src/member/Lesson.tsx): one slide at a time, its written part under it. The nutrition handbook uses the written part's look (.ls-notes). */
 .ls-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
 .ls-pick label { font-weight: 700; }
 .ls-pick select { flex: 1 1 240px; }
@@ -23,8 +23,8 @@
 
 .ls-notes { max-width: 72ch; margin-top: 20px; overflow-wrap: anywhere; }
 .ls-notes-head { margin: 0 0 8px; color: var(--muted); font-size: 14px; font-weight: 700; }
-.ls-notes h4 { font-size: 18px; margin: 24px 0 6px; }
-.ls-notes :is(h5, h4.ls-small) { font-size: 16px; line-height: 1.3; font-weight: 700; margin: 14px 0 4px; }
+.ls-notes :is(h3, h4) { font-size: 18px; margin: 24px 0 6px; }
+.ls-notes :is(h5, .ls-small) { font-size: 16px; line-height: 1.3; font-weight: 700; margin: 14px 0 4px; }
 .ls-notes p { margin: 0 0 12px; }
 .ls-notes :is(ul, ol) { margin: 0 0 12px; padding-left: 24px; }
 .ls-notes li { margin-bottom: 6px; }
@@ -67,3 +67,8 @@
 .mod-path a:focus-visible { outline-offset: -3px; }
 .mod-path .tab-state { display: flex; align-items: center; gap: 4px; }
 .mod-path svg { flex: none; }
+
+/* The nutrition handbook (src/components/DogHandbook.tsx): the written part's look, one folded panel to a part. Its text is wide enough for tables. */
+.handbook .fold-body.ls-notes { max-width: none; margin-top: 0; }
+.handbook .ls-notes > :is(p, ul, ol, .ls-call) { max-width: 72ch; }
+.handbook .ls-notes > :first-child { margin-top: 4px; }

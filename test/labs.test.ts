@@ -194,7 +194,7 @@ describe("the staff page Blood work", () => {
     const ck = await signIn(() => json(person));
     for (const method of ["POST", "PUT", "DELETE"]) expect((await call(E(), `${APP}/api/labs/${PERSON}`, { cookie: ck, write: true, method, body: "{}" })).status).toBeGreaterThanOrEqual(400);
     expect(asked).toEqual([]);
-    expect(agentTools).not.toMatch(/labs|dna|dog-food/i);
+    expect(agentTools).not.toMatch(/labs|dna|dog-food|handbook/i);
   });
 });
 

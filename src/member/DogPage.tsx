@@ -96,7 +96,7 @@ function HandlerPages({ info, patch, food, onEnd, onChanged }: { info: HandlerIn
       <p className="lede-sub">Send WCF your training photos and videos, dog expense receipts and dog records.</p>
       {patch && <p><a className="go" href="/member/dog-emergency" onClick={onLink}>Emergency patch, insurance and training record</a></p>}
       <p><a className="go" href="/member/dog-health" onClick={onLink}>Health and travel</a> <span className="muted">Heats, shots, lab results, DNA and travel papers.</span></p>
-      {food && <p><a className="go" href="/member/dog-food" onClick={onLink}>Dog food</a> <span className="muted">What to feed by age, and what&rsquo;s in a bag by its barcode.</span></p>}
+      {(food || info.handbook) && <p><a className="go" href="/member/dog-food" onClick={onLink}>Dog food</a> <span className="muted">{info.handbook ? "WCF’s handbook: how much to feed, puppies, supplements and the daily schedule." : "What to feed by age, and what’s in a bag by its barcode."}</span></p>}
       <DueReminders items={info.reminders} onAdd={(due) => show("record", due)} />
       <ul className="dog-btns" aria-label="What do you want to do?">
         {(Object.keys(CHOICES) as Choice[]).map((c) => (

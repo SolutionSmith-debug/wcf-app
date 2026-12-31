@@ -13,6 +13,7 @@ import { sampleOnce } from "./save-key";
 import { now } from "./session";
 import { sampleWeather, shapeWhere, type WhereSaved } from "./training-weather";
 import type { Env } from "./types";
+import type { DogHandbook, HandbookFile } from "../src/lib/dog-handbook";
 import {
   AMOUNT_MAX, DUE_FOR_MAX, NAME_MAX, NOTE_MAX, VENDOR_MAX, categoriesFor, dueReminders, dueWhat, isAmount, isDay,
   type DueRecord, type DueReminder, type HandlerDog, type Expense, type ExpensePeriod, type HandlerInfo, type HandlerUpload, type HandlerUploads, type ReceiptTotals, type UploadKind,
@@ -20,6 +21,7 @@ import {
 import {
   MINUTES_MAX, REMOVE_DAYS, SKILLS_MAX, SKILL_MAX_LEN, isPercent, type CommandInfo, type CommandLevel, type PracticeDog, type PracticeLog, type PracticeSession,
 } from "../src/lib/practice";
+import { handbookDownload, mockHandbook, mockHandbookFile, shapeHandbook } from "./dog-handbook";
 import { mockHasPhoto } from "./dog-photo";
 import { SAMPLE_COMMANDS, SAMPLE_LESSON, SAMPLE_LEVELS } from "./practice-sample";
 import { MAX_MODULE } from "./training";
@@ -136,7 +138,7 @@ export class Refused extends Error {
 /** Today's day in Eastern time (WCF's day), YYYY-MM-DD. */
 export const etToday = (at = Date.now()): string => new Date(at).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 
-interface Me { handler: boolean; dogs: { id: string; name: string; photo: boolean }[]; reminders: DueReminder[] }
+interface Me { handler: boolean; dogs: { id: string; name: string; photo: boolean }[]; reminders: DueReminder[]; handbook: boolean }
 
 /** Salesforce's "me" answer, re-shaped: their dogs (with Salesforce ids, never sent to the browser) and their reminders today. */
 async function me(env: Env, contactId: string, mock: boolean, today = etToday()): Promise<Me> {
@@ -159,7 +161,7 @@ async function me(env: Env, contactId: string, mock: boolean, today = etToday())
     records.push({ dogKey: r.dogId, category: cat, date: isDay(r.takenOn) ? r.takenOn : null, dueOn: isDay(r.dueOn) ? r.dueOn : null, dueFor: str(r.dueFor, DUE_FOR_MAX), sentAt });
   }
   const reminders = handler ? dueReminders(records, today).map((r) => ({ dog: names.get(r.dogKey)!, what: dueWhat(r), category: r.category!, dueFor: r.dueFor, dueOn: r.dueOn, days: r.days })) : [];
-  return { handler, dogs, reminders };
+  return { handler, dogs, reminders, handbook: raw.handbook === true };
 }
 
 /** A handler is a member who is the recipient on a pending or active placement. Their dogs come from those placements. */
@@ -167,7 +169,7 @@ export async function handlerInfo(env: Env, contactId: string, mock: boolean): P
   const m = await me(env, contactId, mock);
   const dogs: HandlerDog[] = [];
   for (const d of m.dogs) dogs.push({ ref: await makeRef(env, { p: "dog", c: contactId, i: d.id }), name: d.name, photo: d.photo });
-  return m.handler ? { handler: true, dogs, reminders: m.reminders } : { handler: false, dogs };
+  return m.handler ? { handler: true, dogs, reminders: m.reminders, handbook: m.handbook } : { handler: false, dogs };
 }
 
 /** For the daily reminder run: this handler's reminders on that day (nothing for someone who isn't a handler now). */
@@ -500,6 +502,24 @@ export async function commandLesson(env: Env, contactId: string, skill: string, 
   return shapeLesson(raw.lesson);
 }
 
+/** WCF's nutrition handbook (dog-handbook.ts): for handlers, and the same for each of them. */
+export async function handlerHandbook(env: Env, contactId: string, mock: boolean): Promise<DogHandbook> {
+  return shapeHandbook(mock ? mockHandbook() : own(await call(env, "/handbook", { contact: contactId }), contactId));
+}
+export async function handlerHandbookFile(env: Env, contactId: string, f: HandbookFile, mock: boolean): Promise<Response> {
+  if (mock) return handbookDownload(mockHandbookFile(f), f);
+  const res = await serviceCall(env, HANDLER_BASE + "/handbook/file", { contact: contactId, file: f }, undefined, FILE_TIMEOUT_MS);
+  if (res.status === 404) throw new SalesforceError("not_found", "not found");
+  if (res.status === 400) throw new Refused(str(obj(await res.json().catch(() => null)).error, 40) ?? "rejected");
+  if (!res.ok) throw new SalesforceError(res.status === 403 ? "forbidden" : "upstream", `handbook file ${res.status}`);
+  if (res.headers.get("X-WCF-Contact") !== contactId) {
+    await res.body?.cancel();
+    console.error("member_record_mismatch");
+    throw new SalesforceError("upstream", "file was for a different record");
+  }
+  return handbookDownload(res, f);
+}
+
 export async function removePractice(env: Env, contactId: string, id: string, mock: boolean): Promise<void> {
   const raw = mock
     ? mockRemovePractice(contactId, id)
@@ -529,7 +549,7 @@ function mockMe(contactId: string): Record<string, unknown> {
   if (isSampleSupporter(contactId)) return { contactId, handler: false, dogs: [], records: [] };
   const records = mockRows(contactId).filter((r) => r.kind === "Dog document")
     .map((r) => ({ dogId: r.dogId, category: r.category, takenOn: r.takenOn, dueOn: r.dueOn ?? null, dueFor: r.dueFor ?? null, createdDate: r.createdDate }));
-  return { contactId, handler: true, dogs: [SAMPLE_DOG], records };
+  return { contactId, handler: true, dogs: [SAMPLE_DOG], records, handbook: true };
 }
 /** Last year's, so a whole year is there to look at whatever day it is: years back, day, category, amount, store, note. */
 const SAMPLE_RECEIPTS: [number, string, string, number, string | null, string | null][] = [
