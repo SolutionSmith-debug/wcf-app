@@ -3,7 +3,7 @@ import { shortDate, todayEt } from "../../lib/format";
 import { plusDays } from "../../lib/dog-health";
 import { KIND_WORDS, LIBRARY_HINT, MAIN_KINDS, covers, forMain, forTraining, fullName, type Claim, type FoodItem } from "../../lib/dog-foods";
 import {
-  BLANK_PLAN, FOOD_MAX, LOG_BACK_DAYS, MEALS_MAX, MUSCLES, NOT_ADVICE, PLAN_LIMITS, STAGES, SUPPLEMENT_MAX, VET_MAX, WORKLOADS, bookSums, foodRef, mealWords, noExtras, oz, stateWords, timesOf,
+  BLANK_PLAN, EXTRAS_SHARE, FOOD_MAX, HOW_WORKED_OUT, LOG_BACK_DAYS, MEALS_MAX, MUSCLES, PLAN_LIMITS, STAGES, SUPPLEMENT_MAX, VET_MAX, WORKLOADS, bookSums, foodRef, mealWords, noExtras, oz, stateWords, timesOf,
   type FeedingBook, type FeedingPlan, type PlanSums,
 } from "../../lib/feeding";
 import type { Edit } from "./FeedingTracker";
@@ -19,8 +19,8 @@ export function Result({ p, s }: { p: FeedingPlan; s: PlanSums }) {
         <Fact label="Each meal" sub={s.mealsG !== null && `${n1(oz(s.mealsG[0]))} oz, ${s.mealsG.length} a day${s.rewardsG > 0 ? `, with ${n0(s.rewardsG)} g kept back for rewards` : ""}`}>{s.mealsG === null ? "Not yet" : mealWords(s.mealsG)}</Fact>
         <Fact label="Extras" sub={s.share !== null && s.extras! > 0 && `${pct(s.share)} of the day`}>{s.extras === null ? "Not yet" : s.extras === 0 ? "None" : `${n0(s.extras)} cal`}</Fact>
       </dl>
-      <p className={s.state === "ready" ? undefined : "notice-plain"}><strong>{stateWords(p, s, shortDate)}</strong></p>
-      <p className="hint">{NOT_ADVICE}</p>
+      <p className={s.state === "ready" && s.share! < EXTRAS_SHARE ? undefined : "notice-plain"}><strong>{stateWords(p, s)}</strong></p>
+      {s.state === "ready" && <p className="hint">{HOW_WORKED_OUT}</p>}
     </div>
   );
 }
@@ -42,7 +42,7 @@ function read(typed: Typed, foods: FoodItem[]): { p: FeedingPlan; wrong: Typed }
   const times = at.length && at.every((t) => t) && new Set(at).size === at.length ? sorted.join(",") : null;
   return {
     p: {
-      ...n, times, stage, startsOn: orNull(v.startsOn), muscle: orNull(v.muscle) as FeedingPlan["muscle"], workload: orNull(v.workload) as FeedingPlan["workload"], supplement: orNull(v.supplement), vet: orNull(v.vet), vetOn: orNull(v.vetOn),
+      ...n, times, stage, startsOn: orNull(v.startsOn), muscle: orNull(v.muscle) as FeedingPlan["muscle"], workload: orNull(v.workload) as FeedingPlan["workload"], supplement: orNull(v.supplement), vet: orNull(v.vet),
       food: orNull(v.food), foodRef: orNull(v.foodRef), foodKind: orNull(v.foodKind) as FeedingPlan["foodKind"],
       // A checked label says who the food is for. Where that depends on the dog's size, the person says.
       complete: (lib && covers(lib.claim, stage)) ?? yesNo(v.complete),
@@ -51,9 +51,6 @@ function read(typed: Typed, foods: FoodItem[]): { p: FeedingPlan; wrong: Typed }
     wrong,
   };
 }
-/** What can be different without the amounts being: a vet's day still holds for the rest. */
-const SAME_AMOUNTS: readonly (keyof FeedingPlan)[] = ["vet", "vetOn", "goalLb", "otherKcalKg", "workload", "times", "body", "muscle"];
-const changed = (a: FeedingPlan, b: FeedingPlan) => (Object.keys(BLANK_PLAN) as (keyof FeedingPlan)[]).some((k) => !SAME_AMOUNTS.includes(k) && a[k] !== b[k]);
 const CLAIM_WORDS: Record<Claim, string> = {
   "Adult dogs": "for adult dogs", Puppies: "for puppies", "All life stages": "for all life stages", "All life stages, but not large-breed puppies": "for all life stages, but not large-breed puppies", "Not complete": "not a complete food",
 };
@@ -61,7 +58,7 @@ const CLAIM_WORDS: Record<Claim, string> = {
 export function PlanForm({ book, foods, fix, edit, onDone }: { book: Pick<FeedingBook, "plan" | "copy">; foods: FoodItem[]; fix: boolean; edit: Edit; onDone: () => void }) {
   const today = todayEt(), was = book.plan, extras = !was ? "" : noExtras(was) ? "no" : EXTRA_BOXES.some((k) => was[k] !== null) ? "yes" : "";
   const f = useForm({
-    ...asTyped({ ...(was ?? BLANK_PLAN), startsOn: fix ? was?.startsOn : today, vetOn: fix ? was?.vetOn : null }), extras, ...Object.fromEntries(TIMES.map((k, i) => [k, timesOf(was)[i] ?? ""])),
+    ...asTyped({ ...(was ?? BLANK_PLAN), startsOn: fix ? was?.startsOn : today }), extras, ...Object.fromEntries(TIMES.map((k, i) => [k, timesOf(was)[i] ?? ""])),
   });
   /** A second training food is asked about only once someone says there is one. */
   const [two, setTwo] = useState(was !== null && EXTRA_BOXES.some((k) => k.startsWith("treatTwo") && was[k] !== null));
@@ -70,11 +67,9 @@ export function PlanForm({ book, foods, fix, edit, onDone }: { book: Pick<Feedin
     e.preventDefault();
     if (p.startsOn === null) wrong.startsOn = "Pick the day this plan starts.";
     if (p.weightLb === null && !wrong.weightLb) wrong.weightLb = "Type the dog’s weight. The rest can wait.";
-    if (p.vetOn !== null && p.vetOn > today) wrong.vetOn = "Pick today or an earlier day.";
-    else if (fix && was?.vetOn && was.vetOn < today && p.vetOn === was.vetOn && changed(was, p)) wrong.vetOn = "The plan is different now. Fill in the day your vet looked at the new numbers, or clear this box.";
     if (f.check(wrong)) void edit.save("plan", { copy: book.copy, plan: p }, "Plan saved.").then((ok) => { if (ok) onDone(); });
   };
-  const lib = picked(f.v.foodRef, foods), meals = p.meals ?? 0;
+  const lib = picked(f.v.foodRef, foods), meals = p.meals ?? 0, nursing = p.stage === "Breeding or nursing";
   return (
     <form className="stack feed-form" noValidate onSubmit={save}>
       {was && <p className="hint">{fix ? "This puts right the plan that is running. Days logged since it started are held against the new numbers." : "The plan until now stays under Earlier plans."}</p>}
@@ -92,12 +87,18 @@ export function PlanForm({ book, foods, fix, edit, onDone }: { book: Pick<Feedin
       </fieldset>
       <fieldset className="feed-part">
         <legend>Energy</legend>
-        <p className="hint">Calories at rest times the energy factor makes the day&rsquo;s calories. A number from your vet is used in place of both.</p>
+        <p className="hint">Calories at rest times the energy factor makes the day&rsquo;s calories.</p>
         <div className="feed-grid">
-          <Num f={f} k="factor" label="Energy factor" hint="From your vet or WCF’s handbook." />
-          <Num f={f} k="vetKcal" label="Calories a day from your vet (optional)" />
-          <Num f={f} k="vetWeightLb" label="Weight your vet said to use (optional)" />
+          <Num f={f} k="factor" label="Energy factor" hint="WCF’s handbook lists them." />
         </div>
+        <details className="more" open={nursing || (was !== null && (was.vetKcal ?? was.vetWeightLb ?? was.vet) !== null) || undefined}>
+          <summary>If a vet gave you numbers</summary>
+          <div className="feed-grid">
+            <Num f={f} k="vetKcal" label={nursing ? "Calories a day from your vet" : "Calories a day from your vet (optional)"} hint={nursing ? undefined : "Used in place of the app’s own."} />
+            <Num f={f} k="vetWeightLb" label="Weight your vet said to use (optional)" />
+            <Words f={f} k="vet" label="What your vet said (optional)" hint="About the dog’s feeding only." max={VET_MAX} area />
+          </div>
+        </details>
       </fieldset>
       <fieldset className="feed-part">
         <legend>Main food</legend>
@@ -145,13 +146,6 @@ export function PlanForm({ book, foods, fix, edit, onDone }: { book: Pick<Feedin
         <summary>Compare with another food</summary>
         <div className="feed-grid"><Num f={f} k="otherKcalKg" label="The other food’s calories in a kilogram" hint="Shows how much of it would take the main food’s place. Never both." /></div>
       </details>
-      <fieldset className="feed-part">
-        <legend>Your vet</legend>
-        <div className="feed-grid">
-          <Day f={f} k="vetOn" label="Day your vet looked at this plan" hint="Leave blank until they have." min={plusDays(today, -730)} max={today} optional />
-          <Words f={f} k="vet" label="What your vet said (optional)" hint="About the dog’s feeding only." max={VET_MAX} area />
-        </div>
-      </fieldset>
       <div aria-live="polite"><h3 className="feed-h">This works out to</h3><Result p={p} s={s} /></div>
       {edit.said}
       <div className="row-actions">

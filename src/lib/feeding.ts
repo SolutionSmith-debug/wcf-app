@@ -3,8 +3,8 @@
 //
 // The sums and the limits are those of WCF's own tracker workbook (Seth, Dec 30 2026) and of the workbook of rules for this app
 // (Seth, Dec 31 2026), which is the stricter one: where the two differ it wins, so an amount is held back rather than shown with a
-// warning. test/feeding.test.ts holds both against their numbers. Everything is worked out from what the person typed: it's a
-// starting point to take to a vet, and the pages say so.
+// warning. test/feeding.test.ts holds both against their numbers. One rule was changed since: nothing waits for a vet's look, and no
+// page asks for one (Seth, Dec 31 2026: "We will just auto-calculate"). Everything is worked out from what the person typed.
 // Never fill in a number nobody typed, name a brand, or suggest a change to what a dog eats. The energy formula, 70 x kg^0.75, is
 // the usual one for a dog at rest.
 
@@ -23,7 +23,7 @@ export type Unit = (typeof UNITS)[number];
 export const UNIT_WORDS: Record<Unit, string> = { g: "grams", "oz wt": "ounces (weight)", "lb wt": "pounds", mL: "milliliters", "fl oz": "fluid ounces", count: "pieces" };
 
 export const LB_PER_KG = 2.20462262, G_PER_OZ = 28.349523125, G_PER_LB = 453.59237;
-/** Treats, toppers and supplements from this share of the day's calories on are worth a vet's look. */
+/** WCF's handbook keeps treats, toppers and supplements under this share of the day's calories. */
 export const EXTRAS_SHARE = 0.1;
 /** A day's calories inside this band of the target count as on target. */
 export const NEAR_TARGET = [0.9, 1.1] as const;
@@ -76,15 +76,14 @@ export interface FeedingPlan {
   treatTwoKcalKg: number | null;
   treatTwoInMain: boolean | null;
   rewardKcal: number | null;
+  /** What a vet said about the dog's feeding, for whoever wants to write it down. */
   vet: string | null;
-  /** The day a vet looked at this plan, as the person typed it. */
-  vetOn: string | null;
 }
 export const BLANK_PLAN: FeedingPlan = {
   startsOn: null, stage: null, weightLb: null, goalLb: null, vetWeightLb: null, body: null, muscle: null, workload: null, factor: null, vetKcal: null,
   food: null, foodRef: null, foodKind: null, complete: null, foodKcalKg: null, meals: null, times: null, supplementKcal: null, supplement: null, otherKcalKg: null,
   treatOne: null, treatOneRef: null, treatOneG: null, treatOneKcalKg: null, treatOneInMain: null, treatTwo: null, treatTwoRef: null, treatTwoG: null, treatTwoKcalKg: null, treatTwoInMain: null,
-  rewardKcal: null, vet: null, vetOn: null,
+  rewardKcal: null, vet: null,
 };
 
 /** One feeding: main food by weight, or something else by its calories. key: made by the page, so the same press never adds it twice. */
@@ -187,7 +186,7 @@ export const restingKcal = (lb: number): number => 70 * (lb / LB_PER_KG) ** 0.75
 export const oz = (g: number): number => g / G_PER_OZ;
 
 /** Why there is no amount yet, or ready. In the order they are looked at: the first that is true is the one shown. */
-export type PlanState = "food_recalled" | "food_hold" | "newborn" | "nursing" | "raw" | "incomplete" | "not_complete" | "extras_blank" | "treats" | "extras_over" | "rewards_over" | "extras_share" | "ready";
+export type PlanState = "food_recalled" | "food_hold" | "newborn" | "nursing" | "raw" | "incomplete" | "not_complete" | "extras_blank" | "treats" | "extras_over" | "rewards_over" | "ready";
 export interface PlanSums {
   resting: number | null;
   target: number | null;
@@ -232,7 +231,7 @@ export function planSums(p: FeedingPlan): PlanSums {
   const kcal = target === null || extras === null ? null : target - extras, grams = kcal === null || p.foodKcalKg === null ? null : (kcal * 1000) / p.foodKcalKg;
   const state: PlanState = p.stage === "Neonate" ? "newborn" : byVet && p.vetKcal === null ? "nursing" : p.foodKind !== null && RAW_KINDS.includes(p.foodKind) ? "raw"
     : p.stage === null || p.weightLb === null || target === null || p.foodKcalKg === null || p.meals === null || p.foodKind === null || p.complete === null ? "incomplete" : !p.complete ? "not_complete"
-    : unclear ? "treats" : blank ? "extras_blank" : share! >= 1 ? "extras_over" : rewardsG > grams! ? "rewards_over" : share! >= EXTRAS_SHARE && p.vetOn === null ? "extras_share" : "ready";
+    : unclear ? "treats" : blank ? "extras_blank" : share! >= 1 ? "extras_over" : rewardsG > grams! ? "rewards_over" : "ready";
   const go = state === "ready", mainG = go ? grams : null;
   return {
     resting, target, treats, extras, share, mainKcal: go ? kcal : null, mainG, rewardsG,
@@ -261,27 +260,26 @@ export function bookSums(b: Pick<FeedingBook, "plan">, foods: FoodItem[]): PlanS
 /** What is still missing, in the words of the form. */
 function missing(p: FeedingPlan): string {
   return [
-    p.stage === null && "life stage", p.weightLb === null && "weight", p.vetKcal === null && p.factor === null && "energy factor, or your vet\u2019s calories", p.foodKind === null && "what kind of food it is",
+    p.stage === null && "life stage", p.weightLb === null && "weight", p.vetKcal === null && p.factor === null && "energy factor", p.foodKind === null && "what kind of food it is",
     p.foodKcalKg === null && "the main food\u2019s calories in a kilogram", p.complete === null && "whether the label says it\u2019s complete for this dog\u2019s life stage", p.meals === null && "meals a day",
   ].filter(Boolean).join(", ");
 }
 const share1 = (n: number) => `${Math.round(n * 1000) / 10}%`;
-/** Why there is no amount yet and what to do about it, or that there is one. day: how a day is written. */
-export function stateWords(p: FeedingPlan, s: PlanSums, day: (d: string) => string): string {
+/** Why there is no amount yet and what to do about it, or that there is one. */
+export function stateWords(p: FeedingPlan, s: PlanSums): string {
   switch (s.state) {
-    case "food_recalled": return "This food was recalled. Don\u2019t feed it. Call your vet about what to feed now, then make a new plan.";
-    case "food_hold": return "WCF is checking this food, so the plan shows no amount for now. Ask your vet what to feed until then.";
-    case "newborn": return "The app gives no amounts for a newborn. Go by your vet\u2019s own plan.";
+    case "food_recalled": return "This food was recalled. Don\u2019t feed it. Pick another food and make a new plan.";
+    case "food_hold": return "WCF is checking this food, so the plan shows no amount for now. To get one, pick another food.";
+    case "newborn": return "A newborn feeds from its mother, so there\u2019s no amount to work out. If it isn\u2019t nursing, call a vet right away.";
     case "nursing": return "For a dog that is breeding or nursing, the amount has to come from your vet. Fill in the calories a day your vet gave you.";
-    case "raw": return "The app gives no amounts for raw food. Go by your vet\u2019s own plan.";
+    case "raw": return "The app gives no amounts for raw food. To get one, pick another main food.";
     case "incomplete": return `Still to fill in: ${missing(p)}.`;
-    case "not_complete": return "The label has to say the main food is complete and balanced for this dog\u2019s life stage. Until then there\u2019s no amount: ask your vet.";
+    case "not_complete": return "The label has to say the main food is complete and balanced for this dog\u2019s life stage. This one doesn\u2019t, so there\u2019s no amount. Pick another food.";
     case "extras_blank": return "Say whether anything is fed besides the main food, and its calories. Until then there\u2019s no amount.";
     case "treats": return "Training food needs to say where it comes from, and its calories in a kilogram if it\u2019s on top of the main food. Until then there\u2019s no amount.";
     case "extras_over": return "The extras alone reach the whole day\u2019s calories, so there\u2019s no amount of main food to give. Check the numbers.";
     case "rewards_over": return "The rewards that come out of the main food are more than the whole day\u2019s main food. Check the numbers.";
-    case "extras_share": return `Extras are ${share1(s.share!)} of the day. From ${EXTRAS_SHARE * 100}% on, the food may no longer balance, so there\u2019s no amount until your vet has looked at this plan. Then fill in the day they did.`;
-    case "ready": return p.vetOn === null ? "Everything needed is filled in. It\u2019s an estimate until your vet has looked at it." : `Your vet looked at this plan on ${day(p.vetOn)}.`;
+    case "ready": return s.share! >= EXTRAS_SHARE ? `Extras are ${share1(s.share!)} of the day\u2019s calories. WCF\u2019s handbook says to keep them under ${EXTRAS_SHARE * 100}%.` : "Everything needed is filled in.";
   }
 }
 
@@ -532,7 +530,7 @@ export const mealWords = (m: number[]): string => {
   return last === m[0] ? g(last) : `${g(m[0])}, and ${g(last)} at the last`;
 };
 /** On every plan, whoever opens it. */
-export const NOT_ADVICE = "It\u2019s a starting point worked out from what was typed, not a vet\u2019s prescription. Your vet\u2019s word comes first.";
+export const HOW_WORKED_OUT = "Worked out from what was typed, by WCF\u2019s feeding guidance.";
 
 /** Why Salesforce said no, in plain words. */
 export const FEEDING_NO: Record<string, string> = {

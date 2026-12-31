@@ -71,7 +71,7 @@ function Item({ s, rate }: { s: Step; rate?: Session }) {
       </Row>
     );
     case "feeding": return (
-      <Row title={`${s.dog}’s food was recalled`} detail="Don’t feed it. Call your vet about what to feed now.">
+      <Row title={`${s.dog}’s food was recalled`} detail="Don’t feed it. Open the plan and pick another food.">
         <Go href="/member/dog-feeding?tab=plan" about={`${s.dog}’s feeding plan`}>Open</Go>
       </Row>
     );
