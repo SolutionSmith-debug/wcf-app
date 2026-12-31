@@ -37,8 +37,18 @@ export interface MailButton { text: ButtonText; url: string }
 /**
  * title: the heading; left out = the subject. button: one page to open; under: the small line below it. about: the few words on what the app is.
  * code: the code, and beside it where to type it. last: a page only some people need, as a quiet button after everything else.
+ * crisis: the emergency box, for an email that brings someone to WCF for the first time.
  */
-interface Copy { subject: string; title?: string; hello?: string; lead: string; steps?: string[]; code?: string; only?: string; button?: MailButton; under?: string; about?: string; after: string[]; last?: MailButton }
+interface Copy { subject: string; title?: string; hello?: string; lead: string; steps?: string[]; code?: string; only?: string; button?: MailButton; under?: string; crisis?: boolean; about?: string; after: string[]; last?: MailButton }
+
+/**
+ * Who to call in an emergency (Seth, Dec 31 2026: the invitations "will contain the emergency wording directing them to the applicable numbers if they
+ * are in immediate crisis"). It never says WCF is watching or will answer. A word in [ ] is what someone presses to call or text.
+ */
+const CRISIS = { title: "In crisis right now?", words: "[Call 988](tel:988) and press 1, or [text 838255](sms:838255), for the Veterans Crisis Line, day or night. If anyone is in immediate danger, [call 911](tel:911)." };
+const PRESS = /\[([^\]]+)\]\(([a-z]+:\d+)\)/g;
+/** The same words as plain text. */
+export const CRISIS_TEXT = `${CRISIS.title} ${CRISIS.words.replace(PRESS, "$1")}`;
 
 /** What the app is, for someone who has never seen it. True for everyone with an account, and it names no program. */
 const ABOUT = "It's your own place with Warriors Choice Foundation. See what's next for you, read messages from WCF, and find events and ways to help. It opens in the web browser on your phone, tablet or computer, and it's free.";
@@ -68,6 +78,7 @@ function copy(kind: MailKind, origin: string, code: string, given?: ReminderFact
         only: `Type the code only at ${host}. Any other page asking for it is fake.`,
         button: { text: "Create your account", url: `${origin}/join` },
         under: `You can also type the address yourself: ${host}/join`,
+        crisis: true,
         about: ABOUT,
         after: ["The code works for 7 days. If it runs out, use \"Send the code again\" on that page.", ignore],
       };
@@ -174,7 +185,7 @@ function layout(m: Copy, origin: string): { subject: string; text: string; html:
   const text = [
     hello, m.lead, ...(m.steps ? [m.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")] : []),
     ...(m.code ? [`Your code: ${m.code}`] : []), ...(m.only ? [m.only] : []), ...(m.button ? [link(m.button)] : []), ...(m.under ? [m.under] : []),
-    ...(m.about ? [`About the WCF app: ${m.about}`] : []), ...m.after, ...(m.last ? [link(m.last)] : []), "Warriors Choice Foundation", `${REAL_WCF.label} ${real}`,
+    ...(m.crisis ? [CRISIS_TEXT] : []), ...(m.about ? [`About the WCF app: ${m.about}`] : []), ...m.after, ...(m.last ? [link(m.last)] : []), "Warriors Choice Foundation", `${REAL_WCF.label} ${real}`,
   ].join("\n\n");
 
   // The app's address never breaks across two lines: people are asked to compare it.
@@ -197,6 +208,7 @@ ${p(hello)}${p(m.lead)}
 ${m.steps ? `<ol class="ink" style="margin:0 0 18px;padding-left:26px;font-size:17px;line-height:1.6;color:#0D0D0D">${m.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}
 ${m.code ? box(`<p style="margin:0 0 4px;font-size:15px">Your code</p><p style="margin:0;font-size:36px;line-height:1.2;font-weight:bold;letter-spacing:6px">${m.code}</p>${m.only ? `<p style="margin:8px 0 0;font-size:15px;line-height:1.5">${words(m.only)}</p>` : ""}`) : ""}
 ${m.button ? button(m.button) : ""}${m.under ? small(m.under) : ""}
+${m.crisis ? box(`<p style="margin:0 0 6px;font-size:17px;font-weight:bold">${esc(CRISIS.title)}</p><p style="margin:0;font-size:17px;line-height:1.5">${esc(CRISIS.words).replace(PRESS, '<a class="ink" href="$2" style="color:#0D0D0D;font-weight:bold;text-decoration:underline">$1</a>')}</p>`) : ""}
 ${m.about ? box(`<p style="margin:0 0 6px;font-size:17px;font-weight:bold">About the WCF app</p><p style="margin:0;font-size:16px;line-height:1.5">${esc(m.about)}</p>`) : ""}
 ${m.after.map(p).join("")}${m.last ? button(m.last) : ""}
 </td></tr>
