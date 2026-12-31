@@ -238,7 +238,7 @@ function When({ d, c, busy, run, reload }: Panel & { reload: () => void }) {
     return () => window.clearTimeout(timer);
   }, [wait, c.notice, reload]);
   const save = async (tell: boolean) => {
-    const ok = await run(() => setupApi.schedule(c, timesOf(t!), tell), tell ? "The new schedule is saved. Zoom is changed too, and that takes a minute or two." : "The dates and time are saved.");
+    const ok = await run(() => setupApi.schedule(c, timesOf(t!), tell), `${tell ? "The new schedule is saved." : "The dates and time are saved."}${c.zoom ? " Zoom is changed too, and that takes a minute or two." : ""}`);
     if (ok) { setT(null); setAsk(false); if (tell) setWait(1); }
   };
   const check = (e: FormEvent) => {
@@ -272,7 +272,7 @@ function When({ d, c, busy, run, reload }: Panel & { reload: () => void }) {
           {wrong && <p className="error" role="alert">{wrong}</p>}
           {ask ? (
             <Ask label="Before you change the schedule" yes="Save and email them" busy={busy} onYes={() => void save(true)} onNo={() => setAsk(false)}>
-              <p>{people(c.people)} already {c.people === 1 ? "has" : "have"} a place in this class. Zoom changes right away, and WCF <strong>emails {c.people === 1 ? "them" : "all of them"} the new schedule</strong> 30 minutes later. You can stop that email on this page until it goes out.</p>
+              <p>{people(c.people)} already {c.people === 1 ? "has" : "have"} a place in this class. {c.zoom ? "Zoom changes right away, and WCF" : "WCF"} <strong>emails {c.people === 1 ? "them" : "all of them"} the new schedule</strong> 30 minutes later. You can stop that email on this page until it goes out.</p>
             </Ask>
           ) : (
             <p className="form-actions">
