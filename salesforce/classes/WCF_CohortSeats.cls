@@ -39,6 +39,8 @@ public without sharing class WCF_CohortSeats {
     @TestVisible static Boolean systemOffer = false;
     /** True while an accepted offer creates its enrollment (the seat is already held by the offer). */
     @TestVisible static Boolean fromOffer = false;
+    /** True while staff put people in a class without asking them first: the offer then says nobody confirmed the day and time. */
+    @TestVisible static Boolean placing = false;
     /** True while a swap is under way, so the seat just freed goes to the person staff named and not to the next in line. */
     public static Boolean pauseRefill = false;
     /** People who left a class are marked so with a closed offer, and Offer_Key__c is full at 40 characters. */
@@ -110,6 +112,43 @@ public without sharing class WCF_CohortSeats {
         List<Contact> out = new List<Contact>();
         for (Contact c : waiting) if (!skip.contains(c.Id) && fits(start, c.Class_Start_From__c, c.Class_Start_To__c)) out.add(c);
         return out;
+    }
+
+    // ------------------------------------------------------------------ putting everyone in at once
+
+    /**
+     * Who "Put everyone in the class" is about (Seth, Dec 31 2026): whoever holds a place and hasn't answered, then the
+     * people waiting whose dates fit, longest wait first, while there are seats.
+     */
+    public static List<Contact> everyoneFor(Id cohortId) {
+        Cohort__c c = [SELECT Id, Capacity__c FROM Cohort__c WHERE Id = :cohortId];
+        Set<Id> held = new Set<Id>();
+        for (WCF_Seat_Offer__c o : [SELECT Contact__c FROM WCF_Seat_Offer__c WHERE Cohort__c = :cohortId AND Status__c = :OFFERED]) held.add(o.Contact__c);
+        List<Contact> out = new List<Contact>();
+        for (Contact k : waitingList()) if (held.contains(k.Id)) out.add(k);
+        Integer open = capacity(c) - seatsHeld(new Set<Id>{ cohortId }, null).get(cohortId);
+        for (Contact k : queueFor(cohortId)) if (open > 0) { out.add(k); open--; }
+        return out;
+    }
+
+    /**
+     * Puts one of them in the class: an offer, accepted in the same step, with Class Time Confirmed left off because nobody
+     * asked them. The welcome email, Zoom and Mailchimp follow as for any enrollment. Someone already in it stays, and
+     * nothing is sent again. False: they are no longer one of the people this is about.
+     */
+    public static Boolean place(Id contactId, Id cohortId) {
+        List<Cohort__c> locked = [SELECT Id FROM Cohort__c WHERE Id = :cohortId FOR UPDATE]; // the same press twice cannot enroll someone twice
+        if ([SELECT COUNT() FROM Program_Enrollment__c WHERE Contact__c = :contactId AND Cohort__c = :cohortId AND Status__c IN :SEATED] > 0) return true;
+        if (locked.isEmpty() || !new Map<Id, Contact>(everyoneFor(cohortId)).containsKey(contactId)) return false;
+        List<WCF_Seat_Offer__c> held = [SELECT Id FROM WCF_Seat_Offer__c WHERE Contact__c = :contactId AND Cohort__c = :cohortId AND Status__c = :OFFERED LIMIT 1];
+        WCF_Seat_Offer__c o = held.isEmpty() ? new WCF_Seat_Offer__c(Contact__c = contactId, Cohort__c = cohortId, Status__c = OFFERED) : held[0];
+        if (held.isEmpty()) {
+            systemOffer = true;
+            try { insert o; } finally { systemOffer = false; }
+        }
+        placing = true;
+        try { update new WCF_Seat_Offer__c(Id = o.Id, Status__c = ACCEPTED); } finally { placing = false; }
+        return true;
     }
 
     // ------------------------------------------------------------------ making offers
@@ -303,7 +342,7 @@ public without sharing class WCF_CohortSeats {
             }
             o.Answered_On__c = System.now();
             if (o.Status__c == ACCEPTED) {
-                if (!o.Class_Time_Confirmed__c) {
+                if (!o.Class_Time_Confirmed__c && !placing) {
                     o.addError('Confirm the class day and time with them first, then tick Class Time Confirmed.');
                     continue;
                 }

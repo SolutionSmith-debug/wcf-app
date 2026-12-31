@@ -7,6 +7,9 @@
  *   GET  /services/apexrest/wcfapp/v1/class-setup/board[?id=<Cohort__c Id>]
  *        The classes being planned or running, who has taught before, what the last class used, and one class in full.
  *        firstNotices: the notices before a first class really go out, because their daily job is running in this org.
+ *   GET  /services/apexrest/wcfapp/v1/class-setup/waiting?id=<Cohort__c Id>
+ *        Who "Put everyone in the class" would put in, by name, longest wait first, and how many more are waiting.
+ *   Nobody hears about a class earlier than 7 days before it (Seth, Dec 31 2026): until then seats and place answer 409 "too_early".
  *   POST /services/apexrest/wcfapp/v1/class-setup/<step>   each answers with that same board. "stamp" is the class as the page
  *        showed it: 409 "changed" when someone has changed it since.
  *     create    {name, type, capacity, teacher|null, dates[7], time "19:00", minutes}   always Planned, no seats offered, no emails
@@ -15,12 +18,14 @@
  *               new schedule 30 minutes later (WCF_ZoomSeriesSync): 409 "tell_people" unless tell is true
  *     quiet     {cohort}                 that email doesn't go out
  *     seats     {cohort, stamp, offer}   offer open seats to the people waiting longest (WCF_CohortSeats), or stop
+ *     place     {cohort, stamp, person}  puts one person who is waiting in the class. That EMAILS THEM a welcome, and Zoom sends
+ *               their link. Answers {"placed": <Contact Id>}. The page sends one after another, so each stands on its own.
  *     emails    {cohort, stamp, on}      Automation Enabled: the class's own flows then set up Zoom and EMAIL everyone in it
  *     start     {cohort, stamp}          Planned to Active, from the first class day
  *     remove    {cohort, stamp}          a class made by mistake: only by whoever made it, and only while nobody was ever placed in it
  *
  * Finishing a class has no step: WCF_StatusRules does it the morning after the last night, and that sends the certificates.
- * Never returned: who is in the class or waiting (WCF_AppNextClass), contact details, Zoom links. Contract mirrored in the app's worker/class-setup.ts.
+ * Never returned: who is in the class (WCF_AppNextClass), contact details, Zoom links. Contract mirrored in the app's worker/class-setup.ts.
  */
 @RestResource(urlMapping='/wcfapp/v1/class-setup/*')
 global with sharing class WCF_AppClassSetup {
@@ -37,6 +42,7 @@ global with sharing class WCF_AppClassSetup {
         'schedule' => new Set<String>{ 'cohort', 'stamp', 'dates', 'time', 'minutes', 'tell' },
         'quiet' => new Set<String>{ 'cohort' },
         'seats' => new Set<String>{ 'cohort', 'stamp', 'offer' },
+        'place' => new Set<String>{ 'cohort', 'stamp', 'person' },
         'emails' => new Set<String>{ 'cohort', 'stamp', 'on' },
         'start' => new Set<String>{ 'cohort', 'stamp' },
         'remove' => new Set<String>{ 'cohort', 'stamp' }
@@ -47,11 +53,12 @@ global with sharing class WCF_AppClassSetup {
         RestRequest req = RestContext.request;
         try {
             if (!WCF_AppNextClass.allowed()) throw no(403, 'forbidden');
-            if (route(req) != 'board') throw no(404, 'not_found');
+            String r = route(req);
+            if (r != 'board' && r != 'waiting') throw no(404, 'not_found');
             String raw = req.params.get('id');
             Id cid = WCF_AppNextClass.toId(raw, Cohort__c.SObjectType);
-            if (req.params.size() > (raw == null ? 0 : 1) || (raw != null && cid == null)) throw no(400, 'bad_id');
-            WCF_AppNextClass.send(200, board(cid));
+            if (req.params.size() > (raw == null ? 0 : 1) || (raw != null && cid == null) || (r == 'waiting' && cid == null)) throw no(400, 'bad_id');
+            WCF_AppNextClass.send(200, r == 'waiting' ? waiting(cid) : board(cid));
         } catch (Exception e) { WCF_AppNextClass.failed('class-setup GET', e); }
     }
 
@@ -74,6 +81,10 @@ global with sharing class WCF_AppClassSetup {
                 else if (r == 'schedule') schedule(c, b);
                 else if (r == 'quiet') quiet(c);
                 else if (r == 'seats') seats(c, truth(b, 'offer'));
+                else if (r == 'place') {
+                    WCF_AppNextClass.send(200, new Map<String, Object>{ 'placed' => place(c, b) });
+                    return;
+                }
                 else if (r == 'emails') emails(c, truth(b, 'on'));
                 else if (r == 'start') startNow(c);
                 else remove(c);
@@ -125,6 +136,23 @@ global with sharing class WCF_AppClassSetup {
             'emails' => c.Automation_Enabled__c, 'zoom' => String.isNotBlank(c.Zoom_Meeting_ID__c), 'people' => people, 'held' => held };
     }
 
+    static Map<String, Object> waiting(Id cid) {
+        Cohort__c c = new Records().one(cid);
+        List<Contact> all = c.Status__c == 'Planned' && needs(c).isEmpty() ? WCF_CohortSeats.everyoneFor(c.Id) : new List<Contact>();
+        Map<Id, Contact> names = new Map<Id, Contact>([SELECT Id, Name, Cohort_Wait_Since__c FROM Contact WHERE Id IN :all WITH USER_MODE]);
+        Set<Id> own = WCF_AppSafety.ownContacts(), others = new Set<Id>();
+        for (Contact k : WCF_CohortSeats.waitingList()) others.add(k.Id);
+        others.removeAll(WCF_CohortSeats.notAvailable(others, null));
+        List<Object> people = new List<Object>();
+        for (Contact k : all) {
+            // Nobody puts themselves in a class, or someone they can't open.
+            if (!names.containsKey(k.Id) || own.contains(k.Id)) { others.add(k.Id); continue; }
+            others.remove(k.Id);
+            people.add(new Map<String, Object>{ 'id' => k.Id, 'name' => names.get(k.Id).Name, 'since' => names.get(k.Id).Cohort_Wait_Since__c == null ? null : String.valueOf(names.get(k.Id).Cohort_Wait_Since__c) });
+        }
+        return new Map<String, Object>{ 'cohort' => c.Id, 'people' => people, 'others' => others.size() };
+    }
+
     // =========================== the steps ===========================
 
     static Id create(Map<String, Object> b) {
@@ -171,8 +199,23 @@ global with sharing class WCF_AppClassSetup {
     static void seats(Cohort__c c, Boolean offer) {
         if (c.Status__c != 'Planned') throw no(409, 'started');
         if (offer && (!needs(c).isEmpty() || c.Session_1_Date__c < WCF_AppApi.todayEt())) throw no(409, 'not_ready');
+        if (offer) notYet(c);
         new Records().save(new Cohort__c(Id = c.Id, Seat_Assignment__c = offer ? WCF_CohortSeats.MODE_OFFER : WCF_CohortSeats.MODE_CLOSED));
     }
+
+    static Id place(Cohort__c c, Map<String, Object> b) {
+        Id person = WCF_AppNextClass.toId(b.get('person'), Contact.SObjectType);
+        if (person == null) throw no(400, 'bad_request');
+        if (c.Status__c != 'Planned') throw no(409, 'started');
+        if (!needs(c).isEmpty() || c.Session_1_Date__c < WCF_AppApi.todayEt()) throw no(409, 'not_ready');
+        notYet(c);
+        if (WCF_AppSafety.isOwn(person)) throw no(403, 'own_record');
+        if ([SELECT Id FROM Contact WHERE Id = :person WITH USER_MODE LIMIT 1].isEmpty()) throw no(404, 'not_found');
+        if (!WCF_CohortSeats.place(person, c.Id)) throw no(409, 'not_waiting');
+        return person;
+    }
+    /** Nobody hears about a class earlier than 7 days before it. */
+    static void notYet(Cohort__c c) { if (WCF_AppApi.todayEt() < c.Session_1_Date__c.addDays(-WCF_CohortStartNotices.FIRST_WORD_DAYS)) throw no(409, 'too_early'); }
 
     static void emails(Cohort__c c, Boolean go) {
         if (go) {

@@ -52,7 +52,7 @@ private class WCF_AppClassSetupTest {
         User u = WCF_AppTestRoles.staff('setup', PERMS);
         Test.startTest();
         System.runAs(u) {
-            Map<String, Object> b = fresh('ZZTEST Setup A', TODAY_ET.addDays(30)), k = good(call('POST', 'create', b));
+            Map<String, Object> b = fresh('ZZTEST Setup A', TODAY_ET.addDays(7)), k = good(call('POST', 'create', b));
             System.assertEquals('closed Planned false', k.get('seats') + ' ' + k.get('status') + ' ' + k.get('emails'));
             System.assertEquals(b.get('dates'), k.get('dates'));
             System.assertEquals('19:00', k.get('time'));
@@ -71,9 +71,36 @@ private class WCF_AppClassSetupTest {
         }
         Test.stopTest();
         Cohort__c c = [SELECT Start_Date__c, Automation_Enabled__c, MailChimp_Segment_ID__c FROM Cohort__c WHERE Name = 'ZZTEST Setup A'];
-        System.assertEquals(TODAY_ET.addDays(30), c.Start_Date__c);
+        System.assertEquals(TODAY_ET.addDays(7), c.Start_Date__c);
         System.assertEquals(false, c.Automation_Enabled__c);
         if (WCF_AppClassSetup.sandbox()) System.assertEquals(WCF_AppClassSetup.TEST_LIST, c.MailChimp_Segment_ID__c, 'a class made in a sandbox never makes a list in the real Mailchimp');
+    }
+
+    @IsTest static void everyoneWaitingGoesInFromSevenDaysBefore() {
+        Test.setMock(HttpCalloutMock.class, new WCF_AppTestRoles.QuietZoom());
+        Contact ava = new Contact(FirstName = 'Ava', LastName = 'ZZTEST Place', Email = 'zz.place1@example.invalid', Interest_Status__c = 'Awaiting Cohort', Cohort_Wait_Since__c = Date.newInstance(2015, 1, 1)),
+            bo = new Contact(FirstName = 'Bo', LastName = 'ZZTEST Place', Email = 'zz.place2@example.invalid', Interest_Status__c = 'Awaiting Cohort', Cohort_Wait_Since__c = Date.newInstance(2015, 1, 2));
+        insert new List<Contact>{ ava, bo };
+        Cohort__c soon = existing('ZZTEST Setup J', 'Planned', TODAY_ET.addDays(7)), later = existing('ZZTEST Setup K', 'Planned', TODAY_ET.addDays(8));
+        update new Cohort__c(Id = soon.Id, Capacity__c = 1);
+        User u = WCF_AppTestRoles.staff('setup', PERMS);
+        Test.startTest();
+        System.runAs(u) {
+            Map<String, Object> one = new Map<String, Object>{ 'person' => ava.Id };
+            says(409, 'too_early', call('POST', 'place', step(shown(later.Id), one)));
+            says(409, 'too_early', call('POST', 'seats', step(shown(later.Id), new Map<String, Object>{ 'offer' => true })));
+            Map<String, Object> w = call('GET', 'waiting?id=' + soon.Id, null), k = shown(soon.Id);
+            System.assertEquals(1, ((List<Object>) w.get('people')).size(), 'one seat');
+            System.assertEquals('Ava ZZTEST Place', ((Map<String, Object>) ((List<Object>) w.get('people'))[0]).get('name'));
+            System.assertEquals(true, (Integer) w.get('others') >= 1);
+            says(409, 'not_waiting', call('POST', 'place', step(k, new Map<String, Object>{ 'person' => bo.Id })));
+            says(400, 'bad_request', call('POST', 'place', step(k, new Map<String, Object>{ 'person' => soon.Id })));
+            System.assertEquals(ava.Id, call('POST', 'place', step(k, one)).get('placed'));
+            System.assertEquals(ava.Id, call('POST', 'place', step(k, one)).get('placed'), 'the class as shown is still the same, and nobody goes in twice');
+            System.assertEquals(1, shown(soon.Id).get('people'));
+        }
+        Test.stopTest();
+        System.assertEquals(1, [SELECT COUNT() FROM Program_Enrollment__c WHERE Contact__c = :ava.Id]);
     }
 
     @IsTest static void whatDoesNotFitIsRefused() {

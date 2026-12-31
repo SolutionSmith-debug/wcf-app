@@ -8,8 +8,9 @@
  * logged on the Contact. Nobody is copied.
  *
  * Nothing is queued ahead of time. Each run works from the cohort's dates as they are that morning, and each enrollment
- * remembers the Session 1 date every notice was sent for (Start_Notice_7_For__c, Start_Notice_Day_For__c). So a re-run never repeats a notice, and if a cohort is rescheduled its people get the
- * notices again for the new date, never one with the old date.
+ * remembers the Session 1 date every notice was sent for (Start_Notice_7_For__c, Start_Notice_Day_For__c). So a re-run
+ * never repeats a notice, and if a cohort is rescheduled its people get the notices again for the new date, never one
+ * with the old date.
  *
  * Catch-up: if a run is missed (job down), the next run still sends the 7-day notice to people who were enrolled before
  * that day. People enrolled on that day or later skip it: their welcome email has just told them the dates.

@@ -1,9 +1,10 @@
 import "../styles/classes.css";
 import "../styles/run-class.css";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { REMINDER_AT, SETUP_PROBLEM, TYPE_LABEL, classOver, clockWords, datesSet, holiday, nameFor, openSeats, reminderLate, setupSteps, tidyName, isDay, type ClassSetup, type SetupClass, type SetupRow } from "../lib/class-setup";
+import { FIRST_WORD_DAYS, ONE_PERSON, REMINDER_AT, SETUP_PROBLEM, TYPE_LABEL, classOver, clockWords, datesSet, holiday, inviteDay, nameFor, openSeats, reminderLate, setupSteps, tidyName, isDay, type ClassSetup, type ClassWaiting, type SetupClass, type SetupRow } from "../lib/class-setup";
 import { setupApi, setupErrorText } from "../lib/class-setup-api";
-import { longDay, timeOfDay } from "../lib/format";
+import { ApiError } from "../lib/api";
+import { longDay, shortDate, timeOfDay } from "../lib/format";
 import { navigate, onLink } from "../lib/router";
 import { runApi, runErrorText } from "../lib/run-class-api";
 import { useData } from "../lib/useData";
@@ -184,7 +185,7 @@ function OneClass({ id }: { id: string }) {
           <About {...p} />
           <TeacherPanel {...p} />
           {r ? <ZoomForClass d={r} id={id} reload={again} here /> : <Section id="zoom" title="Zoom for this class"><p className="empty">{runErr ?? "Loading…"}</p></Section>}
-          <Seats {...p} />
+          <People {...p} reload={again} />
           <Emails {...p} />
           {p.c.status === "Planned" && p.c.dates[0] && p.c.dates[0] <= p.d.today && <Start {...p} />}
           <Next c={p.c} weeks={weeks} />
@@ -221,7 +222,7 @@ function Ask({ label, yes, busy, onYes, onNo, stop, children }: { label: string;
       {children}
       <p className="form-actions">
         <button type="button" className={stop ? "btn-stop" : "btn-red"} disabled={busy} onClick={onYes}>{busy ? "Working…" : yes}</button>
-        <button type="button" className="btn-line" onClick={onNo}>Not now</button>
+        <button type="button" className="btn-line" disabled={busy} onClick={onNo}>Not now</button>
       </p>
     </div>
   );
@@ -350,34 +351,91 @@ function TeacherPanel({ d, c, busy, run }: Panel) {
   );
 }
 
-function Seats({ c, busy, run }: Panel) {
-  const [ask, setAsk] = useState(false), open = openSeats(c), n = Math.min(open, c.waiting);
-  const go = async (offer: boolean, done: string) => { if (await run(() => setupApi.seats(c, offer), done)) setAsk(false); };
+/** What came of putting people in: how many went in, who didn't and why, and what stopped it early. */
+interface Placed { done: number; not: { name: string; why: string }[]; stopped: string | null }
+
+/** Who is in it, and the two ways in: everyone at once (Seth, Dec 31 2026: "Put everyone in the class"), or offering seats. */
+function People({ d, c, busy, run, reload }: Panel & { reload: () => void }) {
+  const [ask, setAsk] = useState<"offer" | "all" | null>(null), [who, setWho] = useState<ClassWaiting | null>(null), [looking, setLooking] = useState(false);
+  const [going, setGoing] = useState<number | null>(null), [came, setCame] = useState<Placed | null>(null), [wrong, setWrong] = useState<string | null>(null);
+  const open = openSeats(c), n = Math.min(open, c.waiting), from = inviteDay(c), early = !!from && d.today < from, held = c.held - c.people;
+  const ready = c.status === "Planned" && datesSet(c), busyHere = busy || looking || going !== null;
+  const go = async (offer: boolean, done: string) => { if (await run(() => setupApi.seats(c, offer), done)) setAsk(null); };
+  /** Always a fresh list, so pressing it again after trouble only has the people who aren't in yet. */
+  const look = async () => {
+    setLooking(true);
+    setWrong(null);
+    setCame(null);
+    try { setWho(await setupApi.waiting(c.id)); setAsk("all"); } catch (e) { setWrong(setupErrorText(e)); } finally { setLooking(false); }
+  };
+  /** One after another, so one person's trouble never holds back the rest. */
+  const placeAll = async (list: ClassWaiting["people"]) => {
+    const out: Placed = { done: 0, not: [], stopped: null };
+    for (const [i, p] of list.entries()) {
+      setGoing(i + 1);
+      try {
+        await setupApi.place(c, p.id);
+        out.done++;
+      } catch (e) {
+        if (!(e instanceof ApiError) || !ONE_PERSON.includes(e.code)) { out.stopped = setupErrorText(e); break; }
+        out.not.push({ name: p.name, why: setupErrorText(e) });
+      }
+    }
+    setGoing(null);
+    setAsk(null);
+    setCame(out);
+    reload();
+  };
   return (
-    <Section id="cs-seats" title="Offer seats">
+    <Section id="cs-seats" title="People">
       <dl className="facts">
         <div><dt>In the class</dt><dd>{c.people}</dd></div>
-        <div><dt>Place held, no answer yet</dt><dd>{c.held - c.people}</dd></div>
+        <div><dt>Place held, no answer yet</dt><dd>{held}</dd></div>
         <div><dt>Open seats</dt><dd>{open}</dd></div>
         {c.status === "Planned" && <div><dt>Waiting, and the dates fit</dt><dd>{c.waiting}</dd></div>}
       </dl>
-      {c.status !== "Planned" ? <p>This class has started, so it no longer offers seats.</p>
-        : !datesSet(c) ? <p>The class needs its dates and time before anyone can be offered a seat.</p>
-        : c.seats === "offer" ? <p>Open seats go to whoever has waited longest and can make these dates.</p>
-        : c.seats === "auto" ? <p><strong>This class fills itself the old way:</strong> people who finish their intake are put in it without being asked first. Offering seats instead asks each person.</p>
-        : <p>Nobody is offered a seat until you turn this on.</p>}
-      {ask && (
-        <Ask label="Before you offer seats" yes="Offer seats" busy={busy} onYes={() => void go(true, "This class is offering seats.")} onNo={() => setAsk(false)}>
+      {c.status !== "Planned" ? <p>This class has started, so nobody new is added here.</p>
+        : !datesSet(c) ? <p>The class needs its dates and time before anyone can be put in it.</p>
+        : early ? <p>Nobody hears about a class earlier than {FIRST_WORD_DAYS} days before it. From <strong>{longDay(from)}</strong> you can put everyone who is waiting in this class here.</p>
+        : null}
+      {c.status === "Planned" && c.seats === "offer" && <p>This class is offering seats: open ones go to whoever has waited longest and can make these dates.</p>}
+      {c.status === "Planned" && c.seats === "auto" && <p><strong>This class fills itself the old way:</strong> people who finish their intake are put in it by themselves, whatever the day.</p>}
+      {came && (
+        <div className="notice-plain" role="status">
+          <p>{came.done > 0 ? <><strong>{people(came.done)} {came.done === 1 ? "is" : "are"} in the class now.</strong> Their welcome email is on its way{c.zoom ? ", and Zoom sends each of them their own link" : ""}.</> : "Nobody new was put in the class."}</p>
+          {came.not.length > 0 && <><p>Not in it yet:</p><ul className="cs-what">{came.not.map((x, i) => <li key={i}><strong>{x.name}:</strong> {x.why}</li>)}</ul></>}
+          {came.stopped && <p>It stopped there. {came.stopped} You can press the button again: whoever is in already stays in and gets nothing twice.</p>}
+        </div>
+      )}
+      {wrong && <p className="error" role="alert">{wrong}</p>}
+      {ask === "all" && who && (who.people.length === 0 ? <p>Nobody who is waiting fits this class right now.</p> : (
+        <Ask label="Before you put everyone in the class" yes={`Put ${people(who.people.length)} in the class`} busy={going !== null} onYes={() => void placeAll(who.people)} onNo={() => setAsk(null)}>
+          <p>{who.people.length === 1 ? "This person goes" : `These ${who.people.length} people go`} in now, without being asked first:</p>
+          <ul className="cs-what cs-who">{who.people.map((p) => <li key={p.id}>{p.name}{p.since && <span className="muted">, waiting since {shortDate(p.since)}</span>}</li>)}</ul>
+          <p><strong>WCF emails each of them a welcome</strong> with the dates right away, even while class emails are off. {c.zoom ? <><strong>Zoom emails each of them</strong> their own link.</> : "Zoom isn’t set up for this class yet. Set it up first, and they get their link at the same time."}</p>
+          {who.others > 0 && <p>{people(who.others)} more {who.others === 1 ? "is" : "are"} waiting and not on this list, because the seats run out or their dates don&rsquo;t fit. Next class shows them.</p>}
+          {going !== null && <p role="status">Putting people in the class: {going} of {who.people.length}. Keep this page open until it&rsquo;s done.</p>}
+        </Ask>
+      ))}
+      {ask === "offer" && (
+        <Ask label="Before you offer seats" yes="Offer seats" busy={busy} onYes={() => void go(true, "This class is offering seats.")} onNo={() => setAsk(null)}>
           <p>{n > 0 ? <>{people(n)} {n === 1 ? "is" : "are"} held a place now, longest wait first. </> : "Nobody waiting fits an open seat right now. The next person who does is held a place. "}They see it in the app on My class and can say yes there, or you can call them. No email goes out about the offer.</p>
           <p>Once someone says yes, <strong>WCF emails them a welcome</strong> with the dates, even while class emails are off.{!c.zoom && " Set up Zoom first, and they get their Zoom link then too."}</p>
         </Ask>
       )}
-      {!ask && (
+      {(!ask || (ask === "all" && who?.people.length === 0)) && (
         <p className="row-actions">
-          {c.status === "Planned" && datesSet(c) && c.seats !== "offer" && <button type="button" className="btn-line" onClick={() => setAsk(true)}>Offer seats</button>}
-          {c.status === "Planned" && c.seats === "offer" && <button type="button" className="btn-line" disabled={busy} onClick={() => void go(false, "No more seats are offered. Everyone who has a place keeps it.")}>Stop offering seats</button>}
+          {ready && !early && (n > 0 || held > 0) && <button type="button" className="btn-red" disabled={busyHere} onClick={() => void look()}>{looking ? "Looking…" : "Put everyone in the class"}</button>}
+          {ready && !early && c.seats !== "offer" && <button type="button" className="btn-line" disabled={busyHere} onClick={() => setAsk("offer")}>Offer seats instead</button>}
+          {c.status === "Planned" && c.seats === "offer" && <button type="button" className="btn-line" disabled={busyHere} onClick={() => void go(false, "No more seats are offered. Everyone who has a place keeps it.")}>Stop offering seats</button>}
           {c.status === "Planned" && <a className="go" href={`/resiliency/next?cohort=${encodeURIComponent(c.id)}`} onClick={onLink}>See who is expected</a>}
         </p>
+      )}
+      {c.people > 0 && !ask && (
+        <>
+          <p>Being in the class doesn&rsquo;t make an app account. Each person gets an invitation for that, from Participants.</p>
+          <p className="row-actions"><a className="go" href="/people" onClick={onLink}>Invite them to the app</a></p>
+        </>
       )}
     </Section>
   );

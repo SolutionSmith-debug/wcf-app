@@ -6,15 +6,17 @@
 //   POST /details        {cohort, stamp, name, type, capacity, teacher}
 //   POST /schedule       {cohort, stamp, dates, time, minutes, tell}: tell = the person knows this emails everyone in the class
 //   POST /quiet          {cohort}: that email doesn't go out
+//   GET  /waiting?id=<class>  who "Put everyone in the class" would put in, and how many more are waiting
+//   POST /place          {cohort, stamp, person}: puts one of them in, which emails them a welcome. The page goes one by one.
 //   POST /seats          {cohort, stamp, offer}   POST /emails {cohort, stamp, on}   POST /start, /remove {cohort, stamp}
 //
 // Runs as the signed-in staff member through WCF_AppClassSetup (the Class planning role), which holds every rule and answers
-// each step with the class as it is now. "stamp" is the class as the page showed it: when someone changed it since, nothing is
-// saved. Zoom is still set up through /api/run-class, and who sits in the class through /api/next-class. Nobody in a class or
-// waiting is named here. The activity log gets the class and the step: never a name, a date or a number. Never an agent tool.
+// each step but "place" with the class as it is now. "stamp" is the class as the page showed it: when someone changed it since, nothing is
+// saved. Zoom is still set up through /api/run-class, and who sits in the class through /api/next-class. Only the
+// people about to be put in are named here, never with a way to reach them. The activity log gets the class and the step: never a name, a date or a number. Never an agent tool.
 
 import { Hono } from "hono";
-import { sampleSetup, sampleStep } from "./class-setup-sample";
+import { samplePlace, sampleSetup, sampleStep, sampleWaiting } from "./class-setup-sample";
 import { useMock } from "./data";
 import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, type C } from "./guard";
 import { line, list, ymd } from "./member-events";
@@ -22,7 +24,7 @@ import { step } from "./run-class";
 import { apex, SalesforceError } from "./salesforce";
 import type { Env, Vars } from "./types";
 import { todayEt } from "../src/lib/format";
-import { CLASS_TYPES, NIGHTS, SEATS_MAX, SETUP_NAME_MAX, isDay, nameOk, seatsOk, tidyName, timesProblem, type ClassAbout, type ClassSetup, type ClassTimes, type SetupClass, type SetupRow, type Teacher } from "../src/lib/class-setup";
+import { CLASS_TYPES, NIGHTS, SEATS_MAX, SETUP_NAME_MAX, isDay, nameOk, seatsOk, tidyName, timesProblem, type ClassAbout, type ClassSetup, type ClassTimes, type ClassWaiting, type SetupClass, type SetupRow, type Teacher } from "../src/lib/class-setup";
 
 export const classSetup = new Hono<{ Bindings: Env; Variables: Vars }>();
 classSetup.use("*", requireSession);
@@ -34,6 +36,7 @@ const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/, STAMP = /^[0-9a-f]{16}$/, ISO = /^\d{
 const clock = (x: unknown): string | null => (typeof x === "string" && CLOCK.test(x) ? x : null);
 const idIn = (x: unknown, sample: boolean): x is string => typeof x === "string" && (isSfId(x) || (sample && SAMPLE.test(x)));
 const classIn = (x: unknown, sample: boolean): x is string => idIn(x, sample) && !x.startsWith("003");
+const same = (a: string, b: string) => a.slice(0, 15) === b.slice(0, 15);
 const personIn = (x: unknown, sample: boolean): x is string => idIn(x, sample) && x.startsWith("003");
 
 // ── shaping what comes back ──────────────────────────────────────────────────
@@ -62,6 +65,13 @@ export function shapeSetup(raw: unknown): ClassSetup {
   };
 }
 
+export function shapeWaiting(raw: unknown, id: string): ClassWaiting {
+  const o = obj(raw);
+  // A broken list must never read as "nobody is waiting", and never be about another class.
+  if (!Array.isArray(o.people) || !classIn(o.cohort, true) || !same(o.cohort, id)) throw new SalesforceError("upstream", "waiting answer was not whole");
+  return { people: list(o.people).slice(0, SEATS_MAX).flatMap((x) => { const p = obj(x); return personIn(p.id, true) ? [{ id: p.id, name: line(p.name, 120) || "Name not shared", since: ymd(p.since) }] : []; }), others: count(o.others, 9999) };
+}
+
 // ── checking what comes in ───────────────────────────────────────────────────
 
 type Body = Record<string, unknown>;
@@ -85,7 +95,7 @@ export function cleanTimes(b: Body, fresh: boolean): ClassTimes | string {
 // ── routes ───────────────────────────────────────────────────────────────────
 
 /** Salesforce's own words for a step that no longer fits, and for a name, date or length it can't take. */
-const REFUSED = ["changed", "name_taken", "seats_taken", "needs_teacher", "tell_people", "no_notice", "started", "not_ready", "not_yet", "in_use", "class_over", "begun"];
+const REFUSED = ["changed", "name_taken", "seats_taken", "needs_teacher", "tell_people", "no_notice", "started", "not_ready", "not_yet", "in_use", "class_over", "begun", "too_early", "not_waiting"];
 const BAD = ["bad_name", "bad_length", "past_date", "date_order", "weekday", "too_long"];
 
 classSetup.get("/", async (c) => {
@@ -93,6 +103,16 @@ classSetup.get("/", async (c) => {
   if ([...q.keys()].some((k) => k !== "id") || (id !== null && !classIn(id, mock(c)))) return c.json({ error: "bad_request" }, 400);
   try {
     return c.json(shapeSetup(mock(c) ? sampleSetup(id) : await apex<unknown>(c.env, c.get("session"), "GET", "/class-setup/board", id ? { id } : undefined)));
+  } catch (e) {
+    return handleSfError(c, e);
+  }
+});
+
+classSetup.get("/waiting", async (c) => {
+  const q = new URL(c.req.url).searchParams, id = q.get("id");
+  if ([...q.keys()].some((k) => k !== "id") || !classIn(id, mock(c))) return c.json({ error: "bad_request" }, 400);
+  try {
+    return c.json(shapeWaiting(mock(c) ? sampleWaiting(id) : await apex<unknown>(c.env, c.get("session"), "GET", "/class-setup/waiting", { id }), id));
   } catch (e) {
     return handleSfError(c, e);
   }
@@ -139,6 +159,17 @@ classSetup.post("/schedule", requireAppWrite, async (c) => {
 classSetup.post("/quiet", requireAppWrite, async (c) => {
   const b = await jsonObject(c);
   return only(b, ["cohort"]) && classIn(b.cohort, mock(c)) ? go(c, "quiet", { cohort: b.cohort }) : no(c);
+});
+/** Logged with the person's record: who was put in which class is in Salesforce. */
+classSetup.post("/place", requireAppWrite, async (c) => {
+  const b = await jsonObject(c);
+  const at = only(b, ["cohort", "stamp", "person"]) ? shown(c, b) : null, person = b?.person;
+  if (!at || !personIn(person, mock(c))) return no(c);
+  return step(c, "class_setup.place", { record: person, detail: "emails them" }, async () => {
+    const body = { ...at, person }, o = obj(mock(c) ? samplePlace(body) : await apex<unknown>(c.env, c.get("session"), "POST", "/class-setup/place", undefined, body));
+    if (!personIn(o.placed, true) || !same(o.placed, person)) throw new SalesforceError("upstream", "answer was for someone else");
+    return c.json({ placed: person });
+  }, REFUSED);
 });
 for (const [name, key] of [["seats", "offer"], ["emails", "on"]] as const) {
   classSetup.post(`/${name}`, requireAppWrite, async (c) => {

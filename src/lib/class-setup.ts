@@ -40,6 +40,15 @@ export interface ClassSetup {
   firstNotices: boolean;
 }
 
+/** Nobody hears about a class earlier than this many days before it (Seth, Dec 31 2026). WCF_CohortStartNotices.FIRST_WORD_DAYS is the same. */
+export const FIRST_WORD_DAYS = 7;
+/** The first day people can be put in it, or offered a seat. */
+export const inviteDay = (c: SetupRow): string | null => c.dates[0] && addDays(c.dates[0], -FIRST_WORD_DAYS);
+/** Who "Put everyone in the class" would put in, longest wait first, and how many more are waiting. */
+export interface ClassWaiting { people: { id: string; name: string; since: string | null }[]; others: number }
+/** What Salesforce says about one person only. After anything else the rest wouldn't fit either, so the page stops there. */
+export const ONE_PERSON = ["not_waiting", "own_record", "not_found"];
+
 export interface ClassAbout { name: string; type: ClassType; capacity: number; teacher: string | null }
 export interface ClassTimes { dates: string[]; time: string; minutes: number }
 
@@ -135,8 +144,8 @@ export function setupSteps(c: SetupClass, weeks: number | null): SetupStep[] {
   return [
     { key: "dates", label: "Dates and time", done: datesSet(c), says: datesSet(c) ? c.dayTime ?? "All seven are set" : "Not all set yet" },
     { key: "teacher", label: "Teacher", done: !!c.teacher, says: c.teacher?.name ?? "Nobody named yet" },
-    { key: "seats", label: "Seats", done: gone || full || c.seats !== "closed", says: `${c.people} in the class${c.held > c.people ? `, ${c.held - c.people} held a place` : ""}, ${openSeats(c)} of ${c.capacity} open` },
     { key: "zoom", label: "Zoom", done: c.zoom && c.linked >= c.people, says: !c.zoom ? "Not set up yet" : c.linked >= c.people ? "Ready" : `${c.people - c.linked} without a link` },
+    { key: "seats", label: "People", done: gone || full || c.seats !== "closed" || (c.people > 0 && c.waiting === 0), says: `${c.people} in the class${c.held > c.people ? `, ${c.held - c.people} held a place` : ""}, ${openSeats(c)} of ${c.capacity} open` },
     ...(weeks === null ? [] : [{ key: "slides" as const, label: "Slides", done: weeks >= NIGHTS, says: `${weeks} of ${NIGHTS} weeks have slides` }]),
     { key: "emails", label: "Class emails", done: c.emails, says: c.emails ? "On" : "Off" },
   ];
@@ -166,6 +175,9 @@ const REFUSED_WORDS: Record<string, string> = {
   no_notice: "That email has already gone out, or it was already stopped.",
   started: "This class has already started, so that can’t change now.",
   not_ready: "The class needs all seven dates, a start time and a length first, and its dates can’t have gone by.",
+  too_early: "Nobody hears about a class earlier than 7 days before it, so this can be done from that day on.",
+  not_waiting: "They aren’t waiting for this class any more, or its seats are full.",
+  own_record: "This is your own record. A colleague has to do this.",
   not_yet: "The class can be started from its first class day.",
   in_use: "This class can’t be taken away: someone has had a place in it, it has Zoom or emails on, or a colleague made it.",
   class_over: "This class is finished, so it can’t be changed here.",

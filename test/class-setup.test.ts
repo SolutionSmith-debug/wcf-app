@@ -4,16 +4,16 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { json, outside, type Seen } from "./member-helpers";
-import { cleanAbout, cleanTimes, shapeSetup } from "../worker/class-setup";
-import { sampleSetup, sampleStep } from "../worker/class-setup-sample";
+import { cleanAbout, cleanTimes, shapeSetup, shapeWaiting } from "../worker/class-setup";
+import { samplePlace, sampleSetup, sampleStep, sampleWaiting } from "../worker/class-setup-sample";
 import { TOOLS } from "../worker/agent-tools";
 import { SalesforceError } from "../worker/salesforce";
-import { SETUP_PROBLEM, clash, classOver, datesSet, holiday, isDay, nameFor, nameOk, openSeats, reminderLate, seatsOk, setupSteps, setupWords, skipWeek, tidyName, timesProblem, weeklyFrom, type ClassSetup, type ClassTimes, type SetupClass, type SetupRow } from "../src/lib/class-setup";
+import { FIRST_WORD_DAYS, ONE_PERSON, SETUP_PROBLEM, clash, classOver, datesSet, holiday, inviteDay, isDay, nameFor, nameOk, openSeats, reminderLate, seatsOk, setupSteps, setupWords, skipWeek, tidyName, timesProblem, weeklyFrom, type ClassSetup, type ClassTimes, type SetupClass, type SetupRow } from "../src/lib/class-setup";
 import { addDays, todayEt } from "../src/lib/format";
 
 const APP = "https://app.warriorschoice.org", SF = "https://example--sandbox.sandbox.my.salesforce.com";
 const ORG = "00DWK000000TEST1AA", STAFF = "005WK000000TEST1AA", BASE = "/services/apexrest/wcfapp/v1";
-const K = "a0YWK0000000001AAA", TEACH = "003WK0000000TCHAAA", STAMP = "0123456789abcdef";
+const K = "a0YWK0000000001AAA", TEACH = "003WK0000000TCHAAA", STAMP = "0123456789abcdef", ANN = "003WK0000000ANNAAA";
 const e = makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP, SF_ORG_ID: ORG });
 /** Things Salesforce should never send on, to prove the app drops them. */
 const LEAK = { email: "ann@example.org", phone: "555-010-0000", joinUrl: "https://zoom.example/LEAK", createdById: STAFF };
@@ -50,6 +50,8 @@ const STEPS: [string, Record<string, unknown>][] = [
   ["create", { ...ABOUT, ...TIMES }], ["details", { ...at, ...ABOUT, teacher: null }], ["schedule", { ...at, ...TIMES, tell: true }], ["quiet", { cohort: K }],
   ["seats", { ...at, offer: true }], ["emails", { ...at, on: false }], ["start", at], ["remove", at],
 ];
+const PLACE = { ...at, person: ANN };
+const waiting = (over: Record<string, unknown> = {}) => ({ cohort: K, people: [{ id: ANN, name: "Ann Example", since: "2026-11-02", ...LEAK }, { id: K, name: "Not a person" }], others: 3, ...LEAK, ...over });
 
 beforeEach(async () => {
   for (const t of ["sessions", "audit_log", "throttle"]) await env.DB.exec(`DELETE FROM ${t}`);
@@ -129,7 +131,7 @@ describe("setting up a class", () => {
     const rows = await log();
     expect(rows).toHaveLength(4);
     expect(rows.some((x) => x.outcome === "ok")).toBe(false);
-    for (const code of ["changed", "name_taken", "seats_taken", "needs_teacher", "tell_people", "no_notice", "started", "not_ready", "not_yet", "in_use", "class_over", "begun", "past_date", "weekday"])
+    for (const code of ["changed", "name_taken", "seats_taken", "needs_teacher", "tell_people", "no_notice", "started", "not_ready", "not_yet", "in_use", "class_over", "begun", "past_date", "weekday", "too_early", "not_waiting"])
       expect(setupWords(code), code).toMatch(/\.$/);
     expect([setupWords("something_new"), setupWords("toString")]).toEqual([null, null]);
   });
@@ -141,6 +143,42 @@ describe("setting up a class", () => {
     const cookie = await signIn();
     for (const [step, body] of STEPS) expect((await post(cookie, step, body, false)).status, step).toBe(403);
     expect(asked(seen)).toEqual([]);
+  });
+
+  it("names only the people about to be put in the class, with no way to reach them", async () => {
+    const seen = world(), cookie = await signIn();
+    answer = () => json(waiting());
+    const raw = await (await get(cookie, `/waiting?id=${K}`)).text();
+    expect(JSON.parse(raw)).toEqual({ people: [{ id: ANN, name: "Ann Example", since: "2026-11-02" }], others: 3 });
+    expect(asked(seen).map((s) => new URL(s.url).pathname + new URL(s.url).search)).toEqual([`${BASE}/class-setup/waiting?id=${K}`]);
+    for (const q of ["", "?id=x", `?id=${ANN}`, `?id=${K}&x=1`]) expect((await get(cookie, `/waiting${q}`)).status, q).toBe(400);
+    expect((await get(undefined, `/waiting?id=${K}`)).status).toBe(401);
+    // A broken list, or one for another class, is never "nobody is waiting".
+    for (const x of [{}, waiting({ people: null }), waiting({ cohort: "a0YWK0000000002AAA" })]) expect(() => shapeWaiting(x, K)).toThrow();
+  });
+
+  it("puts one person in at a time, for the class as the page showed it, and logs whose record", async () => {
+    const seen = world(), cookie = await signIn();
+    answer = () => json({ placed: ANN });
+    const r = await post(cookie, "place", PLACE);
+    expect([r.status, await r.json()]).toEqual([200, { placed: ANN }]);
+    expect(sent(seen)).toEqual([["place", PLACE]]);
+    for (const b of [at, { ...PLACE, person: K }, { ...PLACE, person: [ANN] }, { ...PLACE, stamp: "x" }, { ...PLACE, cohort: ANN }, { ...PLACE, all: true }]) expect((await post(cookie, "place", b)).status, JSON.stringify(b)).toBe(400);
+    expect((await post(undefined, "place", PLACE)).status).toBe(401);
+    expect((await post(cookie, "place", PLACE, false)).status).toBe(403);
+    expect(sent(seen)).toHaveLength(1);
+    // Salesforce answering for someone else is trouble, not a yes.
+    answer = () => json({ placed: "003WK0000000BOBAAA" });
+    expect((await post(cookie, "place", PLACE)).status).toBe(502);
+    for (const code of ["too_early", "not_waiting"]) {
+      answer = () => json({ error: code }, 409);
+      const no = await post(cookie, "place", PLACE);
+      expect([no.status, await no.json()]).toEqual([409, { error: code }]);
+    }
+    answer = () => json({ error: "own_record" }, 403);
+    expect(await (await post(cookie, "place", PLACE)).json()).toEqual({ error: "own_record" });
+    expect((await log()).map((x) => [x.action, x.record_id, x.outcome])).toEqual([["class_setup.place", ANN, "ok"], ["class_setup.place", ANN, "error"], ["class_setup.place", ANN, "denied"], ["class_setup.place", ANN, "denied"], ["class_setup.place", ANN, "denied"]]);
+    for (const code of ONE_PERSON) expect(setupWords(code), code).toMatch(/\.$/);
   });
 
   it("is never something an agent can do", () => {
@@ -194,6 +232,9 @@ describe("a class's name and where it stands", () => {
     expect(Object.keys(by(c, null))).not.toContain("slides");
     expect(by({ ...c, seats: "offer", zoom: true, linked: 2, emails: true }, 7)).toEqual({ dates: true, teacher: true, seats: true, zoom: true, slides: true, emails: true });
     expect(by({ ...c, zoom: true, linked: 1 }, 7).zoom).toBe(false);
+    // Everyone who was waiting is in it: nothing left to do about people, though it never offered a seat.
+    expect([by({ ...c, waiting: 0 }, 7).seats, by({ ...c, people: 0, held: 0, waiting: 0 }, 7).seats]).toEqual([true, false]);
+    expect([FIRST_WORD_DAYS, inviteDay({ ...c, dates: weeklyFrom("2027-01-11") }), inviteDay({ ...c, dates: Array(7).fill(null) as null[] })]).toEqual([7, "2027-01-04", null]);
     expect([openSeats(c), openSeats({ ...c, held: 99 }), datesSet({ ...c, time: null }), datesSet({ ...c, dates: [null, ...DATES.slice(1)] })]).toEqual([9, 0, false, false]);
   });
   it("promises the notices before a first class only when Salesforce says they go out, and knows a reminder that comes too late", () => {
@@ -209,8 +250,20 @@ describe("a class's name and where it stands", () => {
 
 describe("the made-up classes", () => {
   const why = (f: () => unknown) => { try { f(); return null; } catch (x) { return (x as SalesforceError).body && JSON.parse(JSON.stringify((x as SalesforceError).body)).error; } };
+  it("take everyone waiting one by one while there are seats, and only from 7 days before", () => {
+    const id = "a0YSAMPLE000008", one = () => shapeSetup(sampleSetup(id)).cohort!, was = one(), line = shapeWaiting(sampleWaiting(id), id);
+    expect([line.people.length, line.others]).toEqual([4, 2]);
+    for (const p of line.people) expect(samplePlace({ cohort: id, stamp: was.stamp, person: p.id })).toEqual({ placed: p.id });
+    expect(one()).toMatchObject({ stamp: was.stamp, people: was.people + 4, linked: was.linked + 4, waiting: 2 });
+    expect(shapeWaiting(sampleWaiting(id), id)).toEqual({ people: [], others: 2 });
+    expect(why(() => samplePlace({ cohort: id, stamp: was.stamp, person: line.people[0].id }))).toBe("not_waiting");
+    const later = shapeSetup(sampleSetup("a0YSAMPLE000004")).cohort!;
+    expect(why(() => samplePlace({ cohort: later.id, stamp: later.stamp, person: "003SAMPLE0000434" }))).toBe("too_early");
+  });
   it("go from new to offering seats and emails, and the last step refuses what no longer fits", () => {
-    const made = shapeSetup(sampleStep("create", { ...ABOUT, name: "Made-up class", teacher: null, ...TIMES })).cohort!, id = made.id;
+    const far = shapeSetup(sampleStep("create", { ...ABOUT, name: "Made-up later class", teacher: null, ...TIMES })).cohort!;
+    expect(why(() => sampleStep("seats", { cohort: far.id, stamp: far.stamp, offer: true }))).toBe("too_early");
+    const made = shapeSetup(sampleStep("create", { ...ABOUT, name: "Made-up class", teacher: null, ...TIMES, dates: weeklyFrom(addDays(todayEt(), 7)) })).cohort!, id = made.id;
     const now = () => shapeSetup(sampleSetup(id)).cohort!, step = (name: string, more: object = {}) => sampleStep(name, { cohort: id, stamp: now().stamp, ...more });
     expect(made).toMatchObject({ status: "Planned", seats: "closed", emails: false, zoom: false, people: 0, canRemove: true });
     expect(why(() => sampleStep("create", { ...ABOUT, name: "made-up CLASS", teacher: null, ...TIMES }))).toBe("name_taken");

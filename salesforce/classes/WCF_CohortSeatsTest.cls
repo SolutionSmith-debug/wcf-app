@@ -131,6 +131,26 @@ private class WCF_CohortSeatsTest {
     }
 
     @IsTest
+    static void everyoneGoesInWhileThereAreSeatsAndNobodyIsSaidToHaveConfirmed() {
+        List<Contact> cs = waiting(3, 'All', 4000); // longer than anyone real, so they are first in line
+        update new Contact(Id = cs[1].Id, Class_Start_To__c = Date.today().addDays(10)); // can't start that late
+        Cohort__c c = cohort('ZZTEST Seats All', 2, WCF_CohortSeats.MODE_CLOSED);
+        List<Contact> all = WCF_CohortSeats.everyoneFor(c.Id);
+        System.assertEquals(new List<Id>{ cs[0].Id, cs[2].Id }, new List<Id>{ all[0].Id, all[1].Id });
+        System.assertEquals(2, all.size(), 'as many as there are seats');
+        Test.startTest();
+        System.assertEquals(true, WCF_CohortSeats.place(cs[0].Id, c.Id));
+        System.assertEquals(true, WCF_CohortSeats.place(cs[0].Id, c.Id), 'the same press again');
+        System.assertEquals(false, WCF_CohortSeats.place(cs[1].Id, c.Id), 'their dates do not fit');
+        Test.stopTest();
+        WCF_Seat_Offer__c o = [SELECT Status__c, Class_Time_Confirmed__c, Enrollment__c FROM WCF_Seat_Offer__c WHERE Contact__c = :cs[0].Id];
+        System.assertEquals('Accepted false', o.Status__c + ' ' + o.Class_Time_Confirmed__c);
+        System.assertEquals(1, [SELECT COUNT() FROM Program_Enrollment__c WHERE Cohort__c = :c.Id AND Status__c = 'Enrolled']);
+        System.assertEquals('Enrolled', [SELECT Interest_Status__c FROM Contact WHERE Id = :cs[0].Id].Interest_Status__c);
+        System.assertEquals(1, WCF_CohortSeats.everyoneFor(c.Id).size());
+    }
+
+    @IsTest
     static void duplicatesAreRefused() {
         List<Contact> people = waiting(2, 'Dup', 60);
         Cohort__c a = cohort('ZZTEST Seats Dup A', 1, WCF_CohortSeats.MODE_OFFER);
