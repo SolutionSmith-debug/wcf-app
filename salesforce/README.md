@@ -1258,7 +1258,7 @@ Built on the seat offers for Resiliency classes. Nothing is scheduled, and nobod
 - **Seats:** `classes/WCF_CohortSeats.cls` offers an open seat to the person who has waited longest **and whose dates fit**
   (`Contact.Class_Start_From__c` / `Class_Start_To__c`; empty or past dates mean any time works). `WCF_Seat_Offer__c` keeps each offer.
   A class offers seats only while its `Seat_Assignment__c` says so, which staff set under Set up a class.
-- **Next class page:** `WCF_AppNextClass` (`/wcfapp/v1/next-class/*`): who said yes, who is being held a place, who is waiting, and who
+- **Next class page:** `WCF_AppNextClass` (`/wcfapp/v1/next-class/*`): who is in the class, who is being held a place, who is waiting, and who
   has missed sessions. Hold a place, record a yes, take someone out, swap, move to the next class, keep in this class. A
   reason is needed when someone goes ahead of a longer wait. Taking someone out sends them no email. Nobody acts on their own record.
 - **Missed sessions:** `WCF_ClassRules`. A miss is a night with attendance recorded for the class that the person was not at, at
