@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Weight_Lb__c</fullName>
+    <description>The dog&apos;s weight that day, in pounds.</description>
+    <label>Weight (lb)</label>
+    <required>false</required>
+    <precision>6</precision>
+    <scale>2</scale>
+    <type>Number</type>
+    <unique>false</unique>
+    <trackHistory>false</trackHistory>
+</CustomField>

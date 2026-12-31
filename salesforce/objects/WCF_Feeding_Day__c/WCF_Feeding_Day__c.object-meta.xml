@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>One day in a dog&apos;s feeding log in the WCF web app: what it ate, water, stool, appetite, activity, recovery and sometimes its weight. Logged by its handler, or by WCF when Handler is empty.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Feeding Day</label>
+    <nameField>
+        <displayFormat>FDAY-{000000}</displayFormat>
+        <label>Feeding Day Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Feeding Days</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

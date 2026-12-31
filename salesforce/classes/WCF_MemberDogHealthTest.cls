@@ -194,4 +194,80 @@ private class WCF_MemberDogHealthTest {
         System.assertEquals(0, WCF_DogHealth.shots(girl, person('Heat B')).size());
         System.assertEquals(0, WCF_DogHealth.shots(null, a).size());
     }
+
+    // =========================== the feeding tracker ===========================
+    static Map<String, Object> plan(Id who, Id dog, Integer ago, Decimal kcal) {
+        return new Map<String, Object>{ 'contact' => who, 'dog' => dog, 'startsOn' => day(ago), 'details' => new Map<String, Object>{ 'weightLb' => 66, 'food' => 'ZZTEST food' }, 'kcal' => kcal, 'mainG' => 858.14, 'foodKcalKg' => 1532 };
+    }
+    static List<Object> days(Map<String, Object> r) { return (List<Object>) first(r, 'dogs').get('days'); }
+
+    @IsTest
+    static void aHandlerKeepsAFeedingPlanAndADailyLog() {
+        Id a = person('Heat A'), girl = dogId('ZZTEST Girl');
+        Map<String, Object> eaten = new Map<String, Object>{ 'contact' => a, 'dog' => girl, 'day' => day(5), 'mainG' => 850.5, 'extraKcal' => 100, 'water' => true, 'stool' => 2, 'appetite' => 'Normal',
+            'activityMin' => 60, 'recovery' => 'Normal', 'weightLb' => 66.4, 'body' => 5, 'muscle' => 'Normal', 'note' => ' Good day ' };
+        Map<String, Object> r = post('feeding/day', eaten);
+        System.assertEquals(200, r.get('_status'), r);
+        System.assertEquals(null, ((Map<String, Object>) days(r)[0]).get('targetKcal'), 'no plan yet');
+        System.assertEquals('no_plan', post('feeding/supplies', new Map<String, Object>{ 'contact' => a, 'dog' => girl, 'supplies' => new Map<String, Object>() }).get('error'));
+
+        r = post('feeding/plan', plan(a, girl, 10, 1433.43));
+        System.assertEquals(200, r.get('_status'), r);
+        System.assertEquals(String.valueOf(a), r.get('contactId'));
+        Map<String, Object> dog = first(r, 'dogs');
+        System.assertEquals(1, ((List<Object>) dog.get('plans')).size());
+        Map<String, Object> d = (Map<String, Object>) days(r)[0];
+        System.assertEquals(1433.43, d.get('targetKcal'), 'a day already logged is held against the plan it falls in');
+        System.assertEquals('Good day', d.get('note'));
+        System.assertEquals(true, d.get('water'));
+        System.assertEquals(850.5, d.get('mainG'));
+
+        // The same start day puts it right. A new one keeps the old plan, and the prices move along.
+        post('feeding/plan', plan(a, girl, 10, 1400));
+        post('feeding/supplies', new Map<String, Object>{ 'contact' => a, 'dog' => girl, 'supplies' => new Map<String, Object>{ 'dogs' => 1 } });
+        post('feeding/plan', plan(a, girl, 2, 1500));
+        eaten.put('day', day(1));
+        eaten.put('water', false);
+        r = post('feeding/day', eaten);
+        dog = first(r, 'dogs');
+        System.assertEquals(2, ((List<Object>) dog.get('plans')).size());
+        System.assertEquals(1, ((Map<String, Object>) dog.get('supplies')).get('dogs'));
+        System.assertEquals(2, days(r).size());
+        System.assertEquals(1500, ((Map<String, Object>) days(r)[0]).get('targetKcal'));
+        System.assertEquals(1400, ((Map<String, Object>) days(r)[1]).get('targetKcal'));
+        // The same day again is the same day.
+        eaten.put('stool', 4);
+        r = post('feeding/day', eaten);
+        System.assertEquals(2, days(r).size());
+        System.assertEquals(4, ((Map<String, Object>) days(r)[0]).get('stool'));
+        System.assertEquals(1, days(post('feeding/day/remove', new Map<String, Object>{ 'contact' => a, 'dog' => girl, 'day' => day(1) })).size());
+        System.assertEquals(1, days(call('GET', 'feeding', a, null)).size());
+    }
+
+    @IsTest
+    static void aTrackerIsOneHandlersAndOneDogs() {
+        Id a = person('Heat A'), b = person('Heat B'), n = person('Heat None'), girl = dogId('ZZTEST Girl');
+        System.assertEquals(200, post('feeding/plan', plan(a, girl, 0, 1400)).get('_status'));
+        insert new WCF_Feeding_Day__c(Dog__c = girl, Handler__c = n, Day__c = Date.today(), Note__c = 'Earlier handler');
+        insert new WCF_Feeding_Day__c(Dog__c = girl, Day__c = Date.today(), Note__c = 'WCF');
+        System.assertEquals(0, days(call('GET', 'feeding', a, null)).size(), 'never an earlier handler, or WCF');
+        for (Id other : new List<Id>{ b, n }) {
+            for (String route : new List<String>{ 'feeding/plan', 'feeding/day', 'feeding/day/remove', 'feeding/supplies' })
+                System.assertEquals('not_your_dog', post(route, plan(other, girl, 0, 1)).get('error'), route);
+        }
+        System.assertEquals(0, ((List<Object>) ((Map<String, Object>) first(call('GET', 'feeding', b, null), 'dogs')).get('plans')).size());
+        System.assertEquals(0, ((List<Object>) call('GET', 'feeding', n, null).get('dogs')).size());
+        System.assertEquals(404, post('feeding/other', plan(a, girl, 0, 1)).get('_status'));
+        Map<String, Object> bad = plan(a, girl, -1, 1);
+        System.assertEquals('bad_request', post('feeding/plan', bad).get('error'), 'a day to come');
+        bad = plan(a, girl, 0, -1);
+        System.assertEquals('bad_request', post('feeding/plan', bad).get('error'));
+        bad = plan(a, girl, 0, 1);
+        bad.put('details', 'text');
+        System.assertEquals('bad_request', post('feeding/plan', bad).get('error'));
+        for (Map<String, Object> d : new List<Map<String, Object>>{ new Map<String, Object>{ 'appetite' => 'Huge' }, new Map<String, Object>{ 'water' => 'Yes' }, new Map<String, Object>{ 'mainG' => 'x' }, new Map<String, Object>{ 'note' => 'x'.repeat(501) } }) {
+            d.putAll(new Map<String, Object>{ 'contact' => a, 'dog' => girl, 'day' => day(0) });
+            System.assertEquals('bad_request', post('feeding/day', d).get('error'), d);
+        }
+    }
 }

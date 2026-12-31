@@ -60,6 +60,7 @@ export function DogProfilePage({ id }: { id: string }) {
           <Fact label="Program dog number">{d.programId}</Fact>
         </dl>
       </section>
+      <p><a className="go" href={`/service-dog/dogs/${d.id}/feeding`} onClick={onLink}>Feeding tracker</a> <span className="muted">Plan, daily log and 30-day review.</span></p>
       <DogTraining id={d.id} name={d.name} />
       {d.sex !== "Male" && <Heats d={d} onDog={setChanged} />}
       <Family d={d} onDog={setChanged} />

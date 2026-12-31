@@ -3,6 +3,7 @@ import { DogHandbook } from "../components/DogHandbook";
 import { PageTabs } from "../components/PageTabs";
 import { CONTACT_EMAIL } from "../legal/links";
 import type { HandlerInfo } from "../lib/handler";
+import { onLink } from "../lib/router";
 import { memberApi } from "./api";
 import { useMemberRead } from "./parts";
 
@@ -12,6 +13,7 @@ export function DogFoodPage({ info, guide, look, onEnd }: { info: HandlerInfo | 
   return (
     <>
       <h1>Dog food</h1>
+      {info?.handler && <p><a className="go" href="/member/dog-feeding" onClick={onLink}>Feeding tracker</a> <span className="muted">Work out portions, log each day and see what the food costs.</span></p>}
       {both && (
         <PageTabs label="Dog food" tabs={[
           { href: "/member/dog-food", label: "Handbook", on: !look },

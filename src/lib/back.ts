@@ -19,7 +19,7 @@ export function asLeft(parent: Parent, came: CameFrom | null): CameFrom | null {
 /** What a staff page is called in plain words: its menu name, or what kind of record it is. */
 const RECORD: Partial<Record<Route["name"], string>> = {
   person: "person", classPerson: "person", classRecord: "class record", eventSignupsEvent: "event", eventPlan: "event", checkinEvent: "event", eventSignupsPerson: "sign-ups for one person", largeEvent: "large event",
-  mergePair: "the two records", merge: "record merge", dogReview: "application", trainingSession: "session", dog: "dog", personLabs: "blood work", boardCycle: "review", registration: "state registration", roadmapItem: "line of the roadmap", socialChat: "social message", givingDonor: "giving history",
+  mergePair: "the two records", merge: "record merge", dogReview: "application", trainingSession: "session", dog: "dog", dogFeeding: "feeding tracker", personLabs: "blood work", boardCycle: "review", registration: "state registration", roadmapItem: "line of the roadmap", socialChat: "social message", givingDonor: "giving history",
 };
 export const staffPageLabel = (r: Route, titles: Partial<Record<Route["name"], string>>): string =>
   r.name === "work" && r.filter ? "follow-ups" : r.name === "teamChat" && r.show === "board" ? "All staff board" : RECORD[r.name] ?? titles[r.name] ?? "Home";
@@ -50,6 +50,7 @@ export function staffParent(r: Route, track: TrackKey | null = null): Parent | n
     case "trainingSessions": return { href: "/training", label: "Handler training" };
     case "trainingSession": return { href: "/training/one-on-one", label: "all sessions" };
     case "dog": return { href: "/service-dog/dogs", label: "Dogs" };
+    case "dogFeeding": return { href: `/service-dog/dogs/${r.id}`, label: "the dog" };
     case "personLabs": return { href: "/blood-work", label: "Blood work" };
     case "checkinEvent": return { href: "/check-in", label: "all events" };
     case "checkinScan": return { href: `/check-in/${r.id}`, label: "the list" };
@@ -114,7 +115,7 @@ export function memberParent(r: Route, home: string): Parent | null {
     case "checkin": return r.lesson === undefined ? { href: "/member", label: home } : { href: checkinHref("lessons"), label: "all lessons" };
     case "events": return r.event === undefined ? { href: "/member", label: home } : { href: "/member/events", label: "all events" };
     case "practice": return r.command === undefined ? { href: "/member", label: home } : { href: "/member/practice", label: "Training log" };
-    case "dogHealth": case "dogFood": return { href: "/member/dog", label: "My dog" };
+    case "dogHealth": case "dogFood": case "dogFeeding": return { href: "/member/dog", label: "My dog" };
     case "dogLessons": case "oneOnOne": return { href: "/member/training", label: "Training lessons" };
     case "dogTag": return { href: "/member/dog", label: "My dog" };
     case "fitness": return r.athlete !== undefined ? { href: "/member/fitness/leaderboard", label: "Leaderboard" } : liftParent(r.lift) ?? mineParent(r.mine) ?? { href: "/member", label: home };

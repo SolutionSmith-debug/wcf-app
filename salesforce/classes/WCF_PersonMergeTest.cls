@@ -115,6 +115,7 @@ private class WCF_PersonMergeTest {
         Dog__c dog = new Dog__c(Name = 'ZZTEST merge dog');
         insert dog;
         insert new WCF_Dog_Heat__c(Dog__c = dog.Id, Handler__c = g.Id, First_Signs_On__c = Date.today());
+        insert new List<SObject>{ new WCF_Feeding_Plan__c(Dog__c = dog.Id, Handler__c = g.Id, Starts_On__c = Date.today()), new WCF_Feeding_Day__c(Dog__c = dog.Id, Handler__c = g.Id, Day__c = Date.today(), Stool__c = 2) };
         insert new WCF_Staff_Message__c(Contact__c = g.Id, Way__c = 'App', State__c = 'Sent', Body__c = 'Hello');
         insert new WCF_Dog_Emergency__c(Handler__c = g.Id, Care__c = 'Call my brother');
         insert new Note(ParentId = g.Id, Title = 'Old note', Body = 'hello');
@@ -125,7 +126,7 @@ private class WCF_PersonMergeTest {
             'agreed' => agreed.Id, 'said' => said.Id, 'seat' => seat.Id, 'kin' => kin.Id };
     }
     static void allOn(Map<String, Id> x, Id person, String stage) {
-        // Two queries for everything that hangs on the person (one may name 20 kinds of record at most), so the 100 a test may use go to the merge.
+        // Three queries for everything that hangs on the person (one may name 20 kinds of record at most), so the 100 a test may use go to the merge.
         Contact them = [SELECT (SELECT Id FROM Tasks), (SELECT Id FROM Assessment_Results__r), (SELECT Id FROM WCF_Programs__r), (SELECT Id FROM Program_Enrollments__r),
             (SELECT Id FROM WCF_Time_Entries__r), (SELECT Id FROM WCF_Volunteer_Agreements__r), (SELECT Id FROM WCF_Event_Notes__r), (SELECT Id FROM WCF_Event_Seats__r), (SELECT Id FROM npsp__Opportunities__r),
             (SELECT Id FROM GW_Volunteers__Volunteer_Hours__r WHERE Work_Details__c = 'Helped out'), (SELECT Id FROM Notes), (SELECT Id FROM Attachments), (SELECT Id FROM WCF_Training_Sessions__r), (SELECT Id FROM WCF_Dog_Emergency_Pages__r), (SELECT Id FROM WCF_Dog_Heats__r), (SELECT Id FROM WCF_Workbook_Entries__r), (SELECT Id FROM WCF_Doctors__r), (SELECT Id FROM WCF_Lab_Reports__r),
@@ -134,6 +135,8 @@ private class WCF_PersonMergeTest {
             (SELECT Id FROM WCF_Conversations_B__r), (SELECT Id FROM WCF_Community_Messages__r), (SELECT Id FROM WCF_Community_Blocks__r), (SELECT Id FROM WCF_Community_Blocked__r),
             (SELECT Id FROM WCF_Class_Notes__r), (SELECT Id FROM WCF_Form_Times__r), (SELECT Id FROM Seat_Offers__r),
             (SELECT Id FROM WCF_Workout_Logs__r), (SELECT Id FROM WCF_Challenge_Entries__r), (SELECT Id FROM WCF_Lift_Logs__r), (SELECT Id FROM WCF_Fitness_Choices__r), (SELECT Id FROM WCF_Leader_Results__r), (SELECT Id FROM WCF_Member_Workouts__r), (SELECT Id FROM WCF_Staff_Messages__r), (SELECT Id FROM WCF_Doctor_Contacts__r) FROM Contact WHERE Id = :person];
+        Contact fed = [SELECT (SELECT Id FROM WCF_Feeding_Plans__r), (SELECT Id FROM WCF_Feeding_Days__r) FROM Contact WHERE Id = :person];
+        for (String what : new List<String>{ 'WCF_Feeding_Plans__r', 'WCF_Feeding_Days__r' }) System.assertEquals(1, kids(fed, what).size(), stage + ' ' + what);
         Map<String, String> same = new Map<String, String>{ 'task' => 'Tasks', 'check' => 'Assessment_Results__r', 'program' => 'WCF_Programs__r', 'class' => 'Program_Enrollments__r',
             'time' => 'WCF_Time_Entries__r', 'agreed' => 'WCF_Volunteer_Agreements__r', 'said' => 'WCF_Event_Notes__r', 'seat' => 'WCF_Event_Seats__r', 'gift' => 'npsp__Opportunities__r' };
         for (String what : same.keySet()) System.assert(new Map<Id, SObject>(kids(them, same.get(what))).containsKey(x.get(what)), stage + ' ' + what);

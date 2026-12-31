@@ -7,6 +7,8 @@
  *   GET  /services/apexrest/wcfappdogs/v1/labs           every lab paper with its lines typed in, newest first
  *   GET  /services/apexrest/wcfappdogs/v1/handbook       WCF's nutrition handbook, for whoever sees the dogs (WCF_DogHandbook)
  *   GET  /services/apexrest/wcfappdogs/v1/handbook/file?file=   the same as a PDF, or its tracker workbook
+ *   GET  /services/apexrest/wcfappdogs/v1/feeding?id=    one dog's feeding tracker: WCF's own, and what each handler kept (WCF_DogFeeding)
+ *   POST /services/apexrest/wcfappdogs/v1/feeding/plan | day | day/remove | supplies   {dog, ...}   WCF's own only, never a handler's
  *   POST /services/apexrest/wcfappdogs/v1/dna            {dog, testedOn, lab, reportNumber, breeds, markers, inbreeding, father, mother}
  *   POST /services/apexrest/wcfappdogs/v1/dna/remove     {dog}
  *   POST /services/apexrest/wcfappdogs/v1/heat           {dog, on, signs, note}   a heat staff saw or were told about
@@ -34,6 +36,7 @@ global with sharing class WCF_AppDogs {
             if (r == 'labs') { send(200, labs()); return; }
             if (r == 'dog') { send(200, dog(theDog(req.params.get('id')))); return; }
             if (r == 'training') { send(200, training(theDog(req.params.get('id')))); return; }
+            if (r == 'feeding') { send(200, feeding(theDog(req.params.get('id')))); return; }
             if (r == 'handbook') { maySee(); send(200, WCF_DogHandbook.book()); return; }
             if (r == 'handbook/file') { maySee(); sendHandbook(req.params.get('file')); return; }
             throw fail(404, 'not_found');
@@ -56,6 +59,16 @@ global with sharing class WCF_AppDogs {
             Map<String, Object> b = body(req);
             String r = route(req);
             Id dogId;
+            if (r.startsWith('feeding/')) {
+                dogId = theDog(b.get('dog'));
+                if (r == 'feeding/plan') WCF_DogFeeding.savePlan(dogId, null, b);
+                else if (r == 'feeding/day') WCF_DogFeeding.saveDay(dogId, null, b);
+                else if (r == 'feeding/day/remove') WCF_DogFeeding.removeDay(dogId, null, b);
+                else if (r == 'feeding/supplies') WCF_DogFeeding.saveSupplies(dogId, null, b);
+                else throw fail(404, 'not_found');
+                send(200, feeding(dogId));
+                return;
+            }
             if (r == 'heat') {
                 dogId = theDog(b.get('dog'));
                 WCF_DogHealth.addHeat(dogId, null, str(b.get('on')), b.get('signs'), str(b.get('note')));
@@ -236,6 +249,23 @@ global with sharing class WCF_AppDogs {
                 WITH USER_MODE ORDER BY Taken_On__c DESC NULLS LAST, CreatedDate DESC LIMIT 200])
             rows.add(new Map<String, Object>{ 'id' => u.Id, 'dogId' => u.Dog__c, 'dogName' => u.Dog__r?.Name, 'handlerName' => u.Handler__r?.Name, 'takenOn' => WCF_DogHealth.ymd(u.Taken_On__c), 'tests' => WCF_DogHealth.tests(u.WCF_Dog_Tests__r) });
         return new Map<String, Object>{ 'rows' => rows };
+    }
+
+    // =========================== the feeding tracker ===========================
+    /** What a handler typed for prices is theirs: their supply list never leaves here. */
+    static Map<String, Object> feeding(Id dogId) {
+        if (!Schema.SObjectType.WCF_Feeding_Plan__c.isAccessible() || !Schema.SObjectType.WCF_Feeding_Day__c.isAccessible()) throw fail(403, 'forbidden');
+        Dog__c d = [SELECT Id, Name FROM Dog__c WHERE Id = :dogId WITH USER_MODE];
+        Set<Id> now = new Set<Id>();
+        for (Placement__c p : [SELECT Recipient__c FROM Placement__c WHERE Dog__c = :dogId AND Placement_Status__c IN :HAS_IT AND Recipient__c != null WITH USER_MODE LIMIT 20]) now.add(p.Recipient__c);
+        List<Object> handlers = new List<Object>();
+        for (Contact k : WCF_DogFeeding.keepers(dogId)) {
+            Map<String, Object> m = WCF_DogFeeding.book(dogId, k.Id);
+            m.remove('supplies');
+            m.putAll(new Map<String, Object>{ 'personId' => k.Id, 'name' => k.Name, 'now' => now.contains(k.Id) });
+            handlers.add(m);
+        }
+        return new Map<String, Object>{ 'id' => d.Id, 'name' => d.Name, 'mayChange' => mayChange(), 'wcf' => WCF_DogFeeding.book(dogId, null), 'handlers' => handlers };
     }
 
     // =========================== family ===========================

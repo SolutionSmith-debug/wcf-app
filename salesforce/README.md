@@ -103,6 +103,12 @@ Sandbox (LetterFix) first; Production only after sign-off.
     Resources, private cache); a new version replaces the file under the same name. `WCF_MemberHandler` `GET handbook` and `handbook/file` answer for someone with a dog placed with them, `WCF_AppDogs` the same for
     whoever can see dogs. No fields and no permission set: the class runs without its own access rule because the two routes check who asks. Without the text the app shows no handbook.
     Deploy order: `WCF_DogHandbook`, then `WCF_MemberHandler`, `WCF_AppDogs` and their tests; the three resources before or after, in any order.
+  - Feeding tracker (Seth, Dec 30 2026): `objects/WCF_Feeding_Plan__c` is a dog's feeding plan from the day it starts (`Details__c` and `Supplies__c` are JSON the app wrote and checked) and
+    `objects/WCF_Feeding_Day__c` one day of the log, with the target and the food's calories of the plan in force on that day. `Handler__c` is who kept it, and blank means WCF did, for a dog in its care.
+    `classes/WCF_DogFeeding.cls` holds the rules for both sides: one plan for each start day, one line for each day, 120 days back at most, never a day to come. `WCF_MemberDogHealth` `feeding` is a handler's own for the
+    dogs placed with them; `WCF_AppDogs` `feeding` gives staff WCF's own to change and each handler's to read, never what a handler pays. `WCF_Handler_Uploads` can read both objects and edits neither; the class saves.
+    Deploy order: the two objects, `WCF_DogHealth`, `WCF_DogFeeding`, `WCF_MemberDogHealth`, `WCF_AppDogs`, `WCF_BoardShare`, their tests with `WCF_PersonMergeTest`, then `WCF_Handler_Uploads`. No new class
+    access, no records to load.
   - Training record on a dog's page (Seth, Dec 28 2026): `WCF_AppDogs` `/training` reads `Evaluation__c` (every result), `Training_Record__c`, command
     levels, the training log and, for whoever holds `WCF_Training_Staff`, the modules its handlers passed. `WCF_Handler_Uploads` now reads the two
     older objects, without scores or notes. Deploy: `WCF_AppDogs`, its test and `WCF_Handler_Uploads` together. No new objects or class access.

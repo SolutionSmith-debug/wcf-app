@@ -1,0 +1,25 @@
+/* The feeding tracker (src/components/feeding). */
+.feed-form { margin: 0; }
+.feed-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 14px 18px; align-items: end; }
+.feed-grid > .field { min-width: 0; }
+.feed-wide { grid-column: 1 / -1; border: 0; padding: 0; margin: 0; min-width: 0; }
+.feed-part { border: 0; border-top: 1px solid var(--line); margin: 0; padding: 14px 0 0; min-width: 0; }
+.feed-part > legend { padding: 0 10px 0 0; font-size: 18px; font-weight: 700; }
+.feed-form > .feed-part:first-of-type { border-top: 0; padding-top: 4px; }
+.feed-form details.more { margin: 0; }
+.feed-form details.more > .feed-grid { margin-top: 12px; }
+.feed-form details.more > .feed-part { margin-top: 16px; }
+.feed-result .facts { margin: 4px 0 14px; }
+.feed-result p { margin: 0 0 8px; }
+.feed-sub { display: block; font-size: 14px; font-weight: 400; color: var(--soft); }
+.feed-h { margin: 18px 0 10px; font-size: 18px; }
+.feed-form .feed-h { margin-top: 0; }
+.feed-open { margin: 12px 0 16px; }
+.feed-batch { margin-top: 16px; }
+.feed-chips { margin: 0 0 12px; }
+.panel .facts + p { margin-top: 14px; }
+.feed-scroll { overflow-x: auto; }
+.feed-scale { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 15px; }
+.feed-scale :is(th, td) { padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.feed-scale :is(th, td):first-child { text-align: left; }
+.feed-scale tbody tr:last-child > * { border-bottom: 0; }
