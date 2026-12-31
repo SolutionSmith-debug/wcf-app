@@ -154,6 +154,9 @@ describe("the rules the form shares", () => {
     expect(no({})).toBeNull();
     expect([no({ heldOn: null }), no({ start: null }), no({ end: null }), no({ end: "19:02" }), no({ minutes: 90 }), no({ present: 7 }), no({ feel: null }), no({ taught: "A" })]).toEqual(["heldOn", "start", "end", "end", "minutes", "present", "feel", "taught"]);
     expect([no({ heldOn: "2026-12-02" }), no({ heldOn: "2026-12-02", off: "Moved for the holiday" }), no({ heldOn: "2026-12-02" }, null), no({ happened: "part" })]).toEqual(["off", null, null, "off"]);
+    // 6:30 AM typed for 6:30 PM: the Worker refuses more than ten hours, so the form has to say which box it is.
+    expect(missing({ ...FORM, start: "06:30", end: "20:30", minutes: 840 }, "2026-12-01", "2026-12-05")).toEqual({ field: "end", text: expect.stringContaining("Check AM and PM") });
+    expect(no({ start: "06:30", end: "20:30", minutes: 90 })).toBeNull();
   });
   it("is due the next weekday, as in Salesforce", () => {
     expect(["2027-01-11", "2027-01-15", "2027-01-16", "2027-01-17", "2026-12-31"].map(nextWeekday)).toEqual(["2027-01-12", "2027-01-18", "2027-01-18", "2027-01-18", "2027-01-01"]);

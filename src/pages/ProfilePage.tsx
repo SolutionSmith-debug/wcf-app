@@ -53,10 +53,11 @@ function Form({ step, was }: { step: Step; was: string | null }) {
   const [busy, setBusy] = useState(false);
   const said = useRef<HTMLParagraphElement>(null);
   useEffect(() => { if (wrong) said.current?.focus(); }, [wrong]);
-  const box = (k: keyof typeof v, label: ReactNode, more: { hint?: string; pin?: boolean; auto?: string } = {}) => (
+  const box = (k: keyof typeof v, label: ReactNode, more: { hint?: string; pin?: boolean } = {}) => (
+    // Members sign in at this same address, so a browser puts a saved member email and password in here. It leaves a one-time code alone.
     <div className="field">
       <label htmlFor={`pp-${k}`}>{label}</label>
-      <input id={`pp-${k}`} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} required maxLength={40} autoComplete={more.auto ?? "off"} autoCapitalize={more.pin ? "off" : "words"} spellCheck={false}
+      <input id={`pp-${k}`} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} required maxLength={40} autoComplete={more.pin ? "one-time-code" : "off"} autoCapitalize={more.pin ? "off" : "words"} spellCheck={false}
         {...(more.pin ? { type: "password", inputMode: "numeric" as const } : { type: "text" })} aria-describedby={more.hint ? `pp-${k}-h` : undefined} />
       {more.hint && <p className="hint" id={`pp-${k}-h`}>{more.hint}</p>}
     </div>
