@@ -77,7 +77,8 @@ global with sharing class WCF_AppBookings {
         Datetime tonight = WCF_Bookings.et(WCF_Fitness.today().addDays(1), 0);
         for (WCF_Booking__c b : SYS.open(mine, tonight)) {
             if (WCF_AppSafety.isOwn(b.Contact__c)) continue;
-            rows.add(new Map<String, Object>{ 'id' => b.Id, 'who' => b.Contact__r.Name, 'kind' => b.Kind__r.Name, 'startsAt' => WCF_Bookings.iso(b.Starts_At__c), 'over' => WCF_Bookings.ends(b) <= System.now() });
+            // contactId: for the app alone, which leaves out the person using a shared login when it is their own.
+            rows.add(new Map<String, Object>{ 'id' => b.Id, 'contactId' => b.Contact__c, 'who' => b.Contact__r.Name, 'kind' => b.Kind__r.Name, 'startsAt' => WCF_Bookings.iso(b.Starts_At__c), 'over' => WCF_Bookings.ends(b) <= System.now() });
         }
         return rows;
     }
