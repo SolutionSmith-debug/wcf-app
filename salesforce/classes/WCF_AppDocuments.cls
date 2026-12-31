@@ -25,7 +25,7 @@
  */
 @RestResource(urlMapping='/wcfappdocs/v1/*')
 global with sharing class WCF_AppDocuments {
-    public static final String DOGS = 'dogs';
+    public static final String ALL_DOGS = 'dogs';
     public static final Set<String> PROGRAMS = new Set<String>{ WCF_AppTracks.RESILIENCY, WCF_AppTracks.K9, WCF_AppTracks.COMMUNITY };
     /** Keep in step with src/lib/documents.ts: a test compares them. */
     public static final List<String> DOG_KINDS = new List<String>{ 'Vet visit', 'Vaccination record', 'Medication or prescription', 'License or registration', 'Insurance', 'Lab result',
@@ -48,7 +48,7 @@ global with sharing class WCF_AppDocuments {
                 Map<String, Object> m = documents(p);
                 m.putAll(recorded(p.dog));
                 WCF_AppNextClass.send(200, m);
-            } else if (r == 'file' && p.area != DOGS) sendFile(p, req.params.get('doc'), req.params.get('version'));
+            } else if (r == 'file' && p.area != ALL_DOGS) sendFile(p, req.params.get('doc'), req.params.get('version'));
             else throw stop(404, 'not_found');
         } catch (Exception e) { WCF_AppNextClass.failed('documents GET', e); }
     }
@@ -65,7 +65,7 @@ global with sharing class WCF_AppDocuments {
             if (file) for (String k : req.params.keySet()) b.put(k, req.params.get(k));
             else b = WCF_AppNextClass.body(req);
             Place p = placeOf(b.get('place'));
-            if (p.area == DOGS || !p.mayChange()) throw stop(403, 'forbidden');
+            if (p.area == ALL_DOGS || !p.mayChange()) throw stop(403, 'forbidden');
             Id doc = r == 'add' ? add(p, b, req.requestBody) : change(r, p, b, req.requestBody);
             Map<String, Object> m = documents(p);
             m.put('doc', doc);
@@ -82,9 +82,9 @@ global with sharing class WCF_AppDocuments {
     public class Place {
         public Id dog;
         public String area;
-        public Boolean mayChange() { return dog == null && area != DOGS ? WCF_AppTracks.opens(area) : WCF_AppDogs.mayChange(); }
+        public Boolean mayChange() { return dog == null && area != ALL_DOGS ? WCF_AppTracks.opens(area) : WCF_AppDogs.mayChange(); }
         /** The value of Area__c on its records. */
-        public String kept() { return dog == null ? area : DOGS; }
+        public String kept() { return dog == null ? area : ALL_DOGS; }
     }
     static Place placeOf(Object raw) {
         Place p = new Place();
@@ -94,10 +94,10 @@ global with sharing class WCF_AppDocuments {
             p.area = s;
             return p;
         }
-        if (s != DOGS) {
+        if (s != ALL_DOGS) {
             p.dog = WCF_AppNextClass.toId(s, Dog__c.SObjectType);
             if (p.dog == null) throw stop(400, 'bad_request');
-        } else p.area = DOGS;
+        } else p.area = ALL_DOGS;
         if (WCF_AppTracks.closed(WCF_AppTracks.K9) || !Schema.SObjectType.Dog__c.isAccessible() || !Schema.SObjectType.WCF_Handler_Upload__c.isAccessible()) throw stop(403, 'forbidden');
         if (p.dog != null && [SELECT COUNT() FROM Dog__c WHERE Id = :p.dog WITH USER_MODE] == 0) throw stop(404, 'not_found');
         return p;
@@ -124,8 +124,8 @@ global with sharing class WCF_AppDocuments {
     static Map<String, Object> documents(Place p) {
         List<Object> here = new List<Object>(), off = new List<Object>();
         Map<Id, String> dogs = new Map<Id, String>();
-        if (p.area == DOGS) for (Dog__c d : [SELECT Id, Name FROM Dog__c WITH USER_MODE ORDER BY Name LIMIT :MOST]) dogs.put(d.Id, d.Name);
-        for (Paper x : p.area == DOGS ? SYS.onDogs(dogs.keySet(), new Map<Id, String>()) : papers(p)) (x.here ? here : off).add(told(x, dogs.get(x.dog)));
+        if (p.area == ALL_DOGS) for (Dog__c d : [SELECT Id, Name FROM Dog__c WITH USER_MODE ORDER BY Name LIMIT :MOST]) dogs.put(d.Id, d.Name);
+        for (Paper x : p.area == ALL_DOGS ? SYS.onDogs(dogs.keySet(), new Map<Id, String>()) : papers(p)) (x.here ? here : off).add(told(x, dogs.get(x.dog)));
         return new Map<String, Object>{ 'place' => p.dog == null ? p.area : (String) p.dog, 'mayChange' => p.mayChange(), 'documents' => here, 'off' => off };
     }
     static List<Paper> papers(Place p) { return p.dog == null ? SYS.ofProgram(p.area) : SYS.onDogs(new Set<Id>{ p.dog }, records(p.dog)); }

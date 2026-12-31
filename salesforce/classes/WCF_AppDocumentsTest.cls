@@ -219,10 +219,10 @@ private class WCF_AppDocumentsTest {
         Id dog = dogId('ZZTEST Paper'), other = dogId('ZZTEST Other'), doc = file('ZZTEST Litter', dog);
         onDog(doc, other);
         System.runAs(keeper('docall')) {
-            Set<Object> on = new Set<Object>();
+            Set<Object> names = new Set<Object>();
             for (Object o : (List<Object>) ok(call('GET', 'list', new Map<String, Object>{ 'place' => 'dogs' })).get('documents'))
-                if (((Map<String, Object>) o).get('doc') == doc) on.add(((Map<String, Object>) o).get('dogName'));
-            System.assertEquals(new Set<Object>{ 'ZZTEST Paper', 'ZZTEST Other' }, on, 'one paper for two dogs');
+                if (((Map<String, Object>) o).get('doc') == doc) names.add(((Map<String, Object>) o).get('dogName'));
+            System.assertEquals(new Set<Object>{ 'ZZTEST Paper', 'ZZTEST Other' }, names, 'one paper for two dogs');
             System.assertEquals(403, up('add', adding('dogs', 'ZZTEST', 'Other'), PDF).get('_status'), 'a document goes on one dog');
             Map<String, Object> f = adding(dog, WCF_DogPhoto.TITLE, 'Other');
             System.assertEquals('bad_name', up('add', f, PDF).get('error'));
