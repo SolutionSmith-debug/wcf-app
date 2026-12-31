@@ -651,7 +651,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 
 ## One person, one record (Seth, Dec 23 2026)
 - Merging duplicates (`/merge/*`, `worker/merge.ts`, Apex `WCF_AppMerge` → `WCF_PersonMerge`): one pair at a time, never in bulk,
-  only with a "Record merge" request another admin approved (any admin; Seth, Dec 23 2026), never one's own record. A shared name alone is never enough when either record
+  only with an approved "Record merge" request (any admin, their own request included; Seth, Dec 31 2026), never one's own record. A shared name alone is never enough when either record
   came from the October 2026 import. The rules live in Salesforce; the Worker adds only who has an app account.
 - A copy from before every merge is kept in `WCF_Merge__c`, which nobody can read in Salesforce, and undo works from it. Any new
   kind of record that can hang on a Contact must survive a merge and an undo: `WCF_PersonMergeTest` has one of each.
@@ -665,8 +665,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   votes; no response is not consent. Voting is in "Board meetings" below and nowhere else. Only the Secretary records an outcome, after the review closes, with a verified
   meeting or written action, its record link and the current wording (Salesforce triggers enforce this).
 - Any admin approves basic things (Seth, Dec 23 2026); super admins keep only what is already theirs. `WCF_Admins` alone says who an
-  admin is, and `Any_Admin__c` on a kind of request opens it to them. Nobody approves their own request. A personal-data export is
-  never opened that way: one named person (Seth, Dec 23 2026). The full list is in `salesforce/README.md`, "Who approves what".
+  admin is, and `Any_Admin__c` on a kind of request opens it to them. An admin approves their own request of every kind alone (Seth, Dec 31 2026: "We should not need a second approver
+  for admin accounts", "It should cover all requests"); nobody else approves their own. Someone else's personal-data export still waits for one named person (Seth, Dec 23 2026). A cost over its limit, and the board's votes, stay the board's. The full list is in `salesforce/README.md`, "Who approves what".
 - Named approvers and board members are in Salesforce only (`WCF_Decision_Authority__c`, `WCF_Board_Seat__c`), never
   in this repo. Payments are never a request type: all payments are final and never automated.
 - Directors' own sign-in stays off until `BOARD_DIRECTOR_SIGNIN` is "1" and the Secretary's access check passes per seat.
@@ -909,7 +909,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Salesforce knows nothing of profiles (Seth, same day: "every account permission set should behave the same. Salesforce does not need to record the different login pins in the app. That is just for the app"):
   never send it a profile or build an Apex part for one. The app puts the names back: `team-chat-people.ts` (who wrote it, whom it is for), `staff-people.ts` (`timeOf`), and `staff-names.ts`, which reads the
   activity log for any `by` or `…By` in a staff answer. So a new change needs its `audit` line with the record's Id, and an answer needs that Id and a time beside the name. It never guesses: unsure keeps the login's name.
-- A profile opens nothing: the login's permission sets do. Approvals, who a follow-up is assigned to and hourly cost go by login, so two people under one login can't approve each other's request.
+- A profile opens nothing: the login's permission sets do. Approvals, who a follow-up is assigned to and hourly cost go by login, so two people under one login count as one: they can't approve each other's request, unless it is an admin login.
 - Nothing but `/api/session` and `/api/profile` answers before the PIN (`requireSession`; those two take `requireLogin`). A staff call carries the page's mark, so a page one person left open can't save as the next.
 - A wrong name and a wrong PIN get the same answer, wrong tries slow down and never lock out, and the names under a login never reach the browser at the PIN screen. A PIN or start code is never logged, emailed or shown again.
 - A person's own participant record is closed to them when a super admin links it on their profile (`worker/own-record.ts`, on every Salesforce call). Nobody relinks or turns off their own. Never an agent tool.

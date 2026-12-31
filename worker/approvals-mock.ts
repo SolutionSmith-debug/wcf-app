@@ -75,12 +75,14 @@ export function resetApprovalsMock(): void {
 const ready = () => { if (!made) resetApprovalsMock(); };
 
 const ruleOf = (t: ApprovalType) => rules.find((r) => r.key === t) ?? null;
-const needsSecond = (a: Rule, r: Req) => a.second === "Always" || (a.second === "If clinical data" && r.ask.clinical === true);
+const admin = (who: string) => ADMINS.includes(who);
+/** An admin's own request needs nobody else, unless it already has its first yes and waits for the second. */
+const needsSecond = (a: Rule, r: Req) => (a.second === "Always" || (a.second === "If clinical data" && r.ask.clinical === true)) && ((r.status === "Waiting" && r.first !== null) || !admin(r.by));
 const decider = (a: Rule, r: Req) => (a.approver !== null && a.approver === r.by ? a.alternate : a.approver);
-const decides = (a: Rule | null, r: Req, me: string) => !!a && me !== r.by && (decider(a, r) === me || (a.anyAdmin === true && ADMINS.includes(me)));
+const decides = (a: Rule | null, r: Req, me: string) => !!a && (me === r.by ? admin(me) : decider(a, r) === me || (a.anyAdmin === true && admin(me)));
 function blocked(a: Rule | null, r: Req): string | null {
   if (!a) return "type_not_open";
-  if (!decider(a, r)) {
+  if (!decider(a, r) && !admin(r.by)) {
     if (!a.anyAdmin) return a.approver ? "alternate_not_named" : "approver_not_named";
     if (ADMINS.every((x) => x === r.by)) return "no_other_admin";
   }
@@ -89,8 +91,8 @@ function blocked(a: Rule | null, r: Req): string | null {
   return null;
 }
 function partFor(a: Rule | null, r: Req, me: string): "approver" | "second" | null {
-  if (!a || me === r.by) return null;
-  if (needsSecond(a, r) && a.secondApprover === me && !r.second && r.first?.by !== me) return "second";
+  if (!a) return null;
+  if (needsSecond(a, r) && a.secondApprover === me && me !== r.by && !r.second && r.first?.by !== me) return "second";
   if (decides(a, r, me)) return "approver";
   return null;
 }
@@ -155,7 +157,7 @@ export function mockDecide(me: string, rid: string, decision: "approve" | "decli
   ready();
   const r = find(rid), a = ruleOf(r.type);
   if (r.status !== "Waiting") refuse("bad_change");
-  if (r.by === me) refuse("own_request");
+  if (r.by === me && !decides(a, r, me)) refuse("own_request");
   const part = partFor(a, r, me);
   if (!a || !part) return refuse("not_approver");
   const now = Date.now();
@@ -170,6 +172,7 @@ export function mockDecide(me: string, rid: string, decision: "approve" | "decli
   const why = blocked(a, r);
   if (why) refuse(why);
   if (overLimit(a, r)) refuse("over_limit");
+  const both = needsSecond(a, r);
   if (part === "approver") {
     if (r.first) refuse("already_approved");
     if (r.second?.by === me) refuse("same_person");
@@ -178,7 +181,7 @@ export function mockDecide(me: string, rid: string, decision: "approve" | "decli
     if (r.second) refuse("already_approved");
     r.second = { by: me, on: now };
   }
-  if (r.first && (!needsSecond(a, r) || r.second)) {
+  if (r.first && (!both || r.second)) {
     r.status = "Approved"; r.decidedBy = me; r.decidedOn = now; r.expires = ymd(now + a.days * DAY);
   }
   return shape(r, me);

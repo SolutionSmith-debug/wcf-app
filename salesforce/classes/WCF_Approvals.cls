@@ -3,15 +3,17 @@
  * changed (the web app, the Salesforce screens, data loads). Called from WCF_ApprovalRequestTrigger and
  * WCF_DecisionAuthorityTrigger.
  *
- *  - The person who asked can never approve, refuse or refer their own request.
+ *  - An admin (WCF_Admins) decides their own request alone, of every kind: no other approver, alternate or second person
+ *    (Seth, Dec 31 2026: "We should not need a second approver for admin accounts." "It should cover all requests.").
+ *    The request still says who asked and who approved. Anyone else can never approve, refuse or refer their own.
  *  - The decider comes from the Decision Authority table (set by WCF leadership): the approver, or the alternate
- *    when the approver is the one asking. An empty approver means nobody is named yet and the request waits.
+ *    when the approver is the one asking and isn't an admin. An empty approver means nobody is named yet and the request waits.
  *  - A row can say any admin may decide instead (Seth, Dec 23 2026: "Any admin should be able to approve"). WCF_Admins
  *    says who that is. Then no approver has to be named, and one admin's decision is enough. A personal-data export can't
- *    be opened that way: it waits for the person named.
+ *    be opened that way: someone else's waits for the person named.
  *  - A second qualified person approves as well when the table says so (always, or for exports with clinical data).
  *  - What was asked cannot change after it is sent, so the approver approves exactly that.
- *  - Above the table's amount limit staff cannot approve: the request is sent to the board, which makes a draft
+ *  - Above the table's amount limit no staff member can approve, an admin's own included: the request is sent to the board, which makes a draft
  *    Decision item for the Secretary. Only a verified board disposition brings it back (WCF_Board sets fromBoard). When the
  *    Secretary records the item as Withdrawn or Information only, the request closes as Withdrawn.
  *  - The person who asked can withdraw a request while it waits. A merge the app carries out can be withdrawn after its
@@ -62,7 +64,10 @@ public without sharing class WCF_Approvals {
     }
 
     public static Boolean needsSecond(WCF_Decision_Authority__c a, WCF_Approval_Request__c r) {
-        return a.Second_Review__c == 'Always' || (a.Second_Review__c == 'If clinical data' && r.Clinical_Data__c == true);
+        if (a.Second_Review__c != 'Always' && !(a.Second_Review__c == 'If clinical data' && r.Clinical_Data__c == true)) return false;
+        // One that already has its first yes and still waits for the second (asked before this rule) is finished the way it began.
+        if (r.Status__c == WAITING && r.First_Approved_By__c != null) return true;
+        return !WCF_Admins.has(r.Requested_By__c);
     }
 
     /** Who is named for the approver's part: the approver, or the alternate when the approver is the one asking. */
@@ -70,16 +75,17 @@ public without sharing class WCF_Approvals {
         return a.Approver__c != null && a.Approver__c == requester ? a.Alternate__c : a.Approver__c;
     }
 
-    /** May this person give the approver's part: the one named, or any admin when the row says so. Never the one who asked. */
+    /** May this person give the approver's part: the one named, or any admin when the row says so. The one who asked only as an admin. */
     public static Boolean decides(WCF_Decision_Authority__c a, Id requester, Id uid) {
-        if (a == null || uid == null || uid == requester) return false;
+        if (a == null || uid == null) return false;
+        if (uid == requester) return WCF_Admins.has(uid);
         return decider(a, requester) == uid || (a.Any_Admin__c == true && WCF_Admins.has(uid));
     }
 
     /** Why nobody can finish this request yet, or null. */
     public static String blocked(WCF_Decision_Authority__c a, WCF_Approval_Request__c r) {
         if (a == null) return 'type_not_open';
-        if (decider(a, r.Requested_By__c) == null) {
+        if (decider(a, r.Requested_By__c) == null && !WCF_Admins.has(r.Requested_By__c)) {
             if (a.Any_Admin__c == true) { if (!WCF_Admins.besides(r.Requested_By__c)) return 'no_other_admin'; }
             else return a.Approver__c == null ? 'approver_not_named' : 'alternate_not_named';
         }
@@ -94,11 +100,11 @@ public without sharing class WCF_Approvals {
 
     /** What part this user can take in deciding it right now: 'approver', 'second' or null. */
     public static String partFor(WCF_Decision_Authority__c a, WCF_Approval_Request__c r, Id uid) {
-        if (a == null || uid == r.Requested_By__c) return null;
+        if (a == null) return null;
         Boolean decides = decides(a, r.Requested_By__c, uid);
         // The named second person's part comes first, even when any admin may give the other one: otherwise their yes could
         // land as the approver's, and nobody would be left to give theirs.
-        if (needsSecond(a, r) && a.Second_Approver__c == uid && r.Second_Approved_By__c == null && r.First_Approved_By__c != uid) return 'second';
+        if (needsSecond(a, r) && a.Second_Approver__c == uid && uid != r.Requested_By__c && r.Second_Approved_By__c == null && r.First_Approved_By__c != uid) return 'second';
         // Someone who already gave their part can still refuse or refer it.
         if (decides) return 'approver';
         return null;
@@ -215,8 +221,8 @@ public without sharing class WCF_Approvals {
         if (o.Status__c == WAITING) {
             if (r.Status__c == WITHDRAWN) return requester ? null : 'not_yours';
             if (r.Status__c != APPROVED && r.Status__c != DECLINED && r.Status__c != BOARD) return 'bad_change';
-            if (requester) return 'own_request';
             if (a == null) return 'type_not_open';
+            if (requester && !decides(a, o.Requested_By__c, uid)) return 'own_request';
             String part = partFor(a, o, uid);
             if (part == null) return 'not_approver';
             // Nobody decides on their own participant record, admin or not.

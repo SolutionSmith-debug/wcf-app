@@ -1471,7 +1471,7 @@ Setup > External Client App Manager > New:
   Never in this repo.
 
 ## One person, one record: merging duplicates (Seth, Dec 23 2026)
-Finds records that may be the same person, asks for the merge, carries it out once someone else approved it, and undoes it.
+Finds records that may be the same person, asks for the merge, carries it out once it is approved, and undoes it.
 - `classes/WCF_PersonMerge.cls` holds the rules; `WCF_AppMerge.cls` (`/services/apexrest/wcfmerge/v1/*`, called as the
   signed-in staff user) is the app's door to them; `WCF_PersonMergeTest.cls` merges and undoes made-up people for real.
   Small hooks: `WCF_Approvals` (a merge the app owns can't be marked done by hand), `WCF_AppApprovals` (`mergeId`),
@@ -1485,7 +1485,7 @@ Finds records that may be the same person, asks for the merge, carries it out on
   the app (those carry the Contact Id in a key), and the one the app account belongs to (checked in the Worker, since
   accounts live in D1). When each record has one of these, the app refuses.
 - Approval: a "Record merge" request (`WCF_Decision_Authority__c` row, off until it is turned on). Any admin may decide it
-  (Seth, Dec 23 2026: "Any admin should be able to approve"; `Any_Admin__c` on the row). The asker can't approve it, and nobody
+  (Seth, Dec 23 2026: "Any admin should be able to approve"; `Any_Admin__c` on the row). An admin who asks can approve it alone (Seth, Dec 31 2026), another asker can't, and nobody
   decides on a merge of their own participant record. The asker or an admin carries it out before it runs out. If either person's
   name, contact details, consents or status changed since the request, it stops and has to be asked for again.
 - What the kept record gets: the picked name and contact details; anything it had empty; the stricter answer on contact
@@ -1525,7 +1525,7 @@ anyone editing records in Salesforce.
     are final and the app never releases or refunds one. The second person can't be the approver or the alternate
     (`second_same_person`), and their yes is always the second part, even when they are an admin.
   - `objects/WCF_Approval_Request__c` — one exact action asked for. What was asked can't change once sent; the
-    asker can't approve it; over the limit it can only go to the board ("Awaiting board" makes a draft board item).
+    asker can't approve it unless they are an admin; over the limit it can only go to the board ("Awaiting board" makes a draft board item).
     The asker can withdraw it while it waits, or an approved merge the app hasn't carried out yet. A board item recorded as
     Withdrawn or Information only withdraws the request behind it, so it can be asked again.
   - `classes/WCF_Admins.cls` — the one place that says who an admin of the app is: an active user with the app sign-in, on
@@ -1538,7 +1538,8 @@ anyone editing records in Salesforce.
   - `permissionsets/WCF_App_User` now also grants the two classes, asking for approvals and reading the authority
     table. `WCF_Approvals_Admin` edits the authority table (leadership or an admin).
 - Who approves what (Seth, Dec 23 2026: "Any admin should be able to approve basic things. The only powers reserved for super
-  admin currently are what we have already described."). Nobody approves their own request.
+  admin currently are what we have already described."). An admin approves their own request of every kind alone, without the approver or second person in
+  the table (Seth, Dec 31 2026: "We should not need a second approver for admin accounts", "It should cover all requests"). Nobody else approves their own.
 
   | What | Who approves |
   | --- | --- |
@@ -1547,7 +1548,7 @@ anyone editing records in Salesforce.
   | Make-up recordings | Any Salesforce admin, or the Resiliency track |
   | A service dog application's stage | Any Salesforce admin, or the canine track |
   | A volunteer or donor account that waits | Anyone in the staff app |
-  | Personal-data export | One named person, and a second named person when it holds health details |
+  | Personal-data export | An admin for their own. Anyone else's: one named person, and a second named person when it holds health details |
   | Money figures donors read | A super admin or the Donor pages role |
   | Staff access, the approvals table, alert and thank-you rules, community settings | Super admins, or a role only they give |
   | Member community posts | The moderator role |
