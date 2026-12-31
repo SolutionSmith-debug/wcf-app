@@ -17,7 +17,7 @@
  * Files are counted, never kept. Nobody is matched to a record here.
  *
  * Called only by the "WCF App Member Service" user (permission set WCF_Member_Service), which can reach no object by itself, so it runs
- * without sharing on purpose. No answer has a person's words in it. Contract mirrored in the app's worker/social-hook.ts.
+ * without sharing on purpose. No answer has a person's words in it, only the address they gave, which the menu reads back to them. Contract mirrored in the app's worker/social-hook.ts.
  */
 @RestResource(urlMapping='/wcfsocial/v1/*')
 global without sharing class WCF_SocialService {

@@ -283,6 +283,17 @@ describe("when Salesforce can't be reached", () => {
     await aMinuteLater();
     expect(sent).toHaveLength(1);
   });
+  it("what someone took back while it was held never gets to Salesforce", async () => {
+    sfDown = 503;
+    const first = wrote("Sorry, wrong chat", {}, PAT, T);
+    await fromMeta(page(first, wrote("Hello", {}, PAT, T + 1000)));
+    sfDown = null;
+    await fromMeta(page({ ...first, timestamp: T + 2000, message: { mid: first.message.mid, is_deleted: true } }));
+    asked = [];
+    await aMinuteLater();
+    expect(asked.filter((a) => a.path === "in").map((a) => a.body.text)).toEqual(["Hello"]);
+    expect(await heldNow(e)).toBeNull();
+  });
   it("one that always fails doesn't keep the others back", async () => {
     sfDown = 503;
     await fromMeta(page(wrote("Breaks it", {}, PAT, T), wrote("Fine", {}, ROBIN, T + 1000)));

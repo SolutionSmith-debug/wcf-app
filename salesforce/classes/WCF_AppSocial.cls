@@ -13,7 +13,7 @@
  *   POST /services/apexrest/wcfapp/v1/social/again  {id}                   opens a closed one
  *   POST /services/apexrest/wcfapp/v1/social/clear  {id}                   a safety responder has looked after it
  *   POST /services/apexrest/wcfapp/v1/social/add    {name, topic, text, on, key}      a LinkedIn message that came in
- *   POST /services/apexrest/wcfapp/v1/social/log    {id, way, text, on, key}          what was said there since
+ *   POST /services/apexrest/wcfapp/v1/social/log    {id, way, text, on, key}          what was said since: on LinkedIn, or by email or phone
  *
  * Who sees which: someone on a track, their track's topics. Leadership, all of them. A class facilitator, none. One whose words
  * matched the watch list goes to safety responders alone until one of them has looked after it; leadership is told how many those are.
@@ -302,7 +302,7 @@ global with sharing class WCF_AppSocial {
         return view(c.Id);
     }
 
-    // =========================== LinkedIn, by hand ===========================
+    // =========================== by hand: LinkedIn, or an email or a call ===========================
 
     static Map<String, Object> add(Map<String, Object> b) {
         String name = WCF_Fitness.text(b.get('name'), WCF_Social.NAME_MAX), text = WCF_Fitness.text(b.get('text'), WCF_Social.BODY_MAX), topic = topicOf(b.get('topic')),
@@ -322,7 +322,6 @@ global with sharing class WCF_AppSocial {
         Datetime at = dayTime(b.get('on'));
         if ((way != WCF_Social.THEIRS && way != WCF_Social.STAFF) || text == null || key == null) throw WCF_Fitness.stop(400, 'bad_details');
         WCF_Social_Chat__c c = hold(b.get('id'));
-        if (c.Platform__c != 'linkedin') throw WCF_Fitness.stop(400, 'bad_details');
         WCF_Social_Message__c had = SYS.bySendKey(key);
         if (had != null) return view(had.Chat__c);
         if (c.Closed_On__c != null && way == WCF_Social.STAFF) throw WCF_Fitness.stop(409, 'closed');
@@ -335,13 +334,14 @@ global with sharing class WCF_AppSocial {
             c.Closed_By__c = null;
             c.Outcome__c = null;
             if (c.Waits_From__c == null) c.Waits_From__c = at;
-            if (c.Last_In__c == null || at > c.Last_In__c) c.Last_In__c = at;
+            // On Facebook and Instagram this is when they last wrote there, because Meta counts the time to answer from it.
+            if (c.Platform__c == 'linkedin' && (c.Last_In__c == null || at > c.Last_In__c)) c.Last_In__c = at;
         } else WCF_Social.answered(c);
         SYS.keep(c);
         SYS.save(m);
         return view(c.Id);
     }
-    /** The day it was written, now when that is today: LinkedIn's own time isn't known here. */
+    /** The day it was written, now when that is today: the time of day isn't known here. */
     static Datetime dayTime(Object raw) {
         Date d = WCF_Fitness.dayOf(raw), today = WCF_Social.etDay(System.now());
         if (d > today || d < today.addDays(-60)) throw WCF_Fitness.stop(400, 'bad_details');

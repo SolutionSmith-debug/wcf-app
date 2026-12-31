@@ -4,6 +4,7 @@
 import { SOCIAL_TOPICS, type SocialOutcome, type SocialPlatform, type SocialStep, type SocialTopic, type SocialWay } from "../src/lib/social";
 import type { TrackKey } from "../src/lib/tracks";
 import { SalesforceError } from "./salesforce";
+import { CRISIS } from "./social-menu";
 
 type Raw = Record<string, unknown>;
 interface Said { id: string; way: SocialWay; text: string | null; files: number; at: string; state: "sent" | "sending" | "failed" | "gone"; by: string | null }
@@ -48,7 +49,7 @@ function build(): Chat[] {
     chat("facebook", "Casey Placeholder", "resiliency", 30, [said("in", 30.1, "Resiliency"), said("auto", 30.1, "Our resiliency program is free and takes seven weeks."), said("in", 30, "When does the next one start?"), said("auto", 30, "Thank you. Your inquiry has been received.")]),
     chat("instagram", "@sample_question", null, 1, [said("in", 1, "Can someone tell me who to talk to about a speaker for our school?"), said("auto", 1, hello)], { step: "menu" }),
     chat("linkedin", "Taylor Madeup", "grants", 27, [said("in", 27, "I manage giving at a made-up family fund. Who handles your grant applications?")]),
-    chat("facebook", "Sam Invented", "general", 2, [said("in", 2, "I had a hard week. This has a sample watch phrase in it."), said("auto", 2, "It sounds like things may be hard right now, and you don't have to wait to talk to someone.")], { step: "person", urgentOn: ago(2) }),
+    chat("facebook", "Sam Invented", "general", 2, [said("in", 2, "I had a hard week. This has a sample watch phrase in it."), said("auto", 2, CRISIS.text)], { step: "person", urgentOn: ago(2) }),
     chat("facebook", "Morgan Example", "event", null, [
       said("in", 52, "Is the pantry day open to families?"), said("auto", 52, "Thank you. Your inquiry has been received."), said("staff", 46, "Yes, families are welcome. It runs from 9 to noon.", { by: "Sample Coordinator" }), said("in", 45.5, "Thank you!"),
     ], { step: "person" }),

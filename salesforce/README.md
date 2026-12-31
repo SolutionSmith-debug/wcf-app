@@ -560,7 +560,8 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 
 ## Social messages (A.J.'s plan, approved; Seth, Dec 30 2026)
 - **WCF_SocialService**: `/wcfsocial/v1/*`, the member service user only. POST `in` saves a message once and says where the chat stands and whether it matched the watch list; `after` keeps what the menu did with it; `echo` keeps what WCF
-  answered in Meta's own inbox; `gone` blanks a message its writer took back; `tidy` (daily) blanks words older than a year. No answer has a person's words in it.
+  answered in Meta's own inbox; `gone` blanks a message its writer took back; `tidy` (daily) blanks words older than a year. No answer has a person's words in it, only the address they
+  gave, which the menu reads back to them.
 - **WCF_AppSocial**: `/wcfapp/v1/social/*`. GET `list?show=waiting|open|closed`, `chat?id=`, `numbers`; POST `start`, `done`, `topic`, `link`, `close`, `again`, `clear`, `add`, `log`. A track sees its own topics, leadership all of them, a
   class facilitator none. One whose words matched the watch list is the safety responders' alone until one of them clears it. Nobody opens one linked to their own record. `waiting()` gives `WCF_AppTodo` the area `social`.
 - **WCF_Social** holds what both share: platforms, topics and whose each is, outcomes, and how long words are kept. The same lists are in the app's `src/lib/social.ts`; a test compares them.

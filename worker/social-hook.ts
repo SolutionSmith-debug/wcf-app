@@ -182,7 +182,12 @@ async function ask(env: Env, path: string, body: Raw): Promise<Raw> {
 /** Saves one. Answers with what the menu still has to do, once Meta has been told that it is saved. */
 async function take(env: Env, e: Event): Promise<(() => Promise<void>) | null> {
   const mark = await markOf(env, e.platform, e.mid);
-  if (e.what === "gone") { await ask(env, "/gone", { platform: e.platform, key: mark }); return null; }
+  if (e.what === "gone") {
+    // Words still held here would go into Salesforce after they were taken back.
+    await env.DB.prepare("DELETE FROM app_state WHERE key >= ? AND key < ? AND instr(key, ?) > 0").bind(HELD, `${HELD}~`, `:in:${mark}`).run();
+    await ask(env, "/gone", { platform: e.platform, key: mark });
+    return null;
+  }
   if (await wasTaken(env, mark)) return null;
   const row = { platform: e.platform, account: e.account, sender: e.sender, key: mark, at: e.at, text: e.shown, files: e.said.files };
   if (e.what === "echo") {

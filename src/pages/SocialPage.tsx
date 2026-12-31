@@ -10,6 +10,7 @@ import { OpForm, type Field } from "../components/OpForm";
 import { PageTabs } from "../components/PageTabs";
 import { Said } from "../components/Said";
 import { Section } from "../components/Section";
+import { ApiError } from "../lib/api";
 import { ago, dueDate, monthDay, shortDate, timeOfDay, todayEt } from "../lib/format";
 import { onLink } from "../lib/router";
 import {
@@ -143,7 +144,7 @@ const pct = (a: number, b: number): string => (b > 0 ? `${Math.round((a / b) * 1
 const add = (weeks: SocialWeek[], f: (w: SocialWeek) => number): number => weeks.reduce((s, w) => s + f(w), 0);
 
 function Numbers() {
-  const { data, err, retry } = useData(socialApi.numbers, "social-numbers", { text: socialError });
+  const { data, err, retry } = useData(socialApi.numbers, "social-numbers", { text: (e) => (e instanceof ApiError && e.code === "forbidden" ? "The weekly numbers are for leadership." : socialError(e)) });
   if (!data) return err ? <LoadError err={err} retry={retry} /> : <p className="empty">Loading…</p>;
   return <Weeks d={data} />;
 }

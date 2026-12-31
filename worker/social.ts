@@ -7,7 +7,7 @@
 //   GET  /numbers               eight weeks of counts (leadership)
 //   POST /add                   a LinkedIn message, by hand          {name, topic, text, on}
 //   POST /:id/answer            sent as WCF's Page or Instagram      {text}
-//   POST /:id/log               what was said on LinkedIn since      {way, text, on}
+//   POST /:id/log               what was said on LinkedIn, or by email or phone   {way, text, on}
 //   POST /:id/topic             whose work it is                     {was, topic}
 //   POST /:id/link              which record this is, or none        {person}
 //   POST /:id/close             {outcome}     /:id/again  /:id/clear {}

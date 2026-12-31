@@ -340,6 +340,21 @@ private class WCF_SocialTest {
         }
     }
 
+    @IsTest static void anAnswerByEmailOrPhoneIsAddedByHand() {
+        Id id = asked(ANN, 'partner');
+        Datetime wrote = [SELECT Last_In__c FROM WCF_Social_Chat__c WHERE Id = :id].Last_In__c;
+        User lead = WCF_AppTestRoles.staff('socmail', new List<String>{ WCF_AppTestRoles.APP });
+        System.runAs(lead) {
+            WCF_AppSafety.reset();
+            String today = String.valueOf(WCF_Social.etDay(System.now()));
+            staff('log', new Map<String, Object>{ 'id' => id, 'way' => 'staff', 'text' => 'I called them.', 'on' => today, 'key' => press() }, 200);
+            System.assertEquals(0, ids(theList('waiting')).size(), 'a call is an answer too');
+            staff('log', new Map<String, Object>{ 'id' => id, 'way' => 'in', 'text' => 'They called back.', 'on' => today, 'key' => press() }, 200);
+            System.assertEquals(new Set<Object>{ id }, ids(theList('waiting')));
+        }
+        System.assertEquals(wrote, [SELECT Last_In__c FROM WCF_Social_Chat__c WHERE Id = :id].Last_In__c, 'Meta counts from what they wrote on Facebook');
+    }
+
     @IsTest static void theNextWorkingDay() {
         for (List<Date> d : new List<List<Date>>{
                 new List<Date>{ Date.newInstance(2026, 12, 30), Date.newInstance(2026, 12, 31) }, new List<Date>{ Date.newInstance(2027, 1, 1), Date.newInstance(2027, 1, 4) },
