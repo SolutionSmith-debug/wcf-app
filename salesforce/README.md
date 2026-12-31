@@ -1258,7 +1258,8 @@ A whole Resiliency class from the app: its name, seven dates, time, teacher and 
 - Every change names the class as the page showed it (`stamp`); when someone changed it since, it is refused (`changed`).
 - What the org does by itself after a step, in flows and classes that are not in this repo: a new class gets a Mailchimp list; an enrollment sends the welcome email and, once there is a Zoom meeting, the person's own Zoom link;
   `Automation_Enabled__c` makes the Zoom meeting and sends the notices, reminders and feedback emails; new dates or a new time send everyone the new schedule 30 minutes later (`Schedule_Notice_Due__c`, which `quiet` clears).
-- **In the sandbox** turning class emails on makes a real Zoom meeting, and a class made without a Mailchimp number makes a real, empty list. Test with a class whose name starts with ZZTEST and nobody real in it, then delete the meeting and the list.
+- **In the sandbox** a class made in the app gets a Mailchimp number no list has (`TEST_LIST`), because one without a number would make a real list in WCF's Mailchimp. Turning class emails on, or "Set up Zoom", makes a real Zoom meeting:
+  test with a class whose name starts with ZZTEST and nobody real in it, then delete the meeting.
 - Deploy order: `WCF_AppClassSetup`, the permission set, then `WCF_AppClassSetupTest`.
 
 ## Running a class (Seth, Dec 23 2026)
