@@ -4251,7 +4251,9 @@ describe("workouts members build: their own only, until they share one", () => {
     wf.rows[0].title = "Changed later";
     const seen = (await spaces(b))[0].posts[0];
     expect(seen.workout).toEqual({ title: "Ann day", rows: ROWS });
-    expect(JSON.stringify(seen)).not.toMatch(/a6WWK|111|pounds/); // the plan, never what Ann lifted
+    // The plan, never what Ann lifted. A sealed ref is random letters and numbers, so one can hold "111" by chance: they are left out of that look.
+    expect(JSON.stringify(seen)).not.toMatch(/a6WWK|pounds/);
+    expect(JSON.stringify(seen).replace(/"[\w-]{60,}"/g, '"sealed"')).not.toMatch(/111/);
     // Bo keeps a copy: it is Bo's, saved the way any workout is.
     expect((await b.post(`${W}/save`, { workout: null, ...(seen.workout as object) })).status).toBe(200);
     expect(wf.rows.at(-1)).toMatchObject({ member: CONTACT_B, title: "Ann day" });
@@ -4337,7 +4339,8 @@ describe("the workbook: a member reaches only what they wrote", () => {
     expect(seven.carried).toEqual([{ n: 2, asked: "What did you keep?", text: "ann's words" }]);
     expect(await (await x.go(`${W}/dogs/1`)).json()).toMatchObject({ cues: [], branches: [], carried: [] });
     expect(a.entries[1].prompt).toBe(a.prompts[0].ref);
-    expect(JSON.stringify(a)).not.toMatch(/a5[NQRS]WK|003WK|005WK|Pat Staff|Ann Example|bo's|faq|answers|waiting/);
+    expect(JSON.stringify(a)).not.toMatch(/a5[NQRS]WK|003WK|005WK|Pat Staff|Ann Example|bo's|answers|waiting/);
+    expect(JSON.stringify(a).replace(/"[\w-]{60,}"/g, '"sealed"')).not.toMatch(/faq/); // three letters a sealed ref can hold by chance
     expect(await (await x.go(W)).json()).toEqual({ places: [{ side: "class", n: 3, written: 1, news: 1 }] });
   });
 
@@ -4512,7 +4515,8 @@ describe("blood work: a member reaches only their own", () => {
     world();
     const a = await join(CONTACT_A, "ann@example.org", el), mine = await page(a);
     expect(mine.reports.map(({ ref: _, ...r }) => r)).toEqual([good]);
-    expect(JSON.stringify(mine)).not.toMatch(/a5BWK|003WK|Pat Staff|leak|102/);
+    expect(JSON.stringify(mine)).not.toMatch(/a5BWK|003WK|Pat Staff|leak/);
+    expect(JSON.stringify(mine).replace(/"[\w-]{60,}"/g, '"sealed"')).not.toMatch(/102/); // three digits a sealed ref can hold by chance
     answerFor = CONTACT_B;
     expect((await a.go(L)).status).toBe(502);
     expect((await a.post(L, good)).status).toBe(502);
