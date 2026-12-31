@@ -57,7 +57,7 @@ export function shapeSetup(raw: unknown): ClassSetup {
     ...row, stamp: k.stamp as string, linked: count(k.linked, 999), list: k.list === true, notice: typeof k.notice === "string" && ISO.test(k.notice) ? k.notice : null, waiting: count(k.waiting, 9999), canRemove: k.canRemove === true,
   };
   return {
-    asOf: line(o.asOf, 40), today, classes: list(o.classes).slice(0, 50).flatMap((x) => rowOut(x) ?? []), teachers: list(o.teachers).slice(0, 12).flatMap((x) => teacherOut(x) ?? []), cohort,
+    asOf: line(o.asOf, 40), today, classes: list(o.classes).slice(0, 50).flatMap((x) => rowOut(x) ?? []), teachers: list(o.teachers).slice(0, 12).flatMap((x) => teacherOut(x) ?? []), cohort, firstNotices: o.firstNotices === true,
     usual: { time: clock(u.time), minutes: count(u.minutes, 1440) || null, capacity: count(u.capacity, SEATS_MAX) || null, teacher: personIn(u.teacher, true) ? u.teacher : null },
   };
 }

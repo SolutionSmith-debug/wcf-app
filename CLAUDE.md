@@ -571,6 +571,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - New dates or a new time with people in the class: Zoom changes at once and everyone is emailed 30 minutes later. The page says so first and can stop that email until it goes out. A night that is over never changes.
 - A holiday is named, never skipped by itself: WCF often meets on one all the same (A.J., Dec 29 2026). All seven are on one weekday, because Zoom makes one weekly meeting; after that one night can move.
 - A class made in the app starts closed to seats. "Automatic" is the old way, which enrolls people unasked: the app never sets it, and says so where it finds it. A class with emails off never starts by itself, so the page has a button from its first day on.
+- The page names only the class emails that really go out. The notices before a first class show only while their daily job runs in Salesforce (`firstNotices`): scheduling it emails real people, so it needs Seth's yes. The reminder
+  goes out at 5 PM on a class day whatever time the class is (`REMINDER_AT`), so one at 5 PM or earlier says it comes too late.
 - Taken away for good only by whoever made it, while nobody has ever had a place in it. Never an agent tool, no export. The log gets the class and the step: never a name, a teacher or a date.
 
 ## Class records (Seth and A.J., Dec 29 2026: "an after class for each session")

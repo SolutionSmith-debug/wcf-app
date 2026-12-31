@@ -8,7 +8,7 @@ import { cleanAbout, cleanTimes, shapeSetup } from "../worker/class-setup";
 import { sampleSetup, sampleStep } from "../worker/class-setup-sample";
 import { TOOLS } from "../worker/agent-tools";
 import { SalesforceError } from "../worker/salesforce";
-import { SETUP_PROBLEM, clash, classOver, datesSet, holiday, isDay, nameFor, nameOk, openSeats, seatsOk, setupSteps, setupWords, skipWeek, tidyName, timesProblem, weeklyFrom, type ClassSetup, type ClassTimes, type SetupClass, type SetupRow } from "../src/lib/class-setup";
+import { SETUP_PROBLEM, clash, classOver, datesSet, holiday, isDay, nameFor, nameOk, openSeats, reminderLate, seatsOk, setupSteps, setupWords, skipWeek, tidyName, timesProblem, weeklyFrom, type ClassSetup, type ClassTimes, type SetupClass, type SetupRow } from "../src/lib/class-setup";
 import { addDays, todayEt } from "../src/lib/format";
 
 const APP = "https://app.warriorschoice.org", SF = "https://example--sandbox.sandbox.my.salesforce.com";
@@ -27,7 +27,7 @@ const row = (over: Record<string, unknown> = {}) => ({
 });
 const board = (over: Record<string, unknown> = {}) => ({
   asOf: "2026-12-31T15:00:00Z", today: todayEt(), classes: [row(), row({ id: "nope" })], teachers: [{ id: TEACH, name: "Casey Example", ...LEAK }, { id: K, name: "Not a person" }], ...LEAK,
-  cohort: { ...row(), stamp: STAMP, linked: 1, list: true, notice: null, waiting: 4, canRemove: false }, usual: { time: "19:00", minutes: 90, capacity: 15, teacher: TEACH, ...LEAK }, ...over,
+  cohort: { ...row(), stamp: STAMP, linked: 1, list: true, notice: null, waiting: 4, canRemove: false }, usual: { time: "19:00", minutes: 90, capacity: 15, teacher: TEACH, ...LEAK }, firstNotices: true, ...over,
 });
 let answer: (step: string) => Response;
 const world = (): Seen[] => outside((u) => {
@@ -195,6 +195,11 @@ describe("a class's name and where it stands", () => {
     expect(by({ ...c, seats: "offer", zoom: true, linked: 2, emails: true }, 7)).toEqual({ dates: true, teacher: true, seats: true, zoom: true, slides: true, emails: true });
     expect(by({ ...c, zoom: true, linked: 1 }, 7).zoom).toBe(false);
     expect([openSeats(c), openSeats({ ...c, held: 99 }), datesSet({ ...c, time: null }), datesSet({ ...c, dates: [null, ...DATES.slice(1)] })]).toEqual([9, 0, false, false]);
+  });
+  it("promises the notices before a first class only when Salesforce says they go out, and knows a reminder that comes too late", () => {
+    expect(shapeSetup(board()).firstNotices).toBe(true);
+    for (const firstNotices of [false, undefined, "yes", 1]) expect(shapeSetup(board({ firstNotices })).firstNotices).toBe(false);
+    expect(["10:00", "17:00", "17:30", "19:00", null].map((time) => reminderLate({ ...shapeSetup(board()).cohort!, time }))).toEqual([true, true, false, false, false]);
   });
   it("knows a class that is over", () => {
     const c: SetupRow = shapeSetup(board()).classes[0], end = addDays(DATES[6], 1);

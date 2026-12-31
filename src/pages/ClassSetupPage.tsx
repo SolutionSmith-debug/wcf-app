@@ -1,7 +1,7 @@
 import "../styles/classes.css";
 import "../styles/run-class.css";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { SETUP_PROBLEM, TYPE_LABEL, classOver, datesSet, holiday, nameFor, openSeats, setupSteps, tidyName, isDay, type ClassSetup, type SetupClass, type SetupRow } from "../lib/class-setup";
+import { REMINDER_AT, SETUP_PROBLEM, TYPE_LABEL, classOver, clockWords, datesSet, holiday, nameFor, openSeats, reminderLate, setupSteps, tidyName, isDay, type ClassSetup, type SetupClass, type SetupRow } from "../lib/class-setup";
 import { setupApi, setupErrorText } from "../lib/class-setup-api";
 import { longDay, timeOfDay } from "../lib/format";
 import { navigate, onLink } from "../lib/router";
@@ -383,13 +383,13 @@ function Seats({ c, busy, run }: Panel) {
   );
 }
 
-function Emails({ c, busy, run }: Panel) {
+function Emails({ c, d: { firstNotices }, busy, run }: Panel) {
   const [ask, setAsk] = useState(false), ready = !!c.teacher && datesSet(c);
   const go = async (on: boolean, done: string) => { if (await run(() => setupApi.emails(c, on), done)) setAsk(false); };
   const list = (
     <ul className="cs-what">
-      <li>a notice 15 days before, 7 days before and on the morning of the first class</li>
-      <li>a reminder two hours before every class, with their own Zoom link</li>
+      {firstNotices && <li>a notice 15 days before, 7 days before and on the morning of the first class</li>}
+      <li>a reminder at {clockWords(REMINDER_AT)} on each class day, with their own Zoom link</li>
       <li>a short feedback email each week</li>
       <li>their team in Week 1, and their check-ins after the class ends</li>
     </ul>
@@ -398,6 +398,8 @@ function Emails({ c, busy, run }: Panel) {
     <Section id="cs-emails" title="Class emails">
       <p>{c.emails ? <><strong>On.</strong> Everyone in this class gets:</> : <><strong>Off.</strong> Once these are on, everyone in the class gets:</>}</p>
       {list}
+      {!firstNotices && <p>The notices before a first class (15 days before, 7 days before and that morning) aren’t switched on for WCF yet, so nobody gets those.</p>}
+      {reminderLate(c) && <p className="notice-plain">This class starts at {clockWords(c.time)}, and the reminder goes out at {clockWords(REMINDER_AT)} for every class. It comes too late for this one, so remind people another way.</p>}
       {!c.list && <p className="hint">Mailchimp has no list for this class yet, and the reminders go out through it. That is made by itself a minute or two after the class is; if it still says this later, tell whoever looks after Salesforce.</p>}
       {!c.emails && !ready && <p>Before they can be turned on, the class needs {[!datesSet(c) && "its dates and time", !c.teacher && "a teacher"].filter(Boolean).join(" and ")}.</p>}
       {ask && (
@@ -419,7 +421,7 @@ function Emails({ c, busy, run }: Panel) {
 function Start({ c, busy, run }: Panel) {
   return (
     <Section id="cs-start" title="Start the class">
-      <p>{c.emails ? "This happens by itself on the first class day, two hours before class. You can also do it now." : "The first class day is here and this class still says Planned. With class emails off, someone has to start it, or it never finishes and nobody gets a certificate."} Anyone holding a place who hasn’t said yes goes back to waiting.</p>
+      <p>{c.emails ? "This happens by itself at 5 PM on the first class day. You can also do it now." : "The first class day is here and this class still says Planned. With class emails off, someone has to start it, or it never finishes and nobody gets a certificate."} Anyone holding a place who hasn’t said yes goes back to waiting.</p>
       <p className="row-actions"><button type="button" className="btn-red" disabled={busy} onClick={() => void run(() => setupApi.start(c), "The class is in progress.")}>{busy ? "Working…" : "Start the class"}</button></p>
     </Section>
   );

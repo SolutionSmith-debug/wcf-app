@@ -6,6 +6,7 @@
  *
  *   GET  /services/apexrest/wcfapp/v1/class-setup/board[?id=<Cohort__c Id>]
  *        The classes being planned or running, who has taught before, what the last class used, and one class in full.
+ *        firstNotices: the notices before a first class really go out, because their daily job is running in this org.
  *   POST /services/apexrest/wcfapp/v1/class-setup/<step>   each answers with that same board. "stamp" is the class as the page
  *        showed it: 409 "changed" when someone has changed it since.
  *     create    {name, type, capacity, teacher|null, dates[7], time "19:00", minutes}   always Planned, no seats offered, no emails
@@ -28,6 +29,8 @@ global with sharing class WCF_AppClassSetup {
     static final Set<String> GOING = new Set<String>{ 'Planned', 'Active' };
     /** A sandbox reaches WCF's real Mailchimp. A class without a list number makes a new list there, so one made here gets a number no list has. */
     @TestVisible static final Decimal TEST_LIST = 990199;
+    /** The daily job (WCF_CohortStartNotices, not in this repo) that emails people 15 days before, 7 days before and on the morning of a first class. */
+    @TestVisible static final String FIRST_NOTICES_JOB = 'WCF Cohort Start Notices (8 AM ET)';
     static final Map<String, Set<String>> STEPS = new Map<String, Set<String>>{
         'create' => new Set<String>{ 'name', 'type', 'capacity', 'teacher', 'dates', 'time', 'minutes' },
         'details' => new Set<String>{ 'cohort', 'stamp', 'name', 'type', 'capacity', 'teacher' },
@@ -106,7 +109,7 @@ global with sharing class WCF_AppClassSetup {
                 'waiting' => c.Status__c == 'Planned' ? WCF_CohortSeats.queueFor(c.Id).size() : 0, 'canRemove' => removable(c, db) });
         }
         Cohort__c was = db.latest();
-        return new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'today' => String.valueOf(WCF_AppApi.todayEt()), 'classes' => classes, 'teachers' => teachers, 'cohort' => one,
+        return new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'today' => String.valueOf(WCF_AppApi.todayEt()), 'classes' => classes, 'teachers' => teachers, 'cohort' => one, 'firstNotices' => db.firstNotices(),
             'usual' => new Map<String, Object>{ 'time' => clock(was?.Session_Start_Time__c), 'minutes' => was?.Session_Length_Minutes__c?.intValue(), 'capacity' => was?.Capacity__c?.intValue(),
                 'teacher' => was?.Facilitator__c } };
     }
@@ -337,6 +340,9 @@ global with sharing class WCF_AppClassSetup {
         }
         Integer linked(Id cid) {
             return [SELECT COUNT() FROM Program_Enrollment__c WHERE Cohort__c = :cid AND Status__c IN :WCF_CohortSeats.SEATED AND Zoom_Registrant_ID__c != null WITH SYSTEM_MODE];
+        }
+        Boolean firstNotices() {
+            return [SELECT COUNT() FROM CronTrigger WHERE CronJobDetail.JobType = '7' AND CronJobDetail.Name = :FIRST_NOTICES_JOB AND State IN ('WAITING', 'ACQUIRED', 'EXECUTING') WITH SYSTEM_MODE] > 0;
         }
         Boolean everUsed(Id cid) {
             return [SELECT COUNT() FROM Program_Enrollment__c WHERE Cohort__c = :cid WITH SYSTEM_MODE] > 0 || [SELECT COUNT() FROM WCF_Seat_Offer__c WHERE Cohort__c = :cid WITH SYSTEM_MODE] > 0;

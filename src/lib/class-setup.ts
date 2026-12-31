@@ -36,6 +36,8 @@ export interface ClassSetup {
   asOf: string; today: string; classes: SetupRow[]; teachers: Teacher[]; cohort: SetupClass | null;
   /** What the last class used. */
   usual: { time: string | null; minutes: number | null; capacity: number | null; teacher: string | null };
+  /** The notices before a first class (15 days, 7 days, that morning) really go out: Salesforce's daily job for them is running. */
+  firstNotices: boolean;
 }
 
 export interface ClassAbout { name: string; type: ClassType; capacity: number; teacher: string | null }
@@ -120,6 +122,10 @@ export function nameFor(first: string, taken: string[]): string {
 
 export const datesSet = (c: SetupRow): boolean => c.dates.every((d) => d !== null) && !!c.time && !!c.minutes;
 export const classOver = (c: SetupRow, today: string): boolean => c.status !== "Planned" && c.status !== "Active" || (c.dates[6] !== null && c.dates[6] < today);
+/** When the reminder for a class day goes out, and a class starts by itself: one flow in Salesforce (WCF_Session_Reminder), at this time for every class. */
+export const REMINDER_AT = "17:00";
+/** A class at 5 PM or earlier has begun by the time its reminder goes out. */
+export const reminderLate = (c: SetupRow): boolean => c.time !== null && c.time <= REMINDER_AT;
 export const openSeats = (c: SetupRow): number => Math.max(0, c.capacity - c.held);
 
 export interface SetupStep { key: "dates" | "teacher" | "seats" | "zoom" | "slides" | "emails"; label: string; done: boolean; says: string }

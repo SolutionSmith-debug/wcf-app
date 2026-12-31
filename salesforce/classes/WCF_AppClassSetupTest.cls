@@ -180,6 +180,17 @@ private class WCF_AppClassSetupTest {
         Test.stopTest();
     }
 
+    public class Nothing implements Schedulable { public void execute(SchedulableContext sc) {} }
+
+    @IsTest static void theNoticesBeforeAFirstClassCountOnlyWhileTheirJobRuns() {
+        String job = WCF_AppClassSetup.FIRST_NOTICES_JOB;
+        Boolean runs = [SELECT COUNT() FROM CronTrigger WHERE CronJobDetail.Name = :job] > 0;
+        User u = WCF_AppTestRoles.staff('setup', PERMS);
+        System.runAs(u) { if (!runs) System.assertEquals(false, call('GET', 'board', null).get('firstNotices'), 'nothing sends them'); }
+        if (!runs) System.schedule(job, '0 0 8 * * ?', new Nothing());
+        System.runAs(u) { System.assertEquals(true, call('GET', 'board', null).get('firstNotices')); }
+    }
+
     @IsTest static void onlyWhoeverMadeAClassTakesItAway() {
         Test.setMock(HttpCalloutMock.class, new WCF_AppTestRoles.QuietZoom());
         Cohort__c theirs = existing('ZZTEST Setup H', 'Planned', TODAY_ET.addDays(40));

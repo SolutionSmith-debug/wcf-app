@@ -41,7 +41,7 @@ export function sampleSetup(id: string | null) {
   const r = id ? ROWS.find((x) => x.id === id) : null, z = r && run(r.id);
   if (id && !r) throw new SalesforceError("not_found", "no such sample");
   return {
-    asOf: new Date().toISOString(), today: sampleDay(0), classes: ROWS.filter((x) => x.status !== "Completed").sort((a, b) => (datesOf(a)[0] < datesOf(b)[0] ? -1 : 1)).map(out),
+    asOf: new Date().toISOString(), today: sampleDay(0), firstNotices: true, classes: ROWS.filter((x) => x.status !== "Completed").sort((a, b) => (datesOf(a)[0] < datesOf(b)[0] ? -1 : 1)).map(out),
     teachers: Object.entries(TEACHERS).map(([k, name]) => ({ id: k, name })), usual: { time: "19:00", minutes: 90, capacity: 15, teacher: "003SAMPLE0000901" },
     cohort: r && { ...out(r), stamp: stamp(r), linked: z?.linked ?? 0, list: true, notice: r.notice > Date.now() ? new Date(r.notice).toISOString() : null, waiting: r.status === "Planned" ? r.waiting : 0, canRemove: removable(r) },
   };
