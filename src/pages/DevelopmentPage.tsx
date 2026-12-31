@@ -12,16 +12,17 @@ import {
 } from "../lib/development";
 import { Filter } from "../components/Filter";
 import { PageTabs } from "../components/PageTabs";
+import { GrantAnswers } from "../components/grants/GrantAnswers";
 
 /** The same number of days ahead as My work (WCF_AppTodo.GRANT_DAYS). */
 const GRANT_SOON_DAYS = 30;
 
-type View = "overview" | "grants" | "report";
-const VIEWS: { key: View | "giving" | "thanks"; href: string; label: string; what: string }[] = [
+type View = "overview" | "grants" | "asks" | "report";
+const VIEWS: { key: Exclude<View, "asks"> | "giving" | "thanks"; href: string; label: string; what: string }[] = [
   { key: "overview", href: "/development", label: "Overview", what: "How giving is going, and what is waiting on someone." },
   { key: "giving", href: "/development/giving", label: "Giving histories", what: "Each donor\u2019s gifts by year, and their giving history to download." },
   { key: "thanks", href: "/development/thank-yous", label: "Thank-yous", what: "Who is waiting for a thank-you, and the rules that add them." },
-  { key: "grants", href: "/development/grants", label: "Grants", what: "Grants asked for and won, and the reports they need." },
+  { key: "grants", href: "/development/grants", label: "Grants", what: "What grant forms ask for, ready to copy, and the grants WCF has asked for and won." },
   { key: "report", href: "/development/report", label: "Funder report", what: "What WCF\u2019s programs did, in counts, to print for a funder." },
 ];
 
@@ -29,7 +30,7 @@ const VIEWS: { key: View | "giving" | "thanks"; href: string; label: string; wha
 export function DevelopmentTabs({ view }: { view: View | "giving" | "thanks" | "map" }) {
   return (
     <PageTabs className="no-print wrap" label="Development pages"
-      tabs={[...VIEWS.map((v) => ({ href: v.href, label: v.label, on: view === v.key })), { href: "/donor-geography", label: "Donor map", on: view === "map" }]} />
+      tabs={[...VIEWS.map((v) => ({ href: v.href, label: v.label, on: (view === "asks" ? "grants" : view) === v.key })), { href: "/donor-geography", label: "Donor map", on: view === "map" }]} />
   );
 }
 
@@ -39,7 +40,7 @@ export function DevelopmentHead({ view, title }: { view: View | "giving" | "than
     <>
       <div className="page-head no-print">
         <h1>{title ?? "Development"}</h1>
-        {!title && <p className="fresh">{VIEWS.find((v) => v.key === view)!.what}</p>}
+        {!title && <p className="fresh">{VIEWS.find((v) => v.key === (view === "asks" ? "grants" : view))!.what}</p>}
       </div>
       <DevelopmentTabs view={view} />
     </>
@@ -52,7 +53,9 @@ export function DevelopmentPage({ view, period }: { view: View; period: Outcomes
     <>
       <DevelopmentHead view={view} />
       {view === "overview" && <Overview />}
-      {view === "grants" && <Grants />}
+      {(view === "grants" || view === "asks") && <GrantTabs view={view} />}
+      {view === "grants" && <GrantAnswers />}
+      {view === "asks" && <Grants />}
       {view === "report" && <Report period={period} />}
     </>
   );
@@ -89,7 +92,7 @@ function Waiting({ d }: { d: DevelopmentOverview }) {
   });
   if (late + next > 0) items.push({
     key: "grants", what: late > 0 ? `${plural(late, "grant report")} overdue` : `${plural(next, "grant report")} due in the next ${GRANT_SOON_DAYS} days`,
-    why: late > 0 && next > 0 ? `${count(next)} more due in the next ${GRANT_SOON_DAYS} days.` : undefined, go: <a className="go" href="/development/grants#gr-due" onClick={onLink}>Open grants</a>,
+    why: late > 0 && next > 0 ? `${count(next)} more due in the next ${GRANT_SOON_DAYS} days.` : undefined, go: <a className="go" href="/development/grants/asks#gr-due" onClick={onLink}>Open grants</a>,
   });
   return (
     <Section id="dev-waiting" title="Waiting on someone" count={items.length}>
@@ -98,7 +101,7 @@ function Waiting({ d }: { d: DevelopmentOverview }) {
         {items.map((x) => <li key={x.key}><div><b>{x.what}</b>{x.why && <p className="row-meta">{x.why}</p>}</div>{x.go}</li>)}
       </ul>
       {thanksToDo === null && d.gifts.available && <p className="hint">Salesforce didn&rsquo;t say how many thank-yous are waiting. <a className="link-btn" href="/development/thank-yous" onClick={onLink}>Open thank-yous</a></p>}
-      {err && <p className="hint">Grant reports couldn&rsquo;t be checked just now. <a className="link-btn" href="/development/grants" onClick={onLink}>Open grants</a></p>}
+      {err && <p className="hint">Grant reports couldn&rsquo;t be checked just now. <a className="link-btn" href="/development/grants/asks" onClick={onLink}>Open grants</a></p>}
     </Section>
   );
 }
@@ -171,6 +174,11 @@ function ShopBody({ s }: { s: ShopData }) {
 }
 
 // ── grants ───────────────────────────────────────────────────────────────────
+
+/** The two halves of Grants: what to copy into a form, and the grants themselves. */
+const GrantTabs = ({ view }: { view: "grants" | "asks" }) => (
+  <PageTabs label="Grants" tabs={[{ href: "/development/grants", label: "Answers to copy", on: view === "grants" }, { href: "/development/grants/asks", label: "Asked for and won", on: view === "asks" }]} />
+);
 
 function Grants() {
   const { data: g, err } = useDev<GrantsData>(devApi.grants, "grants");

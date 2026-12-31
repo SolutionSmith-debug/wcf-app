@@ -98,6 +98,7 @@ import { classRecords } from "./class-records";
 import { formTimeMember, formTimeStaff } from "./form-time";
 import { donorPages } from "./donor-pages";
 import { development } from "./development";
+import { grantAnswers } from "./grant-answers";
 import { cards } from "./cards";
 import { invoices } from "./invoices";
 import { finance } from "./finance";
@@ -694,6 +695,8 @@ app.route("/api/forum", forumStaff);
 app.route("/api/alerts", alerts);
 // Development: gifts, donors, shop, newsletter, donor map, grants, funder report (development.ts).
 app.route("/api/development", development);
+// Answers to copy: what grant forms ask WCF for (grant-answers.ts).
+app.route("/api/grant-answers", grantAnswers);
 // Finances: money received, totals only (finance.ts).
 app.route("/api/finance", finance);
 // Finances: spending, read from QuickBooks (quickbooks.ts).
