@@ -582,6 +582,14 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - A change needs the time the record was last changed (`seen`), so two people can't undo each other. `Save_Key__c` keeps a press that was sent twice from being saved twice.
 - Deploy order: the two objects, `WCF_AppRegistrations` with `WCF_AppTodo`, `WCF_AppRegistrationsTest` and `WCF_AppTodoTest`, then the class access in `permissionsets/WCF_Super_Admin`.
 
+## Grant answers (Seth, Dec 31 2026)
+- **WCF_AppGrantAnswers**: `/wcfapp/v1/grant-answers/*`. GET `list`, `earlier?key=`; POST `save`, `off`. The Development role (`WCF_AppDevelopment.allowed()`), checked on every call.
+- **WCF_Grant_Answer__c**: one for each version of an answer. `Current_Key__c` is on the newest one only and is unique, so two people can't both save the newest. An earlier version is never changed and nothing is deleted.
+  The object is private with no object or field access for anyone, so it is reached only through the class. A Salesforce administrator can still read it.
+- A save names the version that was on the screen (`seen`), so two people can't undo each other. `Save_Key__c` keeps a press that was sent twice from being saved twice.
+- `WCF_BoardShare.SENSITIVE` lists the object, so a director's own sign-in is checked for it.
+- Deploy order: the object, `WCF_AppGrantAnswers` with `WCF_AppGrantAnswersTest` and `WCF_BoardShare`, then the class access in `permissionsets/WCF_Development`.
+
 ## Executive roadmap (Seth, Dec 30 2026)
 - **WCF_AppRoadmap**: `/wcfapp/v1/roadmap/*`. GET `list`, `one?id=`, `lines`; POST `save`, `off`, `workbook`. Super admins (`WCF_Admins.SUPER_PERM`) and the `WCF_Executive_Roadmap` role, checked on every call.
   `lines` and `workbook` are for super admins, and so are the kinds in `LEADERSHIP`: for anyone else a line of those kinds answers like one that doesn't exist.
