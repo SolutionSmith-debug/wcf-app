@@ -4,7 +4,7 @@ import type { DogHandbook } from "./dog-handbook";
 import type { LabPeople, PersonLabs } from "./labs";
 import type { AppEvent, AppEventInput, AppEventsData } from "./member-events";
 import type {
-  AgentRequestView, AgentsData, AfterCourseData, BindersData, AccountStatus, TeamMove, TeamsData, HomeData, IntakeData, K9Data, PersonData, ResiliencyData, ReviewRow, SearchData, SessionInfo, StaffMember, SummaryData, SummaryDays, SummaryProgram, SystemsData, WorkData, WorkFilter, WorkItem, ScoresData
+  AgentRequestView, AgentsData, AfterCourseData, BindersData, AccountStatus, TeamMove, TeamsData, HomeData, K9Data, PersonData, ResiliencyData, ReviewRow, SearchData, SessionInfo, StaffMember, SummaryData, SummaryDays, SummaryProgram, SystemsData, WorkData, WorkFilter, WorkItem, ScoresData
 } from "./types";
 import type { TrainingOverview, TrainingTryDetail } from "./training-types";
 import type { DogLessons } from "./dog-lessons";
@@ -26,6 +26,7 @@ import type { AttendanceData } from "./attendance-types";
 import type { StoreData, StoreOrder } from "./store";
 import type { CallResult, ReachSent, ReachWay, ReachWays } from "./reach";
 import type { TodoData, TodoShop } from "./todo";
+import type { ParticipantsData } from "./participants";
 import type { PathData } from "./path";
 import type { InviteResult, ReminderStep, ToCallData } from "./invites";
 import type { ProgressData } from "./progress";
@@ -129,7 +130,7 @@ export const api = {
     req<{ item: WorkItem }>(`/api/assign/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ userId }) }),
   followUp: (id: string, date: string | null) =>
     req<{ item: WorkItem }>(`/api/followup/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ date }) }),
-  intake: () => req<IntakeData>("/api/intake"),
+  participants: () => req<ParticipantsData>("/api/participants"),
   people: (q: string) => req<SearchData>("/api/people", { method: "POST", body: JSON.stringify({ q }) }),
   resiliency: () => req<ResiliencyData>("/api/resiliency"),
   dogLessons: () => req<DogLessons>("/api/dog-lessons"),

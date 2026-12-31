@@ -1,40 +1,43 @@
 import "../styles/person.css";
 import { useMemo, useState } from "react";
 import { ApiError, api, errorText } from "../lib/api";
-import { shortDate, timeOfDay } from "../lib/format";
-import { REMINDERS_MOST } from "../lib/invites";
-import { STAGES, recentList, stageList, type StageKey } from "../lib/intake";
 import { telHref } from "../lib/dog-tag";
+import { shortDate, timeOfDay, todayEt } from "../lib/format";
+import { REMINDERS_MOST } from "../lib/invites";
 import { useMyTrack } from "../lib/my-track";
+import {
+  ACCOUNTS, ACCOUNT_WORDS, CLOSED, RECENT_DAYS, STAGES, peoplePath, pick, recentList, rowWords, seats, withSteps, type Narrowed, type ParticipantsData,
+} from "../lib/participants";
 import { onLink, restate } from "../lib/router";
 import { standingWords } from "../lib/standing";
 import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { useKeepPlace } from "../lib/useKeepPlace";
-import type { IntakeData } from "../lib/types";
 import { REVIEW_REASON } from "../components/AppAccount";
 import { Filter } from "../components/Filter";
 import { FirstRows } from "../components/FirstRows";
+import { InviteMany, type Invitable } from "../components/InviteMany";
 import { Hit, PersonFind, PhoneHit } from "../components/PersonFind";
 import { PersonLink, Section } from "../components/Section";
 
 /**
- * Participants (Seth, Dec 31 2026: "People to participants"; the address stays /people): who is between the interest form and a class, each
- * person once. The search finds anyone, volunteers and donors too, so the page says so.
+ * Participants (Seth, Dec 31 2026: "People to participants", then "We also need to be able to see all participants in the Participants tab"; the
+ * address stays /people): everyone who is or was in a program, each person once. The search finds anyone, volunteers and donors too, so the
+ * page says so.
  */
-export function PeoplePage({ stage }: { stage: StageKey | null }) {
-  // Intake is the Resiliency track's work. Someone on another track finds people here, and anyone can approve a volunteer's or
-  // donor's account (Seth, Dec 23 2026: "Any admin in the web app should be able to approve a donor account").
+export function PeoplePage(by: Narrowed) {
+  // The list is the Resiliency track's work and leadership's. Someone on another track finds people here, and anyone can approve a volunteer's
+  // or donor's account (Seth, Dec 23 2026: "Any admin in the web app should be able to approve a donor account").
   const { track } = useMyTrack();
-  const intakeToo = !track || track === "resiliency";
-  const intake = useData(() => (intakeToo ? api.intake() : Promise.resolve(null)), "intake");
-  const d = intake.data;
+  const listToo = !track || track === "resiliency";
+  const list = useData(() => (listToo ? api.participants() : Promise.resolve(null)), "participants");
+  const d = list.data;
 
   return (
     <>
       <div className="page-head">
         <h1>Participants</h1>
-        <p className="fresh">Find anyone WCF has a record for, volunteers and donors too{intakeToo && ", or see who is waiting for a class"}.{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>
+        <p className="fresh">Find anyone WCF has a record for, volunteers and donors too{listToo && ", or see every participant and where they stand"}.{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>
       </div>
 
       <PersonFind id="q" label="Find a person" none="Try the start of the first or last name, or the email." titled>
@@ -50,45 +53,64 @@ export function PeoplePage({ stage }: { stage: StageKey | null }) {
         )}
       </PersonFind>
 
-      <AccountsToApprove signupsOnly={!intakeToo} />
-      {intakeToo && <ToCallList />}
-      {intake.err && <LoadError err={intake.err} retry={intake.retry} />}
-      {intakeToo && !d && !intake.err && <p className="empty">Loading…</p>}
-      {d && <OnTheWay d={d} stage={stage} />}
+      <AccountsToApprove signupsOnly={!listToo} />
+      {listToo && <ToCallList />}
+      {list.err && <LoadError err={list.err} retry={list.retry} />}
+      {listToo && !d && !list.err && <p className="empty">Loading…</p>}
+      {d && <Everyone d={d} reload={list.reload} {...by} />}
       {d && <Recent d={d} />}
     </>
   );
 }
 
-/** Everyone between the interest form and a class. The step picked is in the address, so a link can open one. */
-function OnTheWay({ d, stage }: { d: IntakeData; stage: StageKey | null }) {
-  const { rows, counts, closed } = useMemo(() => stageList(d), [d]);
-  // A step nobody is on has no button, unless it is the one the address asks for.
-  const offered = counts.filter((c) => c.count > 0 || c.key === stage);
-  const picked = offered.some((c) => c.key === stage) ? stage : null;
-  const shown = picked ? rows.filter((r) => r.stage === picked) : rows;
-  const said = (n: number, more: boolean) => `${n}${more ? "+" : ""}`;
+/** Everyone in a program, each once. What it is narrowed to is in the address, so a link can open the people of one step, one class or without an account. */
+function Everyone({ d, reload, stage, account, cohort }: { d: ParticipantsData; reload: () => void } & Narrowed) {
+  const today = todayEt();
+  const all = useMemo(() => withSteps(d.people, today), [d, today]);
+  const by = { stage, account: d.accounts ? account : null, cohort };
+  const shown = pick(all, by), className = cohort && all.flatMap((p) => seats(p)).find((c) => c.id?.slice(0, 15) === cohort.slice(0, 15))?.name;
+  // Each number says how many that button would leave. A choice nobody is in has no button, unless it is the one the address asks for.
+  const steps = STAGES.map((s) => ({ ...s, n: pick(all, { ...by, stage: s.key }).length })).filter((s) => s.n > 0 || s.key === stage);
+  const accounts = ACCOUNTS.map((a) => ({ ...a, n: pick(all, { ...by, account: a.key }).length })).filter((a) => a.n > 0 || a.key === account);
+  const go = (to: Partial<Narrowed>) => () => restate(peoplePath({ ...by, ...to }));
+  const waits = STAGES.some((s) => s.key === stage && s.wait);
+  // Who the invitation is for, as the list stood when it was opened. The filters and the list step aside until it's done.
+  const [inviting, setInviting] = useState<Invitable[] | null>(null);
+  if (inviting) return (
+    <Section id="everyone" title="Invite to the app">
+      <InviteMany list={inviting} onDone={(some) => { setInviting(null); if (some) reload(); }} />
+    </Section>
+  );
   return (
-    <Section id="waiting" title="On the way to a class" available={counts.length > 0} hint="Longest wait first, counted from the interest form.">
-      {offered.length > 1 && (
-        <Filter label="Show" wrap>
-          <button type="button" className="chip" aria-pressed={!picked} onClick={() => restate("/people")}>Everyone ({said(rows.length, counts.some((c) => c.more))})</button>
-          {offered.map((c) => (
-            <button key={c.key} type="button" className="chip" aria-pressed={picked === c.key} onClick={() => restate(`/people?stage=${c.key}`)}>{c.label} ({said(c.count, c.more)})</button>
-          ))}
+    <Section id="everyone" title="All participants" count={all.length}
+      hint="Each person once: anyone who has or had an interest form, a class, a check-in, a service dog application or a placed dog. Volunteers and donors are found with the search above.">
+      {cohort && <p>Only people in {className || "one class"}. <button type="button" className="link-btn" onClick={go({ cohort: null })}>Show every class</button></p>}
+      <Filter label="Where they are" wrap>
+        <button type="button" className="chip" aria-pressed={!stage} onClick={go({ stage: null })}>Everyone ({pick(all, { ...by, stage: null }).length})</button>
+        {steps.map((s) => <button key={s.key} type="button" className="chip" aria-pressed={stage === s.key} onClick={go({ stage: s.key })}>{s.label} ({s.n})</button>)}
+      </Filter>
+      {d.accounts && (
+        <Filter label="App account" wrap>
+          <button type="button" className="chip" aria-pressed={!account} onClick={go({ account: null })}>Any ({pick(all, { ...by, account: null }).length})</button>
+          {accounts.map((a) => <button key={a.key} type="button" className="chip" aria-pressed={account === a.key} onClick={go({ account: a.key })}>{a.label} ({a.n})</button>)}
         </Filter>
       )}
+      {account === "none" && by.account && shown.length > 0 && (
+        <p><button type="button" className="btn-red" onClick={() => setInviting(shown.map((r) => ({ id: r.personId, name: r.name, note: STAGES.find((s) => s.key === r.stage)!.label })))}>Invite {shown.length === 1 ? "this person" : `these ${shown.length} people`} to the app</button></p>
+      )}
+      <p className="hint">{waits ? "Longest wait first, counted from the interest form." : "In order of first name."}</p>
       {shown.length === 0 ? <p className="empty">No one right now.</p> : (
-        <FirstRows key={picked ?? "all"} rows={shown} what="people">
+        <FirstRows key={peoplePath(by)} rows={shown} what="people">
           {(some) => (
             <ul className="rows stage-rows">
               {some.map((r) => {
-                const s = STAGES.find((x) => x.key === r.stage)!;
+                const next = STAGES.find((s) => s.key === r.stage)?.next;
                 return (
-                  <li key={r.personId + r.stage + r.name}>
-                    <PersonLink id={r.personId || null} name={r.name} />
-                    <span className="stage-wait">{r.days === null ? "No interest form date" : r.days <= 0 ? "Since today" : `${r.days} day${r.days === 1 ? "" : "s"}`}</span>
-                    <span className="row-meta">{s.now}. Next: {s.next}.</span>
+                  <li key={r.personId}>
+                    <PersonLink id={r.personId} name={r.name} />
+                    {next && <span className="stage-wait">{r.days === null ? "No interest form date" : r.days === 0 ? "Since today" : `${r.days} day${r.days === 1 ? "" : "s"}`}</span>}
+                    <span className="row-meta">{rowWords(r)}{next && ` Next: ${next}.`}</span>
+                    {d.accounts && <span className="row-meta">{ACCOUNT_WORDS[r.account]}</span>}
                     {r.possibleDuplicate && <span className="row-note"><span className="tag">Possible duplicate</span> Someone with the same name did the intake on another record.</span>}
                   </li>
                 );
@@ -97,26 +119,27 @@ function OnTheWay({ d, stage }: { d: IntakeData; stage: StageKey | null }) {
           )}
         </FirstRows>
       )}
-      {counts.some((c) => c.more) && <p className="hint">Only the {Math.max(...counts.map((c) => c.count))} longest waits of a step are listed.</p>}
-      {closed.length > 0 && <p className="hint">Not shown, because your Salesforce access doesn&rsquo;t include them: {closed.join(", ")}.</p>}
+      {d.more && <p className="hint">There are more people than this list holds. Find anyone who isn&rsquo;t here with the search above.</p>}
+      {d.closed.length > 0 && <p className="hint">Not shown, because your Salesforce access doesn&rsquo;t include them: {d.closed.map((k) => CLOSED[k]).join(", ")}. Someone with nothing else on file isn&rsquo;t in this list.</p>}
     </Section>
   );
 }
 
-/** Interest forms and intakes that came in lately, folded: most of these people are in the list above already. */
-function Recent({ d }: { d: IntakeData }) {
-  const rows = useMemo(() => recentList(d), [d]);
+/** Interest forms and intakes that came in lately, folded: all of these people are in the list above already. */
+function Recent({ d }: { d: ParticipantsData }) {
+  const today = todayEt();
+  const rows = useMemo(() => recentList(withSteps(d.people, today), today), [d, today]);
   if (rows.length === 0) return null;
   return (
     <section className="panel" aria-labelledby="recent">
       <details className="fold">
-        <summary><h2 id="recent">New in the last {d.recentDays} days <span className="head-count">({rows.length})</span></h2></summary>
+        <summary><h2 id="recent">New in the last {RECENT_DAYS} days <span className="head-count">({rows.length})</span></h2></summary>
         <FirstRows rows={rows} what="people">
           {(some) => (
             <ul className="rows">
               {some.map((r) => (
-                <li key={r.personId || r.name}>
-                  <PersonLink id={r.personId || null} name={r.name} />
+                <li key={r.personId}>
+                  <PersonLink id={r.personId} name={r.name} />
                   <span className="row-meta">{[r.form && `Interest form ${shortDate(r.form)}`, r.intake && `Intake done ${shortDate(r.intake)}`].filter(Boolean).join(" · ")}</span>
                 </li>
               ))}

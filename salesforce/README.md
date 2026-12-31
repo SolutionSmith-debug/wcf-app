@@ -147,6 +147,10 @@ Sandbox (LetterFix) first; Production only after sign-off.
   (`address?id=`, read only). Same safety rules as `WCF_AppApi` (flags for responders only, never one's own record).
   Deploy order: after `WCF_AppSafety`, `WCF_AppViews`, `WCF_AppPostClass`, `WCF_AppEvents`, `WCF_Giving` and
   `WCF_PersonActivity`; then add `WCF_AppTools` to the WCF App User permission set.
+- `classes/WCF_Participants.cls` + `WCF_ParticipantsTest.cls` — `GET /services/apexrest/wcfapp/v1/participants` (routed by `WCF_AppApi`, no
+  parameters) for the staff Participants page: everyone in a program by the rule of `WCF_MemberEvents.inProgram`, each once, with their interest
+  status and dates, classes and service dog stage. With sharing, USER_MODE, each part on its own: one this person can't read is named in
+  `closed`. Resiliency track and leadership only. Never a score, answer, note or flag. Deploy order: with `WCF_AppApi`, after `WCF_AppViews`.
 - `classes/WCF_AppPath.cls` + `WCF_AppPathTest.cls` — `GET /services/apexrest/wcfapp/v1/path/steps`, no parameters, for the
   staff "Where people drop off" page (with sharing, USER_MODE, read only): how many people get from the interest form to
   an invitation, the intake, a class and the end of it, the days between, how long until staff first reached or tried

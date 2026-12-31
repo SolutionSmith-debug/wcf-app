@@ -118,8 +118,8 @@ Cloudflare absorbs large network attacks for every site on it. The app adds its 
 1. **Invitation.** Staff send one from the person's page, or a new Resiliency interest form does it
    (`INTEREST_INVITES="1"`, checked every minute). It is bound to the exact Contact. Forms that match
    more than one Contact, or a Contact that already has program records, wait under Participants, and that person is told only
-   that WCF got the form. Staff can also invite everyone on the Participants list who has no account at once: each person is
-   checked again just before their email, so nobody gets two (`worker/invite-many.ts`).
+   that WCF got the form. Staff can also invite everyone on the Participants list who has no account at once (pick
+   "Not invited" there): each person is checked again just before their email, so nobody gets two (`worker/invite-many.ts`).
    Until they have an account they get one reminder a day from 10 AM Eastern, 14 at most, with a button that stops them
    (`worker/invite-reminders.ts`). After the last one they are on "Call them about their app account" on Participants. Off unless
    `INVITE_REMINDERS` is `"1"`, or a day such as `"2027-01-05"` that has come. Migration 0023 has to run before the Worker that has this.
