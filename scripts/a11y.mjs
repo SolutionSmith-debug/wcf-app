@@ -19,7 +19,7 @@ const PARTS = ["pages", "staff", "member"];
 const PART = process.env.A11Y_PART;
 if (PART && !PARTS.includes(PART)) throw new Error(`A11Y_PART is ${PARTS.join(", ")}`);
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
-const PUBLIC = ["/login", "/privacy", "/terms", "/cookies", "/accessibility", "/is-it-wcf", "/add-to-phone", "/member/add-to-phone?phone=iphone", "/member/add-to-phone?phone=android", "/member/signin", "/member/reset", "/join", "/signup", "/member/privacy", "/member/terms", "/hours"];
+const PUBLIC = ["/login", "/privacy", "/terms", "/cookies", "/accessibility", "/is-it-wcf", "/add-to-phone", "/member/add-to-phone?phone=iphone", "/member/add-to-phone?phone=android", "/member/signin", "/member/reset", "/join", "/signup", "/member/privacy", "/member/terms", "/hours", "/stop-reminders"];
 
 const browser = await chromium.launch();
 let failures = 0;
@@ -228,6 +228,27 @@ const memberSteps = (t) => [
     await t.page.waitForSelector("#q-results .hit, .rows .hit");
     if (await t.page.locator("form.search button").count()) fail("the Search button is back");
     if (/[?#]/.test(t.page.url())) fail("the search text reached the address");
+  }],
+  ["/people (someone to call after the last reminder)", async () => {
+    const day = (n) => new Date(Date.now() - n * 864e5).toISOString();
+    await t.page.route("**/api/accounts/to-call", (r) => r.fulfill({ json: { asOf: day(0), total: 3, rows: [
+      { personId: "003SAMPLE0000004", name: "Alicia Moreno", phone: "(555) 010-8890", doNotContact: false, invited: day(16), last: day(1) },
+      { personId: "003SAMPLE0000005", name: "Tom Okafor", phone: null, doNotContact: true, invited: day(16), last: day(1) },
+      { personId: "003SAMPLE0000006", name: null, phone: null, doNotContact: false, invited: day(15), last: day(1) }] } }));
+    await t.go("/people");
+    await t.page.waitForSelector("text=Take off the list");
+    await t.page.unroute("**/api/accounts/to-call");
+  }],
+  ["/person (invited, and the daily reminders stopped by staff)", async () => {
+    await t.go("/person/003SAMPLE0000004");
+    // Another pass may have invited them already: the reminders are stopped either way.
+    await t.page.evaluate(async () => {
+      const post = (path, body) => fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-WCF-App": "1" }, body: JSON.stringify(body) });
+      await post("/api/accounts/invite/003SAMPLE0000004", { confirm: true });
+      await post("/api/accounts/reminders/003SAMPLE0000004", { do: "stop" });
+    });
+    await t.go("/person/003SAMPLE0000004");
+    await t.page.waitForSelector("text=Start the reminders again");
   }],
   ["/check-in (walk-in search by phone)", async () => {
     await t.go("/check-in/701SAMPLE000011AAA");
@@ -1449,6 +1470,13 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".ov-hand select");
     await t.page.locator("button", { hasText: "Who has it" }).first().click();
     await t.page.locator(".ov-hand button", { hasText: "Take it back" }).waitFor();
+  }],
+  ["/stop-reminders (from the email, then stopped)", async () => {
+    await t.page.route("**/api/stop-reminders", (r) => r.fulfill({ json: { ok: true } }));
+    await t.go(`/stop-reminders#${"a".repeat(43)}.${"0".repeat(32)}`);
+    await t.page.click("text=Stop the reminders");
+    await t.page.waitForSelector("text=I pressed this by mistake");
+    await t.page.unroute("**/api/stop-reminders");
   }],
   ["/hours (a volunteer's own link)", async () => {
     const url = await t.page.evaluate(async () => {

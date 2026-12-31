@@ -14,6 +14,8 @@
  *                                                                    with what participants report so far (group figures only) for that email
  *                                       &after=<outreach Id>          (the next page: what follows that record, opened at that time)
  *   GET /services/apexrest/wcfmember/v1/intake?contact=<Contact Id>  whether to remind that person about the first questions, and at which address
+ *   POST /services/apexrest/wcfmember/v1/invited {"contacts":[…]}    for the daily reminder to people who were invited and have no account
+ *                                                                    yet: each one's address today, or that there must be no email. Up to 50.
  *   GET /services/apexrest/wcfmember/v1/call?contact=<Contact Id>    whether that person has asked for a call that is still waiting
  *   POST /services/apexrest/wcfmember/v1/call  {"contact","about","when","note","phone"}   "Ask WCF to call me": opens a Call Request
  *                                                                    outreach. note (why they're asking) and phone (a number to add or
@@ -42,7 +44,7 @@
  * any browser sees the list (Seth, Dec 21 2026: whoever sees the name sees the photo). canSee() is the same rule
  * (and the leaderboard's, and that of people open to being contacted),
  * asked about one person, for WCF_MemberPhoto to check before it sends anyone's photo.
- * Contract mirrored in the app's worker/member-data.ts and worker/interest.ts.
+ * Contract mirrored in the app's worker/member-data.ts, worker/interest.ts and worker/invite-reminders.ts.
  *
  * Session ratings stay anonymous, like the Session Feedback form (FormAssembly Form 18) they sit beside: the record
  * holds the week, the rating, the class and the app's one-way rater key, never the Contact.
@@ -130,7 +132,7 @@ global without sharing class WCF_MemberApi {
         Savepoint sp = Database.setSavepoint();
         try {
             String r = req.requestURI == null ? '' : req.requestURI.substringBefore('?').substringAfter('/wcfmember/v1/').removeEnd('/').toLowerCase();
-            if (r != 'call' && r != 'phone' && r != 'rate' && r != 'zoom-tested') { send(404, err('not_found')); return; }
+            if (r != 'call' && r != 'phone' && r != 'rate' && r != 'zoom-tested' && r != 'invited') { send(404, err('not_found')); return; }
             if (!req.params.isEmpty()) { send(400, err('bad_request')); return; }
             Map<String, Object> body;
             try {
@@ -138,6 +140,12 @@ global without sharing class WCF_MemberApi {
                 body = raw instanceof Map<String, Object> ? (Map<String, Object>) raw : null;
             } catch (Exception e) { body = null; }
             if (body == null) { send(400, err('bad_json')); return; }
+            if (r == 'invited') {
+                List<Id> asked;
+                try { asked = WCF_AppInvites.ids(body.get('contacts'), WCF_AppInvites.MAX_REACH); } catch (WCF_Fitness.StopException e) { send(e.status, err(e.code)); return; }
+                send(200, WCF_AppInvites.reach(asked));
+                return;
+            }
             Id cid = contactId(body.get('contact') instanceof String ? (String) body.get('contact') : null);
             if (cid == null) { send(400, err('bad_id')); return; }
             if (r == 'call') { askForCall(cid, body); return; }

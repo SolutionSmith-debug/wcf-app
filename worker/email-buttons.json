@@ -9,5 +9,6 @@
   "Open Staff access": {"file":"staff-access","look":"red","w":231},
   "Open Systems": {"file":"systems","look":"red","w":184},
   "See photos and videos": {"file":"photos-videos","look":"red","w":273},
+  "Stop these reminders": {"file":"stop-reminders","look":"line","w":207},
   "Choose a new password": {"file":"new-password","look":"line","w":229}
 }

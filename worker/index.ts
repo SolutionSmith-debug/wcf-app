@@ -138,6 +138,7 @@ import { feedback } from "./feedback";
 import { social } from "./social";
 import { socialDaily, socialHeld, socialHook } from "./social-hook";
 import { memberFeedback } from "./member-feedback";
+import { inviteReminders, stopReminders } from "./invite-reminders";
 import { websiteEvents } from "./website-events-routes";
 import { mockMyTrack, myTrack } from "./my-track";
 import { appEvents } from "./app-events";
@@ -729,6 +730,8 @@ app.route("/api/volunteers", volunteersStaff);
 // Hours for work outside an event: staff approve them, and a volunteer without an account logs them from a link.
 app.route("/api/volunteer-hours", hoursStaff);
 app.route("/api/hours-link", hoursLink);
+// The link in a daily reminder that stops it, without a sign-in (invite-reminders.ts).
+app.route("/api/stop-reminders", stopReminders);
 // Senior volunteers with a page of their own to record outreach: staff name them, give them tasks and read it (outreach-volunteers.ts).
 app.route("/api/outreach-volunteers", outreachVolunteers);
 // What someone sees after scanning the code on a dog's vest patch, without a sign-in (dog-tag.ts).
@@ -771,7 +774,7 @@ app.get("*", async (c) => {
   return new Response(res.body, { status: res.status, headers });
 });
 
-/** The clean-up run, the hourly watchdog and community email, and every minute (new urgent follow-ups, new interest forms). Keep in step with wrangler.jsonc. */
+/** The clean-up run, the hourly watchdog and community email, and every minute (new urgent follow-ups, new interest forms, the daily account reminder). Keep in step with wrangler.jsonc. */
 const DAILY = "0 9 * * *";
 const HOURLY = "7 * * * *";
 
@@ -811,6 +814,7 @@ export default {
       await step("urgent", () => pollUrgent(env));
       await step("social", () => socialHeld(env));
       await step("interest", () => pollInterest(env));
+      await step("invites", async () => { await inviteReminders(env); });
       // How much of Salesforce's calls for the day are used, every 5 minutes.
       if (new Date(ctl.scheduledTime).getUTCMinutes() % 5 === 0) await step("room", () => lookAtRoom(env));
       // Paid applications whose browser never came back, every 10 minutes.

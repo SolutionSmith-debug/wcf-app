@@ -86,6 +86,9 @@
     "SF_MEMBER_URL": "",
     // "1" = a new interest form sends the account email, once Salesforce hands forms over too (its label WCF_Intake_In_App; README, "Member accounts").
     "INTEREST_INVITES": "0",
+    // "1" = one reminder a day to people who were invited and have no account yet (worker/invite-reminders.ts). A day, such as "2027-01-05",
+    // starts it on that day. Only once the app can email everyone.
+    "INVITE_REMINDERS": "0",
     // "outbox" keeps account emails in an encrypted list for Salesforce admins. "send" sends real
     // email to the addresses on MAIL_ALLOW ("*" = everyone, Production only). "admin" sends real email to STAFF_ALERT_TO and
     // nobody else. Both need Google connected on Systems & Governance (README "Email").

@@ -577,6 +577,13 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - `WCF_Handler_Uploads` now reads vaccinations and vet visits (dates, what and why only), for "Shots and vet visits on record".
 - Deploy order: the object, `WCF_AppDocuments` with `WCF_AppDocumentsTest` and `WCF_BoardShare` with `WCF_AppBoardTest`, then `WCF_Handler_Uploads` and the class access in `permissionsets/WCF_App_User`. No records to load.
 
+## App invitations and the daily reminder (Seth, Dec 31 2026)
+- `WCF_AppInvites` (`/wcfapp/v1/invites/*`, in `WCF_App_User`), for admins (`WCF_Admins`) and the Resiliency track: `check` {ids}, up to 5, says who may be
+  invited just before several invitations go out (a participant by `WCF_MemberEvents.inProgram`, do not contact, deceased, an email opt-out, another Contact
+  with the same address); `who` {ids}, up to 50, gives the name and phone number of whoever still has no account after the last reminder. It changes nothing.
+- `WCF_MemberApi` POST `invited` {contacts}, up to 50, for the app's service user: each person's address today, or that there must be no email. Never a name.
+- Order: `WCF_AppInvites` with `WCF_MemberApi`, then the `WCF_App_User` permission set. No new fields or objects. Test: `WCF_AppInvitesTest`.
+
 ## State registrations (Seth and A.J., Dec 28 2026)
 - **WCF_AppRegistrations**: `/wcfapp/v1/registrations/*`. GET `list`, `one?id=`; POST `save`, `filed`, `unfile`. Super admins only (`WCF_Admins.SUPER_PERM`), checked on every call.
   `waiting()` gives `WCF_AppTodo` the area `registrations`, and is null for everyone else.

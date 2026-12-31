@@ -215,6 +215,15 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - An email with a code says the one address to type it at, and a new-device one the rough device that asked. `/is-it-wcf` (`src/pages/RealWcfPage.tsx`, in every footer) must stay true of our
   emails and of how staff sign in: change it with them. No email asks for a password, a code or a card number, or carries a link that signs in.
 
+## Inviting everyone, and the daily reminder (Seth, Dec 31 2026: "We will send out all invites at the same time", "reminder emails that go out once a day ... until they make the account")
+- Several at once (`src/components/InviteMany.tsx`, `worker/invite-many.ts`, Apex `WCF_AppInvites`): participants without an account, 5 in a request, each checked again just before their email. Nobody gets two,
+  however often it is pressed or by whom, and nobody is invited at an address the app can't email yet. Nobody invites themselves.
+- An invitation's code stays the same for its whole life (`inviteCode` in `member-store.ts`), so an older email still works. Asking for it again gives no more guesses.
+- The reminder (`worker/invite-reminders.ts`; off unless `INVITE_REMINDERS` is "1" or a day that has come): one email with a code a day at most, from 10 AM Eastern, 14 in all, then the person is on the staff list to call
+  (Seth: "Yes, 14 days, then staff call"; area `toCall`). An account, the button in the email, staff, do not contact, an opt-out or a changed address ends it. A person's own no holds for a later invitation from staff, and
+  staff can't undo it. Its page (`/stop-reminders#…`) changes nothing until the button is pressed, and never says whose it is.
+- Its words are Seth's yes of Dec 31 2026: a change to them, to how often it goes or to the 14 needs a new one. Never an agent tool. The log gets whose record and the step.
+
 ## My steps (Seth, Dec 23 2026)
 - One order: what's coming up (a graduate's page opens with the finish, `Finish.tsx`; a dog handler's doesn't), practice for a dog handler (`QuickPractice.tsx`), one To do list, then where they are. Anything a member has to do is
   a line in `src/lib/steps.ts`, soonest first, never a block of its own. If a read fails the list says so, never "nothing to do".

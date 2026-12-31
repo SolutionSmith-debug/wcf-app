@@ -19,7 +19,7 @@ import { GoogleMailError, adminBox, googleMail, mailState, sendByGoogle, senderA
 import { now } from "./session";
 import type { Env, OutboxMail } from "./types";
 
-export type MailKind = "invite" | "interest" | "held" | "intake" | "signup" | "exists" | "device" | "reset" | "changed" | "passkey" | "reminder" | "news" | "message";
+export type MailKind = "invite" | "waiting" | "interest" | "held" | "intake" | "signup" | "exists" | "device" | "reset" | "changed" | "passkey" | "reminder" | "news" | "message";
 
 /** A new-device code's one fact: the rough name of the device asking ("Chrome on Windows"), so someone who isn't asking can tell. */
 export interface DeviceFacts { device: string }
@@ -27,7 +27,9 @@ export interface DeviceFacts { device: string }
 export interface ReminderFacts { dueOn: string; past: boolean }
 /** What participants report so far, as the public results page has it: whole percents for a group, or null when it is too small to show. */
 export interface ProgramFacts { followUps: number | null; asOf: string | null; improved: { ptsd: number | null; regulation: number | null; wellbeing: number | null } }
-type Facts = ReminderFacts | DeviceFacts | ProgramFacts;
+/** The daily reminder's one fact: the page that stops it (worker/invite-reminders.ts). */
+export interface StopFacts { stop: string }
+type Facts = ReminderFacts | DeviceFacts | ProgramFacts | StopFacts;
 
 const longDate = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 
@@ -85,18 +87,22 @@ function copy(kind: MailKind, origin: string, code: string, given?: Facts): Copy
   const ignore = "If you weren't expecting this, you can ignore it. WCF will never ask you to tell anyone this code.";
   const signIn = signInButton(origin);
   const newPassword = { text: "Choose a new password" as const, url: `${origin}/member/reset` };
+  const create = {
+    steps: ["Open the page to create your account", "Enter this email address and your code", "Choose a password and add a photo of yourself"],
+    code,
+    only: `Type the code only at ${host}. Any other page asking for it is fake.`,
+    button: { text: "Create your account" as const, url: `${origin}/join` },
+    under: `You can also type the address yourself: ${host}/join`,
+    crisis: true,
+  };
   switch (kind) {
     case "invite":
       return {
-        subject: "You have something waiting from WCF",
+        subject: "Set up your Warriors Choice Foundation account",
         title: "Create your WCF account",
-        lead: "Create your WCF account to continue. It takes about two minutes.",
-        steps: ["Open the page to create your account", "Enter this email address and your code", "Choose a password and add a photo of yourself"],
-        code,
-        only: `Type the code only at ${host}. Any other page asking for it is fake.`,
-        button: { text: "Create your account", url: `${origin}/join` },
-        under: `You can also type the address yourself: ${host}/join`,
-        crisis: true,
+        // For someone new and for someone WCF has known for years (Seth, Dec 31 2026: "invite all Warrior's Choice participants").
+        lead: "Warriors Choice Foundation has a new app, and your account is ready to set up. It takes about two minutes.",
+        ...create,
         about: ABOUT,
         after: ["The code works for 7 days. If it runs out, use \"Send the code again\" on that page.", ignore],
       };
@@ -106,12 +112,8 @@ function copy(kind: MailKind, origin: string, code: string, given?: Facts): Copy
         subject: "Your next step with Warriors Choice Foundation",
         title: "We're glad you reached out",
         lead: "Thank you for getting in touch with Warriors Choice Foundation. Taking this first step matters. Your next step is to create your WCF account and answer a short set of questions in it. It takes about 15 minutes, and it helps us see how best to support you.",
-        steps: ["Open the page to create your account", "Enter this email address and your code", "Choose a password and add a photo of yourself", "Answer the questions waiting for you under To do"],
-        code,
-        only: `Type the code only at ${host}. Any other page asking for it is fake.`,
-        button: { text: "Create your account", url: `${origin}/join` },
-        under: `You can also type the address yourself: ${host}/join`,
-        crisis: true,
+        ...create,
+        steps: [...create.steps, "Answer the questions waiting for you under To do"],
         program: given && "improved" in given ? given : { followUps: null, asOf: null, improved: { ptsd: null, regulation: null, wellbeing: null } },
         after: ["Someone from our team will also reach out to you to talk about the program and answer any questions you have.",
           "The code works for 7 days. If it runs out, use \"Send the code again\" on that page.", ignore],
@@ -134,6 +136,19 @@ function copy(kind: MailKind, origin: string, code: string, given?: Facts): Copy
         ...signIn,
         crisis: true,
         after: ["If you've already answered them, you can ignore this email.", "Questions? Email info@warriorschoice.org."],
+      };
+    case "waiting":
+      // Once a day to someone invited who has no account yet (Seth, Dec 31 2026: "reminder emails that go out once a day ... until they make the account").
+      return {
+        subject: "Reminder: set up your Warriors Choice Foundation account",
+        title: "Your WCF account is waiting for you",
+        lead: "You haven't set up your account in the Warriors Choice Foundation app yet. It takes about two minutes.",
+        ...create,
+        after: [
+          "The code works for 7 days. If it runs out, use \"Send the code again\" on that page.", ignore,
+          "We send this once a day until your account is set up. If you'd rather not get it, you can stop these reminders. Your invitation stays open.",
+        ],
+        last: given && "stop" in given ? { text: "Stop these reminders", url: given.stop } : undefined,
       };
     case "signup":
       return {
@@ -287,10 +302,21 @@ function mayReceive(env: Env, to: string): boolean {
   return list.includes("*") || list.includes(to);
 }
 
+/**
+ * Would an email to this address really go out? Several people are invited at once only where it would: someone whose email is held here has
+ * been "invited" for everyone looking, and never hears from WCF.
+ */
+export async function canReach(env: Env, to: string): Promise<boolean> {
+  return mayReceive(env, to) && (googleMail(env) ? (await mailState(env)) !== "ready" : Boolean(env.EMAIL && env.MAIL_FROM));
+}
+
 /** Addresses never reach the logs. */
 export async function sendMail(env: Env, origin: string, kind: MailKind, to: string, code = "", facts?: Facts, from: SenderKey = "info"): Promise<"sent" | "outbox" | "failed"> {
-  return send(env, kind, to, render(kind, origin, code, facts), from).catch(notSure);
+  return mailOnce(env, origin, kind, to, code, facts, from).catch(notSure);
 }
+/** The same, but throws MailUnsure when the email may have gone: its code has to keep working then. */
+export const mailOnce = (env: Env, origin: string, kind: MailKind, to: string, code = "", facts?: Facts, from: SenderKey = "info"): Promise<"sent" | "outbox" | "failed"> =>
+  send(env, kind, to, render(kind, origin, code, facts), from);
 
 /** from: whose address it goes out from (src/lib/mail-setup.ts). Left out = WCF's info address. */
 export interface Note { subject: string; hello?: string; lead: string; button?: MailButton; under?: string; after: string[]; from?: SenderKey; replyTo?: string }
@@ -315,8 +341,8 @@ const BUSY_WAITS_MS = [400, 900, 1800, 3000];
 
 async function send(env: Env, kind: string, to: string, m: { subject: string; text: string; html: string }, sender: SenderKey, replyTo?: string): Promise<"sent" | "outbox" | "failed"> {
   // Google's keys are in but nobody has connected it yet: held like everything else, not lost.
-  const google = googleMail(env), ready = google ? (await mailState(env)) !== "ready" : Boolean(env.EMAIL && env.MAIL_FROM);
-  if (mayReceive(env, to) && ready) {
+  if (await canReach(env, to)) {
+    const google = googleMail(env);
     for (let tries = 0; ; tries++) {
       try {
         if (google) await sendByGoogle(env, { from: senderAddress(env, sender), to, subject: m.subject, text: m.text, html: m.html });
