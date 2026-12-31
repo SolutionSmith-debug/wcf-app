@@ -208,9 +208,9 @@ global without sharing class WCF_SocialService {
         Object at = b.get('at');
         if (key == null || !(at instanceof Long)) throw WCF_Fitness.stop(400, 'bad_details');
         // Their clock, unless it is ahead of ours.
-        Datetime when = Datetime.newInstance((Long) at);
-        if (when > System.now()) when = System.now();
-        return new WCF_Social_Message__c(Key__c = key, Body__c = WCF_Fitness.text(b.get('text'), WCF_Social.BODY_MAX), Files__c = WCF_Fitness.whole(b.get('files'), 0, 100), At__c = when, State__c = WCF_Social.SENT);
+        Datetime stamp = Datetime.newInstance((Long) at);
+        if (stamp > System.now()) stamp = System.now();
+        return new WCF_Social_Message__c(Key__c = key, Body__c = WCF_Fitness.text(b.get('text'), WCF_Social.BODY_MAX), Files__c = WCF_Fitness.whole(b.get('files'), 0, 100), At__c = stamp, State__c = WCF_Social.SENT);
     }
     static List<WCF_Social_Chat__c> held(Set<Id> ids) {
         return [SELECT Id, Platform__c, Step__c, Topic__c, Waits_From__c, Last_In__c, Urgent__c, Urgent_On__c, Cleared_On__c, Stopped_On__c, Reach_By__c, Reach_Ok_On__c, Person_Name__c, Closed_On__c, Source__c
