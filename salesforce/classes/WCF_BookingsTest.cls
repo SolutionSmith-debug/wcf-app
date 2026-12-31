@@ -2,7 +2,7 @@
 @IsTest
 private class WCF_BookingsTest {
     static Integer pressed = 0;
-    static final String JOIN = 'https://us06web.zoom.us/j/12345678901?pwd=abc.1';
+    static final String MEET = 'https://us06web.zoom.us/j/12345678901?pwd=abc.1';
 
     @TestSetup
     static void data() {
@@ -12,7 +12,7 @@ private class WCF_BookingsTest {
             kindOf('ZZTEST Dog talk', 'k9', 'everyone', 'zoom'), kindOf('ZZTEST Leadership talk', 'leadership', 'everyone', 'zoom') };
     }
     static WCF_Booking_Kind__c kindOf(String name, String track, String who, String how) {
-        return new WCF_Booking_Kind__c(Name = name, Track__c = track, Who__c = who, How__c = how, Link__c = how == 'zoom' ? JOIN : null, Minutes__c = 30, Notice_Hours__c = 24, Days_Ahead__c = 14, On__c = true,
+        return new WCF_Booking_Kind__c(Name = name, Track__c = track, Who__c = who, How__c = how, Link__c = how == 'zoom' ? MEET : null, Minutes__c = 30, Notice_Hours__c = 24, Days_Ahead__c = 14, On__c = true,
             Hours__c = 'Mon 09:00-12:00; Tue 09:00-12:00; Wed 09:00-12:00; Thu 09:00-12:00; Fri 09:00-12:00; Sat 09:00-12:00; Sun 09:00-12:00');
     }
     static Id who(String last) { return [SELECT Id FROM Contact WHERE LastName = :('ZZTEST ' + last)].Id; }
@@ -72,7 +72,7 @@ private class WCF_BookingsTest {
         System.assertEquals('Mon 09:00-12:00; Mon 13:00-16:00; Wed 09:00-10:00', WCF_Bookings.hoursText(new List<Object>{ new Map<String, Object>{ 'day' => 3, 'from' => '09:00', 'to' => '10:00' },
             new Map<String, Object>{ 'day' => 1, 'from' => '13:00', 'to' => '16:00' }, new Map<String, Object>{ 'day' => 1, 'from' => '09:00', 'to' => '12:00' } }, 30));
         System.assertEquals(3, WCF_Bookings.windows('Mon 09:00-12:00; Mon 13:00-16:00; Wed 09:00-10:00').size());
-        System.assert(WCF_Bookings.joins(JOIN) && !WCF_Bookings.joins('https://us06web.zoom.us/s/12345678901') && !WCF_Bookings.joins(JOIN + '&zak=1') && !WCF_Bookings.joins('https://zoom.us.example.com/j/123'));
+        System.assert(WCF_Bookings.joins(MEET) && !WCF_Bookings.joins('https://us06web.zoom.us/s/12345678901') && !WCF_Bookings.joins(MEET + '&zak=1') && !WCF_Bookings.joins('https://zoom.us.example.com/j/123'));
     }
 
     @IsTest static void aMemberBooksMovesAndCallsOffTheirOwn() {
@@ -122,7 +122,7 @@ private class WCF_BookingsTest {
         WCF_Bookings.openMax = 1;
         List<Object> open = times(one, dog, null);
         Map<String, Object> b = at(rows(book(want(one, dog, open[0]), 200), 'bookings'), 0);
-        System.assertEquals(JOIN, b.get('link'));
+        System.assertEquals(MEET, b.get('link'));
         System.assertEquals('enough', book(want(one, kind('Volunteer call'), open[0]), 409).get('error'));
         Map<String, Object> bad = want(one, dog, 'tomorrow');
         book(bad, 400);
@@ -225,7 +225,7 @@ private class WCF_BookingsTest {
     }
 
     static Map<String, Object> kindForm(String name) {
-        return new Map<String, Object>{ 'id' => null, 'rev' => null, 'name' => name, 'about' => 'A short talk.', 'track' => 'community', 'who' => 'everyone', 'how' => 'zoom', 'link' => JOIN, 'minutes' => 30,
+        return new Map<String, Object>{ 'id' => null, 'rev' => null, 'name' => name, 'about' => 'A short talk.', 'track' => 'community', 'who' => 'everyone', 'how' => 'zoom', 'link' => MEET, 'minutes' => 30,
             'hours' => new List<Object>{ new Map<String, Object>{ 'day' => 2, 'from' => '10:00', 'to' => '12:00' } }, 'notice' => 24, 'ahead' => 14, 'on' => true };
     }
     static Map<String, Object> named(Map<String, Object> setup, String name) {
