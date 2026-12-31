@@ -84,7 +84,7 @@
     "APP_ORIGIN": "https://app.warriorschoice.org",
     // Member side: the Salesforce My Domain address its service user signs in at (set in wrangler.local.jsonc).
     "SF_MEMBER_URL": "",
-    // "1" = a new interest form sends the account email.
+    // "1" = a new interest form sends the account email, once Salesforce hands forms over too (its label WCF_Intake_In_App; README, "Member accounts").
     "INTEREST_INVITES": "0",
     // "outbox" keeps account emails in an encrypted list for Salesforce admins. "send" sends real
     // email to the addresses on MAIL_ALLOW ("*" = everyone, Production only). "admin" sends real email to STAFF_ALERT_TO and

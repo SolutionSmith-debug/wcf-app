@@ -165,7 +165,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Sign-in, reset and join answers never reveal whether an address has an account or invitation.
 - An account is bound to one Contact at invitation time. Anything ambiguous waits for staff.
 - Members see plain steps: never notes, scores, flags, staff names, or a decline. The exceptions are the support words after a check-in ("Safety and scores") and a person's own results letters ("Past results").
-- Emails never name a program and carry a code, not a link that signs in.
+- Emails never name a program and carry a code, not a link that signs in. One exception: the reply to the Resiliency interest form (`interest` in `worker/mail.ts`) says below its code what the
+  program is and what participants report (Seth, Dec 19 2026), never in its subject or first line.
+- The website's interest form leads to an app invitation instead of the emailed questionnaire (Seth, Dec 31 2026; `worker/interest.ts`, `worker/intake-reminders.ts`; Apex `WCF_Outreach`, `WCF_MemberApi`): the
+  intake is answered in the app after the account is made. Two switches, and the order matters (README, "Member accounts"): a person gets one email or the other, never both, never neither. Someone held for staff
+  hears only that WCF got the form. An account with the intake unanswered is reminded on days 3, 5 and 7, then never again; it is no sign of how someone is, and makes no follow-up.
 - How emails look (Seth, Dec 29 2026: "branded emails with branded buttons" and "a short description of the app"): one layout, `layout` in `worker/mail.ts`, for members and staff. The header and buttons are pictures
   (`npm run email-pictures`), because Gmail's dark mode turns CSS red pink: never red in an email's own styles. A page to open is a button, never an address in a sentence; its words are in `worker/email-buttons.json`.
   An email whose code belongs to the page that asked (sign-up, new device, new password) says so and has no main button. The invitation says what the app is and names no program,

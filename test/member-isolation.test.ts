@@ -119,6 +119,7 @@ let answers: Record<string, unknown> = {};
 let interest: unknown[] = [];
 /** On: answer as Salesforce does, 50 at a time, oldest first, from a time and after a record. */
 let interestPaged = false;
+let interestProgram: unknown;
 const interestPage = (u: URL) => {
   const since = Date.parse(u.searchParams.get("since")!), after = u.searchParams.get("after") ?? "";
   return (interest as { outreachId: string; openedOn: string }[])
@@ -371,7 +372,7 @@ function salesforce() {
     if (u.pathname === "/services/apexrest/wcfmember/v1/course") {
       return u.search ? json({ error: "bad_request" }, 400) : json(classRecord(CONTACT_A, "x").course);
     }
-    if (u.pathname === "/services/apexrest/wcfmember/v1/interest") return json({ items: interestPaged ? interestPage(u) : interest });
+    if (u.pathname === "/services/apexrest/wcfmember/v1/interest") return json({ items: interestPaged ? interestPage(u) : interest, ...(interestProgram ? { program: interestProgram } : {}) });
     if (u.pathname.startsWith("/services/apexrest/wcftraining/v1/") || u.pathname.startsWith("/services/apexrest/wcftrain/v1/")) return trainingAnswer(u, init);
     if (u.pathname.startsWith("/services/apexrest/wcfknowledge/v1/")) return checksAnswer(u, init);
     if (u.href === "https://test.salesforce.com/services/oauth2/token")
@@ -475,7 +476,7 @@ beforeEach(async () => {
   datesAnswer = null;
   progress = { [CONTACT_A]: progressRecord(CONTACT_A), [CONTACT_B]: { contactId: CONTACT_B, items: [] } };
   binderAnswerFor = null;
-  interest = []; interestPaged = false; people = {}; staffItems = []; staffDue = []; staffHandlers = []; staffSessions = [];
+  interest = []; interestPaged = false; interestProgram = undefined; people = {}; staffItems = []; staffDue = []; staffHandlers = []; staffSessions = [];
   resetFake();
   resetCheckins();
   resetPhotos();
@@ -1651,14 +1652,17 @@ describe("a new interest form", () => {
     expect((await env.DB.prepare("SELECT COUNT(*) n FROM audit_log WHERE action = 'account.invite'").first<{ n: number }>())!.n).toBe(112);
   }, 30_000); // 112 invitations, one after another: 1 s here, 5.7 s once on a busy CI runner, over vitest's 5 s default
 
-  it("holds anything that could attach the wrong record for staff, and emails no one", async () => {
+  it("holds anything that could attach the wrong record for staff, and says only that WCF got the form", async () => {
     salesforce();
     await poll();
     const D = "003WK0000000DDDDDD", F = "003WK0000000FFFFFF", G = "003WK0000000GGGGGG";
     interest = [row(1, { sameEmail: 2 }), row(2, { contactId: CONTACT_B, email: "bo@example.org", hasRecords: true }), row(3, { contactId: D, email: null, sameEmail: 0 }),
       row(4, { contactId: F, email: "odd@example.org", sameEmail: undefined }), row(5, { contactId: G, email: "odd2@example.org", hasRecords: undefined })];
     await poll();
-    expect(await mails(e)).toEqual([]);
+    await poll();
+    const said = await mails(e);
+    expect(said.map((m) => m.to).sort()).toEqual(["ann@example.org", "bo@example.org", "odd2@example.org", "odd@example.org"]); // once each; one had no address
+    for (const m of said) { expect(m.subject).toBe("We got your form"); expect(m.text).toContain("Call 988 and press 1"); expect(m.text).not.toContain("Your code"); }
     expect((await invites()).map((i) => `${i.status} ${i.reason}`).sort()).toEqual(["review has_records", "review has_records", "review no_email", "review same_email", "review same_email"]);
 
     people = { [CONTACT_A]: { name: "Ann Example", email: "ann@example.org" } };
@@ -1705,6 +1709,57 @@ describe("a new interest form", () => {
     expect((await invites()).filter((i) => i.status !== "used")).toEqual([
       { contact_id: CONTACT_A, status: "closed", reason: null }, { contact_id: CONTACT_B, status: "review", reason: "email_in_use" }]);
     expect((await env.DB.prepare("SELECT contact_id FROM members").all()).results).toEqual([{ contact_id: CONTACT_A }]);
+  });
+
+  it("sends a new code when the same person fills in the form again, and not over and over", async () => {
+    salesforce();
+    await poll();
+    interest = [row(1)];
+    await poll();
+    const codes = async () => (await mails(e)).map((m) => /Your code: (\d{6})/.exec(m.text)?.[1]);
+    expect(await codes()).toHaveLength(1);
+    // Read again by the look-back, or by a clock a little ahead: the same form.
+    const again = (s: number) => row(1, { openedOn: new Date(Date.now() + s * 1000).toISOString().replace(/\.\d+Z/, "Z") });
+    interest = [again(100)];
+    await poll();
+    expect(await codes()).toHaveLength(1);
+    // Later, the same open follow-up handed over again: a new form.
+    for (let i = 1; i <= 8; i++) {
+      await env.DB.prepare("UPDATE member_invites SET created_at = created_at - 600").run();
+      interest = [again(100 + i)];
+      await poll();
+    }
+    const all = await codes();
+    expect(all.length).toBeGreaterThan(1);
+    expect(all.length).toBeLessThan(8);
+    expect(all.every(Boolean)).toBe(true);
+    // The one they were sent last (the newest is first) opens the account.
+    expect((await new Browser(e).post("/api/member/join", { email: "ann@example.org", code: all[0], password: GOOD_PW, accept: true, photo: GOOD_PHOTO })).status).toBe(200);
+  });
+
+  it("leaves someone with staff there when they send the form again, and tells them once", async () => {
+    salesforce();
+    await poll();
+    interest = [row(1, { sameEmail: 2 })];
+    await poll();
+    await env.DB.prepare("UPDATE member_invites SET created_at = created_at - 6000").run();
+    interest = [row(1, { sameEmail: 1, openedOn: new Date(Date.now() + 200_000).toISOString().replace(/\.\d+Z/, "Z") })];
+    await poll();
+    expect(await invites()).toEqual([{ contact_id: CONTACT_A, status: "review", reason: "same_email" }]);
+    expect(await mails(e)).toHaveLength(1);
+  });
+
+  it("shows the results page's numbers in the email, whole numbers only", async () => {
+    salesforce();
+    await poll();
+    interest = [row(1)];
+    interestProgram = { followUps: 22, asOf: "December 2026", ptsd: 91, regulation: 81.8, wellbeing: "<b>99</b>", secret: "staff leak" };
+    await poll();
+    const [m] = await mails(e);
+    expect(m.subject).toBe("Your next step with Warriors Choice Foundation");
+    expect(m.text).toContain("(22 with a follow-up, as of December 2026)");
+    expect(m.text).toContain("91% improved on PTSD symptoms");
+    expect(m.text).not.toMatch(/managing strong emotions|well-being|leak|<b>/);
   });
 
   it("skips people the service dog bridge added, and does nothing when switched off", async () => {

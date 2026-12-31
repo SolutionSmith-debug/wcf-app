@@ -4,7 +4,7 @@ import { hasOtherSite } from "../src/lib/web-address";
 import { REAL_WCF } from "../src/lib/real-wcf";
 import { MEMBER_DOCS, STAFF_DOCS } from "../src/legal/links";
 import BUTTONS from "../worker/email-buttons.json";
-import { PICTURES, render, type MailKind } from "../worker/mail";
+import { PICTURES, render, type MailKind, type ProgramFacts } from "../worker/mail";
 import { APP } from "./member-helpers";
 
 describe("a web address in someone's words", () => {
@@ -28,7 +28,7 @@ describe("a web address in someone's words", () => {
 
 describe("emails that carry a code", () => {
   const host = new URL(APP).host;
-  it.each(["invite", "signup", "device", "reset"] as const)("%s says the one address to type it at", (kind) => {
+  it.each(["invite", "interest", "signup", "device", "reset"] as const)("%s says the one address to type it at", (kind) => {
     const m = render(kind, APP, "123456");
     for (const body of [m.text, m.html.replace(/<[^>]+>/g, "")]) expect(body).toContain(`only at ${host}`);
   });
@@ -39,7 +39,10 @@ describe("emails that carry a code", () => {
 });
 
 describe("how every email looks", () => {
-  const KINDS: MailKind[] = ["invite", "signup", "exists", "device", "reset", "changed", "passkey", "reminder", "news", "message"];
+  const KINDS: MailKind[] = ["invite", "interest", "held", "intake", "signup", "exists", "device", "reset", "changed", "passkey", "reminder", "news", "message"];
+  /** What participants report, as the reply to the interest form shows it. */
+  const FACTS: ProgramFacts = { followUps: 22, asOf: "December 2026", improved: { ptsd: 91, regulation: 82, wellbeing: null } };
+  const RESULTS = "https://warriorschoice.org/resiliency-program-results/";
   const pictures = Object.keys(import.meta.glob("../public/email/**/*.png")).map((f) => f.replace("../public", ""));
   /** Everything an email opens or loads, without the emergency box's own phone numbers. */
   const CALLS = ["tel:988", "sms:838255", "tel:911"];
@@ -50,17 +53,20 @@ describe("how every email looks", () => {
     for (const b of Object.values(BUTTONS)) expect(b.w).toBeGreaterThan(100);
   });
   it.each(KINDS)("%s opens and loads the app's own pages only, and has no red that Gmail could repaint", (kind) => {
-    const { html, text } = render(kind, APP, "123456", kind === "reminder" ? { dueOn: "2027-01-04", past: false } : undefined);
+    const { html, text, subject } = render(kind, APP, "123456", kind === "reminder" ? { dueOn: "2027-01-04", past: false } : kind === "interest" ? FACTS : undefined);
     expect(links(html).length).toBeGreaterThan(1);
-    for (const l of links(html)) expect(new URL(l).origin).toBe(APP);
+    // The reply to the interest form also opens WCF's own results page. Nothing else leaves the app.
+    for (const l of links(html)) if (kind !== "interest" || l !== RESULTS) expect(new URL(l).origin).toBe(APP);
     expect(html).not.toMatch(/#DB0000|#8B0000|\bred\b/i);
     expect(html).not.toContain("123456\"");
     // Never the code in an address, and never in the line a phone shows before the email is opened.
     for (const l of links(html)) expect(l).not.toContain("123456");
     expect(/<div style="display:none[^>]*>([^<]*)</.exec(html)![1]).not.toContain("123456");
     expect(text).toContain(`${APP}/is-it-wcf`);
-    // The crisis line's own name says nothing about who the email is for.
-    expect((html + text).replaceAll("Veterans Crisis Line", "")).not.toMatch(/resiliency|service dog|veteran/i);
+    // The crisis line's own name says nothing about who the email is for. Someone who filled in the interest form asked about the program by name, so that
+    // reply alone may name it, but never where a phone shows it before the email is opened.
+    const seen = kind === "interest" ? subject + /<div style="display:none[^>]*>([^<]*)</.exec(html)![1] : html + text;
+    expect(seen.replaceAll("Veterans Crisis Line", "")).not.toMatch(/resiliency|service dog|veteran/i);
   });
   it("sends no main button with a code that belongs to the page that asked for it", () => {
     for (const kind of ["signup", "device", "reset"] as const) expect(render(kind, APP, "123456").html).not.toContain("/member/signin\"");
@@ -79,7 +85,27 @@ describe("how every email looks", () => {
     expect(m.text).toContain("In crisis right now? Call 988 and press 1, or text 838255, for the Veterans Crisis Line, day or night. If anyone is in immediate danger, call 911.");
     for (const to of ["tel:988", "sms:838255", "tel:911"]) expect(m.html).toContain(`href="${to}"`);
     expect(m.html).not.toMatch(/\[Call|\]\(tel/);
+    for (const kind of ["interest", "held", "intake"] as const) expect(render(kind, APP, "123456").text).toContain("Call 988 and press 1");
     expect(render("reset", APP, "123456").text).not.toContain("988");
+  });
+  it("answers the interest form with the code, the page to use it on, and what participants report", () => {
+    const m = render("interest", APP, "123456", FACTS);
+    expect(m.html).toContain(`href="${APP}/join"`);
+    expect(m.text).toContain("What participants report so far (22 with a follow-up, as of December 2026):");
+    expect(m.text).toContain("91% improved on PTSD symptoms");
+    expect(m.text).not.toContain("well-being"); // no number for it, so no line
+    expect(m.html).toContain(`href="${RESULTS}"`);
+    expect(m.html).toContain('alt="See the program results"');
+    // Without any numbers the summary and the results page still stand.
+    for (const none of [render("interest", APP, "123456"), render("interest", APP, "123456", { followUps: null, asOf: null, improved: { ptsd: null, regulation: null, wellbeing: null } })]) {
+      expect(none.text).not.toMatch(/participants report so far|\d%|null|undefined/);
+      expect(none.html).toContain(`href="${RESULTS}"`);
+    }
+  });
+  it("the reminder about the first questions, and the note that staff are checking, carry no code and name no program", () => {
+    for (const kind of ["held", "intake"] as const) expect(render(kind, APP, "123456").text).not.toContain("123456");
+    expect(render("intake", APP).html).toContain(`href="${APP}/member/signin"`);
+    expect(render("held", APP).html).not.toContain(`href="${APP}/join"`);
   });
 });
 

@@ -898,12 +898,14 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>Emails</h2>
         <p>
           We email you about your account: an invitation, a code, or a notice that your password
-          changed or a passkey was added. If you care for a WCF dog and give a dog record a next due date, we also email a reminder
+          changed or a passkey was added. If you haven&rsquo;t answered your first questions yet, we remind you up to three times that
+          a step is waiting in your account. If you care for a WCF dog and give a dog record a next due date, we also email a reminder
           that something in your account is due, without saying what. If you use the community, WCF may email you that something
           new is in your account when someone answers you or sends you a message: at most one until you&rsquo;ve been back, and you
           can switch it off on the Community page. If WCF staff write to you in your account, we email you that there is a
           message, without saying what it&rsquo;s about. Staff can also write to your email address directly. These emails don't name a program, your
-          dog or your records, in case someone else sees your phone. If you send
+          dog or your records, in case someone else sees your phone. One does: if you send our Resiliency interest form, the
+          reply says what that program is. If you send
           an application, WCF's Salesforce emails you that it arrived and about your next steps, and
           those emails do name the program. Emails about your Resiliency class and check-ins, and your
           results letter, come from WCF&rsquo;s Salesforce too and also name the program. The emails this website
