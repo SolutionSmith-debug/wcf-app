@@ -219,7 +219,7 @@ merges.get("/pair/:keep/:gone", async (c) => {
 });
 
 const readOne = async (c: C, mid: string): Promise<MergeOne> => {
-  const m = await shapeOne(c.env, mock(c) ? mockOneMerge(mid) : await sf(c, "GET", "/one", { id: mid }));
+  const m = await shapeOne(c.env, mock(c) ? mockOneMerge(c.get("session").displayName, mid) : await sf(c, "GET", "/one", { id: mid }));
   return m.id === mid || mid.length === 15 ? m : wrong("the right merge");
 };
 

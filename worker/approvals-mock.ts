@@ -75,7 +75,8 @@ export function resetApprovalsMock(): void {
 const ready = () => { if (!made) resetApprovalsMock(); };
 
 const ruleOf = (t: ApprovalType) => rules.find((r) => r.key === t) ?? null;
-const admin = (who: string) => ADMINS.includes(who);
+/** With staff profiles on, the person signed in has their own name, so anyone but the two who aren't admins counts as one. */
+const admin = (who: string) => !["Sample Coordinator", "Sample Trainer"].includes(who);
 /** An admin's own request needs nobody else, unless it already has its first yes and waits for the second. */
 const needsSecond = (a: Rule, r: Req) => (a.second === "Always" || (a.second === "If clinical data" && r.ask.clinical === true)) && ((r.status === "Waiting" && r.first !== null) || !admin(r.by));
 const decider = (a: Rule, r: Req) => (a.approver !== null && a.approver === r.by ? a.alternate : a.approver);
@@ -208,6 +209,8 @@ export function mockDone(me: string, rid: string, evidence: string): unknown {
 }
 
 /** Whether the request behind a sample merge was withdrawn: the merge page reads it from here, as Salesforce does. */
+/** Who said yes to a merge's request in Approvals, or null while nobody has. */
+export const mockMergeApproved = (mergeId: string): string | null => { ready(); return reqs.find((x) => x.mergeId === mergeId && x.status === "Approved")?.decidedBy ?? null; };
 export const mockMergeWithdrawn = (mergeId: string): boolean => { ready(); return reqs.some((x) => x.mergeId === mergeId && x.status === "Withdrawn"); };
 /** A sample merge was carried out in the app: its request is used up. */
 export function mockMergeDone(mergeId: string, by: string): void {

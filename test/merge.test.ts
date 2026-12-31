@@ -231,6 +231,11 @@ describe("sample data", () => {
     expect([again.refusal, again.openId, pair.compare.openId]).toEqual(["already_asked", asked.id, null]);
     expect(await (await post(`${asked.id}/run`, {})).json()).toEqual({ error: "not_approved" });
     expect((await get<ApprovalQueue>("approvals")).requests.find((r) => r.mergeId === asked.id)).toMatchObject({ status: "Waiting", type: "merge", canDecide: true });
+    // The admin who asked says yes alone, and the merge opens (Seth, Dec 31 2026).
+    const request = (await get<ApprovalQueue>("approvals")).requests.find((r) => r.mergeId === asked.id)!;
+    expect((await call(e, `${LOCAL}/api/approvals/${request.id}/decide`, { cookie: ck, method: "POST", write: true, body: JSON.stringify({ decision: "approve" }) })).status).toBe(200);
+    expect(await get<MergeOne>(`merge/${asked.id}`)).toMatchObject({ state: "approved", canMerge: true });
+    expect((await (await post(`${asked.id}/run`, {})).json<MergeOne>()).state).toBe("merged");
 
     const approved = "a0XSAMPLE0009001";
     const row = async () => (await get<ApprovalQueue>("approvals")).requests.find((r) => r.mergeId === approved);
