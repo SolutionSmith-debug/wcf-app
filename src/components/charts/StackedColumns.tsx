@@ -25,11 +25,13 @@ export function StackedColumns(props: {
   picked?: string | null;
   /** Show the key above the chart. Leave it out when a list beside the chart carries the marks. */
   legend?: boolean;
+  /** Counts of people or things: the scale never shows half of one. */
+  whole?: boolean;
 }) {
   const { places, parts, value, format, picked = null } = props;
   const [hover, setHover] = useState<number | null>(null);
   const totals = places.map((_, i) => parts.reduce((s, p) => s + value(p.key, i), 0));
-  const domain = domainFor(totals, { zero: true });
+  const domain = domainFor(totals, { zero: true, least: props.whole ? 1 : 0 });
   const order = [...parts].sort((a, b) => Number(b.key === picked) - Number(a.key === picked));
   const near = (e: React.PointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();

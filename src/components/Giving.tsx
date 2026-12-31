@@ -87,7 +87,7 @@ function NewDonors({ p }: { p: DonorsBlock }) {
     <Section id="dev-new" title="New and returning donors" hint="Donors who gave each month, counted once a month. New means their first gift in Salesforce."
       fold={<>{pct(p.fresh, p.donors)} of the last 12 months&rsquo; donors are new.</>}>
       <p className="giv-read">{count(p.donors - p.fresh)} had given before. {count(p.again)} gave more than once ({pct(p.again, p.donors)}).</p>
-      <StackedColumns places={months(p.months)} legend parts={[{ key: "back", name: "Returning", tone: 3 }, { key: "fresh", name: "New", tone: 1 }]}
+      <StackedColumns places={months(p.months)} legend whole parts={[{ key: "back", name: "Returning", tone: 3 }, { key: "fresh", name: "New", tone: 1 }]}
         value={(part, i) => (part === "fresh" ? p.months[i].fresh : p.months[i].back)} format={count}
         summary={`Donors by month for the last 12 months, new and returning. ${count(p.fresh)} of ${count(p.donors)} gave for the first time.`} />
       <AsTable caption="New and returning donors by month" head={["Month", "New", "Returning"]}

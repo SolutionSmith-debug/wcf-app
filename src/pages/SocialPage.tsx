@@ -166,7 +166,7 @@ function Weeks({ d }: { d: SocialNumbers }) {
       </Section>
       <Section id="weeks" title="Messages each week">
         {all === 0 ? <p className="empty">Nobody has written yet.</p> : (
-          <StackedColumns legend places={w.map((x) => ({ key: x.week, long: `Week of ${monthDay(x.week)}`, short: monthDay(x.week), tiny: monthDay(x.week).replace(/^\D+/, "") }))} parts={[...PARTS]}
+          <StackedColumns legend whole places={w.map((x) => ({ key: x.week, long: `Week of ${monthDay(x.week)}`, short: monthDay(x.week), tiny: monthDay(x.week).replace(/^\D+/, "") }))} parts={[...PARTS]}
             value={(p, i) => w[i][p as SocialPlatform]} format={n} summary={`Messages each week from Facebook, Instagram and LinkedIn. ${n(all)} in all.`} />
         )}
         <AsTable caption="Messages and answers each week" head={["Week of", "Facebook", "Instagram", "LinkedIn", "Needed a person", "Answered in time", "Answered late", "Waiting", "Past due", "Didn’t go out"]}

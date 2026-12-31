@@ -105,6 +105,7 @@ describe("shared chart parts", () => {
     expect(domainFor([26, 54], { limits: [0, 80], least: 1 }).ticks).toEqual([30, 40, 50]);
     expect(domainFor([0, 18_400], { zero: true })).toEqual({ min: 0, max: 20_000, ticks: [0, 5000, 10_000, 15_000, 20_000] });
     expect(domainFor([], {}).ticks).toEqual([]);
+    expect(domainFor([0, 2], { zero: true, least: 1 }).ticks).toEqual([0, 1, 2]);
     const flat = domainFor([5, 5], { limits: [0, 21], least: 1 });
     expect(flat.max).toBeGreaterThan(flat.min);
   });
