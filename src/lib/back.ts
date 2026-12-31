@@ -22,7 +22,7 @@ const RECORD: Partial<Record<Route["name"], string>> = {
   mergePair: "the two records", merge: "record merge", dogReview: "application", trainingSession: "session", dog: "dog", dogFeeding: "feeding tracker", personLabs: "blood work", boardCycle: "review", registration: "state registration", roadmapItem: "line of the roadmap", socialChat: "social message", givingDonor: "giving history",
 };
 export const staffPageLabel = (r: Route, titles: Partial<Record<Route["name"], string>>): string =>
-  r.name === "work" && r.filter ? "follow-ups" : r.name === "teamChat" && r.show === "board" ? "All staff board" : RECORD[r.name] ?? titles[r.name] ?? "Home";
+  r.name === "work" && r.filter ? "follow-ups" : RECORD[r.name] ?? titles[r.name] ?? "Home";
 
 /** track: a class facilitator has no Resiliency page, and the class dashboard is their Home. */
 export function staffParent(r: Route, track: TrackKey | null = null): Parent | null {
@@ -60,7 +60,6 @@ export function staffParent(r: Route, track: TrackKey | null = null): Parent | n
     case "boardCycle": case "boardRoster": case "boardRegister": return { href: "/board", label: "Board review" };
     case "roadmapItem": case "roadmapWorkbook": return { href: "/roadmap", label: "Executive roadmap" };
     case "registration": return { href: "/state-registrations", label: "State registrations" };
-    case "teamChat": return r.show === "board" ? { href: "/team-chat", label: "Team chat" } : HOME;
     case "socialChat": return { href: "/social", label: "Social messages" };
     case "alertSettings": return { href: "/alerts", label: "Alerts" };
     case "givingDonor": return { href: "/development/giving", label: "giving histories" };
