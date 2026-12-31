@@ -1909,12 +1909,29 @@ const memberSteps = (t) => [
     await t.page.click("button:has-text('Bands')");
     await t.page.waitForSelector("ul.sent li");
   }],
-  ["/member/fitness/leaderboard (a run, the form with problems)", async () => {
+  ["/member/fitness/leaderboard/send/run1 (from the leaderboard, the form with problems)", async () => {
     await t.go("/member/fitness/leaderboard");
     await t.page.selectOption(".lead-pick select", "run1");
-    await t.page.click("button:has-text('Send your result')");
+    await t.page.click("a:has-text('Send your result')");
     await t.page.click("button:has-text('Send to WCF')");
     await t.page.waitForSelector("form [role=alert]");
+  }],
+  ["/member/fitness/leaderboard/send/run3 (one WCF sent back, and why)", async () => {
+    await t.go("/member/fitness/leaderboard/send/run3");
+    await t.page.waitForSelector("button:has-text('Send to WCF')");
+  }],
+  ["/member/fitness/leaderboard/send/murph (sent, waiting for WCF)", async () => {
+    await t.go("/member/fitness/leaderboard/send/murph");
+    // The passes share one server, and one result waits at a time: whichever comes first sends it.
+    if (await t.page.$("#waits-h")) return;
+    await t.page.getByLabel("Minutes").fill("41");
+    await t.page.getByLabel("Seconds").fill("7");
+    await t.page.click(".radios label:has-text('Women')");
+    await t.page.setInputFiles("form input[type=file]", "public/icon-192.png");
+    await t.page.waitForSelector("img.lead-proof");
+    await t.page.getByLabel(/^I agree/).check();
+    await t.page.click("button:has-text('Send to WCF')");
+    await t.page.waitForSelector("#waits-h");
   }],
   ["/member/fitness/leaderboard (their class)", async () => {
     await t.go("/api/member/sample");
