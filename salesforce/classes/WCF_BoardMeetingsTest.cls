@@ -20,8 +20,16 @@ private class WCF_BoardMeetingsTest {
     static User theChair() { if (chair == null) chair = WCF_AppTestRoles.staff('bmchair', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Board_Chair' }); return chair; }
     static User responder() { if (reader == null) reader = WCF_AppTestRoles.staff('bmread', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Board_Responder' }); return reader; }
     static User app() { if (service == null) service = WCF_AppTestRoles.staff('bmapp', new List<String>{ 'WCF_Member_Service' }); return service; }
-    static Id person(String n) { return [SELECT Id FROM Contact WHERE LastName = :('ZZTEST Bm ' + n)].Id; }
-    static Id seat(String n) { return [SELECT Id FROM WCF_Board_Seat__c WHERE Name = :('ZZTEST Bm ' + n)].Id; }
+    // Looked up once: one test may ask Salesforce 100 things.
+    static Map<String, Id> people, seated;
+    static Id person(String n) {
+        if (people == null) { people = new Map<String, Id>(); for (Contact c : [SELECT Id, LastName FROM Contact WHERE LastName LIKE 'ZZTEST Bm %']) people.put(c.LastName.removeStart('ZZTEST Bm '), c.Id); }
+        return people.get(n);
+    }
+    static Id seat(String n) {
+        if (seated == null) { seated = new Map<String, Id>(); for (WCF_Board_Seat__c c : [SELECT Id, Name FROM WCF_Board_Seat__c]) seated.put(c.Name.removeStart('ZZTEST Bm '), c.Id); }
+        return seated.get(n);
+    }
 
     static Map<String, Object> call(User u, Boolean member, String verb, String route, Map<String, Object> body, Integer expected) {
         String said; Integer status;
