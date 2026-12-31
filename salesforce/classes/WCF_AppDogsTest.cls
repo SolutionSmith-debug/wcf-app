@@ -256,6 +256,8 @@ private class WCF_AppDogsTest {
             System.assertEquals(403, call('GET', 'handbook', null, null).get('_status'));
             System.assertEquals(403, handbookFile('pdf'));
             System.assertEquals(403, call('GET', 'training', girl, null).get('_status'));
+            System.assertEquals(403, call('GET', 'feeding', girl, null).get('_status'));
+            System.assertEquals(403, call('POST', 'feeding/plan', null, new Map<String, Object>{ 'dog' => girl }).get('_status'));
             System.assertEquals(403, call('POST', 'dna', null, new Map<String, Object>{ 'dog' => girl }).get('_status'));
             System.assertEquals(403, call('POST', 'heat', null, new Map<String, Object>{ 'dog' => girl }).get('_status'));
         }
@@ -291,10 +293,6 @@ private class WCF_AppDogsTest {
             System.assertEquals(0, ((List<Object>) ((Map<String, Object>) r.get('wcf')).get('days')).size());
             System.assertEquals(1, ((List<Object>) ((Map<String, Object>) ((List<Object>) r.get('handlers'))[0]).get('days')).size(), 'a handler\'s day is never touched');
             System.assertEquals(404, call('POST', 'feeding/other', null, plan).get('_status'));
-        }
-        System.runAs(WCF_AppTestRoles.staff('feedno', new List<String>{ WCF_AppTestRoles.APP })) {
-            System.assertEquals(true, (Integer) call('GET', 'feeding', girl, null).get('_status') >= 403);
-            System.assertEquals(403, call('POST', 'feeding/plan', null, plan).get('_status'));
         }
     }
 }
