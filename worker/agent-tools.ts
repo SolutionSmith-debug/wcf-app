@@ -65,7 +65,7 @@ export const TOOLS: ToolDef[] = [
   read("find_people", "Find people",
     "Search people by the start of a first or last name, an email address or a phone number (2 to 80 characters). Answers with name, place and status only: get_person has one person's contact details.",
     { type: "object", additionalProperties: false, required: ["query"], properties: { query: { type: "string", minLength: 2, maxLength: 80 } } }),
-  read("intake_overview", "People and intake",
+  read("intake_overview", "Participants and intake",
     "Where new people are between the interest form and a cohort: new interest, invited to intake, awaiting a cohort, new intakes in the last 14 days."),
   read("resiliency_overview", "Resiliency",
     "Resiliency cohorts: dates, seats, rosters, check-ins due or overdue, and anonymous one-tap session ratings."),
