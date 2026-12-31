@@ -6,6 +6,7 @@ import { Icon } from "../components/Icon";
 import { ApiError } from "../lib/api";
 import { BACK_DAYS, EXERCISE_AREAS, NO_WORDS, type Effort, type ExerciseArea } from "../lib/fitness";
 import { shortDate, titleClass, todayEt } from "../lib/format";
+import { eventNamed, sendHref } from "../lib/leaderboard";
 import {
   LIFT_MAX, exerciseHref, findExercise, liftAt, liftsOf, nextDay, programHref, readPlan, sameName, setsOk, setsText, slugOf, timed,
   type ExercisePage, type Lift, type LiftPlace, type LiftSet, type MemberLifting, type PlanRow, type PlanWeek, type ProgramText,
@@ -436,11 +437,19 @@ function AllExercises({ w }: { w: World }) {
 function OneExercise({ x, w }: { x: ExercisePage; w: World }) {
   // Logged in seconds if a program asks for seconds.
   const sec = w.programs.some((p) => p.weeks.some((k) => k.days.some((d) => d.rows.some((r) => timed(r.reps) && findExercise([x], r.exercise)))));
+  const ranked = eventNamed(x.title);
   return (
     <>
       <h1 className={titleClass(x.title)}>{x.title}</h1>
       <section className="panel" aria-label="How to do it"><HowTo x={x} /></section>
       <History lifts={liftsOf(w.lifts, x)} title={x.title} sec={sec} />
+      {ranked && (
+        <section className="panel" aria-labelledby="ranked-h">
+          <div className="panel-head"><h2 id="ranked-h">On the leaderboard</h2></div>
+          <p>There&rsquo;s a one-rep max list for this lift. What you write down here never goes on it: you send a video, and WCF checks it first.</p>
+          <a className="go" href={sendHref(ranked.key)} onClick={onLink}>Send your result</a>
+        </section>
+      )}
       <Careful />
     </>
   );

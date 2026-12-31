@@ -125,6 +125,8 @@ export interface Volunteer {
   /** The wide area they are in (volunteer-areas.ts), and what that comes from. Null when Salesforce didn't say. */
   area: string | null;
   areaBy: "address" | "phone" | null;
+  /** Their county's id, from the ZIP code on their record; null without one. Its name is in `names`. */
+  county: string | null;
 }
 
 /** Someone on the People list: a volunteer, or anyone who signed up for an event. What staff notes add up to, never the notes. */
@@ -159,6 +161,10 @@ export interface VolunteerMatches {
   types: string[];
   /** Where the matches are, most first, before the area asked for is applied. Empty when Salesforce didn't say. */
   areas: { id: string; n: number }[];
+  /** The same by county, with "no-county" for whoever has no ZIP code to go by. */
+  counties: { id: string; n: number }[];
+  /** What the counties here are called, by id. */
+  names: Record<string, string>;
 }
 
 /** One area on the skills map: counts only, never who. */
@@ -178,6 +184,12 @@ export interface VolunteerMap {
   more: boolean;
   /** Most people first; "none" for those with no usable address or phone number. */
   areas: VolunteerArea[];
+  /** Everyone again, by county: from ZIP codes only, with "no-county" for whoever has none to go by. */
+  counties: VolunteerArea[];
+  /** What those counties are called, by id. */
+  names: Record<string, string>;
+  /** How many of "no-county" do have a ZIP code, but one with no homes in it (PO boxes), so it says no county. */
+  oddZip: number;
   options: VolunteerOptions;
 }
 

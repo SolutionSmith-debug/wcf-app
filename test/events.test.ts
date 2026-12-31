@@ -9,8 +9,8 @@ import { resetEventsMock } from "../worker/events-mock";
 import { makePass, readPass } from "../worker/event-pass";
 import { seal } from "../worker/crypto";
 import { checkedInText, hoursWentIn, needsAgreement, type EventDetail, type EventPerson, type EventsList, type HoursLog, type PeopleAsk, type VolunteerMap, type VolunteerMatches } from "../src/lib/events-types";
-import { FLORIDA_AREAS, isAreaId } from "../src/lib/volunteer-areas";
-import { countAreas, placedIn } from "../worker/volunteer-map";
+import { FLORIDA_AREAS, countyTitle, isAreaId, placeName, stateOf } from "../src/lib/volunteer-areas";
+import { countAreas, namesOf, placedIn } from "../worker/volunteer-map";
 
 const LOCAL = "http://localhost:5173";
 const KEY = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
@@ -229,7 +229,7 @@ describe("volunteer hours and skills (sample data)", () => {
     expect(all.people.length).toBeGreaterThan(3);
     const m = await find(ck, { skills: ["Event Planning", "Grant Writing"] });
     expect(m.people[0]).toMatchObject({ id: AVERY, matched: 2 });
-    expect(Object.keys(m.people[0]).sort()).toEqual(["area", "areaBy", "availability", "came", "events", "great", "groups", "hours", "id", "lastDay", "lastEvent", "lastEventDay", "matched", "matchedGroups", "name", "notes", "own", "problems", "skills", "status", "types"]);
+    expect(Object.keys(m.people[0]).sort()).toEqual(["area", "areaBy", "availability", "came", "county", "events", "great", "groups", "hours", "id", "lastDay", "lastEvent", "lastEventDay", "matched", "matchedGroups", "name", "notes", "own", "problems", "skills", "status", "types"]);
     const g = await find(ck, { groups: ["Events and Logistics"], availability: ["Weekdays"] });
     // The one who is free on weekdays, then people who haven't said when they are free.
     expect(g.people[0].id).toBe(BLAKE);
@@ -255,7 +255,7 @@ describe("volunteer hours and skills (sample data)", () => {
     expect((await call(mockEnv, `${LOCAL}/api/volunteers/map`)).status).toBe(401);
     const ck = await signIn();
     const m = await (await get(ck, "/api/volunteers/map")).json<VolunteerMap>();
-    expect(Object.keys(m).sort()).toEqual(["areas", "asOf", "more", "options", "total"]);
+    expect(Object.keys(m).sort()).toEqual(["areas", "asOf", "counties", "more", "names", "oddZip", "options", "total"]);
     expect(m.areas.reduce((n, a) => n + a.people, 0)).toBe(m.total);
     for (const a of m.areas) {
       expect(Object.keys(a).sort()).toEqual(["byAddress", "groups", "id", "people", "skills"]);
@@ -273,24 +273,66 @@ describe("volunteer hours and skills (sample data)", () => {
     const volunteers = async (area: string) => (await find(ck, { area })).people.filter((p) => p.skills.length > 0 || p.status === "Active" || p.hours > 0);
     expect(await volunteers("FL")).toHaveLength(florida);
     expect((await volunteers("none")).filter((p) => p.name !== "Alicia Moreno" && !p.own)).toHaveLength(m.areas.find((a) => a.id === "none")!.people);
-    for (const bad of [{ area: "33458" }, { area: "561" }, { area: "FL-nowhere" }, { area: "constructor" }, { area: "__proto__" }, { area: "fl" }, { zip: "33458" }, { place: "1" }])
+    for (const bad of [{ area: "33458" }, { area: "561" }, { area: "FL-nowhere" }, { area: "constructor" }, { area: "__proto__" }, { area: "fl" }, { area: "12099" }, { area: "county-33458" }, { area: "county-99" }, { county: "county-12099" }, { zip: "33458" }, { place: "1" }])
       expect((await post(ck, "/api/volunteers/people", bad)).status, JSON.stringify(bad)).toBe(400);
     expect((await get(ck, "/api/volunteers/map?area=FL")).status).toBe(400);
+  });
+
+  it("counts everyone once by county, from ZIP codes only, and lists the same people for a county or for none", async () => {
+    const ck = await signIn();
+    const m = await (await get(ck, "/api/volunteers/map")).json<VolunteerMap>();
+    expect(m.counties.reduce((n, a) => n + a.people, 0)).toBe(m.total);
+    expect(m.names["county-12099"]).toBe("Palm Beach County");
+    // Every county has a name, and nothing else does.
+    expect(Object.keys(m.names).sort()).toEqual(m.counties.map((a) => a.id).filter((id) => id.startsWith("county-")).sort());
+    const volunteers = async (area: string) => (await find(ck, { area })).people.filter((p) => !p.own && (p.skills.length > 0 || p.status === "Active" || p.hours > 0) && p.name !== "Alicia Moreno");
+    const pb = await volunteers("county-12099");
+    expect(pb).toHaveLength(m.counties.find((a) => a.id === "county-12099")!.people);
+    expect(pb.every((p) => p.county === "county-12099" && p.areaBy === "address")).toBe(true);
+    // Only a phone number puts Blake in the Palm Beach area, so Blake is in no county.
+    const none = await volunteers("no-county");
+    expect(none).toHaveLength(m.counties.find((a) => a.id === "no-county")!.people);
+    expect(none.find((p) => p.id === BLAKE)).toMatchObject({ area: "FL-palm-beach", areaBy: "phone", county: null });
+    expect(m.oddZip).toBeGreaterThan(0);
+    const empty = await find(ck, { area: "county-12077" });
+    expect([empty.total, empty.names["county-12077"]]).toEqual([0, "Liberty County"]);
+  });
+});
+
+describe("volunteers by county", () => {
+  it("never makes a county out of a phone number", () => {
+    const county = (p: unknown) => { const at = placedIn(p)!; return [at.county, at.oddZip]; };
+    expect(county({ zip: "33458", state: "GA", ac: "212" })).toEqual(["county-12099", false]);
+    // Broward's area codes cover that one county and nothing else, and it is still a guess.
+    expect(county({ ac: "954" })).toEqual(["no-county", false]);
+    expect(county({ state: "FL", ac: "561" })).toEqual(["no-county", false]);
+    expect(county({ zip: "00000", state: "FL" })).toEqual(["no-county", true]);
+    expect(county({ abroad: true, zip: "33458" })).toEqual(["abroad", false]);
+  });
+
+  it("names counties the way people say them", () => {
+    expect(namesOf(["county-22071", "county-24510", "county-24005", "county-32510", "county-02020", "county-11001", "no-county", "FL", "county-12999"])).toEqual({
+      "county-22071": "Orleans Parish", "county-24510": "Baltimore (city)", "county-24005": "Baltimore County", "county-32510": "Carson City", "county-02020": "Anchorage", "county-11001": "District of Columbia",
+    });
+    expect(countyTitle("51095", "James City")).toBe("James City County");
+    expect(placeName("county-01117", namesOf(["county-01117"]))).toBe("Shelby County, Alabama");
+    expect([placeName("county-01117", {}), placeName("no-county", {}), placeName("GA", {})]).toEqual(["A county in Alabama", "No ZIP code to go by", "Georgia"]);
+    expect(["county-01117", "county-99001", "no-county", "FL-miami"].map(stateOf)).toEqual(["AL", null, null, "FL"]);
   });
 });
 
 describe("where a volunteer is", () => {
   it("goes by the address first, then the phone's area code, and says which", () => {
-    expect(placedIn({ zip: "33458", state: "GA", ac: "212" })).toEqual({ area: "FL-palm-beach", by: "address" });
-    expect(placedIn({ ac: "561" })).toEqual({ area: "FL-palm-beach", by: "phone" });
-    expect(placedIn({ zip: "35242", ac: "561" })).toEqual({ area: "AL", by: "address" });
-    expect(placedIn({ state: " alabama " })).toEqual({ area: "AL", by: "address" });
-    expect(placedIn({ state: "PR", zip: "00901" })).toEqual({ area: "PR", by: "address" });
+    expect(placedIn({ zip: "33458", state: "GA", ac: "212" })).toMatchObject({ area: "FL-palm-beach", by: "address" });
+    expect(placedIn({ ac: "561" })).toMatchObject({ area: "FL-palm-beach", by: "phone" });
+    expect(placedIn({ zip: "35242", ac: "561" })).toMatchObject({ area: "AL", by: "address" });
+    expect(placedIn({ state: " alabama " })).toMatchObject({ area: "AL", by: "address" });
+    expect(placedIn({ state: "PR", zip: "00901" })).toMatchObject({ area: "PR", by: "address" });
     // Florida by address with no usable ZIP code: a Florida number says which part, any other number doesn't.
-    expect(placedIn({ state: "FL", ac: "772" })).toEqual({ area: "FL-treasure-coast", by: "phone" });
-    expect(placedIn({ state: "Florida", zip: "00000", ac: "212" })).toEqual({ area: "FL-unknown", by: "address" });
-    expect(placedIn({ abroad: true, ac: "561" })).toEqual({ area: "abroad", by: "address" });
-    for (const nothing of [{}, { ac: "555" }, { ac: "constructor" }, { state: "constructor" }, { zip: "3345" }, { zip: 33458, ac: 561 }]) expect(placedIn(nothing)).toEqual({ area: "none", by: null });
+    expect(placedIn({ state: "FL", ac: "772" })).toMatchObject({ area: "FL-treasure-coast", by: "phone" });
+    expect(placedIn({ state: "Florida", zip: "00000", ac: "212" })).toMatchObject({ area: "FL-unknown", by: "address" });
+    expect(placedIn({ abroad: true, ac: "561" })).toMatchObject({ area: "abroad", by: "address" });
+    for (const nothing of [{}, { ac: "555" }, { ac: "constructor" }, { state: "constructor" }, { zip: "3345" }, { zip: 33458, ac: 561 }]) expect(placedIn(nothing)).toMatchObject({ area: "none", by: null });
     for (const missing of [null, undefined, "FL", 5]) expect(placedIn(missing)).toBeNull();
   });
 
@@ -376,6 +418,7 @@ describe("event check-in against Salesforce", () => {
       { id: "AL", people: 1, byAddress: 0, groups: {}, skills: {} },
       { id: "FL-palm-beach", people: 1, byAddress: 1, groups: { "Events and Logistics": 1 }, skills: { "Event Planning": 1 } },
     ]);
+    expect(JSON.parse(map)).toMatchObject({ counties: [{ id: "county-12099", people: 1 }, { id: "no-county", people: 1 }], names: { "county-12099": "Palm Beach County" }, oddZip: 0 });
     const ask = async (body: unknown, write = true, cookie = ck) => call(sfEnv, `${BASE}/api/volunteers/people`, { method: "POST", cookie, write, body: JSON.stringify(body) });
     const found = await (await ask({ q: "  Val ", area: "FL-palm-beach", skills: ["Event Planning"] })).text();
     expect(JSON.parse(found).people).toMatchObject([{ id: VOL, area: "FL-palm-beach", areaBy: "address", events: 2, great: 1, types: ["Food"] }]);
@@ -393,8 +436,8 @@ describe("event check-in against Salesforce", () => {
   it("works with a Salesforce that doesn't send places yet", async () => {
     salesforce(() => json({ asOf: null, total: 1, shown: 1, more: false, options: {}, people: [{ id: VOL, name: "Val Example", skills: [] }] }));
     const r = await (await call(sfEnv, `${BASE}/api/volunteers/people`, { method: "POST", cookie: await staffIn(), write: true, body: "{}" })).json<VolunteerMatches>();
-    expect(r.people[0]).toMatchObject({ area: null, areaBy: null });
-    expect(r.areas).toEqual([]);
+    expect(r.people[0]).toMatchObject({ area: null, areaBy: null, county: null });
+    expect([r.areas, r.counties]).toEqual([[], []]);
   });
 
   it("passes on Salesforce's reasons for saying no, and keeps anything else plain", async () => {
