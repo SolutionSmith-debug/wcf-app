@@ -67,10 +67,10 @@ global with sharing class WCF_AppInvites {
     static Map<String, Object> toCall(List<Id> asked) {
         Map<Id, String> no = noEmail(asked);
         List<Object> people = new List<Object>();
-        for (Contact c : [SELECT Id, Name, MobilePhone, Phone FROM Contact WHERE Id IN :asked WITH USER_MODE]) {
+        for (Contact c : Database.query('SELECT Id, Name, MobilePhone, Phone' + WCF_AppApi.homePhone('') + ' FROM Contact WHERE Id IN :asked', AccessLevel.USER_MODE)) {
             if (WCF_AppSafety.isOwn(c.Id)) continue;
             Boolean stop = no.get(c.Id) == 'do_not_contact';
-            people.add(new Map<String, Object>{ 'id' => c.Id, 'name' => c.Name, 'phone' => stop ? null : String.isNotBlank(c.MobilePhone) ? c.MobilePhone : c.Phone, 'stop' => stop });
+            people.add(new Map<String, Object>{ 'id' => c.Id, 'name' => c.Name, 'phone' => stop ? null : WCF_AppApi.phoneOf(c), 'stop' => stop });
         }
         return new Map<String, Object>{ 'people' => people };
     }
