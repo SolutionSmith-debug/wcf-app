@@ -20,6 +20,7 @@ import { stageOf, type StageKey } from "./intake";
 import { TODO_TRACKS, type TodoTrack } from "./todo";
 import type { RegKind } from "./registrations";
 import { chatView, type ChatView } from "./team-chat";
+import { CALENDAR_TABS, isDayText, type CalendarTab, type CalendarView } from "./booking";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
 export type EventView = "door" | "costs";
@@ -29,16 +30,16 @@ const POST_REF = /^[\w-]{20,600}$/;
 export const DOGS_TABS = ["list", "family", "heat", "labs", "feeding", "foods", "handbook", "food"] as const;
 export type DogsTab = (typeof DOGS_TABS)[number];
 
-export type MemberPage = "home" | "class" | "workbook" | "checkin" | "checks" | "graduates" | "help" | "feedback" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "dogFood" | "dogFeeding" | "labs" | "practice" | "fitness" | "leaderboard" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
+export type MemberPage = "home" | "class" | "workbook" | "checkin" | "checks" | "graduates" | "help" | "book" | "feedback" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "dogFood" | "dogFeeding" | "labs" | "practice" | "fitness" | "leaderboard" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
 
 /**
  * Signed-in member pages, in menu order. programOnly pages are for people WCF has in a program (GET /api/member/me):
  * a volunteer or donor who isn't never sees them, and their first page is "Home" instead of "My steps".
  * handlerOnly pages show only to dog handlers (GET /api/member/handler); communityOnly pages show only where the member
  * community is switched on (the session's communityOpen), fitnessOnly the same for the Fitness page (fitnessOpen),
- * labsOnly for Blood work (labsOpen), shopOnly where the members' shop is (shopOpen), and bookOnly for the class workbook (workbookOpen).
+ * labsOnly for Blood work (labsOpen), shopOnly where the members' shop is (shopOpen), bookOnly for the class workbook (workbookOpen), and timesOnly for "Book a time" (bookingOpen).
  */
-export const MEMBER_MENU: { page: MemberPage; href: string; label: string; programOnly?: boolean; handlerOnly?: boolean; communityOnly?: boolean; fitnessOnly?: boolean; labsOnly?: boolean; shopOnly?: boolean; bookOnly?: boolean }[] = [
+export const MEMBER_MENU: { page: MemberPage; href: string; label: string; programOnly?: boolean; handlerOnly?: boolean; communityOnly?: boolean; fitnessOnly?: boolean; labsOnly?: boolean; shopOnly?: boolean; bookOnly?: boolean; timesOnly?: boolean }[] = [
   { page: "home", href: "/member", label: "My steps" },
   { page: "class", href: "/member/class", label: "My class", programOnly: true },
   // What the class teaches and what they wrote, during the class and after it (Seth, Dec 29 2026).
@@ -59,6 +60,8 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; progr
   { page: "sponsor", href: "/member/sponsor", label: "Sponsor" },
   { page: "impact", href: "/member/impact", label: "Where the money goes" },
   { page: "shop", href: "/member/shop", label: "Shop", shopOnly: true },
+  // Everyone with an account (Seth, Dec 31 2026).
+  { page: "book", href: "/member/book", label: "Book a time", timesOnly: true },
   { page: "help", href: "/member/help", label: "Help near you" },
   { page: "dog", href: "/member/dog", label: "My dog", programOnly: true, handlerOnly: true },
   { page: "practice", href: "/member/practice", label: "Training log", programOnly: true, handlerOnly: true },
@@ -106,6 +109,8 @@ export type Route =
   | { name: "work"; filter: string | null; track: TodoTrack | null }
   /** Staff writing to each other. show: every message, or the asks that are theirs to do, theirs to wait for, or done. */
   | { name: "teamChat"; show: ChatView }
+  /** What is coming up: bookings, classes, events and WCF's Google calendar. bookings: the ones to work with. setup: what members can book, and when. google: its connection (admins). */
+  | { name: "calendar"; tab: CalendarTab; view: CalendarView; /** The day shown, YYYY-MM-DD; null = today. */ day: string | null }
   /** Sending feedback, or what everyone sent (admins). */
   | { name: "feedback"; tab: "send" | "all" }
   /** What people write to WCF on Facebook, Instagram and LinkedIn, or how many each week (leadership); and one person's messages. */
@@ -238,6 +243,10 @@ export function parse(loc: Location): Route {
   if (p === "/work") return { name: "work", filter: q.get("filter"), track: TODO_TRACKS.find((t) => t.key === q.get("track"))?.key ?? null };
   if (p === "/team-chat/all-staff") return { name: "teamChat", show: "board" };
   if (p === "/team-chat") return { name: "teamChat", show: chatView(q.get("show")) };
+  if (p === "/calendar") {
+    const d = q.get("day");
+    return { name: "calendar", tab: CALENDAR_TABS.find((t) => t === q.get("tab")) ?? "calendar", view: q.get("view") === "month" ? "month" : "week", day: isDayText(d) ? d : null };
+  }
   if (p === "/feedback") return { name: "feedback", tab: q.get("tab") === "all" ? "all" : "send" };
   if (p === "/social") return { name: "social", tab: q.get("tab") === "numbers" ? "numbers" : "list" };
   const sm = /^\/social\/([A-Za-z0-9]{15,18})$/.exec(p);

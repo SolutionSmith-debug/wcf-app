@@ -1,4 +1,5 @@
 import { CONTACT_EMAIL } from "../legal/links";
+import { momentOver, momentText } from "../lib/booking";
 import type { MemberEvent } from "../lib/member-events";
 import { onLink } from "../lib/router";
 import { memberApi } from "./api";
@@ -16,7 +17,7 @@ const RESILIENCY = "https://warriorschoice.org/resiliency-program/";
  * experience that isn't necessarily resiliency program focused"): what they've said yes to, what's coming up, and ways
  * to help and give. Nothing here comes from a program or a health record.
  */
-export function SupporterHome({ firstName, onEnd, applyOpen }: { firstName: string | null; onEnd: (why: string) => void; applyOpen: boolean }) {
+export function SupporterHome({ firstName, onEnd, applyOpen, times }: { firstName: string | null; onEnd: (why: string) => void; applyOpen: boolean; times: boolean }) {
   const ev = useEvents(onEnd);
   const next = ev.events?.find((e) => e.going);
   // The featured ones first, then the soonest.
@@ -25,6 +26,7 @@ export function SupporterHome({ firstName, onEnd, applyOpen }: { firstName: stri
     <>
       <h1>{firstName ? `Hello, ${firstName}` : "Hello"}</h1>
       <NewMessage onEnd={onEnd} />
+      {times && <Calls onEnd={onEnd} />}
       {next && <Next e={next} page={ev.pageOf(next)} />}
       <PhotoReminder onEnd={onEnd} />
       <Promoted ev={ev} show={show} />
@@ -48,6 +50,20 @@ function NewMessage({ onEnd }: { onEnd: (why: string) => void }) {
     <section className="panel" aria-labelledby="wrote-h">
       <div className="panel-head"><h2 id="wrote-h">WCF wrote to you</h2></div>
       <p><a className="btn-red" href="/member/from-wcf" onClick={onLink}>{data.unread === 1 ? "Read your message" : `Read your ${data.unread} messages`}</a></p>
+    </section>
+  );
+}
+
+/** A call they booked, or the way to book one. Nothing when WCF has nothing to book. */
+function Calls({ onEnd }: { onEnd: (why: string) => void }) {
+  const { data } = useMemberRead(memberApi.booking, onEnd);
+  const b = (data?.bookings ?? []).filter((x) => !momentOver(x)).sort((x, y) => x.startsAt.localeCompare(y.startsAt));
+  if (!data || (b.length === 0 && data.kinds.length === 0)) return null;
+  return (
+    <section className="panel" aria-labelledby="calls-h">
+      <div className="panel-head"><h2 id="calls-h">Talk with WCF</h2></div>
+      {b.map((x) => <p key={x.ref}>{x.off ? <>WCF called off {x.name}, which was on {momentText(x.startsAt)}.</> : <><strong>{x.name}</strong>: {momentText(x.startsAt)}.</>}</p>)}
+      <p><a className="go" href="/member/book" onClick={onLink}>{b.length ? "See or change your bookings" : "Book a time with WCF"}</a></p>
     </section>
   );
 }

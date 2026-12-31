@@ -22,11 +22,10 @@
 import { Hono } from "hono";
 import { BOOKING_MAX, daysBetween, eventProblem, isDayText, type GoogleEvent, type GoogleEventForm, type GoogleEvents, type GoogleSetup, type GoogleState } from "../src/lib/booking";
 import { addDays, fromEtInput } from "../src/lib/format";
-import { CONTACT_EMAIL } from "../src/legal/links";
 import { b64ToBytes, open, randomToken, seal, sha256Hex } from "./crypto";
 import { useMock } from "./data";
-import { googleMail, mailState } from "./google-mail";
-import { sampleAdd, sampleChange, sampleEvents, sampleRemove } from "./google-calendar-sample";
+import { googleMail } from "./google-mail";
+import { sampleAdd, sampleChange, sampleEvents, sampleRemove, sampleSetup } from "./google-calendar-sample";
 import { handleSfError, jsonObject, needsProfile, requireAppWrite, requireSession, source, type C } from "./guard";
 import { serviceFetch, serviceReady } from "./member-data";
 import { details, line, list, ymd } from "./member-events";
@@ -34,6 +33,7 @@ import { cleanMyTrack, mockMyTrack } from "./my-track";
 import { SalesforceError, apex } from "./salesforce";
 import { saveKey } from "./save-key";
 import { audit, loadSession, now } from "./session";
+import { inSandbox } from "./shared-account";
 import type { Env, Vars } from "./types";
 
 const AUTHORIZE = "https://accounts.google.com/o/oauth2/v2/auth";
@@ -42,7 +42,7 @@ const REVOKE = "https://oauth2.googleapis.com/revoke";
 const API = "https://www.googleapis.com/calendar/v3/calendars";
 const SCOPE = "https://www.googleapis.com/auth/calendar.app.created";
 const LINK = "google-calendar", CALENDAR = "google-calendar-id", ASKED = "google-calendar-asked:";
-const NAME = "WCF Team Room", ZONE = "America/New_York", OURS = "wcf", STAFF = "team";
+const ZONE = "America/New_York", OURS = "wcf", STAFF = "team";
 const TIMEOUT_MS = 15_000, ASK_S = 600, RANGE_MAX = 62;
 /** Changes in one run. What is left over goes in the next one, soonest first. */
 const CHANGES_MAX = 40;
@@ -130,6 +130,8 @@ async function google(env: Env, method: "GET" | "POST" | "PUT" | "PATCH" | "DELE
 }
 const eventsPath = (calendar: string, id?: string) => `/${encodeURIComponent(calendar)}/events${id ? `/${encodeURIComponent(id)}` : ""}`;
 
+/** The app's other site keeps made-up people, so its calendar says so. */
+const calendarName = (env: Env): string => `WCF Team Room${inSandbox(env.SF_MEMBER_URL) ? " (test site)" : ""}`;
 /** The app's calendar: the one it made before if Google still has it, or a new one. */
 async function makeCalendar(env: Env): Promise<Kept> {
   const had = await state<Kept>(env, CALENDAR);
@@ -142,7 +144,7 @@ async function makeCalendar(env: Env): Promise<Kept> {
       if (!(e instanceof CalendarError) || e.code !== "gone") throw e;
     }
   }
-  const made = await google(env, "POST", "", { body: { summary: NAME, description: "Bookings, classes, WCF events and what staff add in the Team Room. Lines marked \"From the Team Room\" are changed there.", timeZone: ZONE } });
+  const made = await google(env, "POST", "", { body: { summary: calendarName(env), description: "Bookings, classes, WCF events and what staff add in the Team Room. Lines marked \"From the Team Room\" are changed there.", timeZone: ZONE } });
   if (typeof made.id !== "string" || !made.id || made.id.length > 300) throw new CalendarError("down", "no calendar id");
   const next: Kept = { id: made.id, syncedAt: null };
   await keep(env, CALENDAR, next);
@@ -281,7 +283,7 @@ function trouble(c: C, e: unknown) {
 googleCalendar.get("/events/:from/:to", async (c) => {
   const from = c.req.param("from"), to = c.req.param("to");
   if (!isDayText(from) || !isDayText(to) || to < from || daysBetween(from, to) >= RANGE_MAX) return c.json({ error: "bad_request" }, 400);
-  if (mock(c)) return c.json({ state: "ok", events: sampleEvents() } satisfies GoogleEvents);
+  if (mock(c)) return c.json((sampleSetup().state === "ok" ? { state: "ok", events: sampleEvents() } : { state: "ready", events: [] }) satisfies GoogleEvents);
   const at = await calendarState(c.env);
   if (at !== "ok") return c.json({ state: at, events: [] } satisfies GoogleEvents);
   try {
@@ -377,7 +379,7 @@ googleCalendar.use("/setup/*", async (c, next) => {
 const callbackUrl = (c: C) => new URL("/auth/google-calendar", c.req.url).toString();
 
 googleCalendar.get("/setup/state", async (c) => {
-  if (mock(c)) return c.json({ state: "ready", account: null, syncedAt: null, url: null } satisfies GoogleSetup);
+  if (mock(c)) return c.json(sampleSetup());
   const l = await state<Link>(c.env, LINK), k = l ? await state<Kept>(c.env, CALENDAR) : null;
   return c.json({
     state: await calendarState(c.env), account: l ? await open(c.env.TOKEN_ENC_KEY, l.account).catch(() => null) : null, syncedAt: k?.syncedAt ? new Date(k.syncedAt * 1000).toISOString() : null,
@@ -385,7 +387,8 @@ googleCalendar.get("/setup/state", async (c) => {
   } satisfies GoogleSetup);
 });
 googleCalendar.post("/setup/connect", requireAppWrite, async (c) => {
-  if (mock(c) || !googleMail(c.env)) return c.json({ error: "not_set_up" }, 409);
+  if (mock(c)) { sampleSetup(true); return c.json({ url: "/calendar?tab=google&google=connected" }); }
+  if (!googleMail(c.env)) return c.json({ error: "not_set_up" }, 409);
   const once = randomToken(), s = c.get("session");
   await c.env.DB.batch([
     c.env.DB.prepare("DELETE FROM app_state WHERE key LIKE ? AND (value = ? OR updated_at < ?)").bind(`${ASKED}%`, s.idHash, now() - ASK_S),
@@ -398,22 +401,15 @@ googleCalendar.post("/setup/connect", requireAppWrite, async (c) => {
 });
 
 /**
- * Giving a key back ends everything that account allowed this app, and the app's email goes through the info account. So while email is
- * connected, that account's key is only forgotten here and never given back.
+ * Disconnecting only forgets the key here. Giving it back to Google would end everything that account allowed this app: its email, and
+ * the same calendar on the app's other site. The calendar and what is on it stay in Google.
  */
-async function giveBack(env: Env, account: string | null, refresh: string): Promise<void> {
-  if (account === null || (account === CONTACT_EMAIL && (await mailState(env)) !== "ready")) return;
-  await ask({ token: refresh }, REVOKE).then((r) => r.body?.cancel()).catch(() => console.error("google_calendar", "revoke"));
-}
 googleCalendar.post("/setup/disconnect", requireAppWrite, async (c) => {
+  if (mock(c)) { sampleSetup(false); return c.json({ ok: true }); }
   const l = await state<Link>(c.env, LINK);
   await c.env.DB.prepare("DELETE FROM app_state WHERE key = ?").bind(LINK).run();
   forgetCalendarKey();
-  if (l) {
-    const [refresh, account] = await Promise.all([open(c.env.TOKEN_ENC_KEY, l.refresh).catch(() => null), open(c.env.TOKEN_ENC_KEY, l.account).catch(() => null)]);
-    if (refresh) await giveBack(c.env, account, refresh);
-    await log(c, "disconnect", "ok");
-  }
+  if (l) await log(c, "disconnect", "ok");
   return c.json({ ok: true });
 });
 
@@ -449,7 +445,8 @@ export async function googleCalendarCallback(c: C): Promise<Response> {
     if (!res.ok || typeof o.refresh_token !== "string") throw new CalendarError("down", `connect ${res.status}`);
     const account = whose(o.id_token, c.env.GOOGLE_MAIL_CLIENT_ID!), wrong = !account?.endsWith("@warriorschoice.org") ? "wrong_account" : !String(o.scope).split(" ").includes(SCOPE) ? "not_allowed" : null;
     if (wrong) {
-      await giveBack(c.env, account, o.refresh_token);
+      // An account that isn't WCF's gets its yes back at once. A WCF one may hold the app's email too.
+      if (wrong === "wrong_account") await ask({ token: o.refresh_token }, REVOKE).then((r) => r.body?.cancel()).catch(() => console.error("google_calendar", "revoke"));
       await log(c, "connect", "denied", wrong);
       return back(wrong);
     }

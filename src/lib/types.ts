@@ -322,6 +322,8 @@ export interface MemberSessionInfo {
   foodOpen: boolean;
   /** Dogs' emergency pages are switched on (DOG_EMERGENCY). */
   tagOpen: boolean;
+  /** "Book a time" is in the app here (MEMBER_BOOKING). */
+  bookingOpen: boolean;
   /** Notes, questions and thoughts in the lessons are in the app here. */
   workbookOpen: boolean;
   /** The draft 3D dog lessons can be seen by handlers here: never where members are real (worker/dog-lessons.ts). */

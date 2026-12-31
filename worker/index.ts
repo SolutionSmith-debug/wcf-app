@@ -26,6 +26,8 @@ import { handleSfError, isSfId, jsonObject, needsProfile, profilesOn, requireApp
 import { chatDaily, pollUrgent } from "./chat";
 import { pollInterest } from "./interest";
 import { googleMailCallback, mailSetup } from "./google-mail";
+import { bookings } from "./bookings";
+import { googleCalendar, googleCalendarCallback, nudgeCalendar } from "./google-calendar";
 import { readOutbox } from "./mail";
 import { application, settlePayments } from "./application";
 import { checkin } from "./checkin";
@@ -133,6 +135,8 @@ import { feedback } from "./feedback";
 import { social } from "./social";
 import { socialDaily, socialHeld, socialHook } from "./social-hook";
 import { memberFeedback } from "./member-feedback";
+import { memberBooking } from "./member-booking";
+import { bookingReminders } from "./booking-mail";
 import { websiteEvents } from "./website-events-routes";
 import { mockMyTrack, myTrack } from "./my-track";
 import { appEvents } from "./app-events";
@@ -587,6 +591,8 @@ member.route("/fitness", fitness);
 member.route("/labs", labs);
 // "Feedback": a bug report, what they think or an idea, for everyone with an account (member-feedback.ts).
 member.route("/feedback", memberFeedback);
+// "Book a time": a phone or Zoom call with WCF (member-booking.ts). Off unless MEMBER_BOOKING is "1".
+member.route("/booking", memberBooking);
 // Notes, questions and thoughts in the class and dog lessons (workbook.ts). Off unless MEMBER_WORKBOOK is "1".
 member.route("/workbook", workbook);
 // Their battle buddy in a Resiliency class, and "We talked this week" (member-buddies.ts).
@@ -708,6 +714,10 @@ app.get("/auth/quickbooks", quickbooksCallback);
 // Sending email through Google as the info address (google-mail.ts). Salesforce admins only.
 app.route("/api/mail-setup", mailSetup);
 app.get("/auth/google-mail", googleMailCallback);
+// The Calendar page: what members booked (bookings.ts), and WCF's Google calendar (google-calendar.ts).
+app.route("/api/bookings", bookings);
+app.route("/api/google-calendar", googleCalendar);
+app.get("/auth/google-calendar", googleCalendarCallback);
 // Ads and website results: Meta ads, Google Ads, the Google Ad Grant and Google Analytics, read only (marketing.ts).
 app.route("/api/marketing", marketing);
 // Giving histories, "is this a gift?", and the thank-you list and rules (giving.ts).
@@ -789,6 +799,8 @@ export default {
       await step("prune", () => prune(env));
       await step("watch", () => runWatch(env));
       await step("news", async () => { await forumNewsHourly(env); });
+      await step("calendar", () => nudgeCalendar(env));
+      await step("bookings", () => bookingReminders(env));
       // Dog record reminders again, if the 09:00 run couldn't read who is due: each email goes only on its own day, so
       // tomorrow's run can't make up for it. Never before that run, so the hour the emails go out stays the same.
       if (new Date(ctl.scheduledTime).getUTCHours() >= 10) await step("reminders", async () => { await dueRemindersDaily(env); });

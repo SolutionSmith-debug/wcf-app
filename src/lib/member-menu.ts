@@ -12,7 +12,7 @@ export const MEMBER_AREAS: { id: string; label: string | null; pages: string[]; 
   { id: "community", label: "Community", pages: ["community", "graduates"] },
   { id: "events", label: "Events and volunteering", pages: ["events", "volunteer"] },
   { id: "giving", label: "Giving", pages: ["giving", "sponsor", "impact", "shop"], also: { page: "shop", label: "Giving and shop" } },
-  { id: "help", label: "Help and account", pages: ["help", "account"] },
+  { id: "help", label: "Help and account", pages: ["book", "help", "account"] },
 ];
 
 /** These pages in their areas, with no area left empty. A page with no area goes at the top, so it is never lost. */

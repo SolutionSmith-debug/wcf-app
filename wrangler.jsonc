@@ -112,6 +112,11 @@
     // "1" = the member's Fitness page (workout log, workouts, challenges, recipes, lifting programs). Set it only once WCF_Fitness,
     // WCF_MemberFitness, WCF_AppFitness, the three leaderboard classes and their objects are in that org.
     "MEMBER_FITNESS": "0",
+    // "1" = members can book a phone or Zoom call with WCF. Set it only once WCF_Bookings, WCF_MemberBookings, WCF_AppBookings and
+    // their three objects are in that org. Nothing can be booked before an admin adds a kind of booking on the Calendar page.
+    "MEMBER_BOOKING": "0",
+    // "1" = the emails about a booked time go out: booked, moved or called off by WCF, and a reminder the day before. Needs Seth's yes.
+    "BOOKING_MAIL": "0",
     // "1" = people in a program can keep their blood work here, and staff with the Blood work role see all of it. Set it only once
     // WCF_Labs, WCF_MemberLabs, WCF_AppLabs, WCF_Lab_Report__c and WCF_Lab_Line__c are in that org.
     "MEMBER_LABS": "0",

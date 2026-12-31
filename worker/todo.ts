@@ -11,6 +11,7 @@
 
 import { THANKS_KIND_TEXT } from "../src/lib/giving";
 import { Hono } from "hono";
+import { isMoment, momentText } from "../src/lib/booking";
 import { WAITING_FOR, nightName, recordHref, recordsHref, type WaitingFor } from "../src/lib/class-records";
 import { cardLabel } from "../src/lib/cards";
 import { INVOICE_WAITS, invoiceHref, type InvoiceWait } from "../src/lib/invoices";
@@ -28,6 +29,7 @@ import { ChatPeople } from "./team-chat-people";
 import { SalesforceError, apex } from "./salesforce";
 import { shopConfigured } from "./shop";
 import { openOrders } from "./store";
+import { sampleWaiting as sampleBookingsWaiting } from "./booking-sample";
 import { sampleRecordsWaiting } from "./class-records-sample";
 import { sampleCardsWaiting } from "./cards-sample";
 import { sampleFeedbackWaiting } from "./feedback-sample";
@@ -66,6 +68,11 @@ const INVOICE_NEEDS: Record<InvoiceWait, string> = { check: "hold it against the
 const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
   // Who asked, never what: that is on Team chat.
   asks: (r) => ({ title: `${line(r.who, 120) || "Someone"} asked`, detail: r.to === "person" ? "Asked you" : isTo(r.to) && r.to !== "person" ? `Asked ${GROUP_LABEL[r.to]}` : null }),
+  // Who and when: never what they wrote.
+  bookings: (r) => {
+    const at = typeof r.startsAt === "string" && isMoment(r.startsAt) ? r.startsAt : null;
+    return at ? { title: line(r.who, 160) || "Someone", detail: `${line(r.kind, 80) || "Booking"}, ${momentText(at)}${r.over === true ? ": say how it went" : ""}` } : null;
+  },
   approvals: (r) => ({ title: REQUEST[line(r.kind, 20)] ?? "Request", detail: [line(r.ref, 40), line(r.who, 120) && `asked by ${line(r.who, 120)}`].filter(Boolean).join(" · ") }),
   approved: (r) => ({ title: REQUEST[line(r.kind, 20)] ?? "Request", detail: `${line(r.ref, 40)} · approved: carry it out, then mark it done`}),
   boardActions: (r, ok) => ({
@@ -297,7 +304,7 @@ function mockTodo(track: TrackKey | null): unknown {
   if (!track) return all;
   const open: Record<TrackKey, TodoArea[]> = { resiliency: ["missedSessions", "recordings", "weeklyChecks", "classQuestions", "classRecords", "binders"], facilitator: ["classQuestions"], k9: ["quizzes", "dogQuestions", "sessions", "uploads", "heats", "feedingPlans", "paidApps"], community: ["volunteerHours", "hoursToApprove"] };
   for (const t of ["resiliency", "k9", "community"] as const) open[t].push("social");
-  return { ...all, tracks: [track], store: track === "community", areas: Object.fromEntries(Object.entries(all.areas).filter(([a]) => ["asks", "approvals", "approved", ...open[track]].includes(a))) };
+  return { ...all, tracks: [track], store: track === "community", areas: Object.fromEntries(Object.entries(all.areas).filter(([a]) => ["asks", ...(track === "facilitator" ? [] : ["bookings"]), "approvals", "approved", ...open[track]].includes(a))) };
 }
 function mockLists(track: TrackKey | null) {
   const d = (n: number) => etDay(Date.now() + n * 86_400_000);
@@ -305,6 +312,7 @@ function mockLists(track: TrackKey | null) {
     tracks: [], failed: [], store: true,
     areas: {
       asks: sampleAsks(track),
+      bookings: sampleBookingsWaiting(track),
       approvals: [
         { id: "a0XSAMPLE0000701", ref: "REQ-0007", kind: "message", who: "Sample Coordinator", since: d(-1) },
         { id: "a0XSAMPLE0000702", ref: "REQ-0005", kind: "k9cost", who: "Sample Trainer", since: d(-4) },

@@ -2,6 +2,7 @@ import { Suspense, lazy } from "react";
 import { navigate, type Route } from "./lib/router";
 import type { SessionInfo } from "./lib/types";
 import { Shell } from "./components/Shell";
+import { CalendarPage } from "./pages/CalendarPage";
 import { HomePage } from "./pages/HomePage";
 import { RegistrationPage } from "./pages/RegistrationPage";
 import { RegistrationsPage } from "./pages/RegistrationsPage";
@@ -121,6 +122,7 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "summary" && <SummaryPage program={route.program} days={route.days} />}
       {route.name === "systems" && <SystemsPage tab={route.tab} />}
       {route.name === "staffAccess" && <StaffAccessPage tab={route.tab} />}
+      {route.name === "calendar" && <CalendarPage tab={route.tab} view={route.view} day={route.day} />}
       {route.name === "feedback" && <FeedbackPage tab={route.tab} />}
       {route.name === "social" && <SocialPage tab={route.tab} />}
       {route.name === "socialChat" && <SocialChatPage key={route.id} id={route.id} />}

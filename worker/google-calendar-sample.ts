@@ -1,9 +1,14 @@
 // Made-up things on a made-up Google calendar, for local development (DEV_MOCK=1, localhost only).
 
-import type { GoogleEvent, GoogleEventForm } from "../src/lib/booking";
+import type { GoogleEvent, GoogleEventForm, GoogleSetup } from "../src/lib/booking";
 import { addDays, fromEtInput, todayEt } from "../src/lib/format";
 
-let events: GoogleEvent[] | null = null, version = 100;
+let events: GoogleEvent[] | null = null, version = 100, connected = true;
+/** Connected from the start here, and Disconnect and Connect work, so every state of the page can be seen. */
+export const sampleSetup = (to?: boolean): GoogleSetup => {
+  connected = to ?? connected;
+  return connected ? { state: "ok", account: "calendar@example.org", syncedAt: new Date(Date.now() - 20 * 60_000).toISOString(), url: "https://calendar.google.com/calendar/r" } : { state: "ready", account: null, syncedAt: null, url: null };
+};
 const tag = () => `"${++version}"`;
 const at = (day: string, hm: string): string => new Date(fromEtInput(`${day}T${hm}`) ?? 0).toISOString().replace(".000Z", "Z");
 function store(): GoogleEvent[] {

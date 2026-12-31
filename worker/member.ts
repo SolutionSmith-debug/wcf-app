@@ -46,6 +46,7 @@ import { ASK_NOTE_MAX, ownPhone } from "../src/lib/call";
 import { prose } from "../src/lib/donor-pages";
 import { applyOpen } from "./application-data";
 import { tagOpen } from "./dog-tag-open";
+import { bookingOpen } from "./booking-open";
 import { fitnessOpen } from "./fitness-data";
 import { foodOpen, labsOpen } from "./health-open";
 import { workbookOpen } from "./workbook-data";
@@ -381,7 +382,7 @@ member.get("/session", requireMember, noInput, async (c) =>
     page: await pageMark(c.env, c.get("member").memberId),
     idleSeconds: quietLeft(c.get("member").seenAt), expiresAt: c.get("member").createdAt + MEMBER_ABSOLUTE_S, sampleData: useMock(c.env, c.req.url),
     noticesChanged: c.get("member").noticeVersion !== NOTICE_VERSION, notices: NOTICE_VERSION, applyOpen: applyOpen(c.env, c.req.url),
-    communityOpen: communityOpen(c.env, c.req.url), fitnessOpen: fitnessOpen(c.env, c.req.url), labsOpen: labsOpen(c.env, c.req.url), foodOpen: foodOpen(c.env, c.req.url), workbookOpen: workbookOpen(c.env, c.req.url), dogLessonsOpen: handlersMayLook(c.env, c.req.url), shopOpen: shopOpen(c.env, c.req.url), tagOpen: tagOpen(c.env, c.req.url),
+    communityOpen: communityOpen(c.env, c.req.url), fitnessOpen: fitnessOpen(c.env, c.req.url), labsOpen: labsOpen(c.env, c.req.url), foodOpen: foodOpen(c.env, c.req.url), workbookOpen: workbookOpen(c.env, c.req.url), dogLessonsOpen: handlersMayLook(c.env, c.req.url), shopOpen: shopOpen(c.env, c.req.url), tagOpen: tagOpen(c.env, c.req.url), bookingOpen: bookingOpen(c.env, c.req.url),
     sharedAccount: isShared(c.env, c.get("member").contactId),
   }));
 

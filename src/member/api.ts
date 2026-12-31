@@ -16,6 +16,7 @@ import type { OwnAnswers } from "../lib/about-you";
 import type { DogInsurance, MemberTags, TagPart, TagText } from "../lib/dog-tag";
 import type { FromWcf } from "../lib/reach";
 import type { FeedbackSend, MemberFeedback } from "../lib/feedback";
+import type { BookingWant, MemberBookings, MemberBookingSaved } from "../lib/booking";
 import type { CommandLevel, PracticeLog, PracticeSession } from "../lib/practice";
 import type { WhereFound } from "../lib/training-weather";
 import type { Lesson } from "../lib/training-types";
@@ -57,6 +58,9 @@ const postOnce = <T,>(path: string, body: Record<string, unknown>) =>
 export const CALENDAR_URL = "/api/member/class.ics";
 /** One WCF event as a calendar file. */
 export const eventCalendarUrl = (ref: string): string => `/api/member/events/${ref}/wcf-event.ics`;
+
+/** One of their calls with WCF as a calendar file. */
+export const bookingCalendarUrl = (ref: string): string => `/api/member/booking/${encodeURIComponent(ref)}/wcf-booking.ics`;
 
 /** Their own profile photo, as a picture to show (signed in by cookie). */
 export const MY_PHOTO_URL = "/api/member/photo";
@@ -120,6 +124,12 @@ export const memberApi = {
   /** One dog food by its barcode, from Open Pet Food Facts. */
   dogFood: (code: string) => post<DogFoodAnswer>("/dog-food", { code }),
   handbook: () => send<DogHandbook>("/api/member/handler/handbook"),
+  /** Calls with WCF: what can be booked, and what they have. Each change answers with all of it. */
+  booking: () => send<MemberBookings>("/api/member/booking"),
+  bookingTimes: (of: { kind: string } | { booking: string }) => post<{ times: string[] }>("/booking/times", of),
+  book: (v: BookingWant) => postOnce<MemberBookingSaved>("/booking", { ...v }),
+  moveBooking: (ref: string, startsAt: string) => post<MemberBookingSaved>(`/booking/${encodeURIComponent(ref)}/move`, { startsAt }),
+  cancelBooking: (ref: string) => post<MemberBookingSaved>(`/booking/${encodeURIComponent(ref)}/cancel`, {}),
   /** A bug report, feedback or a suggestion, and what they sent before. */
   feedback: () => send<MemberFeedback>("/api/member/feedback"),
   sendFeedback: (f: FeedbackSend) => postOnce<MemberFeedback>("/feedback", { ...f }),
@@ -327,6 +337,13 @@ export function memberError(e: unknown): string {
   if (!(e instanceof ApiError)) return "We can't reach WCF right now. Check your internet connection and try again.";
   switch (e.code) {
     case "enough": return "That's the most you can send in one day. Try again tomorrow, or email info@warriorschoice.org.";
+    case "booking_taken": return "That time isn't open any more. Pick another one.";
+    case "booking_no_phone": return "Add your phone number first, so WCF can call you.";
+    case "booking_already": return "You already have one of these booked. Move it or cancel it instead.";
+    case "booking_enough": return "You have as many calls booked as you can at one time. Cancel one to book another.";
+    case "booking_closed": return "WCF isn't taking bookings for that right now. Pick something else.";
+    case "booking_changed": return "This booking has changed since you opened the page. Refresh the page to see where it stands.";
+    case "booking_started": return "It's too late to change this one here. Email info@warriorschoice.org instead.";
     case "labs_full": return "You have as many blood tests here as it can hold. Take an old one off first.";
     case "not_available": return "Something in your cart just sold out, or there aren't that many left. We've updated the shop below.";
     case "shop_closed": return "The shop is closed right now. Try again later.";

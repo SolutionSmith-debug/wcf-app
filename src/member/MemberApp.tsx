@@ -30,6 +30,7 @@ import { DogFoodPage } from "./DogFoodPage";
 import { DogFeedingPage } from "./DogFeedingPage";
 import { BloodWorkPage } from "./BloodWorkPage";
 import { FeedbackPage } from "./FeedbackPage";
+import { BookPage } from "./BookPage";
 import { FitnessPage } from "./FitnessPage";
 import { EventsPage } from "./Events";
 import { FromWcfPage } from "./FromWcfPage";
@@ -143,10 +144,10 @@ function GoHome() {
   return <div className="boot" aria-busy="true" />;
 }
 
-const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", workbook: "Your workbook", checkin: "Check-in", checks: "Weekly checks", graduates: "Alumni", help: "Help near you", feedback: "Feedback", community: "Community", messages: "Messages", fromWcf: "Messages from WCF", dogFood: "Dog food", dogFeeding: "Feeding tracker", labs: "Blood work", dog: "My dog", dogHealth: "Health and travel", practice: "Training log", fitness: "Fitness", training: "Training lessons", oneOnOne: "One-on-one training", dogLessons: "Training lessons", dogTag: "Emergency patch", account: "Account", certificate: "Your certificate", photo: "Your photo", pass: "Volunteer pass", events: "Events", volunteer: "Volunteer", giving: "My giving", impact: "Where the money goes", sponsor: "Sponsor", shop: "Shop" };
-type SignedInPage = "home" | "class" | "workbook" | "checkin" | "checks" | "graduates" | "help" | "feedback" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "dogFood" | "dogFeeding" | "labs" | "practice" | "fitness" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop";
+const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", workbook: "Your workbook", checkin: "Check-in", checks: "Weekly checks", graduates: "Alumni", help: "Help near you", book: "Book a time", feedback: "Feedback", community: "Community", messages: "Messages", fromWcf: "Messages from WCF", dogFood: "Dog food", dogFeeding: "Feeding tracker", labs: "Blood work", dog: "My dog", dogHealth: "Health and travel", practice: "Training log", fitness: "Fitness", training: "Training lessons", oneOnOne: "One-on-one training", dogLessons: "Training lessons", dogTag: "Emergency patch", account: "Account", certificate: "Your certificate", photo: "Your photo", pass: "Volunteer pass", events: "Events", volunteer: "Volunteer", giving: "My giving", impact: "Where the money goes", sponsor: "Sponsor", shop: "Shop" };
+type SignedInPage = "home" | "class" | "workbook" | "checkin" | "checks" | "graduates" | "help" | "book" | "feedback" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "dogFood" | "dogFeeding" | "labs" | "practice" | "fitness" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop";
 /** Pages every account has. The rest are for people WCF has in a program. */
-const EVERYONE: readonly SignedInPage[] = ["home", "events", "volunteer", "giving", "impact", "sponsor", "shop", "help", "feedback", "fitness", "account", "photo", "pass", "fromWcf"];
+const EVERYONE: readonly SignedInPage[] = ["home", "events", "volunteer", "giving", "impact", "sponsor", "shop", "help", "book", "feedback", "fitness", "account", "photo", "pass", "fromWcf"];
 
 const NO_DOG: HandlerInfo = { handler: false, dogs: [] };
 
@@ -175,7 +176,7 @@ function SignedIn({ page, n, all, event, tab, lift, mine, view, command, athlete
   const waiting = !who.me && (page === "home" || !EVERYONE.includes(page));
 
   return (
-    <MemberFrame title={page === "home" && supporter ? "Home" : TITLES[page]} onSignOut={signOut} sample={session.sampleData} shared={session.sharedAccount} menu={page === "dogLessons" || page === "oneOnOne" ? "training" : page === "dogTag" ? "dog" : page === "fitness" && tab === "leaderboard" ? "leaderboard" : page === "dogHealth" || page === "dogFood" || page === "dogFeeding" ? "dog" : page} handler={handler?.handler === true} community={session.communityOpen} fitness={session.fitnessOpen} labs={session.labsOpen} shop={session.shopOpen} book={session.workbookOpen} program={who.me?.program === true} place={place}>
+    <MemberFrame title={page === "home" && supporter ? "Home" : TITLES[page]} onSignOut={signOut} sample={session.sampleData} shared={session.sharedAccount} menu={page === "dogLessons" || page === "oneOnOne" ? "training" : page === "dogTag" ? "dog" : page === "fitness" && tab === "leaderboard" ? "leaderboard" : page === "dogHealth" || page === "dogFood" || page === "dogFeeding" ? "dog" : page} handler={handler?.handler === true} community={session.communityOpen} fitness={session.fitnessOpen} labs={session.labsOpen} shop={session.shopOpen} book={session.workbookOpen} times={session.bookingOpen} program={who.me?.program === true} place={place}>
       {session.noticesChanged && <NoticesChanged version={session.notices} refresh={refresh} />}
       <Message msg={a.msg} />
       {waiting || lost || dogDown ? (who.down || dogDown ? (
@@ -194,8 +195,8 @@ function Pages({ page, n, all, event, tab, lift, mine, view, command, athlete, p
   const supporter = me?.program === false;
   return (
     <>
-      {page === "home" && (supporter ? <SupporterHome firstName={me.firstName} onEnd={onEnd} applyOpen={session.applyOpen} />
-        : <HomePage onEnd={onEnd} dog={handler} dogDown={!handler && dog.problem === "down"} onDogRetry={dog.retry} applyOpen={session.applyOpen} community={session.communityOpen} book={session.workbookOpen} />)}
+      {page === "home" && (supporter ? <SupporterHome firstName={me.firstName} onEnd={onEnd} applyOpen={session.applyOpen} times={session.bookingOpen} />
+        : <HomePage onEnd={onEnd} dog={handler} dogDown={!handler && dog.problem === "down"} onDogRetry={dog.retry} applyOpen={session.applyOpen} community={session.communityOpen} book={session.workbookOpen} times={session.bookingOpen} />)}
       {page === "events" && <EventsPage show={event} onEnd={onEnd} />}
       {page === "volunteer" && <VolunteerPage onEnd={onEnd} />}
       {page === "impact" && <ImpactPage onEnd={onEnd} />}
@@ -207,6 +208,7 @@ function Pages({ page, n, all, event, tab, lift, mine, view, command, athlete, p
       {page === "checks" && <ChecksPage week={n} onEnd={onEnd} />}
       {page === "graduates" && <GraduatesPage onEnd={onEnd} community={session.communityOpen} book={session.workbookOpen} />}
       {page === "help" && <NearbyPage />}
+      {page === "book" && <BookPage open={session.bookingOpen} onEnd={onEnd} />}
       {page === "feedback" && <FeedbackPage onEnd={onEnd} home={supporter ? "Home" : "My steps"} />}
       {page === "community" && <ForumPage post={post} onEnd={onEnd} fitness={session.fitnessOpen} />}
       {page === "messages" && <MessagesPage onEnd={onEnd} fitness={session.fitnessOpen} />}

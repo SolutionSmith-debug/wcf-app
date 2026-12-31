@@ -124,6 +124,9 @@ export function hoursText(hours: Hours[]): string {
 
 // ── the calendar ─────────────────────────────────────────────────────────────
 
+export const CALENDAR_TABS = ["calendar", "bookings", "setup", "google"] as const;
+export type CalendarTab = (typeof CALENDAR_TABS)[number];
+export type CalendarView = "week" | "month";
 /** Where a line on the calendar comes from. "google": someone added it to WCF's Google calendar. */
 export const CALENDAR_SOURCES = ["booking", "class", "event", "session", "closed", "google"] as const;
 export type CalendarSource = (typeof CALENDAR_SOURCES)[number];
@@ -176,7 +179,11 @@ export interface GoogleEventForm { title: string; allDay: boolean; day: string; 
 export interface GoogleSetup { state: Exclude<GoogleState, "down">; /** The WCF account that connected it. */ account: string | null; /** When the calendar was last brought in step. */ syncedAt: string | null; url: string | null }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-export const isDayText = (x: unknown): x is string => typeof x === "string" && DAY.test(x) && new Date(`${x}T12:00:00Z`).toISOString().slice(0, 10) === x;
+export const isDayText = (x: unknown): x is string => {
+  if (typeof x !== "string" || !DAY.test(x)) return false;
+  const t = Date.parse(`${x}T12:00:00Z`);
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === x;
+};
 /** What is wrong with an event someone is adding, or null. */
 export function eventProblem(e: GoogleEventForm): string | null {
   if (!e.title.trim()) return "Give it a name.";
@@ -190,7 +197,7 @@ export const daysBetween = (a: string, b: string): number => Math.round((Date.pa
 /** 1 is Monday. */
 export const weekdayOf = (day: string): number => ((new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
 /** The days a week or a month shows: whole weeks from Sunday, as WCF's printed calendars run. */
-export function daysShown(view: "week" | "month", day: string): string[] {
+export function daysShown(view: CalendarView, day: string): string[] {
   const sunday = (d: string) => addDays(d, -(weekdayOf(d) % 7));
   if (view === "week") return Array.from({ length: 7 }, (_, i) => addDays(sunday(day), i));
   const first = `${day.slice(0, 7)}-01`, start = sunday(first), next = addDays(first, 32).slice(0, 7), out: string[] = [];
@@ -199,7 +206,7 @@ export function daysShown(view: "week" | "month", day: string): string[] {
   return out;
 }
 /** The same day a week or a month on or back. The 31st becomes the last day of a shorter month. */
-export function shiftDay(view: "week" | "month", day: string, by: number): string {
+export function shiftDay(view: CalendarView, day: string, by: number): string {
   if (view === "week") return addDays(day, 7 * by);
   const [y, m, d] = day.split("-").map(Number), at = new Date(Date.UTC(y, m - 1 + by, 1)), last = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 0)).getUTCDate();
   return `${at.toISOString().slice(0, 8)}${String(Math.min(d, last)).padStart(2, "0")}`;

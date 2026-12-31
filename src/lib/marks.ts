@@ -40,13 +40,13 @@ export const groupMark = (id: string): MarkName | undefined => GROUP[id];
 const MEMBER: Record<string, MarkName> = {
   home: "home", fitness: "dumbbell", leaderboard: "bars", dog: "malinois", dogHealth: "malinois", dogFood: "malinois", dogFeeding: "malinois", labs: "page", practice: "malinois", training: "malinois", oneOnOne: "malinois", dogLessons: "malinois", dogTag: "malinois",
   class: "peak", workbook: "page", checks: "clipboard", checkin: "clipboard", certificate: "peak", community: "chat", messages: "chat", fromWcf: "chat", graduates: "people",
-  events: "calendar", pass: "calendar", volunteer: "heart", giving: "heart", sponsor: "heart", impact: "bars", shop: "bag", help: "help", feedback: "chat", account: "person", photo: "camera",
+  events: "calendar", pass: "calendar", volunteer: "heart", giving: "heart", sponsor: "heart", impact: "bars", shop: "bag", help: "help", book: "calendar", feedback: "chat", account: "person", photo: "camera",
 };
 export const memberMark = (page: string): MarkName | undefined => MEMBER[page];
 
 /** Every staff page inside the app's frame. A new one needs its mark here: a test checks the menu. */
 const STAFF: Record<string, MarkName> = {
-  home: "home", teamChat: "chat", social: "chat", socialChat: "chat", feedback: "chat", work: "clipboard", alerts: "bell", alertSettings: "bell", summary: "page", time: "clock",
+  home: "home", teamChat: "chat", social: "chat", socialChat: "chat", calendar: "calendar", feedback: "chat", work: "clipboard", alerts: "bell", alertSettings: "bell", summary: "page", time: "clock",
   people: "people", person: "person", mergePair: "people", merge: "people",
   resiliency: "peak", teams: "peak", nextClass: "peak", classNotes: "peak", classPeople: "people", classPerson: "person", formTime: "clock", runClass: "peak", missionBrief: "clock", classSlides: "peak", classRecords: "clipboard", classRecord: "clipboard", dropoff: "bars", progress: "bars", weeklyChecks: "clipboard", workbook: "chat",
   fitness: "dumbbell", labs: "page", personLabs: "page", k9: "malinois", dogReview: "malinois", handlerUploads: "malinois", handlerPractice: "malinois", training: "malinois", trainingSessions: "malinois", trainingSession: "malinois", dogLessons: "malinois", dogs: "malinois", dog: "malinois", dogFeeding: "malinois",

@@ -132,9 +132,9 @@ export function sampleCalendar(tracks: BookingTrack[], from: string, to: string)
   const today = todayEt(), items: Raw[] = [];
   for (const r of seen(tracks)) if (r.status !== "Cancelled") { const k = kindOf(r.kindId); items.push(item("booking", r.id, k.name, r.startsAt, z(ends(r)), dayOfMoment(r.startsAt), { personId: r.contact, person: r.person, how: k.how, status: r.status })); }
   for (const c of closedList()) if (!c.track || tracks.includes(c.track)) items.push(item("closed", c.id, "No bookings", c.startsAt, c.endsAt, dayOfMoment(c.startsAt), { track: c.track, reason: c.reason }));
-  for (let w = 1, d = addDays(today, ((3 - weekdayOf(today) + 7) % 7) - 14); w <= 7; w++, d = addDays(d, 7)) items.push(item("class", "a0XSAMPLE0009601", `Class: Sample Class, week ${w}`, at(d, "19:00"), at(d, "20:30"), d));
-  if (tracks.includes("k9")) items.push(item("session", "a0XSAMPLE0009602", "One-on-one training", at(addDays(today, 1), "17:00"), at(addDays(today, 1), "17:45"), addDays(today, 1), { personId: "003SAMPLE0000001", person: "Jordan Reyes" }));
-  items.push(item("event", "701SAMPLE0000001", "Sample trail cleanup", null, null, addDays(today, 5), { time: "9 AM to noon", place: "Sample Park" }));
+  for (let w = 1, d = addDays(today, ((3 - weekdayOf(today) + 7) % 7) - 14); w <= 7; w++, d = addDays(d, 7)) items.push(item("class", "a0YSAMPLE000005", `Class: Cohort 5 (sample, in progress), week ${w}`, at(d, "19:00"), at(d, "20:30"), d, { key: `class.a0YSAMPLE000005.${w}` }));
+  if (tracks.includes("k9")) items.push(item("session", "a0XSAMPLE0009001", "One-on-one training session", at(addDays(today, 1), "17:00"), at(addDays(today, 1), "17:45"), addDays(today, 1), { personId: "003SAMPLE0000001", person: "Jordan Reyes" }));
+  items.push(item("event", "701SAMPLE000006AAA", "Sample pantry day", null, null, addDays(today, 5), { time: "9 AM to noon", place: "Sample Park" }));
   return { today, from, to, admin: tracks.length > 1, items: items.filter((i) => String(i.day) <= to && dayOfMoment(String(i.endsAt ?? at(String(i.day), "12:00"))) >= from) };
 }
 export const sampleBookings = (tracks: BookingTrack[]): Raw => ({ bookings: seen(tracks).sort((a, b) => b.startsAt.localeCompare(a.startsAt)).map(told) });
@@ -180,4 +180,4 @@ export function sampleStep(tracks: BookingTrack[], step: string, b: Raw): Raw {
   return { booking: told(r), tell, email: null };
 }
 /** For the sample "Everything waiting" (worker/todo.ts). */
-export const sampleWaiting = (): Raw[] => rowList().filter((r) => r.status === "Booked" && dayOfMoment(r.startsAt) <= todayEt()).map((r) => ({ id: r.id, who: r.person, kind: kindOf(r.kindId).name, startsAt: r.startsAt, over: over(r) }));
+export const sampleWaiting = (track: string | null): Raw[] => track === "facilitator" ? [] : seen(sampleTracks(track ?? undefined)).filter((r) => r.status === "Booked" && dayOfMoment(r.startsAt) <= todayEt()).map((r) => ({ id: r.id, who: r.person, kind: kindOf(r.kindId).name, startsAt: r.startsAt, over: over(r) }));
