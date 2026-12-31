@@ -7,6 +7,7 @@ import {
   ROAD, ROAD_KEYS, cleanValue, idsIn, milestoneState, needsLook, nextCode, postLate, relationHeat, relationScore, roadField, sortRows, waitsOn,
   type HeldLine, type HeldLines, type RoadDetail, type RoadItem, type RoadKind, type RoadList, type Values,
 } from "../src/lib/roadmap";
+import { across, barOf, crosses, inView, lanesOf, quarterMonths, roadYear, yearMonths } from "../src/lib/roadmap-timeline";
 import { BookError, compareBook, dayOf, readRoadmap, readTabs, shown } from "../src/lib/roadmap-workbook";
 import { TOOLS } from "../worker/agent-tools";
 import { cleanBookRows, cleanRoadSave } from "../worker/roadmap";
@@ -370,6 +371,44 @@ describe("the made-up roadmap", () => {
     expect(c.body.item.off).toBe(true);
     expect((await post(cookie, "", { ...SAVE, id, seen: c.body.item.seen }, "sample-press-000006")).body.error).toBe("road_off");
     expect((await post(cookie, `/${id}/off`, { off: false, seen: c.body.item.seen }, "sample-press-000007")).body.history.map((h) => h.what)).toEqual(["back", "off", "change", "add"]);
+  });
+});
+
+describe("the timeline", () => {
+  const m = (code: string, values: Values, more: Partial<RoadItem> = {}) => item("milestone", code, { title: code, lane: "Trails", ...values }, more);
+  const span = (r: RoadItem) => { const b = barOf(r); return b && [b.from, b.to]; };
+  it("runs a milestone from the start of its quarter to its date, and never makes up a day", () => {
+    expect(span(m("A", { quarter: "Q2", due: "2027-06-30" }))).toEqual(["2027-04-01", "2027-06-30"]);
+    // Due before its quarter starts, or with no quarter: only its day is known.
+    expect(span(m("A", { quarter: "Q3", due: "2027-06-30" }))).toEqual([null, "2027-06-30"]);
+    expect(span(m("A", { due: "2027-06-30" }))).toEqual([null, "2027-06-30"]);
+    expect(span(m("A", { quarter: "Q2" }))).toBeNull();
+    expect(span(item("post", "P", { due: "2027-02-10", draft: "2027-01-27" }))).toEqual(["2027-01-27", "2027-02-10"]);
+    expect(span(item("decision", "D", { due: "2027-02-10" }))).toEqual([null, "2027-02-10"]);
+  });
+  it("shows the year most milestones are due in, and the months around it that something falls in", () => {
+    const items = [m("A", { due: "2027-01-15" }), m("B", { due: "2027-12-31" }), m("C", { due: "2026-12-20" }), m("D", { due: "2026-12-21" }, { off: true }), m("E", { due: "2026-12-22" }, { off: true })];
+    expect([roadYear(items, "2026-12-31"), roadYear([], "2026-12-31")]).toEqual([2027, 2026]);
+    const bars = items.slice(0, 3).map((x) => barOf(x)!), year = yearMonths(bars, 2027, "2027-03-10");
+    expect([year[0], year.at(-1), year.length]).toEqual(["2026-12", "2027-12", 13]);
+    // A date years away doesn't stretch it.
+    expect(yearMonths([barOf(m("F", { due: "2031-01-01" }))!], 2027, "2027-03-10")).toHaveLength(12);
+    expect([quarterMonths(2027, "Q1"), quarterMonths(2027, "Q4")]).toEqual([["2027-01", "2027-02", "2027-03"], ["2027-10", "2027-11", "2027-12"]]);
+  });
+  it("places a day across the months, and stops at the edges", () => {
+    const q1 = quarterMonths(2027, "Q1");
+    expect([across("2027-01-01", q1), across("2027-03-31", q1, true), across("2027-02-15", q1)]).toEqual([0, 1, 0.5]);
+    expect([across("2026-11-01", q1), across("2027-04-01", q1)]).toEqual([0, 1]);
+    expect([inView("2027-03-31", q1), inView("2027-04-01", q1)]).toEqual([true, false]);
+    const long = { r: m("A", {}), from: "2027-03-20", to: "2027-05-10" };
+    expect([crosses(long, q1), crosses(long, quarterMonths(2027, "Q2")), crosses(long, quarterMonths(2027, "Q3"))]).toEqual([true, true, false]);
+  });
+  it("groups by workstream, the soonest first, and keeps what has no day in sight", () => {
+    const lanes = lanesOf([
+      m("G-1", { lane: "Gear", due: "2027-06-30" }), m("T-2", { due: "2027-03-31" }), m("T-1", { due: "2027-03-31" }), m("T-3", {}), m("T-4", { due: "2027-01-01" }, { off: true }), m("X", { lane: null, due: "2027-02-01" }),
+      item("decision", "D-1", { title: "Pick a color", due: "2027-01-05" }), item("post", "P-1", { title: "Post", due: "2027-01-05" }),
+    ], [{ kind: "decision", title: "Decisions" }, { kind: "relationship", title: "Relationships" }]);
+    expect(lanes.map((l) => [l.title, l.bars.map((b) => b.r.code), l.undated.map((r) => r.code)])).toEqual([["No workstream", ["X"], []], ["Trails", ["T-1", "T-2"], ["T-3"]], ["Gear", ["G-1"], []], ["Decisions", ["D-1"], []]]);
   });
 });
 

@@ -32,12 +32,12 @@ export function roadFields(kind: RoadKind, all: RoadItem[], pick: (f: RoadField)
 }
 export const NOTE: Field = { name: "note", label: "What happened", kind: "area", max: NOTE_MAX, rows: 2, hint: "It's kept in this line's history, with your name and the time." };
 
-/** The few boxes that change as work goes on. */
-export function UpdateForm({ r, all, onDone }: { r: RoadItem; all: RoadItem[]; onDone: (d: RoadDetail) => void }) {
+/** The few boxes that change as work goes on. whole: every box the line has. */
+export function UpdateForm({ r, all, whole, onDone }: { r: RoadItem; all: RoadItem[]; whole?: boolean; onDone: (d: RoadDetail) => void }) {
   return (
     <>
       {r.kind === "milestone" && <p className="hint">Complete counts only with the day it was done, a link to the proof, and the day someone checked it. Until then it shows as &ldquo;Needs proof&rdquo;.</p>}
-      <OpForm key={r.seen} fields={[...roadFields(r.kind, all, (f) => ROAD[r.kind].quick.includes(f.key)), NOTE]} initial={r.values} changedOnly submit="Save" red text={(e) => roadErrorText(e, r.kind)} onDone={onDone}
+      <OpForm key={r.seen} fields={[...roadFields(r.kind, all, (f) => whole || ROAD[r.kind].quick.includes(f.key)), NOTE]} initial={r.values} changedOnly submit="Save" red text={(e) => roadErrorText(e, r.kind)} onDone={onDone}
         run={({ note, ...values }) => roadApi.save({ id: r.id, kind: r.kind, code: null, values: values as RoadItem["values"], note: (note as string | undefined) ?? null, seen: r.seen })} />
     </>
   );
@@ -80,7 +80,7 @@ export function short(s: string | null | undefined, most = 150): string | null {
 
 // ── the lists ────────────────────────────────────────────────────────────────
 
-interface Col { head: string; cell: (r: RoadItem, c: RoadCtx) => ReactNode; wide?: true }
+export interface Col { head: string; cell: (r: RoadItem, c: RoadCtx) => ReactNode; wide?: true }
 /** A web or email address has nowhere to break, so only a cell with a word that long may break one. */
 const words = (head: string, key: string, wide?: true): Col => ({ head, wide, cell: (r) => { const t = short(r.values[key]); return t ? /\S{24,}/.test(t) ? <span className="road-any">{t}</span> : t : <None />; } });
 const ID: Col = { head: "ID", cell: (r) => <a className="link-btn road-id" href={itemHref(r.id)} onClick={onLink}>{r.code}<span className="sr-only">: {r.values.title}</span></a> };
@@ -104,14 +104,84 @@ const COLS: Record<RoadKind, Col[]> = {
   guide: [opens("About"), { head: "Rule or link", wide: true, cell: (r) => <>{r.values.text && <span className="road-words">{r.values.text}</span>}{r.values.sourceLink && <Out href={r.values.sourceLink}>Open the file</Out>}</> }],
 };
 
+// Every column of the workbook's own sheets, in its order and under its headings, with nothing cut short.
+const full = (head: string, key: string): Col => ({ head, wide: true, cell: (r) => (r.values[key] ? <span className="road-full">{r.values[key]}</span> : null) });
+const brief = (head: string, key: string): Col => ({ head, cell: (r) => (/\S{24,}/.test(r.values[key] ?? "") ? <span className="road-any">{r.values[key]}</span> : r.values[key]) });
+const on = (head: string, key: string): Col => ({ head, cell: (r) => (r.values[key] ? <span className="road-day">{shortDate(r.values[key]!)}</span> : null) });
+const file = (head: string, key: string, words = "Open"): Col => ({ head, cell: (r) => (r.values[key] ? <Out href={r.values[key]!}>{words}</Out> : null) });
+const name = (head: string): Col => ({ head, wide: true, cell: (r) => <strong>{r.values.title}</strong> });
+/** The newest signal about a relationship. */
+const newest = (r: RoadItem, all: RoadItem[]): RoadItem | undefined =>
+  all.filter((x) => x.kind === "signal" && !x.off && x.values.title?.toLowerCase() === r.values.title?.toLowerCase()).sort((a, b) => (b.values.checked ?? "").localeCompare(a.values.checked ?? ""))[0];
+const signal = (head: string, cell: (s: RoadItem) => ReactNode, wide?: true): Col => ({ head, wide, cell: (r, c) => { const s = newest(r, c.all); return s ? cell(s) : null; } });
+
+const SHEET: Record<RoadKind, Col[]> = {
+  milestone: [brief("Workstream", "lane"), name("Deliverable"), brief("Window", "quarter"), on("Target date", "due"), brief("Date basis", "basis"), brief("Proposed lead", "lead"), brief("Status", "status"), full("Acceptance evidence required", "accept"), brief("Depends on", "needs"),
+    full("Approval / gate", "gate"), full("Next action", "next"), on("Actual completion", "done"), file("Evidence link", "evidence"), on("Verified on", "verified"), { head: "Signal", cell: (r, c) => <Stands r={r} today={c.today} /> },
+    { head: "Dependency readiness", cell: (r, c) => { const w = waitsOn(r.values, c.all, c.today); return !w.any ? "No dependencies" : w.open.length || w.unknown.length ? <><span>Waiting on prerequisites</span><Waits r={r} ctx={c} /></> : "Ready"; } }],
+  decision: [name("Decision needed"), brief("Roadmap IDs", "milestones"), brief("Decision owner", "lead"), { head: "Status", cell: (r, c) => <span className="road-tags"><Stands r={r} today={c.today} /></span> }, on("Review by", "due"), brief("Basis", "basis"), full("Outcome / Evidence", "outcome")],
+  measure: [name("Measure"), brief("Q1", "q1"), brief("Q2", "q2"), brief("Q3", "q3"), brief("Q4", "q4"), brief("Annual target", "target"), brief("Verified actual", "actual"), full("Evidence / where to confirm", "evidence")],
+  review: [on("Review date", "due"), name("Cadence"), full("Workflow changes", "changes"), full("Leadership decisions", "decisions"), full("Next review / follow-up", "followup"), full("Evidence / notes", "notes")],
+  relationship: [name("Relationship"), brief("Roadmap lane", "lane"), brief("Milestone IDs", "milestones"), brief("Proposed lead", "lead"), full("Verified context", "context"), brief("Fit 0\u20133", "fit"), brief("Engagement 0\u20133", "engagement"), brief("Value 0\u20133", "value"), brief("Timing 0\u20133", "timing"), brief("Effort 0\u20133", "effort"),
+    brief("Gate", "gate"), full("One next step / reason to wait", "next"), on("Review date", "due"), file("Source", "sourceLink"), { head: "Score", cell: (r) => relationScore(r.values) }, { head: "Heat", cell: (r, c) => <Stands r={r} today={c.today} /> }, full("Verified counterpart / decision route", "counterpart"),
+    { head: "Role evidence", wide: true, cell: (r) => <>{r.values.role && <span className="road-full">{r.values.role}</span>}{r.values.roleLink && <Out href={r.values.roleLink}>Open</Out>}</> },
+    signal("Latest verified signal", (s) => <span className="road-full">{s.values.finding}</span>, true), signal("Checked on (ET)", (s) => s.values.checked && <span className="road-day">{shortDate(s.values.checked)}</span>), signal("Digital source", (s) => s.values.sourceLink && <Out href={s.values.sourceLink}>Open</Out>)],
+  signal: [on("Checked on (ET)", "checked"), brief("Published / effective date", "published"), name("Relationship or industry"), brief("Roadmap lane", "lane"), brief("Signal type", "type"), full("Verified development", "finding"), full("Why it matters for WCF", "why"), full("Recommended move", "move"), brief("Priority", "priority"), file("Source URL", "sourceLink"), brief("Evidence status", "status")],
+  contact: [brief("Priority", "priority"), brief("Relationship type", "type"), name("Organization"), brief("Contact", "person"), brief("Work email", "email"), on("Latest evidence", "latest"), full("What the correspondence shows", "shows"), full("Desk next step", "next"), file("Personal Gmail source", "sourceLink"), file("WCF corroboration", "proofLink")],
+  project: [name("Project / workstream"), brief("Accountable lead (proposed where not confirmed)", "lead"), full("Support / decision route", "support"), full("Sheets, docs & evidence", "docs"), { head: "Open source", cell: (r) => <>{r.values.source && <Out href={r.values.source}>Open</Out>}{r.values.source2 && <Out href={r.values.source2}>Second file</Out>}</> },
+    full("Verified progress / current state", "progress"), full("Next checkpoint / cadence", "checkpoint"), full("Next deliverable / acceptance", "next"), full("Access / control", "access")],
+  post: [on("Publish date (ET)", "due"), name("Observance / campaign"), full("Copy-ready caption (review first)", "caption"), on("Content draft due", "draft"), on("Approval due", "approval"), brief("Audience / mission lane", "lane"), brief("Editorial tone", "tone"), brief("Production owner", "lead"), full("Review / clearance", "clearance"),
+    full("Creative deliverable", "creative"), file("Date source", "source"), full("Date basis / recheck", "basis"), { head: "Status", cell: (r, c) => <span className="road-tags"><Stands r={r} today={c.today} /></span> }, file("Approved asset link", "asset"), file("Posted URL / evidence", "posted")],
+  guide: COLS.guide,
+};
+/** The workbook's Completed sheet: only what is done, with its proof. */
+export const COMPLETED: Col[] = [ID, brief("Workstream", "lane"), named("Deliverable"), words("Lead", "lead"), on("Actual completion", "done"), file("Evidence link", "evidence", "Open the proof"), on("Verified on", "verified")];
+
 /** A link that leaves the app. */
 export const Out = ({ href, children }: { href: string; children: ReactNode }) => <a className="go" href={href} target="_blank" rel="noopener noreferrer">{children}<span className="sr-only"> (opens in a new tab)</span></a>;
 
-/** A list of one kind. Each line can be updated where it stands. */
-export function RoadTable({ rows, ctx, caption, onSaved }: { rows: RoadItem[]; ctx: RoadCtx; caption: string; onSaved: (r: RoadItem) => void }) {
+/** A kind as its sheet in the workbook: every column, in a frame that slides both ways while the headings and the first column stay. */
+export function RoadSheet({ rows, ctx, caption, onSaved }: { rows: RoadItem[]; ctx: RoadCtx; caption: string; onSaved: (r: RoadItem) => void }) {
   const [open, setOpen] = useState<string | null>(null), [saved, setSaved] = useState<string | null>(null);
   if (!rows.length) return null;
-  const cols = COLS[rows[0].kind];
+  const kind = rows[0].kind, cols = SHEET[kind], ids = ROAD[kind].prefix !== null;
+  return (
+    <div className="road-sheet" role="region" aria-label={`${caption}, every column. It slides sideways.`} tabIndex={0}>
+      <table>
+        <caption className="sr-only">{caption}</caption>
+        <thead><tr><th scope="col">{ids ? "ID" : <span className="sr-only">Open and update</span>}</th>{cols.map((c) => <th key={c.head} scope="col" className={c.wide && "road-wide"}>{c.head}</th>)}</tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <Fragment key={r.id}>
+              <tr>
+                <th scope="row">
+                  <a className="link-btn road-id" href={itemHref(r.id)} onClick={onLink}>{ids ? r.code : "Open"}<span className="sr-only">: {r.values.title}</span></a>
+                  <button id={`sh-${r.id}`} type="button" className="link-btn" aria-expanded={open === r.id} onClick={() => { setOpen(open === r.id ? null : r.id); setSaved(null); }}>{open === r.id ? "Close" : "Edit"}<span className="sr-only">: {r.values.title}</span></button>
+                  {saved === r.id && <span className="road-saved" role="status">Saved</span>}
+                </th>
+                {cols.map((c) => <td key={c.head} className={c.wide && "road-wide"}>{c.cell(r, ctx)}</td>)}
+              </tr>
+              {open === r.id && (
+                <tr className="road-edit"><td colSpan={cols.length + 1}><div><UpdateForm r={r} all={ctx.all} whole onDone={(d) => {
+                  setOpen(null);
+                  setSaved(r.id);
+                  onSaved(d.item);
+                  requestAnimationFrame(() => document.getElementById(`sh-${r.id}`)?.focus({ preventScroll: true }));
+                }} /></div></td></tr>
+              )}
+            </Fragment>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** A list of one kind. Each line can be updated where it stands. */
+export function RoadTable({ rows, ctx, caption, onSaved, cols: asked }: { rows: RoadItem[]; ctx: RoadCtx; caption: string; onSaved: (r: RoadItem) => void; cols?: Col[] }) {
+  const [open, setOpen] = useState<string | null>(null), [saved, setSaved] = useState<string | null>(null);
+  if (!rows.length) return null;
+  const cols = asked ?? COLS[rows[0].kind];
   return (
     <div className="road-box">
       <table className="dtable road-table">
