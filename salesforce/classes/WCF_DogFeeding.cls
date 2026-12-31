@@ -208,7 +208,7 @@ public without sharing class WCF_DogFeeding {
     static String copyOf(WCF_Feeding_Plan__c p) { return WCF_DogHealth.ymd(p.Starts_On__c) + '/' + (p.Revision__c == null ? 0 : p.Revision__c.intValue()); }
     /** A page from before plans had copies doesn't send one. */
     static void sameCopy(List<WCF_Feeding_Plan__c> had, Map<String, Object> b) {
-        if (b.containsKey('copy') && String.valueOf(b.get('copy')) != (had.isEmpty() ? 'null' : copyOf(had[0]))) throw WCF_DogHealth.no('changed');
+        if (b.containsKey('copy') && String.valueOf(b.get('copy')) != (had.isEmpty() ? null : copyOf(had[0]))) throw WCF_DogHealth.no('changed');
     }
     static WCF_Feeding_Plan__c theNewest(Id dogId, Id handlerId, Map<String, Object> b) {
         hold(dogId);

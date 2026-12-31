@@ -359,8 +359,9 @@ private class WCF_AppDogsTest {
             label.put('source', null);
             System.assertEquals('food_not_ready', call('POST', 'foods', null, b).get('error'));
             label.put('source', 'The bag');
-            Map<String, Object> r = call('POST', 'foods', null, b), f = first(r.get('foods'));
+            Map<String, Object> r = call('POST', 'foods', null, b);
             System.assertEquals(200, r.get('_status'), r);
+            Map<String, Object> f = first(r.get('foods'));
             System.assertEquals(true, r.get('mayChange'));
             System.assertEquals(1, f.get('version'));
             System.assertEquals('food_twice', call('POST', 'foods', null, b).get('error'));
