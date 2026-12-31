@@ -1,6 +1,7 @@
 // Built-in SAMPLE data for local development only (DEV_MOCK=1 on localhost).
 // Every person here is fictional. Nothing in this file is ever served from a real host.
 
+import { sampleHolder } from "./outreach-sample";
 import { SAMPLE_JPEG } from "./photo-data";
 import { SalesforceError } from "./salesforce";
 import { phoneDigits } from "../src/lib/phone-digits";
@@ -118,7 +119,7 @@ function toItem(o: MockOutreach): WorkItem {
     assignedToId: o.assignedToId ?? null, assignedToName: staffName(o.assignedToId),
     mine: o.assignedToId === ME, followUpOn: o.followUpOn ?? null,
     phone: o.phone ?? PEOPLE[o.personId ?? ""]?.phone ?? null, email: o.email ?? PEOPLE[o.personId ?? ""]?.email ?? null,
-    trying: o.trying ?? null,
+    trying: o.trying ?? null, withVolunteer: sampleHolder(o.id),
   };
 }
 
@@ -219,7 +220,7 @@ export function mockPerson(id: string, track: TrackKey | null = null): PersonDat
     outreach: mine.map((o) => ({
       id: o.id, ref: o.ref, reason: o.reason, status: o.status, openedOn: iso(o.openedDaysAgo),
       lastUpdateOn: o.lastUpdateDaysAgo === null ? null : iso(o.lastUpdateDaysAgo), lastUpdateBy: o.lastUpdateBy,
-      log: o.log, open: OPEN(o), trying: o.trying ?? null,
+      log: o.log, open: OPEN(o), trying: o.trying ?? null, withVolunteer: sampleHolder(o.id),
       assignedToId: o.assignedToId ?? null, assignedToName: staffName(o.assignedToId), followUpOn: o.followUpOn ?? null,
       memberNote: o.memberNote ?? null,
     })),
@@ -246,6 +247,21 @@ export function mockUpdateOutreach(id: string, status: OutreachStatus, note: str
 function logLine(o: MockOutreach, what: string): void {
   const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
   o.log.unshift(`${stamp} | Sample Staff | ${what}`);
+}
+
+/** An inquiry as an outreach volunteer may see it (worker/outreach-sample.ts). program = WCF has that person in one, so it stays with staff. */
+export function mockInquiry(id: string) {
+  const o = store.find((x) => x.id === id);
+  if (!o) return null;
+  const i = toItem(o);
+  return { reason: o.reason, open: OPEN(o), personId: o.personId, name: o.personName, phone: i.phone, email: i.email, message: o.details ?? null, on: ymd(o.openedDaysAgo), program: o.personId !== null && o.personId !== "003SAMPLE0000006" };
+}
+/** What a volunteer did with it goes in its history. The status stays as it is. */
+export function mockInquiryNote(id: string, who: string, what: string): void {
+  const o = store.find((x) => x.id === id);
+  if (!o) return;
+  o.log.unshift(`${new Date().toISOString().slice(0, 16).replace("T", " ")} | ${who} | ${what}`);
+  Object.assign(o, { lastUpdateDaysAgo: 0, lastUpdateBy: who });
 }
 
 /** Who a follow-up is about and how to reach them (WCF_AppReach's "ways"). One sample person asked for no email. */
