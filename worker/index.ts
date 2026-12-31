@@ -40,6 +40,7 @@ import { handler } from "./handler";
 import { handlerStaff } from "./handler-staff";
 import { dogFeeding } from "./feeding";
 import { dogHealth } from "./dog-health";
+import { documents } from "./documents";
 import { dogs } from "./dogs";
 import { impact, sponsor } from "./member-donor";
 import { member } from "./member";
@@ -99,6 +100,7 @@ import { classRecords } from "./class-records";
 import { formTimeMember, formTimeStaff } from "./form-time";
 import { donorPages } from "./donor-pages";
 import { development } from "./development";
+import { grantAnswers } from "./grant-answers";
 import { cards } from "./cards";
 import { invoices } from "./invoices";
 import { finance } from "./finance";
@@ -123,6 +125,8 @@ import { eventsStaff, volunteersStaff } from "./events-staff";
 import { memberHours } from "./hours";
 import { hoursLink } from "./hours-link";
 import { hoursStaff } from "./hours-staff";
+import { memberOutreach } from "./member-outreach";
+import { outreachVolunteers } from "./outreach-volunteers";
 import { memberPass } from "./member-pass";
 import { todo } from "./todo";
 import { teamChat } from "./team-chat";
@@ -588,6 +592,8 @@ member.route("/fitness", fitness);
 member.route("/labs", labs);
 // "Feedback": a bug report, what they think or an idea, for everyone with an account (member-feedback.ts).
 member.route("/feedback", memberFeedback);
+// Outreach volunteers: what they did, their tasks, and inquiries WCF handed over (member-outreach.ts).
+member.route("/outreach", memberOutreach);
 // Notes, questions and thoughts in the class and dog lessons (workbook.ts). Off unless MEMBER_WORKBOOK is "1".
 member.route("/workbook", workbook);
 // Their battle buddy in a Resiliency class, and "We talked this week" (member-buddies.ts).
@@ -613,6 +619,8 @@ app.route("/api/doctor", doctor);
 app.route("/api/handler-uploads", handlerStaff);
 // Every dog, its heats, papers and family (dogs.ts).
 app.route("/api/dogs", dogs);
+// Documents that staff keep for dogs and programs, as Salesforce Files (documents.ts).
+app.route("/api/documents", documents);
 app.route("/api/accounts", accounts);
 // Systems & Governance for Salesforce admins: limits and storage meters, the quarterly access review (governance.ts).
 app.route("/api/governance", governance);
@@ -695,6 +703,8 @@ app.route("/api/forum", forumStaff);
 app.route("/api/alerts", alerts);
 // Development: gifts, donors, shop, newsletter, donor map, grants, funder report (development.ts).
 app.route("/api/development", development);
+// Answers to copy: what grant forms ask WCF for (grant-answers.ts).
+app.route("/api/grant-answers", grantAnswers);
 // Finances: money received, totals only (finance.ts).
 app.route("/api/finance", finance);
 // Finances: spending, read from QuickBooks (quickbooks.ts).
@@ -719,6 +729,8 @@ app.route("/api/volunteers", volunteersStaff);
 // Hours for work outside an event: staff approve them, and a volunteer without an account logs them from a link.
 app.route("/api/volunteer-hours", hoursStaff);
 app.route("/api/hours-link", hoursLink);
+// Senior volunteers with a page of their own to record outreach: staff name them, give them tasks and read it (outreach-volunteers.ts).
+app.route("/api/outreach-volunteers", outreachVolunteers);
 // What someone sees after scanning the code on a dog's vest patch, without a sign-in (dog-tag.ts).
 app.route("/api/tag", tagPublic);
 // Website events: post, take down and archive events on warriorschoice.org (website-events-routes.ts).

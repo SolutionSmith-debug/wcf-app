@@ -110,6 +110,21 @@ private class WCF_AppGovernanceTest {
         }
     }
 
+    @IsTest static void aSwitchedOffLoginIsOnNoList() {
+        User u = holder();
+        System.assertNotEquals(null, grant(call('GET', 'access', null, null), SET_NAME));
+        System.runAs(new User(Id = UserInfo.getUserId())) { update new User(Id = u.Id, IsActive = false); }
+        Test.startTest();
+        System.assertEquals(1, [SELECT COUNT() FROM PermissionSetAssignment WHERE AssigneeId = :u.Id AND PermissionSet.Name = :SET_NAME], 'Salesforce still has the leftover role');
+        Map<String, Object> r = call('GET', 'access', null, null);
+        System.assertEquals(null, grant(r, SET_NAME));
+        for (Object o : (List<Object>) r.get('grants')) for (Object h : (List<Object>) ((Map<String, Object>) o).get('holders'))
+            System.assertEquals(true, ((Map<String, Object>) h).get('active'));
+        System.assertEquals(200, call('POST', 'access', new Map<String, Object>(), null).get('_status'));
+        System.assert(![SELECT Snapshot__c FROM WCF_Access_Review__c].Snapshot__c.contains('ZZTEST Governance'));
+        Test.stopTest();
+    }
+
     @IsTest static void recordsAReviewWithASnapshot() {
         holder();
         Map<String, Object> r = call('POST', 'access', new Map<String, Object>{ 'note' => 'Took ZZTEST off the score viewer.' }, null);

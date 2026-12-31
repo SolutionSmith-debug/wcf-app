@@ -2,7 +2,7 @@
 import { ApiError, staffSend } from "./api";
 import { devErrorText } from "./development-api";
 import { CANT_EMAIL, CANT_EMAIL_TEXT } from "./giving";
-import type { DonorData, DonorsData, GiftAnswer, Note, RuleInput, RulesData, SavedData, SavedThanks, SkipReason, ThanksData, ThanksWhen } from "./giving";
+import type { DonorData, DonorsData, FoundDonors, GiftAnswer, GiftNamed, Note, RuleInput, RulesData, SavedData, SavedThanks, SkipReason, ThanksData, ThanksWhen } from "./giving";
 import { saveOnce } from "./save-once";
 
 const call = <T>(path: string, body?: unknown, key?: string): Promise<T> =>
@@ -10,6 +10,7 @@ const call = <T>(path: string, body?: unknown, key?: string): Promise<T> =>
 
 export const givingApi = {
   donors: (year: number) => call<DonorsData>(`donors?year=${year}`),
+  find: (q: string) => call<FoundDonors>("find", { q }),
   donor: (id: string) => call<DonorData>(`donor/${encodeURIComponent(id)}`),
   answer: (id: string, what: GiftAnswer | "", value?: number) => call<{ ok: true }>("answer", { id, what, ...(value === undefined ? {} : { value }) }),
   thanks: () => call<ThanksData>("thanks"),
@@ -22,8 +23,10 @@ export const givingApi = {
   },
   rules: () => call<RulesData>("rules"),
   saveRule: (r: RuleInput) => saveOnce("thank-you-rule", r, (key) => call<RulesData>("rules", r, key)),
-  /** when: the rule it is for, or null for an email someone writes by hand. */
-  sample: (when: ThanksWhen | null, subject: string, message: string) => call<{ ok: true }>("sample", { ...(when ? { when } : {}), subject, message }),
+  /** A rule's email, with a made-up gift where the rule names one. */
+  sample: (when: ThanksWhen, subject: string, message: string) => call<{ ok: true }>("sample", { when, subject, message }),
+  /** An email someone writes by hand, with the gift it names. */
+  sampleNote: (donor: string, about: GiftNamed | null, subject: string, message: string) => call<{ ok: true }>("sample", { ...(about ? { donor, ...about } : {}), subject, message }),
   saved: () => call<SavedData>("saved"),
   saveWords: (s: Omit<SavedThanks, "id"> & { id?: string }) => saveOnce("thanks-words", s, (key) => call<SavedData>("saved", s, key)),
   removeWords: (id: string, removed: boolean) => call<SavedData>("saved", { id, removed }),
@@ -48,6 +51,7 @@ export function givingErrorText(e: unknown): string {
     case "minimum_missing": return "A year total needs an amount above $0.";
     case "bad_amount": return "Amounts go from $0 to $1,000,000.";
     case "too_long": return "That text is too long. Shorten it and try again.";
+    case "gift_changed": return "That gift changed in Salesforce since you opened this, so nothing was sent. Your words are still here. Pick the gift again.";
     case "not_sent": return "Salesforce couldn't send that email, so it didn't go. Try again in a minute.";
     default: return devErrorText(e);
   }

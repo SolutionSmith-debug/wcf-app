@@ -29,24 +29,29 @@ export function PhoneHit({ phone, q }: { phone: string; q: string }) {
 }
 
 /** On a list without contact details: why someone is on it when it isn't their name. */
-export const whyFound = (p: SearchRow): string | null => (p.by === "email" ? "email matches" : p.by === "phone" ? "phone number matches" : null);
+export const whyFound = (p: Pick<SearchRow, "by">): string | null => (p.by === "email" ? "email matches" : p.by === "phone" ? "phone number matches" : null);
+
+interface Shown<T> {
+  id: string; label: string; none: string; named?: string; rowClass?: string; titled?: boolean;
+  children: (p: T, name: ReactNode, q: string) => ReactNode;
+}
 
 /**
  * Find a person, answering while you type: every staff page that looks someone up in Salesforce uses this one.
  * children draws a row (inside its <li>); name is the person's name with the match marked, q what the answer is for.
  * named tells the searches on one page apart for a screen reader.
  */
-export function PersonFind(props: {
-  id: string; label: string; none: string; named?: string; rowClass?: string; titled?: boolean;
-  children: (p: SearchRow, name: ReactNode, q: string) => ReactNode;
-}) {
-  const { id, none } = props;
+export const PersonFind = (props: Shown<SearchRow>) => <LiveFind {...props} ask={api.people} who={["person", "people"]} />;
+
+/** The same search over another list with the same rules. ask answers for what is typed; who says whom it finds, one and several. */
+export function LiveFind<T extends { id: string; name: string }>(props: Shown<T> & { ask: (q: string) => Promise<{ people: T[] }>; who: [string, string] }) {
+  const { id, none, who: [one, many] } = props;
   const [text, setText] = useState("");
-  const { term, answer, busy, now } = useLiveSearch(text, api.people);
+  const { term, answer, busy, now } = useLiveSearch(text, props.ask);
   const people = answer?.data?.people ?? [];
   const n = people.length, title = answer ? `Results for “${answer.q}”` : "";
   const said = !term ? "" : !answer ? "Searching…" : answer.err ? "" : n === 0 ? `No one found for “${answer.q}”. ${none}`
-    : `${n === FOUND_MAX ? `The first ${n} people` : n === 1 ? "1 person" : `${n} people`} for “${answer.q}”.${n === FOUND_MAX ? " Keep typing to narrow it down." : ""}`;
+    : `${n === FOUND_MAX ? `The first ${n} ${many}` : n === 1 ? `1 ${one}` : `${n} ${many}`} for “${answer.q}”.${n === FOUND_MAX ? " Keep typing to narrow it down." : ""}`;
   const list = n > 0 && (
     <ul className="rows" aria-busy={busy}>
       {people.map((p) => <li key={p.id} className={props.rowClass}>{props.children(p, <Hit text={p.name} q={answer!.q} />, answer!.q)}</li>)}
