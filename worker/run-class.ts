@@ -4,6 +4,7 @@
 //   GET  /[?cohort=<class>]        one class: its seven nights, where its Zoom stands, and each week's slides at a glance
 //   POST /zoom    {cohort}         set up the class's Zoom meeting, or give everyone still without a link theirs
 //   POST /start   {cohort}         a fresh link that opens tonight's meeting as its host
+//   POST /room    {cohort}         the same, to open inside the app (class-call.ts; off unless ZOOM_IN_APP is "1")
 //   GET  /slides/:week[?version=]  one week's slides, with speaker notes, and its earlier saves
 //   POST /slides/:week             {base, title, slides}: save them. base = the save they were changed from
 //   POST /picture/:week            a picture for a slide (a JPEG, already made smaller by the browser)
@@ -15,6 +16,7 @@
 // material: in Salesforce only. The log gets the class or the week and the step. Never an agent tool.
 
 import { Hono } from "hono";
+import { callOpen, roomFor } from "./class-call";
 import { useMock } from "./data";
 import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, type C } from "./guard";
 import { cleanJpeg } from "./jpeg";
@@ -145,7 +147,7 @@ runClass.get("/", async (c) => {
   try {
     const d = shapeRunClass(mock(c) ? sampleBoard(id) : await sf(c, "GET", "/class", id ? { id } : undefined));
     if (id && (!d.cohort || !same(d.cohort.id, id))) throw new SalesforceError("upstream", "answer was for another class");
-    return c.json(d);
+    return c.json({ ...d, ...(callOpen(c.env) ? { callOpen: true } : {}) });
   } catch (e) {
     return handleSfError(c, e);
   }
@@ -169,6 +171,19 @@ runClass.post("/start", requireAppWrite, async (c) => {
     const url = hostLink(obj(mock(c) ? sampleStart(id) : await sf(c, "POST", "/start", undefined, { cohort: id }, ZOOM_MS)).url);
     if (!url) throw new SalesforceError("upstream", "no host link");
     return c.json({ url });
+  });
+});
+
+/** The same, to open inside the app beside the slides (class-call.ts): the host's own key goes to their browser for this call and is never kept or logged. */
+runClass.post("/room", requireAppWrite, async (c) => {
+  if (!callOpen(c.env)) return c.json({ error: "not_connected" }, 503);
+  const id = await cohortOf(c);
+  if (!id) return c.json({ error: "bad_request" }, 400);
+  return step(c, "run_class.start", { record: id, detail: "in the app" }, async () => {
+    const url = hostLink(obj(mock(c) ? sampleStart(id) : await sf(c, "POST", "/start", undefined, { cohort: id }, ZOOM_MS)).url);
+    const room = url && await roomFor(c.env, url, "host", { name: c.get("session").displayName, email: "" });
+    if (!room) throw new SalesforceError("upstream", "no host link");
+    return c.json(room);
   });
 });
 

@@ -15,6 +15,7 @@ import { Classmates } from "./Classmates";
 import { OutLink, longDay, useMemberRead } from "./parts";
 import { SessionRow } from "./SessionRow";
 import { lessonHref } from "../lib/workbook";
+import { callHref } from "./WeekParts";
 import { WorkbookPanel } from "./Workbook";
 import { ZoomTest } from "./ZoomTest";
 
@@ -44,7 +45,7 @@ export function ClassPage({ book, onEnd }: { book: boolean; onEnd: (why: string)
       {c && !c.cohort && (
         <p className="notice-plain">You&rsquo;re not in a class yet. Once you are, your class dates will show here.</p>
       )}
-      {c?.cohort && <CohortParts k={c.cohort} workbook={c.workbookUrl} book={book} buddy={<BuddyPanel read={buddies} book={book} />} onEnd={onEnd} />}
+      {c?.cohort && <CohortParts k={c.cohort} here={c.callOpen === true} workbook={c.workbookUrl} book={book} buddy={<BuddyPanel read={buddies} book={book} />} onEnd={onEnd} />}
       {c && <AboutCourse open={!c.cohort} scheduled={(c.cohort?.sessions.length ?? 0) > 0} onEnd={onEnd} />}
       {c && c.checkins.length > 0 && <Checkins list={c.checkins} />}
       {c && <CallMe onEnd={onEnd} />}
@@ -59,7 +60,7 @@ function statusLine(k: Cohort): string {
   return k.startDate ? `Starts ${longDay(k.startDate)}` : "Starting soon";
 }
 
-function CohortParts({ k, workbook, book, buddy, onEnd }: { k: Cohort; workbook: string | null; book: boolean; buddy: ReactNode; onEnd: (why: string) => void }) {
+function CohortParts({ k, here, workbook, book, buddy, onEnd }: { k: Cohort; here: boolean; workbook: string | null; book: boolean; buddy: ReactNode; onEnd: (why: string) => void }) {
   // Weekly checks only add a link per session; if they can't be read, My class shows without them.
   const checks = useMemberRead(memberApi.checks, onEnd).data;
   const checkOf = (week: number) => (checks?.inClass ? checks.weeks.find((w) => w.week === week) : undefined);
@@ -88,7 +89,8 @@ function CohortParts({ k, workbook, book, buddy, onEnd }: { k: Cohort; workbook:
             <>
               <p>Your Zoom link is yours alone. Please don&rsquo;t share it.</p>
               <p className="form-actions">
-                <OutLink href={k.joinUrl} className="btn-red" what="opens Zoom in a new tab">Join on Zoom</OutLink>
+                {here && book && now?.when === "today" && <a className="btn-red" href={callHref(now.week)} onClick={onLink}>Join here, with your workbook</a>}
+                <OutLink href={k.joinUrl} className={here && book && now?.when === "today" ? "btn-line" : "btn-red"} what="opens Zoom in a new tab">Join on Zoom</OutLink>
                 {bookLink}
               </p>
             </>

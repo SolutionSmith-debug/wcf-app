@@ -569,6 +569,13 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - About the class, never a person in it: counts only, a name of someone in the class is refused, and a safety hand-off is a tick with nothing beside it. It never writes attendance.
 - What waits is in `/work` (area `classRecords`), on Run a class and on the class dashboard. Never a rate or an amount here or in this repo. Never an agent tool. The log gets the record and the step only.
 
+## The Zoom class inside the app (Seth, Dec 31 2026: "Zoom will run directly into the web app without leaving")
+- Being tried on the dev site: off unless `ZOOM_IN_APP` is "1" with both Zoom keys. Not for real members before a real call has been tried, the member notices describe it and Seth says yes.
+- `worker/class-call.ts`, `src/components/ClassCall.tsx`, `public/zoom-room/`: Zoom's own web screen in a frame of ours, beside the workbook or the presenter's slides. Only that frame may talk to Zoom; the app's own
+  rules never open up for it. "Join on Zoom" in its own tab always stays.
+- The Worker signs for one meeting: a member with their own registration only, on the day of a session; the host only through `WCF_AppRunClass.hostLink`. The secret, a link, a key or a signature is never logged, kept or sent anywhere else.
+- Being in the call counts as being here (`BUSY_EVENT`), so nobody is signed out during a class. The crisis lines stay in view: a call never covers them.
+
 ## Battle buddies and the Mission Brief (Seth and A.J., Dec 24 2026; Seth: "integrated through all of the modules not just module six")
 - Both run in every week of a Resiliency class. Buddies are two classmates (three when the number is odd) who talk for five minutes once a week; three weeks out of four is the goal. Staff pair them on
   `/resiliency/run` (`src/components/BattleBuddies.tsx`, `worker/buddies.ts`, Apex `WCF_AppBuddies`, the `WCF_Class_Staff` role), never themselves. Shared rules: `WCF_Buddies`, `src/lib/buddies.ts`.

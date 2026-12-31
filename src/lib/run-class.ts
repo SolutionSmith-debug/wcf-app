@@ -26,6 +26,8 @@ export type ZoomNeed = (typeof ZOOM_NEEDS)[number];
 /** at: when it starts. opens, closes: when "Start the class" works. All null without a start time. */
 export interface ClassNight { week: number; date: string | null; at: string | null; opens: string | null; closes: string | null }
 export interface RunClass {
+  /** The class can be opened inside the app here (ZOOM_IN_APP). */
+  callOpen?: boolean;
   asOf: string; today: string;
   classes: { id: string; name: string; status: string }[];
   cohort: { id: string; name: string; status: string; dayTime: string | null; minutes: number | null } | null;

@@ -40,8 +40,10 @@
     "@types/react": "^19.2.16",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.2",
+    "@zoom/meetingsdk": "6.10.5",
     "axe-core": "^4.14.1",
     "playwright": "^1.63.0",
+    "redux": "4.2.1",
     "typescript": "^6.0.3",
     "us-atlas": "^3.0.1",
     "us-zips": "^2022.9.1",
@@ -55,5 +57,17 @@
     "workerd@1.20261216.1": true,
     "esbuild@0.28.2": true,
     "esbuild@0.28.1": true
+  },
+  "overrides": {
+    "@zoom/meetingsdk": {
+      "react": "$react",
+      "react-dom": "$react-dom"
+    },
+    "react-redux": {
+      "react": "$react",
+      "react-dom": "$react-dom",
+      "@types/react": "$@types/react",
+      "@types/react-dom": "$@types/react-dom"
+    }
   }
 }

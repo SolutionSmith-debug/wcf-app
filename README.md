@@ -473,6 +473,20 @@ itself and nobody at WCF reads the studies first: the page says so. WCF's attorn
 | `PUBMED_CONTACT` (var, in `wrangler.local.jsonc`) | the address PubMed can write to; its rules ask for one |
 | `PUBMED_KEY` (secret, optional) | a free key from an NCBI account. PubMed counts requests by network address, and a Worker shares its address with strangers, so without a key it says "too many" more often. The app asks again three times, then shows the last list |
 
+## The Zoom class inside the app
+Being tried (Seth, Dec 31 2026). A class can open beside the workbook (`/member/class/workbook/<week>?call=1`) and beside the presenter's
+slides (`/resiliency/present?week=N&call=<class>`), in Zoom's own web screen (its Meeting SDK) framed from `/zoom-room/`. "Join on Zoom" in its
+own tab always stays. The build copies Zoom's files out of `@zoom/meetingsdk` into `public/zoom-room/sdk/` (not committed).
+
+| Setting | What |
+| --- | --- |
+| `ZOOM_IN_APP` (var) | `1` = on. Anything else is off: no button, no room, and the pages may not use a camera |
+| `ZOOM_SDK_KEY`, `ZOOM_SDK_SECRET` (secrets) | the client id and secret of the app in WCF's Zoom account that has **Embed > Meeting SDK** on. Without both, it stays off |
+
+The meetings must be in the same Zoom account as that app, or Zoom has to approve it first. Before real members use it: a real call tried on
+phones, as host, with the recording and attendance right; the member notices saying that Zoom runs in the app and keeps its own things in the
+browser; and Seth's yes. Zoom retires old versions of its kit, so update `@zoom/meetingsdk` when it says to.
+
 ## Website events
 Staff with the Salesforce permission set `WCF_Website_Events` post, edit, take down and archive the
 events on warriorschoice.org from **Website events**. The lists stay WordPress content: the app reads

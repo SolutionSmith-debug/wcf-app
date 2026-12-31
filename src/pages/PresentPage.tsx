@@ -2,6 +2,7 @@ import "../styles/run-class.css";
 import { useEffect, useRef, useState } from "react";
 import { shownSlides, type Deck, type Slide } from "../lib/run-class";
 import { pictureSrc, runApi, runErrorText } from "../lib/run-class-api";
+import { ClassCall } from "../components/ClassCall";
 import { SlideView } from "../components/SlideView";
 
 /**
@@ -92,9 +93,12 @@ export function PresentPage({ week }: { week: number }) {
     const w = window.open(`/resiliency/slideshow?week=${week}`, `wcf-slides-${week}`, "popup,width=1280,height=720");
     setBlocked(!w);
   };
+  // The class itself beside the slides, when it was opened that way from Run a class.
+  const call = new URLSearchParams(location.search).get("call");
   const src = (id: string) => pics.get(id) ?? pictureSrc(id);
   return (
     <main className="present" id="main">
+      {call && <ClassCall load={() => runApi.room(call)} errorText={runErrorText} outside="To open it in Zoom instead, go back to Run a class." />}
       <header className="present-top">
         <h1>Week {week}{deck?.title && `: ${deck.title}`}</h1>
         <span className="present-clock" role="timer" aria-label="Time since you opened this">{clock(secs)}</span>

@@ -1,3 +1,4 @@
+import type { CallRoom } from "../lib/class-call";
 import { ApiError, send } from "../lib/api";
 import { NOTICE_VERSION } from "../legal/version";
 import { markFor, setPageMark } from "../lib/page-mark";
@@ -108,6 +109,8 @@ export const memberApi = {
   session: () => send<MemberSessionInfo>("/api/member/session"),
   home: () => send<MemberHome>("/api/member/home"),
   myClass: () => send<MemberClass>("/api/member/class"),
+  /** What opens tonight's class inside the app. Asked for as it opens, never kept. */
+  classCall: () => send<CallRoom>("/api/member/class-call"),
   course: () => send<MemberCourse>("/api/member/course"),
   attendance: () => send<MemberAttendance>("/api/member/attendance"),
   /** Their own blood work. Each change answers with the whole list. */
@@ -328,6 +331,7 @@ export function memberError(e: unknown): string {
     case "not_available": return "Something in your cart just sold out, or there aren't that many left. We've updated the shop below.";
     case "shop_closed": return "The shop is closed right now. Try again later.";
     case "shop_unavailable": return "The shop didn't answer. Wait a minute and try again.";
+    case "no_call": return "Your class can be opened here on the day of a session, once you have your own Zoom link.";
     case "bad_signin": return "That email address and password don't match. Check both, or choose \"Forgot your password?\"";
     case "bad_code": return "That code isn't right. Check the latest email from WCF and type the 6 digits again.";
     case "code_expired": return "That code has run out. Choose \"Send the code again\" for a new one.";

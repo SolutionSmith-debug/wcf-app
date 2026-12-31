@@ -423,7 +423,7 @@ global without sharing class WCF_MemberApi {
      */
     @TestVisible static Program_Enrollment__c current(Id cid) {
         Program_Enrollment__c best;
-        for (Program_Enrollment__c pe : [SELECT Id, Status__c, Team__c, Zoom_Join_URL__c, Zoom_Tested_On__c, Cohort__c, Cohort__r.Name, Cohort__r.Status__c,
+        for (Program_Enrollment__c pe : [SELECT Id, Status__c, Team__c, Zoom_Join_URL__c, Zoom_Tested_On__c, Contact__r.FirstName, Contact__r.LastName, Contact__r.Email, Cohort__c, Cohort__r.Name, Cohort__r.Status__c,
                 Cohort__r.Start_Date__c, Cohort__r.Completion_Date__c, Cohort__r.Session_1_Date__c, Cohort__r.Session_2_Date__c,
                 Cohort__r.Session_3_Date__c, Cohort__r.Session_4_Date__c, Cohort__r.Session_5_Date__c, Cohort__r.Session_6_Date__c,
                 Cohort__r.Session_7_Date__c, Cohort__r.Session_Start_Time__c, Cohort__r.Session_Length_Minutes__c,
@@ -454,8 +454,15 @@ global without sharing class WCF_MemberApi {
             'startTime' => t == null ? null : String.valueOf(t.hour()).leftPad(2, '0') + ':' + String.valueOf(t.minute()).leftPad(2, '0'),
             'minutes' => c.Session_Length_Minutes__c == null ? null : c.Session_Length_Minutes__c.intValue(),
             'sessions' => sessions, 'joinUrl' => pe.Zoom_Join_URL__c, 'team' => pe.Team__c, 'teamChatUrl' => chat,
-            'zoomTestedOn' => day(pe.Zoom_Tested_On__c)
+            'zoomTestedOn' => day(pe.Zoom_Tested_On__c),
+            // For opening the class inside the app: how they show in Zoom, and the address they are registered under. Their own, to them only.
+            'zoomName' => zoomName(pe.Contact__r), 'zoomEmail' => pe.Contact__r.Email
         };
+    }
+
+    /** "Riley S.": as classmates see them everywhere else in the app. */
+    static String zoomName(Contact c) {
+        return ((c.FirstName == null ? '' : c.FirstName + ' ') + (String.isBlank(c.LastName) ? '' : c.LastName.left(1) + '.')).trim();
     }
 
     // =========================== "Test your Zoom" ===========================
