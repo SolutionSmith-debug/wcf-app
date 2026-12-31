@@ -276,11 +276,22 @@ private class WCF_AppAlertsTest {
         }
         WCF_AlertSettings.forget();
         System.runAs(chosen) { System.assert(!kindsIn(WCF_AppAlerts.feed()).contains('volunteer'), 'an alert turned off shows to nobody'); }
+    }
 
-        // Once their login is switched off, they are no longer among the people chosen (last: nobody can act as them after this).
+    /** On its own, because each look at the settings and each new login uses up queries. */
+    @IsTest
+    static void aSwitchedOffLoginIsNoLongerAmongTheChosen() {
+        User boss = WCF_AppTestRoles.staff('boss', new List<String>{ APP, ALERTS_ADMIN });
+        User chosen = WCF_AppTestRoles.staff('chosen', new List<String>{ APP });
+        System.runAs(boss) {
+            System.assertEquals(200, rest('POST', 'settings', new Map<String, Object>{ 'kind' => 'alert', 'key' => 'interest', 'active' => true,
+                'audience' => 'chosen', 'people' => new List<String>{ chosen.Id } }).get('_status'));
+        }
         System.assertEquals(1, chosenFor('interest', boss));
         System.runAs(new User(Id = UserInfo.getUserId())) { update new User(Id = chosen.Id, IsActive = false); }
+        Test.startTest();
         System.assertEquals(0, chosenFor('interest', boss));
+        Test.stopTest();
     }
 
     @IsTest
