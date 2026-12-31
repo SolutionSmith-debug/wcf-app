@@ -4288,7 +4288,10 @@ describe("the workbook: a member reaches only what they wrote", () => {
     });
     if (route === "lesson") return json({
       contactId, side: u.searchParams.get("side"), n: Number(u.searchParams.get("n")), title: "Weather", waiting: 4,
-      prompts: [{ id: PROMPT, section: null, text: "What does it mean to you?", help: null, shared: true, again: false, every: true, answers: 12 }],
+      prompts: [{ id: PROMPT, section: null, text: "What does it mean to you?", help: null, shared: true, again: false, every: true, answers: 12, lesson: "Slow down" },
+        { id: "a5QWK0000000P2AAAA", section: null, text: "How slow?", help: null, shared: false, again: false, every: false, lesson: "Slow down" },
+        { id: "a5QWK0000000P3AAAA", section: null, text: "And then?", help: null, shared: false, again: false, every: false, lesson: "a5RWK0000000F1AAAA" }],
+      reading: [{ id: "a5RWK0000000R1AAAA", week: 3, title: "Slow down", when: null, body: "Walk slower.", order: 1, createdById: STAFF }],
       cues: [{ id: "a5SWK0000000C1AAAA", branch: "Navy", week: 3, cue: "BUOY", meaning: "Rest, then row", use: null, goesWith: null, order: 1 }, { branch: "Pirates", week: 3, cue: "x", meaning: "x" }],
       branches: contact === CONTACT_A ? ["Navy", "First Responder"] : ["Army"],
       carried: [{ n: 2, asked: "What did you keep?", text: own === NOTE_A ? "ann's words" : "bo's words", id: own, createdById: STAFF }, { n: 7, asked: "x", text: "x" }],
@@ -4324,7 +4327,9 @@ describe("the workbook: a member reaches only what they wrote", () => {
     const x = await join(CONTACT_A, "ann@example.org", ew), a = await page(x);
     expect(a.entries.map((w) => w.text)).toEqual(["ann's words", "ann's words"]); // a kind nobody knows is left out
     expect(Object.keys(a.entries[0]).sort()).toEqual(["answer", "answered", "asked", "fresh", "kind", "on", "prompt", "ref", "shared", "slide", "text", "topic"]);
-    expect(Object.keys(a.prompts[0]).sort()).toEqual(["again", "every", "help", "ref", "section", "shared", "text"]);
+    expect(Object.keys(a.prompts[0]).sort()).toEqual(["again", "every", "help", "lesson", "ref", "section", "shared", "text"]);
+    // The lesson a question stands under is that lesson's key on this page: never the name WCF keeps it by, an Id, or anything for a question in every week.
+    expect(a.prompts.map((p) => p.lesson)).toEqual([null, "slow-down", null]);
     // The branch cues and what they carried forward: their own, no Id, and a branch or a week nobody knows left out.
     expect(a).toMatchObject({ cues: [{ branch: "Navy", week: 3, cue: "BUOY", meaning: "Rest, then row", use: null, goesWith: null }], branches: ["Navy"], carried: [] });
     expect(Object.keys((a as unknown as { cues: object[] }).cues[0]!).sort()).toEqual(["branch", "cue", "goesWith", "meaning", "use", "week"]);
@@ -4345,7 +4350,7 @@ describe("the workbook: a member reaches only what they wrote", () => {
       expect(calls.map((x) => [x.route, x.contact])).toEqual([["book", contact], ["book", contact]]);
       expect(front.book.weeks.find((w) => w.n === 3)).toMatchObject({ written: 1, news: 1 });
       expect(front.book.carried).toEqual([{ n: 2, asked: "What did you keep?", text: `${own} words` }]);
-      expect(whole.entries).toEqual([{ n: 3, kind: "Question", topic: null, asked: null, text: `${own} words`, on: "2026-12-20", answered: true, answer: "An answer." }]);
+      expect(whole.entries).toEqual([{ n: 3, kind: "Question", topic: null, asked: null, text: `${own} words`, on: "2026-12-20", answered: true, answer: "An answer.", under: null }]);
       expect(JSON.stringify([front, whole])).not.toMatch(new RegExp(`${other}|a5[NQRST]WK|003WK|005WK|Pat Staff|Ann Example`));
     }
     calls = [];

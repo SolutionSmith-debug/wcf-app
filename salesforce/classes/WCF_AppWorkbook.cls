@@ -7,19 +7,21 @@
  *   GET  /services/apexrest/wcfworkbook/v1/said         thoughts, and answers to the prompts WCF asked to hear about
  *   GET  /services/apexrest/wcfworkbook/v1/notes        members' notes, and their answers to every other prompt
  *   GET  /services/apexrest/wcfworkbook/v1/said/<side>/<n>, notes/<side>/<n>   the same for one week or module only
- *   GET  /services/apexrest/wcfworkbook/v1/prompts      every prompt, drafts included
+ *   GET  /services/apexrest/wcfworkbook/v1/prompts      every prompt, drafts included, and "lessons": each class week's lessons, for whoever works on the class side
  *   GET  /services/apexrest/wcfworkbook/v1/cues         every service branch cue for the class, drafts included
  *   GET  /services/apexrest/wcfworkbook/v1/reading      everything there is to read in the class workbook, drafts included, and the short lessons that stand in it too
  *   POST /services/apexrest/wcfworkbook/v1/answer       {"id","answer":"..."|null,"change"}   null = answered in person. change = it was answered before
  *   POST /services/apexrest/wcfworkbook/v1/faq/link     {"id","faq"}                          put a question with a common one, or take it off (null)
  *   POST /services/apexrest/wcfworkbook/v1/faq/save     {"id","side","question","answer","link"}   link = the member question it was made from
  *   POST /services/apexrest/wcfworkbook/v1/faq/remove   {"id"}
- *   POST /services/apexrest/wcfworkbook/v1/prompts/save {"id","version","side","n","section","text","help","shared","again","carry","order"}
+ *   POST /services/apexrest/wcfworkbook/v1/prompts/save {"id","version","side","n","section","text","help","shared","again","carry","lesson","order"}
+ *        lesson: the lesson of that class week it stands under, as "lessons" names it (WCF_Workbook.lessonNames), or null. Any other name is refused.
  *   POST /services/apexrest/wcfworkbook/v1/prompts/show | hide | remove   {"id","version"}
  *   POST /services/apexrest/wcfworkbook/v1/cues/save    {"id","version","branch","week","cue","meaning","use","goesWith","order"}
  *   POST /services/apexrest/wcfworkbook/v1/cues/show | hide   {"branch"}   a whole branch at a time
  *   POST /services/apexrest/wcfworkbook/v1/cues/remove  {"id","version"}
  *   POST /services/apexrest/wcfworkbook/v1/reading/save    {"id","version","week","title","when","body","order"}
+ *        A new title on the same week goes to the questions that stand under that part too, so none is left behind.
  *   POST /services/apexrest/wcfworkbook/v1/reading/show | hide   {"parts":[{"id","version"}]}   one, or a whole week at a time
  *   POST /services/apexrest/wcfworkbook/v1/reading/remove  {"id","version"}
  *
@@ -292,7 +294,9 @@ global with sharing class WCF_AppWorkbook {
         List<Object> out = new List<Object>();
         Map<Id, List<Integer>> n = REC.answers(null);
         for (WCF_Workbook_Prompt__c p : WCF_Workbook.prompts(false)) if (admin || p.Side__c == null || s.contains(p.Side__c)) out.add(view(p, n.get(p.Id)));
-        return new Map<String, Object>{ 'sides' => named(s), 'admin' => admin, 'prompts' => out };
+        // The lessons a class question can stand under: titles from the class workbook, so only for whoever reads that.
+        return new Map<String, Object>{ 'sides' => named(s), 'admin' => admin, 'prompts' => out,
+            'lessons' => admin || s.contains('Class') ? WCF_Workbook.lessonNames() : new List<Map<String, Object>>() };
     }
     /** answers: only the ones staff can read are counted. used: somebody answered it, so it can't be deleted. */
     static Map<String, Object> view(WCF_Workbook_Prompt__c p, List<Integer> n) {
@@ -302,7 +306,7 @@ global with sharing class WCF_AppWorkbook {
         return v;
     }
     static String version(WCF_Workbook_Prompt__c p) {
-        List<Object> parts = new List<Object>{ p.Side__c, p.Number__c, p.Section__c, p.Text__c, p.Help__c, p.Shared__c, p.Again__c, p.Carry__c, p.Place__c, p.Shown__c };
+        List<Object> parts = new List<Object>{ p.Side__c, p.Number__c, p.Section__c, p.Text__c, p.Help__c, p.Shared__c, p.Again__c, p.Carry__c, p.Lesson__c, p.Place__c, p.Shown__c };
         return version(parts);
     }
     static String version(List<Object> parts) { return EncodingUtil.convertToHex(Crypto.generateDigest('SHA-256', Blob.valueOf(JSON.serialize(parts)))).left(32); }
@@ -325,8 +329,16 @@ global with sharing class WCF_AppWorkbook {
         String side = b.get('side') == null ? null : WCF_Workbook.sideIn(b.get('side'));
         WCF_Workbook_Prompt__c p = new WCF_Workbook_Prompt__c(Id = was == null ? null : was.Id, Side__c = side, Number__c = b.get('n') == null ? null : WCF_Workbook.lesson(side, b.get('n')),
             Section__c = WCF_Fitness.text(b.get('section'), WCF_Workbook.SECTION_MAX), Text__c = WCF_Fitness.text(b.get('text'), WCF_Workbook.PROMPT_MAX),
-            Help__c = WCF_Fitness.text(b.get('help'), WCF_Workbook.HELP_MAX), Shared__c = b.get('shared') == true, Again__c = b.get('again') == true, Carry__c = b.get('carry') == true, Place__c = WCF_Fitness.whole(b.get('order'), 1, 999));
+            Help__c = WCF_Fitness.text(b.get('help'), WCF_Workbook.HELP_MAX), Shared__c = b.get('shared') == true, Again__c = b.get('again') == true, Carry__c = b.get('carry') == true,
+            Lesson__c = WCF_Fitness.text(b.get('lesson'), WCF_Workbook.TITLE_MAX), Place__c = WCF_Fitness.whole(b.get('order'), 1, 999));
         if (p.Text__c == null || (side == null && p.Number__c != null) || (p.Carry__c && (side != 'Class' || p.Number__c == null || p.Number__c > 6))) throw WCF_Fitness.stop(400, 'bad_details');
+        // Under a lesson: only a question for one class week, and only a lesson that week has, by the name the list gave it. One that was already
+        // there stays as it is until someone chooses again, so a question whose lesson has gone can still have its words changed.
+        if (p.Lesson__c != null) {
+            if (side != 'Class' || p.Number__c == null) throw WCF_Fitness.stop(400, 'bad_details');
+            Boolean kept = was != null && p.Lesson__c.equals(was.Lesson__c) && was.Number__c == p.Number__c && was.Side__c == side;
+            if (!kept && !WCF_Workbook.isLesson(p.Number__c.intValue(), p.Lesson__c)) throw WCF_Fitness.stop(400, 'bad_details');
+        }
         if (was == null && WCF_Workbook.prompts(false).size() >= PROMPTS_MAX) throw WCF_Fitness.stop(409, 'full');
         REC.save(p);
         return nowPrompt(p.Id);
@@ -441,7 +453,12 @@ global with sharing class WCF_AppWorkbook {
             Place__c = WCF_Fitness.whole(b.get('order'), 1, 999));
         if (p.Title__c == null || p.Body__c == null) throw WCF_Fitness.stop(400, 'bad_details');
         if (was == null && WCF_Workbook.parts().size() >= PARTS_MAX) throw WCF_Fitness.stop(409, 'full');
+        // A new title on the same week: the questions that stand under this part go with it. Not when another part of that week still has the old
+        // title. A part moved to another week leaves its questions in theirs, where the Prompts tab says their lesson isn't there.
+        Boolean renamed = was != null && was.Week__c != null && was.Week__c == p.Week__c && !was.Title__c.equals(p.Title__c);   // equals: a capital letter counts
+        if (renamed) for (WCF_Workbook_Part__c other : WCF_Workbook.parts()) if (other.Id != was.Id && other.Week__c == was.Week__c && was.Title__c.equals(other.Title__c)) renamed = false;
         REC.save(p);
+        if (renamed) REC.rename(was.Week__c, was.Title__c, p.Title__c);
         return reading();
     }
     static Map<String, Object> turnParts(Map<String, Object> b, Boolean toShown) {
@@ -530,6 +547,15 @@ global with sharing class WCF_AppWorkbook {
         void saveAll(List<WCF_Workbook_Cue__c> cs) { update cs; }
         void holdParts(Set<Id> ids) { List<WCF_Workbook_Part__c> held = [SELECT Id FROM WCF_Workbook_Part__c WHERE Id IN :ids FOR UPDATE]; }
         void saveParts(List<WCF_Workbook_Part__c> ps) { update ps; }
+        /** The questions that stand under a part of one class week, by its title, now under its new one. */
+        void rename(Decimal week, String was, String title) {
+            List<WCF_Workbook_Prompt__c> ps = new List<WCF_Workbook_Prompt__c>();
+            for (WCF_Workbook_Prompt__c p : [SELECT Id, Lesson__c FROM WCF_Workbook_Prompt__c WHERE Side__c = 'Class' AND Number__c = :week AND Lesson__c = :was FOR UPDATE]) if (was.equals(p.Lesson__c)) {
+                p.Lesson__c = title;
+                ps.add(p);
+            }
+            update ps;
+        }
         void save(SObject r) { if (r.Id == null) insert r; else update r; }
         void drop(SObject r) { delete r; }
     }

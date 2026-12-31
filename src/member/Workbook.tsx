@@ -1,18 +1,20 @@
 import "../styles/workbook.css";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ReadWords } from "../components/ReadBlocks";
+import { JumpTo } from "../components/Section";
 import { ApiError } from "../lib/api";
 import { onLink } from "../lib/router";
 import { useAtHash } from "../lib/useAtHash";
 import {
-  BOOK_HREF, READ_BY, THOUGHT_TOPICS, WORKBOOK_MAX, bySection, entryInput, everyWeek, lessonHref, lessonName, lessonsOf,
-  type EntryBox, type EntryKind, type Side, type ThoughtTopic, type WorkbookEntry, type WorkbookPage, type WorkbookPrompt,
+  BOOK_HREF, READ_BY, THOUGHT_TOPICS, WORKBOOK_MAX, byLesson, bySection, entryInput, everyWeek, lessonHref, lessonName, lessonOf, lessonSlide, lessonsOf, readingId, writtenAt,
+  type EntryBox, type EntryKind, type Side, type ThoughtTopic, type WeekLesson, type WorkbookEntry, type WorkbookPage, type WorkbookPrompt,
 } from "../lib/workbook";
 import { memberApi, memberError } from "./api";
 import { draftsOf, type Drafts } from "./book-drafts";
 import { Sure, SupportNote, useActs, whichDay } from "./forum-parts";
 import { Message, useMemberRead } from "./parts";
 import { BranchCues, CarriedForward, WeekCheck, useSession } from "./WeekParts";
-import { BookFrontPage, ReadPanel, WholeBookPage } from "./WorkbookGuide";
+import { BookFrontPage, WholeBookPage, useOpened } from "./WorkbookGuide";
 
 type Slide = { n: number; title: string };
 /** Once at the top, never under a box (Seth, Dec 24 2026). */
@@ -94,7 +96,7 @@ function Said({ book, at }: { book: Book; at: string }) {
 
 /** One box. at names it, so words not saved yet are still there after a look at another slide. still: it was open before anyone asked for it, so it leaves the focus where it is. */
 function Box({ book, at, label, was = "", button, hold = false, still = false, onSave, onDone, onCancel }: {
-  book: Book; at: string; label: string; was?: string; button: string; hold?: boolean; still?: boolean; onSave: (text: string) => Promise<boolean>; onDone?: () => void; onCancel?: () => void;
+  book: Book; at: string; label: ReactNode; was?: string; button: string; hold?: boolean; still?: boolean; onSave: (text: string) => Promise<boolean>; onDone?: () => void; onCancel?: () => void;
 }) {
   const id = useId();
   const [text, setText] = useState(() => book.drafts.get(at) ?? was);
@@ -175,7 +177,7 @@ function Entry({ book, e, spot, where = false, plain = false }: { book: Book; e:
       <p className="book-meta">
         {!plain && <strong>{name}</strong>}
         <span>{whichDay(`${e.on}T12:00:00`)}</span>
-        {where && e.slide && <span>Slide {e.slide.n}{e.slide.title && `: ${e.slide.title}`}</span>}
+        {where && e.slide && <span>{writtenAt(book.side, e.slide)}</span>}
       </p>
       {doing === "edit" ? (
         <Box book={book} at={`e-${e.ref}-edit`} was={e.text} label="Change your words" button="Save"
@@ -220,13 +222,13 @@ export function Entries({ book, spot, pick, where, plain, empty }: { book: Book;
   );
 }
 
-/** One question or exercise from WCF: its box, then what they wrote. */
-function Prompt({ book, p }: { book: Book; p: WorkbookPrompt }) {
+/** One question or exercise from WCF: its box, then what they wrote. h: the heading its words are, by what it stands under. */
+function Prompt({ book, p, h: H = "h3" }: { book: Book; p: WorkbookPrompt; h?: "h3" | "h4" | "h5" }) {
   const [open, setOpen] = useState(() => book.drafts.has(`p-${p.ref}`));
   const mine = book.entries.filter((e) => e.prompt === p.ref), at = `p-${p.ref}`;
   return (
     <li className="book-prompt">
-      <h3>{p.text}</h3>
+      <H>{p.text}</H>
       {p.help && p.help.split(/\n+/).map((x, i) => <p key={i} className="book-help">{x}</p>)}
       <Said book={book} at={at} />
       {(mine.length === 0 || p.again) && (open ? (
@@ -297,13 +299,15 @@ export function WorkbookPages({ week, all, onEnd }: { week?: number; all?: boole
   return all ? <WholeBookPage onEnd={onEnd} /> : week === undefined ? <BookFrontPage onEnd={onEnd} /> : <WeekBookPage key={week} week={week} onEnd={onEnd} />;
 }
 
-/** One week of the Resiliency workbook: /member/class/workbook/<week>. In a running class the note box comes first; for someone who finished, what the week teaches does. */
+/**
+ * One week of the Resiliency workbook: /member/class/workbook/<week>. Three parts (Seth, Dec 30 2026: "the lessons from the week and guided
+ * reflections and notes"): this week's lessons, the guided reflections, and their notes. In a running class the notes stand first, with the
+ * note box open (Seth and A.J., Dec 29 2026); for someone who finished, the lessons do.
+ */
 function WeekBookPage({ week, onEnd }: { week: number; onEnd: (why: string) => void }) {
   const book = useBook("class", week, onEnd), session = useSession(week, onEnd);
   // Once both are known, so the note box is never pushed down from under a thumb.
   const page = session.ready ? book.page : null;
-  const every = page?.prompts.filter(everyWeek) ?? [];
-  const read = page && <ReadPanel id="teach-h" title="What this week teaches" items={page.reading} />;
   useAtHash(page !== null);
   return (
     <>
@@ -319,31 +323,120 @@ function WeekBookPage({ week, onEnd }: { week: number; onEnd: (why: string) => v
         <>
           {session.line}
           <ReadBy />
-          {session.finished && read}
-          <section className="panel" aria-labelledby="write-h">
-            <div className="panel-head"><h2 id="write-h">Notes and questions</h2></div>
-            <Writer book={book} slide={null} labelledBy="write-h" ready={!session.finished} />
-            <Entries book={book} spot="week" pick={loose} />
-          </section>
-          {!session.finished && read}
-          <CarriedForward rows={page.carried} />
-          <BranchCues page={page} />
-          {bySection(page.prompts.filter((p) => !everyWeek(p))).map((s, i) => (
-            <section key={s.section ?? ""} className="panel" aria-labelledby={`part-${i}`}>
-              <div className="panel-head"><h2 id={`part-${i}`}>{s.section ?? "Questions to think about"}</h2><span className="progress">{answered(book, s.prompts)} of {s.prompts.length} answered</span></div>
-              <ul className="book-prompts">{s.prompts.map((p) => <Prompt key={p.ref} book={book} p={p} />)}</ul>
-            </section>
-          ))}
-          {bySection(every).map((s, i) => (
-            <details key={s.section ?? ""} className="panel fold">
-              <summary><span className="fold-head"><h2 id={`every-${i}`}>{s.section ?? "Every week"}</h2><span className="fold-said">{answered(book, s.prompts)} of {s.prompts.length} answered</span></span></summary>
-              <div className="fold-body"><ul className="book-prompts">{s.prompts.map((p) => <Prompt key={p.ref} book={book} p={p} />)}</ul></div>
-            </details>
-          ))}
+          <WeekThree book={book} page={page} finished={session.finished} />
           <WeekCheck week={week} onEnd={onEnd} />
         </>
       )}
     </>
+  );
+}
+
+const many = (n: number, one: string): string => `${n} ${n === 1 ? one : `${one}s`}`;
+/** What they wrote under one lesson: by the title it had then, so a lesson that was renamed or is gone leaves its notes with Your notes. */
+const underLesson = (page: WorkbookPage, l: WeekLesson<WorkbookPrompt>) => (e: WorkbookEntry): boolean => lessonOf(page.reading, e)?.key === l.lesson.key;
+
+/** The week's three parts, and a row at the top that names them, in the order they stand, with how far along each is. Nothing here is kept in the browser: it counts what they saved. */
+function WeekThree({ book, page, finished }: { book: Book; page: WorkbookPage; finished: boolean }) {
+  const { lessons, rest } = useMemo(() => byLesson(page.reading, page.prompts), [page]);
+  const weekly = rest.filter((p) => !everyWeek(p)), every = rest.filter(everyWeek);
+  const wroteIn = lessons.filter((l) => answered(book, l.prompts) > 0 || book.entries.some(underLesson(page, l))).length, notes = book.entries.filter(loose).length;
+  const reflect = rest.length > 0 || page.carried.length > 0 || page.cues.length > 0;
+  const { open, turn, all } = useOpened(lessons.map((l) => l.lesson.key));
+  const every1 = open.length === lessons.length;
+  const tiles = [
+    lessons.length > 0 && { id: "lessons-h", name: "This week’s lessons", said: wroteIn > 0 ? `You wrote in ${wroteIn} of ${lessons.length}` : many(lessons.length, "lesson") },
+    reflect && { id: "reflect-h", name: "Guided reflections", said: rest.length > 0 ? `${answered(book, rest)} of ${rest.length} answered` : null },
+    { id: "notes-h", name: "Your notes", said: `${notes} written` },
+  ].filter((t) => t !== false);
+  // After the last lesson: on to what stands next on the page.
+  const onward = reflect ? <JumpTo className="go" id="reflect-h">On to the guided reflections</JumpTo> : finished ? <JumpTo className="go" id="notes-h">On to your notes</JumpTo> : null;
+  const yours = (
+    <section className="book-three" aria-labelledby="notes-h">
+      <div className="book-three-head"><h2 id="notes-h">Your notes</h2><span className="progress">{notes} written</span></div>
+      <div className="panel">
+        <Writer book={book} slide={null} labelledBy="notes-h" ready={!finished} />
+        <Entries book={book} spot="week" pick={loose} where />
+      </div>
+    </section>
+  );
+  return (
+    <>
+      <nav className="book-jump" aria-label="On this page">
+        {(finished ? tiles : [tiles.at(-1)!, ...tiles.slice(0, -1)]).map((t) => (
+          <JumpTo key={t.id} className="cut" id={t.id}><span className="book-jump-name">{t.name}</span>{t.said && <span className="book-jump-said">{t.said}</span>}</JumpTo>
+        ))}
+      </nav>
+      {!finished && yours}
+      {lessons.length > 0 && (
+        <section className="book-three" aria-labelledby="lessons-h">
+          <div className="book-three-head">
+            <h2 id="lessons-h">This week&rsquo;s lessons</h2>
+            {lessons.length > 1 && <button type="button" className="link-btn" onClick={() => all(!every1)}>{every1 ? "Close all" : "Open all"}<span className="sr-only"> of this week&rsquo;s lessons</span></button>}
+          </div>
+          {lessons.map((l, i) => (
+            <LessonCard key={l.lesson.key} book={book} l={l} open={open.includes(l.lesson.key)} onTurn={(on) => turn(l.lesson.key, on)} mine={underLesson(page, l)}>
+              {lessons[i + 1] ? <JumpTo className="go" id={readingId(lessons[i + 1]!.lesson.key)}>Next lesson: {lessons[i + 1]!.lesson.title}</JumpTo> : onward}
+            </LessonCard>
+          ))}
+        </section>
+      )}
+      {reflect && (
+        <section className="book-three" aria-labelledby="reflect-h">
+          <div className="book-three-head"><h2 id="reflect-h">Guided reflections</h2>{rest.length > 0 && <span className="progress">{answered(book, rest)} of {rest.length} answered</span>}</div>
+          <CarriedForward rows={page.carried} sub />
+          <BranchCues page={page} sub />
+          {bySection(weekly).map((s, i) => (
+            <section key={s.section ?? ""} className="panel" aria-labelledby={`part-${i}`}>
+              <div className="panel-head"><h3 id={`part-${i}`}>{s.section ?? "Questions to think about"}</h3><span className="progress">{answered(book, s.prompts)} of {s.prompts.length} answered</span></div>
+              <ul className="book-prompts">{s.prompts.map((p) => <Prompt key={p.ref} book={book} p={p} h="h4" />)}</ul>
+            </section>
+          ))}
+          {bySection(every).map((s, i) => (
+            <details key={s.section ?? ""} className="panel fold">
+              <summary><span className="fold-head"><h3 id={`every-${i}`}>{s.section ?? "Every week"}</h3><span className="fold-said">{answered(book, s.prompts)} of {s.prompts.length} answered</span></span></summary>
+              <div className="fold-body"><ul className="book-prompts">{s.prompts.map((p) => <Prompt key={p.ref} book={book} p={p} h="h4" />)}</ul></div>
+            </details>
+          ))}
+        </section>
+      )}
+      {finished && yours}
+    </>
+  );
+}
+
+/**
+ * One lesson of the week, folded under its title: its words, then "Reflect" with the questions WCF placed under it, then a box for notes on
+ * it. A note here is an entry that carries the lesson in its slide, so it shows under Your notes too. children: the way on to the next one.
+ */
+function LessonCard({ book, l, open, onTurn, mine, children }: { book: Book; l: WeekLesson<WorkbookPrompt>; open: boolean; onTurn: (on: boolean) => void; mine: (e: WorkbookEntry) => boolean; children: ReactNode }) {
+  const r = l.lesson, at = `l-${r.key}`, notes = book.entries.filter(mine).length;
+  const said = [l.prompts.length > 0 && `${answered(book, l.prompts)} of ${l.prompts.length} answered`, notes > 0 && many(notes, "note")].filter(Boolean).join(", ");
+  return (
+    <details className="panel fold book-lesson" open={open} onToggle={(e) => onTurn(e.currentTarget.open)}>
+      <summary>
+        <span className="book-lesson-head">
+          <span className="book-lesson-n">Lesson {l.n} of {l.of}</span>
+          <h3 id={readingId(r.key)}>{r.title}</h3>
+          {r.when && <span className="read-when">For when {r.when}</span>}
+          {said && <span className="book-lesson-said">{said}</span>}
+        </span>
+      </summary>
+      <div className="fold-body">
+        <ReadWords parts={r.parts} />
+        {l.prompts.length > 0 && (
+          <div className="book-part">
+            <h4 className="book-section">Reflect</h4>
+            <ul className="book-prompts">{l.prompts.map((p) => <Prompt key={p.ref} book={book} p={p} h="h5" />)}</ul>
+          </div>
+        )}
+        <div className="book-part book-lesson-notes">
+          <Said book={book} at={at} />
+          <Box book={book} at={at} still label={<>Your notes on this lesson<span className="sr-only">: {r.title}</span></>} button="Save my note" onSave={(text) => book.save(at, { kind: "Note", slide: lessonSlide(l), text })} />
+          <Entries book={book} spot={at} pick={mine} plain />
+        </div>
+        {children && <p className="book-next">{children}</p>}
+      </div>
+    </details>
   );
 }
 
@@ -354,7 +447,7 @@ export function WorkbookPanel({ onEnd, pdf }: { onEnd: (why: string) => void; pd
   return (
     <section className="panel" aria-labelledby="book-h">
       <div className="panel-head"><h2 id="book-h">Your workbook</h2></div>
-      <p>What each week teaches, your notes and answers, and your questions for WCF. Pick a week.</p>
+      <p>Each week&rsquo;s lessons, the guided reflections, and your notes and questions for WCF. Pick a week.</p>
       {news.map((p) => <p key={p.n} className="notice-plain"><a className="go" href={lessonHref("class", p.n)} onClick={onLink}>WCF answered your question in {lessonName("class", p.n)}</a></p>)}
       <nav className="book-weeks" aria-label="Workbook weeks">
         {lessonsOf("class").map((w) => {

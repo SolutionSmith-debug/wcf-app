@@ -72,6 +72,35 @@
 .read-body { padding: 0 0 16px 30px; }
 @media (max-width: 560px) { .read-body { padding-left: 0; } }
 
+/* One week as three parts (Seth, Dec 30 2026): this week's lessons, guided reflections, your notes. Each has a heading of its own, and its
+   cards stand one step under it. The row at the top names the three: each is a whole box that presses (.cut). */
+.book-jump { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; margin: 0 0 20px; }
+.book-jump > .cut { --face: var(--paper); display: flex; flex-direction: column; gap: 2px; min-height: 64px; padding: 10px 14px; color: var(--ink); text-decoration: none; }
+.book-jump-name { font-size: 16px; font-weight: 700; line-height: 1.25; }
+.book-jump-said { color: var(--soft); font-size: 14px; line-height: 1.3; }
+.book-three { margin: 28px 0 0; }
+.book-three-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; min-height: 44px; padding-bottom: 6px; border-bottom: 3px solid var(--ink); }
+.book-three-head h2 { font-size: 22px; line-height: 1.2; font-weight: 700; text-transform: none; letter-spacing: 0; scroll-margin-top: 84px; }
+.book-three :is(.panel-head, .fold-head) > h3 { margin: 0; font-size: 17px; line-height: 1.3; font-weight: 300; text-transform: uppercase; letter-spacing: .1em; scroll-margin-top: 84px; }
+.book-three .fold > summary:hover h3 { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.book-three .book-prompt :is(h4, h5), .book-three .book-carried h4 { margin: 0 0 6px; font-size: 18px; line-height: 1.3; font-weight: 700; overflow-wrap: anywhere; }
+/* A lesson: its number, its title, what it is for, and what they wrote there. */
+.book-lesson-head { display: block; min-width: 0; }
+.book-lesson-head h3 { margin: 0; font-size: 19px; line-height: 1.3; overflow-wrap: anywhere; scroll-margin-top: 116px; }
+.book-lesson-n { display: block; margin: 0; color: var(--soft); font-size: 14px; font-weight: 700; line-height: 26px; }
+.book-lesson-said { display: block; margin-top: 4px; font-size: 15px; font-weight: 700; }
+.book-lesson .book-part { margin-top: 24px; }
+.book-lesson h4.book-section { text-transform: none; letter-spacing: 0; }
+.book-lesson-notes > .book-box { margin-top: 0; }
+.book-lesson-notes > .book-list { margin-top: 16px; }
+.book-next { margin: 24px 0 0; }
+.book-next > .go { margin-block: 0; }
+@media (max-width: 560px) {
+  .book-jump { gap: 6px; }
+  .book-jump > .cut { padding: 10px; }
+  .book-jump-name { font-size: 15px; }
+}
+
 /* The front page: a line and the way to it. */
 .book-find { list-style: none; margin: 0; padding: 0; }
 .book-find li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 320px); align-items: center; gap: 8px 20px; padding: 10px 0; border-top: 1px solid var(--line); }
@@ -84,6 +113,8 @@
 .book-print-item + .book-print-item { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
 .book-print-item > h3 { margin: 0 0 8px; font-size: 20px; line-height: 1.3; }
 .book-print-item > .read-when { margin: -4px 0 10px; }
+.book-print-item > .book-lesson-n { line-height: 1.4; }
+.book-print-wrote { margin: 18px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--ink); font-size: 16px; }
 @media print {
   .member:has(.book-print) :is(.skip, header.top, .redbar, .member-nav, .back, .legal-foot, .no-print, .reading-help) { display: none !important; }
   .member:has(.book-print) main { padding: 0 !important; max-width: none; }

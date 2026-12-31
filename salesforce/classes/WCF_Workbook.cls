@@ -15,6 +15,12 @@
  * of the Check-in page (WCF_Form_Text__c, lesson.<name>.title, .week and .body) stand in their week too, so nothing is written twice. Such a
  * lesson can also have .when (when to reach for it) and .place (1 to 999; 500 without one), which only the workbook uses.
  *
+ * A WEEK'S LESSONS (Seth, Dec 30 2026: "rework the workbook so it has the lessons from the week and guided reflections and notes"). What a class week has
+ * to read is that week's lessons. Lesson__c on a prompt names the one it stands under: a part by its title, a short lesson by "lesson." and its name
+ * (lessonNames). The same in every org, so nobody types it: staff choose it from that week's list, and WCF_AppWorkbook refuses any other. Blank, or a name
+ * nothing shown in that week has, and members find the question with the week's guided reflections. A note under a lesson is an entry that carries the
+ * lesson's place and title where a dog module's carries its slide (Slide_Number__c, Slide_Title__c): no field of its own.
+ *
  * Runs without sharing: nobody has access to these objects, so the two REST classes decide who gets an answer.
  */
 public without sharing class WCF_Workbook {
@@ -53,7 +59,7 @@ public without sharing class WCF_Workbook {
 
     public static List<WCF_Workbook_Prompt__c> prompts(Boolean shownOnly) {
         List<WCF_Workbook_Prompt__c> out = new List<WCF_Workbook_Prompt__c>();
-        for (WCF_Workbook_Prompt__c p : [SELECT Id, Side__c, Number__c, Section__c, Text__c, Help__c, Shared__c, Again__c, Carry__c, Place__c, Shown__c FROM WCF_Workbook_Prompt__c
+        for (WCF_Workbook_Prompt__c p : [SELECT Id, Side__c, Number__c, Section__c, Text__c, Help__c, Shared__c, Again__c, Carry__c, Lesson__c, Place__c, Shown__c FROM WCF_Workbook_Prompt__c
                 ORDER BY Place__c ASC NULLS LAST, CreatedDate ASC, Name ASC LIMIT 1000]) if (!shownOnly || p.Shown__c) out.add(p);
         return out;
     }
@@ -61,9 +67,38 @@ public without sharing class WCF_Workbook {
     public static Boolean fits(WCF_Workbook_Prompt__c p, String storedSide, Integer n) {
         return (p.Side__c == null || p.Side__c == storedSide) && (p.Number__c == null || p.Number__c == n);
     }
+    /** lesson: the lesson of its week it stands under, as lessonNames names it. Only a question for one class week has one. */
     public static Map<String, Object> view(WCF_Workbook_Prompt__c p) {
         return new Map<String, Object>{ 'id' => p.Id, 'section' => p.Section__c, 'text' => p.Text__c, 'help' => p.Help__c, 'shared' => p.Shared__c, 'again' => p.Again__c,
-            'every' => p.Number__c == null };
+            'every' => p.Number__c == null, 'lesson' => p.Side__c == 'Class' && p.Number__c != null ? p.Lesson__c : null };
+    }
+    /** What a short lesson from the Check-in page is called in Lesson__c. A part of the reading goes by its own title. */
+    public static String lessonName(String name) { return 'lesson.' + name; }
+    /**
+     * Every lesson of every class week that a question can stand under, in the workbook's order: week, value (what Lesson__c keeps), title, and
+     * shown (false = a part members don't see yet). For the staff page's list and for the check when a prompt is saved.
+     */
+    public static List<Map<String, Object>> lessonNames() {
+        List<Map<String, Object>> all = new List<Map<String, Object>>();
+        for (WCF_Workbook_Part__c p : parts()) if (p.Week__c != null) all.add(new Map<String, Object>{ 'week' => p.Week__c.intValue(), 'value' => p.Title__c, 'title' => p.Title__c, 'shown' => p.Shown__c,
+            'order' => p.Place__c == null ? 999 : p.Place__c.intValue() });
+        for (Map<String, Object> l : lessons()) all.add(new Map<String, Object>{ 'week' => l.get('week'), 'value' => lessonName((String) l.get('lesson')), 'title' => l.get('title'), 'shown' => true, 'order' => l.get('order') });
+        Map<String, Map<String, Object>> sorted = new Map<String, Map<String, Object>>();
+        List<String> keys = new List<String>();
+        for (Integer i = 0; i < all.size(); i++) {
+            String k = String.valueOf(all[i].get('week')) + '-' + String.valueOf(all[i].remove('order')).leftPad(3, '0') + '-' + String.valueOf(i).leftPad(4, '0');
+            keys.add(k);
+            sorted.put(k, all[i]);
+        }
+        keys.sort();
+        List<Map<String, Object>> out = new List<Map<String, Object>>();
+        for (String k : keys) out.add(sorted.get(k));
+        return out;
+    }
+    /** Whether a class week has a lesson by that name, shown or not. */
+    public static Boolean isLesson(Integer week, String value) {
+        for (Map<String, Object> l : lessonNames()) if (l.get('week') == week && value != null && value.equals((String) l.get('value'))) return true;   // equals: a capital letter counts
+        return false;
     }
 
     public static List<WCF_Workbook_Cue__c> cues() {

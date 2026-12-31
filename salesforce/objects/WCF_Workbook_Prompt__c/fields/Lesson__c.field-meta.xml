@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Lesson__c</fullName>
+    <description>The lesson of its class week that this question stands under: the title of a part of the reading (WCF_Workbook_Part__c), or &quot;lesson.&quot; and the name of a short lesson from the Check-in page. Blank = with the week&apos;s guided reflections. Chosen from a list in the app, never typed; the app changes it when that part is given a new title. Only for a question in one class week.</description>
+    <label>Stands Under Lesson</label>
+    <length>100</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>
