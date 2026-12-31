@@ -1,5 +1,6 @@
 {
   "Create your account": {"file":"create-account","look":"red","w":262},
+  "See the program results": {"file":"program-results","look":"red","w":295},
   "Sign in to WCF": {"file":"sign-in","look":"red","w":189},
   "Get your certificate": {"file":"certificate","look":"red","w":254},
   "Log your hours": {"file":"log-hours","look":"red","w":207},

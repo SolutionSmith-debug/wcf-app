@@ -10,7 +10,7 @@ private class WCF_MemberApiTest {
             new Contact(FirstName = 'Twin', LastName = 'MemberApiTwin', Email = 'ZZ.member.TWO@example.com')
         };
         insert cs;
-        insert new WCF_Outreach__c(Contact__c = cs[0].Id, Reason__c = 'New Interest', Status__c = 'Pending Outreach', Opened_On__c = System.now(),
+        insert new WCF_Outreach__c(Contact__c = cs[0].Id, Reason__c = 'New Interest', Status__c = 'Pending Outreach', Opened_On__c = System.now(), App_Invite_On__c = System.now(),
             Log__c = SECRET, Details__c = SECRET);
         insert new Assessment_Result__c(Contact__c = cs[1].Id, Assessment_Wave__c = 'Baseline', Administration_Date__c = Date.today().addDays(-3));
     }
@@ -370,15 +370,14 @@ private class WCF_MemberApiTest {
     }
 
     @IsTest static void interestFormsCarryOnAfterTheLastOneRead() {
-        // An import can open more than a page in one second.
+        // An import can mark more than a page in one second.
         Contact one = who('MemberApiOne');
         List<WCF_Outreach__c> rows = new List<WCF_Outreach__c>();
-        for (Integer i = 0; i < 4; i++) rows.add(new WCF_Outreach__c(Contact__c = one.Id, Reason__c = 'New Interest', Status__c = 'Pending Outreach', Opened_On__c = System.now()));
-        insert rows;
         DateTime same = DateTime.newInstanceGmt(System.today().addDays(-1), Time.newInstance(12, 0, 0, 0));
-        for (WCF_Outreach__c o : rows) Test.setCreatedDate(o.Id, same);
-        Test.setCreatedDate(rows[0].Id, same.addSeconds(1));   // a later one still comes, whatever its Id
-        // The one every test here starts with was opened just now, so it comes last.
+        for (Integer i = 0; i < 4; i++) rows.add(new WCF_Outreach__c(Contact__c = one.Id, Reason__c = 'New Interest', Status__c = 'Pending Outreach', Opened_On__c = System.now(),
+            App_Invite_On__c = i == 0 ? same.addSeconds(1) : same));   // a later one still comes, whatever its Id
+        insert rows;
+        // The one every test here starts with was marked just now, so it comes last.
         List<Object> rest = (List<Object>) call('interest', new Map<String, String>{ 'since' => WCF_AppApi.iso(same), 'after' => rows[2].Id }).get('items');
         System.assertEquals(3, rest.size());
         System.assertEquals(String.valueOf(rows[3].Id), ((Map<String, Object>) rest[0]).get('outreachId'));
@@ -391,9 +390,13 @@ private class WCF_MemberApiTest {
     @IsTest static void interestFormsWithTheExactContact() {
         String since = WCF_AppApi.iso(System.now().addMinutes(-10));
         Contact one = who('MemberApiOne'), two = who('MemberApiTwo');
-        insert new WCF_Outreach__c(Contact__c = two.Id, Reason__c = 'New Interest', Status__c = 'Pending Outreach', Opened_On__c = System.now());
-        insert new WCF_Outreach__c(Contact__c = two.Id, Reason__c = 'High-Risk Result', Status__c = 'Pending Outreach', Opened_On__c = System.now());
-        List<Object> items = (List<Object>) call('interest', new Map<String, String>{ 'since' => since }).get('items');
+        insert new WCF_Outreach__c(Contact__c = two.Id, Reason__c = 'New Interest', Status__c = 'Pending Outreach', Opened_On__c = System.now(), App_Invite_On__c = System.now());
+        insert new WCF_Outreach__c(Contact__c = two.Id, Reason__c = 'High-Risk Result', Status__c = 'Pending Outreach', Opened_On__c = System.now(), App_Invite_On__c = System.now());
+        // Salesforce emailed this one the questionnaire itself, so the app must never see it.
+        insert new WCF_Outreach__c(Contact__c = who('MemberApiTwin').Id, Reason__c = 'New Interest', Status__c = 'Pending Outreach', Opened_On__c = System.now());
+        Map<String, Object> answer = call('interest', new Map<String, String>{ 'since' => since });
+        List<Object> items = (List<Object>) answer.get('items');
+        System.assertEquals(new Set<String>{ 'followUps', 'asOf', 'ptsd', 'regulation', 'wellbeing' }, ((Map<String, Object>) answer.get('program')).keySet(), 'group figures only');
         System.assertEquals(2, items.size(), 'interest forms only');
         Map<Id, Map<String, Object>> byContact = new Map<Id, Map<String, Object>>();
         for (Object i : items) byContact.put((Id) ((Map<String, Object>) i).get('contactId'), (Map<String, Object>) i);
@@ -407,7 +410,32 @@ private class WCF_MemberApiTest {
         update new Contact(Id = one.Id, Interest_Notes__c = WCF_Outreach.BRIDGE_NOTE + ' 12/01');
         for (Object i : (List<Object>) call('interest', new Map<String, String>{ 'since' => since }).get('items'))
             if (((Map<String, Object>) i).get('contactId') == one.Id) System.assertEquals(false, ((Map<String, Object>) i).get('fromForm'));
-        System.assertEquals(0, ((List<Object>) call('interest', new Map<String, String>{ 'since' => WCF_AppApi.iso(System.now().addHours(1)) }).get('items')).size());
+        Map<String, Object> none = call('interest', new Map<String, String>{ 'since' => WCF_AppApi.iso(System.now().addHours(1)) });
+        System.assertEquals(0, ((List<Object>) none.get('items')).size());
+        System.assertEquals(false, none.containsKey('program'), 'not worked out when nobody is waiting');
+    }
+
+    @IsTest static void remindsOnlyWhoseFirstQuestionsAreOpen() {
+        Contact one = who('MemberApiOne'), two = who('MemberApiTwo');
+        update new List<Contact>{
+            new Contact(Id = one.Id, Interest_Date__c = Date.today().addDays(-4), Intake_Invited_On__c = Date.today().addDays(-4)),
+            new Contact(Id = two.Id, Interest_Date__c = Date.today().addDays(-4), Intake_Invited_On__c = Date.today().addDays(-4)) };
+        Map<String, Object> a = call('intake', new Map<String, String>{ 'contact' => one.Id });
+        System.assertEquals(new Set<String>{ 'contactId', 'remind', 'email', '_status' }, a.keySet());
+        System.assertEquals(one.Id, a.get('contactId'));
+        System.assertEquals(true, a.get('remind'));
+        System.assertEquals('zz.member.one@example.com', a.get('email'));
+        Map<String, Object> b = call('intake', new Map<String, String>{ 'contact' => two.Id });
+        System.assertEquals(false, b.get('remind'), 'answered already');
+        System.assertEquals(null, b.get('email'), 'no address without a reason');
+
+        for (Contact stop : new List<Contact>{ new Contact(Id = one.Id, HasOptedOutOfEmail = true), new Contact(Id = one.Id, HasOptedOutOfEmail = false, npsp__Do_Not_Contact__c = true),
+                new Contact(Id = one.Id, npsp__Do_Not_Contact__c = false, Interest_Notes__c = WCF_Outreach.BRIDGE_NOTE + ' 12/01') }) {
+            update stop;
+            System.assertEquals(false, call('intake', new Map<String, String>{ 'contact' => one.Id }).get('remind'), String.valueOf(stop));
+        }
+        System.assertEquals(400, call('intake', new Map<String, String>{ 'contact' => 'x' }).get('_status'));
+        System.assertEquals(400, call('intake', new Map<String, String>{ 'contact' => one.Id, 'more' => '1' }).get('_status'));
     }
 
     // =========================== "Ask WCF to call me" ===========================

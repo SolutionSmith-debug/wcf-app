@@ -24,6 +24,7 @@ import { accounts, accountStatus } from "./accounts";
 import { SEARCHABLE, isLocalhost, useMock } from "./data";
 import { handleSfError, isSfId, jsonObject, needsProfile, profilesOn, requireAppWrite, requireLogin, requireSession, source, validId, type C } from "./guard";
 import { chatDaily, pollUrgent } from "./chat";
+import { intakeRemindersDaily } from "./intake-reminders";
 import { pollInterest } from "./interest";
 import { googleMailCallback, mailSetup } from "./google-mail";
 import { readOutbox } from "./mail";
@@ -789,6 +790,7 @@ export default {
       await step("prune", () => prune(env));
       await step("watch", () => runWatch(env));
       await step("news", async () => { await forumNewsHourly(env); });
+      await step("intake", async () => { await intakeRemindersDaily(env); });
       // Dog record reminders again, if the 09:00 run couldn't read who is due: each email goes only on its own day, so
       // tomorrow's run can't make up for it. Never before that run, so the hour the emails go out stays the same.
       if (new Date(ctl.scheduledTime).getUTCHours() >= 10) await step("reminders", async () => { await dueRemindersDaily(env); });
