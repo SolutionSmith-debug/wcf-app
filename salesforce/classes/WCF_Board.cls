@@ -32,6 +32,8 @@ public without sharing class WCF_Board {
     // Internal paths. Each is switched on only around one change made by this class or WCF_BoardShare.
     public static Boolean internal = false;
     public static Boolean accessChecked = false;
+    /** On while WCF_BoardMeetings records what the board decided in a meeting or by written consent: that needs no review cycle first. */
+    public static Boolean fromMeeting = false;
     /** The key of the press that is being saved (WCF_SaveOnce). The triggers write it: nobody has access to that field. */
     public static String saveKey;
 
@@ -275,7 +277,7 @@ public without sharing class WCF_Board {
         }
         if (changed(i, o, CLOSEOUT)) {
             if (!sec) return 'secretary_only';
-            if (c == null || c.Status__c != CLOSED) return 'cycle_not_closed';
+            if (fromMeeting ? c != null && c.Status__c == ISSUED : c == null || c.Status__c != CLOSED) return 'cycle_not_closed';
             if (FORMAL.contains(o.Disposition__c) && changed(i, o, CLOSEOUT_FINAL)) return 'decision_is_final';
             String e = closeout(i, c);
             if (e != null) return e;
@@ -293,7 +295,7 @@ public without sharing class WCF_Board {
     public static String closeout(WCF_Board_Item__c i, WCF_Board_Cycle__c c) {
         String d = i.Disposition__c;
         if (d == null) return null;
-        Boolean committee = c.Kind__c == 'Committee';
+        Boolean committee = c != null && c.Kind__c == 'Committee';
         if (!(committee ? COMMITTEE_DISP : BOARD_DISP).contains(d)) return committee ? 'not_a_committee_disposition' : 'not_a_board_disposition';
         if ((i.Lane__c == 'Information' || i.Lane__c == 'Discussion') && !OPEN_ENDED.contains(d)) return 'lane_cannot_decide';
         if (FORMAL.contains(d)) {
@@ -343,7 +345,8 @@ public without sharing class WCF_Board {
             if (i.From_Request__c != null && (i.Disposition__c == 'Withdrawn' || i.Disposition__c == 'Information only')) back.put(i.From_Request__c, WCF_Approvals.WITHDRAWN);
             if (!FORMAL.contains(i.Disposition__c)) continue;
             WCF_Board_Cycle__c c = cycles.get(i.Cycle__c);
-            if (c != null && c.Kind__c == 'Board' && i.From_Request__c != null && (i.Disposition__c == 'Approved' || i.Disposition__c == 'Not approved')) {
+            // No cycle: a meeting of the board decided it.
+            if ((c == null || c.Kind__c == 'Board') && i.From_Request__c != null && (i.Disposition__c == 'Approved' || i.Disposition__c == 'Not approved')) {
                 back.put(i.From_Request__c, i.Disposition__c == 'Approved' ? WCF_Approvals.APPROVED : WCF_Approvals.DECLINED);
             }
             if (c != null && c.Kind__c == 'Committee' && i.Disposition__c == 'Recommended to the board') recommended.add(i);
@@ -579,12 +582,14 @@ public without sharing class WCF_Board {
     }
 
     // =========================== roster and recipients ===========================
+    static final List<String> ROSTER = new List<String>{ 'Name', 'Seat_Type__c', 'Office__c', 'Committees__c', 'Term_Start__c', 'Term_End__c', 'Active__c', 'Verified_Basis__c', 'Email__c', 'User__c', 'Verified_By__c', 'Verified_On__c', 'Voting__c' };
     public static void seatBefore(List<WCF_Board_Seat__c> rows, Map<Id, WCF_Board_Seat__c> old) {
         Boolean sec = secretary();
         for (WCF_Board_Seat__c s : rows) {
             WCF_Board_Seat__c o = old == null ? null : old.get(s.Id);
-            Boolean accessOnly = o != null && !changed(s, o, new List<String>{ 'Name', 'Seat_Type__c', 'Office__c', 'Committees__c', 'Term_Start__c', 'Term_End__c',
-                'Active__c', 'Verified_Basis__c', 'Email__c', 'User__c', 'Verified_By__c', 'Verified_On__c', 'Voting__c' });
+            // How far a board member has read the chat, or a seat that follows its person's record through a merge. Nothing on the roster itself.
+            if (o != null && (internal || WCF_PersonMerge.moving) && !changed(s, o, ROSTER)) continue;
+            Boolean accessOnly = o != null && !changed(s, o, ROSTER) && !changed(s, o, new List<String>{ 'Contact__c', 'App_Open__c' });
             if (!sec && !(accessOnly && accessChecked)) { s.addError('secretary_only'); continue; }
             if (s.Seat_Type__c == null) s.Seat_Type__c = 'Director';
             if (s.Office__c == null) s.Office__c = 'None';
@@ -600,6 +605,8 @@ public without sharing class WCF_Board {
             if (accessTouched && !accessChecked) { s.addError('access_check_required'); continue; }
             if (o != null && s.User__c != o.User__c && !accessChecked) { s.Access_Verified_On__c = null; s.Access_Verified_By__c = null; }
             if (s.Active__c != true) { s.Access_Verified_On__c = null; s.Access_Verified_By__c = null; }
+            // The board's pages in the app close with the seat, or when it is no longer verified.
+            if (s.Active__c != true || s.Verified_On__c == null) s.App_Open__c = false;
         }
     }
 

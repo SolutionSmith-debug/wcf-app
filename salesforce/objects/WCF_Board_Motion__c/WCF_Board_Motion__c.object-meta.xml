@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>A motion with its exact wording: voted on in a meeting with a quorum, or a written consent that needs every director's signature. No permission set opens this object: WCF_BoardMeetings alone decides who sees what.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Board Motion</label>
+    <nameField>
+        <displayFormat>MO-{0000}</displayFormat>
+        <label>Motion Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Board Motions</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Set_Needed__c</fullName>
+    <description>How many votes it needs, only when the bylaws ask for more than a majority of those present.</description>
+    <label>Set Needed</label>
+    <externalId>false</externalId>
+    <precision>5</precision>
+    <required>false</required>
+    <scale>0</scale>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

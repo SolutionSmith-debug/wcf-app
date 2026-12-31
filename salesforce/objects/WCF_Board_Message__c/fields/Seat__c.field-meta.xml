@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Seat__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>The board member who wrote it from their own account.</description>
+    <label>Seat</label>
+    <externalId>false</externalId>
+    <referenceTo>WCF_Board_Seat__c</referenceTo>
+    <relationshipName>WCF_Board_Messages</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

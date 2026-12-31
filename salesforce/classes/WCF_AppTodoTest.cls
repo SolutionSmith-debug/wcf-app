@@ -173,7 +173,7 @@ private class WCF_AppTodoTest {
         Map<String, Object> d = listFor(plain('todoplain'));
         Map<String, Object> areas = (Map<String, Object>) d.get('areas');
         System.assertEquals(new List<Object>(), d.get('failed'), JSON.serialize(d));
-        for (String k : new List<String>{ 'boardNotes', 'binders', 'missedSessions', 'recordings', 'weeklyChecks', 'classQuestions', 'classRecords', 'quizzes', 'dogQuestions', 'uploads', 'sessions', 'heats', 'feedingPlans', 'paidApps', 'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck', 'formErrors', 'registrations', 'cards', 'invoices', 'feedback' })
+        for (String k : new List<String>{ 'boardNotes', 'boardMeetings', 'binders', 'missedSessions', 'recordings', 'weeklyChecks', 'classQuestions', 'classRecords', 'quizzes', 'dogQuestions', 'uploads', 'sessions', 'heats', 'feedingPlans', 'paidApps', 'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck', 'formErrors', 'registrations', 'cards', 'invoices', 'feedback' })
             System.assert(!areas.containsKey(k), k + ' should be left out: ' + JSON.serialize(d));
         System.assertEquals(0, rows(d, 'approvals').size());
     }
@@ -275,7 +275,7 @@ private class WCF_AppTodoTest {
         Test.stopTest();
         for (String k : new List<String>{ 'grants', 'recurring', 'thanks', 'giftCheck' }) System.assert(!none.containsKey(k), k);
         // Board items and volunteer check-ins belong to roles this person doesn't hold: left out, not broken.
-        for (String k : new List<String>{ 'boardActions', 'boardNotes', 'volunteerHours', 'hoursToApprove' }) System.assert(!none.containsKey(k), k);
+        for (String k : new List<String>{ 'boardActions', 'boardNotes', 'boardMeetings', 'volunteerHours', 'hoursToApprove' }) System.assert(!none.containsKey(k), k);
     }
 
     @IsTest static void volunteersWithoutHoursWaitAfterTheEvent() {

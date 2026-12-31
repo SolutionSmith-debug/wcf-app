@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Zoom_Starts_At__c</fullName>
+    <description>The time Zoom was last given, so a changed time shows until Zoom has it too.</description>
+    <label>Zoom Starts At</label>
+    <externalId>false</externalId>
+    <required>false</required>
+    <type>DateTime</type>
+</CustomField>
