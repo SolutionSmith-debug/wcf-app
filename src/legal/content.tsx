@@ -444,11 +444,6 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             and it is cleared when you send that quiz.
           </li>
           <li>
-            <strong>Your Zoom class inside the app.</strong> If you join a class here instead of in Zoom&rsquo;s own app, Zoom&rsquo;s call
-            screen loads on our page and may keep items of its own in the browser, such as sound and video settings. They
-            aren&rsquo;t used for advertising. &ldquo;Join on Zoom&rdquo; opens the class outside this app instead.
-          </li>
-          <li>
             <strong>Workbook words not saved yet.</strong> What a member types in a workbook box is kept in that tab until they save it, so a page that
             reloads doesn&rsquo;t lose it. It is never sent to WCF before it is saved. Saving it, signing out or closing the tab clears it.
           </li>
@@ -568,15 +563,6 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           including how much of the recording you have watched. If nothing was recorded for a session,
           it says so and doesn&rsquo;t count it as missed. Your pages never show anyone else&rsquo;s
           attendance, other members never see yours, and this website keeps no copy of it.
-        </p>
-        <h2>Your Zoom class inside the app</h2>
-        <p>
-          On a class night you can join with &ldquo;Join on Zoom&rdquo;, or here, beside your workbook. If you join here, Zoom&rsquo;s
-          call screen loads in this page. Your browser asks before it uses your camera or microphone, and your picture and
-          sound go to Zoom, not through this website. Zoom gets your first name and last initial, the email address you are
-          registered for the class with, your internet address and details about your browser, under{" "}
-          <a href="https://www.zoom.com/en/trust/privacy/privacy-statement/" target="_blank" rel="noopener">Zoom&rsquo;s privacy statement<span className="sr-only"> (opens in a new tab)</span></a>.
-          Class sessions are recorded on Zoom whichever way you join. What you write in your workbook doesn&rsquo;t go to Zoom.
         </p>
         <h2>Your certificate and binder address</h2>
         <p>
@@ -914,7 +900,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             only the point, from WCF&rsquo;s server: never your ZIP code, your name or anything about your account. The ZIP code
             isn&rsquo;t saved anywhere, not even in the activity log.
           </li>
-          <li><strong>Zoom</strong> (&ldquo;Join on Zoom&rdquo; and Zoom&rsquo;s test meeting), <strong>Google Chat</strong> (your team), and <strong>Google Maps</strong> and <strong>VA.gov</strong> (directions and details on Help near you, and directions to a WCF event) open in their own pages when you choose those links, under their own privacy notices. This website sends them nothing about you. A class you join inside the app is different: see &ldquo;Your Zoom class inside the app&rdquo; above.</li>
+          <li><strong>Zoom</strong> (your class and Zoom&rsquo;s test meeting), <strong>Google Chat</strong> (your team), and <strong>Google Maps</strong> and <strong>VA.gov</strong> (directions and details on Help near you, and directions to a WCF event) open in their own pages when you choose those links, under their own privacy notices. This website sends them nothing about you.</li>
           <li>
             <strong>YouTube</strong> shows the exercise videos on the Fitness page, only once you press play. Your browser then loads the
             video from YouTube, a Google service, which receives your internet address, details about your browser, which video you

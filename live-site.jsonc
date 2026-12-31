@@ -18,8 +18,8 @@
     "MEMBER_FITNESS": "1",
     "MEMBER_LABS": "1",
     "MEMBER_WORKBOOK": "1",
-    // The Zoom class inside the app (Seth, Dec 31 2026: "Let's go ahead and get this functionality on the live app as well."). Shows once both Zoom keys are saved.
-    "ZOOM_IN_APP": "1",
+    // The Zoom class inside the app: being tried on the dev site. Off until Seth says yes and the member notices describe it.
+    "ZOOM_IN_APP": "0",
     // Off until a clinical reviewer signs off on how check-ins are compared.
     "MEMBER_PROGRESS": "0",
     // Off until a vet has read the food guide.
