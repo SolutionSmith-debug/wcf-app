@@ -1,5 +1,6 @@
 // The staff calls for running a class (worker/run-class.ts), and what to say when one doesn't work.
 import { ApiError, SIGNED_OUT_EVENT, errorText, send } from "./api";
+import type { CallRoom } from "./class-call";
 import { PICTURE_MAX, PICTURE_SIDE, type Deck, type DeckInput, type RunClass } from "./run-class";
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -16,6 +17,7 @@ export const runApi = {
   board: (cohort: string | null) => call<RunClass>(cohort ? `?cohort=${encodeURIComponent(cohort)}` : ""),
   zoom: (cohort: string) => post<{ ok: true }>("/zoom", { cohort }),
   start: (cohort: string) => post<{ url: string }>("/start", { cohort }),
+  room: (cohort: string) => post<CallRoom>("/room", { cohort }),
   deck: (week: number, version?: string) => call<Deck>(`/slides/${week}${version ? `?version=${encodeURIComponent(version)}` : ""}`),
   save: (week: number, d: DeckInput) => post<Deck>(`/slides/${week}`, d),
   picture: async (week: number, jpeg: Blob): Promise<string> => (await call<{ id: string }>(`/picture/${week}`, { method: "POST", body: jpeg, headers: { "Content-Type": "image/jpeg" } })).id,

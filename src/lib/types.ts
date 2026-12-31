@@ -347,6 +347,8 @@ export interface MemberHome {
 export type SessionWhen = "past" | "today" | "next" | "later";
 export type CheckinState = "done" | "open" | "later" | "closed";
 export interface MemberClass {
+  /** Tonight's class can be opened inside the app here (ZOOM_IN_APP). */
+  callOpen?: boolean;
   cohort: null | {
     name: string;
     state: "planned" | "active" | "finished";

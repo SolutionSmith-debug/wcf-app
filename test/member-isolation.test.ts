@@ -4353,6 +4353,56 @@ describe("workouts members build: their own only, until they share one", () => {
   });
 });
 
+describe("the class on Zoom inside the app: only a member's own registration, on the day", () => {
+  const ez: Env = { ...e, ZOOM_IN_APP: "1", ZOOM_SDK_KEY: "made-up-key", ZOOM_SDK_SECRET: "made-up-secret" };
+  const R = "/api/member/class-call";
+  const tonight = (id: string, tk: string, name: string, over: Record<string, unknown> = {}) => {
+    const r = classRecord(id, tk);
+    return { ...r, cohort: { ...r.cohort, sessions: [{ week: 1, date: todayEt() }], joinUrl: `https://us06web.zoom.us/w/93000000000?tk=${tk}`, zoomName: name, zoomEmail: `${tk.toLowerCase()}@example.org`, ...over } };
+  };
+  beforeEach(() => {
+    part[CONTACT_A] = { ...part[CONTACT_A], program: true };
+    part[CONTACT_B] = { ...part[CONTACT_B], program: true };
+    classes[CONTACT_A] = tonight(CONTACT_A, "ANN", "Ann E.");
+    classes[CONTACT_B] = tonight(CONTACT_B, "BO", "Bo E.");
+  });
+
+  it("isn't there unless it is switched on, needs a sign-in, and stays away from volunteers and donors", async () => {
+    salesforce();
+    expect((await (await join(CONTACT_A, "ann@example.org", { ...e, ZOOM_IN_APP: "0" })).go(R)).status).toBe(503);
+    expect((await new Browser(ez).go(R)).status).toBe(401);
+    part[CONTACT_B] = { ...part[CONTACT_B], program: false };
+    expect((await (await join(CONTACT_B, "bo@example.org", ez)).go(R)).status).toBe(404);
+  });
+
+  it("gives each member their own registration as someone in the class, whoever they ask for", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org", ez), b = await join(CONTACT_B, "bo@example.org", ez);
+    const room = await (await a.go(R, { headers: { "X-Contact-Id": CONTACT_B } })).json<Record<string, string>>();
+    expect(room).toEqual({ key: "made-up-key", signature: expect.any(String), meeting: "93000000000", pass: "", name: "Ann E.", email: "ann@example.org", tk: "ANN", zak: "" });
+    expect(JSON.parse(atob(room.signature.split(".")[1]))).toMatchObject({ mn: "93000000000", role: 0 });
+    expect(await (await b.go(R)).json()).toMatchObject({ name: "Bo E.", tk: "BO" });
+    for (const q of ["contact", "contactId", "meeting", "role"]) expect((await a.go(`${R}?${q}=${CONTACT_B}`)).status, q).toBe(400);
+    const mine = await (await a.go("/api/member/class")).json<{ callOpen?: boolean }>();
+    expect(mine.callOpen).toBe(true);
+    expect(JSON.stringify(mine)).not.toMatch(/ann@example|Ann E/);
+    // An answer about someone else opens nothing.
+    classes[CONTACT_A] = tonight(CONTACT_B, "BO", "Bo E.");
+    expect((await a.go(R)).status).toBe(502);
+  });
+
+  it("opens only on the day of a session, for a class still running, with a link of their own", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org", ez);
+    for (const over of [{ sessions: [{ week: 1, date: "2026-01-06" }] }, { finished: true }, { joinUrl: null }, { joinUrl: "https://us06web.zoom.us/s/93000000000?zak=HOST" }, { joinUrl: "https://zoom.example.org/w/93000000000?tk=ANN" }]) {
+      classes[CONTACT_A] = tonight(CONTACT_A, "ANN", "Ann E.", over);
+      const r = await a.go(R);
+      expect(r.status, JSON.stringify(over)).toBe(409);
+      expect(await r.json()).toEqual({ error: "no_call" });
+    }
+  });
+});
+
 describe("the workbook: a member reaches only what they wrote", () => {
   const ew: Env = { ...e, MEMBER_WORKBOOK: "1" };
   const W = "/api/member/workbook", NOTE_A = "a5NWK0000000N1AAAA", NOTE_B = "a5NWK0000000N2AAAA", PROMPT = "a5QWK0000000P1AAAA";

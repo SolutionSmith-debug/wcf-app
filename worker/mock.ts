@@ -635,7 +635,7 @@ export function mockMemberClass(contactId: string, today: string): Record<string
       name: graduate ? "Sample Cohort (November)" : "Sample Cohort (January)", status: graduate ? "Completed" : "Active", finished: graduate, startDate: day(first), endDate: day(first + 42),
       startTime: "19:00", minutes: 90,
       sessions: SAMPLE_WEEKS.map((_, i) => ({ week: i + 1, date: day(first + 7 * i) })),
-      joinUrl: "https://example.zoom.us/w/0000000000?tk=SAMPLE", team: "Bravo", teamChatUrl: "https://chat.google.com/room/SAMPLE",
+      joinUrl: "https://example.zoom.us/w/0000000000?tk=SAMPLE", zoomName: "Sample P.", zoomEmail: "sample@example.org", team: "Bravo", teamChatUrl: "https://chat.google.com/room/SAMPLE",
       zoomTestedOn: sampleZoom.get(contactId) ?? null,
     },
     checkins: [

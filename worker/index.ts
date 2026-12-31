@@ -52,6 +52,7 @@ import { signup } from "./signup";
 import { forum } from "./forum";
 import { forumNewsHourly } from "./forum-news";
 import { forumStaff } from "./forum-staff";
+import { ROOM_CSP, callOpen, callPage, isRoom } from "./class-call";
 import { floodGate } from "./flood";
 import { forumVideo } from "./forum-video";
 import { memberFood, staffFood } from "./dog-food";
@@ -173,6 +174,9 @@ function withSiteImages(csp: string, site: string | undefined): string {
   }
 }
 
+// Frames our own Zoom room too, only where that is switched on (class-call.ts).
+const withRoom = (csp: string): string => csp.replace("frame-src ", "frame-src 'self' ");
+
 // Local dev only: Vite's React refresh needs one inline script. Never on a real host.
 const CSP_LOCAL = CSP.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'").replace("connect-src 'self'", "connect-src 'self' ws://localhost:*");
 
@@ -180,20 +184,22 @@ app.use("*", async (c, next) => {
   await next();
   const h = new Headers(c.res.headers);
   const local = isLocalhost(c.req.url);
-  h.set("X-Frame-Options", "DENY");
   h.set("X-Content-Type-Options", "nosniff");
   h.set("Referrer-Policy", "same-origin");
   h.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   // A file someone uploaded (an /api/ answer with Content-Disposition) is never run as a page, whatever is inside it.
   const path = new URL(c.req.url).pathname;
-  // The camera only for the event check-in pages, where staff scan volunteer passes (opened with a full page load).
+  const calls = callOpen(c.env), room = calls && isRoom(path), call = calls && callPage(path);
+  h.set("X-Frame-Options", room ? "SAMEORIGIN" : "DENY");
+  // The camera only for the event check-in pages, where staff scan volunteer passes (opened with a full page load), and with the microphone and
+  // screen sharing for the pages that can hold the Zoom class, where that is on.
   // Location only on the member side, where a dog handler can press a button to log where they trained. The browser still asks them.
-  h.set("Permissions-Policy", `camera=${path.startsWith("/check-in/") ? "(self)" : "()"}, microphone=(), geolocation=${path.startsWith("/member") ? "(self)" : "()"}`);
+  h.set("Permissions-Policy", `camera=${call || path.startsWith("/check-in/") ? "(self)" : "()"}, microphone=${call ? "(self)" : "()"}, ${call ? "display-capture=(self), " : ""}geolocation=${path.startsWith("/member") ? "(self)" : "()"}`);
   // A dog's emergency page is for whoever has the patch, never for a search engine.
   if (path === "/tag" || path.startsWith("/api/tag/")) h.set("X-Robots-Tag", "noindex, nofollow");
   const file = path.startsWith("/api/") && h.has("Content-Disposition");
   const csp = [...new Set([c.env.WP_SITE, c.env.WC_URL])].reduce(withSiteImages, local ? CSP_LOCAL : CSP);
-  h.set("Content-Security-Policy", file ? "default-src 'none'; sandbox" : csp);
+  h.set("Content-Security-Policy", file ? "default-src 'none'; sandbox" : room ? ROOM_CSP : calls ? withRoom(csp) : csp);
   if (path.startsWith("/api/") || path.startsWith("/auth/") || path.startsWith("/oauth/") || path === "/mcp" || path.startsWith("/.well-known/")) {
     h.set("Cache-Control", "no-store");
   }
@@ -742,6 +748,8 @@ app.all("*", (c, next) => (isDogPath(c.req.url) ? dogFiles(c, next) : next()));
 
 // SPA + static assets
 app.get("*", async (c) => {
+  // Zoom's screen isn't there at all where the class can't open in the app.
+  if (isRoom(c.req.path) && !callOpen(c.env)) return c.text("Not found", 404);
   const res = await c.env.ASSETS.fetch(c.req.raw);
   if (!/^\/finance(\/|$)/.test(c.req.path)) return res;
   // Browsers keep nothing of a page that shows QuickBooks figures: Intuit's security rules ask for it.

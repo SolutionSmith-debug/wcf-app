@@ -58,6 +58,22 @@ describe("running a class", () => {
     for (const p of ["/start", "/zoom", "/slides/1"]) expect((await post(cookie, p, { cohort: K }, false)).status).toBe(403);
   });
 
+  it("opens inside the app only where that is on, as the host, and logs neither the key nor the signature", async () => {
+    world();
+    const cookie = await signIn(), on = { ...e, ZOOM_IN_APP: "1", ZOOM_SDK_KEY: "made-up-key", ZOOM_SDK_SECRET: "made-up-secret" };
+    const room = (env2: typeof e, c: string | undefined, body: unknown) => call(env2, `${APP}/api/run-class/room`, { cookie: c, method: "POST", write: true, body: JSON.stringify(body) });
+    expect((await room({ ...e, ZOOM_IN_APP: "0" }, cookie, { cohort: K })).status).toBe(503);
+    expect((await room(on, undefined, { cohort: K })).status).toBe(401);
+    expect((await room(on, cookie, { cohort: K, role: 1 })).status).toBe(400);
+    const r = await (await room(on, cookie, { cohort: K })).json<Record<string, string>>();
+    expect(r).toEqual({ key: "made-up-key", signature: expect.any(String), meeting: "91234567890", pass: "", name: "Pat Staff", email: "", tk: "", zak: "SECRET-HOST-KEY" });
+    answers.start = () => json({ error: "not_tonight" }, 409);
+    expect((await room(on, cookie, { cohort: K })).status).toBe(409);
+    const kept = await log();
+    expect(kept.slice(-2)).toMatchObject([{ action: "run_class.start", record_id: K, outcome: "ok" }, { outcome: "denied" }]);
+    expect(JSON.stringify(kept)).not.toMatch(/SECRET|made-up|zoom\.us/);
+  });
+
   it("shows seven weeks, and nothing Salesforce shouldn't have sent", async () => {
     world();
     const res = await get(await signIn(), `?cohort=${K}`), d = await res.json<RunClass>();

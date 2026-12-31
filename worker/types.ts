@@ -127,6 +127,11 @@ export interface Env {
   DOG_EMERGENCY?: string;
   /** "1" = members can write in the lessons (worker/workbook.ts). Only once WCF_Workbook, WCF_MemberWorkbook, WCF_AppWorkbook and their objects are in that org. */
   MEMBER_WORKBOOK?: string;
+  /** "1" = the Zoom class can open inside the app (worker/class-call.ts). The dev site only until Seth says otherwise. Needs both keys below. */
+  ZOOM_IN_APP?: string;
+  /** The client id and secret of WCF's Zoom app that has the Meeting SDK switched on. Secrets, not vars. */
+  ZOOM_SDK_KEY?: string;
+  ZOOM_SDK_SECRET?: string;
   /** "1" = "Since you started" shows on the Check-in page (worker/postclass.ts). Only once a clinical reviewer has signed off on the comparison. */
   MEMBER_PROGRESS?: string;
   /** Where members email a workout they want added to Fitness: WCF Admin. Set in wrangler.local.jsonc, never committed. Unset = WCF's info address. */
@@ -260,6 +265,8 @@ export type CheckinState = "done" | "open" | "later" | "closed";
  * cohort is null when they aren't in a class yet (or were withdrawn: that reads like a decline, so it isn't shown).
  */
 export interface MemberClass {
+  /** Tonight's class can be opened inside the app here (ZOOM_IN_APP). */
+  callOpen?: boolean;
   cohort: null | {
     name: string;
     state: "planned" | "active" | "finished";

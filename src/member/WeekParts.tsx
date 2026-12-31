@@ -4,20 +4,26 @@ import { BRANCHES, branchName, cueWeeks, lessonHref, type Branch, type Carried, 
 import { memberApi } from "./api";
 import { OutLink, longDay, useMemberRead } from "./parts";
 
+/** The class open on this page, beside the workbook (src/components/ClassCall.tsx). */
+export const callHref = (week: number): string => `${lessonHref("class", week)}?call=1`;
+export const callHere = (): boolean => new URLSearchParams(location.search).get("call") === "1";
+
 // What stands around the questions in one week of the workbook (A.J.'s participant workbook, Dec 29 2026).
 
 /** The day of this week's class, with Zoom on the day itself. ready: known, or not to be had, so nothing on the page jumps later. finished: they come back to look something up. */
-export function useSession(week: number, onEnd: (why: string) => void): { ready: boolean; finished: boolean; line: ReactNode } {
+export function useSession(week: number, onEnd: (why: string) => void): { ready: boolean; finished: boolean; line: ReactNode; join: string | null } {
   const r = useMemberRead(memberApi.myClass, onEnd), k = r.data?.cohort;
   const s = k && k.state !== "finished" ? k.sessions.find((x) => x.week === week) : undefined;
   const today = s?.when === "today" && !s.canRate;
   return {
     ready: r.data !== null || r.problem !== null,
     finished: k?.state === "finished",
+    join: k?.joinUrl ?? null,
     line: k && s && s.when !== "past" && (
       <p className="book-when">
         <span>{today ? <strong>Class today</strong> : longDay(s.date)}{k.time && `, ${k.time}`}</span>
-        {today && k.joinUrl && <OutLink href={k.joinUrl} className="btn-line" what="opens Zoom in a new tab">Join on Zoom</OutLink>}
+        {today && k.joinUrl && !callHere() && r.data?.callOpen && <a className="btn-red" href={callHref(week)} onClick={onLink}>Join here</a>}
+        {today && k.joinUrl && !callHere() && <OutLink href={k.joinUrl} className="btn-line" what="opens Zoom in a new tab">Join on Zoom</OutLink>}
       </p>
     ),
   };

@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { defineConfig, type Plugin } from "vite";
@@ -30,6 +30,26 @@ function receiptReaderFiles(): Plugin {
 }
 
 /**
+ * Zoom's own web screen for the class inside the app (its Meeting SDK, src/components/ClassCall.tsx), served by this app and never from
+ * another site. Copied out of node_modules into public/zoom-room/sdk/ (not committed), English only, and downloaded only when a call opens.
+ */
+function zoomRoomFiles(): Plugin {
+  return {
+    name: "wcf-zoom-room-files",
+    buildStart() {
+      const from = join(import.meta.dirname, "node_modules/@zoom/meetingsdk"), out = join(import.meta.dirname, "public/zoom-room/sdk"), mark = join(out, "version.txt");
+      const version = (JSON.parse(readFileSync(join(from, "package.json"), "utf8")) as { version: string }).version;
+      if (existsSync(mark) && readFileSync(mark, "utf8") === version) return;
+      rmSync(out, { recursive: true, force: true });
+      cpSync(join(from, "dist/ui"), join(out, "ui"), { recursive: true });
+      cpSync(join(from, "dist/lib"), join(out, "lib"), { recursive: true, filter: (f) => !/[\\/]lang[\\/](?!en-US)/.test(f) });
+      copyFileSync(join(from, `dist/zoom-meeting-${version}.min.js`), join(out, "zoom-meeting.min.js"));
+      writeFileSync(mark, version);
+    },
+  };
+}
+
+/**
  * For the accessibility check only (SAMPLE_CLOCK=1, never a deploy). A built Worker has no clock until its first request, so sample
  * data that works out its dates as it loads would land in 1970. This gives it the time of the build until the real clock runs.
  */
@@ -52,5 +72,5 @@ function sampleClock(): Plugin {
 // inside the Vite dev server and serves the SPA, with D1 simulated locally
 // (Miniflare). `vite dev` / `vite build` / `vite preview` need NO Cloudflare token.
 export default defineConfig({
-  plugins: [receiptReaderFiles(), ...(process.env.SAMPLE_CLOCK === "1" ? [sampleClock()] : []), react(), cloudflare()],
+  plugins: [receiptReaderFiles(), zoomRoomFiles(), ...(process.env.SAMPLE_CLOCK === "1" ? [sampleClock()] : []), react(), cloudflare()],
 });

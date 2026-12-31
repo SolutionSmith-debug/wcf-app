@@ -2,6 +2,7 @@
 // limited Salesforce user (client credentials) that can run the Apex classes WCF_MemberApi and
 // WCF_MemberApplication and nothing else: it has no access to any object, so its key opens no records on its own.
 
+import { callOpen, roomFor } from "./class-call";
 import { mac, open, seal } from "./crypto";
 import { readAgain } from "./d1-read";
 import { icsClock, icsDay, icsFile, icsStamp, icsText } from "./ics";
@@ -11,6 +12,7 @@ import { SalesforceError, isSalesforceHost } from "./salesforce";
 import { isPhotoId, withPhotoRefs } from "./photo-data";
 import { now } from "./session";
 import type { CheckinState, Env, MemberCall, MemberClass, MemberClassmates, MemberCourse, MemberGraduates, MemberHome, Rating, SessionWhen } from "./types";
+import type { CallRoom } from "../src/lib/class-call";
 import { DOG_STAGES, FOLLOW_UP_WAVES, RES_STAGES, type FollowUp } from "../src/lib/journey";
 
 const BASE = "/services/apexrest/wcfmember/v1";
@@ -335,7 +337,20 @@ async function rawClass(env: Env, contactId: string, mock: boolean, today: strin
 /** The signed-in member's own class and check-ins. */
 export async function memberClass(env: Env, contactId: string, mock: boolean): Promise<MemberClass> {
   const today = todayEt();
-  return shapeClass(await rawClass(env, contactId, mock, today), today, clockEt());
+  return { ...shapeClass(await rawClass(env, contactId, mock, today), today, clockEt()), ...(callOpen(env) ? { callOpen: true } : {}) };
+}
+
+/**
+ * Tonight's Zoom class for the signed-in member, to open inside the app (class-call.ts): their own link, on the day of a session only. The
+ * name and address are the ones on their own record, which is how Zoom tells WCF who came.
+ */
+export async function memberRoom(env: Env, contactId: string, mock: boolean): Promise<CallRoom> {
+  if (!callOpen(env)) throw new MemberServiceOff();
+  const today = todayEt(), raw = await rawClass(env, contactId, mock, today), k = shapeClass(raw, today).cohort, own = obj(raw.cohort);
+  if (!k?.joinUrl || k.state === "finished" || !k.sessions.some((s) => s.when === "today")) throw new MemberRefused("no_call");
+  const room = await roomFor(env, k.joinUrl, "member", { name: str(own?.zoomName, 60) ?? "WCF member", email: str(own?.zoomEmail, 200) ?? "" });
+  if (!room) throw new MemberRefused("no_call");
+  return room;
 }
 
 // ── "Ask WCF to call me" ─────────────────────────────────────────────────────

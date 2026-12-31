@@ -78,7 +78,7 @@ export function sampleZoom(id: string): void {
 export function sampleStart(id: string) {
   const now = Date.now(), c = find(id);
   if (!nights(c).some((n) => n.opens && n.closes && Date.parse(n.opens) <= now && now < Date.parse(n.closes))) throw new SalesforceError("upstream", "salesforce 409", null, { error: "not_tonight" });
-  return { url: `https://zoom.us/s/${c.meeting}?sample=1` };
+  return { url: `https://zoom.us/s/${c.meeting}?zak=SAMPLE` };
 }
 export function sampleDeck(week: number, version: string | null) {
   const all = decks.get(week) ?? [], d = version ? all.find((x) => x.id === version) : all[0];

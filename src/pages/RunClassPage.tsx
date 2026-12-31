@@ -82,6 +82,7 @@ function Tonight({ d, id, night, now }: { d: RunClass; id: string; night: ClassN
       <p>{[longDay(night.date), easternTime(night.at)].filter(Boolean).join(", ")}{d.cohort!.minutes && night.at ? ` (${d.cohort!.minutes} minutes)` : ""}</p>
       <p className="form-actions">
         <button type="button" className="btn-red" disabled={!open || !d.zoom.meeting || busy} aria-describedby="rc-start-h" onClick={() => void start()}>{busy ? "Opening Zoom…" : "Start the class on Zoom"}</button>
+        {d.callOpen && open && d.zoom.meeting && <a className="btn-line" href={`/resiliency/present?week=${night.week}&call=${encodeURIComponent(id)}`} target="_blank" rel="noreferrer">Start it here, beside the slides<span className="sr-only"> (opens a new tab)</span></a>}
         {deck.slides > 0 ? <SlideShowButton week={night.week} label={`Present the Week ${night.week} slides`} /> : <a className="btn-line" href={slidesHref(night.week)} onClick={onLink}>Add the Week {night.week} slides</a>}
         <a className="btn-line" href={briefHref(id, night.week)} onClick={onLink}>Time the Mission Brief</a>
         <a className="btn-line" href={peopleHref(id)} onClick={onLink}>See who&rsquo;s in the class</a>

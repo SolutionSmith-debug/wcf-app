@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../lib/api";
+import { BUSY_EVENT } from "../lib/busy";
 import { memberApi } from "./api";
 import { KEPT_EVENT } from "./keep-page";
 
 const WARN_S = 5 * 60;
 const PING_EVERY_MS = 4 * 60 * 1000;
-/** Fired by a page that is busy sending files. */
-export const BUSY_EVENT = "wcf:busy";
 
 /**
  * Keeps an active member signed in and warns a quiet one five minutes before sign-out.

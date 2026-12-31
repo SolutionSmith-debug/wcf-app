@@ -1,5 +1,6 @@
 import "../styles/workbook.css";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ClassCall } from "../components/ClassCall";
 import { ReadWords } from "../components/ReadBlocks";
 import { JumpTo } from "../components/Section";
 import { ApiError } from "../lib/api";
@@ -12,8 +13,8 @@ import {
 import { memberApi, memberError } from "./api";
 import { draftsOf, type Drafts } from "./book-drafts";
 import { Sure, SupportNote, useActs, whichDay } from "./forum-parts";
-import { Message, useMemberRead } from "./parts";
-import { BranchCues, CarriedForward, WeekCheck, useSession } from "./WeekParts";
+import { Message, OutLink, useMemberRead } from "./parts";
+import { BranchCues, CarriedForward, WeekCheck, callHere, useSession } from "./WeekParts";
 import { BookFrontPage, WholeBookPage, useOpened } from "./WorkbookGuide";
 
 type Slide = { n: number; title: string };
@@ -309,13 +310,19 @@ function WeekBookPage({ week, onEnd }: { week: number; onEnd: (why: string) => v
   // Once both are known, so the note box is never pushed down from under a thumb.
   const page = session.ready ? book.page : null;
   useAtHash(page !== null);
+  // Another week's page would end the call, so those links wait until it is over.
+  const call = callHere();
   return (
     <>
+      {call && (
+        <ClassCall load={memberApi.classCall} errorText={memberError}
+          outside={session.join && <OutLink className="link-btn" href={session.join} what="opens Zoom in a new tab">Join on Zoom instead</OutLink>} />
+      )}
       <h1>Week {week} workbook</h1>
       {page?.title && <p className="lede">{page.title}</p>}
-      <nav className="book-weeks" aria-label="Weeks">
+      {!call && <nav className="book-weeks" aria-label="Weeks">
         {lessonsOf("class").map((w) => <a key={w} href={lessonHref("class", w)} onClick={onLink} className="chip" aria-current={w === week ? "page" : undefined}><span className="sr-only">Week </span>{w}</a>)}
-      </nav>
+      </nav>}
       {!page && !book.problem && <p className="empty">Loading…</p>}
       {book.problem === "off" && <p className="notice-plain">Your workbook will open here soon.</p>}
       <Down book={book} />
@@ -324,7 +331,7 @@ function WeekBookPage({ week, onEnd }: { week: number; onEnd: (why: string) => v
           {session.line}
           <ReadBy />
           <WeekThree book={book} page={page} finished={session.finished} />
-          <WeekCheck week={week} onEnd={onEnd} />
+          {!call && <WeekCheck week={week} onEnd={onEnd} />}
         </>
       )}
     </>

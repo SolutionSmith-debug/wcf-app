@@ -15,7 +15,7 @@ import { Message, longDay, useAction, useMemberRead } from "./parts";
 import { DogName } from "./DogName";
 import { DueReminders } from "./Reminders";
 import { guessType, sendFile, sendMedia, shrinkPhoto } from "./upload";
-import { BUSY_EVENT } from "./useStaySignedIn";
+import { BUSY_EVENT } from "../lib/busy";
 
 const todayEt = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 const dayAfter = (day: string) => new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);

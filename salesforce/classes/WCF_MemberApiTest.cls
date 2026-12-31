@@ -15,7 +15,7 @@ private class WCF_MemberApiTest {
         insert new Assessment_Result__c(Contact__c = cs[1].Id, Assessment_Wave__c = 'Baseline', Administration_Date__c = Date.today().addDays(-3));
     }
 
-    static Contact who(String last) { return [SELECT Id, FirstName FROM Contact WHERE LastName = :last LIMIT 1]; }
+    static Contact who(String last) { return [SELECT Id, FirstName, Email FROM Contact WHERE LastName = :last LIMIT 1]; }
 
     static Map<String, Object> call(String path, Map<String, String> params) {
         RestRequest req = new RestRequest();
@@ -170,7 +170,7 @@ private class WCF_MemberApiTest {
         System.assertEquals(one.Id, a.get('contactId'));
         System.assertEquals(new Set<String>{ 'contactId', 'cohort', 'checkins', 'course', 'ratings', '_status' }, a.keySet());
         Map<String, Object> ca = (Map<String, Object>) a.get('cohort');
-        System.assertEquals(new Set<String>{ 'name', 'status', 'finished', 'startDate', 'endDate', 'startTime', 'minutes', 'sessions', 'joinUrl', 'team', 'teamChatUrl', 'zoomTestedOn' }, ca.keySet(),
+        System.assertEquals(new Set<String>{ 'name', 'status', 'finished', 'startDate', 'endDate', 'startTime', 'minutes', 'sessions', 'joinUrl', 'team', 'teamChatUrl', 'zoomTestedOn', 'zoomName', 'zoomEmail' }, ca.keySet(),
             'no facilitator, classmates or attendance');
         System.assertEquals('Member Api Cohort', ca.get('name'));
         System.assertEquals(false, ca.get('finished'));
@@ -179,6 +179,9 @@ private class WCF_MemberApiTest {
         System.assertEquals(7, ((List<Object>) ca.get('sessions')).size());
         System.assertEquals(String.valueOf(first), ((Map<String, Object>) ((List<Object>) ca.get('sessions'))[0]).get('date'));
         System.assertEquals('https://us06web.zoom.us/w/1?tk=ONE', ca.get('joinUrl'));
+        System.assertNotEquals(null, one.Email);
+        System.assertEquals(one.Email, ca.get('zoomEmail'), 'their own address only');
+        System.assertEquals('M.', ((String) ca.get('zoomName')).right(2), 'last initial, never the whole last name');
         System.assertEquals('Bravo', ca.get('team'));
         System.assertEquals('https://chat.google.com/room/BRAVO', ca.get('teamChatUrl'), 'their own team chat only');
         List<Object> ka = (List<Object>) a.get('checkins');

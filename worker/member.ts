@@ -23,7 +23,7 @@ import {
   labelOf, startCode, tidyDevices, uncount, useCode, type MC,
 } from "./member-store";
 import {
-  MemberRefused, MemberServiceOff, askForCall, classCalendar, memberCall, memberClass, memberClassmates, memberCourse, memberGraduates, memberHome, memberPhone, rateSession, savePhone,
+  MemberRefused, MemberServiceOff, askForCall, classCalendar, memberCall, memberClass, memberClassmates, memberCourse, memberGraduates, memberHome, memberPhone, memberRoom, rateSession, savePhone,
   zoomTested,
 } from "./member-data";
 import { fromWcf, isMessageTime, readFromWcf } from "./member-from-wcf";
@@ -418,6 +418,8 @@ const oneOf = <T extends string>(x: unknown, list: readonly T[]): T | null => (t
 member.get("/home", requireMember, noInput, (c) => read(c, "home", (id, mock) => memberHome(c.env, id, mock)));
 /** Their own class: dates, meeting time, their Zoom link, their team, their check-ins. */
 member.get("/class", requireMember, noInput, (c) => read(c, "class", (id, mock) => memberClass(c.env, id, mock)));
+/** What opens tonight's class inside the app: their own Zoom registration, signed for that meeting. Off unless ZOOM_IN_APP is "1". */
+member.get("/class-call", requireMember, noInput, programOnly, (c) => read(c, "class_call", (id, mock) => memberRoom(c.env, id, mock)));
 /** Their own attendance: the sessions they were at, joined part of or missed, and where a make-up stands. Never anyone else's. */
 member.get("/attendance", requireMember, noInput, (c) => read(c, "attendance", (id, mock) => memberAttendance(c.env, id, mock)));
 /** What WCF wrote to them in the app. One way: they answer by email or by asking for a call. */

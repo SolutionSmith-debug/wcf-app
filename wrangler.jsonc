@@ -125,6 +125,9 @@
     // "1" = notes, questions and thoughts in the class and dog lessons. Set it only once WCF_Workbook, WCF_MemberWorkbook,
     // WCF_AppWorkbook and their three objects are in that org.
     "MEMBER_WORKBOOK": "0",
+    // "1" = the Zoom class can open inside the app, beside the workbook and the slides. Being tried on the dev site: not for real
+    // members before the member notices describe it and Seth says yes. Needs the secrets ZOOM_SDK_KEY and ZOOM_SDK_SECRET.
+    "ZOOM_IN_APP": "0",
     // "1" = messages to WCF's Facebook Page and Instagram account come in at /hooks/meta and are answered from the menu. Set it only once
     // WCF_SocialService, WCF_AppSocial and their two objects are in that org. Staff can add LinkedIn ones by hand either way.
     "SOCIAL_INBOX": "0",
