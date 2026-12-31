@@ -15,7 +15,7 @@ private class WCF_MemberApiTest {
         insert new Assessment_Result__c(Contact__c = cs[1].Id, Assessment_Wave__c = 'Baseline', Administration_Date__c = Date.today().addDays(-3));
     }
 
-    static Contact who(String last) { return [SELECT Id, FirstName FROM Contact WHERE LastName = :last LIMIT 1]; }
+    static Contact who(String last) { return [SELECT Id, FirstName, Email FROM Contact WHERE LastName = :last LIMIT 1]; }
 
     static Map<String, Object> call(String path, Map<String, String> params) {
         RestRequest req = new RestRequest();
@@ -179,6 +179,7 @@ private class WCF_MemberApiTest {
         System.assertEquals(7, ((List<Object>) ca.get('sessions')).size());
         System.assertEquals(String.valueOf(first), ((Map<String, Object>) ((List<Object>) ca.get('sessions'))[0]).get('date'));
         System.assertEquals('https://us06web.zoom.us/w/1?tk=ONE', ca.get('joinUrl'));
+        System.assertNotEquals(null, one.Email);
         System.assertEquals(one.Email, ca.get('zoomEmail'), 'their own address only');
         System.assertEquals('M.', ((String) ca.get('zoomName')).right(2), 'last initial, never the whole last name');
         System.assertEquals('Bravo', ca.get('team'));
