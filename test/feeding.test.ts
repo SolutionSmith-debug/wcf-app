@@ -2,16 +2,17 @@
 // T numbers are the second one's test cases.
 import { describe, expect, it } from "vitest";
 import {
-  BLANK_DAY, BLANK_PLAN, BLANK_PRODUCT, batchSums, dayFlag, dayKcal, dayShare, dayWhy, gramsIn, mealWords, noExtras, oz, planSums, review, supplyLine, supplyTotals,
-  type FeedingDay, type FeedingPlan,
+  BLANK_DAY, BLANK_PLAN, BLANK_PRODUCT, NO_REVIEW, answerProblems, batchSums, bookSums, byNeed, dayFlag, dayKcal, dayShare, dayWhy, foodRef, gramsIn, libraryFood, mealWords, needs, nextMeal, noExtras, oz, planSums, recordFile, recordSpan,
+  refOf, review, stateWords, stock, supplyLine, supplyTotals, trend, type FeedingDay, type FeedingPlan, type FeedingRow, type PlanState,
 } from "../src/lib/feeding";
+import { BLANK_LABEL, CLAIMS, covers, forMain, forTraining, fullName, notReady, type FoodItem } from "../src/lib/dog-foods";
 
 // 66 pounds, times 1.6, main food at 1,532 kcal/kg in two meals, and 50 g of training food at 2,375 kcal/kg on top.
 const PLAN: FeedingPlan = {
-  ...BLANK_PLAN, stage: "Adult working dog", weightLb: 66, factor: 1.6, foodKcalKg: 1532, meals: 2,
+  ...BLANK_PLAN, stage: "Adult working dog", weightLb: 66, factor: 1.6, foodKind: "Cooked", complete: true, foodKcalKg: 1532, meals: 2,
   treatOneG: 50, treatOneKcalKg: 2375, treatOneInMain: false, rewardKcal: 0, supplementKcal: 0,
 };
-const day = (d: string, v: Partial<FeedingDay> = {}): FeedingDay => ({ day: d, ...BLANK_DAY, targetKcal: 1433.426, foodKcalKg: 1532, ...v });
+const day = (d: string, v: Partial<FeedingDay> = {}): FeedingDay => ({ day: d, ...BLANK_DAY, entries: [], open: false, targetKcal: 1433.426, foodKcalKg: 1532, ...v });
 const FULL = { mainG: 858, extraKcal: 118.75, water: true, stool: 2, appetite: "Normal", activityMin: 60, recovery: "Normal" } as const;
 
 describe("a feeding plan", () => {
@@ -37,7 +38,7 @@ describe("a feeding plan", () => {
   const HELD = { mainKcal: null, mainG: null, mealsG: null, otherG: null };
   it("says what is missing, and never guesses a number", () => {
     expect(planSums(BLANK_PLAN)).toEqual({ ...HELD, resting: null, target: null, treats: null, extras: null, share: null, rewardsG: 0, state: "incomplete" });
-    for (const k of ["stage", "factor", "foodKcalKg", "meals"] as const) expect(planSums({ ...PLAN, [k]: null }), k).toMatchObject({ ...HELD, state: "incomplete" });
+    for (const k of ["stage", "factor", "foodKind", "complete", "foodKcalKg", "meals"] as const) expect(planSums({ ...PLAN, [k]: null }), k).toMatchObject({ ...HELD, state: "incomplete" });
   });
 
   it("what else is fed is said in so many words, or there is no amount: a blank is never none (T04)", () => {
@@ -84,6 +85,28 @@ describe("a feeding plan", () => {
     expect(planSums({ ...PLAN, stage: "Breeding or nursing", vetKcal: 2600 })).toMatchObject({ state: "ready", target: 2600 });
   });
 
+  it("raw food and a food that isn't complete for the stage never get an amount (T16)", () => {
+    for (const foodKind of ["Raw", "Freeze-dried raw"] as const) expect(planSums({ ...PLAN, foodKind, vetKcal: 1400, vetOn: "2026-12-20" }), foodKind).toMatchObject({ ...HELD, state: "raw" });
+    expect(planSums({ ...PLAN, complete: false, vetOn: "2026-12-20" })).toMatchObject({ ...HELD, state: "not_complete" });
+  });
+
+  it("how much a dog works is written down and never changes a number", () => {
+    for (const workload of ["Rest", "Heavy"] as const) expect(planSums({ ...PLAN, workload })).toEqual(planSums(PLAN));
+  });
+
+  it("every reason for no amount has its own words, and none of them is an amount", () => {
+    const all: PlanState[] = ["on_hold", "food_recalled", "food_hold", "newborn", "nursing", "raw", "incomplete", "not_complete", "extras_blank", "treats", "extras_over", "rewards_over", "extras_share", "ready"];
+    const words = all.map((state) => stateWords(BLANK_PLAN, { ...planSums(PLAN), state }, (d) => d));
+    expect(new Set(words).size).toBe(all.length);
+    expect(words.join(" ")).not.toMatch(/\d+ ?g\b|undefined|null/);
+    expect(stateWords(BLANK_PLAN, planSums(BLANK_PLAN), (d) => d)).toMatch(/life stage, weight, energy factor/);
+  });
+
+  it("the next meal comes from the plan's own times", () => {
+    const p = { ...PLAN, times: "07:00,17:30" };
+    expect([nextMeal(p, "06:59"), nextMeal(p, "07:00"), nextMeal(p, "18:00"), nextMeal(PLAN, "18:00")]).toEqual([{ at: "07:00", n: 0, tomorrow: false }, { at: "17:30", n: 1, tomorrow: false }, { at: "07:00", n: 0, tomorrow: true }, null]);
+  });
+
   it("a cooked batch lasts whole days only", () => {
     const main = planSums(PLAN).mainKcal;
     expect(batchSums({ grams: 3600, kcal: null, kcalKg: 1532 }, main)).toMatchObject({ days: 4, kcalKg: 1532 });
@@ -127,10 +150,119 @@ describe("the daily log", () => {
   });
 });
 
+describe("the lines over time", () => {
+  const TO = "2026-12-31", on = (day: string, v: Partial<FeedingDay>): FeedingDay => ({ day, ...BLANK_DAY, entries: [], open: false, ...v });
+  const fed = (day: string, share: number, v: Partial<FeedingDay> = {}) => on(day, { mainG: share * 100, extraKcal: 0, foodKcalKg: 1000, targetKcal: 100, ...v });
+  it("has a place for every day, and a day nobody logged stays empty", () => {
+    const t = trend([fed(TO, 1), fed("2026-12-29", 0.8, { weightLb: 60 }), fed("2026-12-24", 1)], TO, 7);
+    expect(t.map((p) => p.to)).toEqual(["2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30", TO]);
+    expect(t.map((p) => p.share)).toEqual([null, null, null, null, 0.8, null, 1]);
+    expect(t.map((p) => p.weightLb)).toEqual([null, null, null, null, 60, null, null]);
+  });
+  it("goes by weeks over 90 days: the average of the days that say it, and the last weigh-in", () => {
+    const t = trend([fed(TO, 1, { weightLb: 61 }), fed("2026-12-26", 0.8, { weightLb: 60 }), on("2026-12-27", { mainG: 100 }), fed("2026-10-02", 1), fed("2026-10-03", 1)], TO, 90);
+    expect([t.length, t[0].from, t[0].to, t[0].counted, t.at(-1)!.from]).toEqual([13, "2026-10-03", "2026-10-08", 1, "2026-12-25"]);
+    expect([t.at(-1)!.share!.toFixed(2), t.at(-1)!.counted, t.at(-1)!.weightLb]).toEqual(["0.90", 2, 61]);
+  });
+});
+
+describe("feedings one at a time", () => {
+  it("a day nobody finished is never held against the target, and still says what stands out", () => {
+    const open = day("2026-12-01", { ...FULL, mainG: 200, open: true });
+    expect([dayKcal(open), dayShare(open), dayFlag(open)]).toEqual([null, null, "part"]);
+    expect(dayFlag({ ...open, appetite: "None" })).toBe("today");
+    expect(dayFlag({ ...open, open: false })).toBe("trend");
+  });
+  it("seven, thirty or ninety days", () => {
+    const days = [0, 6, 7, 29, 30, 89, 90].map((n) => day(new Date(Date.UTC(2026, 11, 30 - n)).toISOString().slice(0, 10), FULL));
+    expect([7, 30, 90].map((n) => review(days, "2026-12-30", n).logged)).toEqual([2, 4, 6]);
+  });
+});
+
+describe("the library of foods", () => {
+  const food: FoodItem = { ...BLANK_LABEL, product: "Working Dog", brand: "Sample Kitchen", kcalKg: 1532, source: "The bag", checkedOn: "2026-12-01", ref: "FOOD-00012", version: 3, status: "Approved" };
+  it("a plan names the food and the version it copied", () => {
+    expect([foodRef(food), refOf("FOOD-00012/3"), refOf("FOOD-12/3"), refOf(null)]).toEqual(["FOOD-00012/3", { ref: "FOOD-00012", version: 3 }, null, null]);
+    expect(libraryFood({ ...PLAN, foodRef: "FOOD-00012/1" }, [food])).toBe(food);
+    expect([fullName(food), fullName({ product: "Sample Kitchen Rolls", brand: "Sample Kitchen" })]).toEqual(["Sample Kitchen Working Dog", "Sample Kitchen Rolls"]);
+  });
+  it("a newer label never touches a plan, and a recall or a hold takes its amount away (T17, T18)", () => {
+    const b = { plan: { ...PLAN, foodRef: "FOOD-00012/1" }, review: NO_REVIEW };
+    expect(bookSums(b, [{ ...food, kcalKg: 5000 }])).toEqual(planSums(PLAN));
+    for (const [status, state] of [["Recalled", "food_recalled"], ["On hold", "food_hold"]] as const) expect(bookSums(b, [{ ...food, status }])).toMatchObject({ mainG: null, mealsG: null, mainKcal: null, state });
+    for (const status of ["Retired", "Not checked"] as const) expect(bookSums(b, [{ ...food, status }])!.state).toBe("ready");
+    expect(bookSums({ ...b, review: { ...NO_REVIEW, state: "On hold" } }, [food])).toMatchObject({ mainG: null, state: "on_hold" });
+    expect(bookSums({ ...b, plan: null }, [food])).toBeNull();
+  });
+  it("approved needs its calories, where the label was read and the day; raw food never is", () => {
+    expect(notReady(food)).toEqual({});
+    expect(Object.keys(notReady({ ...food, kcalKg: null, source: null, checkedOn: null }))).toEqual(["kcalKg", "source", "checkedOn"]);
+    expect(notReady({ ...food, kind: "Supplement or topper", kcalKg: null })).toEqual({});
+    expect(Object.keys(notReady({ ...food, kind: "Raw" }))).toEqual(["kind"]);
+    expect([forMain(food), forMain({ ...food, status: "Not checked" }), forMain({ ...food, claim: "Not complete" }), forMain({ ...food, kind: "Treat" }), forTraining({ ...food, kind: "Treat", claim: "Not complete" })]).toEqual([true, false, false, false, true]);
+  });
+  it("whether the label covers a dog's stage, or the person has to say", () => {
+    const by = (stage: FeedingPlan["stage"]) => CLAIMS.map((c) => covers(c, stage));
+    expect(by("Adult working dog")).toEqual([true, false, true, true, false]);
+    expect(by("Puppy under 4 months")).toEqual([false, true, true, null, false]);
+    expect(by(null)).toEqual([null, null, true, null, false]);
+  });
+});
+
+describe("what staff see", () => {
+  const row: FeedingRow = { dogId: "a", dog: "Luna", handlerId: "h", handler: "Ann", own: false, startsOn: "2026-10-01", state: null, askedOn: null, amount: true, food: null, loggedOn: "2026-12-29", weighedOn: "2026-12-20" }, on = "2026-12-30";
+  it("what each plan needs, the most pressing first", () => {
+    expect(needs(row, on)).toEqual([]);
+    expect(needs({ ...row, startsOn: null, amount: false, loggedOn: null, weighedOn: null }, on)).toEqual(["no_plan"]);
+    expect(needs({ ...row, food: "Recalled", askedOn: "2026-12-29T10:00:00Z", state: "On hold", amount: false, loggedOn: "2026-12-16", weighedOn: null }, on)).toEqual(["recalled", "asked", "held", "no_amount", "quiet", "weigh"]);
+    expect(needs({ ...row, loggedOn: "2026-12-17", weighedOn: "2026-11-16" }, on)).toEqual([]);
+    // A plan made this week hasn't had time to go quiet.
+    expect(needs({ ...row, startsOn: "2026-12-26", loggedOn: null, weighedOn: null }, on)).toEqual([]);
+    const asked = (dog: string, day: string) => ({ ...row, dog, askedOn: `${day}T10:00:00Z` });
+    expect(byNeed([row, asked("Duke", "2026-12-29"), asked("Sage", "2026-12-20"), { ...row, dog: "Rex", food: "Recalled" }], on).map((r) => r.dog)).toEqual(["Rex", "Sage", "Duke", "Luna"]);
+  });
+  it("reviewed needs the vet, the day and the label; the other two need words for the handler", () => {
+    const a = { decision: "Reviewed", note: null, vet: "Dr. Example", vetOn: "2026-12-20", label: true } as const;
+    expect(answerProblems(a, on)).toEqual({});
+    expect(Object.keys(answerProblems({ ...a, vet: null, vetOn: "2026-12-31", label: false }, on))).toEqual(["vet", "vetOn", "label"]);
+    expect(Object.keys(answerProblems({ ...a, decision: "On hold" }, on))).toEqual(["note"]);
+  });
+  it("the record's file name says how many days, and no other name is a file", () => {
+    expect([recordFile(30), recordSpan("WCF-feeding-90.pdf"), recordSpan("WCF-feeding-31.pdf")]).toEqual(["WCF-feeding-30.pdf", 90, null]);
+  });
+});
+
+describe("food that spoils once opened", () => {
+  const bag = (pack: number, openDays: number | null) => ({ pack, openDays, sealed: null, left: null, openedOn: null });
+  it("gives the workbook's numbers (T12, T13)", () => {
+    const a = stock(bag(680.388555, 7), 50, 30, "2026-12-01")!;
+    expect([a.opened, a.buy, a.lasts]).toEqual([5, 5, null]);
+    expect(a.waste).toBeCloseTo(1321.55, 1);
+    expect(a.over).toBeCloseTo(580.39, 1);
+    for (const [days, opened, waste] of [[14, 3, 2228.74], [7, 5, 5857.48]] as const) {
+      const b = stock(bag(1814.36948, days), 50, 30, "2026-12-01")!;
+      expect(b.opened).toBe(opened);
+      expect([b.waste!.toFixed(2), b.over.toFixed(2)]).toEqual([waste.toFixed(2), "1714.37"]);
+    }
+  });
+  it("what is at home is used first, and thrown away on the day its time is up", () => {
+    // 200 g left in a bag opened 5 days before, and one more at home: 2 days of 50 g, then the rest is too old.
+    const s = stock({ pack: 500, openDays: 7, sealed: 1, left: 200, openedOn: "2026-11-26" }, 50, 12, "2026-12-01")!;
+    expect(s).toMatchObject({ opened: 2, buy: 1, lasts: 9 });
+    expect(s.waste).toBe(100 + 150);
+    expect(s.over).toBe(350);
+    // Nobody typed how long it keeps: nobody can say what is thrown away.
+    expect(stock(bag(500, null), 50, 12, "2026-12-01")).toMatchObject({ opened: 2, waste: null, over: 400 });
+    expect(stock({ ...bag(500, 7), sealed: 3 }, 50, 12, "2026-12-01")).toMatchObject({ buy: 0, lasts: 12 });
+    expect([stock(bag(0, 7), 50, 12, "2026-12-01"), stock({ ...bag(500, 7), pack: null }, 50, 12, "2026-12-01")]).toEqual([null, null]);
+  });
+});
+
 describe("cost and supply", () => {
+  const ONE = { dogs: 1, days: 30, countedOn: null };
   const MAIN = { ...BLANK_PRODUCT, source: "main", unit: "g", pack: 1000, price: 12 } as const, TREAT = { ...BLANK_PRODUCT, source: "treatOne", unit: "g", pack: 500, price: 10 } as const;
   it("gives the workbook's numbers: what is used, and whole packages to buy", () => {
-    const lines = [MAIN, TREAT].map((x) => supplyLine(x, { dogs: 1, days: 30 }, PLAN, null)), t = supplyTotals(lines);
+    const lines = [MAIN, TREAT].map((x) => supplyLine(x, ONE, PLAN, null)), t = supplyTotals(lines);
     expect(t.dayCost).toBeCloseTo(11.298, 2);
     expect(t.weekCost).toBeCloseTo(79.084, 2);
     expect(t.monthCost).toBeCloseTo(338.93, 1);
@@ -141,29 +273,29 @@ describe("cost and supply", () => {
 
   it("two dogs, a week and a month, in whole bags (T08)", () => {
     const x = { ...BLANK_PRODUCT, unit: "g", pack: 10_000, price: 50, daily: 1000 } as const;
-    expect(supplyLine(x, { dogs: 2, days: 30 }, null, null)).toMatchObject({ week: 14_000, weekCost: 70, weekPacks: 2, weekBuy: 100, month: 60_000, monthCost: 300, monthPacks: 6, monthBuy: 300 });
+    expect(supplyLine(x, { ...ONE, dogs: 2 }, null, null)).toMatchObject({ week: 14_000, weekCost: 70, weekPacks: 2, weekBuy: 100, month: 60_000, monthCost: 300, monthPacks: 6, monthBuy: 300 });
   });
 
   it("main food and a reward on top, priced (T09)", () => {
-    const t = supplyTotals([{ ...MAIN, pack: 10_000, price: 50 }, TREAT].map((x) => supplyLine(x, { dogs: 1, days: 30 }, PLAN, null)));
+    const t = supplyTotals([{ ...MAIN, pack: 10_000, price: 50 }, TREAT].map((x) => supplyLine(x, ONE, PLAN, null)));
     expect([t.dayCost, t.weekCost, t.monthCost].map((n) => n.toFixed(2))).toEqual(["5.29", "37.04", "158.72"]);
   });
 
   it("a donated bag costs 0, and a blank price is missing, never free (T10, T11)", () => {
-    const x = { ...BLANK_PRODUCT, unit: "g", pack: 1000, daily: 50 } as const, l = [{ ...x, price: 0 }, x].map((y) => supplyLine(y, { dogs: 1, days: 30 }, null, null));
+    const x = { ...BLANK_PRODUCT, unit: "g", pack: 1000, daily: 50 } as const, l = [{ ...x, price: 0 }, x].map((y) => supplyLine(y, ONE, null, null));
     expect(l.map((y) => [y.state, y.monthCost])).toEqual([["ready", 0], ["check", null]]);
     expect(supplyTotals(l)).toMatchObject({ monthCost: 0, missing: 1 });
-    expect(supplyLine({ ...MAIN, unit: "fl oz", pack: 32 }, { dogs: 1, days: 30 }, PLAN, null)).toMatchObject({ state: "check", daily: null });
+    expect(supplyLine({ ...MAIN, unit: "fl oz", pack: 32 }, ONE, PLAN, null)).toMatchObject({ state: "check", daily: null });
   });
 
   it("never counts food twice, never mixes units, and says what is missing", () => {
-    expect(supplyLine(TREAT, { dogs: 1, days: 30 }, { ...PLAN, treatOneInMain: true }, null).state).toBe("in_main");
-    expect(supplyLine({ ...MAIN, unit: "mL" }, { dogs: 1, days: 30 }, PLAN, null)).toMatchObject({ state: "check", daily: null });
-    expect(supplyLine({ ...MAIN, unit: "lb wt", pack: 30 }, { dogs: 1, days: 30 }, PLAN, null).daily).toBeCloseTo(858.14 / 453.59237, 3);
-    expect(supplyLine({ ...MAIN, price: 0 }, { dogs: 1, days: 30 }, PLAN, null)).toMatchObject({ state: "ready", dayCost: 0 });
-    expect(supplyLine({ ...MAIN, daily: 100, pack: 100 }, { dogs: 2, days: 28 }, null, null)).toMatchObject({ month: 5600, monthPacks: 56 });
-    expect(supplyLine(MAIN, { dogs: 3, days: 30 }, PLAN, 3000)).toMatchObject({ used: 3000, usedCost: 36 });
+    expect(supplyLine(TREAT, ONE, { ...PLAN, treatOneInMain: true }, null).state).toBe("in_main");
+    expect(supplyLine({ ...MAIN, unit: "mL" }, ONE, PLAN, null)).toMatchObject({ state: "check", daily: null });
+    expect(supplyLine({ ...MAIN, unit: "lb wt", pack: 30 }, ONE, PLAN, null).daily).toBeCloseTo(858.14 / 453.59237, 3);
+    expect(supplyLine({ ...MAIN, price: 0 }, ONE, PLAN, null)).toMatchObject({ state: "ready", dayCost: 0 });
+    expect(supplyLine({ ...MAIN, daily: 100, pack: 100 }, { ...ONE, dogs: 2, days: 28 }, null, null)).toMatchObject({ month: 5600, monthPacks: 56 });
+    expect(supplyLine(MAIN, { ...ONE, dogs: 3 }, PLAN, 3000)).toMatchObject({ used: 3000, usedCost: 36 });
     expect(gramsIn(100, "count")).toBeNull();
-    expect(supplyTotals([supplyLine({ ...MAIN, price: null }, { dogs: 1, days: 30 }, PLAN, null)]).missing).toBe(1);
+    expect(supplyTotals([supplyLine({ ...MAIN, price: null }, ONE, PLAN, null)]).missing).toBe(1);
   });
 });

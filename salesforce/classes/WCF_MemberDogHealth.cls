@@ -9,7 +9,7 @@
  *   POST /services/apexrest/wcfmemberdoghealth/v1/tests        {contact, upload, tests: [{test, result, unit, low, high}]}   what a lab result
  *                                                                               they sent was tested for (replaces the list)
  *   GET  /services/apexrest/wcfmemberdoghealth/v1/feeding?contact=<Contact Id>  the feeding tracker they keep for each of their dogs
- *   POST /services/apexrest/wcfmemberdoghealth/v1/feeding/plan | day | day/remove | supplies   {contact, dog, ...}   see WCF_DogFeeding
+ *   POST /services/apexrest/wcfmemberdoghealth/v1/feeding/plan | day | day/remove | entry | entry/remove | done | supplies | ask   {contact, dog, ...}   see WCF_DogFeeding
  *
  * The same rules as WCF_MemberHandler, whose refs and uploads it works with: run by the one member service user (permission
  * set WCF_Member_Service), "without sharing" on purpose, the Contact from the member's own session, only dogs on a Pending
@@ -53,7 +53,11 @@ global without sharing class WCF_MemberDogHealth {
                 if (r == 'feeding/plan') WCF_DogFeeding.savePlan(dogId, cid, b);
                 else if (r == 'feeding/day') WCF_DogFeeding.saveDay(dogId, cid, b);
                 else if (r == 'feeding/day/remove') WCF_DogFeeding.removeDay(dogId, cid, b);
+                else if (r == 'feeding/entry') WCF_DogFeeding.addEntry(dogId, cid, b);
+                else if (r == 'feeding/entry/remove') WCF_DogFeeding.removeEntry(dogId, cid, b);
+                else if (r == 'feeding/done') WCF_DogFeeding.done(dogId, cid, b);
                 else if (r == 'feeding/supplies') WCF_DogFeeding.saveSupplies(dogId, cid, b);
+                else if (r == 'feeding/ask') WCF_DogFeeding.ask(dogId, cid, b);
                 else throw WCF_MemberHandler.fail(404, 'not_found');
                 send(200, feeding(cid));
                 return;
@@ -104,14 +108,16 @@ global without sharing class WCF_MemberDogHealth {
     static Map<String, Object> feeding(Id cid) {
         List<Object> dogs = new List<Object>();
         Set<Id> seen = new Set<Id>();
+        Set<String> foods = new Set<String>();
         for (Placement__c p : WCF_MemberHandler.placements(cid)) {
             if (!seen.add(p.Dog__c)) continue;
-            Map<String, Object> m = WCF_DogFeeding.book(p.Dog__c, cid);
+            Map<String, Object> m = WCF_DogFeeding.book(p.Dog__c, cid, false);
+            foods.addAll(WCF_DogFeeding.foodsIn(m));
             m.put('id', p.Dog__c);
             m.put('name', String.isBlank(p.Dog__r?.Name) ? 'Your dog' : p.Dog__r.Name);
             dogs.add(m);
         }
-        return new Map<String, Object>{ 'contactId' => cid, 'handler' => !dogs.isEmpty(), 'dogs' => dogs };
+        return new Map<String, Object>{ 'contactId' => cid, 'handler' => !dogs.isEmpty(), 'dogs' => dogs, 'foods' => dogs.isEmpty() ? new List<Object>() : WCF_DogFoods.toPick(foods) };
     }
 
     /** A heat they marked, for a dog they have now. Whether staff have seen it makes no difference (Seth, Dec 24 2026). */

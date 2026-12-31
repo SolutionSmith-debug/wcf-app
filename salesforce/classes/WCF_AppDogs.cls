@@ -8,7 +8,12 @@
  *   GET  /services/apexrest/wcfappdogs/v1/handbook       WCF's nutrition handbook, for whoever sees the dogs (WCF_DogHandbook)
  *   GET  /services/apexrest/wcfappdogs/v1/handbook/file?file=   the same as a PDF, or its tracker workbook
  *   GET  /services/apexrest/wcfappdogs/v1/feeding?id=    one dog's feeding tracker: WCF's own, and what each handler kept (WCF_DogFeeding)
- *   POST /services/apexrest/wcfappdogs/v1/feeding/plan | day | day/remove | supplies   {dog, ...}   WCF's own only, never a handler's
+ *   POST /services/apexrest/wcfappdogs/v1/feeding/plan | day | day/remove | entry | entry/remove | done | supplies   {dog, ...}   WCF's own only, never a handler's
+ *   POST /services/apexrest/wcfappdogs/v1/feeding/review  {dog, handler, copy, decision, note, vet, vetOn, label}   what WCF says about a
+ *                                                         handler's plan, or its own (handler null). Never about one's own dog
+ *   GET  /services/apexrest/wcfappdogs/v1/feedings       where each placed dog's feeding plan stands, and when its log was last filled in
+ *   GET  /services/apexrest/wcfappdogs/v1/foods          the library of dog foods, with each one's history (WCF_DogFoods)
+ *   POST /services/apexrest/wcfappdogs/v1/foods          {ref, version, was, status, label}   one food, added or changed
  *   POST /services/apexrest/wcfappdogs/v1/dna            {dog, testedOn, lab, reportNumber, breeds, markers, inbreeding, father, mother}
  *   POST /services/apexrest/wcfappdogs/v1/dna/remove     {dog}
  *   POST /services/apexrest/wcfappdogs/v1/heat           {dog, on, signs, note}   a heat staff saw or were told about
@@ -23,7 +28,7 @@
  */
 @RestResource(urlMapping='/wcfappdogs/v1/*')
 global with sharing class WCF_AppDogs {
-    static final Set<String> HAS_IT = new Set<String>{ 'Pending', 'Active' };
+    public static final Set<String> HAS_IT = new Set<String>{ 'Pending', 'Active' };
     public class StopException extends Exception { public Integer status; public String code; }
     static StopException fail(Integer status, String code) { StopException s = new StopException(code); s.status = status; s.code = code; return s; }
 
@@ -37,6 +42,8 @@ global with sharing class WCF_AppDogs {
             if (r == 'dog') { send(200, dog(theDog(req.params.get('id')))); return; }
             if (r == 'training') { send(200, training(theDog(req.params.get('id')))); return; }
             if (r == 'feeding') { send(200, feeding(theDog(req.params.get('id')))); return; }
+            if (r == 'feedings') { send(200, feedings()); return; }
+            if (r == 'foods') { send(200, foods()); return; }
             if (r == 'handbook') { maySee(); send(200, WCF_DogHandbook.book()); return; }
             if (r == 'handbook/file') { maySee(); sendHandbook(req.params.get('file')); return; }
             throw fail(404, 'not_found');
@@ -59,12 +66,22 @@ global with sharing class WCF_AppDogs {
             Map<String, Object> b = body(req);
             String r = route(req);
             Id dogId;
+            if (r == 'foods') { WCF_DogFoods.save(b, UserInfo.getName()); send(200, foods()); return; }
             if (r.startsWith('feeding/')) {
                 dogId = theDog(b.get('dog'));
                 if (r == 'feeding/plan') WCF_DogFeeding.savePlan(dogId, null, b);
                 else if (r == 'feeding/day') WCF_DogFeeding.saveDay(dogId, null, b);
                 else if (r == 'feeding/day/remove') WCF_DogFeeding.removeDay(dogId, null, b);
+                else if (r == 'feeding/entry') WCF_DogFeeding.addEntry(dogId, null, b);
+                else if (r == 'feeding/entry/remove') WCF_DogFeeding.removeEntry(dogId, null, b);
+                else if (r == 'feeding/done') WCF_DogFeeding.done(dogId, null, b);
                 else if (r == 'feeding/supplies') WCF_DogFeeding.saveSupplies(dogId, null, b);
+                else if (r == 'feeding/review') {
+                    Id handler = b.get('handler') == null ? null : WCF_DogHealth.idOf(b.get('handler'), Contact.SObjectType);
+                    if (b.get('handler') != null && handler == null) throw fail(400, 'bad_request');
+                    if (WCF_AppSafety.isOwn(handler)) throw fail(400, 'own_record');
+                    WCF_DogFeeding.review(dogId, handler, b, UserInfo.getName());
+                }
                 else throw fail(404, 'not_found');
                 send(200, feeding(dogId));
                 return;
@@ -259,13 +276,59 @@ global with sharing class WCF_AppDogs {
         Set<Id> now = new Set<Id>();
         for (Placement__c p : [SELECT Recipient__c FROM Placement__c WHERE Dog__c = :dogId AND Placement_Status__c IN :HAS_IT AND Recipient__c != null WITH USER_MODE LIMIT 20]) now.add(p.Recipient__c);
         List<Object> handlers = new List<Object>();
+        Set<String> named = new Set<String>();
         for (Contact k : WCF_DogFeeding.keepers(dogId)) {
-            Map<String, Object> m = WCF_DogFeeding.book(dogId, k.Id);
+            Map<String, Object> m = WCF_DogFeeding.book(dogId, k.Id, true);
+            named.addAll(WCF_DogFeeding.foodsIn(m));
             m.remove('supplies');
-            m.putAll(new Map<String, Object>{ 'personId' => k.Id, 'name' => k.Name, 'now' => now.contains(k.Id) });
+            m.putAll(new Map<String, Object>{ 'personId' => k.Id, 'name' => k.Name, 'now' => now.contains(k.Id), 'own' => WCF_AppSafety.isOwn(k.Id) });
             handlers.add(m);
         }
-        return new Map<String, Object>{ 'id' => d.Id, 'name' => d.Name, 'mayChange' => mayChange(), 'wcf' => WCF_DogFeeding.book(dogId, null), 'handlers' => handlers };
+        Map<String, Object> ours = WCF_DogFeeding.book(dogId, null, true);
+        named.addAll(WCF_DogFeeding.foodsIn(ours));
+        return new Map<String, Object>{ 'id' => d.Id, 'name' => d.Name, 'mayChange' => mayChange(), 'wcf' => ours, 'handlers' => handlers, 'foods' => WCF_DogFoods.toPick(named) };
+    }
+
+    static Map<String, Object> foods() {
+        if (!Schema.SObjectType.WCF_Dog_Food__c.isAccessible()) throw fail(403, 'forbidden');
+        return new Map<String, Object>{ 'mayChange' => mayChange(), 'foods' => WCF_DogFoods.all() };
+    }
+
+    static final Integer LOG_LOOK_DAYS = 90;
+    /** One line for each dog and whoever has it now, and for a dog nobody has that WCF keeps a plan for. No amounts: a plan opens for that. */
+    static Map<String, Object> feedings() {
+        if (!Schema.SObjectType.WCF_Feeding_Plan__c.isAccessible() || !Schema.SObjectType.WCF_Feeding_Day__c.isAccessible()) throw fail(403, 'forbidden');
+        Map<String, Map<String, Object>> rows = new Map<String, Map<String, Object>>();
+        Set<Id> placed = new Set<Id>(), dogs = new Set<Id>();
+        for (Placement__c p : [SELECT Dog__c, Dog__r.Name, Recipient__c, Recipient__r.Name FROM Placement__c WHERE Placement_Status__c IN :HAS_IT AND Dog__c != null AND Recipient__c != null
+                WITH USER_MODE ORDER BY Dog__r.Name LIMIT 1000]) {
+            placed.add(p.Dog__c);
+            rows.put(p.Dog__c + '|' + p.Recipient__c, new Map<String, Object>{ 'dogId' => p.Dog__c, 'dog' => p.Dog__r?.Name, 'handlerId' => p.Recipient__c, 'handler' => p.Recipient__r?.Name, 'own' => WCF_AppSafety.isOwn(p.Recipient__c) });
+        }
+        // The newest plan of each, and then only those plans' own words.
+        Map<Id, String> newest = new Map<Id, String>();
+        Set<String> done = new Set<String>();
+        for (WCF_Feeding_Plan__c p : [SELECT Id, Dog__c, Dog__r.Name, Handler__c, Starts_On__c, Review__c, Asked_On__c, Main_Food_Grams__c FROM WCF_Feeding_Plan__c WHERE Dog__c != null
+                WITH USER_MODE ORDER BY Starts_On__c DESC, CreatedDate DESC LIMIT 5000]) {
+            String key = p.Dog__c + '|' + p.Handler__c;
+            if (!done.add(key)) continue;
+            if (p.Handler__c == null && !placed.contains(p.Dog__c)) rows.put(key, new Map<String, Object>{ 'dogId' => p.Dog__c, 'dog' => p.Dog__r?.Name, 'own' => false });
+            if (!rows.containsKey(key)) continue;
+            newest.put(p.Id, key);
+            rows.get(key).putAll(new Map<String, Object>{ 'startsOn' => WCF_DogHealth.ymd(p.Starts_On__c), 'state' => p.Review__c, 'askedOn' => WCF_AppApi.iso(p.Asked_On__c), 'amount' => p.Main_Food_Grams__c != null });
+        }
+        Map<String, String> held = WCF_DogFoods.heldNow();
+        if (!held.isEmpty()) for (WCF_Feeding_Plan__c p : [SELECT Id, Details__c FROM WCF_Feeding_Plan__c WHERE Id IN :newest.keySet() WITH USER_MODE]) {
+            Object d = WCF_DogFeeding.read(p.Details__c);
+            for (String f : WCF_DogFoods.named(d instanceof Map<String, Object> ? (Map<String, Object>) d : null)) if (held.containsKey(f) && rows.get(newest.get(p.Id)).get('food') != 'Recalled') rows.get(newest.get(p.Id)).put('food', held.get(f));
+        }
+        for (Map<String, Object> m : rows.values()) dogs.add((Id) m.get('dogId'));
+        Date since = WCF_DogHealth.todayEt().addDays(-LOG_LOOK_DAYS);
+        for (AggregateResult r : [SELECT Dog__c d, Handler__c h, MAX(Day__c) latest FROM WCF_Feeding_Day__c WHERE Dog__c IN :dogs AND Day__c >= :since WITH USER_MODE GROUP BY Dog__c, Handler__c])
+            if (rows.containsKey(r.get('d') + '|' + r.get('h'))) rows.get(r.get('d') + '|' + r.get('h')).put('loggedOn', WCF_DogHealth.ymd((Date) r.get('latest')));
+        for (AggregateResult r : [SELECT Dog__c d, Handler__c h, MAX(Day__c) latest FROM WCF_Feeding_Day__c WHERE Dog__c IN :dogs AND Day__c >= :since AND Weight_Lb__c != null WITH USER_MODE GROUP BY Dog__c, Handler__c])
+            if (rows.containsKey(r.get('d') + '|' + r.get('h'))) rows.get(r.get('d') + '|' + r.get('h')).put('weighedOn', WCF_DogHealth.ymd((Date) r.get('latest')));
+        return new Map<String, Object>{ 'rows' => rows.values(), 'days' => LOG_LOOK_DAYS };
     }
 
     // =========================== family ===========================

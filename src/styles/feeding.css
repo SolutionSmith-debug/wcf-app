@@ -25,3 +25,17 @@
 .feed-scale :is(th, td) { padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
 .feed-scale :is(th, td):first-child { text-align: left; }
 .feed-scale tbody tr:last-child > * { border-bottom: 0; }
+.feed-times { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); }
+.feed-picked { margin: 8px 0 0; }
+.feed-look { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+div.notice-plain > p { margin: 0; }
+div.notice-plain > p + p { margin-top: 6px; }
+.feed-urgent { border-left-color: #DB0000; }
+/* each feeding of a day */
+.feed-entries { list-style: none; margin: 8px 0 0; padding: 0; }
+.feed-entries li { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--line); }
+.feed-chart + .feed-chart { margin-top: 26px; }
+.feed-chart .feed-h { margin-top: 6px; }
+.feed-dog { white-space: nowrap; }
+/* the first wrong box: its name and what is wrong stay in view under the top bar */
+.feed-form :is(input, select, textarea) { scroll-margin-top: 110px; }

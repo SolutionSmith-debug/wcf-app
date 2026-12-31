@@ -26,7 +26,7 @@ export type EventView = "door" | "costs";
 export type LargeView = "plan" | "checklist" | "summary" | "tables" | "costs";
 /** A sealed handle for one community post (worker/forum-refs.ts): the Worker decides what it opens. */
 const POST_REF = /^[\w-]{20,600}$/;
-export const DOGS_TABS = ["list", "family", "heat", "labs", "handbook", "food"] as const;
+export const DOGS_TABS = ["list", "family", "heat", "labs", "feeding", "foods", "handbook", "food"] as const;
 export type DogsTab = (typeof DOGS_TABS)[number];
 
 export type MemberPage = "home" | "class" | "workbook" | "checkin" | "checks" | "graduates" | "help" | "feedback" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "dogFood" | "dogFeeding" | "labs" | "practice" | "fitness" | "leaderboard" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";

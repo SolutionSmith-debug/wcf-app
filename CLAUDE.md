@@ -268,11 +268,17 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   words and numbers are WCF's: in Salesforce only, never in this repo (the sample is about a hike), and changed only when WCF sends a new version. Never add a line of our own, and never say a vet approved it: nobody told us
   so. Where it is loaded, the food guide leaves out its own ages (`ages`), because the two differ on how many meals. Never an agent tool.
 - Feeding tracker (Seth, Dec 30 2026, WCF's tracker workbook; `/member/dog-feeding` from My dog and Dog food, `/service-dog/dogs/<id>/feeding` for staff; `src/lib/feeding.ts`, `worker/feeding.ts`, `src/components/feeding/`,
-  Apex `WCF_DogFeeding`): a plan, a daily log, a 30-day review, and cost and supply for each dog. The sums and limits are the workbook's and `test/feeding.test.ts` holds them against its numbers: change them only when WCF
+  Apex `WCF_DogFeeding`): a plan, a daily log, how it went over 7, 30 or 90 days, and cost and supply for each dog. The sums and limits are the workbook's and `test/feeding.test.ts` holds them against its numbers: change them only when WCF
   sends a new one. WCF's second workbook (Seth, Dec 31 2026) is stricter and wins: an amount is held back, never shown with a warning, for a newborn, for a nursing dog without a vet's own number, until someone says what else is
-  fed, and from 10% extras on until the day a vet looked is filled in. Rewards out of the main food come off the meals. A blank stays blank and is never counted as zero, and a day keeps the target it was logged under. It is what someone typed, never a prescription: never fill in a number, name a brand or suggest a change.
+  fed, for raw food, for a food whose label isn't complete for that life stage, and from 10% extras on until the day a vet looked is filled in. Rewards out of the main food come off the meals. A blank stays blank and is never counted as zero, and a day keeps the target it was logged under. It is what someone typed, never a prescription: never fill in a number, name a brand or suggest a change.
   A handler keeps their own and the next handler never sees it. Staff read it all but what they pay (`FEEDING_READ_BY` and the privacy notice say so: change them together) and keep WCF's own for a dog in its care.
-  A day worth a look alerts nobody. Never an agent tool, no export. The log gets the step and the record: never a food, a number or a note.
+  A day worth a look alerts nobody. Never an agent tool. The one file is the dog's record as a PDF for a vet, for whoever keeps the tracker: never prices or a staff name. The log gets the step and the record: never a food, a number or a note.
+- WCF's look at a feeding plan (same workbook): a handler asks, it waits in `/work` (area `feedingPlans`), and staff who look after the dogs mark it reviewed, ask for changes or put it on hold. Reviewed needs which vet agreed, the day, and
+  that someone looked at the food's label: the app checks the math, never the dog. On hold shows no amount until WCF lifts it, on a new plan too. A changed plan needs a new look. Nobody answers for their own dog. The handler
+  reads what was said, never who said it, and gets a line first under To do. "Feeding plans" on Dogs lists what needs a look first; nothing logged is a reason to say hello, never a sign of how someone is.
+- Food library (same workbook; Dogs > Food library, `src/lib/dog-foods.ts`, `worker/dog-foods.ts`, Apex `WCF_DogFoods`, `WCF_Dog_Food__c`): what each food's own label says, typed by staff. Handlers pick approved ones; being on the list is never a
+  recommendation, and the app says so. A plan copies the numbers with the label's version, so a changed label never changes a plan. Recalled or On hold takes the amount off every plan that names the food. Nothing is deleted, only
+  Retired. A real brand never goes in this repo (the samples are invented).
 - Red here is only a main button, where you are, or late. Totals, week bars and done ticks are grey or black.
 
 ## Emergency patch (Seth and A.J., Dec 24 2026)

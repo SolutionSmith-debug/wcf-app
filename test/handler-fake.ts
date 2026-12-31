@@ -31,7 +31,7 @@ export const HANDBOOK = JSON.stringify({ v: 1, steps: [{ title: "Sample part", n
 export const HANDBOOK_TYPES = { pdf: "application/pdf", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
 
 /** One feeding tracker: contact and dog, its plans and days as they were sent, and what is bought. */
-export interface FakeFeeding { contact: string; dogId: string; plans: Record<string, unknown>[]; days: Record<string, unknown>[]; supplies: unknown }
+export interface FakeFeeding { contact: string; dogId: string; plans: Record<string, unknown>[]; days: Record<string, unknown>[]; supplies: unknown; asked?: string }
 
 export const fake = {
   feeding: [] as FakeFeeding[],
@@ -128,13 +128,18 @@ function feeding(route: string, contact: string, dogs: { id: string; name: strin
     if (route === "feeding/day") t.days = [b, ...t.days.filter((d) => d.day !== b.day)];
     if (route === "feeding/day/remove") t.days = t.days.filter((d) => d.day !== b.day);
     if (route === "feeding/supplies") t.supplies = b.supplies;
+    if (route === "feeding/ask") t.asked = new Date().toISOString();
+    if (route === "feeding/entry") t.days = [{ day: b.day, open: true, entries: [b.entry], mainG: (b.entry as { grams: number }).grams }, ...t.days.filter((d) => d.day !== b.day)];
+    if (route === "feeding/entry/remove" || route === "feeding/done") t.days = t.days.map((d) => (d.day === b.day ? { ...d, ...(b.key ? { entries: [] } : { open: !b.done }) } : d));
   }
   return json({
     contactId: fake.lie ?? contact, handler: dogs.length > 0, note: "leak",
     dogs: dogs.map((d) => {
       const t = fake.feeding.find((x) => x.contact === contact && x.dogId === d.id);
-      return { ...d, microchip: "leak", plans: (t?.plans ?? []).map((p) => ({ ...p, id: "a0XWK00000LEAKPAAA" })), days: (t?.days ?? []).map((x) => ({ ...x, id: "a0XWK00000LEAKDAAA", by: "leak" })), supplies: t?.supplies ?? null };
+      return { ...d, microchip: "leak", plans: (t?.plans ?? []).map((p) => ({ ...p, id: "a0XWK00000LEAKPAAA" })), days: (t?.days ?? []).map((x) => ({ ...x, id: "a0XWK00000LEAKDAAA", by: "leak" })), supplies: t?.supplies ?? null, copy: t?.plans.length ? `${String(t.plans[0].startsOn)}/1` : null,
+        review: { id: "a0XWK00000LEAKRAAA", state: null, askedOn: t?.asked ?? null, steps: t?.asked ? [{ what: "Asked", at: t.asked, by: "leak" }] : [] } };
     }),
+    foods: [{ id: "a0XWK00000LEAKFAAA", ref: "FOOD-00001", version: 1, status: "Approved", product: "Sample food", kind: "Dry", claim: "Adult dogs", steps: [{ by: "leak" }] }],
   });
 }
 

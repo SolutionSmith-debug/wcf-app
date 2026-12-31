@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { FeedingTold } from "../lib/feeding";
 import { onLink } from "../lib/router";
 import type { Step } from "../lib/steps";
 import type { MemberClass } from "../lib/types";
@@ -33,6 +34,7 @@ export function ToDo({ steps, rate, loading, unsure, onRetry }: { steps: Step[];
 
 function keyOf(s: Step): string {
   switch (s.kind) {
+    case "feeding": return `feeding-${s.dog}`;
     case "record": return `record-${s.record.dog}-${s.record.what}-${s.due}`;
     case "makeup": return `makeup-${s.week}`;
     case "answer": return `answer-${s.side}-${s.n}`;
@@ -41,6 +43,13 @@ function keyOf(s: Step): string {
     default: return s.kind;
   }
 }
+
+/** Never what WCF wrote: that is on the plan. */
+const FEEDING: Record<FeedingTold, (dog: string) => { title: string; detail: string }> = {
+  recalled: (dog) => ({ title: `${dog}’s food was recalled`, detail: "Don’t feed it. Call your vet about what to feed now." }),
+  held: (dog) => ({ title: `WCF put ${dog}’s feeding plan on hold`, detail: "It shows no amount until that is settled. Read why." }),
+  changes: (dog) => ({ title: `Change ${dog}’s feeding plan`, detail: "WCF looked at it and asked you to change something." }),
+};
 
 function Item({ s, rate }: { s: Step; rate?: Session }) {
   switch (s.kind) {
@@ -62,6 +71,11 @@ function Item({ s, rate }: { s: Step; rate?: Session }) {
     case "answer": return (
       <Row title={s.count === 1 ? "WCF answered your question" : `WCF answered ${s.count} of your questions`} detail={`In your ${lessonName(s.side, s.n)} workbook.`}>
         <Go href={`${lessonHref(s.side, s.n)}${s.side === "dogs" ? "#book-h" : ""}`} about={`in ${lessonName(s.side, s.n)}`}>Read</Go>
+      </Row>
+    );
+    case "feeding": return (
+      <Row {...FEEDING[s.told](s.dog)}>
+        <Go href="/member/dog-feeding?tab=plan" about={`${s.dog}’s feeding plan`}>Open</Go>
       </Row>
     );
     case "record": {
