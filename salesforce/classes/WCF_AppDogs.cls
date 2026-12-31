@@ -324,10 +324,10 @@ global with sharing class WCF_AppDogs {
         }
         for (Map<String, Object> m : rows.values()) dogs.add((Id) m.get('dogId'));
         Date since = WCF_DogHealth.todayEt().addDays(-LOG_LOOK_DAYS);
-        for (AggregateResult r : [SELECT Dog__c d, Handler__c h, MAX(Day__c) last FROM WCF_Feeding_Day__c WHERE Dog__c IN :dogs AND Day__c >= :since WITH USER_MODE GROUP BY Dog__c, Handler__c])
-            if (rows.containsKey(r.get('d') + '|' + r.get('h'))) rows.get(r.get('d') + '|' + r.get('h')).put('loggedOn', WCF_DogHealth.ymd((Date) r.get('last')));
-        for (AggregateResult r : [SELECT Dog__c d, Handler__c h, MAX(Day__c) last FROM WCF_Feeding_Day__c WHERE Dog__c IN :dogs AND Day__c >= :since AND Weight_Lb__c != null WITH USER_MODE GROUP BY Dog__c, Handler__c])
-            if (rows.containsKey(r.get('d') + '|' + r.get('h'))) rows.get(r.get('d') + '|' + r.get('h')).put('weighedOn', WCF_DogHealth.ymd((Date) r.get('last')));
+        for (AggregateResult r : [SELECT Dog__c d, Handler__c h, MAX(Day__c) latest FROM WCF_Feeding_Day__c WHERE Dog__c IN :dogs AND Day__c >= :since WITH USER_MODE GROUP BY Dog__c, Handler__c])
+            if (rows.containsKey(r.get('d') + '|' + r.get('h'))) rows.get(r.get('d') + '|' + r.get('h')).put('loggedOn', WCF_DogHealth.ymd((Date) r.get('latest')));
+        for (AggregateResult r : [SELECT Dog__c d, Handler__c h, MAX(Day__c) latest FROM WCF_Feeding_Day__c WHERE Dog__c IN :dogs AND Day__c >= :since AND Weight_Lb__c != null WITH USER_MODE GROUP BY Dog__c, Handler__c])
+            if (rows.containsKey(r.get('d') + '|' + r.get('h'))) rows.get(r.get('d') + '|' + r.get('h')).put('weighedOn', WCF_DogHealth.ymd((Date) r.get('latest')));
         return new Map<String, Object>{ 'rows' => rows.values(), 'days' => LOG_LOOK_DAYS };
     }
 

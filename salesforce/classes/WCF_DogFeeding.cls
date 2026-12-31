@@ -123,12 +123,12 @@ public without sharing class WCF_DogFeeding {
      * {copy, decision, note, vet, vetOn, label}: what WCF says about the plan as it is now. Reviewed: which vet agreed and the day, and
      * that the label was looked at. The other two: words for the handler. Whoever calls it has checked that it isn't their own dog.
      */
-    public static void review(Id dogId, Id handlerId, Map<String, Object> b, String by) {
+    public static void review(Id dogId, Id handlerId, Map<String, Object> b, String who) {
         WCF_Feeding_Plan__c p = theNewest(dogId, handlerId, b);
         String decision = words(b.get('decision'), 40), note = words(b.get('note'), 500), vet = words(b.get('vet'), 300), vetOn = words(b.get('vetOn'), 10);
         if (decision == REVIEWED) {
-            Date on = vetOn == null ? null : WCF_DogHealth.day(vetOn);
-            if (vet == null || on == null || on > WCF_DogHealth.todayEt() || b.get('label') != true) throw WCF_DogHealth.no('bad_request');
+            Date agreed = vetOn == null ? null : WCF_DogHealth.day(vetOn);
+            if (vet == null || agreed == null || agreed > WCF_DogHealth.todayEt() || b.get('label') != true) throw WCF_DogHealth.no('bad_request');
             Object d = read(p.Details__c);
             Set<String> foods = WCF_DogFoods.named(d instanceof Map<String, Object> ? (Map<String, Object>) d : null);
             foods.retainAll(WCF_DogFoods.heldNow().keySet());
@@ -136,7 +136,7 @@ public without sharing class WCF_DogFeeding {
         } else if ((decision != CHANGES && decision != ON_HOLD) || note == null || vet != null || vetOn != null) throw WCF_DogHealth.no('bad_request');
         p.Review__c = decision;
         p.Asked_On__c = null;
-        addStep(p, decision, by, note, vet, vetOn);
+        addStep(p, decision, who, note, vet, vetOn);
         store(p);
     }
 
@@ -229,9 +229,9 @@ public without sharing class WCF_DogFeeding {
         return out;
     }
     /** With the amounts the plan had at that moment. */
-    static void addStep(WCF_Feeding_Plan__c p, String what, String by, String note, String vet, String vetOn) {
+    static void addStep(WCF_Feeding_Plan__c p, String what, String who, String note, String vet, String vetOn) {
         List<Object> all = stepsOf(p);
-        Map<String, Object> step = new Map<String, Object>{ 'what' => what, 'at' => WCF_AppApi.nowIso(), 'by' => by, 'note' => note, 'vet' => vet, 'vetOn' => vetOn, 'kcal' => p.Target_Calories__c, 'mainG' => p.Main_Food_Grams__c };
+        Map<String, Object> step = new Map<String, Object>{ 'what' => what, 'at' => WCF_AppApi.nowIso(), 'by' => who, 'note' => note, 'vet' => vet, 'vetOn' => vetOn, 'kcal' => p.Target_Calories__c, 'mainG' => p.Main_Food_Grams__c };
         if (all.isEmpty()) all.add(step); else all.add(0, step);
         while (all.size() > STEPS_MAX) all.remove(all.size() - 1);
         p.Steps__c = JSON.serialize(all);

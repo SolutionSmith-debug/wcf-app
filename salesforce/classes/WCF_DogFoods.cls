@@ -66,7 +66,7 @@ public without sharing class WCF_DogFoods {
 
     // =========================== saving ===========================
     /** {ref, version, was, status, label}: ref null adds one. version and was: what the page showed, so nobody saves over someone else's change. */
-    public static void save(Map<String, Object> b, String by) {
+    public static void save(Map<String, Object> b, String who) {
         if (!(b.get('label') instanceof Map<String, Object>) || !(b.get('status') instanceof String) || !STATUSES.contains((String) b.get('status'))) throw WCF_DogHealth.no('bad_request');
         Map<String, Object> typed = (Map<String, Object>) b.get('label');
         String product = WCF_DogFeeding.words(typed.get('product'), 120), brand = WCF_DogFeeding.words(typed.get('brand'), 80), status = (String) b.get('status');
@@ -98,7 +98,7 @@ public without sharing class WCF_DogFoods {
         f.Status__c = status;
         f.Details__c = WCF_DogFeeding.write(d);
         List<Object> past = steps(f);
-        past.add(0, new Map<String, Object>{ 'at' => WCF_AppApi.nowIso(), 'by' => by, 'version' => f.Version__c, 'status' => status, 'kcalKg' => d.get('kcalKg') });
+        past.add(0, new Map<String, Object>{ 'at' => WCF_AppApi.nowIso(), 'by' => who, 'version' => f.Version__c, 'status' => status, 'kcalKg' => d.get('kcalKg') });
         while (past.size() > STEPS_MAX) past.remove(past.size() - 1);
         f.History__c = JSON.serialize(past);
         WCF_DogFeeding.store(f);
