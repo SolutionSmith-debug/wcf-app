@@ -489,6 +489,9 @@ beforeEach(async () => {
 });
 afterEach(() => vi.restoreAllMocks());
 
+/** An answer as text, without its sealed refs: they are random, and now and then one holds a 111 or a 222. Every real value stays (a Salesforce Id has 18 characters, a sealed ref 38 or more). */
+const unsealed = (x: unknown): string => JSON.stringify(x).replace(/"[\w-]{38,}"/g, '"sealed"');
+
 describe("a member sees their own record and nothing else", () => {
   it("each member gets their own, re-shaped, asked for with the session's Contact", async () => {
     const seen = salesforce();
@@ -4193,7 +4196,7 @@ describe("workouts members build: their own only, until they share one", () => {
   });
 
   it("shows only their own, with no Id and nothing about who else has a copy", async () => {
-    const [a] = await both(), p = await page(a), raw = JSON.stringify(p);
+    const [a] = await both(), p = await page(a), raw = unsealed(p);
     expect(p.workouts).toEqual([{ ref: expect.any(String), title: "Ann day", rows: ROWS }]);
     expect(p.lifts).toEqual([{ workout: p.workouts[0].ref, slot: 1, exercise: "Goblet squat", date: today, sets: [{ reps: 10, pounds: 111 }] }]);
     expect(raw).not.toMatch(/a6WWK|003WK|Leak|sharedWith|Bo day|222/);
@@ -4251,7 +4254,7 @@ describe("workouts members build: their own only, until they share one", () => {
     wf.rows[0].title = "Changed later";
     const seen = (await spaces(b))[0].posts[0];
     expect(seen.workout).toEqual({ title: "Ann day", rows: ROWS });
-    expect(JSON.stringify(seen)).not.toMatch(/a6WWK|111|pounds/); // the plan, never what Ann lifted
+    expect(unsealed(seen)).not.toMatch(/a6WWK|111|pounds/); // the plan, never what Ann lifted
     // Bo keeps a copy: it is Bo's, saved the way any workout is.
     expect((await b.post(`${W}/save`, { workout: null, ...(seen.workout as object) })).status).toBe(200);
     expect(wf.rows.at(-1)).toMatchObject({ member: CONTACT_B, title: "Ann day" });
@@ -4512,7 +4515,7 @@ describe("blood work: a member reaches only their own", () => {
     world();
     const a = await join(CONTACT_A, "ann@example.org", el), mine = await page(a);
     expect(mine.reports.map(({ ref: _, ...r }) => r)).toEqual([good]);
-    expect(JSON.stringify(mine)).not.toMatch(/a5BWK|003WK|Pat Staff|leak|102/);
+    expect(unsealed(mine)).not.toMatch(/a5BWK|003WK|Pat Staff|leak|102/);
     answerFor = CONTACT_B;
     expect((await a.go(L)).status).toBe(502);
     expect((await a.post(L, good)).status).toBe(502);
@@ -4676,8 +4679,8 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
       expect(x.mail).toBe(says);
     }
     expect(pa.lifts).toEqual([{ program: ref, now: true, week: 1, day: 1, slot: 1, exercise: "Back squat", date: today, sets: [{ reps: 5, pounds: 111 }] }, { program: null, now: false, week: 1, day: 1, slot: 1, exercise: "Row", date: today, sets: [{ reps: 8, pounds: null }] }]);
-    expect(JSON.stringify(pa)).not.toMatch(/222|a5[LI]WK|003WK|005WK|Pat Staff|Ann Example|used/);
-    expect(JSON.stringify(pb)).not.toContain("111");
+    expect(unsealed(pa)).not.toMatch(/222|a5[LI]WK|003WK|005WK|Pat Staff|Ann Example|used/);
+    expect(unsealed(pb)).not.toContain("111");
     calls = [];
     const set = { program: ref, week: 1, day: 1, slot: 1, exercise: "Back squat", date: today, sets: [{ reps: 5, pounds: 137.5 }] };
     for (const program of [pb.programs[0].ref, PROGRAM, null, 7]) {
