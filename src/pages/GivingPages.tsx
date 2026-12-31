@@ -420,7 +420,7 @@ function ThankDonor({ toDo, sent }: { toDo: ThanksToDo[]; sent: Sent }) {
 
 /** "Last gift $250.00, January 1, 2026", or why there is none to name. */
 const lastGift = (p: FoundDonor): string => (p.last ? `Last gift: ${p.last.goods ? "donated goods" : exact(p.last.amount)}, ${fullDay(p.last.on)}`
-  : p.waiting > 0 ? `No gift yet: ${plural(p.waiting, "payment")} to sort first` : "No gift on record");
+  : p.waiting > 0 ? `No gift yet: ${plural(p.waiting, "payment")} to sort first` : "No gift to name in an email");
 
 /** An empty list. Both lists share one answer, so older thank-yous in the other can leave no room for these. */
 const Nobody = ({ missing: n, text }: { missing: number; text: string }) => (
