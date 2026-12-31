@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ALERT_AREAS, moreWaiting, type AlertArea, type AlertFeed, type AlertItem } from "../lib/alerts";
+import { ALERT_AREAS, PER_KIND, fullKinds, moreWaiting, type AlertArea, type AlertFeed, type AlertItem } from "../lib/alerts";
 import { alertsApi } from "../lib/alerts-api";
 import { errorText } from "../lib/api";
 import { addDays, shortDate, timeOfDay, todayEt } from "../lib/format";
@@ -90,6 +90,7 @@ export function AlertsPage({ area: start }: { area: string | null }) {
   const doneCount = feed.done + hidden.size;
   // The list stops at the newest 200. The bell counts every one, so say how many more wait.
   const more = moreWaiting(feed);
+  const full = fullKinds(feed);
   return (
     <>
       {head}
@@ -134,6 +135,11 @@ export function AlertsPage({ area: start }: { area: string | null }) {
             </button>
           </div>
           {more > 0 && <p className="hint">The list holds the newest {feed.items.length} alerts. {more} more {more === 1 ? "is" : "are"} waiting behind them: mark some done, then Refresh.</p>}
+          {full.length > 0 && (
+            <p className="hint">
+              Only the newest {PER_KIND} of each kind show at a time, and these have that many: {full.join(", ")}. Older ones may be waiting behind them: mark some done, then Refresh.
+            </p>
+          )}
           {days.map((d) => (
             <section key={d.on} aria-labelledby={`day-${d.on}`}>
               <h2 className="alert-day" id={`day-${d.on}`}>{dayLabel(d.on)}</h2>

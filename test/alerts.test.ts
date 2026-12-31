@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { json, outside } from "./member-helpers";
 import { keysFrom, saveFrom, shapeFeed, shapeSettings } from "../worker/alerts";
-import { isAlertKey, moreWaiting } from "../src/lib/alerts";
+import { PER_KIND, fullKinds, isAlertKey, moreWaiting } from "../src/lib/alerts";
 
 const APP = "https://app.warriorschoice.org";
 const LOCAL = "http://localhost:5173";
@@ -62,6 +62,17 @@ describe("alert keys and shaping", () => {
     // Nothing is missing when the whole list came, or when the count is behind the list.
     expect(moreWaiting({ count: 3, items: f.items.slice(0, 3) })).toBe(0);
     expect(moreWaiting({ count: 0, items: f.items.slice(0, 3) })).toBe(0);
+  });
+
+  it("names the kinds that fill their share of the list, because no count says how many of those are older", () => {
+    // Salesforce reads the newest PER_KIND of a kind and counts only what it read (WCF_AppAlerts.PER_KIND).
+    const some = (kind: string, n: number) => Array.from({ length: n }, (_, i) => item({ key: `${kind}:003WK0000000B${String(i).padStart(3, "0")}AA:2026-12-21`, kind, personId: null, link: null }));
+    const kinds = [{ key: "interest", label: "New interest form", area: "Resiliency" }, { key: "inquiry", label: "New inquiry", area: "Community" }];
+    const feed = (n: number) => shapeFeed({ asOf: "2026-12-21T22:00:00Z", days: 14, count: n + 3, done: 0, items: [...some("interest", n), ...some("inquiry", 3)], kinds, superAdmin: false });
+    expect(PER_KIND).toBe(50);
+    expect(fullKinds(feed(PER_KIND))).toEqual(["New interest form"]);
+    expect(moreWaiting(feed(PER_KIND))).toBe(0);
+    expect(fullKinds(feed(PER_KIND - 1))).toEqual([]);
   });
 
   it("re-shapes the settings page and drops anything that isn't an address-book entry", () => {
