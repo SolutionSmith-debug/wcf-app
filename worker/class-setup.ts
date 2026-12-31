@@ -44,7 +44,7 @@ function rowOut(o: Record<string, unknown>): SetupRow | null {
   const dates: unknown[] = Array.isArray(o.dates) ? o.dates : [];
   return {
     id: o.id, name: line(o.name, 80), status: line(o.status, 40), type: CLASS_TYPES.find((t) => t === o.type) ?? null, capacity: count(o.capacity, 999),
-    dates: Array.from({ length: NIGHTS }, (_, i) => ymd(dates[i])), time: clock(o.time), minutes: count(o.minutes, 1440) || null, dayTime: line(o.dayTime, 80) || null, teacher: teacherOut(o.teacher),
+    dates: Array.from({ length: NIGHTS }, (_, i) => { const d = dates[i]; return isDay(d) ? d : null; }), time: clock(o.time), minutes: count(o.minutes, 1440) || null, dayTime: line(o.dayTime, 80) || null, teacher: teacherOut(o.teacher),
     // Anything this page doesn't know about reads as the setting that enrolls people unasked, so staff look at it.
     seats: o.seats === "offer" || o.seats === "closed" ? o.seats : "auto", emails: o.emails === true, zoom: o.zoom === true, people: count(o.people, 999), held: count(o.held, 999),
   };

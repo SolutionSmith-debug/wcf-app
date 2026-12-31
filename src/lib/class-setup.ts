@@ -135,3 +135,37 @@ export function setupSteps(c: SetupClass, weeks: number | null): SetupStep[] {
     { key: "emails", label: "Class emails", done: c.emails, says: c.emails ? "On" : "Off" },
   ];
 }
+
+// ── what to say ──────────────────────────────────────────────────────────────
+
+export const SETUP_PROBLEM: Record<SetupProblem, string> = {
+  bad_name: "Give the class a name of 3 to 60 letters and numbers. Spaces, commas, dashes and brackets are fine too.",
+  bad_seats: "Type how many seats the class has, from 1 to 60.",
+  bad_time: "Pick a start time between 6:00 AM and 10:55 PM, on a five-minute mark.",
+  bad_length: "Pick a length between 30 minutes and 8 hours that ends by midnight.",
+  bad_dates: "Pick a date for each of the seven classes.",
+  past_date: "One of the dates has already gone by. Pick a later one.",
+  date_order: "Each class has to be on a later date than the one before it.",
+  weekday: "All seven classes have to be on the same day of the week, because Zoom sets them up as one weekly meeting. Once Zoom is set up, a single class can move to another day.",
+  too_long: "The seven classes have to fit inside six months.",
+};
+
+/** What to say when Salesforce turns a step down. */
+const REFUSED_WORDS: Record<string, string> = {
+  changed: "Someone changed this class since you opened it, so nothing was saved. Refresh the page and try again.",
+  name_taken: "Another class already has that name. Zoom finds a class by its name, so give this one its own.",
+  seats_taken: "More people than that already have a place. Take someone out on Next class first, or pick a higher number.",
+  needs_teacher: "Name a teacher first. Class emails can’t be on without one.",
+  tell_people: "People joined this class since you opened the page. Refresh it, so you can see who gets the new schedule.",
+  no_notice: "That email has already gone out, or it was already stopped.",
+  started: "This class has already started, so that can’t change now.",
+  not_ready: "The class needs all seven dates, a start time and a length first, and its dates can’t have gone by.",
+  not_yet: "The class can be started from its first class day.",
+  in_use: "This class can’t be taken away: someone has had a place in it, it has Zoom or emails on, or a colleague made it.",
+  class_over: "This class is finished, so it can’t be changed here.",
+  begun: "Classes that already took place keep their dates, and the time and length stay as they are once the class has begun.",
+  forbidden: "This page is for staff who plan classes (the \"Class planning\" role). A super admin can give it to you on Staff access.",
+  not_found: "That isn’t there any more, or you don’t have access to it in Salesforce.",
+};
+/** The words for a code, or null for one that is no part of setting up a class. */
+export const setupWords = (code: string): string | null => { const all: Record<string, string> = { ...REFUSED_WORDS, ...SETUP_PROBLEM }; return Object.hasOwn(all, code) ? all[code] : null; };

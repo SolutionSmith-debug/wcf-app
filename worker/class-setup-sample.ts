@@ -16,6 +16,7 @@ const ROWS: Row[] = [
   row("a0YSAMPLE000004", "Cohort 4 (January)", 25, { capacity: 8, seats: "offer", held: 2, waiting: 4 }),
   row("a0YSAMPLE000006", "Cohort 6 (sample)", 95, { time: null, teacher: null, waiting: 5, mine: true }),
 ];
+let made = 100;
 const refuse = (error: string) => new SalesforceError("upstream", "salesforce 409", null, { error });
 const datesOf = (r: Row): string[] => r.dates ?? Array.from({ length: 7 }, (_, i) => sampleDay(r.first + 7 * i));
 /** Who is in it and where its Zoom stands are what Run a class shows. */
@@ -27,12 +28,13 @@ function stamp(r: Row): string {
 }
 const days = (d: string) => sampleTime(d).split(",")[0];
 const endOf = (time: string, minutes: number) => { const [h, m] = time.split(":").map(Number), t = h * 60 + m + minutes; return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
+const dayTime = (r: Row) => r.time && `${days(datesOf(r)[0])}, ${clockWords(r.time)} to ${clockWords(endOf(r.time, r.minutes))} Eastern`;
 
 function out(r: Row) {
   const z = run(r.id), people = z?.people ?? 0;
   return {
     id: r.id, name: r.name, status: r.status, type: r.type, capacity: r.capacity, dates: datesOf(r), time: r.time, minutes: r.minutes, teacher: r.teacher && { id: r.teacher, name: TEACHERS[r.teacher] ?? "Sample Person" },
-    dayTime: r.time && `${days(datesOf(r)[0])}, ${clockWords(r.time)} to ${clockWords(endOf(r.time, r.minutes))} Eastern`, seats: r.seats, emails: r.emails, zoom: !!z?.meeting, people, held: people + r.held,
+    dayTime: dayTime(r), seats: r.seats, emails: r.emails, zoom: !!z?.meeting, people, held: people + r.held,
   };
 }
 export function sampleSetup(id: string | null) {
@@ -51,9 +53,10 @@ export function sampleStep(name: string, b: Record<string, unknown>) {
   const taken = (id?: string) => ROWS.some((x) => x.name.toLowerCase() === v.name.toLowerCase() && x.id !== id);
   if (name === "create") {
     if (taken()) throw refuse("name_taken");
-    const id = `a0YSAMPLE${String(100 + ROWS.length).padStart(6, "0")}`, first = daysBetween(sampleDay(0), v.dates[0]);
-    ROWS.push(row(id, v.name, first, { type: v.type, capacity: v.capacity, teacher: v.teacher, dates: v.dates, time: v.time, minutes: v.minutes, waiting: 5, mine: true }));
-    CLASSES.push({ id, name: v.name, status: "Planned", dayTime: null, first, atTime: true, meeting: null, people: 0, linked: 0 });
+    const id = `a0YSAMPLE${String(made++).padStart(6, "0")}`, first = daysBetween(sampleDay(0), v.dates[0]);
+    const r = row(id, v.name, first, { type: v.type, capacity: v.capacity, teacher: v.teacher, dates: v.dates, time: v.time, minutes: v.minutes, waiting: 5, mine: true });
+    ROWS.push(r);
+    CLASSES.push({ id, name: v.name, status: "Planned", dayTime: dayTime(r), first, atTime: true, meeting: null, people: 0, linked: 0 });
     return sampleSetup(id);
   }
   const r = ROWS.find((x) => x.id === v.cohort), z = r && run(r.id);
@@ -72,7 +75,7 @@ export function sampleStep(name: string, b: Record<string, unknown>) {
     if (no) throw refuse(no);
     if (people && !v.tell) throw refuse("tell_people");
     Object.assign(r, { dates: v.dates, time: v.time, minutes: v.minutes, notice: people ? Date.now() + 30 * 60_000 : 0 });
-    if (z) Object.assign(z, { first: daysBetween(today, v.dates[0]), atTime: true });
+    if (z) Object.assign(z, { first: daysBetween(today, v.dates[0]), atTime: true, dayTime: dayTime(r) });
   } else if (name === "quiet") {
     if (!r.notice) throw refuse("no_notice");
     r.notice = 0;

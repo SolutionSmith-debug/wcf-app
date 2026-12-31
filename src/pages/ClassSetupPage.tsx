@@ -1,8 +1,8 @@
 import "../styles/classes.css";
 import "../styles/run-class.css";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { TYPE_LABEL, classOver, datesSet, holiday, nameFor, openSeats, setupSteps, tidyName, isDay, type ClassSetup, type SetupClass, type SetupRow } from "../lib/class-setup";
-import { SETUP_PROBLEM, setupApi, setupErrorText } from "../lib/class-setup-api";
+import { SETUP_PROBLEM, TYPE_LABEL, classOver, datesSet, holiday, nameFor, openSeats, setupSteps, tidyName, isDay, type ClassSetup, type SetupClass, type SetupRow } from "../lib/class-setup";
+import { setupApi, setupErrorText } from "../lib/class-setup-api";
 import { longDay, timeOfDay } from "../lib/format";
 import { navigate, onLink } from "../lib/router";
 import { runApi, runErrorText } from "../lib/run-class-api";

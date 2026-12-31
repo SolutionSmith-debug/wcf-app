@@ -210,6 +210,15 @@ describe("My time's address", () => {
   });
 });
 
+describe("setting up a class", () => {
+  const K = "a0YWK0000000001AAA";
+  it("has an address for the list, a new one and each class", () => {
+    expect([routeAt("/resiliency/setup"), routeAt("/resiliency/setup/new"), routeAt(`/resiliency/setup/${K}`)]).toEqual([{ name: "classSetup", cohort: null, fresh: false }, { name: "classSetup", cohort: null, fresh: true }, { name: "classSetup", cohort: K, fresh: false }]);
+    expect(routeAt("/resiliency/setup/x").name).toBe("notfound");
+    expect([staffParent(routeAt(`/resiliency/setup/${K}`))?.href, staffParent(routeAt("/resiliency/setup"))?.href]).toEqual(["/resiliency/setup", "/resiliency"]);
+  });
+});
+
 describe("a class facilitator", () => {
   const K = "a0YWK0000000001AAA";
   it("sends Back somewhere a facilitator can open", () => {

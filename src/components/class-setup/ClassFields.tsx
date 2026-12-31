@@ -1,6 +1,5 @@
 import { useId } from "react";
-import { CLASS_TYPES, SETUP_NAME_MAX, TYPE_LABEL, clash, clockWords, holiday, isDay, nameOk, seatsOk, skipWeek, tidyName, timesProblem, weeklyFrom, type ClassTimes, type ClassType, type SetupProblem, type SetupRow } from "../../lib/class-setup";
-import { SETUP_PROBLEM } from "../../lib/class-setup-api";
+import { CLASS_TYPES, SETUP_NAME_MAX, SETUP_PROBLEM, TYPE_LABEL, clash, clockWords, holiday, isDay, nameOk, seatsOk, skipWeek, tidyName, timesProblem, weeklyFrom, type ClassTimes, type ClassType, type SetupProblem, type SetupRow } from "../../lib/class-setup";
 import { dueDate, longDay } from "../../lib/format";
 
 /** What is typed, before it is checked. minutes and seats are what the boxes hold. */
