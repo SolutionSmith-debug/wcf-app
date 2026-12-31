@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Main_Food_Grams__c</fullName>
+    <description>Main food a day, in grams. Worked out by the app from the plan.</description>
+    <label>Main Food Grams a Day</label>
+    <required>false</required>
+    <precision>8</precision>
+    <scale>2</scale>
+    <type>Number</type>
+    <unique>false</unique>
+    <trackHistory>false</trackHistory>
+</CustomField>

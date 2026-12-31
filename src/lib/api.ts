@@ -10,6 +10,7 @@ import type { TrainingOverview, TrainingTryDetail } from "./training-types";
 import type { DogLessons } from "./dog-lessons";
 import type { DnaInput } from "./dog-dna";
 import type { DogLabs, DogList, DogProfile } from "./dog-health";
+import type { FeedingChange, StaffFeeding } from "./feeding";
 import type { StaffDue, StaffUploads, UploadsShow } from "./handler";
 import type { DoctorCall, DoctorInput, DoctorPanelData, DoctorSent } from "./doctor";
 import { markFor } from "./page-mark";
@@ -177,6 +178,8 @@ export const api = {
   dogLabs: () => req<DogLabs>("/api/dogs/labs"),
   saveDogDna: (id: string, v: DnaInput) => req<DogProfile>(`/api/dogs/${encodeURIComponent(id)}/dna`, { method: "POST", body: JSON.stringify(v) }),
   removeDogDna: (id: string) => req<DogProfile>(`/api/dogs/${encodeURIComponent(id)}/dna/remove`, { method: "POST" }),
+  dogFeeding: (id: string) => req<StaffFeeding>(`/api/dogs/${encodeURIComponent(id)}/feeding`),
+  changeDogFeeding: (id: string, what: FeedingChange, body: Record<string, unknown>) => req<StaffFeeding>(`/api/dogs/${encodeURIComponent(id)}/feeding/${what}`, { method: "POST", body: JSON.stringify(body) }),
   addHeat: (id: string, v: { on: string; signs: string[]; note: string }) => req<DogProfile>(`/api/dogs/${encodeURIComponent(id)}/heat`, { method: "POST", body: JSON.stringify(v) }),
   heatStep: (heat: string, step: "seen" | "remove") => req<DogProfile>(`/api/dogs/heat/${encodeURIComponent(heat)}/${step}`, { method: "POST" }),
   dogParents: (id: string, v: { sire: string | null; dam: string | null }) => req<DogProfile>(`/api/dogs/${encodeURIComponent(id)}/parents`, { method: "POST", body: JSON.stringify(v) }),

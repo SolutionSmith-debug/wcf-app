@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Handler__c</fullName>
+    <description>The handler who keeps it. Comes from their own app session. Empty when WCF keeps it.</description>
+    <label>Kept by Handler</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>Contact</referenceTo>
+    <relationshipLabel>Feeding Plans</relationshipLabel>
+    <relationshipName>WCF_Feeding_Plans</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+    <trackHistory>false</trackHistory>
+</CustomField>

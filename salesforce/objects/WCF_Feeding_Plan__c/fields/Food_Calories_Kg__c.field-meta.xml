@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Food_Calories_Kg__c</fullName>
+    <description>Calories in a kilogram of the main food, from its label.</description>
+    <label>Main Food Calories in a Kilogram</label>
+    <required>false</required>
+    <precision>8</precision>
+    <scale>2</scale>
+    <type>Number</type>
+    <unique>false</unique>
+    <trackHistory>false</trackHistory>
+</CustomField>

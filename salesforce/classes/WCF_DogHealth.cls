@@ -12,7 +12,7 @@
  */
 public without sharing class WCF_DogHealth {
     public class NoException extends Exception { public String code; }
-    static NoException no(String code) { NoException e = new NoException(code); e.code = code; return e; }
+    public static NoException no(String code) { NoException e = new NoException(code); e.code = code; return e; }
 
     /** Two marks closer than this are the same heat. */
     public static final Integer SAME_HEAT_DAYS = 42;

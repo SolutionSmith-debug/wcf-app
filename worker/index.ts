@@ -37,6 +37,7 @@ import { saveKey } from "./save-key";
 import { staffAccess } from "./staff-access";
 import { handler } from "./handler";
 import { handlerStaff } from "./handler-staff";
+import { dogFeeding } from "./feeding";
 import { dogHealth } from "./dog-health";
 import { dogs } from "./dogs";
 import { impact, sponsor } from "./member-donor";
@@ -549,6 +550,8 @@ member.route("/handler", handler);
 // A dog's emergency page, insurance, training record and card (dog-tag.ts). Off unless DOG_EMERGENCY is "1".
 member.route("/dog-emergency", dogTag);
 member.route("/dog-health", dogHealth);
+// The feeding tracker a handler keeps for their dog (feeding.ts).
+member.route("/dog-feeding", dogFeeding);
 // One dog food by its barcode (dog-food.ts). Off unless DOG_FOOD is "1".
 member.route("/dog-food", memberFood);
 member.route("/checkin", checkin);

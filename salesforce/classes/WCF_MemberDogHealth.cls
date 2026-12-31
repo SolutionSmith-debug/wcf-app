@@ -8,6 +8,8 @@
  *   POST /services/apexrest/wcfmemberdoghealth/v1/heat/remove  {contact, heat}    one they marked, taken off for good
  *   POST /services/apexrest/wcfmemberdoghealth/v1/tests        {contact, upload, tests: [{test, result, unit, low, high}]}   what a lab result
  *                                                                               they sent was tested for (replaces the list)
+ *   GET  /services/apexrest/wcfmemberdoghealth/v1/feeding?contact=<Contact Id>  the feeding tracker they keep for each of their dogs
+ *   POST /services/apexrest/wcfmemberdoghealth/v1/feeding/plan | day | day/remove | supplies   {contact, dog, ...}   see WCF_DogFeeding
  *
  * The same rules as WCF_MemberHandler, whose refs and uploads it works with: run by the one member service user (permission
  * set WCF_Member_Service), "without sharing" on purpose, the Contact from the member's own session, only dogs on a Pending
@@ -26,8 +28,10 @@ global without sharing class WCF_MemberDogHealth {
     global static void doGet() {
         RestRequest req = RestContext.request;
         try {
-            if (route(req) != 'health') throw WCF_MemberHandler.fail(404, 'not_found');
-            send(200, health(WCF_MemberHandler.who(req.params.get('contact')).Id));
+            String r = route(req);
+            if (r != 'health' && r != 'feeding') throw WCF_MemberHandler.fail(404, 'not_found');
+            Id cid = WCF_MemberHandler.who(req.params.get('contact')).Id;
+            send(200, r == 'feeding' ? feeding(cid) : health(cid));
         } catch (WCF_MemberHandler.StopException s) {
             send(s.status, err(s.code));
         } catch (Exception e) {
@@ -44,6 +48,16 @@ global without sharing class WCF_MemberDogHealth {
             Map<String, Object> b = body(req);
             Id cid = WCF_MemberHandler.who(str(b.get('contact'))).Id;
             String r = route(req);
+            if (r.startsWith('feeding/')) {
+                Id dogId = WCF_MemberHandler.theirDog(cid, str(b.get('dog')));
+                if (r == 'feeding/plan') WCF_DogFeeding.savePlan(dogId, cid, b);
+                else if (r == 'feeding/day') WCF_DogFeeding.saveDay(dogId, cid, b);
+                else if (r == 'feeding/day/remove') WCF_DogFeeding.removeDay(dogId, cid, b);
+                else if (r == 'feeding/supplies') WCF_DogFeeding.saveSupplies(dogId, cid, b);
+                else throw WCF_MemberHandler.fail(404, 'not_found');
+                send(200, feeding(cid));
+                return;
+            }
             if (r == 'heat') WCF_DogHealth.addHeat(WCF_MemberHandler.theirDog(cid, str(b.get('dog'))), cid, str(b.get('on')), b.get('signs'), str(b.get('note')));
             else if (r == 'heat/remove') WCF_DogHealth.removeHeat(theirHeat(cid, b.get('heat')));
             else if (r == 'heat/change') WCF_DogHealth.changeHeat(theirHeat(cid, b.get('heat')), str(b.get('on')), b.get('signs'), str(b.get('note')));
@@ -84,6 +98,20 @@ global without sharing class WCF_MemberDogHealth {
             papers.add(new Map<String, Object>{ 'id' => u.Id, 'dogId' => u.Dog__c, 'category' => u.Category__c, 'takenOn' => WCF_DogHealth.ymd(u.Taken_On__c),
                 'dueOn' => WCF_DogHealth.ymd(u.Due_On__c), 'dueFor' => u.Due_For__c, 'fileName' => u.File_Name__c, 'tests' => WCF_DogHealth.tests(u.WCF_Dog_Tests__r) });
         return new Map<String, Object>{ 'contactId' => cid, 'handler' => !dogIds.isEmpty(), 'dogs' => dogs, 'heats' => heats, 'papers' => papers };
+    }
+
+    /** Only what this person filled in, for a dog they have now: never an earlier handler's, or WCF's own. */
+    static Map<String, Object> feeding(Id cid) {
+        List<Object> dogs = new List<Object>();
+        Set<Id> seen = new Set<Id>();
+        for (Placement__c p : WCF_MemberHandler.placements(cid)) {
+            if (!seen.add(p.Dog__c)) continue;
+            Map<String, Object> m = WCF_DogFeeding.book(p.Dog__c, cid);
+            m.put('id', p.Dog__c);
+            m.put('name', String.isBlank(p.Dog__r?.Name) ? 'Your dog' : p.Dog__r.Name);
+            dogs.add(m);
+        }
+        return new Map<String, Object>{ 'contactId' => cid, 'handler' => !dogs.isEmpty(), 'dogs' => dogs };
     }
 
     /** A heat they marked, for a dog they have now. Whether staff have seen it makes no difference (Seth, Dec 24 2026). */

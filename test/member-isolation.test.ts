@@ -2356,6 +2356,46 @@ describe("a dog handler's uploads are theirs alone", () => {
     expect((await new Browser(e).go(H)).status).toBe(401);
   });
 
+  it("the feeding tracker: each handler's own dog only, and an answer about anyone else is refused", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org"), F = "/api/member/dog-feeding";
+    interface Book { ref: string; name: string; plan: unknown; days: { day: string; note: string | null }[]; supplies: unknown }
+    const read = async (x: Browser) => (await (await x.go(F)).json<{ dogs: Book[] }>()).dogs;
+    const [dogA] = await read(a), [dogB] = await read(b);
+    expect([dogA.name, dogB.name, dogA.plan, dogA.days, dogA.supplies]).toEqual(["Ranger", "Scout", null, [], null]);
+    const plan = { startsOn: today(), weightLb: 60, factor: 1.6, foodKcalKg: 3600 }, day = { day: today(), mainG: 340, note: "Ann wrote this" };
+    const supplies = { dogs: 1, days: 30, products: [{ source: "main", unit: "lb wt", pack: 30, price: 60 }] };
+    expect((await a.post(`${F}/plan`, { dog: dogA.ref, plan })).status).toBe(200);
+    expect((await a.post(`${F}/day`, { dog: dogA.ref, day })).status).toBe(200);
+    expect((await a.post(`${F}/supplies`, { dog: dogA.ref, supplies })).status).toBe(200);
+    const [own] = await read(a);
+    expect(own).toMatchObject({ plan: { startsOn: today(), weightLb: 60 }, days: [{ day: today(), mainG: 340, note: "Ann wrote this" }], supplies: { products: [{ price: 60 }] } });
+    expect(JSON.stringify(own)).not.toMatch(/a0XWK|003WK|leak/i);
+    expect((await read(b))[0]).toMatchObject({ plan: null, days: [], supplies: null });
+
+    const asked = fake.asked.length;
+    for (const dog of [own.ref, DOG_A, undefined, null]) {
+      expect((await b.post(`${F}/plan`, { dog, plan })).body, String(dog)).toEqual({ error: "bad_dog" });
+      expect((await b.post(`${F}/day`, { dog, day })).body, String(dog)).toEqual({ error: "bad_dog" });
+      expect((await b.post(`${F}/day/remove`, { dog, day: today() })).body, String(dog)).toEqual({ error: "bad_dog" });
+      expect((await b.post(`${F}/supplies`, { dog, supplies })).body, String(dog)).toEqual({ error: "bad_dog" });
+    }
+    // A Contact in the request, or in what it carries, is refused before Salesforce is asked.
+    expect((await b.post(`${F}/day/remove`, { dog: dogB.ref, day: today(), contact: CONTACT_A })).status).toBe(400);
+    expect((await b.post(`${F}/day`, { dog: dogB.ref, day: { ...day, contact: CONTACT_A } })).status).toBe(400);
+    expect((await b.post(`${F}/plan`, { dog: dogB.ref, plan: { ...plan, handler: CONTACT_A } })).status).toBe(400);
+    expect((await b.go(`${F}?contact=${CONTACT_A}`)).status).toBe(400);
+    expect(fake.asked.length).toBe(asked);
+    expect(fake.feeding).toHaveLength(1);
+    expect(fake.feeding[0].days).toHaveLength(1);
+
+    fake.lie = CONTACT_A;
+    expect((await b.go(F)).status).toBe(502);
+    expect((await b.post(`${F}/day`, { dog: dogB.ref, day })).status).toBe(502);
+    fake.lie = null;
+    for (const p of ["", "/plan", "/day", "/day/remove", "/supplies"]) expect((p ? (await new Browser(e).post(`${F}${p}`, {})).status : (await new Browser(e).go(F)).status), p).toBe(401);
+  });
+
   it("an upload begun by one member can't be continued, finished or stopped by another", async () => {
     salesforce();
     const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");

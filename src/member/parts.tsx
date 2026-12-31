@@ -20,7 +20,7 @@ import { memberMenu } from "../lib/useOwnMenu";
 import { PASSWORD_MIN, boxOf, type Box, type Problems } from "../lib/new-account";
 
 /** What the pages that aren't in the menu are called. */
-const UNLISTED: Partial<Record<MemberPage, string>> = { certificate: "certificate", photo: "photo", messages: "messages", fromWcf: "messages from WCF", pass: "volunteer pass", oneOnOne: "one-on-one training", dogLessons: "3D dog lessons", dogTag: "emergency patch", dogHealth: "health and travel", dogFood: "dog food" };
+const UNLISTED: Partial<Record<MemberPage, string>> = { certificate: "certificate", photo: "photo", messages: "messages", fromWcf: "messages from WCF", pass: "volunteer pass", oneOnOne: "one-on-one training", dogLessons: "3D dog lessons", dogTag: "emergency patch", dogHealth: "health and travel", dogFood: "dog food", dogFeeding: "feeding tracker" };
 /** A page by its name. home: what this person's first page is called. */
 const pageName = (r: Route, home: string): string =>
   r.name !== "member" || r.page === "home" ? home : memberRecord(r) ?? UNLISTED[r.page] ?? MEMBER_MENU.find((x) => x.page === r.page)?.label ?? home;

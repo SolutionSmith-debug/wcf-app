@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Activity_Minutes__c</fullName>
+    <description>Work, training and exercise, in minutes.</description>
+    <label>Activity Minutes</label>
+    <required>false</required>
+    <precision>4</precision>
+    <scale>0</scale>
+    <type>Number</type>
+    <unique>false</unique>
+    <trackHistory>false</trackHistory>
+</CustomField>

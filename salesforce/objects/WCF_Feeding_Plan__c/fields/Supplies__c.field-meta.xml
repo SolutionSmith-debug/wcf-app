@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Supplies__c</fullName>
+    <description>What is bought for this dog and the prices typed, as the app reads it. The app shows a handler&apos;s only to that handler.</description>
+    <label>Supplies</label>
+    <length>10000</length>
+    <type>LongTextArea</type>
+    <visibleLines>4</visibleLines>
+    <trackHistory>false</trackHistory>
+</CustomField>
