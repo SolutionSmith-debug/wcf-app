@@ -134,19 +134,19 @@ function routedLine(items: UrgentItem[]): string {
 /**
  * The words posted in the space: counts, safety roles and links only. High-risk notices ping everyone in the (small,
  * safety-only) space so the lead and deputy are told on their phones, and so do community posts, because nobody is
- * watching the community; a call request alone doesn't. test = a copy of the app on a Salesforce sandbox: its community
- * notices say so and ping nobody.
+ * watching the community; a call request alone doesn't. test = a copy of the app on a Salesforce sandbox: every
+ * notice says so and pings nobody, because it goes to the same space and nobody in it is real.
  */
 export function urgentText(items: UrgentItem[], origin: string, test = false): string {
   const risk = items.filter((i) => i.kind === "high_risk");
   const calls = items.filter((i) => i.kind === "call_request");
   const lines: string[] = [];
   if (risk.length) {
-    lines.push(`<users/all> *${many(risk.length, "new urgent follow-up")}* in the WCF app. ${routedLine(risk)}`);
+    lines.push(`${test ? "Test site: " : "<users/all> "}*${many(risk.length, "new urgent follow-up")}* in the WCF app. ${routedLine(risk)}`);
     lines.push(`<${origin}/work?filter=risk|Open urgent follow-ups>`);
   }
   if (calls.length) {
-    lines.push(`*${many(calls.length, "new call request")}* in the WCF app: a member asked WCF to call them.`);
+    lines.push(`${test ? "Test site: " : ""}*${many(calls.length, "new call request")}* in the WCF app: a member asked WCF to call them.`);
     lines.push(`<${origin}/work?filter=calls|Open call requests>`);
   }
   const social = items.filter((i) => i.kind === "social_urgent").length;

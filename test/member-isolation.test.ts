@@ -724,7 +724,7 @@ describe("a member sees their own record and nothing else", () => {
       .toEqual([["pcl5", 20], ["who5", 5], ["cdrisc", 10], ["cope", 28], ["ders", 18], ["mspss", 12], ["gad7", 7]]);
     expect(raw).not.toMatch(/LEAK|leak|score|High Risk|003WK|resultId|draftId/);
     expect(await (await b.go("/api/member/checkin")).json()).toMatchObject({
-      state: "open", wave: "Baseline", label: "Starting check-in", intake: true, draft: null,
+      state: "open", wave: "Baseline", label: "Intake check-in", intake: true, draft: null,
       consent: { needPhone: true, branches: ["Army", "Navy", "Law Enforcement"], privacy: "Made-up privacy line." },
     });
     expect(ck.asked).toEqual([CONTACT_A, CONTACT_B]);
@@ -768,7 +768,7 @@ describe("a member sees their own record and nothing else", () => {
         { label: "30-day check-in", on: "2026-12-30", shortened: true, parts: [
           { title: null, area: null, blocks: [{ p: "Hello Ann," }] }, { title: "Resilience", area: "Resilience", blocks: [{ p: "Made-up line for Ann." }] },
         ] },
-        { label: "Starting check-in", on: "2026-10-01", shortened: false, parts: null },
+        { label: "Intake check-in", on: "2026-10-01", shortened: false, parts: null },
       ],
       lessons: [{ key: "sample-lesson", title: "Sample lesson", week: 1, areas: ["Resilience"], parts: [{ title: null, area: null, blocks: [{ p: "Made-up words." }] }] }],
     });

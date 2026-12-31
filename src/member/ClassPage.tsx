@@ -41,15 +41,15 @@ export function ClassPage({ book, onEnd }: { book: boolean; onEnd: (why: string)
       {r.problem === "down" && (
         <p className="error" role="alert">We can&rsquo;t show your class right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>
       )}
-      {c && c.cohort?.state !== "finished" && <ClassDatesPanel onEnd={onEnd} onMoved={r.retry} />}
       {c && !c.cohort && (
-        <p className="notice-plain">You&rsquo;re not in a class yet. Once you are, your class dates will show here.</p>
+        <p className="notice-plain">You&rsquo;re not in a class yet. Once you are, your class dates, your Zoom link and your classmates will show here.</p>
       )}
+      {c && c.cohort?.state !== "finished" && <ClassDatesPanel onEnd={onEnd} onMoved={r.retry} />}
       {c?.cohort && <CohortParts k={c.cohort} here={c.callOpen === true} workbook={c.workbookUrl} book={book} buddy={<BuddyPanel read={buddies} book={book} />} onEnd={onEnd} />}
       {c && <AboutCourse open={!c.cohort} scheduled={(c.cohort?.sessions.length ?? 0) > 0} onEnd={onEnd} />}
       {c && c.checkins.length > 0 && <Checkins list={c.checkins} />}
       {c && <CallMe onEnd={onEnd} />}
-      {c && <p className="hint after">Can&rsquo;t make a session, or something here looks wrong? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>}
+      {c && <p className="hint after">{c.cohort ? "Can’t make a session, or something here looks wrong?" : "Something here looks wrong?"} Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>}
     </>
   );
 }

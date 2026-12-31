@@ -542,10 +542,21 @@ export function mockSystems(): SystemsData {
 
 /** A sample member who has finished the course (GET /api/member/sample/graduate). */
 export const SAMPLE_GRADUATE = "003SAMPLE0000004";
+/** Someone who just made an account from an invitation: intake still to do, no class, no dog (GET /api/member/sample/new). Ids ending in 2 are in no class. */
+export const SAMPLE_NEW = "003SAMPLE0000042";
 /** A member's own home page. Shaped like WCF_MemberApi /home, before the Worker re-shapes it. */
 export function mockMemberHome(contactId: string): Record<string, unknown> {
   const step = (label: string, done: boolean, date: string | null = null) => ({ label, done, date });
   const graduate = contactId === SAMPLE_GRADUATE;
+  if (contactId === SAMPLE_NEW) {
+    return {
+      contactId, firstName: "Lee",
+      tracks: [{
+        key: "resiliency", stage: "interest", followUps: [], intakeOpen: true,
+        steps: [step("Interest form received", true, todayEt()), ...["Intake check-in completed", "Placed in a cohort", "Course completed", "3-month check-in", "6-month check-in"].map((x) => step(x, false))],
+      }],
+    };
+  }
   return {
     contactId,
     firstName: contactId.endsWith("2") ? "Dana" : graduate ? "Alicia" : "Sample",

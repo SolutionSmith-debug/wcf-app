@@ -41,8 +41,8 @@ export function GraduatesPage({ onEnd, community, book }: { onEnd: (why: string)
       )}
       {g && !g.graduate && (
         <>
-          <p className="notice-plain">Once your class finishes, you&rsquo;ll see everyone who has finished the Resiliency Program here, and they&rsquo;ll see you.</p>
-          <p><a className="go" href="/member/class" onClick={onLink}>See your class</a></p>
+          <p className="notice-plain">Once you finish the Resiliency Program, you&rsquo;ll see everyone else who has finished it here, and they&rsquo;ll see you.</p>
+          <p><a className="go" href="/member/class" onClick={onLink}>Go to My class</a></p>
           {community && <OpenContacts onEnd={onEnd} />}
         </>
       )}

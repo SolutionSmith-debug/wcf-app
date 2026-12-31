@@ -35,10 +35,11 @@ const place = (labels: string[], at: number): Stop[] =>
 /**
  * Interest, Intake, Class, Graduate, then the 30-day and 60-day check-ins. Graduate is reached when the course is
  * finished (the certificate rule, the same moment the Graduates page opens to them). The last stop shows only when
- * they have those check-ins (classes before Dec 2026 don't).
+ * they have those check-ins (classes before Dec 2026 don't). intakeOpen: the intake can be filled in here now, so nobody waits to be invited to it.
  */
-export function resiliencyJourney(stage: ResStage | null, followUps: FollowUp[]): Journey | null {
-  if (!stage) return null;
+export function resiliencyJourney(at: ResStage | null, followUps: FollowUp[], intakeOpen = false): Journey | null {
+  if (!at) return null;
+  const stage = at === "interest" && intakeOpen ? "invited" : at;
   const base = ["Interest", "Intake", "Class", "Graduate"];
   const withChecks = [...base, "30 & 60 days"];
   switch (stage) {

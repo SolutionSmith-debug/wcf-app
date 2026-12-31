@@ -146,18 +146,21 @@ export function MemberFrame({ title, onSignOut, sample, shared = false, menu, ha
 export function useMemberRead<T>(get: () => Promise<T>, onEnd: (why: string) => void) {
   const [data, setData] = useState<T | null>(null);
   const [problem, setProblem] = useState<"off" | "down" | null>(null);
+  const [none, setNone] = useState(false);
   const [n, setN] = useState(0);
   useEffect(() => {
     let live = true;
     setProblem(null);
+    setNone(false);
     get().then((d) => { if (live) setData(d); }).catch((e: unknown) => {
       if (!live) return;
       if (e instanceof ApiError && e.status === 401) return onEnd(e.code);
+      setNone(e instanceof ApiError && e.status === 404);
       setProblem(e instanceof ApiError && e.code === "not_connected" ? "off" : "down");
     });
     return () => { live = false; };
   }, [get, n, onEnd]);
-  return { data, problem, retry: () => setN((x) => x + 1) };
+  return { data, problem, none, retry: () => setN((x) => x + 1) };
 }
 
 /** A link that leaves the app. Says so to screen readers. */
