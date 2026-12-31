@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>App_Open__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>The Secretary opened the board pages in this member's own app account.</description>
+    <label>App Open</label>
+    <externalId>false</externalId>
+    <type>Checkbox</type>
+</CustomField>

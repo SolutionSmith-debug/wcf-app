@@ -157,7 +157,7 @@ export function OpForm<T>(props: {
 }
 
 /** A single button that runs one operation, with its answer or refusal beside it. */
-export function OpButton<T>(props: { label: string; run: () => Promise<T>; onDone?: (answer: T) => void; done?: string; red?: boolean; disabled?: boolean; confirm?: string }) {
+export function OpButton<T>(props: { label: string; run: () => Promise<T>; onDone?: (answer: T) => void; done?: string; red?: boolean; disabled?: boolean; confirm?: string; /** How to word a refusal (refusalText by default). */ text?: (e: unknown) => string }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [asking, setAsking] = useState(false);
@@ -175,7 +175,7 @@ export function OpButton<T>(props: { label: string; run: () => Promise<T>; onDon
       announce(props.done ?? "Done.");
       props.onDone?.(r);
     } catch (x) {
-      setMsg({ ok: false, text: refusalText(x) });
+      setMsg({ ok: false, text: (props.text ?? refusalText)(x) });
     } finally {
       setBusy(false);
     }
@@ -184,7 +184,7 @@ export function OpButton<T>(props: { label: string; run: () => Promise<T>; onDon
     <div className="op-btn">
       {asking && <p className="small" role="status">{props.confirm}</p>}
       <div className="row-actions">
-        <button type="button" className={props.red ? "btn-red" : "btn-line"} onClick={go} disabled={busy || props.disabled}>{asking ? `Yes, ${props.label.toLowerCase()}` : props.label}</button>
+        <button type="button" className={props.red ? "btn-red" : "btn-line"} onClick={go} disabled={busy || props.disabled}>{asking ? `Yes, ${props.label.charAt(0).toLowerCase()}${props.label.slice(1)}` : props.label}</button>
         {asking && <button type="button" className="btn-line" onClick={() => setAsking(false)}>Cancel</button>}
       </div>
       {msg && <p className={msg.ok ? "ok" : "error"} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}

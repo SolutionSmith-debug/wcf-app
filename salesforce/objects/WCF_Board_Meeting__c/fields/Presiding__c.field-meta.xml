@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Presiding__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>Who runs it: the presiding officer.</description>
+    <label>Presiding</label>
+    <externalId>false</externalId>
+    <referenceTo>WCF_Board_Seat__c</referenceTo>
+    <relationshipName>WCF_Board_Presided</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

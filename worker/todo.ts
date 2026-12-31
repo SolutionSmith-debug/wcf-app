@@ -17,6 +17,7 @@ import { cardLabel } from "../src/lib/cards";
 import { INVOICE_WAITS, invoiceHref, type InvoiceWait } from "../src/lib/invoices";
 import { weekList } from "../src/lib/class-plan";
 import { eventOf } from "../src/lib/leaderboard";
+import { sampleBoardMeetingsWaiting } from "./board-meetings-sample";
 import { isPlace, placeName, regHref } from "../src/lib/registrations";
 import { isSocialPlatform, isSocialTopic, platformLabel, socialHref, topicLabel } from "../src/lib/social";
 import { GROUP_LABEL, isTo } from "../src/lib/team-chat";
@@ -64,6 +65,9 @@ type Ok = (x: unknown) => string | null;
 
 const RECORD_NEEDS: Record<WaitingFor, string> = { late: "No record of this class yet", count: "Check who was there against attendance", review: "Attendance is checked: read the record and review it", back: "Your record was sent back for a fix" };
 
+const MEETING_NEEDS: Record<string, string> = {
+  minutes: "Its minutes haven\u2019t gone to the board yet", corrections: "A board member asked for a correction to the minutes", file: "The minutes are approved: file the signed copy", outcomes: "The minutes are filed: record what the board decided",
+};
 const INVOICE_NEEDS: Record<InvoiceWait, string> = { check: "hold it against the class records", hold: "on hold", again: "something on it no longer agrees", pay: "it agrees, and no payment is recorded" };
 
 /** The lists WCF_AppTodo answers for. */
@@ -78,8 +82,13 @@ const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
   approvals: (r) => ({ title: REQUEST[line(r.kind, 20)] ?? "Request", detail: [line(r.ref, 40), line(r.who, 120) && `asked by ${line(r.who, 120)}`].filter(Boolean).join(" · ") }),
   approved: (r) => ({ title: REQUEST[line(r.kind, 20)] ?? "Request", detail: `${line(r.ref, 40)} · approved: carry it out, then mark it done`}),
   boardActions: (r, ok) => ({
-    title: [line(r.packet, 40), line(r.ref, 40)].filter(Boolean).join(", item ") || "Board action", detail: "Approved by the board, and yours to finish", ...cycle(ok(r.cycleId)),
+    title: [line(r.packet, 40), line(r.ref, 40)].filter(Boolean).join(", item ") || "Board action", detail: "Approved by the board, and yours to finish", ...(ok(r.cycleId) ? cycle(ok(r.cycleId)) : { href: "/board/reviews#decisions" }),
   }),
+  // Which meeting and what is left to do after it: never what was said or decided.
+  boardMeetings: (r, ok) => {
+    const id = ok(r.id), what = line(r.what, 20);
+    return id && Object.hasOwn(MEETING_NEEDS, what) ? { title: line(r.title, 120) || "Board meeting", detail: MEETING_NEEDS[what], href: `/board/meeting/${id}?tab=${what === "outcomes" ? "votes" : "minutes"}` } : null;
+  },
   boardNotes: (r, ok) => ({ title: line(r.packet, 40) || "Board review", detail: `${some(count(r.n), "question", "questions")} from directors`, n: count(r.n), ...cycle(ok(r.id)) }),
   formErrors: (r) => counted(r, "form answer that didn’t reach Salesforce", "form answers that didn’t reach Salesforce"),
   binders: (r) => ({ title: line(r.who, 160) || "Unknown person", detail: ["Certificate binder", line(r.cohort, 120)].filter(Boolean).join(" · ") }),
@@ -326,6 +335,7 @@ function mockLists(track: TrackKey | null) {
       approved: [{ id: "a0XSAMPLE0000703", ref: "REQ-0003", kind: "export", since: d(-2), due: d(5) }],
       boardActions: [{ id: "a0XSAMPLE0000704", packet: "2026-Q4-BR02", ref: "D-3", cycleId: null, since: d(-20), due: d(-2) }],
       boardNotes: [{ id: "a0XSAMPLE0000705", packet: "2027-Q1-BR01", n: 2, since: d(-1), due: d(3) }],
+      boardMeetings: sampleBoardMeetingsWaiting(),
       formErrors: [],
       binders: [
         { id: "a0XSAMPLE0000711", who: "Tom Okafor", cohort: "Sample Cohort 3", since: d(-6) },

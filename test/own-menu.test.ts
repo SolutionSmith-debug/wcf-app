@@ -5,7 +5,7 @@ import { MEMBER_AREAS, fits, memberGroups, offered, type MenuFor } from "../src/
 import router from "../src/lib/router.ts?raw";
 
 /** The member pages as the menu lists them, read from the file: it is written for a browser. */
-const FLAGS = ["programOnly", "handlerOnly", "applyOnly", "communityOnly", "fitnessOnly", "labsOnly", "shopOnly", "bookOnly", "timesOnly", "outreachOnly"] as const;
+const FLAGS = ["programOnly", "handlerOnly", "applyOnly", "communityOnly", "fitnessOnly", "labsOnly", "shopOnly", "bookOnly", "timesOnly", "boardOnly", "outreachOnly"] as const;
 const MEMBER_MENU = [...router.matchAll(/\{ page: "(\w+)", href: "([^"]+)", label: "([^"]+)"(.*?)\}/g)].map((m) => ({
   page: m[1], href: m[2], label: m[3], ...Object.fromEntries(FLAGS.map((f) => [f, new RegExp(`\\b${f}: true`).test(m[4])])) as Record<(typeof FLAGS)[number], boolean>,
 }));
@@ -94,7 +94,7 @@ describe("the member menu by area", () => {
 
   it("has a dog tab for everyone in the program: the application until they have a dog, then the dog's own pages", () => {
     const place = { resiliency: true, finished: false, checks: false };
-    const who = (over: Partial<MenuFor>): MenuFor => ({ program: true, place, handler: false, apply: false, community: false, fitness: false, labs: false, shop: false, book: false, times: false, outreach: false, ...over });
+    const who = (over: Partial<MenuFor>): MenuFor => ({ program: true, place, handler: false, apply: false, community: false, fitness: false, labs: false, shop: false, book: false, times: false, board: false, outreach: false, ...over });
     const DOG = ["apply", "dog", "practice", "training"];
     const dogPages = (over: Partial<MenuFor>) => MEMBER_MENU.filter((x) => offered(x, who(over))).map((x) => x.page).filter((p) => DOG.includes(p));
     // Seth, Dec 31 2026: "people who are not confirmed should just see the application".

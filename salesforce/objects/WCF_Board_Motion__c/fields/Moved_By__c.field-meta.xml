@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Moved_By__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>Who moved it.</description>
+    <label>Moved By</label>
+    <externalId>false</externalId>
+    <referenceTo>WCF_Board_Seat__c</referenceTo>
+    <relationshipName>WCF_Board_Moved</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

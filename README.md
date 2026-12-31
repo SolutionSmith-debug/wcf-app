@@ -330,6 +330,18 @@ Leadership, and the people they give the Executive roadmap role on Staff access,
 workbook**, which reads the .xlsx in the browser and shows every difference first. The lines are never in this repo.
 The page opens on the year as a timeline, where each line can be updated, and has a tab for each sheet of the workbook, with the sheet's name and all of its columns.
 
+## Board meetings
+`/board` in the Team Room runs WCF's board meetings from the first draft of an agenda to filed minutes, and `/member/board` is the board members' own side.
+
+- **Who.** The Board Secretary and the Chair run it (`WCF_Board_Secretary`, `WCF_Board_Chair`); the staff contact for the board reads. A board member signs in with an ordinary app account, and the pages open only when the
+  Secretary has verified their seat, picked their record on it and opened it (Board, then Members). Two people can't hold one seat, and one person can't hold two.
+- **In a meeting.** Plan it, share it with the board, set up Zoom, call it to order, take the roll, open one vote at a time, end it. A vote needs a quorum marked present, a mover and a second, and an answer from everyone present.
+- **Between meetings.** A written consent is in effect only when every voting director in office has signed it from their own account.
+- **After.** Send the minutes to the board, settle corrections, approve them by a motion at a later meeting (or type in how they were approved), file the signed copy, then record the outcome of each item.
+- **Switches.** `BOARD_ACCOUNTS` ("1" opens board members' pages) and `BOARD_WRITTEN_CONSENT` ("1" allows written consents). Both are "0" in `live-site.jsonc`: the first waits for WCF to name who gets an account, the second for
+  counsel to check the bylaws and the words above the signature. With both off, the staff side works with votes typed in by the Secretary.
+- **Try it.** With sample data, `/api/member/sample/board/1` to `/4` sign in as three made-up directors and a trustee who doesn't vote.
+
 ## Card statements
 Staff with `WCF_Spending_Admin` add each month's credit card statement at **Finances > Card statements**. They download the PDF from the card company's website and choose it on the page;
 it is read in their browser and only the totals are saved, in Salesforce. Home and Everything waiting show a payment from 10 days before it is due until it is recorded, and a statement that

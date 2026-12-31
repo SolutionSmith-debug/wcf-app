@@ -38,6 +38,10 @@
     "STRIPE_LIVE": "1",
     "MEMBER_APPLY": "0",
     "BOARD_DIRECTOR_SIGNIN": "0",
+    // Board members' own pages: off until Seth says who gets an account.
+    "BOARD_ACCOUNTS": "0",
+    // Acting without a meeting by every director's signature: off until counsel has checked the bylaws and Seth says yes.
+    "BOARD_WRITTEN_CONSENT": "0",
     // These reach real people or WCF's real books, so each is changed only with Seth's yes. So is who gets real email: MAIL_MODE and
     // MAIL_ALLOW are in wrangler.live-local.jsonc, because the list holds addresses, and "mail_everyone" below opens it to everyone.
     // BOOKS_WRITE is on here and off in dev-site.jsonc: two copies would enter every payment twice.

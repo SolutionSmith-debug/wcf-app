@@ -27,6 +27,7 @@ import { EventsPeek } from "./Events";
 import type { MyOutreach } from "../lib/volunteer-outreach";
 import { Finish } from "./Finish";
 import { QuickPractice } from "./QuickPractice";
+import type { BoardRead } from "./SupporterHome";
 import { ToDo } from "./ToDo";
 
 type Cohort = NonNullable<MemberClass["cohort"]>;
@@ -40,8 +41,8 @@ type Cohort = NonNullable<MemberClass["cohort"]>;
  * times: calls with WCF can be booked here.
  * outreach: WCF named them an outreach volunteer, so they may have tasks.
  */
-export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community, book, times, outreach }: {
-  onEnd: (why: string) => void; dog: HandlerInfo | null; dogDown: boolean; onDogRetry: () => void; applyOpen: boolean; community: boolean; book: boolean; times: boolean; outreach: boolean;
+export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community, book, board, times, outreach }: {
+  onEnd: (why: string) => void; dog: HandlerInfo | null; dogDown: boolean; onDogRetry: () => void; applyOpen: boolean; community: boolean; book: boolean; /** What waits on them as a member of WCF’s board. */ board: BoardRead; times: boolean; outreach: boolean;
 }) {
   const home = useMemberRead(memberApi.home, onEnd);
   const mine = useMemberRead(memberApi.myClass, onEnd);
@@ -84,10 +85,11 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
     bookings: calls.data?.bookings,
     needsZoom: mine.data ? needsZoomTest(mine.data) : false,
     rate,
+    board: board.data?.mine,
     outreach: reach.data ?? undefined,
     needsPhoto: photo.data?.photo === false,
   }, todayEt());
-  const reads = [home, mine, att, checks, photo, training, oneOnOne, feeding, wrote, news, asked, dates, buddies, calls, reach];
+  const reads = [home, mine, att, checks, photo, training, oneOnOne, feeding, wrote, news, asked, dates, buddies, board, calls, reach];
   // The day someone finishes, the menu folds Resiliency for them, once (Seth, Dec 23 2026). Only when Salesforce says where they are.
   const stage = data?.tracks.find((t) => t.key === "resiliency")?.stage;
   useEffect(() => { if (stage) memberMenu.change((m) => foldOnce(m, "resiliency", stage === "finished")); }, [stage]);

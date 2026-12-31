@@ -45,6 +45,8 @@ import { versionShown } from "../src/legal/version";
 import { ASK_NOTE_MAX, ownPhone } from "../src/lib/call";
 import { prose } from "../src/lib/donor-pages";
 import { applyOpen } from "./application-data";
+import { SAMPLE_BOARD } from "./board-meetings-sample";
+import { boardAccountsOpen } from "./board-open";
 import { tagOpen } from "./dog-tag-open";
 import { bookingOpen } from "./booking-open";
 import { fitnessOpen } from "./fitness-data";
@@ -368,6 +370,8 @@ member.get("/sample/new", sampleSignIn("sample-new", SAMPLE_NEW, "sample.new@exa
 member.get("/sample/graduate", sampleSignIn("sample-graduate", SAMPLE_GRADUATE, "sample.graduate@example.org"));
 /** A volunteer or donor who isn't in a program (member-me.ts). */
 member.get("/sample/supporter", sampleSignIn("sample-supporter", "003SAMPLE0000009", "sample.supporter@example.org"));
+/** Four people on a made-up board (board-meetings-sample.ts): three directors, and a trustee who doesn't vote. */
+SAMPLE_BOARD.forEach((contactId, k) => member.get(`/sample/board/${k + 1}`, sampleSignIn(`sample-board-${k + 1}`, contactId, `sample.board.${k + 1}@example.org`)));
 
 // ── signed in ────────────────────────────────────────────────────────────────
 
@@ -384,7 +388,7 @@ member.get("/session", requireMember, noInput, async (c) =>
     page: await pageMark(c.env, c.get("member").memberId),
     idleSeconds: quietLeft(c.get("member").seenAt), expiresAt: c.get("member").createdAt + MEMBER_ABSOLUTE_S, sampleData: useMock(c.env, c.req.url),
     noticesChanged: c.get("member").noticeVersion !== NOTICE_VERSION, notices: NOTICE_VERSION, applyOpen: applyOpen(c.env, c.req.url),
-    communityOpen: communityOpen(c.env, c.req.url), fitnessOpen: fitnessOpen(c.env, c.req.url), labsOpen: labsOpen(c.env, c.req.url), foodOpen: foodOpen(c.env, c.req.url), workbookOpen: workbookOpen(c.env, c.req.url), dogLessonsOpen: handlersMayLook(c.env, c.req.url), shopOpen: shopOpen(c.env, c.req.url), tagOpen: tagOpen(c.env, c.req.url), bookingOpen: bookingOpen(c.env, c.req.url),
+    communityOpen: communityOpen(c.env, c.req.url), fitnessOpen: fitnessOpen(c.env, c.req.url), labsOpen: labsOpen(c.env, c.req.url), foodOpen: foodOpen(c.env, c.req.url), workbookOpen: workbookOpen(c.env, c.req.url), dogLessonsOpen: handlersMayLook(c.env, c.req.url), shopOpen: shopOpen(c.env, c.req.url), tagOpen: tagOpen(c.env, c.req.url), boardOpen: boardAccountsOpen(c.env, c.req.url), bookingOpen: bookingOpen(c.env, c.req.url),
     sharedAccount: isShared(c.env, c.get("member").contactId),
   }));
 

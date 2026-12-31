@@ -20,7 +20,7 @@ export const ROOM_CSP =
   "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.zoom.us; media-src 'self' blob:; font-src 'self' data:; " +
   "object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'";
 /** Pages that may hold a call: the browser still asks before it opens a camera or a microphone. */
-export const callPage = (path: string): boolean => isRoom(path) || path.startsWith("/member") || path === "/resiliency/present";
+export const callPage = (path: string): boolean => isRoom(path) || path.startsWith("/member") || path === "/resiliency/present" || path.startsWith("/board/meeting/");
 
 const enc = new TextEncoder();
 const part = (o: object) => b64url(enc.encode(JSON.stringify(o)));
@@ -45,4 +45,9 @@ export async function roomFor(env: Env, link: string, as: "member" | "host", who
     key: env.ZOOM_SDK_KEY!, signature: await signRoom(env.ZOOM_SDK_KEY!, env.ZOOM_SDK_SECRET!, m[1], as === "host" ? 1 : 0),
     meeting: m[1], pass: pass || (u.searchParams.get("pwd") ?? ""), ...who, tk: as === "host" ? "" : tk, zak: as === "host" ? zak : "",
   };
+}
+/** The room for a meeting nobody registers for, such as the board's (member-board.ts): Zoom's join link and its passcode, for someone who isn't the host. */
+export async function guestRoom(env: Env, link: string, who: { name: string; email: string }, pass: string): Promise<CallRoom | null> {
+  const m = callOpen(env) ? /^\/j\/(\d{9,12})$/.exec(new URL(link).pathname) : null;
+  return m && { key: env.ZOOM_SDK_KEY!, signature: await signRoom(env.ZOOM_SDK_KEY!, env.ZOOM_SDK_SECRET!, m[1], 0), meeting: m[1], pass, ...who, tk: "", zak: "" };
 }

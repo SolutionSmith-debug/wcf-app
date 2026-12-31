@@ -4,6 +4,10 @@
         <apexClass>WCF_AppBoard</apexClass>
         <enabled>true</enabled>
     </classAccesses>
+    <classAccesses>
+        <apexClass>WCF_AppBoardMeetings</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
     <customPermissions>
         <enabled>true</enabled>
         <name>WCF_Board_Chair</name>

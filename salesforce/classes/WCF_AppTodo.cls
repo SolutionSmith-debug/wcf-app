@@ -25,7 +25,7 @@
 global with sharing class WCF_AppTodo {
     /** Every area this class can answer for, in no special order: the app sorts them. */
     public static final List<String> AREAS = new List<String>{
-        'asks', 'approvals', 'approved', 'boardActions', 'boardNotes', 'formErrors', 'binders', 'missedSessions', 'recordings', 'weeklyChecks', 'classQuestions', 'classRecords', 'quizzes', 'dogQuestions', 'uploads', 'sessions', 'heats', 'paidApps',
+        'asks', 'approvals', 'approved', 'boardActions', 'boardNotes', 'boardMeetings', 'formErrors', 'binders', 'missedSessions', 'recordings', 'weeklyChecks', 'classQuestions', 'classRecords', 'quizzes', 'dogQuestions', 'uploads', 'sessions', 'heats', 'paidApps',
         'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck', 'registrations', 'cards', 'invoices', 'feedback', 'social', 'bookings', 'volunteerOutreach'
     };
     /** The app's name for a track, and the custom permission of whoever manages it. */
@@ -90,6 +90,7 @@ global with sharing class WCF_AppTodo {
         if (k == 'approved') return approved();
         if (k == 'boardActions') return boardActions();
         if (k == 'boardNotes') return boardNotes();
+        if (k == 'boardMeetings') return WCF_BoardMeetings.staffWaiting();
         if (k == 'formErrors') return formErrors();
         if (k == 'binders') return binders();
         if (k == 'missedSessions') return WCF_AppNextClass.toReview();

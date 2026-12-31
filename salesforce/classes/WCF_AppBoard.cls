@@ -9,7 +9,7 @@
  *      item, item-cycle, revision, note, note-status, answer, disclosure, disclosure-disposition, closeout, reopen, complete,
  *      opened, seat, seat-access, seat-revoke, doc, doc-seed, doc-issue, execution
  *
- * There is no approve, vote or sign operation: review is not authorization. Contract mirrored in worker/board.ts.
+ * There is no approve, vote or sign operation: review is not authorization, and the board votes in WCF_BoardMeetings. Contract mirrored in worker/board.ts.
  */
 @RestResource(urlMapping='/wcfboard/v1/*')
 global with sharing class WCF_AppBoard {

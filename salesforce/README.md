@@ -1510,7 +1510,7 @@ Finds records that may be the same person, asks for the merge, carries it out on
 
 ## Staff approvals and board review
 From WCF's Asynchronous Board Review template and the Dec 21 2026 leadership review. Review is not authorization:
-nothing here approves, votes or signs for the board. The rules live in triggers, so they hold for the app and for
+nothing here approves, votes or signs for the board (votes are in "Board meetings, votes and minutes" below). The rules live in triggers, so they hold for the app and for
 anyone editing records in Salesforce.
 - Staff approvals:
   - `objects/WCF_Decision_Authority__c` — who decides each kind of request (group message, program or marketing
@@ -1579,6 +1579,17 @@ anyone editing records in Salesforce.
   `WCF_BoardShare`, the triggers, `WCF_AppApprovals`, `WCF_AppBoard`, the tests, then the permission sets
   (`WCF_App_User` last). Then, in Salesforce: the authority rows (`setup/approval-rows.apex`), the roster
   seats, and assign the Secretary, Chair and responder permission sets to the people in those roles.
+
+## Board meetings, votes and minutes (Seth, Dec 31 2026)
+- Objects: `WCF_Board_Meeting__c` (one meeting: its agenda with the notes of each part, notice, quorum, Zoom, where its minutes stand), `WCF_Board_Attendance__c` (the roll call), `WCF_Board_Motion__c` (exact words, who moved and seconded, the
+  count), `WCF_Board_Vote__c` (one answer or signature for each seat, with earlier answers kept), `WCF_Board_Task__c` (a review someone was asked for, or an action item), `WCF_Board_Message__c` (the chat), `WCF_Board_Minutes_Reply__c`. New fields:
+  `WCF_Board_Item__c.Meeting__c` and `Save_Key__c`; `WCF_Board_Seat__c.Contact__c`, `App_Open__c` and `Chat_Seen_At__c`. No permission set opens any of them.
+- `classes/WCF_BoardMeetings.cls` has the rules and runs in system mode; its triggers refuse a change that doesn't come through it. `WCF_AppBoardMeetings` (`/wcfapp/v1/board-meetings/*`, class access in `WCF_Board_Secretary`,
+  `WCF_Board_Chair` and `WCF_Board_Responder`) checks the role first. `WCF_MemberBoard` (`/wcfmemberboard/v1/*`, class access in `WCF_Member_Service`) finds the seat from the Contact each time. `WCF_BoardMeetingsTest` covers all three.
+- `WCF_AppTodo` has a new area, `boardMeetings`, for the Secretary and the Chair: minutes to send, corrections to settle, signed minutes to file, outcomes to record.
+- Zoom goes through `WCF_ZoomApi`. The meeting has no registration, so Zoom emails nobody.
+- Deploy order: the seven objects and the new fields, `WCF_Board`, `WCF_BoardMeetings`, `WCF_AppBoardMeetings`, `WCF_MemberBoard`, `WCF_AppTodo`, the seven triggers, their tests with `WCF_AppBoardTest`, `WCF_AppTodoTest`, `WCF_AppTracksTest`
+  and `WCF_PersonMergeTest`, then class access in the four permission sets. No records to load. In Salesforce or on Board, then Members: the person behind each seat.
 
 ## Sample data for the sandbox (Seth, Dec 23 2026)
 

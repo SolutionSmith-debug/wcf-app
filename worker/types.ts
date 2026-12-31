@@ -135,6 +135,10 @@ export interface Env {
   DOG_EMERGENCY?: string;
   /** "1" = members can write in the lessons (worker/workbook.ts). Only once WCF_Workbook, WCF_MemberWorkbook, WCF_AppWorkbook and their objects are in that org. */
   MEMBER_WORKBOOK?: string;
+  /** "1" = board members whose seat the Secretary opened have their own pages, /member/board. Not before Seth says who gets one. */
+  BOARD_ACCOUNTS?: string;
+  /** "1" = the board may act without a meeting, by every voting director's signature. Counsel checks the bylaws first. */
+  BOARD_WRITTEN_CONSENT?: string;
   /** "1" = the Zoom class can open inside the app (worker/class-call.ts). The dev site only until Seth says otherwise. Needs both keys below. */
   ZOOM_IN_APP?: string;
   /** The client id and secret of WCF's Zoom app that has the Meeting SDK switched on. Secrets, not vars. */

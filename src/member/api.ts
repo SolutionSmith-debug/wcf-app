@@ -1,5 +1,6 @@
 import type { CallRoom } from "../lib/class-call";
 import { ApiError, send } from "../lib/api";
+import type { BoardChat, BoardHome, BoardMe, ItemFull, MeetingFull } from "../lib/board-meetings";
 import { NOTICE_VERSION } from "../legal/version";
 import { markFor, setPageMark } from "../lib/page-mark";
 import { saveOnce } from "../lib/save-once";
@@ -55,6 +56,8 @@ const post = <T,>(path: string, body: Record<string, unknown> = {}) => keepPage(
 const postOnce = <T,>(path: string, body: Record<string, unknown>) =>
   keepPage(() => saveOnce(path, body, (key) => send<T>(`/api/member${path}`, { method: "POST", body: JSON.stringify(body), headers: { "X-WCF-Save": key } })));
 
+/** A PDF of one board meeting's agenda, or of its minutes once the board has them. */
+export const myBoardPdf = (ref: string, what: "agenda" | "minutes"): string => `/api/member/board/meeting/${encodeURIComponent(ref)}/${what}.pdf`;
 /** The member's remaining class dates as a calendar file (a plain download, signed in by cookie). */
 export const CALENDAR_URL = "/api/member/class.ics";
 /** One WCF event as a calendar file. */
@@ -116,6 +119,17 @@ export const memberApi = {
   myClass: () => send<MemberClass>("/api/member/class"),
   /** What opens tonight's class inside the app. Asked for as it opens, never kept. */
   classCall: () => send<CallRoom>("/api/member/class-call"),
+  /** WCF's board members only: on the board or not, their pages, and each step they take. */
+  boardMe: () => send<BoardMe>("/api/member/board/me"),
+  board: () => send<BoardHome>("/api/member/board"),
+  boardMeeting: (ref: string) => send<MeetingFull>(`/api/member/board/meeting/${encodeURIComponent(ref)}`),
+  boardItem: (ref: string) => send<ItemFull>(`/api/member/board/item/${encodeURIComponent(ref)}`),
+  boardChat: (n: number, about?: { what: "meeting" | "item"; ref: string }) => send<BoardChat>(about ? `/api/member/board/${about.what}/${encodeURIComponent(about.ref)}/chat` : `/api/member/board/chat/${n}`),
+  boardStep: (what: "plan" | "here" | "vote" | "sign" | "reply" | "done" | "seen", body: Record<string, unknown>) => post(`/board/${what}`, body),
+  /** place: what it is about, by a name that stays the same. A record's ref is new each time the page asks. */
+  boardSay: (text: string, place: string, about: { meeting?: string; item?: string } = {}) =>
+    keepPage(() => saveOnce("/board/say", { text, place }, (key) => send("/api/member/board/say", { method: "POST", body: JSON.stringify({ text, ...about }), headers: { "X-WCF-Save": key } }))),
+  boardRoom: (ref: string) => post<CallRoom>("/board/room", { ref }),
   course: () => send<MemberCourse>("/api/member/course"),
   attendance: () => send<MemberAttendance>("/api/member/attendance"),
   /** Their own blood work. Each change answers with the whole list. */

@@ -22,6 +22,8 @@
     "INTEREST_INVITES": "1",
     "INVITE_REMINDERS": "1",
     "BOARD_DIRECTOR_SIGNIN": "0",
+    "BOARD_ACCOUNTS": "1",
+    "BOARD_WRITTEN_CONSENT": "1",
     "BOOKS_WRITE": "0",
     "MAIL_MODE": "admin",
     "MAIL_ALLOW": "",

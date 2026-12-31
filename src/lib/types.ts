@@ -307,6 +307,8 @@ export interface MemberSessionInfo {
   foodOpen: boolean;
   /** Dogs' emergency pages are switched on (DOG_EMERGENCY). */
   tagOpen: boolean;
+  /** Board members have their own pages here (BOARD_ACCOUNTS). Whether this person is one is asked apart. */
+  boardOpen: boolean;
   /** "Book a time" is in the app here (MEMBER_BOOKING). */
   bookingOpen: boolean;
   /** Notes, questions and thoughts in the lessons are in the app here. */

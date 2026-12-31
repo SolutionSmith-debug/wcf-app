@@ -32,7 +32,7 @@ const POST_REF = /^[\w-]{20,600}$/;
 export const DOGS_TABS = ["list", "family", "heat", "labs", "feeding", "foods", "handbook", "food"] as const;
 export type DogsTab = (typeof DOGS_TABS)[number];
 
-export type MemberPage = "home" | "class" | "workbook" | "checkin" | "checks" | "graduates" | "help" | "book" | "feedback" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "dogFood" | "dogFeeding" | "labs" | "practice" | "fitness" | "leaderboard" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "outreach" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "stopReminders" | "apply";
+export type MemberPage = "home" | "class" | "workbook" | "checkin" | "checks" | "graduates" | "help" | "book" | "feedback" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "dogFood" | "dogFeeding" | "labs" | "practice" | "fitness" | "leaderboard" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "board" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "outreach" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "stopReminders" | "apply";
 
 /**
  * Signed-in member pages, in menu order. programOnly pages are for people WCF has in a program (GET /api/member/me):
@@ -41,10 +41,13 @@ export type MemberPage = "home" | "class" | "workbook" | "checkin" | "checks" | 
  * community is switched on (the session's communityOpen), fitnessOnly the same for the Fitness page (fitnessOpen),
  * labsOnly for Blood work (labsOpen), shopOnly where the members' shop is (shopOpen), bookOnly for the class workbook (workbookOpen), and timesOnly for "Book a time" (bookingOpen).
  * applyOnly is for people in a program who don't have a dog from WCF yet, where the application is open. Which lines someone gets: offered (member-menu.ts).
- * outreachOnly pages show only to volunteers WCF named for outreach (outreach in GET /api/member/me).
+ * outreachOnly pages show only to volunteers WCF named for outreach (outreach in GET /api/member/me), and boardOnly to WCF’s board members
+ * (GET /api/member/board/me).
  */
 export const MEMBER_MENU: (MemberMenuLine & { page: MemberPage })[] = [
   { page: "home", href: "/member", label: "My steps" },
+  // WCF’s board members only (GET /api/member/board/me).
+  { page: "board", href: "/member/board", label: "Board", boardOnly: true },
   { page: "class", href: "/member/class", label: "My class", programOnly: true },
   // What the class teaches and what they wrote, during the class and after it (Seth, Dec 29 2026).
   { page: "workbook", href: "/member/class/workbook", label: "Workbook", programOnly: true, bookOnly: true },
@@ -86,6 +89,18 @@ export type SystemsTab = (typeof SYSTEMS_TABS)[number];
 /** Executive roadmap (Seth, Dec 30 2026): it opens on the timeline, then a tab for each sheet of the workbook, in its order. The last three are for leadership alone. */
 export const ROAD_TABS = ["timeline", "dashboard", "milestones", "completed", "decisions", "scorecard", "reviews", "projects", "posts", "relationships", "signals", "leads"] as const;
 export type RoadTab = (typeof ROAD_TABS)[number];
+
+/** The board's pages for staff: meetings, what the board reviews, its chat, and who sits on it. The 7-day reviews are a page of their own beside them. */
+export const BOARD_TABS = ["meetings", "items", "chat", "members"] as const;
+export type BoardTab = (typeof BOARD_TABS)[number];
+/** One board meeting, in the order it is worked through. */
+export const MEETING_TABS = ["agenda", "roll", "votes", "actions", "minutes", "chat", "details"] as const;
+export type MeetingTab = (typeof MEETING_TABS)[number];
+
+/** A board member's own pages: the board's tabs, one meeting and its tabs, or one review item. Records are sealed refs. */
+export const MY_BOARD_TABS = ["meetings", "items", "written", "chat"] as const;
+export const MY_MEETING_TABS = ["agenda", "votes", "actions", "minutes", "chat"] as const;
+export type BoardPlace = { at: "board"; tab: (typeof MY_BOARD_TABS)[number] } | { at: "meeting"; ref: string; tab: (typeof MY_MEETING_TABS)[number] } | { at: "item"; ref: string };
 
 /** Member community for staff, one block to a tab (Seth, Dec 28 2026): the first three are Posts, the rest Setup. */
 export const FORUM_TABS = ["read", "messages", "spaces", "now", "coaches", "topics", "settings"] as const;
@@ -182,7 +197,11 @@ export type Route =
   | { name: "workbook"; tab: "questions" | "said" | "notes" | "faq" | "prompts" | "cues" | "reading"; side: "class" | "dogs" | null; /** One week (with side=class) or module (with side=dogs) only. */ n: number | null }
   | { name: "weeklyChecks"; tab: "questions" | "scores"; week: number | null; cohort: string | null }
   | { name: "approvals"; show: "mine" | "all" | "waiting" }
-  | { name: "board" }
+  | { name: "board"; tab: BoardTab }
+  | { name: "boardMeeting"; id: string; tab: MeetingTab }
+  | { name: "boardItem"; id: string }
+  /** The 7-day reviews: all of them, one, the roster and the governance register. */
+  | { name: "boardReviews" }
   | { name: "boardCycle"; id: string }
   | { name: "boardRoster" }
   | { name: "boardRegister" }
@@ -246,7 +265,7 @@ export type Route =
   /** How to put the icon on a phone. phone: the one picked; null = whichever they are holding. */
   | { name: "phoneIcon"; member: boolean; phone: Phone | null }
   /** n: a training module on /member/training/<n>, or a week on /member/checks/<n> or /member/class/workbook/<n>. event: one event on /member/events/<its day>, or what a leaderboard result is sent for on /member/fitness/leaderboard/send/<event>. tab: one page of Fitness. lift: a program, a day, or an exercise under it. mine: one of their own workouts. checkin: a tab of the Check-in page. lesson: one short course lesson on /member/checkin/lessons/<name>. look: the food guide beside the handbook on Dog food. */
-  | { name: "member"; page: MemberPage; n?: number; /** The whole class workbook on one page. */ all?: boolean; event?: string; tab?: FitnessTab; lift?: LiftPlace; mine?: MinePlace; view?: ModuleView; command?: string; athlete?: string; post?: string; checkin?: CheckinTab; lesson?: string; look?: boolean; feed?: FeedingTab }
+  | { name: "member"; page: MemberPage; n?: number; /** The whole class workbook on one page. */ all?: boolean; event?: string; tab?: FitnessTab; lift?: LiftPlace; mine?: MinePlace; view?: ModuleView; command?: string; athlete?: string; post?: string; checkin?: CheckinTab; lesson?: string; look?: boolean; feed?: FeedingTab; board?: BoardPlace }
   | { name: "notfound" };
 
 export function parse(loc: Location): Route {
@@ -340,7 +359,10 @@ export function parse(loc: Location): Route {
     const show = q.get("show");
     return { name: "approvals", show: show === "mine" || show === "all" ? show : "waiting" };
   }
-  if (p === "/board") return { name: "board" };
+  if (p === "/board") return { name: "board", tab: BOARD_TABS.find((t) => t === q.get("tab")) ?? "meetings" };
+  if (p === "/board/reviews") return { name: "boardReviews" };
+  const bm = /^\/board\/(meeting|item)\/([A-Za-z0-9]{15,18})$/.exec(p);
+  if (bm) return bm[1] === "item" ? { name: "boardItem", id: bm[2] } : { name: "boardMeeting", id: bm[2], tab: MEETING_TABS.find((t) => t === q.get("tab")) ?? "agenda" };
   if (p === "/board/roster") return { name: "boardRoster" };
   if (p === "/board/register") return { name: "boardRegister" };
   const bc = /^\/board\/cycle\/([A-Za-z0-9]{15,18})$/.exec(p);
@@ -468,6 +490,9 @@ export function parse(loc: Location): Route {
   // One command on the Practice log: how the dog does with it, and its lesson.
   const cm = /^\/member\/practice\/([a-z0-9-]{1,60})$/.exec(p);
   if (cm) return { name: "member", page: "practice", command: cm[1] };
+  if (p === "/member/board") return { name: "member", page: "board", board: { at: "board", tab: MY_BOARD_TABS.find((t) => t === q.get("tab")) ?? "meetings" } };
+  const mb = /^\/member\/board\/(meeting|item)\/([^/]+)$/.exec(p);
+  if (mb && POST_REF.test(mb[2])) return { name: "member", page: "board", board: mb[1] === "item" ? { at: "item", ref: mb[2] } : { at: "meeting", ref: mb[2], tab: MY_MEETING_TABS.find((t) => t === q.get("tab")) ?? "agenda" } };
   // One person's results on the leaderboard.
   const fp = /^\/member\/community\/post\/([^/]+)$/.exec(p);
   if (fp && POST_REF.test(fp[1])) return { name: "member", page: "community", post: fp[1] };
@@ -514,7 +539,7 @@ const mineKey = (m: MinePlace): string => (m.build ? `build/${m.workout ?? ""}` 
 /** Tabs and filters of one page share a key: moving between them isn't opening another page. */
 function pageKey(r: Route): string {
   switch (r.name) {
-    case "member": return `member/${r.page}/${r.n ?? (r.all ? "all" : "")}/${r.event ?? ""}/${r.command ?? ""}/${r.athlete ?? ""}/${r.post ?? ""}/${r.lift ? liftKey(r.lift) : r.mine ? mineKey(r.mine) : ""}`;
+    case "member": return `member/${r.page}/${r.n ?? (r.all ? "all" : "")}/${r.event ?? ""}/${r.command ?? ""}/${r.athlete ?? ""}/${r.post ?? ""}/${r.lift ? liftKey(r.lift) : r.mine ? mineKey(r.mine) : r.board && r.board.at !== "board" ? r.board.ref : ""}`;
     case "work": return r.filter ? "work/follow-ups" : "work";
     case "development": case "giving": case "thankYous": return "development";
     case "eventSignupsEvent": case "eventPlan": case "checkinEvent": return `event/${r.id}`;

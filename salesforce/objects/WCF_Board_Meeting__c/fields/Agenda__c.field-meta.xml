@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Agenda__c</fullName>
+    <description>The eight parts of WCF's agenda, each with who leads it, its minutes, what is planned and what was said, as JSON (src/lib/board-meetings.ts).</description>
+    <label>Agenda</label>
+    <length>131072</length>
+    <type>LongTextArea</type>
+    <visibleLines>5</visibleLines>
+</CustomField>

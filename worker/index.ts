@@ -92,6 +92,8 @@ import { afterCourse } from "./postclass";
 import { approvals } from "./approvals";
 import { merges } from "./merge";
 import { board } from "./board";
+import { boardMeetings } from "./board-meetings";
+import { memberBoard } from "./member-board";
 import { teams } from "./teams";
 import { donorMedia } from "./donor-media";
 import { nextClass } from "./next-class";
@@ -594,6 +596,8 @@ member.route("/fitness", fitness);
 member.route("/labs", labs);
 // "Feedback": a bug report, what they think or an idea, for everyone with an account (member-feedback.ts).
 member.route("/feedback", memberFeedback);
+// A board member's own pages: meetings, votes, minutes, chat (member-board.ts). Off unless BOARD_ACCOUNTS is "1".
+member.route("/board", memberBoard);
 // "Book a time": a phone or Zoom call with WCF (member-booking.ts). Off unless MEMBER_BOOKING is "1".
 member.route("/booking", memberBooking);
 // Outreach volunteers: what they did, their tasks, and inquiries WCF handed over (member-outreach.ts).
@@ -658,6 +662,8 @@ app.route("/api/approvals", approvals);
 // One person, one record: possible duplicates, an approved merge, and undoing it (merge.ts).
 app.route("/api/merge", merges);
 app.route("/api/board", board);
+// The board's meetings, votes, minutes, review items and chat, for whoever runs the board (board-meetings.ts).
+app.route("/api/board-meetings", boardMeetings);
 // Resiliency teams: build them by drag and drop; Salesforce keeps each team's Google Chat space in step (teams.ts).
 app.route("/api/teams", teams);
 // The next class: who is expected, swaps, missed sessions (next-class.ts), facilitators' notes (class-notes.ts), time on forms (form-time.ts).
