@@ -5,6 +5,9 @@ import { Shell } from "./components/Shell";
 import { HomePage } from "./pages/HomePage";
 import { RegistrationPage } from "./pages/RegistrationPage";
 import { RegistrationsPage } from "./pages/RegistrationsPage";
+import { RoadmapItemPage } from "./pages/RoadmapItemPage";
+import { RoadmapPage } from "./pages/RoadmapPage";
+import { RoadmapWorkbookPage } from "./pages/RoadmapWorkbookPage";
 import { TeamChatPage } from "./pages/TeamChatPage";
 import { WorkPage } from "./pages/WorkPage";
 import { PersonPage } from "./pages/PersonPage";
@@ -117,6 +120,9 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "feedback" && <FeedbackPage tab={route.tab} />}
       {route.name === "registrations" && <RegistrationsPage kind={route.kind} />}
       {route.name === "registration" && <RegistrationPage key={route.id} id={route.id} />}
+      {route.name === "roadmap" && <RoadmapPage tab={route.tab} />}
+      {route.name === "roadmapItem" && <RoadmapItemPage key={route.id} id={route.id} />}
+      {route.name === "roadmapWorkbook" && <RoadmapWorkbookPage />}
       {route.name === "training" && <TrainingStaffPage />}
       {route.name === "trainingSessions" && <TrainingSessionsPage />}
       {route.name === "trainingSession" && <TrainingSessionPage key={route.id} id={route.id} />}

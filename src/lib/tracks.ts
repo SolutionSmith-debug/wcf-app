@@ -13,7 +13,7 @@ export const TRACK_OF = { WCF_Resiliency_Track: "resiliency", WCF_Facilitator_Tr
 
 /** Custom permissions that open a page of their own. Keep in step with WCF_AppApi.MENU_ROLES. */
 export const MENU_ROLES = [
-  "WCF_Weekly_Checks", "WCF_Participant_Progress", "WCF_Store_Orders", "WCF_Shop_Manager", "WCF_Website_Events", "WCF_Community_Moderator", "WCF_Fitness_Viewer", "WCF_Lab_Viewer", "WCF_Donor_Pages", "WCF_Development", "WCF_Spending_Admin",
+  "WCF_Weekly_Checks", "WCF_Participant_Progress", "WCF_Store_Orders", "WCF_Shop_Manager", "WCF_Website_Events", "WCF_Community_Moderator", "WCF_Fitness_Viewer", "WCF_Lab_Viewer", "WCF_Donor_Pages", "WCF_Executive_Roadmap", "WCF_Development", "WCF_Spending_Admin",
   "WCF_Board_Secretary", "WCF_Board_Chair", "WCF_Board_Responder", "WCF_Super_Admin",
 ] as const;
 export type MenuRole = (typeof MENU_ROLES)[number];
@@ -43,7 +43,7 @@ const PAGES: Record<TrackKey, string[]> = {
 /** Pages that come with a role held on top of the track. */
 const BY_ROLE: Partial<Record<MenuRole, string[]>> = {
   WCF_Weekly_Checks: ["weeklyChecks"], WCF_Participant_Progress: ["progress"], WCF_Store_Orders: ["store"], WCF_Shop_Manager: ["store"], WCF_Website_Events: ["websiteEvents", "appEvents"], WCF_Community_Moderator: ["forum", "workbook"], WCF_Fitness_Viewer: ["fitness"], WCF_Lab_Viewer: ["labs"],
-  WCF_Donor_Pages: ["donorPages", "sponsorShare"], WCF_Development: ["development", "geography", "finance", "sponsorShare"], WCF_Spending_Admin: ["finance"], WCF_Super_Admin: ["staffAccess", "donorPages", "marketing", "workbook", "registrations"],
+  WCF_Donor_Pages: ["donorPages", "sponsorShare"], WCF_Executive_Roadmap: ["roadmap"], WCF_Development: ["development", "geography", "finance", "sponsorShare"], WCF_Spending_Admin: ["finance"], WCF_Super_Admin: ["staffAccess", "donorPages", "marketing", "workbook", "registrations", "roadmap"],
   WCF_Board_Secretary: ["board"], WCF_Board_Chair: ["board"], WCF_Board_Responder: ["board"],
 };
 

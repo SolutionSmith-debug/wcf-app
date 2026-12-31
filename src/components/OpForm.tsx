@@ -5,7 +5,7 @@ import { announce } from "../lib/announce";
 
 /** One field of a small form. time fields are typed in Eastern time and sent as UTC. unticks: check boxes that were a yes to these words, so new words clear them. */
 export type Field =
-  | { name: string; label: string; kind: "text" | "url" | "email"; max: number; hint?: string; required?: boolean; unticks?: string[] }
+  | { name: string; label: string; kind: "text" | "url" | "email"; max: number; hint?: string; required?: boolean; unticks?: string[]; /** Offered while typing. Anything else can be typed too. */ list?: string[] }
   | { name: string; label: string; kind: "area"; max: number; rows?: number; hint?: string; required?: boolean; unticks?: string[] }
   | { name: string; label: string; kind: "date" | "time"; hint?: string; required?: boolean }
   | { name: string; label: string; kind: "number"; min: number; max: number; step?: number; hint?: string; required?: boolean }
@@ -145,7 +145,8 @@ export function OpForm<T>(props: {
               : f.kind === "number" ? <input {...common} type="number" inputMode="decimal" min={f.min} max={f.max} step={f.step ?? 1} onChange={(e) => set(f.name, e.target.value)} />
               : f.kind === "date" ? <input {...common} type="date" onChange={(e) => set(f.name, e.target.value)} />
               : f.kind === "time" ? <input {...common} type="datetime-local" onChange={(e) => set(f.name, e.target.value)} />
-              : <input {...common} type={f.kind === "url" ? "url" : f.kind === "email" ? "email" : "text"} maxLength={"max" in f ? f.max : undefined} onChange={(e) => set(f.name, e.target.value)} />}
+              : <input {...common} type={f.kind === "url" ? "url" : f.kind === "email" ? "email" : "text"} maxLength={"max" in f ? f.max : undefined} list={"list" in f && f.list?.length ? `${id}-l` : undefined} onChange={(e) => set(f.name, e.target.value)} />}
+            {"list" in f && f.list && f.list.length > 0 && <datalist id={`${id}-l`}>{f.list.map((x) => <option key={x} value={x} />)}</datalist>}
           </div>
         );
       })}

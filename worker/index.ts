@@ -126,6 +126,7 @@ import { teamChat } from "./team-chat";
 import { profileGate, staffProfiles } from "./staff-profiles";
 import { backFor, isMark, safeReturn, staffMark } from "./staff-back";
 import { registrations } from "./registrations";
+import { roadmap } from "./roadmap";
 import { feedback } from "./feedback";
 import { memberFeedback } from "./member-feedback";
 import { websiteEvents } from "./website-events-routes";
@@ -654,6 +655,8 @@ app.route("/api/todo", todo);
 app.route("/api/team-chat", teamChat);
 // State registrations: what WCF filed where, and what is due next. Super admins only (registrations.ts).
 app.route("/api/registrations", registrations);
+// The executive roadmap: leadership and the people they pick (roadmap.ts).
+app.route("/api/roadmap", roadmap);
 // Feedback: everyone with the staff app sends it, any admin reads what members and staff sent (feedback.ts).
 app.route("/api/feedback", feedback);
 // Class attendance and make-ups on the Resiliency page (attendance.ts).

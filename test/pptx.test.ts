@@ -1,27 +1,8 @@
-// Reading a PowerPoint in the browser. The files are built here from made-up words; the zip is written by hand.
+// Reading a PowerPoint in the browser. The files are built here from made-up words; the zip is written by hand (zip.ts).
 import { describe, expect, it } from "vitest";
 import { PptxError, Zip, parseXml, readPptx } from "../src/lib/pptx";
+import { zip } from "./zip";
 
-const enc = new TextEncoder();
-async function deflate(b: Uint8Array): Promise<Uint8Array> {
-  return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer());
-}
-/** A zip with these files, the way PowerPoint writes one. lie: say this size for every file, whatever it really is. */
-async function zip(files: Record<string, string | Uint8Array>, lie?: number): Promise<Uint8Array> {
-  const out: Uint8Array[] = [], dir: Uint8Array[] = [];
-  let at = 0;
-  for (const [name, x] of Object.entries(files)) {
-    const raw = typeof x === "string" ? enc.encode(x) : x, data = await deflate(raw), n = enc.encode(name);
-    const local = new Uint8Array(30 + n.length), l = new DataView(local.buffer), entry = new Uint8Array(46 + n.length), c = new DataView(entry.buffer);
-    l.setUint32(0, 0x04034b50, true); l.setUint16(8, 8, true); l.setUint16(26, n.length, true); local.set(n, 30);
-    c.setUint32(0, 0x02014b50, true); c.setUint16(10, 8, true); c.setUint32(20, data.length, true); c.setUint32(24, lie ?? raw.length, true); c.setUint16(28, n.length, true); c.setUint32(42, at, true); entry.set(n, 46);
-    out.push(local, data); dir.push(entry);
-    at += local.length + data.length;
-  }
-  const end = new Uint8Array(22), v = new DataView(end.buffer);
-  v.setUint32(0, 0x06054b50, true); v.setUint16(10, dir.length, true); v.setUint32(16, at, true);
-  return new Uint8Array(await new Blob([...out, ...dir, end]).arrayBuffer());
-}
 const p = (t: string, lvl = 0) => `<a:p>${lvl ? `<a:pPr lvl="${lvl}"/>` : ""}<a:r><a:t>${t}</a:t></a:r></a:p>`;
 const sp = (type: string | null, body: string) => `<p:sp><p:nvSpPr><p:nvPr>${type === null ? "" : `<p:ph type="${type}"/>`}</p:nvPr></p:nvSpPr><p:txBody>${body}</p:txBody></p:sp>`;
 const sld = (body: string, attr = "") => `<?xml version="1.0"?><p:sld xmlns:p="p" xmlns:a="a" xmlns:r="r"${attr}><p:cSld><p:spTree>${body}</p:spTree></p:cSld></p:sld>`;
@@ -84,7 +65,7 @@ describe("reading a PowerPoint", () => {
 
   it("refuses what isn't a PowerPoint, plainly", async () => {
     const no = async (b: Uint8Array) => { try { await readPptx(b); return "read"; } catch (e) { return e instanceof PptxError ? e.code : String(e); } };
-    expect(await no(enc.encode("hello".repeat(50)))).toBe("bad_file");
+    expect(await no(new TextEncoder().encode("hello".repeat(50)))).toBe("bad_file");
     expect(await no(new Uint8Array([0xd0, 0xcf, ...Array(200).fill(0)]))).toBe("old_format");
     expect(await no(await zip({ "word/document.xml": "<x/>".repeat(40) }))).toBe("bad_file");
     expect(await no(await zip(show([])))).toBe("no_slides");

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>One change to a line of the executive roadmap (WCF_AppRoadmap): who, when, what it said before and after. Never edited. No permission set opens this object.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Roadmap Change</label>
+    <nameField>
+        <displayFormat>RCHG-{000000}</displayFormat>
+        <label>Change</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Roadmap Changes</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

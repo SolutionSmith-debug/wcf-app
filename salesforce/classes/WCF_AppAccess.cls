@@ -54,7 +54,7 @@ global with sharing class WCF_AppAccess {
         'WCF_Checkin_Staff', 'WCF_Weekly_Checks_Staff', 'WCF_Class_Staff', 'WCF_Resiliency_Zoom', 'WCF_Training_Staff', 'WCF_Handler_Uploads',
         'WCF_Volunteer_Staff', 'WCF_Website_Events', 'WCF_Store_Orders', 'WCF_Shop_Manager', 'WCF_Participant_Progress', 'WCF_Community_Moderator', 'WCF_Fitness_Viewer', 'WCF_Lab_Viewer',
         'WCF_Service_Dog_Reviewer', 'WCF_Service_Dog_Health', 'WCF_Development',
-        'WCF_Donor_Pages', 'WCF_App_Agent',
+        'WCF_Donor_Pages', 'WCF_Executive_Roadmap', 'WCF_App_Agent',
         'WCF_Safety_Lead', 'WCF_Safety_Deputy', 'WCF_Safety_Responder', 'WCF_Score_Viewer',
         'WCF_Spending_Admin', 'WCF_Alerts_Admin', 'WCF_Form_Errors', 'WCF_Approvals_Admin',
         'WCF_Board_Secretary', 'WCF_Board_Chair', 'WCF_Board_Responder',

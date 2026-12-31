@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomPermission xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>May read and update the executive roadmap in the WCF web app (Seth, Dec 30 2026: leadership, plus people Seth picks). Never its relationships, signals or private leads: those need WCF_Super_Admin.</description>
+    <isLicensed>false</isLicensed>
+    <label>WCF Executive Roadmap</label>
+</CustomPermission>
