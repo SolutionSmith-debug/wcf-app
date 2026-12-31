@@ -16,6 +16,8 @@
     // Off until WCF's attorney has read its disclaimer.
     "HEALTH_STUDIES": "0",
     "MEMBER_FITNESS": "1",
+    // Booking a call with WCF: on once its Salesforce parts are in Production and an admin has set the hours.
+    "MEMBER_BOOKING": "0",
     "MEMBER_LABS": "1",
     "MEMBER_WORKBOOK": "1",
     // The Zoom class inside the app: being tried on the dev site. Off until Seth says yes and the member notices describe it.
@@ -40,6 +42,9 @@
     // MAIL_ALLOW are in wrangler.live-local.jsonc, because the list holds addresses, and "mail_everyone" below opens it to everyone.
     // BOOKS_WRITE is on here and off in dev-site.jsonc: two copies would enter every payment twice.
     "INTEREST_INVITES": "0",
+    "BOOKING_MAIL": "0",
+    // The daily reminder to people who were invited and have no account yet: from January 5, 2027 (Seth, Dec 31 2026). "0" stops it for everyone.
+    "INVITE_REMINDERS": "2027-01-05",
     "SUPPORTER_SIGNUP": "0",
     "BOOKS_WRITE": "real",
     "WP_EVENTS_LIVE": "0"

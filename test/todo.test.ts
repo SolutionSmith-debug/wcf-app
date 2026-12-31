@@ -270,11 +270,11 @@ describe("who may ask", () => {
   });
 
   it("sample mode can show a track's own list", async () => {
-    const want = { resiliency: ["accounts", "binders", "classQuestions", "classRecords", "missedSessions", "recordings", "signups", "social", "weeklyChecks"], k9: ["dogQuestions", "dogRecords", "feedingPlans", "heats", "paidApps", "quizzes", "sessions", "signups", "social", "uploads"], community: ["hoursToApprove", "signups", "social", "volunteerHours", "volunteerOutreach"] };
+    const want = { resiliency: ["accounts", "binders", "classQuestions", "classRecords", "missedSessions", "recordings", "signups", "social", "toCall", "weeklyChecks"], k9: ["dogQuestions", "dogRecords", "heats", "paidApps", "quizzes", "sessions", "signups", "social", "uploads"], community: ["hoursToApprove", "signups", "social", "volunteerHours", "volunteerOutreach"] };
     for (const [track, own] of Object.entries(want)) {
       const mock = makeEnv({ DEV_MOCK: "1", DEV_MOCK_TRACK: track });
       const d = await (await call(mock, `${LOCAL}/api/todo`, { cookie: cookieFrom(await call(mock, `${LOCAL}/auth/login?return=/work`)) })).json<TodoData>();
-      expect(d.areas.filter((a) => a !== "followups").sort(), track).toEqual(["asks", "approvals", "approved", ...own].sort());
+      expect(d.areas.filter((a) => a !== "followups").sort(), track).toEqual(["asks", "bookings", "approvals", "approved", ...own].sort());
       expect([d.tracks, d.work.every((w) => w.track === track), d.shop], track).toEqual([[track], true, track === "community"]);
     }
   });

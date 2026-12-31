@@ -11,6 +11,7 @@
 
 import { THANKS_KIND_TEXT } from "../src/lib/giving";
 import { Hono } from "hono";
+import { isMoment, momentText } from "../src/lib/booking";
 import { WAITING_FOR, nightName, recordHref, recordsHref, type WaitingFor } from "../src/lib/class-records";
 import { cardLabel } from "../src/lib/cards";
 import { INVOICE_WAITS, invoiceHref, type InvoiceWait } from "../src/lib/invoices";
@@ -24,10 +25,12 @@ import { useMock } from "./data";
 import { handleSfError, isSfId, requireSession, sfAnswer, source, type C } from "./guard";
 import { staffDue } from "./handler-staff";
 import { mockMyTrack, myTrack } from "./my-track";
+import { countToCall } from "./member-store";
 import { ChatPeople } from "./team-chat-people";
 import { SalesforceError, apex } from "./salesforce";
 import { shopConfigured } from "./shop";
 import { openOrders } from "./store";
+import { sampleWaiting as sampleBookingsWaiting } from "./booking-sample";
 import { sampleRecordsWaiting } from "./class-records-sample";
 import { sampleCardsWaiting } from "./cards-sample";
 import { sampleFeedbackWaiting } from "./feedback-sample";
@@ -67,6 +70,11 @@ const INVOICE_NEEDS: Record<InvoiceWait, string> = { check: "hold it against the
 const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
   // Who asked, never what: that is on Team chat.
   asks: (r) => ({ title: `${line(r.who, 120) || "Someone"} asked`, detail: r.to === "person" ? "Asked you" : isTo(r.to) && r.to !== "person" ? `Asked ${GROUP_LABEL[r.to]}` : null }),
+  // Who and when: never what they wrote.
+  bookings: (r) => {
+    const at = typeof r.startsAt === "string" && isMoment(r.startsAt) ? r.startsAt : null;
+    return at ? { title: line(r.who, 160) || "Someone", detail: `${line(r.kind, 80) || "Booking"}, ${momentText(at)}${r.over === true ? ": say how it went" : ""}` } : null;
+  },
   approvals: (r) => ({ title: REQUEST[line(r.kind, 20)] ?? "Request", detail: [line(r.ref, 40), line(r.who, 120) && `asked by ${line(r.who, 120)}`].filter(Boolean).join(" · ") }),
   approved: (r) => ({ title: REQUEST[line(r.kind, 20)] ?? "Request", detail: `${line(r.ref, 40)} · approved: carry it out, then mark it done`}),
   boardActions: (r, ok) => ({
@@ -106,10 +114,6 @@ const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
   heats: (r, ok) => ({
     title: line(r.dog, 80) || "A dog", detail: `${line(r.who, 160) || "The handler"} ${r.changed === true ? "changed a heat they marked" : "marked the first signs of a heat"}`,
     ...(ok(r.dogId) ? { href: `/service-dog/dogs/${ok(r.dogId)}#heat` } : {}),
-  }),
-  feedingPlans: (r, ok) => ({
-    title: line(r.dog, 80) || "A dog", detail: `${line(r.who, 160) || "The handler"} asked WCF to look at the feeding plan`,
-    ...(ok(r.dogId) ? { href: `/service-dog/dogs/${ok(r.dogId)}/feeding?tab=plan` } : {}),
   }),
   // Salesforce's own words for what it refused (WCF_MemberApplication), never an answer.
   paidApps: (r, ok) => ({
@@ -198,6 +202,12 @@ async function accountsToCheck(env: Env, area: "accounts" | "signups"): Promise<
   return [item(area, area, { title, n: r.n }, r.oldest ? etDay(r.oldest * 1000) : null, null)];
 }
 
+/** Every daily reminder went out and there is still no account (invite-reminders.ts): staff call. */
+async function accountsToCall(env: Env): Promise<TodoItem[]> {
+  const { n, since } = await countToCall(env);
+  return n ? [item("toCall", "toCall", { title: `${some(n, "person", "people")} to call about their app account`, detail: "They had every reminder", n }, since ? etDay(since * 1000) : null, null)] : [];
+}
+
 async function dogRecords(c: C): Promise<TodoItem[]> {
   return (await staffDue(c)).items.slice(0, MAX_ROWS).map((d) =>
     item("dogRecords", `${d.handlerId}:${d.what}:${d.dueOn}`, { title: `${d.dogName}: ${d.what}`, detail: `Handler: ${d.handlerName}` }, null, d.dueOn));
@@ -224,9 +234,9 @@ todo.get("/", async (c) => {
     trouble = e;
     note("followups", e);
   }
-  const [sf, dogs, accounts, signups] = await Promise.allSettled([
+  const [sf, dogs, accounts, signups, toCall] = await Promise.allSettled([
     mock ? Promise.resolve(mockTodo(mockMyTrack(c.env).track)) : apex<unknown>(c.env, s, "GET", "/todo/list"), dogRecords(c),
-    accountsToCheck(c.env, "accounts"), accountsToCheck(c.env, "signups"),
+    accountsToCheck(c.env, "accounts"), accountsToCheck(c.env, "signups"), accountsToCall(c.env),
   ]);
   if (sf.status === "rejected") note("list", sf.reason);
   // Nothing from Salesforce at all: say so, rather than show a list that looks short.
@@ -249,7 +259,7 @@ todo.get("/", async (c) => {
       else out.withOthers[w.track] = (out.withOthers[w.track] ?? 0) + 1;
     }
   } else out.failed.push("followups");
-  for (const [area, r] of [["dogRecords", dogs], ["accounts", accounts], ["signups", signups]] as const) {
+  for (const [area, r] of [["dogRecords", dogs], ["accounts", accounts], ["signups", signups], ["toCall", toCall]] as const) {
     // Salesforce refuses dog records to whoever may not work in them. App accounts are the app's own: an interest form's go by
     // track, and anyone can approve a volunteer's or donor's.
     if (area !== "signups" && (area !== "dogRecords" || mock) && got.tracks.length > 0 && !got.tracks.includes(TODO_AREAS[area].track)) continue;
@@ -298,9 +308,9 @@ todo.get("/shop", async (c) => {
 function mockTodo(track: TrackKey | null): unknown {
   const all = mockLists(track);
   if (!track) return all;
-  const open: Record<TrackKey, TodoArea[]> = { resiliency: ["missedSessions", "recordings", "weeklyChecks", "classQuestions", "classRecords", "binders"], facilitator: ["classQuestions"], k9: ["quizzes", "dogQuestions", "sessions", "uploads", "heats", "feedingPlans", "paidApps"], community: ["volunteerHours", "hoursToApprove", "volunteerOutreach"] };
+  const open: Record<TrackKey, TodoArea[]> = { resiliency: ["missedSessions", "recordings", "weeklyChecks", "classQuestions", "classRecords", "binders"], facilitator: ["classQuestions"], k9: ["quizzes", "dogQuestions", "sessions", "uploads", "heats", "paidApps"], community: ["volunteerHours", "hoursToApprove", "volunteerOutreach"] };
   for (const t of ["resiliency", "k9", "community"] as const) open[t].push("social");
-  return { ...all, tracks: [track], store: track === "community", areas: Object.fromEntries(Object.entries(all.areas).filter(([a]) => ["asks", "approvals", "approved", ...open[track]].includes(a))) };
+  return { ...all, tracks: [track], store: track === "community", areas: Object.fromEntries(Object.entries(all.areas).filter(([a]) => ["asks", ...(track === "facilitator" ? [] : ["bookings"]), "approvals", "approved", ...open[track]].includes(a))) };
 }
 function mockLists(track: TrackKey | null) {
   const d = (n: number) => etDay(Date.now() + n * 86_400_000);
@@ -308,6 +318,7 @@ function mockLists(track: TrackKey | null) {
     tracks: [], failed: [], store: true,
     areas: {
       asks: sampleAsks(track),
+      bookings: sampleBookingsWaiting(track),
       approvals: [
         { id: "a0XSAMPLE0000701", ref: "REQ-0007", kind: "message", who: "Sample Coordinator", since: d(-1) },
         { id: "a0XSAMPLE0000702", ref: "REQ-0005", kind: "k9cost", who: "Sample Trainer", since: d(-4) },
@@ -329,7 +340,6 @@ function mockLists(track: TrackKey | null) {
       classRecords: sampleRecordsWaiting("Sample Staff"),
       uploads: [{ n: 4, since: d(-5) }],
       sessions: [{ id: "a0XSAMPLE0009005", who: "Marcus Bell", dog: "Scout", todo: "notes", since: d(-1) }, { id: "a0XSAMPLE0009004", who: "Tom Okafor", dog: "Atlas", todo: "time", since: d(-6) }, { id: "a0XSAMPLE0009003", who: "Dana Whitfield", dog: "Juniper", todo: "time", since: d(-2) }],
-      feedingPlans: [{ id: "a0ZSAMPLE0000001", dogId: "a0XSAMPLE0000101", dog: "Ranger (sample dog)", who: "Sample Member", since: d(-2) }],
       heats: [{ id: "a0XSAMPLE0009101", dogId: "a0XSAMPLE0009001", dog: "Luna (sample dog)", who: "Sample Handler", since: d(-1) }],
       paidApps: [{ id: "a0XSAMPLE0009201", personId: null, who: "Jordan Sample", why: "Invalid email address: Veterinarian Email", since: d(0) }],
       posts: [{ n: 2, since: d(0) }],

@@ -27,7 +27,8 @@ const FROM_HOUR = 9, UNTIL_HOUR = 20;
 /** Emails in one run. Anyone left over is picked up by the next one. */
 const MOST = 100;
 
-const etHour = (at: number): number => Number(new Date(at).toLocaleTimeString("en-GB", { timeZone: "America/New_York", hour: "2-digit", hourCycle: "h23" }).slice(0, 2));
+/** The hour of the day in Eastern time. */
+export const etHour = (at: number): number => Number(new Date(at).toLocaleTimeString("en-GB", { timeZone: "America/New_York", hour: "2-digit", hourCycle: "h23" }).slice(0, 2));
 
 async function call(env: Env, path: string, body?: unknown): Promise<Record<string, unknown>> {
   const res = await serviceCall(env, FORUM_BASE + path, {}, body === undefined ? undefined : { type: "application/json", data: JSON.stringify(body) });

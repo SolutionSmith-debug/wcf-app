@@ -26,6 +26,7 @@ public without sharing class WCF_BoardShare {
         'WCF_Class_Record__c', 'WCF_Class_Record_Change__c',
         'WCF_Buddy_Call__c', 'Session_Feedback__c', 'Evaluation__c', 'Incident__c', 'npe4__Relationship__c', 'WCF_Merge__c', 'WCF_Staff_Message__c',
         'WCF_Doctor__c', 'WCF_Doctor_Contact__c', 'WCF_Form_Error__c',
+        'WCF_Booking__c', 'WCF_Booking_Kind__c', 'WCF_Booking_Closed__c',
         // Scores, health and answers.
         'Assessment_Result__c', 'WCF_Assessment__c', 'WCF_Checkin_Draft__c', 'WCF_App_Draft__c', 'WCF_Application_Health__c', 'WCF_Lab_Report__c',
         'WCF_Lab_Line__c', 'WCF_Quiz_Attempt__c', 'WCF_Module_Progress__c', 'WCF_Workbook_Entry__c', 'WCF_Workbook_Faq__c', 'WCF_Form_Time__c',

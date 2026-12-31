@@ -2,7 +2,7 @@
 // T numbers are the second one's test cases.
 import { describe, expect, it } from "vitest";
 import {
-  BLANK_DAY, BLANK_PLAN, BLANK_PRODUCT, NO_REVIEW, answerProblems, batchSums, bookSums, byNeed, dayFlag, dayKcal, dayShare, dayWhy, foodRef, gramsIn, libraryFood, mealWords, needs, nextMeal, noExtras, oz, planSums, recordFile, recordSpan,
+  BLANK_DAY, BLANK_PLAN, BLANK_PRODUCT, batchSums, bookSums, byNeed, dayFlag, dayKcal, dayShare, dayWhy, foodRecalled, foodRef, gramsIn, libraryFood, mealWords, needs, nextMeal, noExtras, oz, planSums, recordFile, recordSpan,
   refOf, review, stateWords, stock, supplyLine, supplyTotals, trend, type FeedingDay, type FeedingPlan, type FeedingRow, type PlanState,
 } from "../src/lib/feeding";
 import { BLANK_LABEL, CLAIMS, covers, forMain, forTraining, fullName, notReady, type FoodItem } from "../src/lib/dog-foods";
@@ -95,7 +95,7 @@ describe("a feeding plan", () => {
   });
 
   it("every reason for no amount has its own words, and none of them is an amount", () => {
-    const all: PlanState[] = ["on_hold", "food_recalled", "food_hold", "newborn", "nursing", "raw", "incomplete", "not_complete", "extras_blank", "treats", "extras_over", "rewards_over", "extras_share", "ready"];
+    const all: PlanState[] = ["food_recalled", "food_hold", "newborn", "nursing", "raw", "incomplete", "not_complete", "extras_blank", "treats", "extras_over", "rewards_over", "extras_share", "ready"];
     const words = all.map((state) => stateWords(BLANK_PLAN, { ...planSums(PLAN), state }, (d) => d));
     expect(new Set(words).size).toBe(all.length);
     expect(words.join(" ")).not.toMatch(/\d+ ?g\b|undefined|null/);
@@ -187,12 +187,12 @@ describe("the library of foods", () => {
     expect([fullName(food), fullName({ product: "Sample Kitchen Rolls", brand: "Sample Kitchen" })]).toEqual(["Sample Kitchen Working Dog", "Sample Kitchen Rolls"]);
   });
   it("a newer label never touches a plan, and a recall or a hold takes its amount away (T17, T18)", () => {
-    const b = { plan: { ...PLAN, foodRef: "FOOD-00012/1" }, review: NO_REVIEW };
+    const b = { plan: { ...PLAN, foodRef: "FOOD-00012/1" } };
     expect(bookSums(b, [{ ...food, kcalKg: 5000 }])).toEqual(planSums(PLAN));
     for (const [status, state] of [["Recalled", "food_recalled"], ["On hold", "food_hold"]] as const) expect(bookSums(b, [{ ...food, status }])).toMatchObject({ mainG: null, mealsG: null, mainKcal: null, state });
     for (const status of ["Retired", "Not checked"] as const) expect(bookSums(b, [{ ...food, status }])!.state).toBe("ready");
-    expect(bookSums({ ...b, review: { ...NO_REVIEW, state: "On hold" } }, [food])).toMatchObject({ mainG: null, state: "on_hold" });
-    expect(bookSums({ ...b, plan: null }, [food])).toBeNull();
+    expect(bookSums({ plan: null }, [food])).toBeNull();
+    expect([foodRecalled(b, [{ ...food, status: "Recalled" }]), foodRecalled(b, [{ ...food, status: "On hold" }]), foodRecalled({ plan: null }, [{ ...food, status: "Recalled" }])]).toEqual([true, false, false]);
   });
   it("approved needs its calories, where the label was read and the day; raw food never is", () => {
     expect(notReady(food)).toEqual({});
@@ -210,22 +210,17 @@ describe("the library of foods", () => {
 });
 
 describe("what staff see", () => {
-  const row: FeedingRow = { dogId: "a", dog: "Luna", handlerId: "h", handler: "Ann", own: false, startsOn: "2026-10-01", state: null, askedOn: null, amount: true, food: null, loggedOn: "2026-12-29", weighedOn: "2026-12-20" }, on = "2026-12-30";
+  const row: FeedingRow = { dogId: "a", dog: "Luna", handlerId: "h", handler: "Ann", startsOn: "2026-10-01", amount: true, food: null, loggedOn: "2026-12-29", weighedOn: "2026-12-20" }, on = "2026-12-30";
   it("what each plan needs, the most pressing first", () => {
     expect(needs(row, on)).toEqual([]);
     expect(needs({ ...row, startsOn: null, amount: false, loggedOn: null, weighedOn: null }, on)).toEqual(["no_plan"]);
-    expect(needs({ ...row, food: "Recalled", askedOn: "2026-12-29T10:00:00Z", state: "On hold", amount: false, loggedOn: "2026-12-16", weighedOn: null }, on)).toEqual(["recalled", "asked", "held", "no_amount", "quiet", "weigh"]);
+    expect(needs({ ...row, food: "Recalled", amount: false, loggedOn: "2026-12-16", weighedOn: null }, on)).toEqual(["recalled", "no_amount", "quiet", "weigh"]);
+    expect(needs({ ...row, food: "On hold" }, on)).toEqual(["food_hold"]);
     expect(needs({ ...row, loggedOn: "2026-12-17", weighedOn: "2026-11-16" }, on)).toEqual([]);
     // A plan made this week hasn't had time to go quiet.
     expect(needs({ ...row, startsOn: "2026-12-26", loggedOn: null, weighedOn: null }, on)).toEqual([]);
-    const asked = (dog: string, day: string) => ({ ...row, dog, askedOn: `${day}T10:00:00Z` });
-    expect(byNeed([row, asked("Duke", "2026-12-29"), asked("Sage", "2026-12-20"), { ...row, dog: "Rex", food: "Recalled" }], on).map((r) => r.dog)).toEqual(["Rex", "Sage", "Duke", "Luna"]);
-  });
-  it("reviewed needs the vet, the day and the label; the other two need words for the handler", () => {
-    const a = { decision: "Reviewed", note: null, vet: "Dr. Example", vetOn: "2026-12-20", label: true } as const;
-    expect(answerProblems(a, on)).toEqual({});
-    expect(Object.keys(answerProblems({ ...a, vet: null, vetOn: "2026-12-31", label: false }, on))).toEqual(["vet", "vetOn", "label"]);
-    expect(Object.keys(answerProblems({ ...a, decision: "On hold" }, on))).toEqual(["note"]);
+    const quiet = (dog: string) => ({ ...row, dog, loggedOn: null });
+    expect(byNeed([row, quiet("Sage"), quiet("Duke"), { ...row, dog: "Rex", food: "Recalled" }], on).map((r) => r.dog)).toEqual(["Rex", "Duke", "Sage", "Luna"]);
   });
   it("the record's file name says how many days, and no other name is a file", () => {
     expect([recordFile(30), recordSpan("WCF-feeding-90.pdf"), recordSpan("WCF-feeding-31.pdf")]).toEqual(["WCF-feeding-30.pdf", 90, null]);
@@ -278,13 +273,15 @@ describe("cost and supply", () => {
 
   it("main food and a reward on top, priced (T09)", () => {
     const t = supplyTotals([{ ...MAIN, pack: 10_000, price: 50 }, TREAT].map((x) => supplyLine(x, ONE, PLAN, null)));
-    expect([t.dayCost, t.weekCost, t.monthCost].map((n) => n.toFixed(2))).toEqual(["5.29", "37.04", "158.72"]);
+    expect([t.dayCost, t.weekCost, t.monthCost].map((n) => n?.toFixed(2))).toEqual(["5.29", "37.04", "158.72"]);
   });
 
   it("a donated bag costs 0, and a blank price is missing, never free (T10, T11)", () => {
     const x = { ...BLANK_PRODUCT, unit: "g", pack: 1000, daily: 50 } as const, l = [{ ...x, price: 0 }, x].map((y) => supplyLine(y, ONE, null, null));
     expect(l.map((y) => [y.state, y.monthCost])).toEqual([["ready", 0], ["check", null]]);
     expect(supplyTotals(l)).toMatchObject({ monthCost: 0, missing: 1 });
+    // Nobody knows the price of anything: the total isn't a zero.
+    expect(supplyTotals(l.slice(1))).toMatchObject({ dayCost: null, monthCost: null, monthBuy: null, missing: 1 });
     expect(supplyLine({ ...MAIN, unit: "fl oz", pack: 32 }, ONE, PLAN, null)).toMatchObject({ state: "check", daily: null });
   });
 

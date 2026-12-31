@@ -58,6 +58,18 @@ const PEOPLE: Record<string, { name: string; email: string; phone: string; city:
   "003SAMPLE0000034": { name: "Marc Bell", email: "mbell@example.com", phone: "", city: "Killeen", state: "TX" },
 };
 
+/** Who may be invited, as WCF_AppInvites says it. Dana asked not to be contacted, and the VFW post is no participant. */
+export function mockInvitees(ids: string[]): { people: unknown[] } {
+  return { people: ids.flatMap((id) => {
+    const p = PEOPLE[id];
+    return p ? [{ id, own: false, name: p.name, email: p.email, stop: id.endsWith("2") ? "do_not_contact" : null, participant: !id.endsWith("6"), sameEmail: Object.values(PEOPLE).filter((o) => o.email === p.email).length }] : [];
+  }) };
+}
+/** Who had every reminder and is to be called. */
+export function mockToCall(ids: string[]): { people: unknown[] } {
+  return { people: ids.flatMap((id) => (PEOPLE[id] ? [{ id, name: PEOPLE[id].name, phone: PEOPLE[id].phone || null, stop: false }] : [])) };
+}
+
 function seed(): MockOutreach[] {
   const s = (d: number) => new Date(Date.now() - d * DAY).toISOString().slice(0, 16).replace("T", " ");
   return [
@@ -178,7 +190,7 @@ export function mockPerson(id: string, track: TrackKey | null = null): PersonDat
   const hasDog = mine.some((o) => o.track === "k9");
   // A donor: nothing on file in a program.
   const none = id === "003SAMPLE0000031";
-  // The same days and steps as mockIntake, so the People list and a person's page agree.
+  // The same days and steps as participants-sample.ts, so the Participants list and a person's page agree.
   const form = { "1": 12, "3": 21, "4": 1, "5": 5 }[id.slice(-1)] ?? 110;
   const inClass = id.endsWith("2"), intake = inClass ? 100 : id.endsWith("1") ? 2 : id.endsWith("3") ? 15 : null;
   const tracks: PersonData["tracks"] = [
@@ -349,8 +361,6 @@ export function mockIntake(): IntakeData {
       row("003SAMPLE0000005", "Intake Invited", 5, { possibleDuplicate: true }),
       row("003SAMPLE0000004", "Intake Invited", 1, { possibleDuplicate: false }),
     ]),
-    interested: block([]),
-    assessed: block([row("003SAMPLE0000003", "Assessed", 21)]),
     awaitingCohort: block([row("003SAMPLE0000001", "Awaiting Cohort", 12)]),
     newIntake: block([row("003SAMPLE0000001", "Intake completed", 2)]),
   };
@@ -560,10 +570,21 @@ export function mockSystems(): SystemsData {
 
 /** A sample member who has finished the course (GET /api/member/sample/graduate). */
 export const SAMPLE_GRADUATE = "003SAMPLE0000004";
+/** Someone who just made an account from an invitation: intake still to do, no class, no dog (GET /api/member/sample/new). Ids ending in 2 are in no class. */
+export const SAMPLE_NEW = "003SAMPLE0000042";
 /** A member's own home page. Shaped like WCF_MemberApi /home, before the Worker re-shapes it. */
 export function mockMemberHome(contactId: string): Record<string, unknown> {
   const step = (label: string, done: boolean, date: string | null = null) => ({ label, done, date });
   const graduate = contactId === SAMPLE_GRADUATE;
+  if (contactId === SAMPLE_NEW) {
+    return {
+      contactId, firstName: "Lee",
+      tracks: [{
+        key: "resiliency", stage: "interest", followUps: [], intakeOpen: true,
+        steps: [step("Interest form received", true, todayEt()), ...["Intake check-in completed", "Placed in a cohort", "Course completed", "3-month check-in", "6-month check-in"].map((x) => step(x, false))],
+      }],
+    };
+  }
   return {
     contactId,
     firstName: contactId.endsWith("2") ? "Dana" : graduate ? "Alicia" : "Sample",

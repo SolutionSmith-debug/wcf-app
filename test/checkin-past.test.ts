@@ -49,7 +49,7 @@ describe("the answer to the page", () => {
     });
     expect(r.checkins).toEqual([
       { label: "3-month check-in", on: null, parts: null, shortened: false },
-      { label: "Starting check-in", on: "2026-10-01", parts: null, shortened: false },
+      { label: "Intake check-in", on: "2026-10-01", parts: null, shortened: false },
       { label: "Your check-in", on: null, parts: [{ title: null, area: null, blocks: [{ p: "Hi." }] }], shortened: false },
     ]);
     expect(r.lessons).toEqual([

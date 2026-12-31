@@ -7,6 +7,7 @@ import { isSignedToken, mac, randomToken, sameHex, seal, sha256Hex, signedToken,
 import { readAgain } from "./d1-read";
 import { now } from "./session";
 import type { Env, MemberSession, MemberVars } from "./types";
+import type { ReminderStep, RemindersEnd } from "../src/lib/invites";
 
 export type MC = Context<{ Bindings: Env; Variables: MemberVars }>;
 
@@ -356,21 +357,33 @@ export const memberCookieHash = (c: MC) => cookieHash(c, "member");
 /** source: an interest form, a staff member, or the person signing up by themselves (worker/signup.ts). */
 export interface NewInvite { contactId: string; email: string; source: "form" | "staff" | "signup"; outreachId?: string }
 
+/**
+ * An invitation's code, worked out from its secret Id and the app's key. So every email about one invitation carries the same code, and an
+ * older one that somebody opens later still works. Once a code's tries are used up, the next email has the next one.
+ */
+async function inviteCode(env: Env, id: string, n: number): Promise<{ code: string; codeMac: string }> {
+  const code = String(Number(`0x${(await mac(memberKey(env), "invite-code", `${id}\n${n}`)).slice(0, 13)}`) % 1_000_000).padStart(6, "0");
+  return { code, codeMac: await mac(memberKey(env), "invite", `${id}\n${code}`) };
+}
+
+/** Reminders somebody stopped (the person, or staff) stay stopped after a new invitation from staff too. A new form is the person asking. */
+const STILL_STOPPED = "(SELECT reminders_end FROM member_invites WHERE ?4 = 'staff' AND contact_id = ?2 AND email_mac = ?3 AND reminders_end IN ('asked', 'staff') ORDER BY created_at DESC LIMIT 1)";
+
 /** Create a live invitation and return its code. Null when the address is already spoken for by someone else. */
 export async function createInvite(env: Env, v: NewInvite): Promise<string | null> {
   return (await newInvite(env, v))?.code ?? null;
 }
 export async function newInvite(env: Env, v: NewInvite): Promise<{ id: string; code: string } | null> {
-  const id = randomToken(), code = sixDigits(), t = now(), eMac = await emailMac(env, v.email);
+  const id = randomToken(), { code, codeMac } = await inviteCode(env, id, 0), t = now(), eMac = await emailMac(env, v.email);
   try {
     await env.DB.batch([
       // A newer invitation for the same person replaces the old one, and settles any review. It also settles a sign-up from this
       // address that was waiting on another record: staff found whose it is.
       env.DB.prepare("UPDATE member_invites SET status = 'closed', closed_at = ?, code_mac = NULL, typed_name_enc = NULL WHERE (contact_id = ? AND status IN ('sent', 'review')) OR (email_mac = ? AND source = 'signup' AND status = 'review')").bind(t, v.contactId, eMac),
       env.DB.prepare(
-        `INSERT INTO member_invites (id, contact_id, email_mac, source, outreach_id, status, code_mac, created_at, code_sent_at, code_expires_at)
-         VALUES (?, ?, ?, ?, ?, 'sent', ?, ?, ?, ?)`,
-      ).bind(id, v.contactId, eMac, v.source, v.outreachId ?? null, await mac(memberKey(env), "invite", `${id}\n${code}`), t, t, t + INVITE_CODE_S),
+        `INSERT INTO member_invites (id, contact_id, email_mac, source, outreach_id, status, code_mac, created_at, code_sent_at, code_expires_at, reminders_end)
+         VALUES (?1, ?2, ?3, ?4, ?5, 'sent', ?6, ?7, ?7, ?8, ${STILL_STOPPED})`,
+      ).bind(id, v.contactId, eMac, v.source, v.outreachId ?? null, codeMac, t, t + INVITE_CODE_S),
     ]);
     return { id, code };
   } catch (e) {
@@ -379,17 +392,102 @@ export async function newInvite(env: Env, v: NewInvite): Promise<{ id: string; c
   }
 }
 
-/** A new code for a live invitation to this address (even if the last code ran out). Null when there is none. */
-export async function renewInvite(env: Env, email: string): Promise<string | null> {
-  const t = now();
-  const row = await env.DB.prepare("SELECT id FROM member_invites WHERE email_mac = ? AND status = 'sent' AND created_at > ?")
-    .bind(await emailMac(env, email), t - INVITE_S).first<{ id: string }>();
-  if (!row) return null;
-  const code = sixDigits();
-  await env.DB.prepare("UPDATE member_invites SET code_mac = ?, attempts = 0, code_sent_at = ?, code_expires_at = ? WHERE id = ? AND status = 'sent'")
-    .bind(await mac(memberKey(env), "invite", `${row.id}\n${code}`), t, t + INVITE_CODE_S, row.id).run();
-  return code;
+/**
+ * One of several people invited at once (worker/invite-many.ts). Never in place of a live invitation: the table holds one for a person and one
+ * for an address, so when two staff members press at the same time only one of them gets an answer other than null, and one email goes out.
+ */
+export async function firstInvite(env: Env, contactId: string, email: string): Promise<{ id: string; code: string } | null> {
+  const id = randomToken(), { code, codeMac } = await inviteCode(env, id, 0), t = now(), eMac = await emailMac(env, email);
+  try {
+    await env.DB.batch([
+      // One too old for a new code, and one whose email didn't go out: neither is an invitation any more.
+      env.DB.prepare("UPDATE member_invites SET status = 'closed', closed_at = ?1, code_mac = NULL WHERE contact_id = ?2 AND ((status = 'sent' AND created_at <= ?3) OR (status = 'review' AND reason = 'email_failed'))")
+        .bind(t, contactId, t - INVITE_S),
+      env.DB.prepare(`INSERT INTO member_invites (id, contact_id, email_mac, source, status, code_mac, created_at, code_sent_at, code_expires_at, reminders_end) VALUES (?1, ?2, ?3, ?4, 'sent', ?5, ?6, ?6, ?7, ${STILL_STOPPED})`)
+        .bind(id, contactId, eMac, "staff", codeMac, t, t + INVITE_CODE_S),
+    ]);
+    return { id, code };
+  } catch (e) {
+    if (isUnique(e)) return null;
+    throw e;
+  }
 }
+
+/** Nobody is at the screen to see that this one's email failed, so it goes on the list staff work from. */
+export async function inviteNotSent(env: Env, id: string): Promise<void> {
+  await env.DB.prepare("UPDATE member_invites SET status = 'review', reason = 'email_failed', code_mac = NULL WHERE id = ? AND status = 'sent'").bind(id).run();
+}
+
+interface CodeState { id: string; code_n: number; code_mac: string | null; attempts: number }
+/**
+ * The code for the next email about an invitation, good for another 7 days. Tries already made still count while the code is the same, so asking
+ * for the email again gives nobody more guesses at it. `only` narrows down when it may change (the reminder's once a day). Null: it didn't.
+ */
+async function sendAgain(env: Env, row: CodeState, set = "", only = "", more: number[] = []): Promise<string | null> {
+  const t = now(), used = row.attempts >= TRIES_PER_CODE, n = used ? row.code_n + 1 : row.code_n, { code, codeMac } = await inviteCode(env, row.id, n);
+  // One made before codes stayed the same (Dec 31 2026) had a random one: the first email after that starts over with its own.
+  const tries = !used && codeMac === row.code_mac ? "attempts" : "0";
+  const done = await env.DB.prepare(`UPDATE member_invites SET code_mac = ?, code_n = ?, attempts = ${tries}, code_sent_at = ?, code_expires_at = ?${set} WHERE id = ? AND status = 'sent' AND code_n = ?${only} RETURNING id`)
+    .bind(codeMac, n, t, t + INVITE_CODE_S, row.id, row.code_n, ...more).first();
+  return done ? code : null;
+}
+
+/** The code for a live invitation to this address (even if it ran out). Null when there is none. */
+export async function renewInvite(env: Env, email: string): Promise<string | null> {
+  const row = await env.DB.prepare("SELECT id, code_n, code_mac, attempts FROM member_invites WHERE email_mac = ? AND status = 'sent' AND created_at > ?")
+    .bind(await emailMac(env, email), now() - INVITE_S).first<CodeState>();
+  return row ? sendAgain(env, row) : null;
+}
+
+// ── the daily reminder (worker/invite-reminders.ts) ──────────────────────────
+
+export interface DueReminder extends CodeState { contact_id: string; email_mac: string }
+/** Invited by staff or from the form, still without an account, and sent no code since `since`: the longest wait first. */
+export async function dueReminders(env: Env, since: number, most: number): Promise<DueReminder[]> {
+  return (await env.DB.prepare(`SELECT id, contact_id, email_mac, code_n, code_mac, attempts FROM member_invites i
+      WHERE status = 'sent' AND created_at > ? AND source != 'signup' AND reminders_end IS NULL AND code_sent_at < ?
+        AND NOT EXISTS (SELECT 1 FROM members m WHERE m.contact_id = i.contact_id OR m.email_mac = i.email_mac)
+      ORDER BY code_sent_at, id LIMIT ?`).bind(now() - INVITE_S, since, most).all<DueReminder>()).results;
+}
+/** Takes this day's reminder for one invitation, before it is sent, so two runs at once can't both send it. */
+export const takeReminder = (env: Env, row: DueReminder, since: number): Promise<string | null> =>
+  sendAgain(env, row, ", reminders = reminders + 1", " AND reminders_end IS NULL AND code_sent_at < ?", [since]);
+
+export async function endReminders(env: Env, inviteId: string, why: RemindersEnd): Promise<void> {
+  await env.DB.prepare("UPDATE member_invites SET reminders_end = ? WHERE id = ? AND reminders_end IS NULL").bind(why, inviteId).run();
+}
+/** Whoever has had the last one, and still has no account the day after: over to staff. */
+export async function endAfter(env: Env, most: number, since: number): Promise<void> {
+  await env.DB.prepare("UPDATE member_invites SET reminders_end = 'limit' WHERE status = 'sent' AND reminders_end IS NULL AND reminders >= ? AND code_sent_at < ?").bind(most, since).run();
+}
+/** What staff decide about one person's reminders. False: there was nothing to change. */
+export async function setReminders(env: Env, contactId: string, step: ReminderStep): Promise<boolean> {
+  const sql = {
+    stop: "UPDATE member_invites SET reminders_end = 'staff' WHERE contact_id = ? AND status = 'sent' AND reminders_end IS NULL RETURNING id",
+    start: "UPDATE member_invites SET reminders_end = NULL WHERE contact_id = ? AND reminders_end = 'staff' RETURNING id",
+    called: "UPDATE member_invites SET reminders_end = 'called' WHERE contact_id = ? AND status = 'sent' AND reminders_end = 'limit' RETURNING id",
+  }[step];
+  return (await env.DB.prepare(sql).bind(contactId).all()).results.length > 0;
+}
+/** The person themselves, from the link in any of their emails: it holds for a later invitation to them too. The Contact, when it changed something. */
+export async function askedToStop(env: Env, inviteId: string, stop: boolean): Promise<string | null> {
+  const [to, only] = stop ? ["'asked'", "(reminders_end IS NULL OR reminders_end = 'staff')"] : ["NULL", "reminders_end = 'asked'"];
+  return (await env.DB.prepare(`UPDATE member_invites SET reminders_end = ${to} WHERE ${only} AND (contact_id, email_mac) = (SELECT contact_id, email_mac FROM member_invites WHERE id = ?) RETURNING contact_id`)
+    .bind(inviteId).first<{ contact_id: string }>())?.contact_id ?? null;
+}
+/** Everyone staff should call: all the reminders and still no account. */
+const TO_CALL = "FROM member_invites i WHERE status = 'sent' AND reminders_end = 'limit' AND NOT EXISTS (SELECT 1 FROM members m WHERE m.contact_id = i.contact_id OR m.email_mac = i.email_mac)";
+export async function countToCall(env: Env): Promise<{ n: number; since: number | null }> {
+  return (await env.DB.prepare(`SELECT COUNT(*) AS n, MIN(code_sent_at) AS since ${TO_CALL}`).first<{ n: number; since: number | null }>()) ?? { n: 0, since: null };
+}
+export async function listToCall(env: Env, most: number): Promise<{ contact_id: string; created_at: number; code_sent_at: number | null }[]> {
+  return (await env.DB.prepare(`SELECT contact_id, created_at, code_sent_at ${TO_CALL} ORDER BY code_sent_at, id LIMIT ?`).bind(most).all<{ contact_id: string; created_at: number; code_sent_at: number | null }>()).results;
+}
+/** The end of the link that stops the reminders. It says nothing about who it is for and opens nothing. */
+const STOP_MARK = "stop-reminders";
+export const stopToken = async (env: Env, inviteId: string): Promise<string> => `${inviteId}.${(await mac(memberKey(env), STOP_MARK, inviteId)).slice(0, 32)}`;
+export const readStopToken = async (env: Env, token: unknown): Promise<string | null> =>
+  typeof token === "string" && (await isSignedToken(memberKey(env), STOP_MARK, token)) ? token.slice(0, 43) : null;
 
 /** The live invitation for this address, if the code is right. One answer for every kind of "no". */
 export async function checkInvite(env: Env, email: string, code: string): Promise<{ id: string; contactId: string } | null> {

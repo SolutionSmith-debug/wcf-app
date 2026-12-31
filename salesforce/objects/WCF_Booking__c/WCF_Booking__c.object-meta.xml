@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>A time a member booked with WCF in the WCF web app (WCF_Bookings). No permission set opens this object: everyone reaches it through the classes.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Booking</label>
+    <nameField>
+        <displayFormat>BK-{0000}</displayFormat>
+        <label>Booking</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Bookings</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

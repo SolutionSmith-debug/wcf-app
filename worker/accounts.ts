@@ -1,5 +1,5 @@
-// Staff side of member accounts: /api/accounts/*. Invite one person, and settle the interest
-// forms that could not be matched safely. Everything runs as the signed-in staff user, so they can
+// Staff side of member accounts: /api/accounts/*. Invite one person or several, look after the daily reminders, and settle the
+// interest forms that could not be matched safely. Everything runs as the signed-in staff user, so they can
 // only invite someone Salesforce lets them see.
 
 import { Hono } from "hono";
@@ -7,8 +7,13 @@ import { useMock } from "./data";
 import { handleSfError, jsonObject, requireAppWrite, requireSession, source, validId, type C } from "./guard";
 import { sendMail } from "./mail";
 import { open } from "./crypto";
-import { cleanEmail, createInvite, emailMac } from "./member-store";
+import { inviteMany } from "./invite-many";
+import { remindersOn } from "./invite-reminders";
+import { cleanEmail, createInvite, emailMac, listToCall, countToCall, setReminders } from "./member-store";
+import { mockToCall } from "./mock";
+import { SalesforceError, apex } from "./salesforce";
 import { audit, now } from "./session";
+import { REMINDER_STEPS, isRemindersEnd, type ToCall, type ToCallData } from "../src/lib/invites";
 import type { AccountStatus, Env, ReviewRow, Vars } from "./types";
 
 export const accounts = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -21,15 +26,18 @@ accounts.use("*", requireSession, async (c, next) => {
 const iso = (t: number | null | undefined): string | null => (t ? new Date(t * 1000).toISOString() : null);
 
 export async function accountStatus(env: Env, contactId: string): Promise<AccountStatus> {
-  const none: AccountStatus = { state: "none", since: null, lastSignIn: null, codeExpires: null, reason: null, from: null, typedName: null };
+  const none: AccountStatus = { state: "none", since: null, lastSignIn: null, codeExpires: null, reason: null, from: null, typedName: null, reminders: null };
   const m = await env.DB.prepare("SELECT created_at, last_signin_at FROM members WHERE contact_id = ?").bind(contactId)
     .first<{ created_at: number; last_signin_at: number | null }>();
   if (m) return { ...none, state: "active", since: iso(m.created_at), lastSignIn: iso(m.last_signin_at) };
-  const i = await env.DB.prepare(`SELECT status, source, reason, created_at, code_expires_at, typed_name_enc FROM member_invites
+  const i = await env.DB.prepare(`SELECT status, source, reason, created_at, code_sent_at, code_expires_at, reminders, reminders_end, typed_name_enc FROM member_invites
       WHERE contact_id = ? AND status IN ('sent', 'review') ORDER BY status DESC, source = 'signup' DESC, created_at LIMIT 1`)
-    .bind(contactId).first<{ status: string; source: string; reason: string | null; created_at: number; code_expires_at: number | null; typed_name_enc: string | null }>();
+    .bind(contactId).first<{ status: string; source: string; reason: string | null; created_at: number; code_sent_at: number | null; code_expires_at: number | null; reminders: number; reminders_end: string | null; typed_name_enc: string | null }>();
   if (!i) return none;
-  if (i.status === "sent") return { ...none, state: "invited", since: iso(i.created_at), codeExpires: iso(i.code_expires_at) };
+  if (i.status === "sent") return {
+    ...none, state: "invited", since: iso(i.created_at), codeExpires: iso(i.code_expires_at),
+    reminders: i.source === "signup" ? null : { on: remindersOn(env), sent: i.reminders, last: iso(i.code_sent_at), end: isRemindersEnd(i.reminders_end) ? i.reminders_end : null },
+  };
   return { ...none, state: "review", since: iso(i.created_at), reason: i.reason, from: i.source === "signup" ? "signup" : "form", typedName: await typedName(env, i.typed_name_enc) };
 }
 
@@ -61,6 +69,52 @@ accounts.post("/invite/:id", requireAppWrite, async (c) => {
     await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "account.invite", recordId: person.id, outcome: sent === "failed" ? "error" : "ok", detail: sent === "failed" ? "email not sent" : [approves && "approved", confirmed && "confirmed"].filter(Boolean).join(", ") || null });
     if (sent === "failed") return c.json({ error: "email_failed" }, 502);
     return c.json({ account: await accountStatus(c.env, person.id), held: sent === "outbox" });
+  } catch (e) {
+    return handleSfError(c, e);
+  }
+});
+
+// Several people at once (invite-many.ts).
+accounts.post("/invite-many", requireAppWrite, inviteMany);
+
+/** Stop or start one person's daily reminders (invite-reminders.ts), or say that they were called after the last one. */
+accounts.post("/reminders/:id", requireAppWrite, async (c) => {
+  const id = c.req.param("id"), b = await jsonObject(c), step = REMINDER_STEPS.find((x) => x === b?.do);
+  if (!validId(c, id) || !b || !step || Object.keys(b).length !== 1) return c.json({ error: "bad_request" }, 400);
+  const s = c.get("session");
+  try {
+    // Only someone whose record this staff member can open.
+    const { person } = await source(c).person(id);
+    if (await setReminders(c.env, person.id, step))
+      await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "account.reminders", recordId: person.id, outcome: "ok", detail: { stop: "stopped", start: "started", called: "called them" }[step] });
+    return c.json({ account: await accountStatus(c.env, person.id) });
+  } catch (e) {
+    return handleSfError(c, e);
+  }
+});
+
+/** Salesforce answers for this many at once (WCF_AppInvites.MAX_REACH). */
+const TO_CALL_MOST = 50;
+/** People to call: every reminder went out and they still have no account. Names and numbers are read from Salesforce as this user, never stored. */
+accounts.get("/to-call", async (c) => {
+  if (c.req.url.includes("?")) return c.json({ error: "bad_request" }, 400);
+  const mock = useMock(c.env, c.req.url), s = c.get("session");
+  const [rows, { n }] = await Promise.all([listToCall(c.env, TO_CALL_MOST), countToCall(c.env)]);
+  try {
+    // Their own record is closed to them, and would close the whole list (own-record.ts): it shows without a name.
+    const ids = rows.map((r) => r.contact_id).filter((id) => !s.ownContact || id.slice(0, 15) !== s.ownContact.slice(0, 15));
+    const raw = !ids.length ? { people: [] } : mock ? mockToCall(ids) : await apex<{ people?: unknown }>(c.env, s, "POST", "/invites/who", undefined, { ids });
+    if (!Array.isArray(raw?.people)) throw new SalesforceError("upstream", "could not read who to call");
+    const known = new Map((raw.people as Record<string, unknown>[]).filter((p) => typeof p?.id === "string").map((p) => [(p.id as string).slice(0, 15), p]));
+    const text = (x: unknown, most: number) => (typeof x === "string" && x.trim() ? x.trim().slice(0, most) : null);
+    const out: ToCallData = {
+      asOf: new Date().toISOString(), total: n,
+      rows: rows.map((r): ToCall => {
+        const p = known.get(r.contact_id.slice(0, 15));
+        return { personId: r.contact_id, name: text(p?.name, 121), phone: text(p?.phone, 40), doNotContact: p?.stop === true, invited: iso(r.created_at)!, last: iso(r.code_sent_at) };
+      }),
+    };
+    return c.json(out);
   } catch (e) {
     return handleSfError(c, e);
   }

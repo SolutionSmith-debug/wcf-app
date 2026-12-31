@@ -101,17 +101,6 @@ export const YesNo = ({ yes = "Yes", no = "No", ...p }: { f: Form; k: string; la
 export const Time = ({ ...p }: One) => (
   <Box {...p}>{(a) => <input {...a} type="time" value={p.f.v[p.k] ?? ""} onChange={(e) => p.f.set(p.k, e.target.value)} />}</Box>
 );
-/** One box to tick. It holds "yes" or "". */
-export function Tick({ f, k, label }: { f: Form; k: string; label: ReactNode }) {
-  const id = `${f.id}-${k}`, w = f.wrong[k];
-  return (
-    <div className="field feed-wide">
-      {w && <p className="field-error" id={`${id}-e`}><span aria-hidden="true">! </span>{w}</p>}
-      <label className="check" htmlFor={id}><input id={id} type="checkbox" aria-invalid={w ? true : undefined} aria-describedby={w ? `${id}-e` : undefined} checked={f.v[k] === "yes"} onChange={(e) => f.set(k, e.target.checked ? "yes" : "")} /> {label}</label>
-    </div>
-  );
-}
-
 // ── how amounts read ─────────────────────────────────────────────────────────
 
 export const n0 = (n: number): string => Math.round(n).toLocaleString("en-US");

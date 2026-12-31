@@ -1,11 +1,14 @@
 // The menu each person lays out for themselves: what is kept, how it is read back, and that it never adds or loses a page.
 import { describe, expect, it } from "vitest";
 import { WCF_ORDER, cleanMenu, flipped, foldOnce, laidOut, withOrder, type MenuGroup, type OwnMenu } from "../src/lib/own-menu";
-import { MEMBER_AREAS, fits, memberGroups } from "../src/lib/member-menu";
+import { MEMBER_AREAS, fits, memberGroups, offered, type MenuFor } from "../src/lib/member-menu";
 import router from "../src/lib/router.ts?raw";
 
 /** The member pages as the menu lists them, read from the file: it is written for a browser. */
-const MEMBER_MENU = [...router.matchAll(/\{ page: "(\w+)", href: "([^"]+)", label: "([^"]+)"(.*?)\}/g)].map((m) => ({ page: m[1], href: m[2], label: m[3], programOnly: m[4].includes("programOnly") }));
+const FLAGS = ["programOnly", "handlerOnly", "applyOnly", "communityOnly", "fitnessOnly", "labsOnly", "shopOnly", "bookOnly", "timesOnly", "outreachOnly"] as const;
+const MEMBER_MENU = [...router.matchAll(/\{ page: "(\w+)", href: "([^"]+)", label: "([^"]+)"(.*?)\}/g)].map((m) => ({
+  page: m[1], href: m[2], label: m[3], ...Object.fromEntries(FLAGS.map((f) => [f, new RegExp(`\\b${f}: true`).test(m[4])])) as Record<(typeof FLAGS)[number], boolean>,
+}));
 
 const link = (id: string) => ({ id, href: `/${id}`, label: id });
 const MENU: MenuGroup[] = [
@@ -36,6 +39,15 @@ describe("a menu laid out by one person", () => {
 
   it("puts a new page at the end of its group and leaves out one that went away", () => {
     expect(seen(laidOut(MENU, own({ order: { a: ["a2", "old", "a1"] }, groups: ["b"] })))).toEqual(["top home time", "b b1", "a a2 a1 a3"]);
+  });
+
+  it("puts a new group right after the one it follows in WCF's order, wherever that was moved to", () => {
+    const split: MenuGroup[] = [MENU[0]!, MENU[1]!, { id: "a-too", label: "A too", items: [link("a4")] }, MENU[2]!];
+    expect(seen(laidOut(split, own({ groups: ["b", "a"] })))).toEqual(["top home time", "b b1", "a a1 a2 a3", "a-too a4"]);
+    expect(seen(laidOut(split, own({ groups: ["a", "b"] })))).toEqual(["top home time", "a a1 a2 a3", "a-too a4", "b b1"]);
+    // Moving one afterwards keeps the rest as they were seen.
+    expect(withOrder(own({ groups: ["a", "b"] }), split, "groups", ["b", "a", "a-too"]).groups).toEqual(["b", "a", "a-too"]);
+    expect(withOrder(own({ groups: ["b", "a"] }), split, "groups", ["a", "b"]).groups).toEqual(["a", "b", "a-too"]);
   });
 
   it("holds the place of a page that isn't offered right now", () => {
@@ -78,6 +90,26 @@ describe("the member menu by area", () => {
   it("shows a volunteer or donor no program area", () => {
     const g = memberGroups(MEMBER_MENU.filter((x) => !x.programOnly));
     expect(g.map((x) => x.id)).toEqual(["top", "events", "giving", "help"]);
+  });
+
+  it("has a dog tab for everyone in the program: the application until they have a dog, then the dog's own pages", () => {
+    const place = { resiliency: true, finished: false, checks: false };
+    const who = (over: Partial<MenuFor>): MenuFor => ({ program: true, place, handler: false, apply: false, community: false, fitness: false, labs: false, shop: false, book: false, times: false, outreach: false, ...over });
+    const DOG = ["apply", "dog", "practice", "training"];
+    const dogPages = (over: Partial<MenuFor>) => MEMBER_MENU.filter((x) => offered(x, who(over))).map((x) => x.page).filter((p) => DOG.includes(p));
+    // Seth, Dec 31 2026: "people who are not confirmed should just see the application".
+    expect(dogPages({ apply: true })).toEqual(["apply"]);
+    expect(dogPages({ apply: true, place: { resiliency: false, finished: false, checks: false } })).toEqual(["apply"]);
+    expect(dogPages({ apply: true, place: null })).toEqual(["apply"]);
+    expect(dogPages({ handler: true })).toEqual(["dog", "practice", "training"]);
+    // Where applications are closed nobody gets the line, and a volunteer or donor never does, even on the page.
+    expect(dogPages({})).toEqual([]);
+    expect(dogPages({ apply: true, program: false })).toEqual([]);
+    expect(dogPages({ apply: true, program: false, at: "apply" })).toEqual([]);
+    // The page someone is on is always in their menu.
+    expect(dogPages({ at: "apply" })).toEqual(["apply"]);
+    // It stands with the lines that are always in view, not in a folded group.
+    expect(memberGroups(MEMBER_MENU.filter((x) => offered(x, who({ apply: true }))))[0]).toMatchObject({ id: "top", items: [{ id: "home" }, { id: "apply", label: "Service dog" }, { id: "feedback" }] });
   });
 
   it("fits the Resiliency pages to where the person is, and never hides one because of trouble", () => {

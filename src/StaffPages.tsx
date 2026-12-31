@@ -2,6 +2,7 @@ import { Suspense, lazy } from "react";
 import { navigate, type Route } from "./lib/router";
 import type { SessionInfo } from "./lib/types";
 import { Shell } from "./components/Shell";
+import { CalendarPage } from "./pages/CalendarPage";
 import { HomePage } from "./pages/HomePage";
 import { OutreachVolunteerPage } from "./pages/OutreachVolunteerPage";
 import { RegistrationPage } from "./pages/RegistrationPage";
@@ -15,6 +16,7 @@ import { PersonPage } from "./pages/PersonPage";
 import { PeoplePage } from "./pages/PeoplePage";
 import { ResiliencyPage } from "./pages/ResiliencyPage";
 import { TeamsPage } from "./pages/TeamsPage";
+import { ClassSetupPage } from "./pages/ClassSetupPage";
 import { NextClassPage } from "./pages/NextClassPage";
 import { ClassNotesPage } from "./pages/ClassNotesPage";
 import { ClassPeoplePage } from "./pages/ClassPeoplePage";
@@ -98,10 +100,11 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "teamChat" && <TeamChatPage show={route.show} />}
       {route.name === "work" && <WorkPage filter={route.filter} track={route.track} />}
       {route.name === "person" && <PersonPage id={route.id} />}
-      {route.name === "people" && <PeoplePage stage={route.stage} />}
+      {route.name === "people" && <PeoplePage stage={route.stage} account={route.account} cohort={route.cohort} />}
       {route.name === "resiliency" && <ResiliencyPage cohort={route.cohort} />}
       {route.name === "teams" && <TeamsPage cohort={route.cohort} />}
       {route.name === "nextClass" && <NextClassPage cohort={route.cohort} />}
+      {route.name === "classSetup" && <ClassSetupPage cohort={route.cohort} fresh={route.fresh} />}
       {route.name === "classNotes" && <ClassNotesPage key={route.cohort} cohort={route.cohort} />}
       {route.name === "classPeople" && <ClassPeoplePage cohort={route.cohort} />}
       {route.name === "classPerson" && <ClassPersonPage key={route.id} id={route.id} />}
@@ -111,7 +114,7 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "missionBrief" && <MissionBriefPage key={route.cohort} cohort={route.cohort} week={route.week} />}
       {route.name === "classSlides" && <ClassSlidesPage key={route.week} week={route.week} />}
       {route.name === "formTime" && <FormTimePage />}
-      {route.name === "dropoff" && <DropOffPage since={route.since} />}
+      {route.name === "dropoff" && <DropOffPage since={route.since} program={route.program} />}
       {route.name === "progress" && <ProgressPage group={route.group} area={route.area} point={route.point} />}
       {route.name === "k9" && <ServiceDogPage stage={route.stage} />}
       {route.name === "dogReview" && <DogReviewPage key={route.id} id={route.id} />}
@@ -124,6 +127,7 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "summary" && <SummaryPage program={route.program} days={route.days} />}
       {route.name === "systems" && <SystemsPage tab={route.tab} />}
       {route.name === "staffAccess" && <StaffAccessPage tab={route.tab} />}
+      {route.name === "calendar" && <CalendarPage tab={route.tab} view={route.view} day={route.day} />}
       {route.name === "feedback" && <FeedbackPage tab={route.tab} />}
       {route.name === "social" && <SocialPage tab={route.tab} />}
       {route.name === "socialChat" && <SocialChatPage key={route.id} id={route.id} />}

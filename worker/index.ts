@@ -24,8 +24,11 @@ import { accounts, accountStatus } from "./accounts";
 import { SEARCHABLE, isLocalhost, useMock } from "./data";
 import { handleSfError, isSfId, jsonObject, needsProfile, profilesOn, requireAppWrite, requireLogin, requireSession, source, validId, type C } from "./guard";
 import { chatDaily, pollUrgent } from "./chat";
+import { intakeRemindersDaily } from "./intake-reminders";
 import { pollInterest } from "./interest";
 import { googleMailCallback, mailSetup } from "./google-mail";
+import { bookings } from "./bookings";
+import { googleCalendar, googleCalendarCallback, nudgeCalendar } from "./google-calendar";
 import { readOutbox } from "./mail";
 import { application, settlePayments } from "./application";
 import { checkin } from "./checkin";
@@ -92,6 +95,7 @@ import { board } from "./board";
 import { teams } from "./teams";
 import { donorMedia } from "./donor-media";
 import { nextClass } from "./next-class";
+import { classSetup } from "./class-setup";
 import { buddies } from "./buddies";
 import { memberBuddies } from "./member-buddies";
 import { runClass } from "./run-class";
@@ -114,6 +118,7 @@ import { attendanceStaff } from "./attendance";
 import { memberShop, shopStaff } from "./shop-control";
 import { store } from "./store";
 import { storeLabel } from "./store-label";
+import { participants } from "./participants";
 import { path } from "./path";
 import { progress } from "./progress";
 import { doctor } from "./doctor";
@@ -137,6 +142,9 @@ import { feedback } from "./feedback";
 import { social } from "./social";
 import { socialDaily, socialHeld, socialHook } from "./social-hook";
 import { memberFeedback } from "./member-feedback";
+import { memberBooking } from "./member-booking";
+import { bookingReminders } from "./booking-mail";
+import { inviteReminders, stopReminders } from "./invite-reminders";
 import { websiteEvents } from "./website-events-routes";
 import { mockMyTrack, myTrack } from "./my-track";
 import { appEvents } from "./app-events";
@@ -418,13 +426,8 @@ app.post("/api/outreach/:id", requireSession, requireAppWrite, async (c) => {
 
 // ── Section pages ────────────────────────────────────────────────────────────
 
-app.get("/api/intake", requireSession, async (c) => {
-  try {
-    return c.json(await source(c).intake());
-  } catch (e) {
-    return handleSfError(c, e);
-  }
-});
+// Everyone in a WCF program, with where they stand and their app account (participants.ts).
+app.route("/api/participants", participants);
 
 // POST, not GET: the search text (a name, email or phone number) stays out of addresses, browser
 // history and request logs.
@@ -591,6 +594,8 @@ member.route("/fitness", fitness);
 member.route("/labs", labs);
 // "Feedback": a bug report, what they think or an idea, for everyone with an account (member-feedback.ts).
 member.route("/feedback", memberFeedback);
+// "Book a time": a phone or Zoom call with WCF (member-booking.ts). Off unless MEMBER_BOOKING is "1".
+member.route("/booking", memberBooking);
 // Outreach volunteers: what they did, their tasks, and inquiries WCF handed over (member-outreach.ts).
 member.route("/outreach", memberOutreach);
 // Notes, questions and thoughts in the class and dog lessons (workbook.ts). Off unless MEMBER_WORKBOOK is "1".
@@ -658,6 +663,8 @@ app.route("/api/teams", teams);
 // The next class: who is expected, swaps, missed sessions (next-class.ts), facilitators' notes (class-notes.ts), time on forms (form-time.ts).
 app.route("/api/next-class", nextClass);
 app.route("/api/run-class", runClass);
+// Setting up a class: its dates, teacher, seats and emails (class-setup.ts).
+app.route("/api/class-setup", classSetup);
 // What happened at each class: filed by whoever taught it, checked by two others (class-records.ts).
 app.route("/api/class-records", classRecords);
 // Battle buddies: who in a class calls whom once a week (buddies.ts).
@@ -718,6 +725,10 @@ app.get("/auth/quickbooks", quickbooksCallback);
 // Sending email through Google as the info address (google-mail.ts). Salesforce admins only.
 app.route("/api/mail-setup", mailSetup);
 app.get("/auth/google-mail", googleMailCallback);
+// The Calendar page: what members booked (bookings.ts), and WCF's Google calendar (google-calendar.ts).
+app.route("/api/bookings", bookings);
+app.route("/api/google-calendar", googleCalendar);
+app.get("/auth/google-calendar", googleCalendarCallback);
 // Ads and website results: Meta ads, Google Ads, the Google Ad Grant and Google Analytics, read only (marketing.ts).
 app.route("/api/marketing", marketing);
 // Giving histories, "is this a gift?", and the thank-you list and rules (giving.ts).
@@ -728,6 +739,8 @@ app.route("/api/volunteers", volunteersStaff);
 // Hours for work outside an event: staff approve them, and a volunteer without an account logs them from a link.
 app.route("/api/volunteer-hours", hoursStaff);
 app.route("/api/hours-link", hoursLink);
+// The link in a daily reminder that stops it, without a sign-in (invite-reminders.ts).
+app.route("/api/stop-reminders", stopReminders);
 // Senior volunteers with a page of their own to record outreach: staff name them, give them tasks and read it (outreach-volunteers.ts).
 app.route("/api/outreach-volunteers", outreachVolunteers);
 // What someone sees after scanning the code on a dog's vest patch, without a sign-in (dog-tag.ts).
@@ -770,7 +783,7 @@ app.get("*", async (c) => {
   return new Response(res.body, { status: res.status, headers });
 });
 
-/** The clean-up run, the hourly watchdog and community email, and every minute (new urgent follow-ups, new interest forms). Keep in step with wrangler.jsonc. */
+/** The clean-up run, the hourly watchdog and community email, and every minute (new urgent follow-ups, new interest forms, the daily account reminder). Keep in step with wrangler.jsonc. */
 const DAILY = "0 9 * * *";
 const HOURLY = "7 * * * *";
 
@@ -801,6 +814,9 @@ export default {
       await step("prune", () => prune(env));
       await step("watch", () => runWatch(env));
       await step("news", async () => { await forumNewsHourly(env); });
+      await step("calendar", () => nudgeCalendar(env));
+      await step("bookings", () => bookingReminders(env));
+      await step("intake", async () => { await intakeRemindersDaily(env); });
       // Dog record reminders again, if the 09:00 run couldn't read who is due: each email goes only on its own day, so
       // tomorrow's run can't make up for it. Never before that run, so the hour the emails go out stays the same.
       if (new Date(ctl.scheduledTime).getUTCHours() >= 10) await step("reminders", async () => { await dueRemindersDaily(env); });
@@ -809,6 +825,7 @@ export default {
       await step("urgent", () => pollUrgent(env));
       await step("social", () => socialHeld(env));
       await step("interest", () => pollInterest(env));
+      await step("invites", async () => { await inviteReminders(env); });
       // How much of Salesforce's calls for the day are used, every 5 minutes.
       if (new Date(ctl.scheduledTime).getUTCMinutes() % 5 === 0) await step("room", () => lookAtRoom(env));
       // Paid applications whose browser never came back, every 10 minutes.

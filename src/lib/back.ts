@@ -45,6 +45,7 @@ export function staffParent(r: Route, track: TrackKey | null = null): Parent | n
     case "classSlides": return { href: "/resiliency/run", label: "Run a class" };
     case "present": case "slideshow": return null;
     case "nextClass": return { href: `/resiliency${r.cohort ? `?cohort=${encodeURIComponent(r.cohort)}` : ""}`, label: "Resiliency" };
+    case "classSetup": return r.fresh || r.cohort ? { href: "/resiliency/setup", label: "Set up a class" } : { href: "/resiliency", label: "Resiliency" };
     case "formTime": return { href: "/resiliency", label: "Resiliency" };
     case "dogReview": return { href: "/service-dog", label: "Service Dog" };
     case "trainingSessions": return { href: "/training", label: "Handler training" };
@@ -107,7 +108,7 @@ export function memberRecord(r: Route): string | null {
 export function memberParent(r: Route, home: string): Parent | null {
   if (r.name !== "member") return null;
   switch (r.page) {
-    case "home": case "signin": case "hours": return null;
+    case "home": case "signin": case "hours": case "stopReminders": return null;
     case "reset": case "signup": case "join": return { href: "/member/signin", label: "sign-in" };
     case "training": return r.n === undefined ? { href: "/member", label: home } : { href: "/member/training", label: "all modules" };
     case "checks": return r.n === undefined ? { href: "/member", label: home } : { href: "/member/checks", label: "all weeks" };

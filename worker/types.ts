@@ -1,5 +1,7 @@
 // Cloudflare bindings + shared types for the WCF web app Worker.
 
+import type { Reminders } from "../src/lib/invites";
+
 /** Cloudflare's rate limiting binding. */
 export interface Counter {
   limit(o: { key: string; delta?: number }): Promise<{ success: boolean }>;
@@ -100,6 +102,8 @@ export interface Env {
   BOOKS_FROM?: string;
   /** "1" = send the account email when a new interest form arrives. */
   INTEREST_INVITES?: string;
+  /** "1" sends the daily reminder to people who were invited and have no account yet (invite-reminders.ts). A day ("2027-01-05") sends it from that day on. */
+  INVITE_REMINDERS?: string;
   /** "1" = members can open the service dog application. Only once WCF_MemberApplication and its fields are in that org. */
   MEMBER_APPLY?: string;
   /**
@@ -117,6 +121,10 @@ export interface Env {
   PUBMED_CONTACT?: string;
   /** Secret, optional: WCF's free PubMed key. Without one PubMed counts requests by network address, which a Worker shares with others. */
   PUBMED_KEY?: string;
+  /** "1" = members can book a call with WCF (worker/member-booking.ts). Only once WCF_Bookings, WCF_MemberBookings, WCF_AppBookings and their three objects are in that org. */
+  MEMBER_BOOKING?: string;
+  /** "1" = the emails about a booked time go out (worker/booking-mail.ts). They reach real people: only with Seth's yes. */
+  BOOKING_MAIL?: string;
   /** "1" = the member's Fitness page is in the app (worker/fitness.ts). Only once WCF_MemberFitness, WCF_MemberWorkouts, WCF_AppFitness and their objects are in that org. */
   MEMBER_FITNESS?: string;
   /** "1" = members can keep their blood work in the app (worker/labs.ts). Only once WCF_Labs, WCF_MemberLabs, WCF_AppLabs and their two objects are in that org. */
@@ -380,6 +388,8 @@ export interface AccountStatus {
   /** Waiting for approval: an interest form, or their own sign-up with the name they typed. */
   from: "form" | "signup" | null;
   typedName: string | null;
+  /** Invited, and no account yet: the daily reminders (invite-reminders.ts). */
+  reminders: Reminders | null;
 }
 /** An email held in the outbox while real sending is off. Admins only. */
 export interface OutboxMail { id: number; at: string; to: string; subject: string; text: string }
@@ -570,15 +580,12 @@ export interface PersonRow {
   possibleDuplicate?: boolean;
 }
 
+/** For staff members' agents only (agent-tools.ts). The Participants page has its own list (participants.ts). */
 export interface IntakeData {
   asOf: string;
   recentDays: number;
   newInterest: Block<PersonRow>;
-  /** Interest form in, not invited yet. Missing (like assessed) while Salesforce doesn't send it. */
-  interested?: Block<PersonRow>;
   invited: Block<PersonRow>;
-  /** Intake done, not on the class list yet. */
-  assessed?: Block<PersonRow>;
   awaitingCohort: Block<PersonRow>;
   newIntake: Block<PersonRow>;
 }

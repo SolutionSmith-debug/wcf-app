@@ -7,6 +7,7 @@ import { useMyTrack } from "../lib/my-track";
 import { onLink, restate } from "../lib/router";
 import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
+import { PART_TITLE, programOf, type Program } from "../lib/menu-parts";
 import { point as pointOf } from "../lib/progress";
 import { offered } from "../lib/tracks";
 import {
@@ -22,18 +23,19 @@ import { StackBars, type Tone } from "../components/charts/StackBars";
 
 /**
  * Where people drop off (Seth, Dec 23 2026): how many people get from the interest form to the end of a class, how long
- * each step takes, how fast staff get back to people, later check-ins, service dog applications and class seats. Counts
+ * each step takes, how fast staff get back to people, later check-ins and class seats. Service dog applications are a page of their
+ * own, "Where applicants drop off", with the same figures for them (Seth, Dec 31 2026: the two programs are kept apart). Counts
  * only, for anyone with the staff app; someone on a track gets their own program's parts. One row of time spans at the top drives everything down to the class seats.
  */
-export function DropOffPage({ since }: { since: WindowKey }) {
+export function DropOffPage({ since, program }: { since: WindowKey; program: Program | null }) {
   const { data, err, retry } = useData<PathData>(() => api.path(), "path", { keep: true });
   const [sample, setSample] = useState(false);
-  const dogs = useMyTrack().track === "k9";
+  const dogs = programOf(program, useMyTrack().track) === "dogs";
   const d = sample ? data?.sample : data;
   return (
     <>
       <div className="page-head">
-        <h1>Where people drop off</h1>
+        <h1>{dogs ? PART_TITLE.dogDropoff : "Where people drop off"}</h1>
         <p className="fresh">{dogs ? "From starting a service dog application to placement" : "From the interest form to the end of a class"}, and how long each step takes. Counts only, never names.{data && <> Updated {timeOfDay(data.asOf)}.</>}</p>
       </div>
       {err && <LoadError err={err} retry={retry} />}
@@ -44,75 +46,86 @@ export function DropOffPage({ since }: { since: WindowKey }) {
           {data.sample && <button type="button" className="btn-line" onClick={() => setSample(!sample)}>{sample ? "Back to the sandbox's own figures" : "Show it with sample figures"}</button>}
         </div>
       )}
-      {d && !err && <Display d={d} since={since} />}
+      {d && !err && <Display d={d} since={since} dogs={dogs} />}
     </>
   );
 }
 
-function Display({ d, since }: { d: PathData; since: WindowKey }) {
+function Display({ d, since, dogs: forDogs }: { d: PathData; since: WindowKey; dogs: boolean }) {
   const mine = useMyTrack();
   // On a track, the parts that belong to another one are left out instead of each saying there is no access.
   const show = (part: unknown) => !mine.track || !!part;
   const span = WINDOWS.find((w) => w.key === since)!;
   const people = d.path?.windows.find((w) => w.window === since);
-  const requests = d.followUps?.windows.find((w) => w.window === since)?.kinds ?? [];
+  // Asking for a dog is the service dog program's. Every other request WCF gets is counted with the Resiliency Program's.
+  const requests = (d.followUps?.windows.find((w) => w.window === since)?.kinds ?? []).filter((k) => (k.kind === "Service Dog Application") === forDogs);
   const checkIns = d.checkIns?.windows.find((w) => w.window === since)?.points ?? [];
   const dogs = d.dogs?.windows.find((w) => w.window === since);
   const longer = since === "all" ? "" : " Pick a longer time.";
   const few = (what: string) => `Fewer than ${d.minGroup} ${what} ${span.during}, so nothing is worked out.${longer}`;
 
+  const speed = show(d.followUps) && (
+    <Section id="do-speed" title="How fast we get back to people" available={!!d.followUps} hint="From the request coming in to the first time staff reached the person or tried to. High-risk and check-in follow-ups are not on this page.">
+      {requests.length ? <Speeds kinds={requests} /> : <p className="empty">No requests came in {span.during}.</p>}
+    </Section>
+  );
+
   return (
     <>
       <div className="drop-pick" role="group" aria-labelledby="do-when">
-        <span className="drop-label" id="do-when">People who asked, and requests that came in</span>
+        <span className="drop-label" id="do-when">{forDogs ? "Applications and requests that came in" : "People who asked, and requests that came in"}</span>
         <div className="chips">
-          {WINDOWS.map((w) => <button key={w.key} type="button" className="chip" aria-pressed={w.key === since} onClick={() => restate(w.key === "all" ? "/drop-off" : `/drop-off?since=${w.key}`)}>{w.label}</button>)}
+          {WINDOWS.map((w) => <button key={w.key} type="button" className="chip" aria-pressed={w.key === since} onClick={() => restate(`/drop-off?program=${forDogs ? "dogs" : "class"}${w.key === "all" ? "" : `&since=${w.key}`}`)}>{w.label}</button>)}
         </div>
       </div>
 
-      {!!people?.steps.length && <Headline w={people} speed={requests.find((k) => k.kind === "New Interest")} />}
+      {forDogs ? (
+        <>
+          <Section id="do-dogs" title="Service dog applications" available={!!d.dogs} hint="Applications started in this time. Each bar is every one that got that far: those that went on to the next step, those still on the way, and those that stopped there.">
+            {dogs?.steps.length ? (
+              <>
+                <Steps steps={dogs.steps} info={DOG_STEPS} unit="applications" caption="How many service dog applications got to each step" waitedSince="since sending it in" />
+                <h3 className="drop-h3">How long it takes</h3>
+                <Legs legs={dogs.legs} info={DOG_LEGS} caption="Days between steps of a service dog application" />
+              </>
+            ) : <p className="empty">{dogs?.total === 0 ? `No applications started ${span.during}.` : few("applications started")}</p>}
+            {d.dogs && d.dogs.unknownStage !== 0 && <p className="muted small">{d.dogs.unknownStage ?? "A few"} closed applications have no record of how far they got, so they count as far as being sent in.</p>}
+          </Section>
+          {speed}
+        </>
+      ) : (
+        <>
+          {!!people?.steps.length && <Headline w={people} speed={requests.find((k) => k.kind === "New Interest")} />}
 
-      {show(d.path) && <Section id="do-path" title="From the form to the end of class" available={!!d.path} hint="Each bar is everyone who got that far: those who went on to the next step, those still on the way, and those who stopped there.">
-        {people?.steps.length ? <Steps steps={people.steps} info={PATH_STEPS} unit="people" caption="How many people got to each step" />
-          : <p className="empty">{people?.total === 0 ? `Nobody sent an interest form ${span.during}.` : few("people sent an interest form")}</p>}
-        {d.path && d.path.noForm !== 0 && <p className="muted small">{d.path.noForm ?? "A few"} more people did an intake or were in a class with no interest form on file, so they aren&rsquo;t counted here.</p>}
-      </Section>}
+          {show(d.path) && <Section id="do-path" title="From the form to the end of class" available={!!d.path} hint="Each bar is everyone who got that far: those who went on to the next step, those still on the way, and those who stopped there.">
+            {people?.steps.length ? <Steps steps={people.steps} info={PATH_STEPS} unit="people" caption="How many people got to each step" />
+              : <p className="empty">{people?.total === 0 ? `Nobody sent an interest form ${span.during}.` : few("people sent an interest form")}</p>}
+            {d.path && d.path.noForm !== 0 && <p className="muted small">{d.path.noForm ?? "A few"} more people did an intake or were in a class with no interest form on file, so they aren&rsquo;t counted here.</p>}
+          </Section>}
 
-      {!!people?.legs.length && (
-        <Section id="do-days" title="How long each step takes" hint="The dot is the middle person: half were faster, half slower. The bar is where the middle half of people fall. Only people who took the step.">
-          <Legs legs={people.legs} info={PATH_LEGS} caption="Days between steps" />
-        </Section>
+          {!!people?.legs.length && (
+            <Section id="do-days" title="How long each step takes" hint="The dot is the middle person: half were faster, half slower. The bar is where the middle half of people fall. Only people who took the step.">
+              <Legs legs={people.legs} info={PATH_LEGS} caption="Days between steps" />
+            </Section>
+          )}
+
+          {show(d.checkIns) && <Section id="do-checkins" title="After class: the check-ins" available={!!d.checkIns} hint="Check-ins answered, out of those sent. Someone who finished lately hasn't been sent the later ones yet.">
+            {checkIns.length ? (
+              <CheckIns rows={checkIns} />
+            ) : <p className="empty">No check-ins sent {span.during}.</p>}
+            {offered(mine, "progress") && <p className="small"><a className="go" href="/progress" onClick={onLink}>How scores change after people start</a></p>}
+          </Section>}
+
+          {speed}
+          {show(d.seats) && <Seats seats={d.seats} minGroup={d.minGroup} />}
+          {d.path && <Quarters quarters={d.path.quarters} />}
+        </>
       )}
-
-      {show(d.checkIns) && <Section id="do-checkins" title="After class: the check-ins" available={!!d.checkIns} hint="Check-ins answered, out of those sent. Someone who finished lately hasn't been sent the later ones yet.">
-        {checkIns.length ? (
-          <CheckIns rows={checkIns} />
-        ) : <p className="empty">No check-ins sent {span.during}.</p>}
-        {offered(mine, "progress") && <p className="small"><a className="go" href="/progress" onClick={onLink}>How scores change after people start</a></p>}
-      </Section>}
-
-      {show(d.followUps) && <Section id="do-speed" title="How fast we get back to people" available={!!d.followUps} hint="From the request coming in to the first time staff reached the person or tried to. High-risk and check-in follow-ups are not on this page.">
-        {requests.length ? <Speeds kinds={requests} /> : <p className="empty">No requests came in {span.during}.</p>}
-      </Section>}
-
-      {show(d.dogs) && <Section id="do-dogs" title="Service dog applications" available={!!d.dogs} hint={d.path ? "The same picture for applications started in this time." : "Applications started in this time. Each bar is every one that got that far: those that went on to the next step, those still on the way, and those that stopped there."}>
-        {dogs?.steps.length ? (
-          <>
-            <Steps steps={dogs.steps} info={DOG_STEPS} unit="applications" caption="How many service dog applications got to each step" waitedSince="since sending it in" />
-            <h3 className="drop-h3">How long it takes</h3>
-            <Legs legs={dogs.legs} info={DOG_LEGS} caption="Days between steps of a service dog application" />
-          </>
-        ) : <p className="empty">{dogs?.total === 0 ? `No applications started ${span.during}.` : few("applications started")}</p>}
-        {d.dogs && d.dogs.unknownStage !== 0 && <p className="muted small">{d.dogs.unknownStage ?? "A few"} closed applications have no record of how far they got, so they count as far as being sent in.</p>}
-      </Section>}
-
-      {show(d.seats) && <Seats seats={d.seats} minGroup={d.minGroup} />}
-      {d.path && <Quarters quarters={d.path.quarters} />}
 
       <Section id="do-notes" title="Reading these figures">
         <ul className="drop-notes">
           <li>Getting to a later step counts as having passed the earlier ones, even when one of them isn&rsquo;t on file.</li>
-          <li>&ldquo;Stopped&rdquo; means {d.path ? "declined, removed, withdrawn, or no reply to the invitation for 30 days" : "declined, removed or withdrawn"}. Someone who comes back counts as on the way again.</li>
+          <li>&ldquo;Stopped&rdquo; means {forDogs ? "declined, removed or withdrawn" : "declined, removed, withdrawn, or no reply to the invitation for 30 days"}. Someone who comes back counts as on the way again.</li>
           <li>Days come only from dates in Salesforce. The page leaves a step out for anyone whose dates are missing or out of order.</li>
           <li>Nothing is worked out for a group of fewer than {d.minGroup}. Small groups move a lot when one person does.</li>
         </ul>

@@ -76,7 +76,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             permission, and is then deleted.
           </li>
           <li>
-            <strong>An activity log</strong>, under your own name: when you sign in or out, give your PIN or a wrong one, set a new PIN, hand the login to someone else, add or change a colleague&rsquo;s profile, save an update, message someone or log a call from a follow-up (which follow-up, how, and whether it went, never the words), log or change your time, write, answer or take back a message in Team chat, or add a task to one or check it off (which one, never the words), send feedback or change where a piece of it stands (which one, never the words), invite someone to
+            <strong>An activity log</strong>, under your own name: when you sign in or out, give your PIN or a wrong one, set a new PIN, hand the login to someone else, add or change a colleague&rsquo;s profile, save an update, message someone or log a call from a follow-up (which follow-up, how, and whether it went, never the words), log or change your time, write, answer or take back a message in Team chat, or add a task to one or check it off (which one, never the words), change what members can book or when, close a time to bookings or open it again, move, cancel or finish a booking (which one, never the time or what the person wrote), add, change or take off something on WCF&rsquo;s Google calendar or connect it (never what it says), send feedback or change where a piece of it stands (which one, never the words), invite someone to
             create an account, open or mark seen a dog handler's upload, open a person's assessment scores, open a person's page, scores or intake answers in the class dashboard, open the Participant progress page, open a class's
             weekly check scores or a person's weekly check answers, change, approve or hide weekly check questions (which week,
             never the words, answers or scores), move a service
@@ -207,6 +207,24 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             people. The app doesn&rsquo;t time staff. AI agents get none of these pages.
           </li>
         </ul>
+        <h2>The Calendar page and WCF&rsquo;s Google calendar</h2>
+        <ul>
+          <li>
+            Members can book a time to talk with WCF. Staff see the bookings of the program they work with: who, when, by phone or on
+            Zoom, and what the person wrote. Leadership sees all of them. Salesforce keeps whether each one happened. You can&rsquo;t see your own
+            booking as a member there, and AI agents get none of it.
+          </li>
+          <li>
+            The app keeps one calendar in Google, made by the app and owned by the WCF account an admin connected. The app can&rsquo;t open anyone&rsquo;s
+            own calendar. Bookings, class nights, training sessions, closed times and WCF&rsquo;s events go onto it with the time and a plain title: no
+            names, notes or links. Everyone WCF shares that calendar with can see it, also on their phones.
+          </li>
+          <li>
+            What you add there, from the app or from Google, is kept by Google and shown to all staff on the Calendar page, so leave out the
+            names of people WCF serves and anything private about them. The app keeps the connecting account&rsquo;s email address and
+            its Google access key, encrypted, until an admin disconnects it.
+          </li>
+        </ul>
         <h2>Event sign-ups and notes about volunteers</h2>
         <ul>
           <li>
@@ -300,6 +318,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>WooCommerce</strong> (WCF&rsquo;s website shop): shop totals on the Development page, orders and where each one stands on the Store orders page, and products on the Shop products page.</li>
           <li><strong>ShipStation</strong>: WCF&rsquo;s shipping account, for the labels on the Store orders page. The buyer&rsquo;s address is on the label and isn&rsquo;t kept in the app.</li>
           <li><strong>Mailchimp</strong> (WCF&rsquo;s newsletter): sign-up counts, read through Salesforce.</li>
+          <li><strong>Google Calendar</strong>: WCF&rsquo;s own calendar for staff, once an admin connects it (see &ldquo;The Calendar page&rdquo;).</li>
           <li>
             <strong>USPS</strong>: when you press "Check address with USPS" on a binder ready to mail, the street, apartment,
             city, state and ZIP code (never a name) go to the US Postal Service's address service, which answers whether it
@@ -518,6 +537,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>If you create an account without an invitation, WCF adds you to its Salesforce with your name and email address, or matches you to the record it already has.</li>
           <li>Your program records stay in WCF's Salesforce, including the answers you send here. This website shows you your steps, your class and your certificate, and does not keep a copy. A mailing address you give for your binder is saved straight to Salesforce.</li>
           <li>When you ask WCF to call you, rate a session, say Zoom works, sign up for a WCF event, offer to volunteer or log volunteer hours, that goes to WCF's Salesforce. So does a note you add when you ask for a call, and a phone number you add or change here. Session ratings don't carry your name.</li>
+          <li>If you book a time to talk with WCF, the time and what you write go to WCF&rsquo;s Salesforce, and the staff you booked with see them with your name.</li>
           <li>Your Resiliency check-in results are summarized and sent, with your name, to appropriate WCF personnel. You get a letter about them by email.</li>
           <li>When you send feedback here, it is saved with your record in WCF&rsquo;s Salesforce, and WCF&rsquo;s admins read it with your name.</li>
           <li>WCF staff can write to you here. Their messages are kept with your record in WCF&rsquo;s Salesforce, and no other member sees them.</li>
@@ -541,7 +561,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Dates</strong>: when you created the account, last signed in and last changed your password, and which version of this notice you accepted.</li>
           <li><strong>Devices you signed in on</strong>, as random codes, for 90 days after you last used them, each with a rough name such as &ldquo;Safari on iPhone&rdquo; so you can tell them apart on your Account page. We don&rsquo;t keep the device&rsquo;s full details, its internet address or where it was.</li>
           <li><strong>Passkeys, if you add one</strong>: the public half of the key, when it was added and last used, and the rough name of the device it was added on. The private half, and your face or fingerprint, never leave your device. The passkey knows your account by a random code, not your name, email address or record ID. A new password, or signing out on every device, removes them all.</li>
-          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you sent or deleted an application, when you asked for a call, picked class dates or answered for a place in a class (not the dates), rated a session (not the rating), said you talked with your battle buddy or showed them your number (not who, or the number), saved a mailing address (not the address), added or changed your photo or your dog&rsquo;s (not the photo), changed, put up or took down your dog&rsquo;s emergency page, saved your dog&rsquo;s insurance or downloaded your dog&rsquo;s training record (never what any of them says), said Zoom works, signed up for or cancelled an event (not which one), said how you heard about WCF or your state (not the answer), saved your card for an event table (not the words), offered to volunteer (not your skills), sent or took back volunteer hours (not the hours or what you did), recorded outreach, changed it or finished a task as an outreach volunteer (not what you wrote, or who you reached), added, removed or signed in with a passkey or signed out one of your devices, when you saved or handed in a check-in and which one (never your answers), when you logged or took back a training session (not what you logged, or where) or set how a command is going (not which one, or the number), when you downloaded your training history (not what it says), when you asked for a one-on-one training session, asked for another time or called one off (not what about, or when), when you logged or took back a workout or your sets, saved or deleted a workout you built, added a WCF workout or program to yours, changed its days or took it off (not which one, or the days), started a lifting program over, joined or left a challenge, turned sharing your workout log on or off, or saved or took off a blood test (never what you did, for how long, how much you lifted, which challenge or program, or anything on the blood test), when you sent a result to the leaderboard, took one off or stopped showing its video (not which event, or the result), when you posted, replied, reported a post or took one back in the community (never the words), joined or left a group (not which one), turned private messages or the community email on or off, sent, reported or took back a private message, or blocked or unblocked someone (never the words, or who), and when we sent you a reminder or told you something is new (not what it was about), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
+          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you sent or deleted an application, when you asked for a call, booked, moved or cancelled a time to talk with WCF (not what about, or when), picked class dates or answered for a place in a class (not the dates), rated a session (not the rating), said you talked with your battle buddy or showed them your number (not who, or the number), saved a mailing address (not the address), added or changed your photo or your dog&rsquo;s (not the photo), changed, put up or took down your dog&rsquo;s emergency page, saved your dog&rsquo;s insurance or downloaded your dog&rsquo;s training record (never what any of them says), said Zoom works, signed up for or cancelled an event (not which one), said how you heard about WCF or your state (not the answer), saved your card for an event table (not the words), offered to volunteer (not your skills), sent or took back volunteer hours (not the hours or what you did), recorded outreach, changed it or finished a task as an outreach volunteer (not what you wrote, or who you reached), added, removed or signed in with a passkey or signed out one of your devices, when you saved or handed in a check-in and which one (never your answers), when you logged or took back a training session (not what you logged, or where) or set how a command is going (not which one, or the number), when you downloaded your training history (not what it says), when you asked for a one-on-one training session, asked for another time or called one off (not what about, or when), when you logged or took back a workout or your sets, saved or deleted a workout you built, added a WCF workout or program to yours, changed its days or took it off (not which one, or the days), started a lifting program over, joined or left a challenge, turned sharing your workout log on or off, or saved or took off a blood test (never what you did, for how long, how much you lifted, which challenge or program, or anything on the blood test), when you sent a result to the leaderboard, took one off or stopped showing its video (not which event, or the result), when you posted, replied, reported a post or took one back in the community (never the words), joined or left a group (not which one), turned private messages or the community email on or off, sent, reported or took back a private message, or blocked or unblocked someone (never the words, or who), and when we sent you a reminder or told you something is new (not what it was about) or you stopped the reminders to set up your account, with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
           <li><strong>Counts of recent tries</strong>, so someone guessing passwords is slowed down, and so a stuck button can't send the same request over and over. These use your email address, internet address or account, scrambled one way, and are deleted within two days.</li>
         </ul>
         <h2>If you create an account without an invitation</h2>
@@ -593,7 +613,14 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             business hours. They read a note before they call, not right away. This is not crisis care.
           </li>
           <li>
-            <strong>Your phone number.</strong> You can add or change it on your Account page or when you ask for a call. It is saved to your record
+            <strong>&ldquo;Book a time&rdquo;</strong> saves the time you pick, what kind of call it is and what you write about it to your record in
+            Salesforce. The WCF staff who take that kind of call see it with your name and phone number, and note whether it happened. They
+            read what you wrote before the call, not right away. If the words match a phrase WCF looks for, the page shows you the crisis lines, and
+            nothing is kept about that. The time also goes on WCF&rsquo;s own Google calendar for staff, as the kind of call only: never your name, your number or
+            what you wrote. &ldquo;Add to my calendar&rdquo; downloads a file that says &ldquo;Call with WCF&rdquo; and the time. This is not crisis care.
+          </li>
+          <li>
+            <strong>Your phone number.</strong> You can add or change it on your Account page, or when you ask for a call or book one. It is saved to your record
             in Salesforce, not on this website, and WCF staff who can open your record see it. If you change it, WCF may keep the old one on your record as another number, and a yes to text
             messages on the old number ends. The page shows only the last 4 digits of the number WCF has for you, so you can check it.
           </li>
@@ -897,13 +924,16 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         </ul>
         <h2>Emails</h2>
         <p>
-          We email you about your account: an invitation, a code, or a notice that your password
-          changed or a passkey was added. If you care for a WCF dog and give a dog record a next due date, we also email a reminder
+          We email you about your account: an invitation, a reminder once a day until you&rsquo;ve set your account up, a code, or a notice that your password
+          changed or a passkey was added. Each reminder has a button that stops them. If you haven&rsquo;t answered your first questions yet, we remind you up to
+          three times that a step is waiting in your account. If you care for a WCF dog and give a dog record a next due date, we also email a reminder
           that something in your account is due, without saying what. If you use the community, WCF may email you that something
           new is in your account when someone answers you or sends you a message: at most one until you&rsquo;ve been back, and you
           can switch it off on the Community page. If WCF staff write to you in your account, we email you that there is a
-          message, without saying what it&rsquo;s about. Staff can also write to your email address directly. These emails don't name a program, your
-          dog or your records, in case someone else sees your phone. If you send
+          message, without saying what it&rsquo;s about. Staff can also write to your email address directly. If you book a time to talk with WCF, we may email you that it&rsquo;s booked, moved or
+          cancelled, and a reminder the day before, without saying what it&rsquo;s about. These emails don't name a program, your
+          dog or your records, in case someone else sees your phone. One does: if you send our Resiliency interest form, the
+          reply says what that program is. If you send
           an application, WCF's Salesforce emails you that it arrived and about your next steps, and
           those emails do name the program. Emails about your Resiliency class and check-ins, and your
           results letter, come from WCF&rsquo;s Salesforce too and also name the program. The emails this website
@@ -924,6 +954,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             isn&rsquo;t saved anywhere, not even in the activity log.
           </li>
           <li><strong>Zoom</strong> (your class and Zoom&rsquo;s test meeting), <strong>Google Chat</strong> (your team), and <strong>Google Maps</strong> and <strong>VA.gov</strong> (directions and details on Help near you, and directions to a WCF event) open in their own pages when you choose those links, under their own privacy notices. This website sends them nothing about you.</li>
+          <li><strong>Google Calendar</strong> holds WCF&rsquo;s own staff calendar. A time you book shows there as the kind of call and when it is, with nothing about who booked it.</li>
           <li>
             <strong>YouTube</strong> shows the exercise videos on the Fitness page, only once you press play. Your browser then loads the
             video from YouTube, a Google service, which receives your internet address, details about your browser, which video you
@@ -973,8 +1004,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <p>
           No one watches this website around the clock. If you or someone else is in danger, call 911.
           In a crisis, <a href="tel:988">call 988</a> and press 1, or <a href="sms:838255">text 838255</a>,
-          for the Veterans Crisis Line, day or night. This website doesn't give medical advice. Asking WCF to call you isn't crisis care:
-          WCF calls back during business hours. Workouts, lifting programs and recipes here are general ideas, not medical advice: talk with your doctor before you start something new.
+          for the Veterans Crisis Line, day or night. This website doesn't give medical advice. Asking WCF to call you, or booking a time to talk, isn't crisis care:
+          WCF calls during business hours or at the time you booked. Workouts, lifting programs and recipes here are general ideas, not medical advice: talk with your doctor before you start something new.
           The leaderboard is for fitness and fun. It isn&rsquo;t an official score or record from any military service, and WCF can turn down a result or take one off.
         </p>
         <h2>Your account</h2>

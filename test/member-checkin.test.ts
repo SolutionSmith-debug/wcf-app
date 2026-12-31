@@ -90,7 +90,7 @@ describe("the form as Salesforce sends it", () => {
     expect(shapeCheckin(open({ wave: "Baseline" }))).toEqual({ state: "unavailable" });
     expect(shapeCheckin(open({ wave: "Baseline", consent: { ...consent(), paragraphs: [] } }))).toEqual({ state: "unavailable" });
     expect(shapeCheckin(open({ wave: "Baseline", consent: { ...consent(), agree: null } }))).toEqual({ state: "unavailable" });
-    expect(shapeCheckin(open({ wave: "Baseline", consent: consent() }))).toMatchObject({ state: "open", intake: true, label: "Starting check-in" });
+    expect(shapeCheckin(open({ wave: "Baseline", consent: consent() }))).toMatchObject({ state: "open", intake: true, label: "Intake check-in" });
   });
 
   it("keeps only what a member may see, and a saved draft only if it fits", () => {

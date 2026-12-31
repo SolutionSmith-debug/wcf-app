@@ -1,13 +1,15 @@
 // New Resiliency interest forms send an account invitation.
 //
 // The form writes a Contact, and Salesforce opens a "New Interest" outreach record for that exact
-// Contact within a minute. Every minute this asks Salesforce for the records opened since the last
-// look and invites each person, bound to that Contact. Anything that could attach an account to the
-// wrong record waits for staff instead (Participants > Accounts to approve).
+// Contact within a minute. While the label WCF_Intake_In_App is on there, Salesforce marks that record for the app
+// (App_Invite_On__c) instead of emailing the old questionnaire, so a person gets one or the other: never both, never neither.
+// Every minute this asks Salesforce for the records marked since the last look and invites each person, bound to that
+// Contact. Anything that could attach an account to the wrong record waits for staff instead (Participants > Accounts to
+// approve), and the person hears that WCF got the form.
 
 import { MAIL_LIMIT, createInvite, cleanEmail, emailMac, slowDown } from "./member-store";
 import { isRecordId, serviceGet, serviceReady } from "./member-data";
-import { sendMail } from "./mail";
+import { type ProgramFacts, sendMail } from "./mail";
 import { randomToken } from "./crypto";
 import { audit, now } from "./session";
 import type { Env } from "./types";
@@ -19,6 +21,11 @@ const START = "interest_start";
 const AFTER = "interest_after";
 /** Look back a little each time: a record can become visible just after a newer one. Repeats are skipped. */
 const OVERLAP_S = 600;
+/**
+ * The same person sent the form again while the follow-up from the first time was still open: Salesforce marks that one record again. A mark this much
+ * newer than the invitation is a new form. Anything closer is the same one, read again by the look-back or by two clocks that differ a little.
+ */
+const AGAIN_S = 120;
 /** WCF_MemberApi's page size. */
 const PAGE = 50;
 
@@ -34,6 +41,15 @@ function clean(x: unknown): Row | null {
     outreachId: r.outreachId, contactId: r.contactId, email: cleanEmail(r.email),
     // Missing or odd values count as "more than one" so they go to a person, not to an email.
     sameEmail: typeof r.sameEmail === "number" ? r.sameEmail : 99, hasRecords: r.hasRecords !== false, fromForm: r.fromForm === true, openedOn: r.openedOn,
+  };
+}
+
+/** Whole percents and counts only, or null for each one that isn't there. */
+export function programFacts(x: unknown): ProgramFacts {
+  const r = (x && typeof x === "object" ? x : {}) as Record<string, unknown>, whole = (v: unknown, most: number) => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= most ? v : null);
+  return {
+    followUps: whole(r.followUps, 1e6), asOf: typeof r.asOf === "string" && /^[A-Z][a-z]{2,8} \d{4}$/.test(r.asOf) ? r.asOf : null,
+    improved: { ptsd: whole(r.ptsd, 100), regulation: whole(r.regulation, 100), wellbeing: whole(r.wellbeing, 100) },
   };
 }
 
@@ -62,13 +78,13 @@ export async function pollInterest(env: Env): Promise<void> {
     return; // the place hasn't moved, so the next run picks up the same records
   }
   const items = (answer as { items?: unknown } | null)?.items;
-  const rows = Array.isArray(items) ? items : [];
+  const rows = Array.isArray(items) ? items : [], program = programFacts((answer as { program?: unknown } | null)?.program);
   let last = at(CURSOR), read = after, stopped = false;
   for (const x of rows) {
     const r = clean(x);
     if (!r) { console.error("interest_row_skipped"); continue; }
     try {
-      if (r.fromForm) await handle(env, r);
+      if (r.fromForm) await handle(env, r, program);
     } catch (e) {
       console.error("interest_invite_failed", e instanceof Error ? e.message : "unknown");
       stopped = true;
@@ -87,10 +103,16 @@ export async function pollInterest(env: Env): Promise<void> {
   ]);
 }
 
-async function handle(env: Env, r: Row): Promise<void> {
-  const seen = await env.DB.prepare("SELECT 1 FROM member_invites WHERE outreach_id = ?").bind(r.outreachId).first();
-  if (seen) return;
+async function handle(env: Env, r: Row, program: ProgramFacts): Promise<void> {
   const eMac = r.email ? await emailMac(env, r.email) : "";
+  const seen = await env.DB.prepare("SELECT status, created_at FROM member_invites WHERE outreach_id = ?").bind(r.outreachId).first<{ status: string; created_at: number }>();
+  if (seen) {
+    // Already with staff, or the same form read again.
+    if (seen.status === "review" || Date.parse(r.openedOn) / 1000 <= seen.created_at + AGAIN_S) return;
+    // Sent again and again: the invitation they have still works.
+    if (r.email && (await slowDown(env, "form-again", eMac, MAIL_LIMIT)) > 0) return;
+    await env.DB.prepare("UPDATE member_invites SET outreach_id = NULL WHERE outreach_id = ?").bind(r.outreachId).run();
+  }
   const byEmail = r.email ? await env.DB.prepare("SELECT contact_id FROM members WHERE email_mac = ?").bind(eMac).first<{ contact_id: string }>() : null;
   const byContact = await env.DB.prepare("SELECT 1 FROM members WHERE contact_id = ?").bind(r.contactId).first();
 
@@ -100,11 +122,16 @@ async function handle(env: Env, r: Row): Promise<void> {
 
   const reason: ReviewReason | null = !r.email ? "no_email" : byEmail ? "email_in_use" : byContact ? "has_account"
     : r.sameEmail > 1 ? "same_email" : r.hasRecords ? "has_records" : null;
-  if (reason) return note(env, r, eMac, "review", reason);
+  if (reason) {
+    await note(env, r, eMac, "review", reason);
+    // Whoever has an account at this address was just told how to sign in. Anyone else would otherwise hear nothing.
+    if (r.email && !byEmail) await sendMail(env, env.APP_ORIGIN!, "held", r.email);
+    return;
+  }
 
   const code = await createInvite(env, { contactId: r.contactId, email: r.email!, source: "form", outreachId: r.outreachId });
   if (!code) return note(env, r, eMac, "review", "email_in_use");
-  const sent = await sendMail(env, env.APP_ORIGIN!, "invite", r.email!, code);
+  const sent = await sendMail(env, env.APP_ORIGIN!, "interest", r.email!, code, program);
   // Nobody is at the screen to see that it failed, so it goes on the list staff work from, where Approve sends a new one.
   if (sent === "failed") {
     await env.DB.prepare("UPDATE member_invites SET status = 'review', reason = 'email_failed', code_mac = NULL WHERE outreach_id = ? AND status = 'sent'").bind(r.outreachId).run();

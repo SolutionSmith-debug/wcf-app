@@ -5,7 +5,7 @@
 //   1. One network: NET_LIMIT. Wide enough for a whole class, an office or an event on one connection.
 //   2. Anyone not signed in: DOOR_LIMIT for one network, then DOOR_ALL_LIMIT for everyone together, so a flood of strangers
 //      may close sign-in for a minute but never the app for people already in it. Each area (sign-in, a dog's emergency
-//      page, hours links, agents) has its own count, so one being flooded doesn't close the others.
+//      page, hours links, stopping reminders, agents) has its own count, so one being flooded doesn't close the others.
 //   3. One signed-in person: PERSON_LIMIT, and a slower pace after a very large day (member-store.ts).
 // Our own cookies are signed (crypto.ts signedToken), so a made-up one counts as a stranger's.
 //
@@ -31,6 +31,7 @@ const WAIT_S = 60;
 export function doorOf(path: string): string | null {
   if (path.startsWith("/api/tag/")) return "tag";
   if (path.startsWith("/api/hours-link/")) return "hours";
+  if (path === "/api/stop-reminders") return "stop";
   if (path === "/mcp" || path.startsWith("/mcp/") || path.startsWith("/oauth/") || path.startsWith("/.well-known/")) return "agents";
   if (path.startsWith("/api/") || path.startsWith("/auth/")) return "signin";
   return null;

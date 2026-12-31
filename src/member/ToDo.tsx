@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import type { FeedingTold } from "../lib/feeding";
 import { onLink } from "../lib/router";
 import type { Step } from "../lib/steps";
 import type { MemberClass } from "../lib/types";
@@ -40,16 +39,10 @@ function keyOf(s: Step): string {
     case "answer": return `answer-${s.side}-${s.n}`;
     case "checkin": return `checkin-${s.label}`;
     case "session": case "notes": return `${s.kind}-${s.dog}-${s.at}`;
+    case "booked": return `booked-${s.name}-${s.at}`;
     default: return s.kind;
   }
 }
-
-/** Never what WCF wrote: that is on the plan. */
-const FEEDING: Record<FeedingTold, (dog: string) => { title: string; detail: string }> = {
-  recalled: (dog) => ({ title: `${dog}’s food was recalled`, detail: "Don’t feed it. Call your vet about what to feed now." }),
-  held: (dog) => ({ title: `WCF put ${dog}’s feeding plan on hold`, detail: "It shows no amount until that is settled. Read why." }),
-  changes: (dog) => ({ title: `Change ${dog}’s feeding plan`, detail: "WCF looked at it and asked you to change something." }),
-};
 
 /** Also on a volunteer's Home (SupporterHome). */
 export const outreachWords = (s: { due: string | null; agreed: boolean; count: number; late: number }): string =>
@@ -78,7 +71,7 @@ function Item({ s, rate }: { s: Step; rate?: Session }) {
       </Row>
     );
     case "feeding": return (
-      <Row {...FEEDING[s.told](s.dog)}>
+      <Row title={`${s.dog}’s food was recalled`} detail="Don’t feed it. Call your vet about what to feed now.">
         <Go href="/member/dog-feeding?tab=plan" about={`${s.dog}’s feeding plan`}>Open</Go>
       </Row>
     );
@@ -131,6 +124,11 @@ function Item({ s, rate }: { s: Step; rate?: Session }) {
     case "session": return (
       <Row title={`One-on-one training with ${s.dog}`} detail={`${whenEt(s.at)}, on Zoom. Have ${s.dog} with you.`}>
         <Go href="/member/one-on-one" about={`one-on-one training with ${s.dog}`}>Open</Go>
+      </Row>
+    );
+    case "booked": return (
+      <Row title={s.off ? `WCF called off: ${s.name}` : s.name} detail={s.off ? `It was set for ${whenEt(s.at)}. Pick another time.` : `${whenEt(s.at)}. ${s.how === "phone" ? "WCF will call you." : "It’s on Zoom."}`}>
+        <Go href="/member/book" about={s.name}>{s.off ? "Pick a time" : "Open"}</Go>
       </Row>
     );
     case "notes": return (

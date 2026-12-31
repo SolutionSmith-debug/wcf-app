@@ -11,7 +11,7 @@ import type { Edit } from "./FeedingTracker";
 import { Fact, Num, kcal, n0, n1, numbersIn, useForm } from "./fields";
 
 /** The plan now, what it was worked out from, a scale of weights, a batch cooked at home, and the plans before it. */
-export function FeedingPlanTab({ name, book, foods, edit, look }: { name: string; book: Pick<FeedingBook, "plan" | "copy" | "review" | "earlier">; foods: FoodItem[]; edit: Edit | null; look: ReactNode }) {
+export function FeedingPlanTab({ name, book, foods, edit }: { name: string; book: Pick<FeedingBook, "plan" | "copy" | "changes" | "earlier">; foods: FoodItem[]; edit: Edit | null }) {
   const { plan } = book;
   /** new = from a new day on, and this one stays under Earlier plans. */
   const [open, setOpen] = useState<"fix" | "new" | null>(plan || !edit ? null : "new");
@@ -34,7 +34,6 @@ export function FeedingPlanTab({ name, book, foods, edit, look }: { name: string
           <From p={plan} s={s} />
         </Section>
       ) : <p className="empty">No feeding plan yet.</p>}
-      {plan && look}
       {plan && s && open === null && <Scale kcalKg={s.mainG === null ? null : plan.foodKcalKg} />}
       {plan && s && open === null && <Batch mainKcal={s.mainKcal} />}
       {book.earlier.length > 0 && open === null && (
@@ -42,6 +41,15 @@ export function FeedingPlanTab({ name, book, foods, edit, look }: { name: string
           <table className="dtable">
             <thead><tr><th scope="col">From</th><th scope="col">Main food</th><th scope="col">Calories a day</th><th scope="col">Grams a day</th></tr></thead>
             <tbody>{book.earlier.map((e) => <tr key={e.startsOn}><td data-label="From">{shortDate(e.startsOn)}</td><td data-label="Main food">{e.food ?? "Not filled in"}</td><td data-label="Calories a day">{e.kcal === null ? "Not worked out" : n0(e.kcal)}</td><td data-label="Grams a day">{e.mainG === null ? "Not worked out" : n0(e.mainG)}</td></tr>)}</tbody>
+          </table>
+        </Section>
+      )}
+      {book.changes.length > 0 && open === null && (
+        <Section id="plan-changes" title="Changes to this plan" count={book.changes.length} fold={`The last one was on ${shortDate(book.changes[0].at)}.`}>
+          <table className="dtable">
+            <caption className="sr-only">What this plan said before each change</caption>
+            <thead><tr><th scope="col">Changed on</th><th scope="col">Calories a day before</th><th scope="col">Grams a day before</th></tr></thead>
+            <tbody>{book.changes.map((c, i) => <tr key={i}><td data-label="Changed on">{shortDate(c.at)}</td><td data-label="Calories a day before">{c.kcal === null ? "Not worked out" : n0(c.kcal)}</td><td data-label="Grams a day before">{c.mainG === null ? "Not worked out" : n0(c.mainG)}</td></tr>)}</tbody>
           </table>
         </Section>
       )}

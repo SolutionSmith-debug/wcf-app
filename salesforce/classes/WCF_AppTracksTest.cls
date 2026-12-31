@@ -116,11 +116,11 @@ private class WCF_AppTracksTest {
 
     @IsTest static void aTrackOpensItsOwnPagesOnly() {
         Map<String, Set<String>> want = new Map<String, Set<String>>{
-            RES => new Set<String>{ 'intake', 'resiliency', 'resiliency summary' }, DOG => new Set<String>{ 'k9', 'service-dog summary' }, CR => new Set<String>{ 'community summary' } };
+            RES => new Set<String>{ 'intake', 'participants', 'resiliency', 'resiliency summary' }, DOG => new Set<String>{ 'k9', 'service-dog summary' }, CR => new Set<String>{ 'community summary' } };
         for (String g : want.keySet()) {
             User u = WCF_AppTestRoles.onTrack('pages', g);
             Set<String> open = new Set<String>();
-            for (String p : new List<String>{ 'intake', 'resiliency', 'k9' }) if (call(u, 'GET', p, null, null).get('_status') == 200) open.add(p);
+            for (String p : new List<String>{ 'intake', 'participants', 'resiliency', 'k9' }) if (call(u, 'GET', p, null, null).get('_status') == 200) open.add(p);
             for (String p : WCF_AppReports.PROGRAMS)
                 if (call(u, 'GET', 'summary', new Map<String, String>{ 'program' => p, 'days' => '7' }, null).get('_status') == 200) open.add(p + ' summary');
             System.assertEquals(want.get(g), open, g);
@@ -155,14 +155,15 @@ private class WCF_AppTracksTest {
     }
     @IsTest static void theirWorkListIsTheirOwn() {
         Map<String, Set<String>> want = new Map<String, Set<String>>{
-            RES => new Set<String>{ 'binders', 'missedSessions', 'recordings', 'weeklyChecks', 'classQuestions', 'classRecords' }, DOG => new Set<String>{ 'quizzes', 'uploads', 'heats', 'feedingPlans', 'dogQuestions', 'sessions', 'paidApps' }, CR => new Set<String>{ 'volunteerHours', 'hoursToApprove', 'volunteerOutreach' } };
+            RES => new Set<String>{ 'binders', 'missedSessions', 'recordings', 'weeklyChecks', 'classQuestions', 'classRecords' }, DOG => new Set<String>{ 'quizzes', 'uploads', 'heats', 'dogQuestions', 'sessions', 'paidApps' }, CR => new Set<String>{ 'volunteerHours', 'hoursToApprove', 'volunteerOutreach' } };
         Map<String, String> track = new Map<String, String>{ RES => 'resiliency', DOG => 'k9', CR => 'community' };
         for (String g : want.keySet()) {
             System.runAs(WCF_AppTestRoles.onTrack('todo', g)) {
                 Map<String, Object> waiting = WCF_AppTodo.everything();
                 Set<String> areas = ((Map<String, Object>) waiting.get('areas')).keySet().clone();
                 System.assert(areas.contains('social'), g + ' answers the messages about its own topics');
-                areas.removeAll(new Set<String>{ 'asks', 'approvals', 'approved', 'social' });   // every track has these
+                System.assert(areas.contains('bookings'), g + ' has its own bookings');
+                areas.removeAll(new Set<String>{ 'asks', 'approvals', 'approved', 'social', 'bookings' });   // every track has these
                 System.assertEquals(want.get(g), areas, g);
                 System.assertEquals(new List<String>{ track.get(g) }, (List<String>) waiting.get('tracks'), g);
                 System.assertEquals(new List<String>(), (List<String>) waiting.get('failed'), g);

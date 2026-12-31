@@ -33,17 +33,18 @@ export const mayTake = (track: TrackKey | null, reason: string): boolean => !tra
 /** Someone who only runs classes (Seth and A.J., Dec 28 2026) does none of the work before one: no follow-ups, people, alerts or approvals. Team chat and Feedback are for all staff. */
 const FACILITATORS = ["home", "teamChat", "time", "feedback"];
 /** Pages everyone has, and the ones each track adds. By route name; a page left out here is simply not offered. */
-const EVERYONE = ["home", "teamChat", "social", "work", "alerts", "summary", "people", "time", "feedback", "approvals", "agents"];
+const EVERYONE = ["home", "teamChat", "calendar", "social", "work", "alerts", "summary", "people", "time", "feedback", "approvals", "agents"];
 const PAGES: Record<TrackKey, string[]> = {
   resiliency: ["resiliency", "dropoff", "weeklyChecks", "workbook", "documents"],
   facilitator: ["runClass", "workbook"],
-  k9: ["k9", "dropoff", "dogs", "handlerUploads", "handlerPractice", "training", "trainingSessions", "trainingSession", "workbook", "dogLessons", "documents"],
-  community: ["largeEvents", "checkin", "eventSignups", "volunteers", "websiteEvents", "appEvents", "store", "sponsorShare", "marketing", "documents"],
+  // A page both programs use is offered by its part (menu-parts.ts), such as dogDropoff.
+  k9: ["k9", "dogDropoff", "dogs", "handlerUploads", "handlerPractice", "training", "trainingSessions", "trainingSession", "dogQuestions", "dogLessons", "dogDocuments"],
+  community: ["largeEvents", "checkin", "eventSignups", "volunteers", "websiteEvents", "appEvents", "store", "sponsorShare", "marketing", "communityDocuments"],
 };
 /** Pages that come with a role held on top of the track. */
 const BY_ROLE: Partial<Record<MenuRole, string[]>> = {
-  WCF_Weekly_Checks: ["weeklyChecks"], WCF_Participant_Progress: ["progress"], WCF_Store_Orders: ["store"], WCF_Shop_Manager: ["store"], WCF_Website_Events: ["websiteEvents", "appEvents"], WCF_Community_Moderator: ["forum", "workbook"], WCF_Fitness_Viewer: ["fitness"], WCF_Lab_Viewer: ["labs"],
-  WCF_Donor_Pages: ["donorPages", "sponsorShare"], WCF_Executive_Roadmap: ["roadmap"], WCF_Development: ["development", "geography", "finance", "sponsorShare"], WCF_Spending_Admin: ["finance"], WCF_Super_Admin: ["staffAccess", "donorPages", "marketing", "workbook", "registrations", "roadmap"],
+  WCF_Weekly_Checks: ["weeklyChecks"], WCF_Participant_Progress: ["progress"], WCF_Store_Orders: ["store"], WCF_Shop_Manager: ["store"], WCF_Website_Events: ["websiteEvents", "appEvents"], WCF_Community_Moderator: ["forum", "workbook", "dogQuestions"], WCF_Fitness_Viewer: ["fitness"], WCF_Lab_Viewer: ["labs"],
+  WCF_Donor_Pages: ["donorPages", "sponsorShare"], WCF_Executive_Roadmap: ["roadmap"], WCF_Development: ["development", "geography", "finance", "sponsorShare"], WCF_Spending_Admin: ["finance"], WCF_Super_Admin: ["staffAccess", "donorPages", "marketing", "workbook", "dogQuestions", "registrations", "roadmap"],
   WCF_Board_Secretary: ["board"], WCF_Board_Chair: ["board"], WCF_Board_Responder: ["board"],
 };
 

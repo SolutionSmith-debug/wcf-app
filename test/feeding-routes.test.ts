@@ -5,12 +5,12 @@ import { call, cookieFrom, makeEnv, pdfWords } from "./helpers";
 import { json, outside } from "./member-helpers";
 import { shapeFoods, foodFrom, foodsIn } from "../worker/dog-foods";
 import { resetSampleFoods } from "../worker/dog-foods-sample";
-import { dayFrom, entryFrom, feedingChange, planFrom, reviewFrom, shapeBook, shapeFeedings, shapeStaffFeeding, suppliesFrom } from "../worker/feeding";
+import { dayFrom, entryFrom, feedingChange, planFrom, shapeBook, shapeFeedings, shapeStaffFeeding, suppliesFrom } from "../worker/feeding";
 import { feedingPdf } from "../worker/feeding-pdf";
 import { resetSampleFeeding } from "../worker/feeding-sample";
 import { plusDays } from "../src/lib/dog-health";
 import { BLANK_LABEL, type DogFoods } from "../src/lib/dog-foods";
-import { BLANK_DAY, BLANK_PLAN, FEEDING_RULES, NO_REVIEW, type FeedingDay, type MemberFeeding, type StaffFeeding, type StaffFeedings } from "../src/lib/feeding";
+import { BLANK_DAY, BLANK_PLAN, FEEDING_RULES, type FeedingDay, type MemberFeeding, type StaffFeeding, type StaffFeedings } from "../src/lib/feeding";
 
 const APP = "https://app.warriorschoice.org", LOCAL = "http://localhost:5173";
 const ORG = "00DWK000000TEST1AA", STAFF = "005WK000000TEST1AA", SF = "https://example--sandbox.sandbox.my.salesforce.com";
@@ -77,15 +77,8 @@ describe("what a page may send", () => {
     expect(entryFrom({ ...e, kind: "extra", grams: null, kcal: 40, name: "Bites" })).toMatchObject({ kcal: 40, grams: null });
     for (const bad of [{ key: "short" }, { key: null }, { at: "7:05" }, { at: "24:00" }, { kind: "snack" }, { grams: null }, { grams: -1 }, { kcal: 10 }, { kind: "extra" }, { kind: "extra", grams: null, kcal: 10, left: 5 }, { by: "x" }]) expect(entryFrom({ ...e, ...bad }), JSON.stringify(bad)).toBeNull();
     expect(feedingChange("entry", { day: NOW, entry: e }, NOW)).toMatchObject({ day: NOW, entry: { grams: 180 } });
-    for (const [what, b] of [["entry", { day: plusDays(NOW, 1), entry: e }], ["entry", { day: NOW, entry: {} }], ["entry/remove", { day: NOW, key: "x" }], ["done", { day: NOW, done: "yes" }], ["ask", {}], ["ask", { copy: null }]] as const) expect(feedingChange(what, b, NOW), what).toBeNull();
-    expect([feedingChange("entry/remove", { day: NOW, key: e.key }, NOW), feedingChange("done", { day: NOW, done: true }, NOW), feedingChange("ask", { copy: `${NOW}/1` }, NOW)]).toEqual([{ day: NOW, key: e.key }, { day: NOW, done: true }, { copy: `${NOW}/1` }]);
-  });
-
-  it("an answer about a plan names whose it is and which copy, and reviewed names the vet", () => {
-    const ok = (x: string) => x === PERSON, a = { handler: PERSON, copy: `${NOW}/1`, decision: "Reviewed", note: null, vet: "Dr. Example", vetOn: NOW, label: true };
-    expect(reviewFrom(a, NOW, ok)).toEqual(a);
-    expect(reviewFrom({ ...a, handler: null, decision: "On hold", note: "Wait for the label." }, NOW, ok)).toEqual({ handler: null, copy: a.copy, decision: "On hold", note: "Wait for the label.", vet: null, vetOn: null, label: false });
-    for (const bad of [{ handler: DOG }, { handler: undefined }, { copy: null }, { decision: "Approved" }, { vet: " " }, { vetOn: plusDays(NOW, 1) }, { vetOn: "x" }, { label: false }, { label: null }, { decision: "Changes needed" }, { note: 5 }, { note: "x".repeat(501) }]) expect(reviewFrom({ ...a, ...bad }, NOW, ok), JSON.stringify(bad)).toBeNull();
+    for (const [what, b] of [["entry", { day: plusDays(NOW, 1), entry: e }], ["entry", { day: NOW, entry: {} }], ["entry/remove", { day: NOW, key: "x" }], ["done", { day: NOW, done: "yes" }]] as const) expect(feedingChange(what, b, NOW), what).toBeNull();
+    expect([feedingChange("entry/remove", { day: NOW, key: e.key }, NOW), feedingChange("done", { day: NOW, done: true }, NOW)]).toEqual([{ day: NOW, key: e.key }, { day: NOW, done: true }]);
   });
 
   it("a food: every field by its rule, and never dated ahead", () => {
@@ -110,17 +103,14 @@ describe("what goes on from Salesforce", () => {
     expect(b.earlier).toEqual([{ startsOn: "2026-10-01", food: "Older food", kcal: 1200, mainG: null }]);
     expect(b.days).toHaveLength(1);
     expect(b.days[0]).toMatchObject({ day: "2026-12-02", mainG: 350, stool: null, appetite: null, note: "Fine", targetKcal: 1300 });
-    expect(shapeBook(null)).toEqual({ plan: null, copy: null, review: NO_REVIEW, earlier: [], days: [], supplies: null });
+    expect(shapeBook(null)).toEqual({ plan: null, copy: null, changes: [], earlier: [], days: [], supplies: null });
   });
   const FOOD = { id: OTHER, ref: "FOOD-00012", version: 2, status: "Approved", product: "Working Dog", kind: "Dry", claim: "Adult dogs", kcalKg: 3600, by: "leak", steps: [{ at: "2026-12-01T15:00:00.000Z", by: "Pat Staff", version: 2, status: "Approved", kcalKg: 3600, note: "leak" }, { at: "leak" }] };
-  const LOOKED = { ...raw, copy: "2026-12-01/3", review: { id: "leak", state: "Changes needed", askedOn: null, steps: [{ what: "Changes needed", at: "2026-12-03T15:00:00.000Z", by: "Pat Staff", note: "Add the oil.", email: "leak" }, { what: "leak", at: "2026-12-02T15:00:00.000Z" }] } };
-  it("a handler reads what WCF wrote about the plan and never who; staff read both", () => {
-    const b = shapeBook(LOOKED);
-    expect(b).toMatchObject({ copy: "2026-12-01/3", review: { state: "Changes needed", steps: [{ what: "Changes needed", by: null, note: "Add the oil." }] } });
-    expect(b.review.steps).toHaveLength(1);
-    expect(JSON.stringify(b)).not.toMatch(/leak|Pat Staff/);
-    expect(shapeBook(LOOKED, true).review.steps[0].by).toBe("Pat Staff");
-    expect(shapeBook({ ...LOOKED, copy: "leak", review: { state: "leak", askedOn: "leak", steps: "leak" } })).toMatchObject({ copy: null, review: NO_REVIEW });
+  it("what the plan said before each change: the day and the two amounts, nothing else", () => {
+    const b = shapeBook({ ...raw, copy: "2026-12-01/3", changes: [{ at: "2026-12-03T15:00:00.000Z", kcal: 1700, mainG: 449, by: "Pat Staff", note: "leak" }, { at: "leak", kcal: 1 }], review: { state: "Reviewed", steps: [{ by: "leak" }] } });
+    expect([b.copy, b.changes]).toEqual(["2026-12-01/3", [{ at: "2026-12-03T15:00:00.000Z", kcal: 1700, mainG: 449 }]]);
+    expect(JSON.stringify(b)).not.toMatch(/leak|Pat Staff|review/i);
+    expect(shapeBook({ ...raw, copy: "leak", changes: "leak" })).toMatchObject({ copy: null, changes: [] });
   });
   it("feedings one at a time: whole ones only, with the day's two sums", () => {
     const main = { key: "abcd-1234", at: "07:05", kind: "main", grams: 14000, id: "leak" }, days = [{ day: "2026-12-02", mainG: 28000, open: true, entries: [main, { ...main, key: "abcd-5678" }, { ...main, grams: null }, { kind: "leak" }] }];
@@ -134,8 +124,8 @@ describe("what goes on from Salesforce", () => {
     expect([f.foods[0].steps.length, f.ids.get("FOOD-00012"), JSON.stringify(f).includes("leak")]).toEqual([1, OTHER, false]);
   });
   it("the staff list has whose and where it stands, never an amount", () => {
-    const r = shapeFeedings({ rows: [{ dogId: DOG, dog: "Luna", handlerId: PERSON, handler: "Ann Example", startsOn: "2026-12-01", state: "On hold", askedOn: "2026-12-02T15:00:00.000Z", amount: true, food: "Recalled", loggedOn: "2026-12-29", mainG: 361, by: "leak" }, { dogId: "leak" }], days: 90 });
-    expect(r).toEqual({ rows: [{ dogId: DOG, dog: "Luna", handlerId: PERSON, handler: "Ann Example", own: false, startsOn: "2026-12-01", state: "On hold", askedOn: "2026-12-02T15:00:00.000Z", amount: true, food: "Recalled", loggedOn: "2026-12-29", weighedOn: null }] });
+    const r = shapeFeedings({ rows: [{ dogId: DOG, dog: "Luna", handlerId: PERSON, handler: "Ann Example", startsOn: "2026-12-01", state: "leak", askedOn: "leak", amount: true, food: "Recalled", loggedOn: "2026-12-29", mainG: 361, by: "leak" }, { dogId: "leak" }], days: 90 });
+    expect(r).toEqual({ rows: [{ dogId: DOG, dog: "Luna", handlerId: PERSON, handler: "Ann Example", startsOn: "2026-12-01", amount: true, food: "Recalled", loggedOn: "2026-12-29", weighedOn: null }] });
   });
   it("staff never get what a handler pays, even if Salesforce sent it", () => {
     const f = shapeStaffFeeding({ id: DOG, name: "Luna", mayChange: true, wcf: raw, handlers: [{ personId: PERSON, name: "Ann Example", now: true, email: "leak", ...raw }, { personId: "leak", ...raw }] });
@@ -196,7 +186,7 @@ describe("the staff routes", () => {
     const plan = { ...PLAN, startsOn: today() };
     expect((await post(ck, `${DOG}/feeding/plan`, { plan }, false)).status).toBe(403);
     for (const [path, b] of [["plan", { plan, handler: PERSON }], ["plan", { plan: { ...plan, weightLb: 9999 } }], ["day", { day: { day: plusDays(today(), 1), mainG: 5 } }], ["day/remove", { day: "x" }], ["supplies", {}], ["other", {}], ["ask", { copy: `${today()}/1` }], ["done", { day: today(), done: true, handler: PERSON }],
-      ["review", { handler: PERSON, copy: `${today()}/1`, decision: "Reviewed", vet: null, vetOn: null, note: null, label: true }]] as const)
+      ["review", { handler: PERSON, copy: `${today()}/1`, decision: "Reviewed", vet: "Dr. Example", vetOn: today(), note: null, label: true }]] as const)
       expect((await post(ck, `${DOG}/feeding/${path}`, b)).status, `${path} ${JSON.stringify(b)}`).toBeGreaterThanOrEqual(400);
     expect(sent).toEqual([]);
   });
@@ -211,21 +201,8 @@ describe("the staff routes", () => {
   });
 });
 
-describe("a look at a plan, the list of plans and the library", () => {
+describe("the list of plans and the library", () => {
   const LABEL = { ...BLANK_LABEL, product: "Private product", kcalKg: 3600, source: "The bag", checkedOn: "2026-12-01" };
-  it("what staff say goes to that handler's plan, and the log gets the dog and the step only", async () => {
-    let answer = () => json({ id: DOG, name: "Luna", mayChange: true, wcf: EMPTY, handlers: [] });
-    const ck = await signIn(() => answer()), b = { handler: PERSON, copy: `${today()}/1`, decision: "Changes needed", note: "Private words", vet: null, vetOn: null, label: false };
-    expect((await post(ck, `${DOG}/feeding/review`, b)).status).toBe(200);
-    expect(sent.at(-1)).toEqual({ path: "/feeding/review", body: { dog: DOG, ...b } });
-    for (const code of ["own_record", "changed", "no_amount"]) {
-      answer = () => json({ error: code }, 400);
-      expect(await (await post(ck, `${DOG}/feeding/review`, b)).json()).toEqual({ error: code });
-    }
-    const rows = await logged();
-    expect(rows.map((r) => [r.action, r.record_id, r.outcome])).toEqual([["dog.feeding_review", DOG, "ok"], ...Array(3).fill(["dog.feeding_review", DOG, "error"])]);
-    expect(JSON.stringify(rows)).not.toMatch(/private|WK000000TESTAAA/i);
-  });
   it("the list and the library are read as whoever is signed in", async () => {
     const ck = await signIn(() => json({ rows: [], foods: [], mayChange: true }));
     expect(await (await call(E(), `${APP}/api/dogs/feedings`, { cookie: ck })).json()).toEqual({ rows: [] });
@@ -263,7 +240,7 @@ describe("a look at a plan, the list of plans and the library", () => {
 describe("the record for a vet visit", () => {
   const day = (n: number, v: Partial<FeedingDay> = {}): FeedingDay => ({ day: plusDays(NOW, -n), ...BLANK_DAY, entries: [], open: false, ...v });
   const plan = { ...BLANK_PLAN, ...PLAN, startsOn: "2026-12-01", stage: "Adult working dog" as const, foodKind: "Dry" as const, food: "Sample food" };
-  const text = (o: Partial<Parameters<typeof feedingPdf>[0]["book"]> = {}, span: 7 | 30 | 90 = 30, foods: Parameters<typeof feedingPdf>[0]["foods"] = []) => pdfWords(feedingPdf({ dog: "Luna", keeper: "handler", book: { plan, review: NO_REVIEW, days: [], ...o }, foods }, span, NOW)).words;
+  const text = (o: Partial<Parameters<typeof feedingPdf>[0]["book"]> = {}, span: 7 | 30 | 90 = 30, foods: Parameters<typeof feedingPdf>[0]["foods"] = []) => pdfWords(feedingPdf({ dog: "Luna", keeper: "handler", book: { plan, days: [], ...o }, foods }, span, NOW)).words;
   it("has the plan, the log and the weigh-ins of those days only, and leaves blanks blank", () => {
     const days = [day(1, { mainG: 370, extraKcal: 0, targetKcal: 1334.54, foodKcalKg: 3600, stool: 2, weightLb: 60, note: "Day one words" }), day(3, { stool: 3 }), day(20, { weightLb: 61, note: "Day twenty words" })];
     const month = text({ days }), week = text({ days }, 7);
@@ -274,16 +251,15 @@ describe("the record for a vet visit", () => {
     expect(text()).toContain("Nothing was logged in these days.");
     expect(text({ plan: null })).toContain("No feeding plan on record.");
   });
-  it("shows no amount for a plan that is held, names the vet and nobody at WCF", () => {
-    const step = { at: "2026-12-20T15:00:00.000Z", by: "Pat Staff", note: null, vet: "Dr. Example", vetOn: "2026-12-19", kcal: 1334, mainG: 371 };
-    const seen = text({ review: { state: "Reviewed", askedOn: null, steps: [{ what: "Reviewed", ...step }] } });
-    expect(seen).toContain("Dr. Example");
-    expect(seen).not.toContain("Pat Staff");
-    const held = text({ review: { state: "On hold", askedOn: null, steps: [{ what: "On hold", ...step }] } });
+  it("calls the plan an estimate until their own vet looked, and shows no amount of a recalled food", () => {
+    expect(text()).toContain("until your vet has looked at it");
+    const seen = text({ plan: { ...plan, vetOn: "2026-12-19", vet: "Weigh again in four weeks." } });
+    expect(seen).toContain("Your vet looked at this plan on December 19, 2026");
+    expect(seen).not.toContain("estimate");
+    const food = { ...BLANK_LABEL, product: "Sample food", ref: "FOOD-00001", version: 1, status: "Recalled" as const }, held = text({ plan: { ...plan, foodRef: "FOOD-00001/1" } }, 30, [food]);
+    expect(held).toMatch(/This food was recalled/);
     expect(held).toContain("No amount");
     expect(held).not.toContain("371 g");
-    const food = { ...BLANK_LABEL, product: "Sample food", ref: "FOOD-00001", version: 1, status: "Recalled" as const };
-    expect(text({ plan: { ...plan, foodRef: "FOOD-00001/1" } }, 30, [food])).toMatch(/This food was recalled/);
   });
 });
 
@@ -320,30 +296,23 @@ describe("sample trackers, on localhost", () => {
     expect((await call(e, `${F}/record/${first.ref}/WCF-feeding-1.pdf`, { cookie })).status).toBe(404);
   });
 
-  it("asking, answering and a plan that changes afterwards", async () => {
+  it("a plan put right keeps what it said before, an older page can't save over it, and nobody at WCF answers it", async () => {
     const e = makeEnv({ DEV_MOCK: "1" }), staff = cookieFrom(await call(e, `${LOCAL}/auth/login?return=/`));
     const set = (await call(e, `${LOCAL}/api/member/sample`)).headers as unknown as { getSetCookie(): string[] };
     const cookie = set.getSetCookie().map((x) => x.split(";")[0]).join("; "), F = `${LOCAL}/api/member/dog-feeding`, S = `${LOCAL}/api/dogs/a0XSAMPLE0000101/feeding`;
-    const read = async () => (await (await call(e, F, { cookie })).json<MemberFeeding>()), staffRead = async () => (await (await call(e, S, { cookie: staff })).json<StaffFeeding>()).handlers[0];
-    const send = async (path: string, b: unknown) => (await call(e, `${F}${path}`, { cookie, write: true, method: "POST", body: JSON.stringify(b) })).json<MemberFeeding & { error?: string }>();
-    const answer = async (b: unknown) => (await call(e, `${S}/review`, { cookie: staff, write: true, method: "POST", body: JSON.stringify(b) })).json<StaffFeeding & { error?: string }>();
-    const [mine] = (await read()).dogs, theirs = await staffRead();
-    expect([mine.review.askedOn !== null, mine.review.steps.every((x) => x.by === null), theirs.review.steps.some((x) => x.by === "Sample Trainer"), mine.copy]).toEqual([true, true, true, theirs.copy]);
-    const reviewed = { handler: theirs.personId, copy: theirs.copy, decision: "Reviewed", note: null, vet: "Dr. Sample", vetOn: today(), label: true };
-    expect((await answer(reviewed)).handlers[0].review).toMatchObject({ state: "Reviewed", askedOn: null });
-    expect((await read()).dogs[0].review).toMatchObject({ state: "Reviewed", steps: [{ what: "Reviewed", by: null, vet: "Dr. Sample" }, {}, {}, {}, {}] });
-    // A change to the plan is another copy: the answer goes, and an older page can't answer or save any more.
-    const { startsOn: _s, ...details } = mine.plan!, changed = (await send("/plan", { dog: mine.ref, copy: mine.copy, plan: { ...details, startsOn: mine.plan!.startsOn, weightLb: 63 } })).dogs[0];
-    expect([changed.review.state, changed.review.steps[0].what, changed.copy === mine.copy]).toEqual([null, "Changed", false]);
-    expect(await answer(reviewed)).toEqual({ error: "changed" });
-    expect(await send("/plan", { dog: mine.ref, copy: mine.copy, plan: mine.plan })).toEqual({ error: "changed" });
-    // A hold stays on the next plan too, until WCF lifts it.
-    await answer({ ...reviewed, copy: changed.copy, decision: "On hold", note: "Wait for us.", vet: null, vetOn: null, label: false });
-    const next = (await send("/plan", { dog: mine.ref, copy: changed.copy, plan: { ...details, startsOn: today(), weightLb: 63 } })).dogs[0];
-    expect(next.review).toMatchObject({ state: "On hold", steps: [{ what: "On hold", note: "Wait for us." }] });
-    expect((await send("/ask", { dog: mine.ref, copy: next.copy })).dogs[0].review.askedOn).not.toBeNull();
+    const [mine] = (await (await call(e, F, { cookie })).json<MemberFeeding>()).dogs, staffRead = async () => (await (await call(e, S, { cookie: staff })).json<StaffFeeding>()).handlers[0];
+    const post = (path: string, b: unknown) => call(e, `${F}${path}`, { cookie, write: true, method: "POST", body: JSON.stringify(b) }), send = async (b: unknown) => (await post("/plan", b)).json<MemberFeeding & { error?: string }>();
+    expect([(await staffRead()).copy, mine.changes.length]).toEqual([mine.copy, 1]);
+    const { startsOn, ...details } = mine.plan!, changed = (await send({ dog: mine.ref, copy: mine.copy, plan: { ...details, startsOn, weightLb: 63 } })).dogs[0];
+    expect([changed.copy === mine.copy, changed.changes.length, changed.changes[0].kcal === null]).toEqual([false, 2, false]);
+    expect((await staffRead()).changes).toEqual(changed.changes);
+    expect(await send({ dog: mine.ref, copy: mine.copy, plan: mine.plan })).toEqual({ error: "changed" });
+    const next = (await send({ dog: mine.ref, copy: changed.copy, plan: { ...details, startsOn: today(), weightLb: 63 } })).dogs[0];
+    expect([next.changes, next.earlier.length]).toEqual([[], mine.earlier.length + 1]);
+    expect((await post("/ask", { dog: mine.ref, copy: next.copy })).status).toBe(404);
+    expect((await call(e, `${S}/review`, { cookie: staff, write: true, method: "POST", body: "{}" })).status).toBe(404);
     const rows = (await (await call(e, `${LOCAL}/api/dogs/feedings`, { cookie: staff })).json<StaffFeedings>()).rows;
-    expect(rows.find((x) => x.dogId === "a0XSAMPLE0000101")).toMatchObject({ state: "On hold", startsOn: today() });
+    expect(rows.find((x) => x.dogId === "a0XSAMPLE0000101")).toMatchObject({ amount: true, startsOn: today() });
   });
 
   it("the library: a changed label is a new version, an old page can't save over it, and a recall reaches the handler", async () => {

@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { REASON_MAX, nextInLine, type NextClass, type NextPerson, type SeatChange } from "../lib/class-plan";
 import { classApi, classErrorText } from "../lib/class-plan-api";
 import { fullDay, fullDays, shortDate, timeOfDay } from "../lib/format";
-import { navigate } from "../lib/router";
+import { navigate, onLink } from "../lib/router";
 import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { MissedSessions } from "../components/MissedSessions";
@@ -69,7 +69,7 @@ export function NextClassPage({ cohort }: { cohort: string | null }) {
           )}
           <Said text={said} />
           {problem && <p className="error" role="alert">{problem}</p>}
-          {d.cohort ? <Lists key={d.cohort.id} d={d} k={d.cohort} busy={busy} run={run} /> : <p className="notice-plain">No class is being planned yet. Once one is set up in Salesforce, the people expected in it show here.</p>}
+          {d.cohort ? <Lists key={d.cohort.id} d={d} k={d.cohort} busy={busy} run={run} /> : <><p className="notice-plain">No class is being planned yet. Once one is set up, the people expected in it show here.</p><p className="row-actions"><a className="btn-line" href="/resiliency/setup/new" onClick={onLink}>Set up a new class</a></p></>}
           <MissedSessions first={d} people onMoved={again} />
         </>
       )}
@@ -99,7 +99,8 @@ function Lists({ d, k, busy, run }: { d: NextClass; k: NonNullable<NextClass["co
           <div><dt>Place held, no answer yet</dt><dd>{held}</dd></div>
           {k.capacity > 0 && <div><dt>Open seats</dt><dd>{free}</dd></div>}
         </dl>
-        {!k.offering && <p className="hint">Until this class offers seats, you can take people out but not add anyone. Set Seat Assignment to &ldquo;Offer seats&rdquo; on the class in Salesforce to start.</p>}
+        {!k.offering && <p className="hint">Until this class offers seats, you can take people out but not add anyone. You turn that on where the class is set up.</p>}
+        <p className="row-actions"><a className="go" href={`/resiliency/setup/${encodeURIComponent(k.id)}`} onClick={onLink}>Set up this class</a></p>
       </section>
 
       <Section id="nc-expected" title="Expected in this class" count={d.expected.length} hint="Someone you take out keeps their place in line for a later class.">

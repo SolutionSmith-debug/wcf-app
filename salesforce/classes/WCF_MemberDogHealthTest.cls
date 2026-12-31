@@ -252,7 +252,7 @@ private class WCF_MemberDogHealthTest {
         insert new WCF_Feeding_Day__c(Dog__c = girl, Day__c = Date.today(), Note__c = 'WCF');
         System.assertEquals(0, days(call('GET', 'feeding', a, null)).size(), 'never an earlier handler, or WCF');
         for (Id other : new List<Id>{ b, n }) {
-            for (String route : new List<String>{ 'feeding/plan', 'feeding/day', 'feeding/day/remove', 'feeding/entry', 'feeding/entry/remove', 'feeding/done', 'feeding/supplies', 'feeding/ask' })
+            for (String route : new List<String>{ 'feeding/plan', 'feeding/day', 'feeding/day/remove', 'feeding/entry', 'feeding/entry/remove', 'feeding/done', 'feeding/supplies' })
                 System.assertEquals('not_your_dog', post(route, plan(other, girl, 0, 1)).get('error'), route);
         }
         System.assertEquals(0, ((List<Object>) ((Map<String, Object>) first(call('GET', 'feeding', b, null), 'dogs')).get('plans')).size());
@@ -337,54 +337,41 @@ private class WCF_MemberDogHealthTest {
     }
 
     @IsTest
-    static void wcfLooksAtAPlanAndTheHandlerIsNeverToldWho() {
+    static void aPlanPutRightKeepsWhatItSaidBefore() {
         Id a = person('Heat A'), girl = dogId('ZZTEST Girl');
-        Map<String, Object> asked = new Map<String, Object>{ 'contact' => a, 'dog' => girl, 'copy' => null };
-        System.assertEquals('no_plan', post('feeding/ask', asked).get('error'));
         Map<String, Object> p = plan(a, girl, 5, 1400);
         p.put('copy', null);
         Map<String, Object> dog = first(post('feeding/plan', p), 'dogs');
         System.assertEquals(day(5) + '/1', dog.get('copy'));
+        System.assertEquals(0, ((List<Object>) dog.get('changes')).size());
         System.assertEquals('changed', post('feeding/plan', p).get('error'), 'the page that saves has to show the plan as it is');
-        asked.put('copy', dog.get('copy'));
-        dog = first(post('feeding/ask', asked), 'dogs');
-        System.assertNotEquals(null, ((Map<String, Object>) dog.get('review')).get('askedOn'));
 
-        Map<String, Object> said = new Map<String, Object>{ 'copy' => dog.get('copy'), 'decision' => 'Reviewed', 'vet' => 'ZZTEST Vet', 'vetOn' => day(1), 'label' => true };
-        for (String k : new List<String>{ 'vet', 'vetOn', 'label' }) {
-            Map<String, Object> bad = said.clone();
-            bad.remove(k);
-            try { WCF_DogFeeding.review(girl, a, bad, 'ZZTEST Staff'); System.assert(false, k); } catch (WCF_DogHealth.NoException n) { System.assertEquals('bad_request', n.code, k); }
-        }
-        WCF_DogFeeding.review(girl, a, said, 'ZZTEST Staff');
-        Map<String, Object> r = call('GET', 'feeding', a, null), review = (Map<String, Object>) first(r, 'dogs').get('review');
-        System.assertEquals('Reviewed', review.get('state'));
-        System.assertEquals(null, review.get('askedOn'));
-        System.assert(!JSON.serialize(r).contains('ZZTEST Staff'), 'never who at WCF');
-        System.assertEquals('ZZTEST Vet', first(review, 'steps').get('vet'));
-
-        Test.startTest();
-        // A plan changed afterwards isn't the one they looked at. The same plan saved again is.
+        // The same plan saved again is no change.
         p.put('copy', dog.get('copy'));
-        System.assertEquals('Reviewed', ((Map<String, Object>) first(post('feeding/plan', p), 'dogs').get('review')).get('state'));
+        System.assertEquals(day(5) + '/1', first(post('feeding/plan', p), 'dogs').get('copy'));
         p.put('kcal', 1500);
         dog = first(post('feeding/plan', p), 'dogs');
         System.assertEquals(day(5) + '/2', dog.get('copy'));
-        review = (Map<String, Object>) dog.get('review');
-        System.assertEquals(null, review.get('state'));
-        System.assertEquals('Changed', first(review, 'steps').get('what'));
-        System.assertEquals(1400, first(review, 'steps').get('kcal'), 'what it was before');
+        System.assertEquals(1, ((List<Object>) dog.get('changes')).size());
+        System.assertEquals(1400, first(dog, 'changes').get('kcal'), 'what it was before');
 
-        // A hold stays with the dog's next plan, until WCF lifts it.
-        try { WCF_DogFeeding.review(girl, a, new Map<String, Object>{ 'copy' => dog.get('copy'), 'decision' => 'On hold' }, 'S'); System.assert(false); } catch (WCF_DogHealth.NoException n) { System.assertEquals('bad_request', n.code, 'they are told why'); }
-        WCF_DogFeeding.review(girl, a, new Map<String, Object>{ 'copy' => dog.get('copy'), 'decision' => 'On hold', 'note' => 'ZZTEST call your vet' }, 'S');
+        // Words from when WCF still looked at plans never come out.
+        WCF_Feeding_Plan__c kept = [SELECT Id, Steps__c FROM WCF_Feeding_Plan__c];
+        List<Object> steps = (List<Object>) JSON.deserializeUntyped(kept.Steps__c);
+        steps.add(new Map<String, Object>{ 'what' => 'Reviewed', 'by' => 'ZZTEST Staff', 'note' => 'ZZTEST words' });
+        update new WCF_Feeding_Plan__c(Id = kept.Id, Steps__c = JSON.serialize(steps));
+        Map<String, Object> r = call('GET', 'feeding', a, null);
+        System.assertEquals(1, ((List<Object>) first(r, 'dogs').get('changes')).size());
+        System.assert(!JSON.serialize(r).contains('ZZTEST Staff') && !JSON.serialize(r).contains('ZZTEST words'), r);
+        System.assertEquals(404, post('feeding/ask', new Map<String, Object>{ 'contact' => a, 'dog' => girl, 'copy' => dog.get('copy') }).get('_status'));
+
+        // A new start day is a new plan, with nothing changed yet.
         Map<String, Object> next = plan(a, girl, 0, 1450);
         next.put('copy', dog.get('copy'));
         dog = first(post('feeding/plan', next), 'dogs');
-        review = (Map<String, Object>) dog.get('review');
-        System.assertEquals('On hold', review.get('state'));
-        System.assertEquals('ZZTEST call your vet', first(review, 'steps').get('note'));
-        try { WCF_DogFeeding.review(girl, a, said, 'S'); System.assert(false); } catch (WCF_DogHealth.NoException n) { System.assertEquals('changed', n.code); }
+        System.assertEquals(day(0) + '/1', dog.get('copy'));
+        System.assertEquals(0, ((List<Object>) dog.get('changes')).size());
+        System.assertEquals(2, ((List<Object>) dog.get('plans')).size());
     }
 
     @IsTest
@@ -421,8 +408,6 @@ private class WCF_MemberDogHealthTest {
         p.put('kcal', 1410);
         r = post('feeding/plan', p);
         System.assertEquals(200, r.get('_status'), 'the plan already had it: ' + r);
-        Map<String, Object> said = new Map<String, Object>{ 'copy' => first(r, 'dogs').get('copy'), 'decision' => 'Reviewed', 'vet' => 'V', 'vetOn' => day(0), 'label' => true };
-        try { WCF_DogFeeding.review(girl, a, said, 'S'); System.assert(false); } catch (WCF_DogHealth.NoException n) { System.assertEquals('no_amount', n.code, 'nothing to feed from a recalled food'); }
         System.assertEquals(0, ((List<Object>) call('GET', 'feeding', person('Heat B'), null).get('foods')).size(), 'only whoever uses it');
     }
 }

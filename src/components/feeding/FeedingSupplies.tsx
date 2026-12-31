@@ -13,6 +13,7 @@ import { Day, Fact, Num, Pick, Words, asTyped, few, n0, numbersIn, orNull, useFo
 const PART: Record<Product["source"], string> = { main: "Main food", treatOne: "Training food 1", treatTwo: "Training food 2", other: "Something else" };
 const named = (x: Product, p: FeedingPlan | null) => x.name ?? (x.source === "main" ? p?.food : null) ?? PART[x.source];
 const amount = (n: number | null, x: Product) => (n === null ? "Not worked out" : `${few(n)} ${UNIT_WORDS[x.unit]}`);
+const cost = (n: number | null) => (n === null ? "Not worked out" : money(n));
 const home = (x: Product) => x.sealed !== null || x.left !== null;
 
 /** What the food costs and how much to buy, from the plan, the log and the prices typed here. */
@@ -26,10 +27,10 @@ export function FeedingSupplies({ name, book, foods, edit, staff }: { name: stri
     <>
       <Section id="supplies" title="Cost and supply">
         <dl className="facts">
-          <Fact label="A day">{money(t.dayCost)}</Fact>
-          <Fact label="A week">{money(t.weekCost)}</Fact>
-          <Fact label={`${s.days} days`}>{money(t.monthCost)}</Fact>
-          <Fact label={`To buy for ${s.days} days`} sub={s.products.some(home) ? "Whole packages, after what is at home" : "Whole packages"}>{money(t.monthBuy)}</Fact>
+          <Fact label="A day">{cost(t.dayCost)}</Fact>
+          <Fact label="A week">{cost(t.weekCost)}</Fact>
+          <Fact label={`${s.days} days`}>{cost(t.monthCost)}</Fact>
+          <Fact label={`To buy for ${s.days} days`} sub={s.products.some(home) ? "Whole packages, after what is at home" : "Whole packages"}>{cost(t.monthBuy)}</Fact>
         </dl>
         <p className="hint">For {dogs}, at the prices typed here, without tax or shipping.{t.missing > 0 && ` ${t.missing === 1 ? "One product is" : `${t.missing} products are`} left out: an amount or a price is missing.`}</p>
         {s.countedOn && s.products.some(home) && <p>What is at home was counted on {shortDate(s.countedOn)}. Count again before you shop.</p>}
@@ -37,7 +38,7 @@ export function FeedingSupplies({ name, book, foods, edit, staff }: { name: stri
       </Section>
       <Section id="supplies-list" title="Product by product" count={s.products.length}>
         <ul className="sent">{s.products.map((x, i) => <Line key={i} x={x} l={lines[i]} s={s} plan={book.plan} />)}</ul>
-        {t.usedCost > 0 && <p><strong>Used in the last 30 days: {money(t.usedCost)}.</strong>{t.notUsed > 0 && ` ${t.notUsed === 1 ? "One product is" : `${t.notUsed} products are`} left out: nobody filled in how much was used.`}</p>}
+        {t.usedCost !== null && t.usedCost > 0 && <p><strong>Used in the last 30 days: {money(t.usedCost)}.</strong>{t.notUsed > 0 && ` ${t.notUsed === 1 ? "One product is" : `${t.notUsed} products are`} left out: nobody filled in how much was used.`}</p>}
       </Section>
     </>
   );
