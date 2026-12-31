@@ -5,7 +5,7 @@ import { GRANT_MAX as MAX, GRANT_PARTS, YEAR_LINES, type AnswerKind } from "../.
 const about: Field[] = [
   { name: "source", label: "Where it comes from", kind: "text", max: MAX.source, hint: "Needed with an answer. The 2025 tax return, the IRS letter, the website, a board decision." },
   { name: "asOf", label: "Day it was true", kind: "date", hint: "Needed with an answer. The date on the paper, or the day you looked." },
-  { name: "check", label: "Someone should check this before it is used", kind: "check" },
+  { name: "check", label: "Someone should check this before it is used", kind: "check", hint: "Without this tick, saving says that you confirmed the answer today." },
   { name: "note", label: "Note", kind: "area", max: MAX.note, rows: 2, hint: "What is missing or unsure, and who can settle it. A note is never copied." },
 ];
 const NEVER = "Never a sign-in, a bank account or anything about one person WCF serves.";

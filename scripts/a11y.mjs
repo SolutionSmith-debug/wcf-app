@@ -891,6 +891,7 @@ const memberSteps = (t) => [
   }],
   ["/development/grants (an answer and a year being changed, the folded parts open)", async () => {
     await t.go("/development/grants");
+    await t.page.waitForSelector("#ga-results ~ * .ga-table, .ga-short .sub-h"); // what counts itself has come in
     await t.page.locator(".ga-list button", { hasText: "Change" }).first().click();
     await t.page.locator(".ga-earlier summary").first().click();
     await t.page.locator(".ga-years .ga-list button").first().click();
@@ -904,6 +905,11 @@ const memberSteps = (t) => [
     await t.go("/development/grants");
     await t.page.locator(".chip", { hasText: "Check first" }).click();
     await t.page.waitForSelector(".ga-list .tag-miss");
+  }],
+  ["/development/grants (to confirm, one said to be right)", async () => {
+    await t.go("/development/grants");
+    await t.page.locator(".chip", { hasText: "To confirm" }).click();
+    await t.page.locator(".ga-do button", { hasText: "It\u2019s right" }).first().click();
   }],
   ["/development/giving (a part gift being answered)", async () => {
     await t.go("/development/giving/003SAMPLE0000011");

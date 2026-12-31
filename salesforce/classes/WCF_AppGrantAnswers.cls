@@ -1,10 +1,11 @@
 /**
- * WCF_AppGrantAnswers: what grant forms ask WCF for, kept once with where each answer came from, so whoever fills in a form can copy it
- * (Seth, Dec 31 2026). It applies for nothing and writes to no funder.
+ * WCF_AppGrantAnswers: the facts about WCF that grant forms ask for most, kept up to date in one place, each with where it came from (Seth,
+ * Dec 31 2026: "we don't need the grant tab to be filling out any. We just need the information"). It applies for nothing and writes to no funder.
  *
+ *   GET  /services/apexrest/wcfapp/v1/grant-answers/now           the numbers counted from WCF's own records right now (WCF_GrantFacts)
  *   GET  /services/apexrest/wcfapp/v1/grant-answers/list          the newest version of every answer
  *   GET  /services/apexrest/wcfapp/v1/grant-answers/earlier?key=  the earlier versions of one, newest first
- *   POST .../save {key, part, question, answer, short, source, asOf, note, check, seen, press}
+ *   POST .../save {key, part, question, answer, short, source, asOf, note, check, confirmed, seen, press}   confirmed: this person says it is right today
  *   POST .../off  {key, seen}   a question someone added comes off the list
  *
  * Who: the Development role (WCF_AppDevelopment.allowed). No permission set opens the object, so the inner class reads and writes it in
@@ -14,7 +15,7 @@
  */
 @RestResource(urlMapping='/wcfapp/v1/grant-answers/*')
 global with sharing class WCF_AppGrantAnswers {
-    static final Set<String> PARTS = new Set<String>{ 'org', 'contact', 'work', 'results', 'money', 'people', 'papers', 'each' };
+    static final Set<String> PARTS = new Set<String>{ 'org', 'contact', 'work', 'results', 'money', 'people', 'papers' };
     static final Integer MOST = 400, EARLIER = 50;
     static final Rows SYS = new Rows();
 
@@ -24,6 +25,10 @@ global with sharing class WCF_AppGrantAnswers {
         try {
             if (!WCF_AppDevelopment.allowed()) throw WCF_AppNextClass.stop(403, 'forbidden');
             String r = route(req);
+            if (r == 'now') {
+                WCF_AppNextClass.send(200, WCF_GrantFacts.now());
+                return;
+            }
             List<WCF_Grant_Answer__c> found;
             if (r == 'list') found = SYS.newest();
             else if (r == 'earlier') found = SYS.earlier(keyOf(req.params.get('key')));
@@ -59,20 +64,22 @@ global with sharing class WCF_AppGrantAnswers {
 
     static Map<String, Object> told(WCF_Grant_Answer__c a) {
         return new Map<String, Object>{ 'id' => a.Id, 'key' => a.Question_Key__c, 'part' => a.Part__c, 'question' => a.Question__c, 'answer' => a.Answer__c, 'short' => a.Short_Answer__c, 'source' => a.Source__c,
-            'asOf' => a.As_Of__c == null ? null : String.valueOf(a.As_Of__c), 'note' => a.Note__c, 'check' => a.Check_First__c, 'changedOn' => a.CreatedDate.formatGmt('yyyy-MM-dd\'T\'HH:mm:ss.SSS\'Z\''), 'changedBy' => a.CreatedBy.Name };
+            'asOf' => a.As_Of__c == null ? null : String.valueOf(a.As_Of__c), 'note' => a.Note__c, 'check' => a.Check_First__c, 'confirmed' => a.Confirmed__c, 'changedOn' => a.CreatedDate.formatGmt('yyyy-MM-dd\'T\'HH:mm:ss.SSS\'Z\''), 'changedBy' => a.CreatedBy.Name };
     }
 
     static Id save(Map<String, Object> b) {
-        only(b, new Set<String>{ 'key', 'part', 'question', 'answer', 'short', 'source', 'asOf', 'note', 'check', 'seen', 'press' });
+        only(b, new Set<String>{ 'key', 'part', 'question', 'answer', 'short', 'source', 'asOf', 'note', 'check', 'confirmed', 'seen', 'press' });
         String key = keyOf(b.get('key')), press = WCF_SaveOnce.key(b.get('press'), UserInfo.getUserId());
         if (press == null || !(b.get('part') instanceof String) || !PARTS.contains((String) b.get('part'))) throw WCF_AppNextClass.stop(400, 'bad_request');
         List<WCF_Grant_Answer__c> had = SYS.byPress(press);
         if (!had.isEmpty()) return had[0].Id;
         WCF_Grant_Answer__c a = new WCF_Grant_Answer__c(Question_Key__c = key, Current_Key__c = key, Part__c = (String) b.get('part'), Question__c = words(b.get('question'), 160), Answer__c = words(b.get('answer'), 5000),
-            Short_Answer__c = words(b.get('short'), 600), Source__c = words(b.get('source'), 255), As_Of__c = dayOf(b.get('asOf')), Note__c = words(b.get('note'), 600), Check_First__c = b.get('check') == true, Save_Key__c = press);
+            Short_Answer__c = words(b.get('short'), 600), Source__c = words(b.get('source'), 255), As_Of__c = dayOf(b.get('asOf')), Note__c = words(b.get('note'), 600), Check_First__c = b.get('check') == true, Confirmed__c = b.get('confirmed') == true, Save_Key__c = press);
         if (a.Question__c == null) throw WCF_AppNextClass.stop(400, 'bad_request');
         // The next person has to be able to trust it.
         if (a.Answer__c != null && (a.Source__c == null || a.As_Of__c == null)) throw WCF_AppNextClass.stop(400, 'source_needed');
+        // Only an answer can be right, and not while someone still has to check it.
+        if (a.Confirmed__c && (a.Answer__c == null || a.Check_First__c)) throw WCF_AppNextClass.stop(400, 'bad_request');
         retire(key, b.get('seen'));
         SYS.add(a);
         return a.Id;
@@ -119,15 +126,15 @@ global with sharing class WCF_AppGrantAnswers {
     /** The only code that touches the object. */
     without sharing class Rows {
         List<WCF_Grant_Answer__c> newest() {
-            return [SELECT Id, Question_Key__c, Part__c, Question__c, Answer__c, Short_Answer__c, Source__c, As_Of__c, Note__c, Check_First__c, CreatedDate, CreatedBy.Name
+            return [SELECT Id, Question_Key__c, Part__c, Question__c, Answer__c, Short_Answer__c, Source__c, As_Of__c, Note__c, Check_First__c, Confirmed__c, CreatedDate, CreatedBy.Name
                 FROM WCF_Grant_Answer__c WHERE Current_Key__c != null ORDER BY Current_Key__c LIMIT :MOST];
         }
         List<WCF_Grant_Answer__c> earlier(String key) {
-            return [SELECT Id, Question_Key__c, Part__c, Question__c, Answer__c, Short_Answer__c, Source__c, As_Of__c, Note__c, Check_First__c, CreatedDate, CreatedBy.Name
+            return [SELECT Id, Question_Key__c, Part__c, Question__c, Answer__c, Short_Answer__c, Source__c, As_Of__c, Note__c, Check_First__c, Confirmed__c, CreatedDate, CreatedBy.Name
                 FROM WCF_Grant_Answer__c WHERE Question_Key__c = :key AND Current_Key__c = null ORDER BY CreatedDate DESC, Id DESC LIMIT :EARLIER];
         }
         WCF_Grant_Answer__c one(Id id) {
-            return [SELECT Id, Question_Key__c, Part__c, Question__c, Answer__c, Short_Answer__c, Source__c, As_Of__c, Note__c, Check_First__c, CreatedDate, CreatedBy.Name FROM WCF_Grant_Answer__c WHERE Id = :id];
+            return [SELECT Id, Question_Key__c, Part__c, Question__c, Answer__c, Short_Answer__c, Source__c, As_Of__c, Note__c, Check_First__c, Confirmed__c, CreatedDate, CreatedBy.Name FROM WCF_Grant_Answer__c WHERE Id = :id];
         }
         /** Held while it is changed, so two people can't change it at the same moment. */
         WCF_Grant_Answer__c held(String key) {

@@ -779,13 +779,15 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Each place links to its state's own pages (`src/lib/reg-links.ts`, public addresses only, with the day they were read). Never a link that signs someone in, and never say what a state's law asks of WCF.
 - Never an agent tool, no export, no emails. The audit log gets the record and the step: never a number, a note or a place.
 
-## Grant answers (Seth, Dec 31 2026: "displayed in a generic fashion so someone filling out can easily copy")
-- `/development/grants` opens on "Answers to copy" (`src/components/grants/`, `src/lib/grant-answers.ts`, `worker/grant-answers.ts`, Apex `WCF_AppGrantAnswers`): what grant forms ask an organization for, each with a
-  Copy button, for the Development role. The grants WCF asked for and won are the second tab (`/development/grants/asks`). The questions are for any funder: never one form's own list.
-- The questions are in this repo. WCF's answers are in Salesforce only, never here (the samples are a walking club that doesn't exist).
-- An answer needs where it came from and the day it was true, and shows both. Never fill a gap with a guess: it says "No answer yet", and a note can say why. Two papers that disagree are a note, not an answer.
-- "Check first" is ticked by a person. An answer over a year old says so by itself, unless it is one that never changes (`lasts`). A save adds a version and changes no earlier one; only a question someone added can come off the list.
-- The counts there are the Funder report's own, never typed. Never a story, a photo or a detail about someone WCF serves. A sign-in, a Social Security number or a bank account is refused.
+## Facts for grants (Seth, Dec 31 2026: "we don't need the grant tab to be filling out any. We just need the information that is most generically found on these grants ... to be stored there and constantly updating")
+- `/development/grants` opens on "Facts for grants" (`src/components/grants/`, `src/lib/grant-answers.ts`, `src/lib/grant-live.ts`, `worker/grant-answers.ts`, `worker/grant-facts.ts`, Apex `WCF_AppGrantAnswers`, `WCF_GrantFacts`): what grant forms ask
+  an organization for most, each with a Copy button, for the Development role. The grants WCF asked for and won are the second tab (`/development/grants/asks`). It fills in no application: never a question about one grant, or one form's own list.
+- What WCF already records updates by itself, worked out each time the page opens and never saved: people served, who they are, results, volunteers, the board, where money came from, grants won, and the public copy of the tax returns (ProPublica, from the
+  Worker, WCF's tax ID only). Each uses the rule its own page uses; a new count needs no rule of its own. Nothing for a group under 5. One that can't be read says so and never shows an old number.
+- A typed answer needs where it came from and the day it was true, and says who last confirmed it. "It's right" saves the same words with today's day; it asks again after half a year (`CONFIRM_DAYS`), unless it never changes (`lasts`).
+- Where two sources differ, both show with what differs, and a person settles it: never pick one. Never fill a gap with a guess: it says "No answer yet", and a note can say why.
+- The questions are in this repo. WCF's answers are in Salesforce only, never here (the samples are a walking club that doesn't exist). A save adds a version and changes no earlier one; only a question someone added can come off the list.
+- Never a story, a photo or a detail about someone WCF serves. A sign-in, a Social Security number or a bank account is refused.
 - It applies for nothing and writes to no funder. Never an agent tool, no emails. The audit log gets the record and the step: never the question or a word of the answer.
 
 ## Executive roadmap (Seth, Dec 30 2026: "Make this a new tab underneath organization. Make it editable and updatable.")
