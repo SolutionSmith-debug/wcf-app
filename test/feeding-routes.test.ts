@@ -13,7 +13,7 @@ const ORG = "00DWK000000TEST1AA", STAFF = "005WK000000TEST1AA", SF = "https://ex
 const DOG = "a0XWK0000000DOGAAA", OTHER = "a0XWK0000000DADAAA", PERSON = "003WK000000TESTAAA";
 const NOW = "2026-12-30";
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-const PLAN = { startsOn: NOW, stage: "Adult working dog", weightLb: 60, factor: 1.6, foodKcalKg: 3600, meals: 2 };
+const PLAN = { startsOn: NOW, stage: "Adult working dog", weightLb: 60, factor: 1.6, foodKcalKg: 3600, meals: 2, supplementKcal: 0, rewardKcal: 0 };
 
 describe("what a page may send", () => {
   it("a plan needs its start day and the dog's weight, and every field keeps its own rule", () => {
@@ -21,7 +21,7 @@ describe("what a page may send", () => {
     expect(planFrom({ ...PLAN, food: "  Two\nlines ", weightLb: 60.12345 }, NOW)).toMatchObject({ food: "Two lines", weightLb: 60.123 });
     for (const bad of [
       { startsOn: null }, { startsOn: plusDays(NOW, 1) }, { startsOn: plusDays(NOW, -121) }, { startsOn: "2026-02-30" }, { weightLb: null }, { weightLb: 0 }, { weightLb: "60" }, { weightLb: NaN }, { stage: "Pup" }, { body: 10 }, { body: 4.5 },
-      { factor: 0.1 }, { meals: 0 }, { muscle: "Fine" }, { treatOneInMain: "yes" }, { food: "x".repeat(121) }, { vet: 5 }, { handler: PERSON }, { __proto__x: 1 },
+      { factor: 0.1 }, { meals: 0 }, { muscle: "Fine" }, { treatOneInMain: "yes" }, { food: "x".repeat(121) }, { vet: 5 }, { vetOn: plusDays(NOW, 1) }, { vetOn: "yes" }, { handler: PERSON }, { __proto__x: 1 },
     ]) expect(planFrom({ ...PLAN, ...bad }, NOW), JSON.stringify(bad)).toBeNull();
     for (const bad of [null, [], "plan", 5]) expect(planFrom(bad, NOW)).toBeNull();
     expect(planFrom(JSON.parse('{"startsOn":"2026-12-30","weightLb":60,"__proto__":{"x":1}}'), NOW)).toBeNull();
@@ -50,6 +50,8 @@ describe("what a page may send", () => {
     // 70 x (60 lb in kg)^0.75 x 1.6
     expect(sent).toMatchObject({ startsOn: NOW, foodKcalKg: 3600, kcal: 1334.54, mainG: 370.7 });
     expect(sent.details).not.toHaveProperty("startsOn");
+    // Held back: no amount is saved either.
+    expect(feedingChange("plan", { plan: { ...PLAN, rewardKcal: null } }, NOW)).toMatchObject({ kcal: 1334.54, mainG: null });
     expect(feedingChange("plan", { plan: { ...PLAN, kcal: 1 } }, NOW)).toBeNull();
     expect(feedingChange("day/remove", { day: NOW }, NOW)).toEqual({ day: NOW });
     expect(feedingChange("day/remove", { day: plusDays(NOW, 1) }, NOW)).toBeNull();

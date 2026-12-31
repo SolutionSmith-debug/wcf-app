@@ -1,8 +1,10 @@
 // The feeding tracker: a dog's feeding plan, its daily log, the 30-day review, and what the food costs. Shared by the Worker
 // (worker/feeding.ts) and the pages, so both use the same rules. No browser or Worker globals here.
 //
-// The sums and the limits are those of WCF's own tracker workbook (Seth, Dec 30 2026), and test/feeding.test.ts holds them against
-// its numbers. Everything is worked out from what the person typed: it's a starting point to take to a vet, and the pages say so.
+// The sums and the limits are those of WCF's own tracker workbook (Seth, Dec 30 2026) and of the workbook of rules for this app
+// (Seth, Dec 31 2026), which is the stricter one: where the two differ it wins, so an amount is held back rather than shown with a
+// warning. test/feeding.test.ts holds both against their numbers. Everything is worked out from what the person typed: it's a
+// starting point to take to a vet, and the pages say so.
 // Never fill in a number nobody typed, name a brand, or suggest a change to what a dog eats. The energy formula, 70 x kg^0.75, is
 // the usual one for a dog at rest.
 
@@ -10,8 +12,6 @@ import { plusDays } from "./dog-health";
 
 export const STAGES = ["Neonate", "Weaning", "Puppy under 4 months", "Puppy 4 months or older", "Adolescent", "Adult working dog", "Mature adult", "Senior", "Breeding or nursing"] as const;
 export type Stage = (typeof STAGES)[number];
-/** Stages whose plan always goes to a vet first, whatever the numbers say. */
-const SPECIAL: Stage[] = ["Neonate", "Breeding or nursing"];
 export const MUSCLES = ["Normal", "Mild loss", "Moderate loss", "Severe loss"] as const;
 export const APPETITES = ["Normal", "Increased", "Reduced", "None"] as const;
 export const RECOVERIES = ["Normal", "Slow", "Poor"] as const;
@@ -59,11 +59,13 @@ export interface FeedingPlan {
   treatTwoInMain: boolean | null;
   rewardKcal: number | null;
   vet: string | null;
+  /** The day a vet looked at this plan, as the person typed it. */
+  vetOn: string | null;
 }
 export const BLANK_PLAN: FeedingPlan = {
   startsOn: null, stage: null, weightLb: null, goalLb: null, vetWeightLb: null, body: null, muscle: null, factor: null, vetKcal: null, food: null, foodKcalKg: null, meals: null,
   supplementKcal: null, supplement: null, otherKcalKg: null, treatOneG: null, treatOneKcalKg: null, treatOneInMain: null, treatTwoG: null, treatTwoKcalKg: null, treatTwoInMain: null,
-  rewardKcal: null, vet: null,
+  rewardKcal: null, vet: null, vetOn: null,
 };
 
 export interface FeedingDay {
@@ -138,7 +140,8 @@ const has = (n: number | null): n is number => n !== null;
 export const restingKcal = (lb: number): number => 70 * (lb / LB_PER_KG) ** 0.75;
 export const oz = (g: number): number => g / G_PER_OZ;
 
-export type PlanState = "incomplete" | "treats" | "extras_over" | "extras_share" | "special" | "ready";
+/** Why there is no amount yet, or ready. In the order they are looked at: the first that is true is the one shown. */
+export type PlanState = "newborn" | "nursing" | "incomplete" | "extras_blank" | "treats" | "extras_over" | "rewards_over" | "extras_share" | "ready";
 export interface PlanSums {
   resting: number | null;
   target: number | null;
@@ -146,33 +149,49 @@ export interface PlanSums {
   treats: number | null;
   extras: number | null;
   share: number | null;
+  /** Main food in all, with the rewards that come out of it. null while the plan is held: never 0, and never a number with a warning. */
   mainKcal: number | null;
   mainG: number | null;
-  mealG: number | null;
+  /** Rewards that come out of the main food, in grams. They are in mainG and not in the meals. */
+  rewardsG: number;
+  /** What goes in the bowl at each meal, in whole grams: the last one takes what is left over by rounding. */
+  mealsG: number[] | null;
   /** The other food in place of the main one: a comparison, never more to feed. */
   otherG: number | null;
   state: PlanState;
 }
-const treatKcal = (g: number | null, density: number | null, inMain: boolean | null) => (g === null || density === null ? null : inMain ? 0 : (g * density) / 1000);
-/** Training food was typed without its calories, or without saying where it comes from: the extras can't be counted. */
-export const treatsUnclear = (p: FeedingPlan): boolean =>
-  (has(p.treatOneG) && (p.treatOneKcalKg === null || p.treatOneInMain === null)) || (has(p.treatTwoG) && (p.treatTwoKcalKg === null || p.treatTwoInMain === null));
+const treatKcal = (g: number | null, density: number | null, inMain: boolean | null) => (g === null || inMain ? 0 : (g * (density ?? 0)) / 1000);
+/** Training food was typed without saying where it comes from, or its calories when it's on top: the extras can't be counted. */
+const treatUnclear = (g: number | null, density: number | null, inMain: boolean | null) => has(g) && (inMain === null || (!inMain && density === null));
+export const treatsUnclear = (p: FeedingPlan): boolean => treatUnclear(p.treatOneG, p.treatOneKcalKg, p.treatOneInMain) || treatUnclear(p.treatTwoG, p.treatTwoKcalKg, p.treatTwoInMain);
+/** Nobody has said what else is fed. Nothing else is a 0 in both boxes: a blank is never read as none. */
+export const extrasBlank = (p: FeedingPlan): boolean => p.supplementKcal === null || p.rewardKcal === null;
+/** Nothing but the main food, said in so many words. */
+export const noExtras = (p: FeedingPlan): boolean => p.supplementKcal === 0 && p.rewardKcal === 0 && p.treatOneG === null && p.treatTwoG === null && p.supplement === null;
+
+function evenMeals(grams: number, meals: number): number[] {
+  const all = Math.round(grams), each = Math.floor(all / meals);
+  return Array.from({ length: meals }, (_, i) => (i < meals - 1 ? each : all - each * (meals - 1)));
+}
 
 export function planSums(p: FeedingPlan): PlanSums {
-  const lb = p.vetWeightLb ?? p.weightLb, resting = lb === null ? null : restingKcal(lb);
+  // A newborn, or a mother feeding puppies, never gets a number worked out from a weight: only a vet's own.
+  const byVet = p.stage === "Neonate" || p.stage === "Breeding or nursing";
+  const lb = p.vetWeightLb ?? p.weightLb, resting = lb === null || byVet ? null : restingKcal(lb);
   const target = p.vetKcal ?? (resting === null || p.factor === null ? null : resting * p.factor);
-  const unclear = treatsUnclear(p);
-  const treats = unclear || (p.treatOneG === null && p.treatTwoG === null && p.rewardKcal === null) ? null
-    : (treatKcal(p.treatOneG, p.treatOneKcalKg, p.treatOneInMain) ?? 0) + (treatKcal(p.treatTwoG, p.treatTwoKcalKg, p.treatTwoInMain) ?? 0) + (p.rewardKcal ?? 0);
-  const extras = treats === null && p.supplementKcal === null ? null : (treats ?? 0) + (p.supplementKcal ?? 0), counted = extras ?? 0;
-  const mainKcal = target === null || unclear || target < counted ? null : target - counted;
-  const mainG = mainKcal === null || p.foodKcalKg === null ? null : (mainKcal * 1000) / p.foodKcalKg;
-  const state: PlanState = p.stage === null || p.weightLb === null || target === null || p.foodKcalKg === null || p.meals === null ? "incomplete"
-    : unclear ? "treats" : counted >= target ? "extras_over" : counted / target >= EXTRAS_SHARE ? "extras_share" : SPECIAL.includes(p.stage) ? "special" : "ready";
+  const unclear = treatsUnclear(p), blank = extrasBlank(p);
+  const treats = unclear || p.rewardKcal === null ? null : treatKcal(p.treatOneG, p.treatOneKcalKg, p.treatOneInMain) + treatKcal(p.treatTwoG, p.treatTwoKcalKg, p.treatTwoInMain) + p.rewardKcal;
+  const extras = treats === null || p.supplementKcal === null ? null : treats + p.supplementKcal, share = !target || extras === null ? null : extras / target;
+  const rewardsG = (p.treatOneInMain ? p.treatOneG ?? 0 : 0) + (p.treatTwoInMain ? p.treatTwoG ?? 0 : 0);
+  const kcal = target === null || extras === null ? null : target - extras, grams = kcal === null || p.foodKcalKg === null ? null : (kcal * 1000) / p.foodKcalKg;
+  const state: PlanState = p.stage === "Neonate" ? "newborn" : byVet && p.vetKcal === null ? "nursing"
+    : p.stage === null || p.weightLb === null || target === null || p.foodKcalKg === null || p.meals === null ? "incomplete"
+    : unclear ? "treats" : blank ? "extras_blank" : share! >= 1 ? "extras_over" : rewardsG > grams! ? "rewards_over" : share! >= EXTRAS_SHARE && p.vetOn === null ? "extras_share" : "ready";
+  const go = state === "ready", mainG = go ? grams : null;
   return {
-    resting, target, treats, extras, share: target === null || extras === null ? null : extras / target, mainKcal, mainG,
-    mealG: mainG === null || p.meals === null ? null : mainG / p.meals,
-    otherG: mainKcal === null || p.otherKcalKg === null ? null : (mainKcal * 1000) / p.otherKcalKg,
+    resting, target, treats, extras, share, mainKcal: go ? kcal : null, mainG, rewardsG,
+    mealsG: mainG === null || p.meals === null ? null : evenMeals(mainG - rewardsG, p.meals),
+    otherG: !go || kcal === null || p.otherKcalKg === null ? null : (kcal * 1000) / p.otherKcalKg,
     state,
   };
 }
@@ -307,6 +326,11 @@ export type FeedingTab = (typeof FEEDING_TABS)[number];
 
 /** What a handler is told at the top of the page. Staff can read it, so never take this away while they can. */
 export const FEEDING_READ_BY = "WCF staff who look after the dogs can read the plan, the log and the weights. They can\u2019t see what you pay.";
+/** What goes in the bowl: "379 g", or "166 g, and 168 g at the last" when it doesn't split evenly. */
+export const mealWords = (m: number[]): string => {
+  const g = (n: number) => `${n.toLocaleString("en-US")} g`, last = m[m.length - 1];
+  return last === m[0] ? g(last) : `${g(m[0])}, and ${g(last)} at the last`;
+};
 /** On every plan, whoever opens it. */
 export const NOT_ADVICE = "It\u2019s a starting point worked out from what was typed, not a vet\u2019s prescription. Your vet\u2019s word comes first.";
 

@@ -22,7 +22,7 @@ function filled(): Book {
   const b: Book = {
     plans: [
       plan(plusDays(today, -41), { ...of, factor: 1.6, supplementKcal: 40, supplement: "Sample fish oil, one pump", treatOneG: 30, treatOneKcalKg: 3600, treatOneInMain: true, rewardKcal: 45, vet: "Weigh again in four weeks." }),
-      plan(plusDays(today, -96), { ...of, weightLb: 64, body: 7, factor: 1.4 }),
+      plan(plusDays(today, -96), { ...of, weightLb: 64, body: 7, factor: 1.4, supplementKcal: 0, rewardKcal: 0 }),
     ],
     days: [], supplies: { dogs: 1, days: 30, products: [{ ...BLANK_PRODUCT, source: "main", name: "Sample Kitchen Working Dog", unit: "lb wt", pack: 30, price: 62.5 }, { ...BLANK_PRODUCT, name: "Sample fish oil", unit: "mL", pack: 240, price: 18, daily: 5 }] },
   };

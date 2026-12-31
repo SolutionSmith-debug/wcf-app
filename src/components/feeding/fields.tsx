@@ -69,8 +69,8 @@ export const Words = ({ max, area, ...p }: One & { max: number; area?: boolean }
     ? <textarea {...a} rows={2} maxLength={max} value={p.f.v[p.k] ?? ""} onChange={(e) => p.f.set(p.k, e.target.value)} />
     : <input {...a} type="text" autoComplete="off" maxLength={max} value={p.f.v[p.k] ?? ""} onChange={(e) => p.f.set(p.k, e.target.value)} />)}</Box>
 );
-export const Day = ({ min, max, ...p }: One & { min: string; max: string }) => (
-  <Box {...p}>{(a) => <input {...a} type="date" required min={min} max={max} value={p.f.v[p.k] ?? ""} onChange={(e) => p.f.set(p.k, e.target.value)} />}</Box>
+export const Day = ({ min, max, optional, ...p }: One & { min: string; max: string; optional?: boolean }) => (
+  <Box {...p}>{(a) => <input {...a} type="date" required={!optional} min={min} max={max} value={p.f.v[p.k] ?? ""} onChange={(e) => p.f.set(p.k, e.target.value)} />}</Box>
 );
 /** blank: what the empty choice says; null when one is always picked. */
 export const Pick = ({ from, blank = "Not filled in", ...p }: One & { from: readonly (string | readonly [string, string])[]; blank?: string | null }) => (

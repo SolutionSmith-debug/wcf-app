@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { shortDate, todayEt } from "../../lib/format";
 import {
-  APPETITES, BLANK_DAY, DAY_LIMITS, LOG_BACK_DAYS, MUSCLES, NOTE_MAX, RECOVERIES, STOOLS, dayFlag, dayKcal, dayShare, dayWhy, oz, planSums, type DayFlag, type FeedingBook, type FeedingDay,
+  APPETITES, BLANK_DAY, DAY_LIMITS, LOG_BACK_DAYS, MUSCLES, NOTE_MAX, RECOVERIES, STOOLS, dayFlag, dayKcal, dayShare, dayWhy, mealWords, oz, planSums, type DayFlag, type FeedingBook, type FeedingDay,
 } from "../../lib/feeding";
 import { plusDays } from "../../lib/dog-health";
 import { FirstRows } from "../FirstRows";
@@ -21,9 +21,10 @@ export function FeedingLog({ name, book, edit }: { name: string; book: Pick<Feed
     <>
       {s && s.mainG !== null && (
         <p className="notice-plain">
-          <strong>The plan for a day:</strong> {n0(s.mainG)} grams ({n1(oz(s.mainG))} oz) of {book.plan?.food ?? "the main food"}{s.mealG !== null && book.plan?.meals && book.plan.meals > 1 ? `, ${n0(s.mealG)} grams a meal` : ""}. Target: {n0(s.target!)} calories.
+          <strong>The plan for a day:</strong> {n0(s.mainG)} grams ({n1(oz(s.mainG))} oz) of {book.plan?.food ?? "the main food"}{s.mealsG!.length > 1 && `. Each meal: ${mealWords(s.mealsG!)}`}{s.rewardsG > 0 && `. Kept back for rewards: ${n0(s.rewardsG)} g`}. Target: {n0(s.target!)} calories.
         </p>
       )}
+      {s && s.mainG === null && <p className="notice-plain"><strong>The plan has no amount yet.</strong> The Plan tab says what it needs.</p>}
       {edit && !book.plan && <p className="notice-plain">There&rsquo;s no feeding plan yet. You can log a day now. Once there is a plan, each day also shows how close it came.</p>}
       {edit && (open !== null
         ? <Section id="log-day" title={was ? `Change ${shortDate(was.day)}` : "Log a day"}><DayForm key={open} was={was} days={book.days} edit={edit} onDone={() => setOpen(null)} /></Section>
