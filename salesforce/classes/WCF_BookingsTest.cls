@@ -44,6 +44,12 @@ private class WCF_BookingsTest {
         return new Map<String, Object>{ 'contact' => c, 'kind' => k, 'startsAt' => at, 'note' => null, 'saveKey' => 'zztest-booking-key-' + String.valueOf(pressed++).leftPad(4, '0') };
     }
     static Map<String, Object> book(Map<String, Object> b, Integer expected) { return call('POST', '/wcfmemberbookings/v1/book', null, b, expected); }
+    /** One that is already there, without the page's steps: a test holds about four bookings made the whole way before Salesforce's limit. */
+    static Id booked(Id cid, String name, Datetime at) {
+        WCF_Booking__c b = new WCF_Booking__c(Contact__c = cid, Kind__c = kind(name), Starts_At__c = at, Minutes__c = 30, Status__c = 'Booked');
+        insert b;
+        return b.Id;
+    }
     static Map<String, Object> member(String step, Id c, Object id, Object at, Integer expected) {
         Map<String, Object> b = new Map<String, Object>{ 'contact' => c, 'id' => id };
         if (at != null) b.put('startsAt', at);
@@ -209,8 +215,8 @@ private class WCF_BookingsTest {
 
     @IsTest static void eachTrackWorksItsOwn() {
         Id one = who('One'), two = who('Two');
-        List<Object> open = times(one, kind('Volunteer call'), null);
-        Object vol = book(want(one, kind('Volunteer call'), open[0]), 200).get('saved'), res = book(want(two, kind('Resiliency call'), open[1]), 200).get('saved'), lead = book(want(two, kind('Leadership talk'), open[2]), 200).get('saved');
+        List<Object> open = times(two, kind('Resiliency call'), null);
+        Object res = book(want(two, kind('Resiliency call'), open[1]), 200).get('saved'), vol = booked(one, 'Volunteer call', WCF_Bookings.moment(open[0])), lead = booked(two, 'Leadership talk', WCF_Bookings.moment(open[2]));
         User community = WCF_AppTestRoles.onTrack('bkcom', 'WCF_Community_Track'), teacher = WCF_AppTestRoles.onTrack('bkfac', 'WCF_Facilitator_Track'), top = boss('bktop');
         Test.startTest();
         System.runAs(community) {
@@ -265,14 +271,8 @@ private class WCF_BookingsTest {
         Test.stopTest();
     }
 
-    static Id booked(Id cid, Datetime at) {
-        WCF_Booking__c b = new WCF_Booking__c(Contact__c = cid, Kind__c = kind('Volunteer call'), Starts_At__c = at, Minutes__c = 30, Status__c = 'Booked');
-        insert b;
-        return b.Id;
-    }
-
     @IsTest static void staffSayHowItWent() {
-        Id a = booked(who('One'), System.now().addHours(-30));
+        Id a = booked(who('One'), 'Volunteer call', System.now().addHours(-30));
         User community = WCF_AppTestRoles.onTrack('bksettle', 'WCF_Community_Track');
         Test.startTest();
         System.runAs(community) {
@@ -290,7 +290,7 @@ private class WCF_BookingsTest {
     }
 
     @IsTest static void nobodyHasTheirOwn() {
-        Id one = who('One'), two = who('Two'), theirs = booked(two, System.now().addDays(2)), others = booked(one, System.now().addDays(3));
+        Id one = who('One'), two = who('Two'), theirs = booked(two, 'Volunteer call', System.now().addDays(2)), others = booked(one, 'Volunteer call', System.now().addDays(3));
         User community = WCF_AppTestRoles.onTrack('bkown', 'WCF_Community_Track');
         update new Contact(Id = two, Email = community.Email);
         WCF_AppSafety.reset();
@@ -346,7 +346,7 @@ private class WCF_BookingsTest {
         Id one = who('One'), vol = kind('Volunteer call');
         List<Object> open = times(one, vol, null);
         Datetime a = WCF_Bookings.moment(open[0]);
-        booked(one, a);
+        booked(one, 'Volunteer call', a);
         Map<String, Object> c = new Map<String, Object>{ 'startsAt' => open[0], 'endsAt' => WCF_Bookings.iso(a.addDays(1)), 'track' => 'community', 'reason' => 'Away' };
         User community = WCF_AppTestRoles.onTrack('bkclose', 'WCF_Community_Track');
         Test.startTest();
@@ -369,7 +369,7 @@ private class WCF_BookingsTest {
         Id one = who('One'), vol = kind('Volunteer call'), dog = kind('Dog talk');
         List<Object> open = times(one, vol, null);
         Datetime a = WCF_Bookings.moment(open[0]);
-        booked(one, a);
+        booked(one, 'Volunteer call', a);
         WCF_Booking_Closed__c c = new WCF_Booking_Closed__c(Starts_At__c = a, Ends_At__c = a.addDays(1), Track__c = 'community', Reason__c = 'Away');
         insert c;
         User community = WCF_AppTestRoles.onTrack('bkopen', 'WCF_Community_Track');
@@ -400,13 +400,13 @@ private class WCF_BookingsTest {
         press.put('note', 'Something of mine');
         book(press, 200);
         insert new WCF_Booking_Closed__c(Starts_At__c = WCF_Bookings.et(day.addDays(1), 0), Ends_At__c = WCF_Bookings.et(day.addDays(2), 0), Reason__c = 'A reason');
+        User top = boss('bkcal');
+        Test.startTest();
         Map<String, Object> g = call('GET', '/wcfmemberbookings/v1/google', null, null, 200);
         System.assertEquals(new Set<Object>{ 'Booked: ZZTEST Dog talk', 'One-on-one training session', 'No bookings', 'Class: ZZTEST Calendar Class, week 1', 'Zz Shown Picnic' }, all(rows(g, 'items'), 'title'));
         String said = JSON.serialize(g);
         for (String no : new List<String>{ 'ZZTEST One', 'Something of mine', 'A reason', 'zoom.us', 'example.com', 'Quiet', one }) System.assert(!said.contains(no), 'never ' + no);
         for (Object o : rows(g, 'items')) if (((Map<String, Object>) o).get('source') == 'class') System.assertEquals(WCF_Bookings.iso(WCF_Bookings.et(day, 1140)), ((Map<String, Object>) o).get('startsAt'));
-        User top = boss('bkcal');
-        Test.startTest();
         System.runAs(top) {
             Set<Object> sources = all(rows(look('calendar', 200), 'items'), 'source');
             System.assert(sources.containsAll(new Set<Object>{ 'booking', 'closed', 'class', 'event' }), String.valueOf(sources));
