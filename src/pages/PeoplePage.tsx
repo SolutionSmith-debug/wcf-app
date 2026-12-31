@@ -16,7 +16,10 @@ import { FirstRows } from "../components/FirstRows";
 import { Hit, PersonFind, PhoneHit } from "../components/PersonFind";
 import { PersonLink, Section } from "../components/Section";
 
-/** People: find anyone, and see who is between the interest form and a class, each person once. */
+/**
+ * Participants (Seth, Dec 31 2026: "People to participants"; the address stays /people): who is between the interest form and a class, each
+ * person once. The search finds anyone, volunteers and donors too, so the page says so.
+ */
 export function PeoplePage({ stage }: { stage: StageKey | null }) {
   // Intake is the Resiliency track's work. Someone on another track finds people here, and anyone can approve a volunteer's or
   // donor's account (Seth, Dec 23 2026: "Any admin in the web app should be able to approve a donor account").
@@ -28,8 +31,8 @@ export function PeoplePage({ stage }: { stage: StageKey | null }) {
   return (
     <>
       <div className="page-head">
-        <h1>People</h1>
-        <p className="fresh">Find anyone WCF has a record for{intakeToo && ", or see who is waiting for a class"}.{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>
+        <h1>Participants</h1>
+        <p className="fresh">Find anyone WCF has a record for, volunteers and donors too{intakeToo && ", or see who is waiting for a class"}.{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>
       </div>
 
       <PersonFind id="q" label="Find a person" none="Try the start of the first or last name, or the email." titled>
