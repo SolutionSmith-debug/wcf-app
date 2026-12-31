@@ -42,7 +42,7 @@ private class WCF_AppInvitesTest {
             WCF_AppSafety.reset();
             Map<Object, Map<String, Object>> p = byId(check(new List<Id>{ inn, friend, stop, quiet, blank }, 200), 'id');
             System.assertEquals(5, p.size());
-            System.assertEquals(new Map<String, Object>{ 'id' => inn, 'own' => false, 'name' => 'Ann ZZTEST In', 'email' => 'zz.inv.in@example.com', 'stop' => null, 'participant' => true, 'sameEmail' => 2 }, p.get(inn));
+            System.assertEquals(new Map<String, Object>{ 'id' => String.valueOf(inn), 'own' => false, 'name' => 'Ann ZZTEST In', 'email' => 'zz.inv.in@example.com', 'stop' => null, 'participant' => true, 'sameEmail' => 2 }, p.get(inn));
             System.assertEquals(new List<Object>{ false, 1 }, new List<Object>{ p.get(friend).get('participant'), p.get(friend).get('sameEmail') }, 'a friend of WCF is not a participant');
             System.assertEquals('do_not_contact', p.get(stop).get('stop'));
             System.assertEquals('email_opt_out', p.get(quiet).get('stop'));
@@ -71,7 +71,7 @@ private class WCF_AppInvitesTest {
         System.runAs(boss) {
             WCF_AppSafety.reset();
             Map<Object, Map<String, Object>> p = byId(call('/wcfapp/v1/invites/who', new Map<String, Object>{ 'ids' => new List<Id>{ inn, friend, stop } }, 200), 'id');
-            System.assertEquals(new Map<String, Object>{ 'id' => inn, 'name' => 'Ann ZZTEST In', 'phone' => '555-010-0002', 'stop' => false }, p.get(inn));
+            System.assertEquals(new Map<String, Object>{ 'id' => String.valueOf(inn), 'name' => 'Ann ZZTEST In', 'phone' => '555-010-0002', 'stop' => false }, p.get(inn));
             System.assertEquals('555-010-0003', p.get(friend).get('phone'));
             System.assertEquals(new List<Object>{ null, true }, new List<Object>{ p.get(stop).get('phone'), p.get(stop).get('stop') }, 'nobody is told to call someone who must not be contacted');
         }
@@ -85,7 +85,7 @@ private class WCF_AppInvitesTest {
         insert c;
         System.runAs(me) {
             WCF_AppSafety.reset();
-            System.assertEquals(new Map<String, Object>{ 'id' => c.Id, 'own' => true }, byId(check(new List<Id>{ c.Id }, 200), 'id').get(c.Id), 'said, with nothing from the record');
+            System.assertEquals(new Map<String, Object>{ 'id' => String.valueOf(c.Id), 'own' => true }, byId(check(new List<Id>{ c.Id }, 200), 'id').get(c.Id), 'said, with nothing from the record');
             System.assertEquals(0, byId(call('/wcfapp/v1/invites/who', new Map<String, Object>{ 'ids' => new List<Id>{ c.Id } }, 200), 'id').size());
         }
     }
@@ -103,9 +103,9 @@ private class WCF_AppInvitesTest {
         delete new Contact(Id = gone);
         Map<Object, Map<String, Object>> p = byId(reach(new List<Id>{ inn, stop, quiet, gone }, 200), 'contactId');
         System.assertEquals(3, p.size(), 'someone who isn\'t here any more is left out');
-        System.assertEquals(new Map<String, Object>{ 'contactId' => inn, 'email' => 'zz.inv.in@example.com', 'stop' => null }, p.get(inn), 'never a name');
-        System.assertEquals(new Map<String, Object>{ 'contactId' => stop, 'email' => null, 'stop' => 'do_not_contact' }, p.get(stop));
-        System.assertEquals(new Map<String, Object>{ 'contactId' => quiet, 'email' => null, 'stop' => 'email_opt_out' }, p.get(quiet));
+        System.assertEquals(new Map<String, Object>{ 'contactId' => String.valueOf(inn), 'email' => 'zz.inv.in@example.com', 'stop' => null }, p.get(inn), 'never a name');
+        System.assertEquals(new Map<String, Object>{ 'contactId' => String.valueOf(stop), 'email' => null, 'stop' => 'do_not_contact' }, p.get(stop));
+        System.assertEquals(new Map<String, Object>{ 'contactId' => String.valueOf(quiet), 'email' => null, 'stop' => 'email_opt_out' }, p.get(quiet));
         for (Object bad : new List<Object>{ null, new List<Object>(), new List<Object>{ 'nope' } }) reach(bad, 400);
     }
 }
