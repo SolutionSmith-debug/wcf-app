@@ -6,7 +6,7 @@ import { onLink, type VolunteersView } from "../../lib/router";
 import { LoadError } from "../LoadError";
 import { useData } from "../../lib/useData";
 import { useSettled } from "../../lib/useLiveSearch";
-import { NOWHERE, areaName, stateOf } from "../../lib/volunteer-areas";
+import { NOWHERE, NO_COUNTY, areaName, placeName, stateOf } from "../../lib/volunteer-areas";
 import { hoursText } from "../../pages/CheckInPage";
 import { Facts } from "../EventNotes";
 import { FirstRows } from "../FirstRows";
@@ -14,6 +14,8 @@ import { Hit } from "../PersonFind";
 import { PersonLink, Section } from "../Section";
 
 const EMPTY: VolunteerOptions = { skills: [], groups: [], availability: [] };
+/** Before the first answer: no choices, no counties and no names for them. */
+const NOTHING: Pick<VolunteerMatches, "options" | "types" | "counties" | "names"> & { areas: VolunteerMatches["areas"] | null } = { options: EMPTY, types: [], areas: null, counties: [], names: {} };
 
 /**
  * Who should I ask? Everyone who volunteers or signed up for an event, in one list: narrowed by name, skill, free time, place
@@ -33,7 +35,7 @@ export function PeopleList({ group, skill, area }: VolunteersView) {
   const [last, setLast] = useState<{ m: VolunteerMatches; q: string; picks: string } | null>(null);
   useEffect(() => { if (data) setLast({ m: data, q, picks }); }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
   const kept = !err && last?.picks === picks ? last : null, m = data ?? kept?.m ?? null, named = data ? q : kept?.q ?? "";
-  const { options, types, areas } = data ?? last?.m ?? { options: EMPTY, types: [], areas: null };
+  const { options, types, areas, counties, names } = data ?? last?.m ?? NOTHING;
   const id = useId();
 
   const toggle = (list: string[], set: (x: string[]) => void, v: string) => set(list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
@@ -45,7 +47,7 @@ export function PeopleList({ group, skill, area }: VolunteersView) {
     .filter((x) => x.skills.length > 0);
   const asked = groups.length + skills.length > 0, folded = skills.length + avail.length + (where ? 1 : 0);
   const clear = () => { setText(""); setType(null); setGroups([]); setSkills([]); setAvail([]); setWhere(null); };
-  const title = [type ? `Ask first for ${type}` : asked ? "Best matches" : "Everyone", where && areaName(where)].filter(Boolean).join(": ");
+  const title = [type ? `Ask first for ${type}` : asked ? "Best matches" : "Everyone", where && placeName(where, names)].filter(Boolean).join(": ");
 
   return (
     <>
@@ -81,7 +83,7 @@ export function PeopleList({ group, skill, area }: VolunteersView) {
           </fieldset>
           <div className="field vol-where">
             <label htmlFor="find-area">Where</label>
-            <WhereSelect areas={areas} value={where} onChange={setWhere} />
+            <WhereSelect areas={areas} counties={counties} names={names} value={where} onChange={setWhere} />
           </div>
         </details>
         {(asked || folded > 0 || type || text) && <button type="button" className="link-btn" onClick={clear}>Clear all</button>}
@@ -90,12 +92,13 @@ export function PeopleList({ group, skill, area }: VolunteersView) {
       {err && <LoadError err={err} retry={retry} />}
       <Section id="matches" title={title} count={m?.total}
         hint={type ? "People staff said to ask first, the ones with a great job noted at the top." : asked ? "Most matching skills first, then most hours. People who didn\u2019t say when they\u2019re free are included."
+          : where === NO_COUNTY ? "Everyone who volunteers or signed up for an event in the last two years, without a ZIP code on their record that gives a county. Ask for one, and add it to their address in Salesforce."
           : "Everyone who volunteers or signed up for an event in the last two years. Most hours first."}>
         {!m && !err && <p className="empty">Looking&hellip;</p>}
         {m && m.people.length === 0 && <p className="empty">{nobody({ named, type, where, asked })}</p>}
         {m && m.people.length > 0 && (
           <FirstRows key={picks} rows={m.people} what="people">
-            {(shown) => <ul className="rows">{shown.map((p) => <Row key={p.id} p={p} q={named} />)}</ul>}
+            {(shown) => <ul className="rows">{shown.map((p) => <Row key={p.id} p={p} q={named} county={(p.county && names[p.county]) || null} />)}</ul>}
           </FirstRows>
         )}
         {m?.more && <p className="hint">Showing the first {m.shown}. Type a name or pick more to narrow the list.</p>}
@@ -111,8 +114,8 @@ function nobody({ named, type, where, asked }: { named: string; type: string | n
 }
 
 /** One person: the name and what stands out, then what they can do, when, where, and what they have done. */
-function Row({ p, q }: { p: VolunteerPerson; q: string }) {
-  const place = p.area && p.area !== NOWHERE ? `${areaName(p.area)}${p.areaBy === "phone" ? " (a guess, from their phone number)" : ""}` : null;
+function Row({ p, q, county }: { p: VolunteerPerson; q: string; county: string | null }) {
+  const place = p.area && p.area !== NOWHERE ? `${areaName(p.area)}${county && county !== areaName(p.area) ? `, ${county}` : ""}${p.areaBy === "phone" ? " (a guess, from their phone number)" : ""}` : null;
   const can = [p.skills.join(", "), p.availability.length > 0 && `Free: ${p.availability.join(", ")}`, place].filter(Boolean).join(" \u00b7 ");
   const did = [p.hours > 0 ? `${hoursText(p.hours)} given` : "No hours yet", p.lastDay && `last helped ${shortDate(p.lastDay)}`,
     p.events > 0 && `${p.events} ${p.events === 1 ? "event" : "events"}${p.came > 0 ? `, came to ${p.came}` : ""}`,
@@ -132,18 +135,20 @@ function Row({ p, q }: { p: VolunteerPerson; q: string }) {
   );
 }
 
-/** Only places where someone is, with how many; Florida's areas first. */
-function WhereSelect({ areas: found, value, onChange }: { areas: { id: string; n: number }[] | null; value: string | null; onChange: (area: string | null) => void }) {
+/** Only places where someone is, with how many; Florida's areas first, then counties, for whoever has a ZIP code. */
+function WhereSelect({ areas: found, counties, names, value, onChange }: { areas: { id: string; n: number }[] | null; counties: { id: string; n: number }[]; names: Record<string, string>; value: string | null; onChange: (area: string | null) => void }) {
   const areas = found ?? [];
   const [florida, elsewhere] = [areas.filter((a) => stateOf(a.id) === "FL"), areas.filter((a) => stateOf(a.id) !== "FL")];
   const inFlorida = florida.reduce((n, a) => n + a.n, 0);
-  const option = (a: { id: string; n: number }) => <option key={a.id} value={a.id}>{areaName(a.id)} ({a.n})</option>;
+  const option = (a: { id: string; n: number }) => <option key={a.id} value={a.id}>{placeName(a.id, names)} ({a.n})</option>;
+  const placed = counties.filter((c) => stateOf(c.id)).sort((a, b) => placeName(a.id, names).localeCompare(placeName(b.id, names))), none = counties.find((c) => c.id === NO_COUNTY);
   return (
     <select id="find-area" value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}>
       <option value="">Anywhere</option>
-      {value && !areas.some((a) => a.id === value) && !(value === "FL" && inFlorida > 0) && <option value={value}>{areaName(value)}{found && " (0)"}</option>}
+      {value && ![...areas, ...counties].some((a) => a.id === value) && !(value === "FL" && inFlorida > 0) && <option value={value}>{placeName(value, names)}{found && " (0)"}</option>}
       {florida.length > 0 && <optgroup label="Florida"><option value="FL">All of Florida ({inFlorida})</option>{florida.map(option)}</optgroup>}
       {elsewhere.length > 0 && <optgroup label="Elsewhere">{elsewhere.map(option)}</optgroup>}
+      {(placed.length > 0 || none) && <optgroup label="County, from a ZIP code">{placed.map(option)}{none && option(none)}</optgroup>}
     </select>
   );
 }

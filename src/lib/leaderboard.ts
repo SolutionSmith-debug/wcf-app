@@ -71,6 +71,16 @@ export const EVENT_GROUPS: readonly EventGroup[] = ["Lifts", "Runs", "Murph", "M
 export const TEST_NOTE = "This is for fitness and fun. It isn't an official score, and WCF isn't part of any service's testing.";
 export const eventOf = (key: unknown): LeaderEvent | undefined => LEADER_EVENTS.find((e) => e.key === key);
 
+/** Where a member sends a result for one event: a page of its own (Seth, Dec 31 2026: "Submit leaderboard workouts"), so a workout can open it too. */
+export const sendHref = (event: string): string => `/member/fitness/leaderboard/send/${event}`;
+/** The event in such an address. The page itself says which events there are. */
+export const SEND_PATH = /^\/member\/fitness\/leaderboard\/send\/([a-z0-9]{2,20})$/;
+/** The event a WCF workout or exercise page is about, by its exact name. WCF's exercise page for the squat is called Back squat. */
+export const eventNamed = (title: string): LeaderEvent | undefined => {
+  const t = title.trim().toLowerCase();
+  return LEADER_EVENTS.find((e) => (e.key === "squat" ? "back squat" : e.label.toLowerCase()) === t);
+};
+
 /** Two lists for each event. The member picks the one they go on. */
 export const LEADER_LISTS = ["Women", "Men"] as const;
 export type LeaderList = (typeof LEADER_LISTS)[number];

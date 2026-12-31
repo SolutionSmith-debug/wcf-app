@@ -219,7 +219,7 @@ function Pages({ page, n, all, event, tab, lift, mine, view, command, athlete, p
       {page === "dogFood" && <DogFoodPage info={handler} guide={session.foodOpen} look={look === true} onEnd={onEnd} />}
       {page === "labs" && <BloodWorkPage open={session.labsOpen} onEnd={onEnd} />}
       {page === "practice" && <PracticePage info={handler} command={command} onEnd={onEnd} />}
-      {page === "fitness" && <FitnessPage tab={tab ?? ""} athlete={athlete} lift={lift} mine={mine} community={session.communityOpen} onEnd={onEnd} />}
+      {page === "fitness" && <FitnessPage tab={tab ?? ""} athlete={athlete} send={event} lift={lift} mine={mine} community={session.communityOpen} onEnd={onEnd} />}
       {page === "training" && <TrainingPage n={n} view={view} drafts={session.dogLessonsOpen} book={session.workbookOpen} onEnd={onEnd} />}
       {page === "oneOnOne" && <OneOnOnePage info={handler} drafts={session.dogLessonsOpen} onEnd={onEnd} />}
       {page === "dogLessons" && <DogLessonsPage info={handler} open={session.dogLessonsOpen} onEnd={onEnd} />}

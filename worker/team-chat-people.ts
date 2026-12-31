@@ -5,7 +5,7 @@
 // that person and its writer only. One to somebody under the writer's own login can't be sent "to" them in Salesforce, so there it goes
 // to the login's own track or leadership, and for_profile here keeps it between the two.
 
-import { CHAT_MOST, type ChatData, type ChatPerson, type ChatTask, type ChatThread, type ChatView, type ChatWords, type NewMessage } from "../src/lib/team-chat";
+import { CHAT_MOST, isChatList, listOf, type ChatData, type ChatFresh, type ChatList, type ChatPerson, type ChatTask, type ChatThread, type ChatView, type ChatWords, type NewMessage } from "../src/lib/team-chat";
 import type { TrackKey } from "../src/lib/tracks";
 import { everyoneIn, isProfileId, personById, type Person } from "./staff-people";
 import type { Env, StaffSession } from "./types";
@@ -14,6 +14,16 @@ interface Row {
   id: string; talk_id: string; login_id: string; profile_id: string; name: string; at: string; audience: string; person_login: string | null;
   for_profile: string | null; for_name: string | null; talk_login: string | null; talk_profile: string | null; todo: number; done: number; removed: number;
 }
+/** A page as Salesforce gives it to the login. news: everything new, boardNews of it on the All staff board. */
+export type ChatRead = Omit<ChatData, "fresh" | "older"> & { news: number; boardNews: number };
+/** The list to ask Salesforce for: it has the messages to one person and to a responsibility together. */
+export type SalesforceList = "all" | Exclude<ChatView, "people" | "groups">;
+export const salesforceShow = (show: ChatView): SalesforceList => (show === "people" || show === "groups" ? "all" : show);
+/** The newest things somebody else wrote, as many as Salesforce says are new, each with the list it is on. Newest first. */
+export const newOnes = (threads: ChatThread[], n: number): { at: string; list: ChatList }[] =>
+  threads.flatMap((t) => [...(t.removed ? [] : [t]), ...t.answers, ...t.tasks.filter((k) => k.id !== t.id)].filter((w) => !w.mine).map((w) => ({ at: w.at, list: listOf(t.to) })))
+    .sort((a, b) => b.at.localeCompare(a.at)).slice(0, Math.max(0, n));
+
 /** Just saved and not marked yet: nobody is shown it for this long, so one meant for a single person never slips out. */
 const FRESH_MS = 120_000, NEW_MS = 7 * 86_400_000;
 const all = async <T>(env: Env, sql: string, ...x: unknown[]): Promise<T[]> => (await env.DB.prepare(sql).bind(...x).all<T>()).results;
@@ -70,26 +80,27 @@ export class ChatPeople {
     return [...logins.flatMap((l) => { const them = under(l.id, l.track); return them.length ? them : [l]; }), ...under(this.s.sfUserId, track)].sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  /** The whole page. d: what Salesforce gave the login, asked for as long as it can be (CHAT_MOST), then cut to n here. */
-  async page(d: ChatData, show: ChatView, n: number): Promise<ChatData> {
-    const threads = await this.threads(d.threads, d.track);
-    if (!this.me) return { ...d, threads };
-    const talk = new Map(threads.flatMap((t) => t.tasks.map((k) => [k.id, { t, k }] as const)));
+  /**
+   * The whole page. d: what Salesforce gave the login, asked for as long as it can be (askFor), then cut to n here. both: the messages
+   * to one person and to a responsibility, to count what is new on each when there are no profiles.
+   */
+  async page({ news, boardNews, ...d }: ChatRead, show: ChatView, n: number, both: ChatThread[]): Promise<ChatData> {
+    const seen = await this.threads(d.threads, d.track), older = salesforceShow(show) === "all" && d.total > d.threads.length;
+    const fresh = this.me ? await this.news(d.track) : newOnes(both, news - boardNews).reduce<ChatFresh>((f, x) => ({ ...f, [x.list]: f[x.list] + 1 }), { board: boardNews, people: 0, groups: 0 });
+    const waiting = this.me ? Math.max(0, d.waiting - (await this.notMine(d.track))) : d.waiting, out = { ...d, people: this.people(d.people, d.track), fresh, older, waiting };
+    if (isChatList(show)) {
+      const threads = seen.filter((t) => listOf(t.to) === show);
+      return { ...out, threads: threads.slice(0, n), total: show === "board" ? Math.max(0, d.total - (d.threads.length - threads.length)) : threads.length };
+    }
+    if (!this.me) return { ...out, threads: seen };
+    const talk = new Map(seen.flatMap((t) => t.tasks.map((k) => [k.id, { t, k }] as const)));
     const tasks = d.tasks.filter((x) => {
       const it = talk.get(x);
       return !!it && (show !== "asked" || it.k.mine) && (show !== "me" || it.t.to !== "person" || !it.k.mine);
     });
-    const listed = show === "all" || show === "board";
-    const total = listed ? d.total - (d.threads.length - threads.length) : d.total - (d.tasks.length - tasks.length);
-    const cut = tasks.slice(0, n), kept = new Set(cut.map((x) => talk.get(x)!.t.id));
-    const news = await this.news(d.track), last = await this.lastOnBoard();
-    const mine = last && last.at === d.board.at ? { who: last.name, mine: last.profile_id === this.me } : { mine: d.board.mine && this.alone };
-    return {
-      ...d, people: this.people(d.people, d.track), threads: listed ? threads.slice(0, n) : threads.filter((t) => kept.has(t.id)), tasks: cut, total: Math.max(0, total),
-      waiting: show === "me" ? Math.max(0, total) : Math.max(0, d.waiting - (await this.notMine(d.track))), news: news.board + news.rest, board: { ...d.board, ...mine, news: news.board },
-    };
+    const total = Math.max(0, d.total - (d.tasks.length - tasks.length)), cut = tasks.slice(0, n), kept = new Set(cut.map((x) => talk.get(x)!.t.id));
+    return { ...out, threads: seen.filter((t) => kept.has(t.id)), tasks: cut, total, waiting: show === "me" ? total : waiting };
   }
-  private lastOnBoard = () => this.env.DB.prepare("SELECT * FROM staff_chat WHERE audience = 'everyone' AND todo = 0 AND removed = 0 ORDER BY at DESC, id DESC LIMIT 1").first<Row>();
 
   /** Things to do that Salesforce counts for the login but that wait on somebody else under it, or are between two other people. */
   private async notMine(track: TrackKey | null): Promise<number> {
@@ -109,27 +120,28 @@ export class ChatPeople {
 
   // ── what is new ────────────────────────────────────────────────────────────
 
-  private async marks(): Promise<{ board: string; rest: string }> {
-    const r = await this.env.DB.prepare("SELECT board_at, rest_at FROM staff_chat_reads WHERE profile_id = ?").bind(this.me).first<{ board_at: string; rest_at: string }>();
+  /** rest_at was for both lists until each got its own (migration 0021): it goes on as the one for a responsibility. */
+  private async marks(): Promise<Record<ChatList, string>> {
+    const r = await this.env.DB.prepare("SELECT board_at, rest_at, people_at FROM staff_chat_reads WHERE profile_id = ?").bind(this.me).first<{ board_at: string; rest_at: string; people_at: string | null }>();
     const week = new Date(Date.now() - NEW_MS).toISOString();
-    return { board: r?.board_at ?? week, rest: r?.rest_at ?? week };
+    return { board: r?.board_at ?? week, people: r?.people_at ?? r?.rest_at ?? week, groups: r?.rest_at ?? week };
   }
-  /** Written by someone else since this person last looked. */
-  async news(track: TrackKey | null): Promise<{ board: number; rest: number }> {
-    const m = await this.marks(), out = { board: 0, rest: 0 };
-    for (const r of await all<Row>(this.env, "SELECT * FROM staff_chat WHERE at > ? AND removed = 0 AND profile_id <> ? ORDER BY at DESC LIMIT 2000", m.board < m.rest ? m.board : m.rest, this.me)) {
-      const k = r.audience === "everyone" ? "board" : "rest";
+  /** Written by someone else since this person last looked at that list. */
+  async news(track: TrackKey | null): Promise<ChatFresh> {
+    const m = await this.marks(), out: ChatFresh = { board: 0, people: 0, groups: 0 };
+    for (const r of await all<Row>(this.env, "SELECT * FROM staff_chat WHERE at > ? AND removed = 0 AND profile_id <> ? ORDER BY at DESC LIMIT 2000", Object.values(m).sort()[0], this.me)) {
+      const k: ChatList = r.for_profile ? "people" : r.audience === "everyone" ? "board" : r.audience === "person" ? "people" : "groups";
       if (r.at > m[k] && this.sees(r, track)) out[k]++;
     }
     return out;
   }
-  async read(at: string, board: boolean): Promise<void> {
+  async read(at: string, list: ChatList): Promise<void> {
     const m = await this.marks(), now_ = new Date().toISOString(), to = at > now_ ? now_ : at;
-    if (board) m.board = to > m.board ? to : m.board; else m.rest = to > m.rest ? to : m.rest;
+    if (to > m[list]) m[list] = to;
     await this.env.DB.prepare(
-      `INSERT INTO staff_chat_reads (profile_id, board_at, rest_at) VALUES (?1, ?2, ?3)
-       ON CONFLICT (profile_id) DO UPDATE SET board_at = max(board_at, ?2), rest_at = max(rest_at, ?3)`,
-    ).bind(this.me, m.board, m.rest).run();
+      `INSERT INTO staff_chat_reads (profile_id, board_at, rest_at, people_at) VALUES (?1, ?2, ?3, ?4)
+       ON CONFLICT (profile_id) DO UPDATE SET board_at = max(board_at, ?2), rest_at = max(rest_at, ?3), people_at = max(coalesce(people_at, ?4), ?4)`,
+    ).bind(this.me, m.board, m.groups, m.people).run();
   }
 
   // ── writing ────────────────────────────────────────────────────────────────
@@ -180,5 +192,5 @@ export class ChatPeople {
     await this.env.DB.prepare("UPDATE staff_chat SET removed = 1 WHERE id = ?").bind(about).run();
   }
 }
-/** What to ask Salesforce for, so there is still a full page after the ones for somebody else are left out. */
-export const askFor = (s: StaffSession, n: number): number => (s.profileId ? CHAT_MOST : n);
+/** How many to ask Salesforce for, so there is still a full page after the ones for somebody else, or on the other list, are left out. */
+export const askFor = (s: StaffSession, show: ChatView, n: number): number => (s.profileId || salesforceShow(show) === "all" ? CHAT_MOST : n);

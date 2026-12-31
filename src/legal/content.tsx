@@ -277,9 +277,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             server to find the county, and are never shown or kept. A county with fewer than 5 shows only as &ldquo;fewer than 5&rdquo;.
           </li>
           <li>
-            The volunteer skills map shows staff who work with volunteers how many are in each part of Florida or each state, and what
-            they can help with. The place comes from the ZIP code WCF has for a volunteer or, without one, their phone number&rsquo;s
-            area code. Both are used only on the app&rsquo;s server and are never shown there or kept.
+            The volunteer skills map shows staff who work with volunteers how many are in each part of Florida, each state and each
+            county, and what they can help with. Their list of volunteers shows the same beside each name. The county comes only from
+            the ZIP code WCF has for a volunteer. Without one, the part of Florida or the state is a guess from their phone
+            number&rsquo;s area code. The ZIP code and the area code are used only on the app&rsquo;s server and are never shown there
+            or kept.
           </li>
           <li>Contacts that came in with the October 2026 contact import are never used for outreach, and are left off the lapsed-donor list.</li>
         </ul>
@@ -688,9 +690,9 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             <strong>Offering to volunteer</strong>: the skills you pick are
             saved to your record in Salesforce as your volunteer skills, the same as on the volunteer form on WCF&rsquo;s website, and
             your record is marked as interested in volunteering. If WCF has no address for you, you can add your ZIP code, and it is
-            saved there too. WCF staff who work with volunteers see this and roughly where you are (a part of Florida, or a state,
-            from your ZIP code or your phone number&rsquo;s area code), and may contact you about events near you. To
-            stop, email <Mail />.
+            saved there too. WCF staff who work with volunteers see this and roughly where you are, and may contact you about events
+            near you. With a ZIP code they see your county. Without one they see a part of Florida, or a state, guessed from your
+            phone number&rsquo;s area code. To stop, email <Mail />.
           </li>
           <li>
             <strong>Your agreement to WCF&rsquo;s volunteer policies</strong>: the first time you offer to volunteer or sign up to help at
