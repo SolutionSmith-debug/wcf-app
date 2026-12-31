@@ -186,6 +186,7 @@ export function cleanItem(x: unknown): WorkItem {
     phone: strOrNull(o.phone, 40),
     email: strOrNull(o.email, 254),
     trying: cleanTrying(o.trying),
+    withVolunteer: strOrNull(o.withVolunteer, 160),
   };
 }
 
@@ -291,6 +292,7 @@ function cleanOutreach(x: unknown): OutreachEntry {
     log: arr(o.log).slice(0, 200).map((l) => str(l, 1200)),
     open: o.open === true,
     trying: cleanTrying(o.trying),
+    withVolunteer: strOrNull(o.withVolunteer, 160),
     assignedToId: idOrNull(o.assignedToId),
     assignedToName: strOrNull(o.assignedToName, 120),
     followUpOn: ymdOrNull(o.followUpOn),

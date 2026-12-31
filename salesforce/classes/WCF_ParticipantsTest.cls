@@ -63,7 +63,8 @@ private class WCF_ParticipantsTest {
         System.assertEquals(200, r.get('_status'));
         System.assertEquals(new List<Object>(), r.get('closed'));
         Set<String> listed = byName(r).keySet(), expected = new Set<String>();
-        for (Contact c : [SELECT Id, LastName FROM Contact WHERE FirstName = 'Zz' AND LastName LIKE 'P%']) if (WCF_MemberEvents.inProgram(c.Id)) expected.add(c.LastName);
+        Map<Id, Contact> made = new Map<Id, Contact>([SELECT LastName FROM Contact WHERE FirstName = 'Zz' AND LastName LIKE 'P%']);
+        for (Id i : WCF_MemberEvents.inPrograms(made.keySet())) expected.add(made.get(i).LastName);
         System.assertEquals(10, expected.size(), 'everyone but the volunteer and the donor');
         System.assertEquals(expected, listed);
     }

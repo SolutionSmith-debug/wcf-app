@@ -25,6 +25,14 @@
 .gift-list .inline-form .hint { flex-basis: 100%; margin: 0; }
 .inline-form input.money { width: 9em; }
 .rule-form { max-width: 640px; }
+/* A donor found by name, with the last gift and a way to write. */
+.rows li.donor-found { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; padding: 14px 0; }
+.donor-found p { margin: 4px 0 0; }
+.donor-found .donor-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; }
+@media (max-width: 640px) {
+  .rows li.donor-found { grid-template-columns: minmax(0, 1fr); }
+  .donor-found .btn-line { justify-self: start; }
+}
 .rule-form .btn-line { align-self: flex-start; }
 .rule-form .row-actions > * { align-self: center; }
 /* A thank-you in staff's own words: how it will read. */

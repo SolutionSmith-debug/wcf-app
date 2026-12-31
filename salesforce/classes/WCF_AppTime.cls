@@ -281,7 +281,7 @@ global with sharing class WCF_AppTime {
         for (Id u : names.keySet()) if (!staff.containsKey(u)) staff.put(u, names.get(u));
         Set<Id> missing = new Set<Id>();
         for (Id u : rates.keySet()) if (!staff.containsKey(u)) missing.add(u);
-        if (!missing.isEmpty()) for (User u : [SELECT Id, Name FROM User WHERE Id IN :missing]) staff.put(u.Id, u.Name);
+        if (!missing.isEmpty()) for (User u : [SELECT Id, Name FROM User WHERE Id IN :missing AND IsActive = true]) staff.put(u.Id, u.Name);
         List<Object> costs = new List<Object>();
         for (Id u : staff.keySet()) {
             List<Object> history = new List<Object>();

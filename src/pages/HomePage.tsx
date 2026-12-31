@@ -164,7 +164,7 @@ function TodayRow({ i: item }: { i: WorkItem }) {
       <a className="link-btn work-name" href={href} onClick={onLink}>{i.personName}</a>
       <span className="work-meta">{about.join(" · ")}</span>
       {i.overdue && <span className="tag-overdue">Late</span>}
-      <ReachOut to={{ id: i.id, reason: i.reason, name: i.personName, phone: i.phone, email: i.email, trying: i.trying }} onTried={tried} />
+      <ReachOut to={{ id: i.id, reason: i.reason, name: i.personName, phone: i.phone, email: i.email, trying: i.trying, withVolunteer: i.withVolunteer }} onTried={tried} />
     </li>
   );
 }

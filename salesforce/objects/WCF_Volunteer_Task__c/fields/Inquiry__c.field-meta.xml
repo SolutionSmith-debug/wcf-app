@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Inquiry__c</fullName>
+    <description>The follow-up staff handed to them: a website, partner or volunteer inquiry only. The volunteer sees its name, phone, email and message while this task is open.</description>
+    <label>Inquiry</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>WCF_Outreach__c</referenceTo>
+    <relationshipName>WCF_Volunteer_Tasks</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

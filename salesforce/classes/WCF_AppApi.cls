@@ -383,8 +383,21 @@ global with sharing class WCF_AppApi {
             'assignedToId' => o.Assigned_To__c, 'assignedToName' => o.Assigned_To__r == null ? null : o.Assigned_To__r.Name,
             'mine' => o.Assigned_To__c != null && o.Assigned_To__c == UserInfo.getUserId(),
             'followUpOn' => o.Follow_Up_On__c == null ? null : String.valueOf(o.Follow_Up_On__c),
-            'trying' => WCF_OutreachRetry.trying(o)
+            'trying' => WCF_OutreachRetry.trying(o), 'withVolunteer' => holder(o)
         };
+    }
+
+    /** Which outreach volunteer has an inquiry now (WCF_OutreachVolunteers), so staff don't answer it as well. Only those three reasons can be handed over. */
+    static Map<Id, String> held = new Map<Id, String>();
+    static void loadHolders(List<WCF_Outreach__c> rows) {
+        Set<Id> ask = new Set<Id>();
+        for (WCF_Outreach__c o : rows) if (COMMUNITY.contains(o.Reason__c)) ask.add(o.Id);
+        for (Id i : ask) held.put(i, null);
+        held.putAll(WCF_OutreachVolunteers.holders(ask));
+    }
+    static String holder(WCF_Outreach__c o) {
+        if (COMMUNITY.contains(o.Reason__c) && !held.containsKey(o.Id)) loadHolders(new List<WCF_Outreach__c>{ o });
+        return held.get(o.Id);
     }
 
     /**
@@ -444,6 +457,7 @@ global with sharing class WCF_AppApi {
         Set<Id> shown = new Set<Id>();
         for (WCF_Outreach__c o : rows) if (!WCF_AppSafety.hidden(o.Reason__c, o.Contact__c)) shown.add(o.Id);
         if (!shown.isEmpty()) loadReach(shown);
+        loadHolders(rows);
         for (WCF_Outreach__c o : rows) {
             if (WCF_AppSafety.hidden(o.Reason__c, o.Contact__c)) continue;   // flags for responders only; never their own case
             String t = track(o.Reason__c);
@@ -500,7 +514,9 @@ global with sharing class WCF_AppApi {
             System.debug(LoggingLevel.WARN, 'WCF_AppApi checklist ' + e.getMessage()); // never fail the page on the checklist
         }
         List<Object> outs = new List<Object>();
-        for (WCF_Outreach__c o : Database.query(OFIELDS + 'WHERE Contact__c = :cid ORDER BY Opened_On__c DESC LIMIT 50', AccessLevel.USER_MODE)) {
+        List<WCF_Outreach__c> theirs = Database.query(OFIELDS + 'WHERE Contact__c = :cid ORDER BY Opened_On__c DESC LIMIT 50', AccessLevel.USER_MODE);
+        loadHolders(theirs);
+        for (WCF_Outreach__c o : theirs) {
             if (WCF_AppSafety.hidden(o.Reason__c, o.Contact__c)) continue;
             List<String> log = String.isBlank(o.Log__c) ? new List<String>() : o.Log__c.split('\n');
             List<String> newest = new List<String>();
@@ -509,7 +525,7 @@ global with sharing class WCF_AppApi {
             outs.add(new Map<String, Object>{
                 'id' => o.Id, 'ref' => o.Name, 'reason' => o.Reason__c, 'status' => o.Status__c,
                 'openedOn' => iso(o.Opened_On__c), 'lastUpdateOn' => iso(o.Last_Update_On__c), 'lastUpdateBy' => o.Last_Update_By__c,
-                'log' => newest, 'memberNote' => o.Member_Note__c, 'open' => open, 'trying' => WCF_OutreachRetry.trying(o),
+                'log' => newest, 'memberNote' => o.Member_Note__c, 'open' => open, 'trying' => WCF_OutreachRetry.trying(o), 'withVolunteer' => holder(o),
                 'assignedToId' => o.Assigned_To__c, 'assignedToName' => o.Assigned_To__r == null ? null : o.Assigned_To__r.Name,
                 'followUpOn' => o.Follow_Up_On__c == null ? null : String.valueOf(o.Follow_Up_On__c)
             });
