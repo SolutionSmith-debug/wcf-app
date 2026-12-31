@@ -264,7 +264,9 @@ The staff side is called the Team Room. Its chat, `/team-chat`, runs as the sign
 only. It has no switch: it works once the class, its three objects and the class access in `WCF_App_User` are in the org, and before that the page says it isn't
 available. The page looks for new messages once a minute while someone is using it, and the count in the header every 5 minutes. An ask sends one neutral email through the same mail settings as every other email.
 A conversation can hold several tasks, each with its own box and its own history of who checked it off or opened it again. Several added within an hour are one email.
-What is for everyone goes on the All staff board (`/team-chat/all-staff`), a page of its own with its messages and its activity. Team chat shows how much on it is new.
+The page has a tab for each kind of message, All staff, Individual messages and Groups (a track, or leadership), each with its own box to write in and how many are
+new, and To do for everything asked in them. All staff opens first. Salesforce gives the last two as one list, and the Worker takes them apart, because under a shared
+login it alone knows that a message is for one person. How far someone has read is kept for each tab (D1 migration `0021`).
 
 ## People under a shared staff login
 Staff log in with Salesforce as before, one login for each block of work. Then each person gives their last name and a 6-digit PIN they set,

@@ -22,7 +22,7 @@ const RECORD: Partial<Record<Route["name"], string>> = {
   mergePair: "the two records", merge: "record merge", dogReview: "application", trainingSession: "session", dog: "dog", dogFeeding: "feeding tracker", personLabs: "blood work", boardCycle: "review", registration: "state registration", roadmapItem: "line of the roadmap", socialChat: "social message", givingDonor: "giving history",
 };
 export const staffPageLabel = (r: Route, titles: Partial<Record<Route["name"], string>>): string =>
-  r.name === "work" && r.filter ? "follow-ups" : r.name === "teamChat" && r.show === "board" ? "All staff board" : RECORD[r.name] ?? titles[r.name] ?? "Home";
+  r.name === "work" && r.filter ? "follow-ups" : RECORD[r.name] ?? titles[r.name] ?? "Home";
 
 /** track: a class facilitator has no Resiliency page, and the class dashboard is their Home. */
 export function staffParent(r: Route, track: TrackKey | null = null): Parent | null {
@@ -61,7 +61,6 @@ export function staffParent(r: Route, track: TrackKey | null = null): Parent | n
     case "boardCycle": case "boardRoster": case "boardRegister": return { href: "/board", label: "Board review" };
     case "roadmapItem": case "roadmapWorkbook": return { href: "/roadmap", label: "Executive roadmap" };
     case "registration": return { href: "/state-registrations", label: "State registrations" };
-    case "teamChat": return r.show === "board" ? { href: "/team-chat", label: "Team chat" } : HOME;
     case "socialChat": return { href: "/social", label: "Social messages" };
     case "alertSettings": return { href: "/alerts", label: "Alerts" };
     case "givingDonor": return { href: "/development/giving", label: "giving histories" };
@@ -96,9 +95,9 @@ export function memberRecord(r: Route): string | null {
   if (r.lesson !== undefined) return "the lesson";
   if (r.checkin) return CHECKIN_TABS.find((t) => t.key === r.checkin)?.label ?? null;
   if (r.command !== undefined) return "the command";
+  if (r.tab === "leaderboard") return r.event !== undefined ? "sending a result" : r.athlete === undefined ? "Leaderboard" : "their results";
   if (r.event !== undefined) return "the event";
   if (r.post !== undefined) return "the post";
-  if (r.tab === "leaderboard") return r.athlete === undefined ? "Leaderboard" : "their results";
   if (r.mine) return r.mine.build ? "the workout builder" : r.mine.slot ? "the exercise" : r.mine.workout ? "the workout" : "My workouts";
   if (r.lift?.at) return r.lift.at.slot ? "the exercise" : r.lift.at.day ? "the whole day" : "the program";
   return r.lift ? (r.lift.exercise ? "the exercise" : "all exercises") : null;
@@ -119,7 +118,7 @@ export function memberParent(r: Route, home: string): Parent | null {
     case "dogHealth": case "dogFood": case "dogFeeding": return { href: "/member/dog", label: "My dog" };
     case "dogLessons": case "oneOnOne": return { href: "/member/training", label: "Training lessons" };
     case "dogTag": return { href: "/member/dog", label: "My dog" };
-    case "fitness": return r.athlete !== undefined ? { href: "/member/fitness/leaderboard", label: "Leaderboard" } : liftParent(r.lift) ?? mineParent(r.mine) ?? { href: "/member", label: home };
+    case "fitness": return r.athlete !== undefined || r.event !== undefined ? { href: "/member/fitness/leaderboard", label: "Leaderboard" } : liftParent(r.lift) ?? mineParent(r.mine) ?? { href: "/member", label: home };
     case "certificate": return { href: "/member/class", label: "My class" };
     case "photo": return { href: "/member/account", label: "Account" };
     case "community": return r.post === undefined ? { href: "/member", label: home } : { href: "/member/community", label: "Community" };

@@ -1,21 +1,23 @@
 // Team chat: staff writing to each other in the Team Room (/api/team-chat; Seth and A.J., Dec 28 2026).
 //
-//   GET  /?show=all|board|me|asked|done&n=50   messages with their replies (board: the ones to all staff, which are only there)
+//   GET  /?show=board|people|groups|me|asked|done&n=50   the messages to all staff, to one person or to a responsibility, with their
+//                                        replies; or the things to do, each with the message it is in
 //   GET  /news                           how many things are new since this person last looked
 //   POST /          {to, person, text, todo, due}   write one (X-WCF-Save: the key of this press)
 //   POST /:id/reply  {text}              answer one (the same header)
 //   POST /:id/task   {text, due}         add something to do to a talk (the same header)
 //   POST /:id/done   {done}              check off something to do, or open it again
 //   POST /:id/remove {}                  take back one's own words
-//   POST /read       {at, board}         the newest thing on the page they looked at: the All staff board, or the rest
+//   POST /read       {at, list}          the newest thing on the list they looked at
 //
 // Runs as the signed-in staff member through WCF_AppTeamChat, which alone decides who sees a message. Messages live in Salesforce
 // only; under a shared login the app keeps whose each one is (team-chat-people.ts). An ask emails whoever it is for: that something waits in Team chat, never what, or about whom. Those addresses come from
 // Salesforce and never go to the browser. The activity log gets the record and the step, never the words or who wrote to whom.
-// Never an agent tool, no export. The urgent Google Chat notices (chat.ts) are something else and never come through here.
+// Salesforce gives "people" and "groups" as one list and they are taken apart here, because under a shared login a message to one person
+// can be saved there as one to a responsibility. Never an agent tool, no export. The urgent Google Chat notices (chat.ts) are something else and never come through here.
 
 import { Hono } from "hono";
-import { CHAT_MAX, CHAT_MOST, CHAT_STEP, CHAT_VIEWS, isTo, type ChatBoard, type ChatData, type ChatSaved, type ChatTask, type ChatThread, type ChatTold, type ChatWords } from "../src/lib/team-chat";
+import { CHAT_MAX, CHAT_MOST, CHAT_STEP, allNew, chatView, isChatList, isChatView, isTo, type ChatList, type ChatSaved, type ChatTask, type ChatThread, type ChatTold, type ChatView, type ChatWords } from "../src/lib/team-chat";
 import { isTrackKey } from "../src/lib/tracks";
 import { useMock } from "./data";
 import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, type C } from "./guard";
@@ -26,7 +28,7 @@ import { SalesforceError, apex } from "./salesforce";
 import { saveKey } from "./save-key";
 import { audit } from "./session";
 import { mockMyTrack, myTrack } from "./my-track";
-import { ChatPeople, askFor } from "./team-chat-people";
+import { ChatPeople, askFor, newOnes, salesforceShow, type ChatRead } from "./team-chat-people";
 import { sampleChat, sampleChatSave } from "./team-chat-sample";
 import type { Env, Vars } from "./types";
 
@@ -67,30 +69,31 @@ export function shapeThread(x: unknown): ChatThread | null {
   };
 }
 /** Only things to do that came with their talk. */
-function shapeTasks(o: Record<string, unknown>, threads: ChatThread[]): Pick<ChatData, "tasks" | "total"> {
+function shapeTasks(o: Record<string, unknown>, threads: ChatThread[]): Pick<ChatRead, "tasks" | "total"> {
   const there = new Set(threads.flatMap((t) => t.tasks.map((k) => k.id))), tasks = [...new Set((Array.isArray(o.tasks) ? o.tasks : []).filter((x): x is string => id(x) && there.has(x)))];
   return { tasks, total: Math.max(tasks.length || threads.length, count(o.total)) };
 }
-function shapeBoard(x: unknown): ChatBoard {
-  const o = obj(x), at = isoTime(o.at);
-  return { total: count(o.total), news: count(o.news), who: at ? line(o.who, 121) || "Someone" : null, mine: o.mine === true, at };
-}
-export function shapeChat(raw: unknown): ChatData {
+export function shapeChat(raw: unknown): ChatRead {
   const o = obj(raw), threads = list(o.threads).slice(0, CHAT_MOST).flatMap((t) => shapeThread(t) ?? []);
   return {
     asOf: new Date().toISOString(),
     people: list(o.people).slice(0, 500).flatMap((p) => (id(p.id) && line(p.name, 121) ? [{ id: p.id, name: line(p.name, 121), track: isTrackKey(p.track) ? p.track : null }] : [])),
-    track: isTrackKey(o.track) ? o.track : null, threads, ...shapeTasks(o, threads), waiting: count(o.waiting), news: count(o.news), board: shapeBoard(o.board),
+    track: isTrackKey(o.track) ? o.track : null, threads, ...shapeTasks(o, threads), waiting: count(o.waiting), news: count(o.news), boardNews: count(obj(o.board).news),
   };
 }
 
+const listAs = async (c: C, show: ChatView, n: number): Promise<ChatRead> => {
+  const asked = salesforceShow(show);
+  return shapeChat(mock(c) ? sampleChat(c.env, asked, n) : await apex<unknown>(c.env, c.get("session"), "GET", `${PATH}/list`, { show: asked, n: String(n) }));
+};
 teamChat.get("/", async (c) => {
-  const q = new URL(c.req.url).searchParams, asked = q.get("show") ?? "all", show = asked === "board" ? asked : CHAT_VIEWS.find((v) => v.key === asked)?.key, n = q.get("n") ?? String(CHAT_STEP);
-  if (!show || !/^[1-9]\d{0,2}$/.test(n) || Number(n) > CHAT_MOST || [...q.keys()].some((k) => k !== "show" && k !== "n")) return c.json({ error: "bad_request" }, 400);
+  const q = new URL(c.req.url).searchParams, show = q.get("show") ?? chatView(null), n = q.get("n") ?? String(CHAT_STEP);
+  if (!isChatView(show) || !/^[1-9]\d{0,2}$/.test(n) || Number(n) > CHAT_MOST || [...q.keys()].some((k) => k !== "show" && k !== "n")) return c.json({ error: "bad_request" }, 400);
   try {
-    const s = c.get("session"), most = askFor(s, Number(n));
-    const got = shapeChat(mock(c) ? sampleChat(c.env, show, most) : await apex<unknown>(c.env, s, "GET", `${PATH}/list`, { show, n: String(most) }));
-    return c.json(await (await ChatPeople.open(c.env, s)).page(got, show, Number(n)));
+    const s = c.get("session"), got = await listAs(c, show, askFor(s, show, Number(n)));
+    // Salesforce counts what is new in the two lists as one: without profiles, their messages say which it is in.
+    const both = s.profileId || got.news === got.boardNews || salesforceShow(show) === "all" ? got : await listAs(c, "people", CHAT_MOST);
+    return c.json(await (await ChatPeople.open(c.env, s)).page(got, show, Number(n), both.threads));
   } catch (e) {
     return handleSfError(c, e);
   }
@@ -108,8 +111,7 @@ teamChat.get("/news", async (c) => {
 const trackOf = async (c: C) => (mock(c) ? mockMyTrack(c.env) : await myTrack(c)).track;
 /** Under a shared login each person has their own count, from the app's own list of who wrote when. */
 async function newsFor(c: C): Promise<number> {
-  const n = await (await ChatPeople.open(c.env, c.get("session"))).news(await trackOf(c));
-  return n.board + n.rest;
+  return allNew(await (await ChatPeople.open(c.env, c.get("session"))).news(await trackOf(c)));
 }
 
 type Step = "post" | "reply" | "task" | "done" | "remove" | "read";
@@ -169,14 +171,24 @@ teamChat.post("/", requireAppWrite, async (c) => {
     }));
 });
 teamChat.post("/read", requireAppWrite, async (c) => {
-  const b = await jsonObject(c);
-  if (!only(b, ["at", "board"]) || !isoTime(b.at) || typeof b.board !== "boolean") return c.json({ error: "bad_request" }, 400);
+  const b = await jsonObject(c), at = isoTime(b?.at);
+  if (!only(b, ["at", "list"]) || !at || !isChatList(b.list)) return c.json({ error: "bad_request" }, 400);
+  const list: ChatList = b.list;
   if (c.get("session").profileId) {
-    await (await ChatPeople.open(c.env, c.get("session"))).read(b.at as string, b.board);
+    await (await ChatPeople.open(c.env, c.get("session"))).read(at, list);
     return c.json({ news: await newsFor(c) });
   }
-  return change(c, "read", { at: b.at, board: b.board }, null, (raw) => c.json({ news: count(raw.news) }));
+  try {
+    return await change(c, "read", { at: list === "board" ? at : await upTo(c, at, list), board: list === "board" }, null, (raw) => c.json({ news: count(raw.news) }));
+  } catch (e) {
+    return handleSfError(c, e);
+  }
 });
+/** Without profiles Salesforce keeps one time for both of these lists, so it goes no further than the first new thing on the other one. */
+async function upTo(c: C, at: string, list: ChatList): Promise<string> {
+  const d = await listAs(c, list, CHAT_MOST), other = newOnes(d.threads, d.news - d.boardNews).filter((x) => x.list !== list).at(-1)?.at;
+  return other && other <= at ? new Date(Date.parse(other) - 1).toISOString() : at;
+}
 teamChat.post("/:id/reply", requireAppWrite, async (c) => {
   const about = c.req.param("id"), b = await jsonObject(c), key = saveKey(c);
   if (!id(about) || !key || !only(b, ["text"])) return c.json({ error: "bad_request" }, 400);

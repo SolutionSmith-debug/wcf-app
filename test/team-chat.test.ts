@@ -24,13 +24,13 @@ const thread = (over: Record<string, unknown> = {}) => ({
 });
 
 type Sent = { to: string; subject: string; text: string; html: string };
-let sent: Sent[], asked: { method: string; path: string; body: Record<string, unknown> | null }[], refuse: [number, string] | null, tell: unknown, mailDown: boolean;
+let sent: Sent[], asked: { method: string; path: string; body: Record<string, unknown> | null }[], refuse: [number, string] | null, tell: unknown, mailDown: boolean, lists: unknown[];
 const EMAIL = { send: async (m: Sent) => { if (mailDown) throw new Error("down"); sent.push(m); } } as unknown as Env["EMAIL"];
 const live = makeEnv({ DEV_MOCK: "0", SF_ORG_ID: ORG, MAIL_MODE: "send", MAIL_FROM: "app@example.org", MAIL_ALLOW: "*", APP_ORIGIN: BASE, EMAIL });
 
 beforeEach(async () => {
   await env.DB.prepare("DELETE FROM audit_log").run();
-  sent = []; asked = []; refuse = null; tell = ["alex@example.org"]; mailDown = false;
+  sent = []; asked = []; refuse = null; tell = ["alex@example.org"]; mailDown = false; lists = [thread(), { id: "odd" }];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
     if (url === "https://test.salesforce.com/services/oauth2/token")
@@ -40,7 +40,7 @@ beforeEach(async () => {
     const path = url.slice(SF.length + 1);
     asked.push({ method: init?.method ?? "GET", path, body: init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null });
     if (refuse) return json({ error: refuse[1] }, refuse[0]);
-    if (path.startsWith("list")) return json({ threads: [thread(), { id: "odd" }], tasks: [TASK_ID, POST_ID, REPLY_ID, 7], total: 9, waiting: 2, news: 4, board: { total: 3, news: 1, who: "Alex Team", mine: false, at: AT, text: WORDS, email: "leak@example.org" }, track: "k9", people: [{ id: OTHER, name: "Alex Team", track: "resiliency", email: "leak@example.org" }] });
+    if (path.startsWith("list")) return json({ threads: lists, tasks: [TASK_ID, POST_ID, REPLY_ID, 7], total: 9, waiting: 2, news: 4, board: { total: 3, news: 1, who: "Alex Team", mine: false, at: AT, text: WORDS, email: "leak@example.org" }, track: "k9", people: [{ id: OTHER, name: "Alex Team", track: "resiliency", email: "leak@example.org" }] });
     if (path === "news") return json({ news: 3 });
     if (path === "read") return json({ news: 0 });
     if (path === "remove") return json({ ok: true });
@@ -66,25 +66,48 @@ describe("reading", () => {
     const r = await call(live, `${BASE}/api/team-chat?show=me&n=100`, { cookie: await signIn() }), text = await r.text(), d = JSON.parse(text) as ChatData;
     expect(asked[0]).toMatchObject({ method: "GET", path: "list?show=me&n=100" });
     expect(text).not.toContain("@");
-    expect(d.board, "never the words").toEqual({ total: 3, news: 1, who: "Alex Team", mine: false, at: AT });
-    expect(d).toMatchObject({ total: 9, waiting: 2, news: 4, track: "k9", people: [{ id: OTHER, name: "Alex Team", track: "resiliency" }] });
+    // Salesforce says 4 are new and 1 of them is on the board. Of the rest, this talk between two people has two by somebody else.
+    expect(d.fresh).toEqual({ board: 1, people: 2, groups: 0 });
+    expect(asked.map((a) => a.path)).toEqual(["list?show=me&n=100", "list?show=all&n=300"]);
+    expect(d).toMatchObject({ total: 9, waiting: 2, track: "k9", people: [{ id: OTHER, name: "Alex Team", track: "resiliency" }] });
     expect(d.threads).toHaveLength(1);
     expect(d.threads[0]).toMatchObject({ id: POST_ID, at: AT, text: WORDS, answers: [{ id: REPLY_ID, text: "On it." }], tasks: [{ id: POST_ID, due: "2027-01-04" }, { id: TASK_ID, steps: [{ who: "Sam Team", done: true }, { who: "Alex Team", done: false }] }] });
     expect(d.tasks, "only what came with its talk").toEqual([TASK_ID, POST_ID]);
     expect(newestAt(d.threads)).toBe("2026-12-28T15:00:00.000Z");
   });
+  it("splits what Salesforce has as one list: messages to one person, and to a group", async () => {
+    const cookie = await signIn();
+    lists = [thread(), thread({ id: "a2TWK000001TEAMFAA", to: "k9", personId: null, person: null, tasks: [], answers: [] })];
+    const get = async (q: string) => (await call(live, `${BASE}/api/team-chat${q}`, { cookie })).json<ChatData>();
+    const people = await get("?show=people"), groups = await get("?show=groups&n=50");
+    expect(asked.map((a) => a.path), "all of it, in one call").toEqual(["list?show=all&n=300", "list?show=all&n=300"]);
+    expect([people.threads.map((t) => t.to), groups.threads.map((t) => t.to)]).toEqual([["person"], ["k9"]]);
+    expect([people.total, groups.total, people.older]).toEqual([1, 1, true]);
+    await get("");
+    expect(asked[2].path, "All staff is the first tab").toBe("list?show=board&n=50");
+  });
   it("refuses an odd list before Salesforce is asked, and anyone not signed in", async () => {
     const cookie = await signIn();
-    for (const q of ["?show=theirs", "?n=0", "?n=301", "?n=5x", "?userId=005"]) expect((await call(live, `${BASE}/api/team-chat${q}`, { cookie })).status, q).toBe(400);
+    for (const q of ["?show=theirs", "?show=all", "?n=0", "?n=301", "?n=5x", "?userId=005"]) expect((await call(live, `${BASE}/api/team-chat${q}`, { cookie })).status, q).toBe(400);
     expect((await call(live, `${BASE}/api/team-chat/news?x=1`, { cookie })).status).toBe(400);
     for (const p of ["", "/news"]) expect((await call(live, `${BASE}/api/team-chat${p}`)).status).toBe(401);
     expect(asked).toEqual([]);
   });
   it("counts what is new", async () => {
     expect(await (await call(live, `${BASE}/api/team-chat/news`, { cookie: await signIn() })).json()).toEqual({ news: 3 });
-    expect((await send("/read", { at: AT, board: true })).body).toEqual({ news: 0 });
+    expect((await send("/read", { at: AT, list: "board" })).body).toEqual({ news: 0 });
     expect(asked.at(-1)!.body).toEqual({ at: AT, board: true });
-    for (const b of [{ at: "yesterday", board: false }, { at: AT }, { at: AT, board: "yes" }]) expect((await send("/read", b)).status).toBe(400);
+    for (const b of [{ at: "yesterday", list: "board" }, { at: AT }, { at: AT, list: "me" }, { at: AT, board: true }]) expect((await send("/read", b)).status).toBe(400);
+  });
+  it("never counts a new message on the other tab as read", async () => {
+    const LATE = "2026-12-28T16:00:00.000Z";
+    // Nothing new in groups: read up to the newest one here.
+    await send("/read", { at: LATE, list: "people" });
+    expect(asked.at(-1)!.body).toEqual({ at: LATE, board: false });
+    // The three new ones are the two between two people and this one in a group, which came first.
+    lists = [thread(), thread({ id: "a2TWK000001TEAMFAA", mine: false, at: "2026-12-28T14:10:00.000Z", to: "k9", personId: null, person: null, tasks: [], answers: [] })];
+    await send("/read", { at: LATE, list: "people" });
+    expect(asked.at(-1)!.body).toEqual({ at: "2026-12-28T14:09:59.999Z", board: false });
   });
 });
 
@@ -165,16 +188,16 @@ describe("with sample data", () => {
     };
   };
   it("a press sent twice is there once, and an ask leaves the list when it is done", async () => {
-    const me = await as(), before = (await me.get()).total, note = { to: "leadership", person: null, text: "Book the van", todo: true, due: null };
+    const me = await as(), before = (await me.get("?show=groups")).total, note = { to: "leadership", person: null, text: "Book the van", todo: true, due: null };
     const [a, b] = [await me.post("", note), await me.post("", note)];
     expect(b.thread.id).toBe(a.thread.id);
-    expect((await me.get()).total).toBe(before + 1);
+    expect((await me.get("?show=groups")).total).toBe(before + 1);
     const mine = async () => (await me.get("?show=me")).tasks;
     expect(await mine()).toContain(a.thread.id);
     await me.post(`/${a.thread.id}/done`, { done: true });
     expect(await mine()).not.toContain(a.thread.id);
     await me.post(`/${a.thread.id}/remove`, {});
-    expect((await me.get()).total).toBe(before);
+    expect((await me.get("?show=groups")).total).toBe(before);
   });
   it("a talk holds several tasks, each checked off by itself, and keeps what happened", async () => {
     const me = await as(), { thread: t } = await me.post("", { to: "leadership", person: null, text: "About Saturday", todo: false, due: null }, "press-0000000000000011");
@@ -193,21 +216,27 @@ describe("with sample data", () => {
     expect((await me.get("?show=done")).tasks[0]).toBe(tables.id);
     for (const x of [coffee, tables, t]) await me.post(`/${x.id}/remove`, {});
   });
-  it("keeps the All staff board apart, and reads it by itself", async () => {
-    const me = await as(), all = await me.get(), board = await me.get("?show=board");
-    expect(all.threads.some((t) => t.to === "everyone")).toBe(false);
+  it("gives each tab its own messages, and counts what is new on each", async () => {
+    const me = await as(), [board, people, groups] = [await me.get(), await me.get("?show=people"), await me.get("?show=groups")];
     expect(board.threads.every((t) => t.to === "everyone")).toBe(true);
-    expect([board.total, board.board.total]).toEqual([board.threads.length, board.threads.length]);
-    expect(JSON.stringify(all.board)).not.toContain(board.threads[0].text);
-    expect(all.board.news).toBeGreaterThan(0);
-    const now = new Date().toISOString(), { news } = (await me.post("/read", { at: now, board: false })) as unknown as { news: number };
-    expect(news, "the board is still new").toBe(all.board.news);
-    expect(await me.post("/read", { at: now, board: true })).toEqual({ news: 0 });
+    expect(people.threads.every((t) => t.to === "person")).toBe(true);
+    expect(groups.threads.some((t) => t.to === "everyone" || t.to === "person")).toBe(false);
+    for (const d of [board, people, groups]) expect([d.total, d.older]).toEqual([d.threads.length, false]);
+    expect(Math.min(board.threads.length, people.threads.length, groups.threads.length)).toBeGreaterThan(0);
+    expect(board.fresh, "the same on every tab").toEqual(people.fresh);
+    expect(board.fresh.board).toBeGreaterThan(0);
+    const now = new Date().toISOString(), read = (list: string) => me.post("/read", { at: now, list });
+    await read("people");
+    expect((await me.get()).fresh.groups, "not opened yet").toBe(board.fresh.groups);
+    await read("groups");
+    await read("people");
+    expect((await me.get()).fresh).toEqual({ board: board.fresh.board, people: 0, groups: 0 });
+    expect(await read("board")).toEqual({ news: 0 });
   });
   it("someone on a track doesn't see what was asked of leadership", async () => {
-    const seen = (await (await as("k9")).get()).threads.filter((t) => t.to === "leadership");
+    const seen = (await (await as("k9")).get("?show=groups")).threads.filter((t) => t.to === "leadership");
     expect(seen.every((t) => t.mine), "only what they asked themselves").toBe(true);
-    expect((await (await as()).get()).threads.map((t) => t.to)).toContain("leadership");
+    expect((await (await as()).get("?show=groups")).threads.map((t) => t.to)).toContain("leadership");
   });
 });
 
@@ -231,7 +260,7 @@ describe("the words around it", () => {
     expect(chatLate({ doneOn: null, due: "2026-12-27" }, "2026-12-28")).toBe(true);
     expect(chatLate({ doneOn: AT, due: "2026-12-27" }, "2026-12-28")).toBe(false);
     expect([waitsOn({ to: "person", mine: true, person: "Alex Team", who: "Sam Team" }), waitsOn({ to: "person", mine: false, person: "Sam Team", who: "Alex Team" })]).toEqual(["Alex Team", "Alex Team"]);
-    expect(["me", "odd", null].map(chatView)).toEqual(["me", "all", "all"]);
+    expect(["me", "people", "odd", null].map(chatView)).toEqual(["me", "people", "board", "board"]);
   });
   it("still says who did something checked off before each step was kept", () => {
     const k = { id: POST_ID, who: "Sam Team", mine: true, text: WORDS, at: AT, due: null, doneOn: "2026-12-28T16:00:00.000Z", doneBy: "Alex Team", steps: [] };

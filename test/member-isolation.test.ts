@@ -607,7 +607,7 @@ describe("a member sees their own record and nothing else", () => {
     type Mine = { dogs: { ref: string; name: string }[]; sessions: { ref: string; ask: string }[] };
     const his = await (await b.go("/api/member/training-sessions")).json<Mine>(), raw = await (await a.go("/api/member/training-sessions")).text(), hers = JSON.parse(raw) as Mine;
     expect([hers.dogs[0].name, hers.sessions.map((s) => s.ask)]).toEqual(["Dog A", ["For AAAAAA"]]);
-    expect(raw).not.toMatch(/LEAK|003WK|a0XWK|BBB/);
+    expect(unsealed(hers)).not.toMatch(/LEAK|003WK|a0XWK|BBB/);
     const from = `/api/member/training-sessions/${his.sessions[0].ref}`;
     expect((await a.post(`${from}/cancel`, {})).status).toBe(404);
     expect((await a.post(`${from}/seen`, {})).status).toBe(404);
@@ -4754,7 +4754,7 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
     expect(Object.keys(a.log[0]).sort()).toEqual(["activity", "date", "effort", "minutes", "note", "ref", "workout"]);
     expect(a.items.map((i) => i.kind)).toEqual(["Workout", "Challenge"]); // the challenge without its rules is left out
     expect(a.share).toEqual({ on: false, since: null });
-    expect(JSON.stringify(a)).not.toMatch(/a5[LI]WK|003WK|005WK|Pat Staff|Ann Example|used|joinedCount/);
+    expect(unsealed(a)).not.toMatch(/a5[LI]WK|003WK|005WK|Pat Staff|Ann Example|used|joinedCount/);
   });
 
   it("refuses someone else's workout, a made-up record, and anything that names a record or a person", async () => {

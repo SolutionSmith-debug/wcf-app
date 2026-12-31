@@ -83,9 +83,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Salesforce is asked. Leave room for a whole class on one network, slow down and never lock out, and a turned-away page shows the crisis lines. Read a JSON body with `jsonObject` or
   `readSmall`, never `c.req.json()`. Near the end of Salesforce's daily calls members' reads pause first: staff, safety notices and saves never do.
 - `DEV_MOCK=1` serves fictional sample data, honoured only on localhost.
-- Volunteer skills map (`/volunteers?tab=map`, `worker/volunteer-map.ts`, Apex `WCF_AppEvents`): volunteers by wide area only (14 parts
-  of Florida, else the state; `src/lib/volunteer-areas.ts`). ZIP codes and phone area codes stop in the Worker. Always say when a place
-  comes from a phone number: it is a guess. Never narrower than these areas, no pins.
+- Volunteer skills map (`/volunteers?tab=map`, `worker/volunteer-map.ts`, Apex `WCF_AppEvents`): volunteers by wide area (14 parts of Florida, else the state; `src/lib/volunteer-areas.ts`) or by county
+  (Seth, Dec 31 2026: "county breakdown for volunteer map based on ZIP Code"; `CountyMap.tsx`). A county comes from a ZIP code only, never from a phone number, and whoever has no ZIP code is counted and
+  listed as that (`NO_COUNTY`), never left out quietly. ZIP codes and phone area codes stop in the Worker. Always say when a place comes from a phone number: it is a guess. Never narrower than a county, no pins.
+  The staff and member privacy notices say what staff see: change them together. `node scripts/build-geo.mjs` makes the county names and ZIP table.
 - Development pages (`worker/development.ts`, Apex `WCF_AppDevelopment`): WCF Development permission set only. The
   website shop's totals come without a buyer's name, contact details or street address. The donor map gets ZIP codes from Salesforce and turns them into
   county counts in the Worker: no ZIP code reaches the browser, counties under 5 say "fewer than 5", no pins. A state opens to its
@@ -476,6 +477,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   (`/member/fitness/leaderboard/<code>`); the code is made for each viewer, never an Id. Showing the video there is the member's own choice, for one result
   at a time, off unless they check it (`Show_Video__c`): then the file stays until they stop, the result comes off or a better one replaces it. Photos
   never show. Staff look for other people and private things before approving one. Videos shown share `SHOWN_VIDEO_BYTES` of the storage.
+- Sending a result has its own page (Seth, Dec 31 2026: "Submit leaderboard workouts"; `/member/fitness/leaderboard/send/<event>`): a red button at the top of the Leaderboard opens it, and so do the
+  workout cards and exercise pages with an event's name (`eventNamed`) and a log saved under one. Nothing from the log is ever filled in there. Every problem shows beside its box, and no list is picked for
+  someone who hasn't picked one. One result waits at a time for each event, so a waiting one stands where the form was.
 - Stretch and bands (Seth and A.J., Dec 24 2026; `/member/fitness/stretch`): exercises with an area (`EXERCISE_AREAS`, kept as `Activity__c`) are listed by
   Stretching, Range of motion or Bands. General exercise, never someone's therapy plan or a treatment. The starting set is `worker/stretch-exercises.ts`.
 - Not built, only talked about: body scans, a 3D person. Don't add them without Seth. Blood work has its own page (below).
@@ -676,8 +680,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - `/team-chat` (`src/pages/TeamChatPage.tsx`, `ChatBell.tsx`, `src/lib/team-chat.ts`, `worker/team-chat.ts`, Apex `WCF_AppTeamChat`): staff write to everyone, to a responsibility (a track, or
   leadership) or to one person, with replies under it. Everyone with the staff app has it. `WCF_AppTeamChat` alone decides who sees a message: everyone; the track, leadership and
   the writer; or only the two of them. A responsibility nobody holds falls to leadership.
-- What is written to everyone is the **All staff board** (Seth, Dec 28 2026: "a running message board that is all staff that you can click into and view activity and messages"): `/team-chat/all-staff`, opened from a box on
-  Team chat that says how much is new and who wrote last, never the words. "Everyone" isn't a choice in the To list, those messages aren't in the other lists, and how far someone has read is kept for each of the two.
+- Tabs (Seth, Dec 31 2026: "Team chat split into tabs one tab all staff other individual messages"; `CHAT_LISTS` in `src/lib/team-chat.ts`): **All staff** (the running board of what is written to everyone, with its
+  Activity; it opens first), **Individual messages**, **Groups** (a responsibility) and **To do** (what was asked in any of them). Each writes only to its own kind, and a half-written message stays on its tab. How many are new, and how
+  far someone has read, is kept for each: opening one never marks another as read. Salesforce gives Individual and Groups as one list; the Worker takes them apart (`team-chat-people.ts`), because one to a person under the same login is
+  saved there as one to a track.
 - A conversation can hold several tasks (Seth, Dec 28 2026: "a tracked history with open tasks where someone can check off tasks"): the message itself ("This is something to do") and lines
   added with "Add a task", never in one to everyone. Whoever sees one can check it off or open it again, and each time is kept with the name and time (`WCF_Team_Step__c`), under History. Between two people a task waits on the one who didn't ask.
 - "This is something to do" makes it an ask, never to everyone. It waits under "Asked of you" on Home and `/work` (area `asks`) until someone who sees it marks it done: who asked, never the words.
