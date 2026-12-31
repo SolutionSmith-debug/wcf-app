@@ -25,7 +25,7 @@
 global with sharing class WCF_AppSocial {
     static final String BASE = '/wcfapp/v1/social/';
     @TestVisible static Integer listMax = 300;
-    static final Integer MESSAGES = 300, CLOSED_DAYS = 90, WEEKS = 8, ANSWER_MAX = 1000;
+    static final Integer MESSAGES = 300, CLOSED_DAYS = 90, WEEK_COUNT = 8, ANSWER_MAX = 1000;
     static final Rows SYS = new Rows();
     static final Set<String> POSTS = new Set<String>{ 'start', 'done', 'topic', 'link', 'close', 'again', 'clear', 'add', 'log' };
 
@@ -159,9 +159,9 @@ global with sharing class WCF_AppSocial {
     static Map<String, Object> numbers() {
         if (!leads()) throw WCF_Fitness.stop(403, 'forbidden');
         Date today = WCF_Social.etDay(System.now());
-        Date monday = today.addDays(-Math.mod(Date.newInstance(1900, 1, 1).daysBetween(today), 7)), first = monday.addDays(-7 * (WEEKS - 1));
+        Date monday = today.addDays(-Math.mod(Date.newInstance(1900, 1, 1).daysBetween(today), 7)), first = monday.addDays(-7 * (WEEK_COUNT - 1));
         List<Map<String, Integer>> weeks = new List<Map<String, Integer>>();
-        for (Integer i = 0; i < WEEKS; i++) weeks.add(new Map<String, Integer>());
+        for (Integer i = 0; i < WEEK_COUNT; i++) weeks.add(new Map<String, Integer>());
         Map<String, Integer> byTopic = new Map<String, Integer>();
         // An hour early is enough whatever the clock does: the day is worked out again below.
         for (WCF_Social_Message__c m : SYS.since(Datetime.newInstanceGmt(first, Time.newInstance(0, 0, 0, 0)))) {
@@ -184,7 +184,7 @@ global with sharing class WCF_AppSocial {
             else plus(w, WCF_Social.etDay(m.Answered_On__c) <= m.Due__c ? 'onTime' : 'late');
         }
         List<Object> rows = new List<Object>();
-        for (Integer i = 0; i < WEEKS; i++) {
+        for (Integer i = 0; i < WEEK_COUNT; i++) {
             Map<String, Object> r = new Map<String, Object>{ 'week' => String.valueOf(first.addDays(7 * i)) };
             for (String k : new List<String>{ 'facebook', 'instagram', 'linkedin', 'auto', 'fast', 'needed', 'onTime', 'late', 'waiting', 'overdue', 'failed' }) r.put(k, weeks[i].containsKey(k) ? weeks[i].get(k) : 0);
             rows.add(r);
