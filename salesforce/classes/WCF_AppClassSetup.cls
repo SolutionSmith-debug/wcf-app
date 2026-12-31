@@ -175,7 +175,6 @@ global with sharing class WCF_AppClassSetup {
         if (go) {
             if (c.Facilitator__c == null) throw no(409, 'needs_teacher');
             if (!needs(c).isEmpty() || c.Session_7_Date__c < WCF_AppApi.todayEt()) throw no(409, 'not_ready');
-            if (c.MailChimp_Segment_ID__c == null) throw no(409, 'no_list');
         }
         new Records().save(new Cohort__c(Id = c.Id, Automation_Enabled__c = go));
     }
