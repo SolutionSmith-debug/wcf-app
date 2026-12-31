@@ -126,9 +126,10 @@
 .posts-about-you { list-style: none; margin: 0; padding: 0; }
 .posts-about-you .forum-thread { margin: 10px 0; }
 /* Open to contact */
+/* A name with its place under it, here and wherever staff look someone up. */
+.open-who > .row-meta { display: block; }
 .open-people .open-who { flex: 1 1 200px; min-width: 0; }
 .open-people strong { overflow-wrap: anywhere; }
-.open-people .row-meta { display: block; }
 /* Staff: a post from WCF */
 .wcf-post { max-width: 640px; }
 .wcf-fields { display: flex; flex-direction: column; gap: 10px; }
