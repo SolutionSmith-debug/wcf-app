@@ -291,7 +291,7 @@ hours, on Calendar > What can be booked. Until then the member page says there i
 
 **Connecting Google Calendar** (free). It uses the Google app that already sends WCF's email, so its two keys are in the Worker already ("Email" above).
 1. In that Google Cloud project, turn on the **Google Calendar API** (APIs & Services > Library).
-2. In the same Web application client, add the redirect address `<the app's address>/auth/google-calendar`, once for each site.
+2. In that site's own Web application client (the test site and the live app have one each), add the redirect address `<the app's address>/auth/google-calendar`.
 3. A Salesforce admin presses Connect on Calendar > Google Calendar and signs in with the WCF account that will own it. Google asks for one thing: calendars this app makes. The app makes "WCF Team Room" there (on a sandbox,
    "WCF Team Room (test site)") and fills it.
 4. In Google Calendar, that account shares it: the calendar's Settings and sharing > Share with specific people. "Make changes to events" lets someone add to it from their phone.
