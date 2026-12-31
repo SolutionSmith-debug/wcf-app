@@ -270,16 +270,17 @@ private class WCF_AppAlertsTest {
         System.runAs(chosen) { System.assert(kindsIn(WCF_AppAlerts.feed()).contains('interest')); }
         WCF_AlertSettings.forget();
         System.runAs(other) { System.assert(!kindsIn(WCF_AppAlerts.feed()).contains('interest')); }
-        // Once their login is switched off, they are no longer among the people chosen.
-        System.assertEquals(1, chosenFor('interest', boss));
-        System.runAs(new User(Id = UserInfo.getUserId())) { update new User(Id = chosen.Id, IsActive = false); }
-        System.assertEquals(0, chosenFor('interest', boss));
 
         System.runAs(boss) {
             rest('POST', 'settings', new Map<String, Object>{ 'kind' => 'alert', 'key' => 'volunteer', 'active' => false, 'audience' => 'everyone' });
         }
         WCF_AlertSettings.forget();
         System.runAs(chosen) { System.assert(!kindsIn(WCF_AppAlerts.feed()).contains('volunteer'), 'an alert turned off shows to nobody'); }
+
+        // Once their login is switched off, they are no longer among the people chosen (last: nobody can act as them after this).
+        System.assertEquals(1, chosenFor('interest', boss));
+        System.runAs(new User(Id = UserInfo.getUserId())) { update new User(Id = chosen.Id, IsActive = false); }
+        System.assertEquals(0, chosenFor('interest', boss));
     }
 
     @IsTest

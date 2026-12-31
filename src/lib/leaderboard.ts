@@ -121,6 +121,8 @@ export const LEADER_TERMS = {
 export interface LeaderRow { place: number; who: string; name: string; photo: string | null; mark: number; date: string; me: boolean; video: string | null }
 export interface LeaderBoard { event: string; list: LeaderList; rows: LeaderRow[] }
 export interface MyResult { ref: string; event: string; list: LeaderList; mark: number; date: string; state: LeaderState; shows: boolean; reason: BackReason | null }
+/** Why the last result they sent for an event came back, also while an earlier one is up. Null once a later one waits or is posted. own: theirs for that event, newest first, as Salesforce gives them. */
+export const backReason = (own: MyResult[]): BackReason | null => (own[0]?.state === "back" ? own[0].reason : null);
 /** open = this member sees the leaderboard and can send a result. Everyone does but someone taken out of the program. */
 export interface MemberLeaders { open: boolean; boards: LeaderBoard[]; mine: MyResult[] }
 /** show: everyone with an account may play the video once the result is approved. */
