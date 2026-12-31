@@ -413,7 +413,7 @@ function People({ d, c, busy, run, reload }: Panel & { reload: () => void }) {
           <p>{who.people.length === 1 ? "This person goes" : `These ${who.people.length} people go`} in now, without being asked first:</p>
           <ul className="cs-what cs-who">{who.people.map((p) => <li key={p.id}>{p.name}{p.since && <span className="muted">, waiting since {shortDate(p.since)}</span>}</li>)}</ul>
           <p><strong>WCF emails each of them a welcome</strong> with the dates right away, even while class emails are off. {c.zoom ? <><strong>Zoom emails each of them</strong> their own link.</> : "Zoom isn’t set up for this class yet. Set it up first, and they get their link at the same time."}</p>
-          {who.others > 0 && <p>{people(who.others)} more {who.others === 1 ? "is" : "are"} waiting and not on this list, because the seats run out or their dates don&rsquo;t fit. Next class shows them.</p>}
+          {who.others > 0 && <p>{who.others} more {who.others === 1 ? "person is" : "people are"} waiting and not on this list, because the seats run out or their dates don&rsquo;t fit. Next class shows them.</p>}
           {going !== null && <p role="status">Putting people in the class: {going} of {who.people.length}. Keep this page open until it&rsquo;s done.</p>}
         </Ask>
       ))}
@@ -426,7 +426,7 @@ function People({ d, c, busy, run, reload }: Panel & { reload: () => void }) {
       {(!ask || (ask === "all" && who?.people.length === 0)) && (
         <p className="row-actions">
           {ready && !early && (n > 0 || held > 0) && <button type="button" className="btn-red" disabled={busyHere} onClick={() => void look()}>{looking ? "Looking…" : "Put everyone in the class"}</button>}
-          {ready && !early && c.seats !== "offer" && <button type="button" className="btn-line" disabled={busyHere} onClick={() => setAsk("offer")}>Offer seats instead</button>}
+          {ready && !early && open > 0 && c.seats !== "offer" && <button type="button" className="btn-line" disabled={busyHere} onClick={() => setAsk("offer")}>{n > 0 ? "Offer seats instead" : "Offer seats"}</button>}
           {c.status === "Planned" && c.seats === "offer" && <button type="button" className="btn-line" disabled={busyHere} onClick={() => void go(false, "No more seats are offered. Everyone who has a place keeps it.")}>Stop offering seats</button>}
           {c.status === "Planned" && <a className="go" href={`/resiliency/next?cohort=${encodeURIComponent(c.id)}`} onClick={onLink}>See who is expected</a>}
         </p>
@@ -446,7 +446,7 @@ function Emails({ c, d: { firstNotices }, busy, run }: Panel) {
   const go = async (on: boolean, done: string) => { if (await run(() => setupApi.emails(c, on), done)) setAsk(false); };
   const list = (
     <ul className="cs-what">
-      {firstNotices && <li>a notice 7 days before the first class, and another that morning</li>}
+      {firstNotices && <li>a notice on the morning of the first class, and one 7 days before for anyone who was already in it by then</li>}
       <li>a reminder at {clockWords(REMINDER_AT)} on each class day, with their own Zoom link</li>
       <li>a short feedback email each week</li>
       <li>their team in Week 1, and their check-ins after the class ends</li>
