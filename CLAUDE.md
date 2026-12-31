@@ -122,7 +122,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   for a gift, never put a value on donated goods, and never email a thank-you for a payment the website receipt covers.
   "Payments to sort" is one list of every year (`WCF_Giving.waiting`): the overview, `/work` and the page count that same list. The overview's
   thank-you count is the Thank-yous list's. Staff can also write one email to one donor, or start from a saved one (Seth, Dec 28 2026: "our own unique thank yous";
-  `src/components/ThanksWords.tsx`): their words only, never an amount or the tax wording. Picking a saved one for a rule copies it; only a super admin changes a rule. The attorney's tax paragraph changes only when WCF says so. Agents get none of it; the log gets the step and record only.
+  `src/components/ThanksWords.tsx`). It can name one gift (Seth, Dec 31 2026: "Connect donation amounts and auto search to thank you feature"): staff find the donor as they type
+  (`WCF_Giving.find`, among people who gave) and one sentence with the amount and date comes from the record. Salesforce alone writes it (`WCF_Thanks.says`), nobody types it, and nothing goes if the gift changed.
+  It never has the tax wording and always says it isn't a tax receipt. Picking a saved one for a rule copies it; only a super admin changes a rule. The attorney's tax paragraph changes only when WCF says so. Agents get none of it; the log gets the step and record only.
 - Store orders (`worker/store.ts`, Apex `WCF_AppStore`): WCF Store Orders permission set only. The website shop is read
   only through WCF's own add-on on the site (`website/app-orders.php`, `worker/shop.ts`; secret `SHOP_ORDERS_KEY`, var
   `WC_URL`), never with a WooCommerce key. Orders stay in WooCommerce and nothing is copied here. The printed
