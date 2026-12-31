@@ -15,14 +15,22 @@ export type ChatTo = ChatGroup | "person";
 export const isTo = (x: unknown): x is ChatTo => x === "person" || (GROUPS as readonly unknown[]).includes(x);
 export const GROUP_LABEL: Record<ChatGroup, string> = { everyone: "All staff", ...TRACK_LABEL, leadership: "Leadership" };
 
-export const CHAT_VIEWS = [
-  { key: "all", label: "All messages" }, { key: "me", label: "For me to do" }, { key: "asked", label: "I asked" }, { key: "done", label: "Done" },
-] as const;
-/** board: everything written to everyone (Seth, Dec 28 2026: "a running message board that is all staff"). It has a page of its own. */
-export type ChatView = (typeof CHAT_VIEWS)[number]["key"] | "board";
-export const BOARD_HREF = "/team-chat/all-staff";
-export const chatView = (x: unknown): ChatView => CHAT_VIEWS.find((v) => v.key === x)?.key ?? "all";
-export const chatHref = (v: ChatView): string => (v === "all" ? "/team-chat" : v === "board" ? BOARD_HREF : `/team-chat?show=${v}`);
+/**
+ * Team chat's lists, each a tab of its own (Seth, Dec 31 2026: "Team chat split into tabs one tab all staff other individual messages"):
+ * what is to everyone (the All staff board), to one person, and to a responsibility. To do is the tab after them.
+ */
+export type ChatList = "board" | "people" | "groups";
+/** wide: the rest of its name, where there is room for it. A phone has none. */
+export const CHAT_LISTS: { key: ChatList; label: string; wide?: string }[] = [{ key: "board", label: "All staff" }, { key: "people", label: "Individual", wide: "messages" }, { key: "groups", label: "Groups" }];
+/** What the To do tab can show. */
+export const TODO_VIEWS = [{ key: "me", label: "For me to do" }, { key: "asked", label: "I asked" }, { key: "done", label: "Done" }] as const;
+export type ChatView = ChatList | (typeof TODO_VIEWS)[number]["key"];
+export const isChatView = (x: unknown): x is ChatView => [...CHAT_LISTS, ...TODO_VIEWS].some((v) => v.key === x);
+export const isChatList = (x: unknown): x is ChatList => CHAT_LISTS.some((v) => v.key === x);
+export const chatView = (x: unknown): ChatView => (isChatView(x) ? x : "board");
+export const chatHref = (v: ChatView): string => (v === "board" ? "/team-chat" : `/team-chat?show=${v}`);
+/** The list a message is on. */
+export const listOf = (to: ChatTo): ChatList => (to === "everyone" ? "board" : to === "person" ? "people" : "groups");
 
 /** text: null once its writer took it back. */
 export interface ChatWords { id: string; who: string; mine: boolean; text: string | null; at: string }
@@ -42,8 +50,9 @@ export interface ChatThread extends ChatWords {
   answers: ChatWords[];
   answered: number;
 }
-/** The All staff board from outside. news: new to this person. who wrote last, and when; null while it is empty. */
-export interface ChatBoard { total: number; news: number; who: string | null; mine: boolean; at: string | null }
+/** How many things on each list are new to this person. */
+export type ChatFresh = Record<ChatList, number>;
+export const allNew = (f: ChatFresh): number => f.board + f.people + f.groups;
 export interface ChatPerson { id: string; name: string; track: TrackKey | null }
 export interface ChatData {
   asOf: string;
@@ -51,14 +60,14 @@ export interface ChatData {
   /** The signed-in person's own track. null: leadership. */
   track: TrackKey | null;
   threads: ChatThread[];
-  /** On every view but "all": the things to do, in order. Each is in one of the threads. */
+  /** On the To do tab: the things to do, in order. Each is in one of the threads. */
   tasks: string[];
   /** How many there are in this view (messages, or things to do), and how many things wait on this person. */
   total: number;
   waiting: number;
-  /** Everything new to this person, the board included. */
-  news: number;
-  board: ChatBoard;
+  fresh: ChatFresh;
+  /** Salesforce has older messages than the ones this list was made from. */
+  older: boolean;
 }
 /** What became of the email about a new ask. null: none was due. */
 export type ChatTold = "sent" | "held" | "failed" | null;
