@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Reach_Ok_On__c</fullName>
+    <description>When they said WCF may use it.</description>
+    <label>May Reach Them Since</label>
+    <externalId>false</externalId>
+    <required>false</required>
+    <type>DateTime</type>
+</CustomField>

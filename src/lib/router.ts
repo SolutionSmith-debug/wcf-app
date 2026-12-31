@@ -104,6 +104,9 @@ export type Route =
   | { name: "teamChat"; show: ChatView }
   /** Sending feedback, or what everyone sent (admins). */
   | { name: "feedback"; tab: "send" | "all" }
+  /** What people write to WCF on Facebook, Instagram and LinkedIn, or how many each week (leadership); and one person's messages. */
+  | { name: "social"; tab: "list" | "numbers" }
+  | { name: "socialChat"; id: string }
   | { name: "person"; id: string }
   /** Two records of one person side by side (keep stays), and one merge from the request to undoing it. */
   | { name: "mergePair"; keep: string; gone: string }
@@ -231,6 +234,9 @@ export function parse(loc: Location): Route {
   if (p === "/team-chat/all-staff") return { name: "teamChat", show: "board" };
   if (p === "/team-chat") return { name: "teamChat", show: chatView(q.get("show")) };
   if (p === "/feedback") return { name: "feedback", tab: q.get("tab") === "all" ? "all" : "send" };
+  if (p === "/social") return { name: "social", tab: q.get("tab") === "numbers" ? "numbers" : "list" };
+  const sm = /^\/social\/([A-Za-z0-9]{15,18})$/.exec(p);
+  if (sm) return { name: "socialChat", id: sm[1] };
   if (p === "/people") return { name: "people", stage: stageOf(q.get("stage")) };
   const mg = /^\/merge\/([A-Za-z0-9]{15,18})(?:\/([A-Za-z0-9]{15,18}))?$/.exec(p);
   if (mg) return mg[2] ? { name: "mergePair", keep: mg[1], gone: mg[2] } : { name: "merge", id: mg[1] };

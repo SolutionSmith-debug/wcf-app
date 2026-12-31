@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Cleared_By__c</fullName>
+    <description>The safety responder who said so.</description>
+    <label>Looked After By</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>User</referenceTo>
+    <relationshipName>WCF_Social_Cleared</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

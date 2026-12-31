@@ -56,6 +56,7 @@ const AREAS = {
   boardNotes: { track: "leadership", label: "Board questions to answer", one: "board question to answer", many: "board questions to answer", page: "Board review", href: "/board" },
   registrations: { track: "leadership", label: "State registrations due", one: "state registration due", many: "state registrations due", page: "State registrations", href: "/state-registrations" },
   cards: { track: "leadership", label: "Card statements", one: "card statement to pay or add", many: "card statements to pay or add", page: "Card statements", href: "/finance/cards" },
+  social: { track: "community", label: "Social messages to answer", one: "social message to answer", many: "social messages to answer", page: "Social messages", href: "/social" },
   feedback: { track: "leadership", label: "Feedback to read", one: "piece of feedback to read", many: "pieces of feedback to read", page: "Feedback", href: "/feedback?tab=all" },
   invoices: { track: "leadership", label: "Instructor invoices", one: "instructor invoice to settle", many: "instructor invoices to settle", page: "Instructor invoices", href: "/finance/invoices" },
   formErrors: { track: "leadership", label: "Website form problems", one: "website form problem", many: "website form problems", page: "Systems", href: "/systems#ferr" },
@@ -78,6 +79,8 @@ export interface TodoItem {
   late: boolean;
   /** How many things this row stands for. */
   n: number;
+  /** Someone may need help now: Home says so above everything else. */
+  now?: true;
 }
 export interface TodoData {
   asOf: string;
@@ -115,9 +118,9 @@ export interface TodoGroup {
 }
 export interface TodoSection { track: TodoTrack; label: string; count: number; late: number; groups: TodoGroup[]; withOthers: number }
 
-/** Late first, then the soonest due, then the longest wait. */
+/** What can't wait at all, then late, then the soonest due, then the longest wait. */
 export function byUrgency(a: TodoItem, b: TodoItem): number {
-  return Number(b.late) - Number(a.late) || (a.due ?? "9999").localeCompare(b.due ?? "9999") || (a.since ?? "9999").localeCompare(b.since ?? "9999") || a.title.localeCompare(b.title);
+  return Number(b.now ?? false) - Number(a.now ?? false) || Number(b.late) - Number(a.late) || (a.due ?? "9999").localeCompare(b.due ?? "9999") || (a.since ?? "9999").localeCompare(b.since ?? "9999") || a.title.localeCompare(b.title);
 }
 
 /**
@@ -138,7 +141,7 @@ export function todoSections(d: TodoData, shop: TodoShop | null, show: TodoTrack
       if (TODO_AREAS[area].track !== key) continue;
       const rows = items.filter((i) => i.area === area).sort(byUrgency);
       if (rows.length === 0) continue;
-      groups.push({ area, count: sum(rows), late: sum(rows.filter((i) => i.late)), urgent: false, work: [], items: rows });
+      groups.push({ area, count: sum(rows), late: sum(rows.filter((i) => i.late)), urgent: rows.some((i) => i.now), work: [], items: rows });
     }
     const rank = (g: TodoGroup) => (g.urgent ? 0 : g.late > 0 ? 1 : 2);
     groups.sort((a, b) => rank(a) - rank(b));   // sort() is stable: ties keep the order above
@@ -155,7 +158,7 @@ export function todoSections(d: TodoData, shop: TodoShop | null, show: TodoTrack
 export function firstRows(g: Pick<TodoGroup, "work" | "items">, first: number): Pick<TodoGroup, "work" | "items"> {
   if (g.work.length + g.items.length <= first * 1.25) return { work: g.work, items: g.items };
   // Salesforce puts the longest wait first, so a call asked for today is the last row: it must not wait behind "Show all".
-  return { work: g.work.filter((w, i) => i < first || w.priority === 1 || callToday(w)), items: g.items.slice(0, first) };
+  return { work: g.work.filter((w, i) => i < first || w.priority === 1 || callToday(w)), items: g.items.filter((i, at) => at < first || i.now) };
 }
 const said = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const sum = (rows: TodoItem[]) => rows.reduce((n, i) => n + i.n, 0);
@@ -181,6 +184,9 @@ export const stillTrying = (d: TodoData): WorkItem[] => d.work.filter((w) => w.t
 
 /** Home's list: every follow-up that can't wait, in the order Salesforce gives (most urgent first). Never shortened. */
 export const needsToday = (d: TodoData): WorkItem[] => d.work.filter(callToday);
+
+/** Rows that aren't follow-ups and can't wait: Home names each one first. */
+export const needsNow = (d: TodoData): TodoItem[] => d.items.filter((i) => i.now);
 
 /** How many people that is: someone with two follow-ups is one person. An inquiry with no person's record counts on its own. */
 export const peopleIn = (work: WorkItem[]): number => new Set(work.map((w) => w.personId ?? w.id)).size;
@@ -209,11 +215,11 @@ const REASON_WORDS: Record<string, [one: string, many: string]> = {
 
 export interface RestLine { area: TodoArea; count: number; late: number; text: string; href: string }
 /**
- * Everything on their list that isn't in needsToday or stillTrying, one short line for each kind of work, by track. The tracks someone is on
+ * Everything on their list that isn't in needsNow, needsToday or stillTrying, one short line for each kind of work, by track. The tracks someone is on
  * come first, after what someone asked them for. A track with nothing waiting is left out.
  */
 export function restByTrack(d: TodoData, shop: TodoShop | null): { track: TodoTrack; label: string; lines: RestLine[] }[] {
-  const rest = { ...d, work: d.work.filter((w) => !callToday(w) && w.trying === null) };
+  const rest = { ...d, items: d.items.filter((i) => !i.now), work: d.work.filter((w) => !callToday(w) && w.trying === null) };
   const first = (t: TodoTrack) => t === "team" || d.tracks.includes(t);
   return todoSections(rest, shop, "yours").filter((s) => s.count > 0)
     .sort((a, b) => Number(first(b.track)) - Number(first(a.track)))

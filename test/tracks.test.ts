@@ -27,7 +27,7 @@ describe("what the menu offers", () => {
       resiliency: ["resiliency", "weeklyChecks"], facilitator: ["runClass"], k9: ["k9", "dogs", "handlerUploads", "handlerPractice", "training", "trainingSessions", "dogLessons"], community: ["largeEvents", "checkin", "eventSignups", "volunteers", "websiteEvents", "appEvents", "store"],
     };
     for (const t of TRACK_KEYS) {
-      for (const page of ["home", "teamChat", "work", "alerts", "time", "feedback", "summary", "people"]) expect([t, page, offered(on(t), page)]).toEqual([t, page, t !== "facilitator" || ["home", "teamChat", "time", "feedback"].includes(page)]);
+      for (const page of ["home", "teamChat", "social", "work", "alerts", "time", "feedback", "summary", "people"]) expect([t, page, offered(on(t), page)]).toEqual([t, page, t !== "facilitator" || ["home", "teamChat", "time", "feedback"].includes(page)]);
       for (const o of TRACK_KEYS) for (const page of own[o]) expect([t, page, offered(on(t), page)]).toEqual([t, page, o === t]);
       for (const page of ["development", "geography", "finance", "donorPages", "board", "systems", "staffAccess", "forum"]) expect([t, page, offered(on(t), page)]).toEqual([t, page, false]);
     }

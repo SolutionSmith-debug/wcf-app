@@ -40,7 +40,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - **Salesforce is the system of record.** D1 holds only sign-in data: staff sessions (tokens
   AES-GCM encrypted), staff profiles (name, login, linked record) with scrambled PINs, who wrote which Team chat message and whose a time entry is (never the words or a note), one-time OAuth state, member accounts (hashed password, hashed email
   address, Salesforce Contact Id, passkey public keys), member sessions, known devices, short-lived codes,
-  invitations (and, for a sign-up staff have to check, the name typed, encrypted until it's settled), slow-down counts, held emails (encrypted), photo and video storage counts, staff
+  invitations (and, for a sign-up staff have to check, the name typed, encrypted until it's settled), slow-down counts, held emails (encrypted), Facebook and Instagram messages Salesforce can't take yet (encrypted, a week at most), photo and video storage counts, staff
   last-visit times ("since you were last here"), the QuickBooks and Google mail connections' encrypted keys and an audit log. No copies of people's records. Drafts of member forms go to Salesforce, not D1.
 - R2 (`MEDIA`) holds dog handlers' training photos and videos, the videos on sponsorships and on community posts from WCF, and proof
   for the leaderboard until someone decides on it (or while its member shows the video), only (too big for Salesforce). Each has a
@@ -693,6 +693,21 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - The sender sees Sent, Being worked on or Closed: never who is on it. Closed never says something was fixed or turned down. Never a promise of an answer. The member page says it isn't for a crisis, and a watch phrase
   only shows the writer the crisis lines.
 - Under a shared login, "What you sent" goes by the activity log, so the `feedback.send` line needs the record's Id. Nothing is deleted. Never an agent tool, no export. The log gets the record and the step: never the words.
+
+## Social messages (A.J.'s plan, approved; Seth, Dec 30 2026: "Let's integrate this", "Connect Meta straight to our app")
+- `/social` (`src/pages/SocialPage.tsx`, `SocialChatPage.tsx`, `src/lib/social.ts`, `worker/social.ts`, Apex `WCF_AppSocial`): what people write to WCF's Facebook Page and Instagram account, for staff to answer. `/hooks/meta`
+  (`worker/social-hook.ts`, `social-meta.ts`, `social-menu.ts`, Apex `WCF_SocialService`) takes them in. Off unless `SOCIAL_INBOX` is "1". LinkedIn has no way in for WCF: staff add those by hand. Never anyone's personal messages.
+- One chat is one person on one platform, by the platform's own number for them. A name is never proof of who it is: nobody is matched to a record, or made one, by itself. Staff link one by hand, and nobody opens one linked to their own record.
+- Who sees which is by topic, in `WCF_AppSocial` alone: Resiliency (health too), Service dog and Community relations their own, leadership everything, class facilitators none. Something nobody has sorted is leadership's. No staff name is ever in this repo or told to
+  the person.
+- The menu's words are from the plan. A change to them, or to what someone agrees to about being contacted (`CONTACT_WORDS`, a new version), needs a yes from Seth or A.J. It never asks about health, never asks for records, never says someone is watching or when they
+  will answer (`COVERAGE_VERIFIED`), and always gives the crisis lines. Once a person at WCF has answered, it stays out of the chat.
+- Words on the community's watch list bring the crisis lines at once and put the chat with safety responders alone until one of them clears it: a Google Chat notice (counts only) and Home. This holds while Salesforce is down too.
+- Saved first, answered after. A second delivery adds nothing and says nothing twice. Meta gives up on an address after an hour of failures, so what Salesforce can't take yet is held (`hold`, `socialHeld`): never answer Meta with an error for a message we could keep.
+- An answer is sent once: Salesforce keeps it, `claim` guards the send. Meta takes one for 24 hours after someone's last message (7 days with `META_HUMAN_AGENT`): the page says so and never works around it.
+- Files people send are counted, never opened or kept. Words go after a year, or when their writer takes them back.
+- A row in a list says who, where from, what about and since when, never what was written. The numbers are counts by week, for leadership, and never say how fast one person answers.
+- Never an agent tool, no export. The activity log gets the chat and the step: never the words, a name or the topic.
 
 ## Reaching someone from a follow-up (Seth, Dec 23 2026: "message the user directly and automatically log an outreach")
 - Every open follow-up, wherever it is listed, shows the phone and email with Message and Log a call (`src/components/ReachOut.tsx`, `worker/reach.ts`,

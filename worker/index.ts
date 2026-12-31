@@ -128,6 +128,8 @@ import { backFor, isMark, safeReturn, staffMark } from "./staff-back";
 import { registrations } from "./registrations";
 import { roadmap } from "./roadmap";
 import { feedback } from "./feedback";
+import { social } from "./social";
+import { socialDaily, socialHeld, socialHook } from "./social-hook";
 import { memberFeedback } from "./member-feedback";
 import { websiteEvents } from "./website-events-routes";
 import { mockMyTrack, myTrack } from "./my-track";
@@ -659,6 +661,8 @@ app.route("/api/registrations", registrations);
 app.route("/api/roadmap", roadmap);
 // Feedback: everyone with the staff app sends it, any admin reads what members and staff sent (feedback.ts).
 app.route("/api/feedback", feedback);
+// Social messages: what people write to WCF on Facebook, Instagram and LinkedIn, read and answered by staff (social.ts).
+app.route("/api/social", social);
 // Class attendance and make-ups on the Resiliency page (attendance.ts).
 app.route("/api/attendance", attendanceStaff);
 // Staff time: My time for everyone, Spending for super admins (time.ts).
@@ -725,6 +729,9 @@ app.route("/api/agents", agentsApi);
 app.route("/", agentOAuth);
 app.route("/mcp", mcp);
 
+// Messages to WCF's Facebook Page and Instagram account, sent here by Meta and signed (social-hook.ts).
+app.route("/hooks/meta", socialHook);
+
 app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
 
 // The 3D app's own files, behind the staff sign-in. Before the static files below, which anyone can load.
@@ -766,6 +773,7 @@ export default {
       await step("chat", () => chatDaily(env));
       await step("mark", () => markDaily(env));
       await step("books", () => booksDaily(env));
+      await step("social", () => socialDaily(env));
     } else if (ctl.cron === HOURLY) {
       await step("prune", () => prune(env));
       await step("watch", () => runWatch(env));
@@ -776,6 +784,7 @@ export default {
     } else {
       // Urgent follow-ups first: they matter most if the run is cut short.
       await step("urgent", () => pollUrgent(env));
+      await step("social", () => socialHeld(env));
       await step("interest", () => pollInterest(env));
       // How much of Salesforce's calls for the day are used, every 5 minutes.
       if (new Date(ctl.scheduledTime).getUTCMinutes() % 5 === 0) await step("room", () => lookAtRoom(env));

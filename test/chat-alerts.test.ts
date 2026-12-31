@@ -27,6 +27,8 @@ interface Posted { space: string; text: string }
 let items: unknown[] = [];
 /** What a moderator still has to read; undefined = a Salesforce from before the community notices. */
 let community: unknown[] | undefined;
+/** Facebook and Instagram messages a safety responder still has to look after; undefined = a Salesforce from before them. */
+let social: unknown[] | undefined;
 let feeds: Record<string, unknown> = {};
 let chatStatus = 200;
 let sfStatus = 200;
@@ -46,7 +48,7 @@ function fakes(sf = SF) {
   posted = [];
   return outside((u, init) => {
     if (u.href === `${sf}/services/oauth2/token`) return json({ access_token: "svc-1", instance_url: sf });
-    if (u.origin === sf && u.pathname === "/services/apexrest/wcfchatalerts/v1/urgent") return sfStatus === 200 ? json({ asOf: "x", items: paged ? onePage(items as Opened[], u) : items, community }) : json({ error: "x" }, sfStatus);
+    if (u.origin === sf && u.pathname === "/services/apexrest/wcfchatalerts/v1/urgent") return sfStatus === 200 ? json({ asOf: "x", items: paged ? onePage(items as Opened[], u) : items, community, social }) : json({ error: "x" }, sfStatus);
     if (u.origin === sf && u.pathname === "/services/apexrest/wcfchatalerts/v1/feeds") return sfStatus === 200 ? json(feeds) : json({ error: "x" }, sfStatus);
     if (u.origin === sf && u.pathname === "/services/apexrest/wcfchatalerts/v1/checkins-again") {
       handedInAgain.push(`${init?.method} ${String(init?.body)}`);
@@ -72,6 +74,7 @@ beforeEach(async () => {
   for (const t of ["app_state", "chat_seen", "audit_log", "outbox"]) await env.DB.exec(`DELETE FROM ${t}`);
   items = [];
   community = undefined;
+  social = undefined;
   feeds = {};
   chatStatus = 200;
   sfStatus = 200;
@@ -190,6 +193,65 @@ describe("community posts a moderator has to read (Seth, Dec 29 2026)", () => {
     await pollUrgent(e);
     expect(posted).toHaveLength(2);
     expect(posted[1].text).toBe(`Test site: *Member community:* 1 post was reported. A moderator needs to read it.\n<${APP}/member-community|Open Member community>`);
+  });
+});
+
+describe("someone writing on Facebook or Instagram who may need help now", () => {
+  const LIVE = "https://example.my.salesforce.com", live = makeEnv({ ...e, SF_MEMBER_URL: LIVE });
+  const CHAT = "a0XWK0000000AAAAAA", at = (id: string, minsAgo: number, more: Record<string, unknown> = {}) => {
+    const i = item(id, "social_urgent", minsAgo, { routed: undefined, ...more });
+    return { ...i, key: `${id}-${Date.parse(i.openedOn)}` };
+  };
+
+  it("pings the safety space with how many and a link, once for each time they write", async () => {
+    fakes(LIVE);
+    await startAt(60);
+    social = [at(CHAT, 2, { name: "Pat Example", text: "the words" })];
+    await pollUrgent(live);
+    expect(posted).toEqual([{ space: "TESTSAFETY", text: `<users/all> *1 message on Facebook or Instagram* matched a watch phrase. A safety responder needs to read it now.\n<${APP}/social|Open Social messages>` }]);
+    expect(await log("chat.notice")).toEqual([{ actor_name: "Google Chat", outcome: "ok", detail: "safety space: 1 social message" }]);
+    await pollUrgent(live);
+    expect(posted).toHaveLength(1);
+    // Looked after, and then they write again.
+    social = [at(CHAT, 0), at("a0XWK0000000BBBBBB", 0)];
+    await pollUrgent(live);
+    expect(posted).toHaveLength(2);
+    expect(posted[1].text).toContain("*2 messages on Facebook or Instagram* matched a watch phrase. A safety responder needs to read them now.");
+  });
+
+  it("pings once when other kinds come with it, and tries again when Chat refuses", async () => {
+    fakes(LIVE);
+    await startAt(60);
+    social = [at(CHAT, 1)];
+    community = [item("a3XWK0000000AAAAAA", "post_flagged", 1)];
+    chatStatus = 500;
+    await pollUrgent(live);
+    expect(await seen()).toBe(0);
+    chatStatus = 200;
+    await pollUrgent(live);
+    expect(posted[1].text.split("<users/all>")).toHaveLength(2);
+    expect(posted[1].text).toContain("Member community");
+    expect(await seen()).toBe(2);
+  });
+
+  it("never goes to another space, and skips what isn't one", async () => {
+    fakes(LIVE);
+    await startAt(60);
+    social = [at(CHAT, 1, { space: "systems" }), item(CHAT, "social_urgent", 1), at(CHAT, 1, { kind: "social_nice" }), null];
+    await pollUrgent(live);
+    expect(posted).toEqual([]);
+  });
+
+  it("on a sandbox: quiet about what already waits, then says it is the test site and pings nobody", async () => {
+    fakes();
+    await startAt(60);
+    community = [];
+    social = [at(CHAT, 5)];
+    await pollUrgent(e);
+    expect(posted).toEqual([]);
+    social = [...social, at("a0XWK0000000BBBBBB", 0)];
+    await pollUrgent(e);
+    expect(posted.map((p) => p.text)).toEqual([`Test site: *1 message on Facebook or Instagram* matched a watch phrase. A safety responder needs to read it now.\n<${APP}/social|Open Social messages>`]);
   });
 });
 
