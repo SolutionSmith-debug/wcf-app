@@ -99,6 +99,11 @@ public without sharing class WCF_CohortSeats {
                 ORDER BY Cohort_Wait_Since__c ASC NULLS LAST, CreatedDate ASC, Id ASC LIMIT 2000];
     }
 
+    /** Waiting, but with no email address: the welcome and the Zoom link have nowhere to go, so they are in no list until staff add one. */
+    public static Integer waitingWithoutEmail() {
+        return [SELECT COUNT() FROM Contact WHERE Interest_Status__c = :AWAITING AND Email = null AND npsp__Do_Not_Contact__c = false AND npsp__Deceased__c = false];
+    }
+
     /** The waiting queue for one cohort, longest verified wait first (people who already had an offer for it, or can't start then, are left out). */
     public static List<Contact> queueFor(Id cohortId) {
         List<Cohort__c> cs = [SELECT Start_Date__c, Session_1_Date__c FROM Cohort__c WHERE Id = :cohortId];

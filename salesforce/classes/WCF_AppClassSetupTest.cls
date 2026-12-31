@@ -101,6 +101,7 @@ private class WCF_AppClassSetupTest {
     @IsTest static void everyoneWaitingGoesInFromSevenDaysBefore() {
         Test.setMock(HttpCalloutMock.class, new WCF_AppTestRoles.QuietZoom());
         List<Contact> two = twoWaiting();
+        insert new Contact(FirstName = 'Cy', LastName = 'ZZTEST Place', Interest_Status__c = 'Awaiting Cohort');
         Cohort__c soon = existing('ZZTEST Setup J', 'Planned', TODAY_ET.addDays(7));
         update new Cohort__c(Id = soon.Id, Capacity__c = 1);
         User u = WCF_AppTestRoles.staff('setup', PERMS);
@@ -109,6 +110,7 @@ private class WCF_AppClassSetupTest {
             System.assertEquals(1, ((List<Object>) w.get('people')).size(), 'one seat');
             System.assertEquals('Ava ZZTEST Place', ((Map<String, Object>) ((List<Object>) w.get('people'))[0]).get('name'));
             System.assertEquals(true, (Integer) w.get('others') >= 1);
+            System.assertEquals(true, (Integer) w.get('noEmail') >= 1, 'nobody without an email address is left out quietly');
             says(409, 'not_waiting', call('POST', 'place', step(k, new Map<String, Object>{ 'person' => two[1].Id })));
             says(400, 'bad_request', call('POST', 'place', step(k, new Map<String, Object>{ 'person' => soon.Id })));
             Test.startTest();

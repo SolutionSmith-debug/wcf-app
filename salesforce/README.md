@@ -1309,7 +1309,8 @@ A whole Resiliency class from the app: its name, seven dates, time, teacher and 
 - `classes/WCF_AppClassSetup.cls` (`/wcfapp/v1/class-setup/*`): `board`, `create`, `details`, `schedule`, `quiet`, `waiting`, `place`, `seats`, `emails`, `start`, `remove`. Same role as class planning
   (`WCF_AppNextClass.allowed()`), and `permissionsets/WCF_Class_Staff` opens the class. No new fields or objects.
 - Every change names the class as the page showed it (`stamp`); when someone changed it since, it is refused (`changed`).
-- "Put everyone in the class" (`waiting`, then `place` for one person at a time; `WCF_CohortSeats.everyoneFor` and `place`): whoever holds a place, then the longest waits whose dates fit, while there are seats. Each gets the welcome email.
+- "Put everyone in the class" (`waiting`, then `place` for one person at a time; `WCF_CohortSeats.everyoneFor` and `place`): whoever holds a place, then the longest waits whose dates fit, while there are seats. Each gets the welcome email. `waiting` also counts
+  who is waiting with no email address (`noEmail`): they can't be put in a class until staff add one.
   The offer is accepted for them with `Class_Time_Confirmed__c` left off, because nobody asked them. Someone already in the class stays and gets nothing twice. `place` and `seats` answer `too_early` until 7 days before the first class.
 - What the org does by itself after a step, in flows and classes that are not in this repo: a new class gets a Mailchimp list; an enrollment sends the welcome email and, once there is a Zoom meeting, the person's own Zoom link;
   `Automation_Enabled__c` makes the Zoom meeting and sends the reminders (flow `WCF_Session_Reminder`, 5 PM Eastern on a class day, which also starts a Planned class) and feedback emails; new dates or a new time send everyone the new schedule 30 minutes later (`Schedule_Notice_Due__c`, which `quiet` clears).
@@ -1317,6 +1318,7 @@ A whole Resiliency class from the app: its name, seven dates, time, teacher and 
   It sends only where someone ran `WCF_CohortStartNotices.schedule()` (8 AM Eastern, every day), which `board` says in `firstNotices`. That emails real people: only with Seth's yes.
 - **In the sandbox** a class made in the app gets a Mailchimp number no list has (`TEST_LIST`), because one without a number would make a real list in WCF's Mailchimp. Turning class emails on, or "Set up Zoom", makes a real Zoom meeting:
   test with a class whose name starts with ZZTEST and nobody real in it, then delete the meeting.
+- The first person put in a class after a save to Salesforce took 17 seconds (Dec 31 2026, later ones half a second), so the Worker waits a minute for these steps, and the page asks once more about someone when no answer came.
 - Deploy order: `WCF_CohortStartNotices`, `WCF_CohortSeats`, `WCF_AppClassSetup`, the permission set, then the tests.
 
 ## Running a class (Seth, Dec 23 2026)
