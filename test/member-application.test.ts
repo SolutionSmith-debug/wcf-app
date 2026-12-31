@@ -94,6 +94,12 @@ describe("filling it in", () => {
     expect(r).toMatchObject({ status: "draft", answers: GOOD, canPay: true, form: { version: "t1" }, files: [{ slot: "dd214", size: 9, type: "pdf" }], me: { lastName: "Example", phone: "" } });
     expect(JSON.stringify(r)).not.toMatch(/leak|a0XWK|_sign|003WK0000000AAAAAA"?,"?contactId/);
   });
+  it("says so when WCF needs a new one from someone who applied on an old form", async () => {
+    const b = await member();
+    expect((await (await b.go(P)).json<Record<string, unknown>>()).again).toBe(false);
+    sf.of(CONTACT_A).again = true;
+    expect(await (await b.go(P)).json()).toMatchObject({ status: "none", again: true, sentOn: null });
+  });
   it("saves cleaned answers", async () => {
     const b = await member();
     expect(await b.post(`${P}/save`, { answers: { name: "Ann", evil: "x" } })).toEqual({ status: 200, body: { savedOn: "2026-12-21T20:00:00Z", rev: "page.1" } });

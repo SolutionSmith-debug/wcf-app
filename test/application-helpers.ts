@@ -34,7 +34,7 @@ export const GOOD: Answers = { name: "Ann", pets: "No", certify: true, signedNam
 export const PDF = new TextEncoder().encode("%PDF-1.7 test");
 export const JPG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 
-interface Draft { status: "none" | "draft" | "paying" | "submitted"; answers: Record<string, unknown>; files: { slot: string; size: number; type: string }[]; ref: string | null; rev?: string | null; stuck?: string | null; why?: unknown; sent?: unknown }
+interface Draft { status: "none" | "draft" | "paying" | "submitted"; answers: Record<string, unknown>; files: { slot: string; size: number; type: string }[]; ref: string | null; rev?: string | null; stuck?: string | null; why?: unknown; sent?: unknown; again?: boolean }
 /** Stands in for WCF_MemberApplication, keyed by Contact like the real one. */
 export class FakeSalesforce {
   drafts = new Map<string, Draft>();
@@ -93,7 +93,7 @@ export class FakeSalesforce {
     const d = this.of(contact), open = d.status === "draft" || d.status === "paying";
     return {
       contactId: this.lie ?? contact, status: d.status, answers: open ? { ...d.answers, _sign: { ip: "leak" } } : {}, files: open ? d.files : [], draftId: open ? DRAFT_ID : null,
-      paymentRef: d.status === "paying" ? d.ref : null, stuckSince: d.stuck ?? null, savedOn: open ? "2026-12-21T20:00:00Z" : null, rev: open ? d.rev ?? null : null, sentOn: d.status === "submitted" ? "2026-12-21T21:00:00Z" : null,
+      paymentRef: d.status === "paying" ? d.ref : null, stuckSince: d.stuck ?? null, savedOn: open ? "2026-12-21T20:00:00Z" : null, rev: open ? d.rev ?? null : null, sentOn: d.status === "submitted" ? "2026-12-21T21:00:00Z" : null, again: d.status !== "submitted" && d.again === true,
       stage: "staff leak", me: { firstName: contact, lastName: "Example", email: "ann@example.org", phone: null, notes: "staff leak" },
     };
   }

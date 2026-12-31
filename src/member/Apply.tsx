@@ -9,29 +9,24 @@ import { CONTACT_EMAIL } from "../legal/links";
 import { memberApi, memberError, problemsIn } from "./api";
 import { isSignedOut } from "./keep-page";
 import { Field, FileField, GroupField, NoteBox, Rich } from "./fields";
-import { MemberFrame, Message, NoticesChanged, StillThere, useAction } from "./parts";
 import { DOG_FORM } from "../lib/form-time";
 import { useFormTime } from "./useFormTime";
-import { useStaySignedIn } from "./useStaySignedIn";
-import { useMe, usePlace } from "./useWho";
 
 const Mail = () => <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>;
 const idOf = (key: string) => `q-${key}`;
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** A member's own service dog application: load it, then show the part that fits where it stands. */
-export function Apply({ session, onEnd, refresh }: { session: MemberSessionInfo; onEnd: (why: string) => void; refresh: () => Promise<void> }) {
+/**
+ * A member's own service dog application: load it, then show the part that fits where it stands. It is the Service dog tab
+ * of everyone coming into the Resiliency Program until they have a dog (Seth, Dec 31 2026), so it has the same menu as every page.
+ * beforeOut: saves whatever is on screen. The frame calls it before signing out.
+ */
+export function Apply({ session, onEnd, beforeOut }: { session: MemberSessionInfo; onEnd: (why: string) => void; beforeOut: { current: () => Promise<unknown> } }) {
   const [data, setData] = useState<ApplicationData | null>(null);
   /** Counts loads, so a fresh load starts a fresh editor. */
   const [round, setRound] = useState(0);
   const [problem, setProblem] = useState<string | null>(null);
   const [news, setNews] = useState<string | null>(null);
-  const out = useAction(memberError);
-  const { minutesLeft, cant, stay } = useStaySignedIn(session.idleSeconds, onEnd);
-  // For the menu beside it. Without an answer nothing about a program shows there; the application itself never waits.
-  const who = useMe(onEnd), place = usePlace(who.me?.program === true);
-  // Saves whatever is on screen. Set by the editor.
-  const beforeOut = useRef<() => Promise<unknown>>(async () => undefined);
 
   const load = useCallback(() => {
     setProblem(null);
@@ -44,38 +39,20 @@ export function Apply({ session, onEnd, refresh }: { session: MemberSessionInfo;
 
   const merge = useCallback((v: ApplicationView, text: string | null = null) => {
     setNews(text);
-    setData((d) => (d ? { ...d, status: v.status, answers: v.answers, files: v.files, savedOn: v.savedOn, rev: v.rev, sentOn: v.sentOn } : d));
+    setData((d) => (d ? { ...d, status: v.status, answers: v.answers, files: v.files, savedOn: v.savedOn, rev: v.rev, sentOn: v.sentOn, again: v.again } : d));
   }, []);
-  const signOut = useCallback(() => {
-    void out.run(async () => {
-      await beforeOut.current().catch(() => undefined);
-      await memberApi.signOut();
-      onEnd("out");
-    });
-  }, [out, onEnd]);
 
-  // The privacy notice covers health answers and uploads, so it comes before the form.
-  if (session.noticesChanged) {
-    return (
-      <MemberFrame title="My application" onSignOut={signOut} sample={session.sampleData} shared={session.sharedAccount} menu="apply" program={who.me?.program === true} place={place}>
-        <h1>Before you carry on</h1>
-        <Message msg={out.msg} />
-        <NoticesChanged version={session.notices} refresh={refresh} />
-        {minutesLeft !== null && <StillThere minutes={minutesLeft} cant={cant} msg={out.msg} onStay={stay} onOut={signOut} />}
-      </MemberFrame>
-    );
-  }
+  // The privacy notice covers health answers and uploads, so it comes before the form. The frame shows what to agree to.
+  if (session.noticesChanged) return <><h1>Before you carry on</h1><p>Your application opens here once you&rsquo;ve agreed to the notices above.</p></>;
   return (
-    <MemberFrame title="My application" onSignOut={signOut} sample={session.sampleData} shared={session.sharedAccount} menu="apply" program={who.me?.program === true} place={place}>
-      <Message msg={out.msg} />
+    <>
       {!data && !problem && <p className="empty" role="status">Loading…</p>}
       {problem === "off" && <><h1>Application</h1><p className="notice-plain">Applications aren&rsquo;t open here yet. Questions? Email <Mail />.</p></>}
       {problem === "down" && <><h1>Application</h1><p className="error" role="alert">We can&rsquo;t open your application right now. Anything you saved is safe. <button type="button" className="link-btn" onClick={load}>Try again</button></p></>}
       {data?.status === "submitted" && <Sent on={data.sentOn} />}
       {data?.status === "paying" && <Paying form={data.form} onChange={merge} onEnd={onEnd} />}
       {data && (data.status === "draft" || data.status === "none") && <Editor key={round} data={data} news={news} onChange={merge} beforeOut={beforeOut} reload={load} />}
-      {minutesLeft !== null && <StillThere minutes={minutesLeft} cant={cant} msg={out.msg} onStay={stay} onOut={signOut} />}
-    </MemberFrame>
+    </>
   );
 }
 
@@ -293,6 +270,9 @@ function Editor({ data, news, onChange, beforeOut, reload }: {
         {saved.kind === "failed" ? <>{saved.out ?? "Your latest answers aren’t saved yet. We’ll keep trying."} <button type="button" className="link-btn" onClick={() => void save().catch(() => undefined)}>Try now</button></>
           : saved.kind === "saving" ? "Saving…" : saved.at ? `Saved ${shortDate(saved.at)}, ${timeOfDay(saved.at)}` : "We save your answers as you go."}
       </p>}
+      {data.again && (step === 1 || step === review) && (
+        <p className="notice-plain">WCF needs a new application from you. The one you sent before came in on an older form, and some of it is missing. If we emailed you a waiver code, type it in the part about the fee and there&rsquo;s nothing to pay.</p>
+      )}
       {parts}
       {section ? (
         <Part key={section.key} form={form} section={section} answers={answers} files={files} email={data.me.email} left={left.filter((p) => p.section === section.key)} checked={checked.has(step)}

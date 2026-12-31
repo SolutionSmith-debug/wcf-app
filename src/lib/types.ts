@@ -295,6 +295,8 @@ export interface ApplicationView {
   /** Marks the newest saved copy (AppWindow). */
   rev: string | null;
   sentOn: string | null;
+  /** WCF has an application from them on an old form, with answers missing, and needs a new one. */
+  again: boolean;
 }
 /** One open window of the application: a random name of its own, and the newest copy it knows. An older one saves nothing. */
 export interface AppWindow { tab: string; seen: string | null }

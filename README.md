@@ -459,6 +459,9 @@ Stripe's own balance.
 | `BOOKS_FROM` (var) | practice only: unix seconds to start from: just after a payout that emptied the Stripe balance |
 
 ## The application fee
+People apply in the app (`/member/apply`), and the website's pages about service dogs send them there. Someone in a program gets the line "Service dog" in
+their menu until they are matched with a dog; signed out, the page asks them to sign in and says where someone new starts.
+
 The service dog application's fee is paid on Stripe's own page, cards only. The amount and its name are in the form in Salesforce
 (`WCF_DogApplicationForm`), never here. There is no webhook to set up: the app asks Stripe when the person comes back, and every 10
 minutes for anyone who paid and closed the page. The payment carries the draft's id, so the QuickBooks page files it as a service dog

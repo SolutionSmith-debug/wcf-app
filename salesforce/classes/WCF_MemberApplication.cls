@@ -187,23 +187,35 @@ global without sharing class WCF_MemberApplication {
             'draftId' => mine ? d.Id : null, 'paymentRef' => status == 'paying' ? d.Payment_Ref__c : null,
             'stuckSince' => status == 'paying' ? WCF_AppApi.iso(d.Stuck_Since__c) : null,
             'savedOn' => mine ? WCF_AppApi.iso(d.LastModifiedDate) : null, 'rev' => mine ? d.Revision__c : null,
-            'sentOn' => status == 'submitted' ? WCF_AppApi.iso(sentOn) : null,
+            'sentOn' => status == 'submitted' ? WCF_AppApi.iso(sentOn) : null, 'again' => status != 'submitted' && askedAgain(c.Id),
             'me' => new Map<String, Object>{ 'firstName' => c.FirstName, 'lastName' => c.LastName, 'email' => c.Email,
                 'phone' => String.isNotBlank(c.MobilePhone) ? c.MobilePhone : String.isNotBlank(c.Phone) ? c.Phone : c.HomePhone }
         };
     }
 
-    /** The application WCF already has from this person, if any. A withdrawn one doesn't count, and neither does a form they only started. */
+    static List<WCF_Program__c> dogPrograms(Id cid) {
+        return [SELECT Id, Service_Dog_Stage__c, Signature_Date__c, Application_Submitted_Date__c FROM WCF_Program__c
+            WHERE Contact__c = :cid AND Is_Service_Dog_Program__c = true ORDER BY CreatedDate DESC LIMIT 20];
+    }
+    /** The application WCF already has from this person, if any. A withdrawn one doesn't count, and neither does a form they only started or one to do again. */
     static WCF_Program__c openApplication(Id cid) {
-        for (WCF_Program__c p : [SELECT Id, Service_Dog_Stage__c, Signature_Date__c, Application_Submitted_Date__c FROM WCF_Program__c
-                WHERE Contact__c = :cid AND Is_Service_Dog_Program__c = true ORDER BY CreatedDate DESC LIMIT 20]) {
-            if (p.Service_Dog_Stage__c == 'Withdrawn') continue;
-            if (!notSubmitted(p)) return p;
-        }
+        for (WCF_Program__c p : dogPrograms(cid)) if (p.Service_Dog_Stage__c != 'Withdrawn' && !notSubmitted(p)) return p;
         return null;
     }
+    /** WCF has an application from them that it needs again. */
+    static Boolean askedAgain(Id cid) {
+        for (WCF_Program__c p : dogPrograms(cid)) if (doAgain(p)) return true;
+        return false;
+    }
+    /**
+     * One from the website's older forms: it was never signed, and answers are missing. WCF asked those people for a new one
+     * (Seth, Dec 19 2026), which goes on the same record, as it did on the website. Once an interview or a decision follows, it stands.
+     */
+    public static Boolean doAgain(WCF_Program__c p) {
+        return p.Signature_Date__c == null && WCF_ServiceDogPipeline.SUBMITTED_STAGES.contains(p.Service_Dog_Stage__c);
+    }
     static Boolean notSubmitted(WCF_Program__c p) {
-        return (p.Service_Dog_Stage__c == null || p.Service_Dog_Stage__c == 'Registration Started') && p.Signature_Date__c == null && p.Application_Submitted_Date__c == null;
+        return doAgain(p) || ((p.Service_Dog_Stage__c == null || p.Service_Dog_Stage__c == 'Registration Started') && p.Signature_Date__c == null && p.Application_Submitted_Date__c == null);
     }
 
     static WCF_App_Draft__c find(Id cid, Boolean lock) {
@@ -479,7 +491,7 @@ global without sharing class WCF_MemberApplication {
         no.about(CONTACT_FIELDS, '');
         try { update k; } catch (DmlException e) { throw no.of(e); }
 
-        // The web form's first Save can leave a "Registration Started" record: finish that one instead of making a second.
+        // The web form's first Save can leave a "Registration Started" record, and one from an older form is done again: use that record instead of making a second.
         WCF_Program__c p = new WCF_Program__c(Contact__c = c.Id);
         for (WCF_Program__c x : [SELECT Id, Service_Dog_Stage__c, Signature_Date__c, Application_Submitted_Date__c FROM WCF_Program__c
                 WHERE Contact__c = :c.Id AND Is_Service_Dog_Program__c = true ORDER BY CreatedDate DESC LIMIT 1]) if (notSubmitted(x)) p = new WCF_Program__c(Id = x.Id);
@@ -492,6 +504,8 @@ global without sharing class WCF_MemberApplication {
         p.ESignature_Completed_Date__c = signedOn;
         p.Start_Date__c = WCF_TrackChecklist.et(signedOn);
         p.Signature_IP__c = sign.get('ip') == null ? null : String.valueOf(sign.get('ip')).left(45);
+        // One done again needs its own report for staff.
+        p.Last_Application_Report_Sent__c = null;
         p.Provider_Letter_Provided__c = sign.get('files') instanceof List<Object> && ((List<Object>) sign.get('files')).contains('providerForm');
         if (payment != null) {
             p.Application_Fee_Paid__c = Decimal.valueOf(String.valueOf(payment.get('cents'))) / 100;

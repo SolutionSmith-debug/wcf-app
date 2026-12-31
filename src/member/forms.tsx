@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError } from "../lib/api";
 import { titleClass } from "../lib/format";
 import { onLink } from "../lib/router";
-import { CONTACT_EMAIL } from "../legal/links";
+import { CONTACT_EMAIL, SITE } from "../legal/links";
 import { PHONE_ICON } from "../lib/phone-icon";
 import { REAL_WCF } from "../lib/real-wcf";
 import { memberApi, memberError } from "./api";
@@ -14,7 +14,7 @@ import { toJpeg } from "./photo-crop";
 import { PhotoPicker, PhotoWho, photoError, type Picked } from "./PhotoPicker";
 import { boxProblems } from "../lib/new-account";
 import { OfferPasskey, offersPasskey } from "./OfferPasskey";
-import { Agree, BotAsks, CodeField, EmailField, MemberFrame, Message, NewPassword, PasswordField, SharedDevice, useAction, useBoxes } from "./parts";
+import { Agree, BotAsks, CodeField, EmailField, MemberFrame, Message, NewPassword, OutLink, PasswordField, SharedDevice, useAction, useBoxes } from "./parts";
 
 const ENDED: Record<string, string> = {
   idle: "You were signed out after 30 minutes without activity, to keep your information private.",
@@ -34,7 +34,8 @@ export function StepHeading({ children, move }: { children: string; move: boolea
   return <h1 ref={ref} tabIndex={-1} className={titleClass(children)}>{children}</h1>;
 }
 
-export function SignIn({ ended, onIn }: { ended: string | null; onIn: () => Promise<void> }) {
+/** applying: they came for the service dog application, as the buttons on WCF's website send people here (Seth, Dec 31 2026). */
+export function SignIn({ ended, onIn, applying = false }: { ended: string | null; onIn: () => Promise<void>; applying?: boolean }) {
   const [step, setStep] = useState<"password" | "code">("password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -87,7 +88,8 @@ export function SignIn({ ended, onIn }: { ended: string | null; onIn: () => Prom
   }
   return (
     <MemberFrame title="Sign in" narrow back={false}>
-      <h1>Member sign-in</h1>
+      <h1>{applying ? "Service dog application" : "Member sign-in"}</h1>
+      {applying && !ended && <p>Sign in to your WCF account and your application opens. We save your answers as you go, so you can stop and come back.</p>}
       {ended && ENDED[ended] && !a.msg && <p className="notice-plain" role="status">{ENDED[ended]}</p>}
       <form className="stack" onSubmit={signIn}>
         <Message msg={a.msg} />
@@ -108,6 +110,7 @@ export function SignIn({ ended, onIn }: { ended: string | null; onIn: () => Prom
       )}
       <div className="panel">
         <h2>New here?</h2>
+        {applying && <p>Every service dog team starts with the Resiliency Program. Send the short form on our website first, and we&rsquo;ll email you a code to create your account. The application is inside. <OutLink className="go" href={`${SITE}/resiliency-program-apply/`}>Start with the short form</OutLink></p>}
         <p>Did WCF send you an email with a code? <a className="go" href="/join" onClick={onLink}>Create your account</a></p>
         {open && <p>Want to volunteer, give, or hear about WCF events? You don&rsquo;t need a code. <a className="go" href="/signup" onClick={onLink}>Create a volunteer or donor account</a></p>}
       </div>

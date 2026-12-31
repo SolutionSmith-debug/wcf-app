@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { LegalDoc } from "../legal/content";
+import type { MemberMenuLine } from "./member-menu";
 import { REAL_WCF } from "./real-wcf";
 import { PHONE_ICON, type Phone } from "./phone-icon";
 import { isPeriod } from "./finance";
@@ -38,9 +39,10 @@ export type MemberPage = "home" | "class" | "workbook" | "checkin" | "checks" | 
  * handlerOnly pages show only to dog handlers (GET /api/member/handler); communityOnly pages show only where the member
  * community is switched on (the session's communityOpen), fitnessOnly the same for the Fitness page (fitnessOpen),
  * labsOnly for Blood work (labsOpen), shopOnly where the members' shop is (shopOpen), and bookOnly for the class workbook (workbookOpen).
+ * applyOnly is for people in a program who don't have a dog from WCF yet, where the application is open. Which lines someone gets: offered (member-menu.ts).
  * outreachOnly pages show only to volunteers WCF named for outreach (outreach in GET /api/member/me).
  */
-export const MEMBER_MENU: { page: MemberPage; href: string; label: string; programOnly?: boolean; handlerOnly?: boolean; communityOnly?: boolean; fitnessOnly?: boolean; labsOnly?: boolean; shopOnly?: boolean; bookOnly?: boolean; outreachOnly?: boolean }[] = [
+export const MEMBER_MENU: (MemberMenuLine & { page: MemberPage })[] = [
   { page: "home", href: "/member", label: "My steps" },
   { page: "class", href: "/member/class", label: "My class", programOnly: true },
   // What the class teaches and what they wrote, during the class and after it (Seth, Dec 29 2026).
@@ -63,6 +65,8 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; progr
   { page: "impact", href: "/member/impact", label: "Where the money goes" },
   { page: "shop", href: "/member/shop", label: "Shop", shopOnly: true },
   { page: "help", href: "/member/help", label: "Help near you" },
+  // Everyone coming into the Resiliency Program has a dog tab, and until they have a dog it is the application (Seth, Dec 31 2026).
+  { page: "apply", href: "/member/apply", label: "Service dog", programOnly: true, applyOnly: true },
   { page: "dog", href: "/member/dog", label: "My dog", programOnly: true, handlerOnly: true },
   { page: "practice", href: "/member/practice", label: "Training log", programOnly: true, handlerOnly: true },
   { page: "training", href: "/member/training", label: "Training lessons", programOnly: true, handlerOnly: true },
@@ -412,7 +416,6 @@ export function parse(loc: Location): Route {
   // A volunteer's own link for logging hours. Who it is for comes after the #, so it never reaches a server log.
   if (p === "/hours") return { name: "member", page: "hours" };
   if (p === "/member") return { name: "member", page: "home" };
-  if (p === "/member/apply") return { name: "member", page: "apply" };
   if (p === "/member/signin" || p === "/member/reset") return { name: "member", page: p === "/member/signin" ? "signin" : "reset" };
   const tm = /^\/member\/training\/(\d{1,2})$/.exec(p);
   if (tm && Number(tm[1]) <= 19) {

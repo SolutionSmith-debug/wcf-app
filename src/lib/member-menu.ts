@@ -3,10 +3,11 @@ import type { MemberPlace } from "./member-events";
 
 /**
  * The member menu by area (Seth, Dec 23 2026), in WCF's order. A new line in MEMBER_MENU needs a place here: a test checks.
+ * The application stands at the top, always in view, for someone without a dog; My dog takes its place once they have one.
  * My dog comes first: only dog handlers have it, and it is their daily work. `also` changes a name when that page is there.
  */
 export const MEMBER_AREAS: { id: string; label: string | null; pages: string[]; also?: { page: string; label: string } }[] = [
-  { id: "top", label: null, pages: ["home", "fitness", "leaderboard", "labs", "feedback"] },
+  { id: "top", label: null, pages: ["home", "apply", "fitness", "leaderboard", "labs", "feedback"] },
   { id: "dog", label: "My dog", pages: ["dog", "practice", "training"] },
   { id: "resiliency", label: "Resiliency", pages: ["class", "workbook", "checks", "checkin"] },
   { id: "community", label: "Community", pages: ["community", "graduates"] },
@@ -44,4 +45,22 @@ export function fits(page: string, place: MemberPlace | null | undefined): boole
   if (page === "workbook") return place?.resiliency === true && (place.checks || place.finished);
   if (page === "graduates") return place?.finished === true;
   return true;
+}
+
+/** One line of the member menu (MEMBER_MENU in router.ts, which says what each of these is for). */
+export interface MemberMenuLine { page: string; href: string; label: string; programOnly?: boolean; handlerOnly?: boolean; applyOnly?: boolean; communityOnly?: boolean; fitnessOnly?: boolean; labsOnly?: boolean; shopOnly?: boolean; bookOnly?: boolean; outreachOnly?: boolean }
+/** Who the menu is for, and what is switched on here (MemberFrame's props say what each one means). */
+export interface MenuFor {
+  /** The page they are on. */
+  at?: string;
+  program: boolean; place: MemberPlace | null | undefined; handler: boolean; apply: boolean;
+  community: boolean; fitness: boolean; labs: boolean; shop: boolean; book: boolean; outreach: boolean;
+}
+/** Whether this line is in their menu. The page someone is on always is, except a program page for someone in no program. */
+export function offered(x: MemberMenuLine, who: MenuFor): boolean {
+  if (x.programOnly && !who.program) return false;
+  if (x.page === who.at) return true;
+  if (x.programOnly && !fits(x.page, who.place)) return false;
+  return (!x.handlerOnly || who.handler) && (!x.applyOnly || who.apply) && (!x.communityOnly || who.community) && (!x.fitnessOnly || who.fitness)
+    && (!x.labsOnly || who.labs) && (!x.shopOnly || who.shop) && (!x.bookOnly || who.book) && (!x.outreachOnly || who.outreach);
 }
