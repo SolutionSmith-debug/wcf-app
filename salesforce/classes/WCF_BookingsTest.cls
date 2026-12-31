@@ -1,7 +1,8 @@
-/** Booking a time with WCF: only open times, one person to a time, only a person's own bookings, and each track its own in the Team Room. */
+/** Booking a time with WCF: a person asks with general times, the Team Room sets one, only a person's own requests, and each track its own. */
 @IsTest
 private class WCF_BookingsTest {
     static Integer pressed = 0;
+    static final String KEY1 = 'a'.repeat(32), KEY2 = 'b'.repeat(32);
     static final String MEET = 'https://us06web.zoom.us/j/12345678901?pwd=abc.1';
 
     @TestSetup
@@ -12,8 +13,7 @@ private class WCF_BookingsTest {
             kindOf('ZZTEST Dog talk', 'k9', 'everyone', 'zoom'), kindOf('ZZTEST Leadership talk', 'leadership', 'everyone', 'zoom') };
     }
     static WCF_Booking_Kind__c kindOf(String name, String track, String who, String how) {
-        return new WCF_Booking_Kind__c(Name = name, Track__c = track, Who__c = who, How__c = how, Link__c = how == 'zoom' ? MEET : null, Minutes__c = 30, Notice_Hours__c = 24, Days_Ahead__c = 14, On__c = true,
-            Hours__c = 'Mon 09:00-12:00; Tue 09:00-12:00; Wed 09:00-12:00; Thu 09:00-12:00; Fri 09:00-12:00; Sat 09:00-12:00; Sun 09:00-12:00');
+        return new WCF_Booking_Kind__c(Name = name, Track__c = track, Who__c = who, How__c = how, Minutes__c = 30, On__c = true);
     }
     static Id who(String last) { return [SELECT Id FROM Contact WHERE LastName = :('ZZTEST ' + last)].Id; }
     static Id kind(String name) { return [SELECT Id FROM WCF_Booking_Kind__c WHERE Name = :('ZZTEST ' + name)].Id; }
@@ -35,26 +35,29 @@ private class WCF_BookingsTest {
         return (Map<String, Object>) JSON.deserializeUntyped(said);
     }
     static Map<String, Object> mine(Id c) { return call('GET', '/wcfmemberbookings/v1/mine', new Map<String, String>{ 'contact' => c }, null, 200); }
-    static List<Object> times(Id c, Id k, String moving) {
-        Map<String, String> q = new Map<String, String>{ 'contact' => c, 'kind' => k };
-        if (moving != null) q.put('moving', moving);
-        return (List<Object>) call('GET', '/wcfmemberbookings/v1/times', q, null, 200).get('times');
+    static Map<String, Object> want(Id c, Id k, List<String> good) {
+        return new Map<String, Object>{ 'contact' => c, 'kind' => k, 'good' => good, 'note' => null, 'saveKey' => 'zztest-booking-key-' + String.valueOf(pressed++).leftPad(4, '0') };
     }
-    static Map<String, Object> want(Id c, Id k, Object at) {
-        return new Map<String, Object>{ 'contact' => c, 'kind' => k, 'startsAt' => at, 'note' => null, 'saveKey' => 'zztest-booking-key-' + String.valueOf(pressed++).leftPad(4, '0') };
-    }
-    static Map<String, Object> book(Map<String, Object> b, Integer expected) { return call('POST', '/wcfmemberbookings/v1/book', null, b, expected); }
-    /** One that is already there, without the page's steps: a test holds about four bookings made the whole way before Salesforce's limit. */
+    static final List<String> MORNINGS = new List<String>{ 'Tue AM', 'Thu AM' };
+    static Map<String, Object> ask(Map<String, Object> b, Integer expected) { return call('POST', '/wcfmemberbookings/v1/ask', null, b, expected); }
+    /** One that is already there, without the page's steps. With no time it is only asked for. */
     static Id booked(Id cid, String name, Datetime at) {
-        WCF_Booking__c b = new WCF_Booking__c(Contact__c = cid, Kind__c = kind(name), Starts_At__c = at, Minutes__c = 30, Status__c = 'Booked');
+        WCF_Booking__c b = new WCF_Booking__c(Contact__c = cid, Kind__c = kind(name), Starts_At__c = at, Good_Times__c = 'Tue AM', Minutes__c = 30, Status__c = at == null ? 'Asked' : 'Booked', Set_On__c = at == null ? null : System.now().addDays(-3),
+            Host_Key__c = at == null ? null : KEY1, Host_Login__c = at == null ? null : UserInfo.getUserId());
         insert b;
         return b.Id;
     }
-    static Map<String, Object> member(String step, Id c, Object id, Object at, Integer expected) {
-        Map<String, Object> b = new Map<String, Object>{ 'contact' => c, 'id' => id };
-        if (at != null) b.put('startsAt', at);
-        return call('POST', '/wcfmemberbookings/v1/' + step, null, b, expected);
+    static Map<String, Object> cancel(Id c, Object id, Integer expected) { return call('POST', '/wcfmemberbookings/v1/cancel', null, new Map<String, Object>{ 'contact' => c, 'id' => id }, expected); }
+    static Map<String, Object> again(Id c, Object id, Object was, List<String> good, Integer expected) {
+        return call('POST', '/wcfmemberbookings/v1/again', null, new Map<String, Object>{ 'contact' => c, 'id' => id, 'was' => was, 'good' => good, 'note' => null }, expected);
     }
+    /** What the page sends to set a time. */
+    static Map<String, Object> setting(Object id, Object rev, String at, String host, Id login) { return new Map<String, Object>{ 'id' => id, 'rev' => rev, 'startsAt' => at, 'host' => host, 'login' => login, 'link' => null }; }
+    static Map<String, Object> listed(Object id) {
+        for (Object o : rows(look('list', 200), 'bookings')) if (((Map<String, Object>) o).get('id') == id) return (Map<String, Object>) o;
+        return null;
+    }
+    static String soon(Integer days, Integer hour) { return WCF_Bookings.iso(WCF_Bookings.et(WCF_Fitness.today().addDays(days), hour * 60)); }
     static Map<String, Object> staff(String step, Map<String, Object> b, Integer expected) { return call('POST', '/wcfapp/v1/bookings/' + step, null, b, expected); }
     static Map<String, Object> look(String what, Integer expected) {
         String today = WCF_Fitness.day(WCF_Fitness.today()), later = WCF_Fitness.day(WCF_Fitness.today().addDays(20));
@@ -81,231 +84,240 @@ private class WCF_BookingsTest {
         System.assert(WCF_Bookings.joins(MEET) && !WCF_Bookings.joins('https://us06web.zoom.us/s/12345678901') && !WCF_Bookings.joins(MEET + '&zak=1') && !WCF_Bookings.joins('https://zoom.us.example.com/j/123'));
     }
 
-    @IsTest static void everyoneSeesWhatTheyCanBook() {
-        Id one = who('One'), two = who('Two'), volunteer = kind('Volunteer call'), res = kind('Resiliency call');
+    @IsTest static void theyAskWithGeneralTimes() {
+        Id one = who('One'), two = who('Two'), volunteer = kind('Volunteer call');
+        insert new WCF_Staff_Schedule__c(Key__c = KEY1, Login__c = UserInfo.getUserId(), Book_Hours__c = 'Tue 09:00-12:00', Takes__c = 'community');
         Test.startTest();
         Map<String, Object> m = mine(one);
         System.assertEquals(one, m.get('contactId'));
         System.assertEquals(new Set<Object>{ 'ZZTEST Volunteer call', 'ZZTEST Dog talk', 'ZZTEST Leadership talk' }, all(rows(m, 'kinds'), 'name'), 'nothing about the program for someone who is not in it');
         System.assertEquals(4, rows(mine(two), 'kinds').size());
-        call('GET', '/wcfmemberbookings/v1/times', new Map<String, String>{ 'contact' => one, 'kind' => res }, null, 409);
-        List<Object> open = times(one, volunteer, null);
-        System.assert(open.size() >= 70 && open.size() <= 90, 'about two weeks of mornings, six a day: ' + open.size());
-        Test.stopTest();
-    }
-
-    @IsTest static void aMemberBooksAnOpenTime() {
-        Id one = who('One'), volunteer = kind('Volunteer call');
-        List<Object> open = times(one, volunteer, null);
-        Map<String, Object> press = want(one, volunteer, open[0]);
+        System.assertEquals(new List<Object>{ 'community' }, at(rows(m, 'hosts'), 0).get('takes'));
+        Map<String, Object> press = want(one, volunteer, new List<String>{ 'Thu Eve', 'Tue AM' });
         press.put('note', 'After I park, please.');
-        Test.startTest();
         WCF_Bookings.programs.clear();   // as a real request starts
         Integer before = Limits.getQueries();
-        Map<String, Object> r = book(press, 200), b = at(rows(r, 'bookings'), 0);
+        Map<String, Object> r = ask(press, 200), b = at(rows(r, 'bookings'), 0);
         Integer used = Limits.getQueries() - before;
-        System.assert(used <= 30, 'one booking is far from the limit of 100 queries: ' + used);
+        System.assert(used <= 30, 'one request is far from the limit of 100 queries: ' + used);
         System.assertEquals(b.get('id'), r.get('saved'));
-        System.assertEquals('zz.bk.one@example.com', r.get('email'));
         System.assertEquals(false, r.get('support'));
-        System.assertEquals(new List<Object>{ open[0], 30, 'phone', false, 'After I park, please.', null }, new List<Object>{ b.get('startsAt'), b.get('minutes'), b.get('how'), b.get('off'), b.get('note'), b.get('link') });
-        System.assertEquals(1, rows(book(press, 200), 'bookings').size(), 'the same press books once');
+        System.assertEquals(new List<Object>{ 'Asked', null, new List<Object>{ 'Tue AM', 'Thu Eve' }, 'After I park, please.' }, new List<Object>{ b.get('status'), b.get('startsAt'), b.get('good'), b.get('note') });
+        System.assert(!b.containsKey('host') && !r.containsKey('email'), 'nobody yet, and no email for their own step');
+        System.assertEquals(1, rows(ask(press, 200), 'bookings').size(), 'the same press asks once');
         Test.stopTest();
     }
 
-    @IsTest static void onlyAnOpenTimeIsBooked() {
-        Id one = who('One'), two = who('Two'), none = who('None'), volunteer = kind('Volunteer call');
-        List<Object> open = times(one, volunteer, null);
-        book(want(one, volunteer, open[0]), 200);
+    @IsTest static void onlyWhatFitsIsTaken() {
+        Id one = who('One'), none = who('None'), volunteer = kind('Volunteer call'), dog = kind('Dog talk');
+        booked(one, 'Volunteer call', null);
         Test.startTest();
-        System.assertEquals('taken', book(want(two, volunteer, open[0]), 409).get('error'));
-        System.assertEquals('already', book(want(one, volunteer, open[1]), 409).get('error'));
-        System.assertEquals('taken', book(want(two, volunteer, '2020-01-06T14:00:00Z'), 409).get('error'), 'only a time that is open');
-        System.assertEquals('no_phone', book(want(none, volunteer, open[2]), 409).get('error'));
-        Test.stopTest();
-    }
-
-    @IsTest static void aBookedTimeIsTakenForItsTeamOnly() {
-        Id one = who('One'), two = who('Two'), volunteer = kind('Volunteer call'), dog = kind('Dog talk');
-        List<Object> open = times(one, volunteer, null);
-        Object id = book(want(one, volunteer, open[0]), 200).get('saved');
-        Test.startTest();
-        System.assert(!new Set<Object>(times(two, volunteer, null)).contains(open[0]));
-        System.assert(new Set<Object>(times(two, dog, null)).contains(open[0]), 'another team can take it');
-        System.assert(new Set<Object>(times(one, volunteer, (String) id)).contains(open[0]), 'its own time does not stand in its way');
-        Test.stopTest();
-    }
-
-    @IsTest static void someoneElsesLooksLikeOneThatIsNotThere() {
-        Id one = who('One'), two = who('Two'), volunteer = kind('Volunteer call');
-        List<Object> open = times(one, volunteer, null);
-        Object id = book(want(one, volunteer, open[0]), 200).get('saved');
-        Test.startTest();
-        call('GET', '/wcfmemberbookings/v1/times', new Map<String, String>{ 'contact' => two, 'kind' => volunteer, 'moving' => (String) id }, null, 404);
-        member('move', two, id, open[3], 404);
-        member('cancel', two, id, null, 404);
-        System.assertEquals(0, rows(mine(two), 'bookings').size());
-        Test.stopTest();
-        WCF_Booking__c b = [SELECT Contact__c, Starts_At__c, Status__c FROM WCF_Booking__c];
-        System.assertEquals(new List<Object>{ one, open[0], 'Booked' }, new List<Object>{ b.Contact__c, WCF_Bookings.iso(b.Starts_At__c), b.Status__c });
-    }
-
-    @IsTest static void theirOwnIsMovedAndCalledOff() {
-        Id one = who('One'), two = who('Two'), volunteer = kind('Volunteer call');
-        List<Object> open = times(one, volunteer, null);
-        Object id = book(want(one, volunteer, open[0]), 200).get('saved');
-        Test.startTest();
-        System.assertEquals(open[3], at(rows(member('move', one, id, open[3], 200), 'bookings'), 0).get('startsAt'));
-        member('move', one, id, open[3], 200);
-        System.assertEquals('ZZTEST One', [SELECT Contact__r.LastName FROM WCF_Booking__c].Contact__r.LastName);
-        System.assertEquals(0, rows(member('cancel', one, id, null, 200), 'bookings').size());
-        member('cancel', one, id, null, 200);
-        System.assertEquals('changed', member('move', one, id, open[4], 409).get('error'));
-        System.assert(new Set<Object>(times(two, volunteer, null)).contains(open[3]), 'open again');
-        Test.stopTest();
-    }
-
-    @IsTest static void threeAtOnceAndNothingOddIsTaken() {
-        Id one = who('One'), dog = kind('Dog talk'), volunteer = kind('Volunteer call');
-        WCF_Bookings.openMax = 1;
-        List<Object> open = times(one, dog, null);
-        System.assertEquals(MEET, at(rows(book(want(one, dog, open[0]), 200), 'bookings'), 0).get('link'));
-        Test.startTest();
-        System.assertEquals('enough', book(want(one, volunteer, open[0]), 409).get('error'));
-        Map<String, Object> bad = want(one, dog, 'tomorrow');
-        book(bad, 400);
-        bad = want(one, dog, open[1]);
+        System.assertEquals('already', ask(want(one, volunteer, MORNINGS), 409).get('error'));
+        System.assertEquals('no_phone', ask(want(none, volunteer, MORNINGS), 409).get('error'));
+        System.assertEquals('closed', ask(want(one, kind('Resiliency call'), MORNINGS), 409).get('error'));
+        ask(want(one, dog, new List<String>()), 400);
+        ask(want(one, dog, new List<String>{ 'Tue AM', 'Tue AM' }), 400);
+        ask(want(one, dog, new List<String>{ 'Tuesday at 9' }), 400);
+        Map<String, Object> bad = want(one, dog, MORNINGS);
         bad.put('saveKey', null);
-        book(bad, 400);
-        bad = want(one, dog, open[1]);
+        ask(bad, 400);
+        bad = want(one, dog, MORNINGS);
         bad.put('note', 'x'.repeat(501));
-        book(bad, 400);
-        book(want(null, dog, open[1]), 400);
+        ask(bad, 400);
+        ask(want(null, dog, MORNINGS), 400);
+        WCF_Bookings.openMax = 1;
+        System.assertEquals('enough', ask(want(one, dog, MORNINGS), 409).get('error'));
         call('GET', '/wcfmemberbookings/v1/mine', new Map<String, String>{ 'contact' => 'nope' }, null, 400);
         call('GET', '/wcfmemberbookings/v1/other', new Map<String, String>{ 'contact' => one }, null, 404);
         call('POST', '/wcfmemberbookings/v1/other', null, new Map<String, Object>(), 404);
         Test.stopTest();
     }
 
-    /** A kind that WCF switched off can't be booked or moved into, but what was booked stays and can be called off. */
-    @IsTest static void aKindSwitchedOffKeepsWhatWasBooked() {
-        Id one = who('One'), dog = kind('Dog talk');
-        List<Object> open = times(one, dog, null);
-        Object id = book(want(one, dog, open[0]), 200).get('saved');
+    @IsTest static void someoneElsesLooksLikeOneThatIsNotThere() {
+        Id one = who('One'), two = who('Two'), id = booked(one, 'Volunteer call', null);
+        Test.startTest();
+        again(two, id, null, MORNINGS, 404);
+        cancel(two, id, 404);
+        System.assertEquals(0, rows(mine(two), 'bookings').size());
+        Test.stopTest();
+        WCF_Booking__c b = [SELECT Contact__c, Good_Times__c, Status__c FROM WCF_Booking__c];
+        System.assertEquals(new List<Object>{ one, 'Tue AM', 'Asked' }, new List<Object>{ b.Contact__c, b.Good_Times__c, b.Status__c });
+    }
+
+    @IsTest static void theyChangeTheirTimesOrCallItOff() {
+        Id one = who('One'), id = booked(one, 'Volunteer call', null), dogs = booked(one, 'Dog talk', System.now().addDays(3));
+        Test.startTest();
+        again(one, id, null, MORNINGS, 200);
+        again(one, id, null, MORNINGS, 200);
+        System.assertEquals('Tue AM; Thu AM', [SELECT Good_Times__c FROM WCF_Booking__c WHERE Id = :id].Good_Times__c);
+        // One that is set waits for WCF again, once they have seen the time they are giving up.
+        String was = WCF_Bookings.iso([SELECT Starts_At__c FROM WCF_Booking__c WHERE Id = :dogs].Starts_At__c);
+        System.assertEquals('changed', again(one, dogs, null, MORNINGS, 409).get('error'));
+        again(one, dogs, was, MORNINGS, 200);
+        WCF_Booking__c b = [SELECT Status__c, Starts_At__c, Host_Key__c FROM WCF_Booking__c WHERE Id = :dogs];
+        System.assertEquals(new List<Object>{ 'Asked', null, KEY1 }, new List<Object>{ b.Status__c, b.Starts_At__c, b.Host_Key__c });
+        System.assertEquals(1, rows(cancel(one, id, 200), 'bookings').size());
+        cancel(one, id, 200);
+        System.assertEquals('changed', again(one, id, null, MORNINGS, 409).get('error'));
+        Test.stopTest();
+    }
+
+    /** A kind that WCF switched off can't be asked for, but what was asked for stays and can be called off. */
+    @IsTest static void aKindSwitchedOffKeepsWhatWasAskedFor() {
+        Id one = who('One'), dog = kind('Dog talk'), id = booked(one, 'Dog talk', null);
         update new WCF_Booking_Kind__c(Id = dog, On__c = false);
         Test.startTest();
-        System.assertEquals('closed', member('move', one, id, open[1], 409).get('error'));
         System.assertEquals(1, rows(mine(one), 'bookings').size());
-        member('cancel', one, id, null, 200);
-        System.assertEquals('closed', book(want(one, dog, open[1]), 409).get('error'));
+        cancel(one, id, 200);
+        System.assertEquals('closed', ask(want(one, dog, MORNINGS), 409).get('error'));
         Test.stopTest();
     }
 
     @IsTest static void aWatchPhraseOnlyShowsTheWriterTheCrisisLines() {
         Id one = who('One'), dog = kind('Dog talk');
-        List<Object> open = times(one, dog, null);
-        WCF_Forum.Config c = WCF_Forum.config();
-        Map<String, Object> worry = want(one, dog, open[2]);
-        worry.put('note', 'Well, ' + c.phrases[0] + '.');
+        Map<String, Object> worry = want(one, dog, MORNINGS);
+        worry.put('note', 'Well, ' + WCF_Forum.config().phrases[0] + '.');
         Test.startTest();
-        System.assertEquals(true, book(worry, 200).get('support'), 'the writer sees the crisis lines');
+        System.assertEquals(true, ask(worry, 200).get('support'), 'the writer sees the crisis lines');
         Test.stopTest();
         System.assertEquals(0, [SELECT COUNT() FROM WCF_Outreach__c WHERE Contact__c = :one], 'and nothing else comes of it');
     }
 
     @IsTest static void eachTrackWorksItsOwn() {
-        Id one = who('One'), two = who('Two');
-        List<Object> open = times(two, kind('Resiliency call'), null);
-        Object res = book(want(two, kind('Resiliency call'), open[1]), 200).get('saved'), vol = booked(one, 'Volunteer call', WCF_Bookings.moment(open[0])), lead = booked(two, 'Leadership talk', WCF_Bookings.moment(open[2]));
+        Id one = who('One'), two = who('Two'), res = booked(two, 'Resiliency call', null), vol = booked(one, 'Volunteer call', System.now().addDays(3)), lead = booked(two, 'Leadership talk', null);
         User community = WCF_AppTestRoles.onTrack('bkcom', 'WCF_Community_Track'), teacher = WCF_AppTestRoles.onTrack('bkfac', 'WCF_Facilitator_Track'), top = boss('bktop');
         Test.startTest();
         System.runAs(community) {
             System.assertEquals(new Set<Object>{ vol }, all(rows(look('list', 200), 'bookings'), 'id'));
-            Map<String, Object> b = at(rows(look('list', 200), 'bookings'), 0);
-            System.assertEquals(new List<Object>{ 'Ann ZZTEST One', '(555) 010-0111', 'community', 'Booked' }, new List<Object>{ b.get('person'), b.get('phone'), b.get('track'), b.get('status') });
+            Map<String, Object> b = listed(vol);
+            System.assertEquals(new List<Object>{ 'Ann ZZTEST One', '(555) 010-0111', 'community', 'Booked', KEY1 }, new List<Object>{ b.get('person'), b.get('phone'), b.get('track'), b.get('status'), b.get('host') });
             Map<String, Object> cal = look('calendar', 200);
             System.assertEquals(new Set<Object>{ 'booking' }, all(rows(cal, 'items'), 'source'));
             System.assertEquals(false, cal.get('admin'));
-            staff('cancel', new Map<String, Object>{ 'id' => res }, 404);
-            Map<String, Object> gone = staff('cancel', new Map<String, Object>{ 'id' => vol }, 200);
-            System.assertEquals('zz.bk.one@example.com', gone.get('email'));
-            System.assertEquals(null, staff('cancel', new Map<String, Object>{ 'id' => vol }, 200).get('email'), 'told once');
+            staff('cancel', new Map<String, Object>{ 'id' => res, 'rev' => 'x' }, 404);
+            System.assertEquals('changed', staff('cancel', new Map<String, Object>{ 'id' => vol, 'rev' => 'x' }, 409).get('error'));
+            Map<String, Object> gone = staff('cancel', new Map<String, Object>{ 'id' => vol, 'rev' => b.get('rev') }, 200);
+            System.assertEquals(new List<Object>{ 'cancelled', 'zz.bk.one@example.com' }, new List<Object>{ gone.get('tell'), gone.get('email') });
+            System.assertEquals(null, staff('cancel', new Map<String, Object>{ 'id' => vol, 'rev' => b.get('rev') }, 200).get('email'), 'told once');
             System.assertEquals(new List<Object>{ 'community' }, rows(look('setup', 200), 'tracks'));
             staff('kind', kindForm('ZZTEST New call'), 403);
         }
         // They see that WCF called it off until its time has gone by.
-        System.assertEquals(true, at(rows(mine(one), 'bookings'), 0).get('off'));
+        System.assertEquals('Cancelled', at(rows(mine(one), 'bookings'), 0).get('status'));
         System.runAs(teacher) {
             look('list', 403);
             look('calendar', 403);
             System.assertEquals(null, WCF_AppBookings.waiting());
         }
         System.runAs(top) {
-            Set<Object> seen = all(rows(look('list', 200), 'bookings'), 'id');
-            System.assert(seen.contains(lead), 'leadership has its own');
+            System.assert(all(rows(look('list', 200), 'bookings'), 'id').contains(lead), 'leadership has its own');
             call('GET', '/wcfapp/v1/bookings/calendar', new Map<String, String>{ 'from' => '2027-01-01', 'to' => '2027-06-01' }, null, 400);
             look('other', 404);
         }
         Test.stopTest();
     }
 
-    @IsTest static void staffMoveABooking() {
-        Id one = who('One'), two = who('Two'), vol = kind('Volunteer call');
-        List<Object> open = times(one, vol, null);
-        Object a = book(want(one, vol, open[0]), 200).get('saved');
-        book(want(two, vol, open[1]), 200);
-        User community = WCF_AppTestRoles.onTrack('bkmove', 'WCF_Community_Track');
-        String evening = WCF_Bookings.iso(WCF_Bookings.et(WCF_Fitness.today().addDays(3), 19 * 60));
+    @IsTest static void staffSetTheTimeAndThePersonSeesWho() {
+        Id one = who('One'), two = who('Two'), a = booked(one, 'Volunteer call', null), z = booked(two, 'Volunteer call', null);
+        User community = WCF_AppTestRoles.onTrack('bkset1', 'WCF_Community_Track'), teacher = WCF_AppTestRoles.onTrack('bkset2', 'WCF_Facilitator_Track');
+        WCF_AppStaff.reset();
+        String morning = soon(3, 10), evening = soon(4, 19);
         Test.startTest();
         System.runAs(community) {
-            System.assertEquals('taken', staff('move', new Map<String, Object>{ 'id' => a, 'was' => open[0], 'startsAt' => open[1] }, 409).get('error'));
-            System.assertEquals('changed', staff('move', new Map<String, Object>{ 'id' => a, 'was' => open[4], 'startsAt' => evening }, 409).get('error'));
-            staff('move', new Map<String, Object>{ 'id' => a, 'was' => open[0], 'startsAt' => '2020-01-06T14:00:00Z' }, 400);
-            Map<String, Object> r = staff('move', new Map<String, Object>{ 'id' => a, 'was' => open[0], 'startsAt' => evening }, 200);
-            System.assertEquals(evening, ((Map<String, Object>) r.get('booking')).get('startsAt'), 'staff may go outside the open hours');
-            System.assertEquals('zz.bk.one@example.com', r.get('email'));
+            Map<String, Object> w = (Map<String, Object>) JSON.deserializeUntyped(JSON.serialize(WCF_AppBookings.waiting()[0]));
+            System.assertEquals(new Set<String>{ 'id', 'contactId', 'who', 'kind', 'asked', 'startsAt', 'over', 'host', 'since' }, w.keySet(), 'never their note');
+            System.assertEquals(new List<Object>{ true, false }, new List<Object>{ w.get('asked'), w.get('over') });
+            Object rev = listed(a).get('rev');
+            staff('set', setting(a, rev, '2020-01-06T14:00:00Z', KEY1, community.Id), 400);
+            staff('set', setting(a, rev, morning, 'not a key', community.Id), 400);
+            System.assertEquals('not_theirs', staff('set', setting(a, rev, morning, KEY1, teacher.Id), 409).get('error'), 'whoever only runs classes takes no calls');
+            System.assertEquals('changed', staff('set', setting(a, 'old', morning, KEY1, community.Id), 409).get('error'));
+            Map<String, Object> r = staff('set', setting(a, rev, morning, KEY1, community.Id), 200), b = (Map<String, Object>) r.get('booking');
+            System.assertEquals(new List<Object>{ 'set', 'zz.bk.one@example.com', morning, 'Booked', KEY1 }, new List<Object>{ r.get('tell'), r.get('email'), b.get('startsAt'), b.get('status'), b.get('host') });
+            System.assertEquals(null, staff('set', setting(a, rev, morning, KEY1, community.Id), 200).get('tell'), 'the same press again tells nobody twice');
+            Object other = listed(z).get('rev');
+            System.assertEquals('taken', staff('set', setting(z, other, morning, KEY1, community.Id), 409).get('error'), 'one call at a time for one person');
+            staff('set', setting(z, other, morning, KEY2, community.Id), 200);
+            r = staff('set', setting(a, b.get('rev'), evening, KEY1, community.Id), 200);
+            System.assertEquals('moved', r.get('tell'));
+            r = staff('set', setting(a, ((Map<String, Object>) r.get('booking')).get('rev'), evening, KEY2, community.Id), 200);
+            System.assertEquals(null, r.get('tell'), 'someone else takes it at the same time: nothing for them to do');
             System.assertEquals(0, WCF_AppBookings.waiting().size(), 'nothing today');
             System.assertEquals('not_yet', staff('settle', new Map<String, Object>{ 'id' => a, 'was' => 'Booked', 'status' => 'Done' }, 409).get('error'));
         }
-        System.assertEquals(evening, at(rows(mine(one), 'bookings'), 0).get('startsAt'));
+        Map<String, Object> seen = at(rows(mine(one), 'bookings'), 0);
+        System.assertEquals(new List<Object>{ 'Booked', evening, KEY2, community.Id }, new List<Object>{ seen.get('status'), seen.get('startsAt'), seen.get('host'), seen.get('hostLogin') });
+        Test.stopTest();
+    }
+
+    @IsTest static void aZoomCallNeedsALinkThatJoins() {
+        Id id = booked(who('One'), 'Leadership talk', null);
+        User top = boss('bkzoom');
+        WCF_AppStaff.reset();
+        Test.startTest();
+        System.runAs(top) {
+            Map<String, Object> f = setting(id, listed(id).get('rev'), soon(2, 9), KEY1, top.Id);
+            System.assertEquals('bad_link', staff('set', f, 400).get('error'));
+            f.put('link', 'https://us06web.zoom.us/s/12345678901');
+            System.assertEquals('bad_link', staff('set', f, 400).get('error'), 'never one that starts it as the host');
+            f.put('link', MEET);
+            staff('set', f, 200);
+        }
+        System.assertEquals(MEET, at(rows(mine(who('One')), 'bookings'), 0).get('link'));
         Test.stopTest();
     }
 
     @IsTest static void staffSayHowItWent() {
-        Id a = booked(who('One'), 'Volunteer call', System.now().addHours(-30));
+        Id one = who('One'), a = booked(one, 'Volunteer call', System.now().addHours(-30)), talked = booked(who('Two'), 'Volunteer call', null);
         User community = WCF_AppTestRoles.onTrack('bksettle', 'WCF_Community_Track');
         Test.startTest();
         System.runAs(community) {
-            Map<String, Object> w = (Map<String, Object>) JSON.deserializeUntyped(JSON.serialize(WCF_AppBookings.waiting()[0]));
-            System.assertEquals(new Set<String>{ 'id', 'contactId', 'who', 'kind', 'startsAt', 'over' }, w.keySet(), 'never their note');
-            System.assertEquals(true, w.get('over'));
+            System.assertEquals(2, WCF_AppBookings.waiting().size());
             staff('settle', new Map<String, Object>{ 'id' => a, 'was' => 'Booked', 'status' => 'Cancelled' }, 400);
             Map<String, Object> r = staff('settle', new Map<String, Object>{ 'id' => a, 'was' => 'Booked', 'status' => 'Missed' }, 200);
             System.assertEquals(null, r.get('email'), 'nobody is told how it was marked');
             System.assertEquals('changed', staff('settle', new Map<String, Object>{ 'id' => a, 'was' => 'Booked', 'status' => 'Done' }, 409).get('error'));
             staff('settle', new Map<String, Object>{ 'id' => a, 'was' => 'Missed', 'status' => 'Done' }, 200);
+            // They reached each other before a time was set.
+            staff('settle', new Map<String, Object>{ 'id' => talked, 'was' => 'Asked', 'status' => 'Missed' }, 400);
+            staff('settle', new Map<String, Object>{ 'id' => talked, 'was' => 'Asked', 'status' => 'Done' }, 200);
             System.assertEquals(0, WCF_AppBookings.waiting().size());
         }
+        Test.stopTest();
+        System.assertEquals(0, rows(mine(who('Two')), 'bookings').size());
+    }
+
+    @IsTest static void noTimeWorksAndTheyAskAgain() {
+        Id one = who('One'), id = booked(one, 'Volunteer call', null);
+        User community = WCF_AppTestRoles.onTrack('bknone', 'WCF_Community_Track');
+        Test.startTest();
+        System.runAs(community) {
+            Map<String, Object> r = staff('cancel', new Map<String, Object>{ 'id' => id, 'rev' => listed(id).get('rev') }, 200);
+            System.assertEquals('none', r.get('tell'));
+        }
+        Map<String, Object> b = at(rows(mine(one), 'bookings'), 0);
+        System.assertEquals(new List<Object>{ 'Cancelled', null }, new List<Object>{ b.get('status'), b.get('startsAt') });
+        System.assertEquals(new Set<Object>{ 'Asked' }, all(rows(ask(want(one, kind('Volunteer call'), MORNINGS), 200), 'bookings'), 'status'), 'the old answer is gone once they ask again');
         Test.stopTest();
     }
 
     @IsTest static void nobodyHasTheirOwn() {
-        Id one = who('One'), two = who('Two'), theirs = booked(two, 'Volunteer call', System.now().addDays(2)), others = booked(one, 'Volunteer call', System.now().addDays(3));
+        Id one = who('One'), two = who('Two'), theirs = booked(two, 'Volunteer call', null), others = booked(one, 'Volunteer call', null);
         User community = WCF_AppTestRoles.onTrack('bkown', 'WCF_Community_Track');
         update new Contact(Id = two, Email = community.Email);
         WCF_AppSafety.reset();
         Test.startTest();
         System.runAs(community) {
             Set<Object> seen = all(rows(look('list', 200), 'bookings'), 'id');
-            System.assert(seen.contains(others) && !seen.contains(theirs), 'their own booking is not theirs to work');
-            staff('cancel', new Map<String, Object>{ 'id' => theirs }, 404);
+            System.assert(seen.contains(others) && !seen.contains(theirs), 'their own is not theirs to work');
+            System.assertEquals(1, WCF_AppBookings.waiting().size());
+            staff('cancel', new Map<String, Object>{ 'id' => theirs, 'rev' => 'x' }, 404);
         }
         Test.stopTest();
     }
 
     static Map<String, Object> kindForm(String name) {
-        return new Map<String, Object>{ 'id' => null, 'rev' => null, 'name' => name, 'about' => 'A short talk.', 'track' => 'community', 'who' => 'everyone', 'how' => 'zoom', 'link' => MEET, 'minutes' => 30,
-            'hours' => new List<Object>{ new Map<String, Object>{ 'day' => 2, 'from' => '10:00', 'to' => '12:00' } }, 'notice' => 24, 'ahead' => 14, 'on' => true };
+        return new Map<String, Object>{ 'id' => null, 'rev' => null, 'name' => name, 'about' => 'A short talk.', 'track' => 'community', 'who' => 'everyone', 'how' => 'zoom', 'minutes' => 30, 'on' => true };
     }
     static Map<String, Object> named(Map<String, Object> setup, String name) {
         for (Object o : rows(setup, 'kinds')) if (((Map<String, Object>) o).get('name') == name) return (Map<String, Object>) o;
@@ -317,8 +329,7 @@ private class WCF_BookingsTest {
         Test.startTest();
         System.runAs(top) {
             Map<String, Object> f = kindForm('ZZTEST New call'), k = named(staff('kind', f, 200), 'ZZTEST New call');
-            System.assertEquals(new List<Object>{ 'community', 'zoom', 30, 24, 14, true }, new List<Object>{ k.get('track'), k.get('how'), k.get('minutes'), k.get('notice'), k.get('ahead'), k.get('on') });
-            System.assertEquals('10:00', at((List<Object>) k.get('hours'), 0).get('from'));
+            System.assertEquals(new List<Object>{ 'community', 'zoom', 30, true }, new List<Object>{ k.get('track'), k.get('how'), k.get('minutes'), k.get('on') });
             System.assertEquals('same_name', staff('kind', f, 409).get('error'));
             f.put('id', k.get('id'));
             f.put('rev', 'old');
@@ -331,62 +342,42 @@ private class WCF_BookingsTest {
             f.put('track', 'k9');
             staff('kind', f, 400);
             f = kindForm('ZZTEST Odd');
-            f.put('link', 'https://example.com/j/1');
-            System.assertEquals('bad_link', staff('kind', f, 400).get('error'));
-            f = kindForm('ZZTEST Odd');
-            f.put('hours', new List<Object>{ new Map<String, Object>{ 'day' => 2, 'from' => '10:00', 'to' => '12:00' }, new Map<String, Object>{ 'day' => 2, 'from' => '11:00', 'to' => '13:00' } });
-            System.assertEquals('bad_hours', staff('kind', f, 400).get('error'));
-            f.put('hours', new List<Object>());
-            System.assertEquals('bad_hours', staff('kind', f, 400).get('error'), 'one that is on needs hours');
+            f.put('minutes', 25);
+            staff('kind', f, 400);
         }
         Test.stopTest();
     }
 
     @IsTest static void staffCloseAStretchForTheirOwnTeam() {
-        Id one = who('One'), vol = kind('Volunteer call');
-        List<Object> open = times(one, vol, null);
-        Datetime a = WCF_Bookings.moment(open[0]);
-        booked(one, 'Volunteer call', a);
-        Map<String, Object> c = new Map<String, Object>{ 'startsAt' => open[0], 'endsAt' => WCF_Bookings.iso(a.addDays(1)), 'track' => 'community', 'reason' => 'Away' };
+        String from0 = soon(3, 9), to0 = soon(4, 9);
+        booked(who('One'), 'Volunteer call', WCF_Bookings.moment(from0));
+        Map<String, Object> c = new Map<String, Object>{ 'startsAt' => from0, 'endsAt' => to0, 'track' => 'community', 'reason' => 'Away' };
         User community = WCF_AppTestRoles.onTrack('bkclose', 'WCF_Community_Track');
         Test.startTest();
         System.runAs(community) {
             System.assertEquals(1, staff('close', c, 200).get('booked'), 'what was booked stays, and staff are told');
-            System.assertEquals(1, rows(staff('close', c, 200), 'closed').size(), 'the same stretch once');
+            List<Object> closed = rows(staff('close', c, 200), 'closed');
+            System.assertEquals(1, closed.size(), 'the same stretch once');
             c.put('track', null);
             staff('close', c, 403);
             c.put('track', 'k9');
             staff('close', c, 403);
             c.put('track', 'community');
-            c.put('endsAt', open[0]);
+            c.put('endsAt', from0);
             staff('close', c, 400);
             System.assert(all(rows(look('calendar', 200), 'items'), 'source').contains('closed'));
+            Map<String, Object> one = new Map<String, Object>{ 'id' => at(closed, 0).get('id') };
+            System.assertEquals(0, rows(staff('reopen', one, 200), 'closed').size());
+            staff('reopen', one, 200);
         }
         Test.stopTest();
     }
 
-    @IsTest static void aClosedTimeTakesTimesAway() {
-        Id one = who('One'), vol = kind('Volunteer call'), dog = kind('Dog talk');
-        List<Object> open = times(one, vol, null);
-        Datetime a = WCF_Bookings.moment(open[0]);
-        booked(one, 'Volunteer call', a);
-        WCF_Booking_Closed__c c = new WCF_Booking_Closed__c(Starts_At__c = a, Ends_At__c = a.addDays(1), Track__c = 'community', Reason__c = 'Away');
-        insert c;
-        User community = WCF_AppTestRoles.onTrack('bkopen', 'WCF_Community_Track');
-        Test.startTest();
-        System.assert(!new Set<Object>(times(one, vol, null)).contains(open[1]));
-        System.assert(new Set<Object>(times(one, dog, null)).contains(open[1]), 'the other teams are open');
-        System.assertEquals(1, rows(mine(one), 'bookings').size());
-        System.runAs(community) {
-            System.assertEquals(0, rows(staff('reopen', new Map<String, Object>{ 'id' => c.Id }, 200), 'closed').size());
-            staff('reopen', new Map<String, Object>{ 'id' => c.Id }, 200);
-        }
-        System.assert(new Set<Object>(times(one, vol, null)).contains(open[1]));
-        Test.stopTest();
+    static WCF_Staff_Meeting__c meeting(String title, Date day, Boolean all) {
+        return new WCF_Staff_Meeting__c(Title__c = title, First_Day__c = day, Start_Minute__c = 600, Minutes__c = 30, Repeats__c = 'week', Everyone__c = all, Notes__c = 'Bring a pen', Link__c = MEET, Host_Key__c = KEY1, Host_Login__c = UserInfo.getUserId(), People__c = KEY2 + ' ' + UserInfo.getUserId() + ' -');
     }
-
     @IsTest static void googleGetsWhatAndWhenNeverWho() {
-        Id one = who('One'), dog = kind('Dog talk');
+        Id one = who('One');
         Date day = WCF_Fitness.today().addDays(5);
         Id rt = Schema.SObjectType.Campaign.getRecordTypeInfosByDeveloperName().get('Event').getRecordTypeId();
         insert new List<Campaign>{ new Campaign(Name = 'Zz Shown Picnic', RecordTypeId = rt, IsActive = true, StartDate = day, EndDate = day, App_Listing__c = 'Show'),
@@ -394,18 +385,17 @@ private class WCF_BookingsTest {
             new Campaign(Name = 'Zz Unsorted Evening', RecordTypeId = rt, IsActive = true, StartDate = day, EndDate = day) };
         insert new Cohort__c(Name = 'ZZTEST Calendar Class', Status__c = 'Planned', Start_Date__c = day, Session_1_Date__c = day, Session_Start_Time__c = Time.newInstance(19, 0, 0, 0), Capacity__c = 12);
         insert new WCF_Training_Session__c(Handler__c = one, Status__c = WCF_AppTrainingSessions.SCHEDULED, Starts_At__c = WCF_Bookings.et(day, 600), Minutes__c = 30);
-        List<Object> open = times(one, dog, null);
-        for (Object t : open) System.assertNotEquals(WCF_Bookings.iso(WCF_Bookings.et(day, 600)), t, 'a training session takes the service dog team');
-        Map<String, Object> press = want(one, dog, open[0]);
-        press.put('note', 'Something of mine');
-        book(press, 200);
+        update new WCF_Booking__c(Id = booked(one, 'Dog talk', WCF_Bookings.et(day, 540)), Note__c = 'Something of mine', Link__c = MEET);
+        booked(who('Two'), 'Volunteer call', null);
+        insert new List<WCF_Staff_Meeting__c>{ meeting('ZZTEST Whole team', day, true), meeting('ZZTEST Two of us', day, false) };
         insert new WCF_Booking_Closed__c(Starts_At__c = WCF_Bookings.et(day.addDays(1), 0), Ends_At__c = WCF_Bookings.et(day.addDays(2), 0), Reason__c = 'A reason');
         User top = boss('bkcal');
         Test.startTest();
         Map<String, Object> g = call('GET', '/wcfmemberbookings/v1/google', null, null, 200);
         System.assertEquals(new Set<Object>{ 'Booked: ZZTEST Dog talk', 'One-on-one training session', 'No bookings', 'Class: ZZTEST Calendar Class, week 1', 'Zz Shown Picnic' }, all(rows(g, 'items'), 'title'));
+        System.assertEquals(new Set<Object>{ 'ZZTEST Whole team' }, all(rows(g, 'meetings'), 'title'), 'only meetings of everyone');
         String said = JSON.serialize(g);
-        for (String no : new List<String>{ 'ZZTEST One', 'Something of mine', 'A reason', 'zoom.us', 'example.com', 'Quiet', one }) System.assert(!said.contains(no), 'never ' + no);
+        for (String no : new List<String>{ 'ZZTEST One', 'Something of mine', 'A reason', 'zoom.us', 'example.com', 'Quiet', 'Bring a pen', KEY1, one }) System.assert(!said.contains(no), 'never ' + no);
         for (Object o : rows(g, 'items')) if (((Map<String, Object>) o).get('source') == 'class') System.assertEquals(WCF_Bookings.iso(WCF_Bookings.et(day, 1140)), ((Map<String, Object>) o).get('startsAt'));
         System.runAs(top) {
             Set<Object> sources = all(rows(look('calendar', 200), 'items'), 'source');
@@ -416,15 +406,13 @@ private class WCF_BookingsTest {
     }
 
     @IsTest static void aReminderGoesOutOnce() {
-        Id one = who('One'), two = who('Two'), vol = kind('Volunteer call');
-        List<WCF_Booking__c> bs = new List<WCF_Booking__c>();
-        for (Id c : new List<Id>{ one, two }) bs.add(new WCF_Booking__c(Contact__c = c, Kind__c = vol, Starts_At__c = System.now().addHours(20), Minutes__c = 30, Status__c = 'Booked'));
-        bs.add(new WCF_Booking__c(Contact__c = one, Kind__c = vol, Starts_At__c = System.now().addHours(50), Minutes__c = 30, Status__c = 'Booked'));
-        insert bs;
-        Test.setCreatedDate(bs[0].Id, System.now().addDays(-3));
+        Id one = who('One'), due1 = booked(one, 'Volunteer call', System.now().addHours(20)), fresh = booked(who('Two'), 'Volunteer call', System.now().addHours(20));
+        booked(one, 'Dog talk', System.now().addHours(50));
+        booked(one, 'Leadership talk', null);
+        update new WCF_Booking__c(Id = fresh, Set_On__c = System.now().addHours(-1));
         Map<String, Object> none = new Map<String, Object>();
         List<Object> due = rows(call('POST', '/wcfmemberbookings/v1/remind', null, none, 200), 'reminders');
-        System.assertEquals(1, due.size(), 'not one booked only today, and not one that is days away');
+        System.assertEquals(1, due.size(), 'not one that was set an hour ago, and not one that is days away');
         System.assertEquals(new Set<String>{ 'email', 'startsAt', 'how' }, at(due, 0).keySet());
         System.assertEquals('zz.bk.one@example.com', at(due, 0).get('email'));
         System.assertEquals(0, rows(call('POST', '/wcfmemberbookings/v1/remind', null, none, 200), 'reminders').size());

@@ -2,7 +2,7 @@
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>On__c</fullName>
     <defaultValue>false</defaultValue>
-    <description>On = members see it. Off takes it away and leaves what is already booked.</description>
+    <description>On = members see it. Off takes it away and leaves what was already asked for.</description>
     <label>Open for Booking</label>
     <type>Checkbox</type>
 </CustomField>

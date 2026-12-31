@@ -330,7 +330,7 @@ private class WCF_PersonMergeTest {
     @IsTest
     static void theirBookingsGoAlongAndComeBack() {
         Id k = keep().Id, g = gone().Id;
-        WCF_Booking_Kind__c kind = new WCF_Booking_Kind__c(Name = 'ZZTEST Merge call', Track__c = 'community', Who__c = 'everyone', How__c = 'phone', Minutes__c = 30, Notice_Hours__c = 1, Days_Ahead__c = 14);
+        WCF_Booking_Kind__c kind = new WCF_Booking_Kind__c(Name = 'ZZTEST Merge call', Track__c = 'community', Who__c = 'everyone', How__c = 'phone', Minutes__c = 30);
         insert kind;
         WCF_Booking__c b = new WCF_Booking__c(Contact__c = g, Kind__c = kind.Id, Starts_At__c = System.now().addDays(2), Minutes__c = 30, Status__c = 'Booked');
         insert b;

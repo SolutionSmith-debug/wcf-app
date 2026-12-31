@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Save_Key__c</fullName>
-    <description>One press of Book: whoever sent it and a random key, so a second press never books twice.</description>
+    <description>One press of Send: whoever sent it and a random key, so a second press never asks twice.</description>
     <label>Save Key</label>
     <caseSensitive>true</caseSensitive>
     <externalId>false</externalId>
