@@ -38,7 +38,7 @@ export function StopRemindersPage() {
         <p className="notice-plain" role="alert">This link doesn&rsquo;t work, or part of it is missing. Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> and WCF will stop the reminders for you.</p>
       ) : (
         <>
-          <p>We email you once a day until your WCF account is set up. You can stop those emails here. Your invitation stays open, so you can still create your account later.</p>
+          <p>{!stopped && "We email you once a day until your WCF account is set up. You can stop those emails here. "}Your invitation stays open, so you can still create your account later.</p>
           <Message msg={a.msg} />
           <div className="search-row">
             {stopped
