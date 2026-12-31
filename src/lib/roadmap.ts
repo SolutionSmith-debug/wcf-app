@@ -48,8 +48,8 @@ const LEAD = "Who leads it. Say if it is only proposed.";
 
 export const ROAD: Record<RoadKind, RoadKindInfo> = {
   milestone: {
-    one: "milestone", many: "milestones", tab: "Milestones", prefix: "M-", sheets: [["deliverable", "target date"]],
-    quick: ["status", "next", "done", "evidence", "verified"], later: ["done", "evidence", "verified"],
+    one: "milestone", many: "milestones", tab: "Workflow", prefix: "M-", sheets: [["deliverable", "target date"]],
+    quick: ["status", "due", "next", "done", "evidence", "verified"], later: ["done", "evidence", "verified"],
     fields: [
       text("title", "What gets delivered", ["deliverable"], 255, { required: true }), text("lane", "Workstream", ["workstream"], 120), pick("quarter", "Quarter", ["window"], ["Q1", "Q2", "Q3", "Q4"]),
       day("due", "Target date", ["target date"]), text("basis", "What the date is based on", ["date basis"]), text("lead", "Lead", ["proposed lead", "lead"], 160, { hint: LEAD }),
@@ -78,7 +78,7 @@ export const ROAD: Record<RoadKind, RoadKindInfo> = {
     ],
   },
   project: {
-    one: "project", many: "projects", tab: "Projects", prefix: "P-", sheets: [["project workstream", "accountable lead"], ["project", "owner"]],
+    one: "project", many: "projects", tab: "Project ownership", prefix: "P-", sheets: [["project workstream", "accountable lead"], ["project", "owner"]],
     quick: ["progress", "checkpoint", "next"],
     fields: [
       text("title", "Project", ["project"], 255, { required: true }), text("lead", "Lead", ["accountable lead", "owner"], 160, { hint: LEAD }), area("support", "Support and who decides", ["support"]),
@@ -87,7 +87,7 @@ export const ROAD: Record<RoadKind, RoadKindInfo> = {
     ],
   },
   review: {
-    one: "review", many: "reviews", tab: "Reviews", prefix: null, sheets: [["cadence", "leadership decisions"]],
+    one: "review", many: "reviews", tab: "Review log", prefix: null, sheets: [["cadence", "leadership decisions"]],
     quick: ["followup", "notes"],
     fields: [
       text("title", "Kind of review", ["cadence"], 120, { required: true, hint: "Weekly, monthly, handoff." }), day("due", "Day of the review", ["review date"], { required: true }), area("changes", "What changed in the work", ["workflow changes"]),
@@ -106,7 +106,7 @@ export const ROAD: Record<RoadKind, RoadKindInfo> = {
     ],
   },
   relationship: {
-    one: "relationship", many: "relationships", tab: "Relationships", prefix: null, closed: true, sheets: [["relationship", "fit", "engagement"]],
+    one: "relationship", many: "relationships", tab: "Relationship heat map", prefix: null, closed: true, sheets: [["relationship", "fit", "engagement"]],
     quick: ["gate", "next", "due"],
     fields: [
       text("title", "Relationship", ["relationship"], 255, { required: true }), text("lane", "Workstream", ["roadmap lane"], 120), ids("milestones", "Milestones it helps", ["milestone ids"]), text("lead", "Lead", ["proposed lead"], 160, { hint: LEAD }),
@@ -118,7 +118,7 @@ export const ROAD: Record<RoadKind, RoadKindInfo> = {
     ],
   },
   signal: {
-    one: "signal", many: "signals", tab: "Signals", prefix: "SIG-", closed: true, sheets: [["signal id"]],
+    one: "signal", many: "signals", tab: "Digital signals", prefix: "SIG-", closed: true, sheets: [["signal id"]],
     quick: ["status", "priority", "move"],
     fields: [
       text("title", "Who or what it is about", ["relationship or industry"], 255, { required: true, hint: "Use a relationship's own name to show this on its page." }), day("checked", "Checked on", ["checked on"], { past: true }), text("published", "Published or takes effect", ["published"]),
@@ -127,7 +127,7 @@ export const ROAD: Record<RoadKind, RoadKindInfo> = {
     ],
   },
   contact: {
-    one: "private lead", many: "private leads", tab: "Private leads", prefix: null, closed: true, sheets: [["organization", "contact", "relationship type"]],
+    one: "private lead", many: "private leads", tab: "Personal Gmail leads", prefix: null, closed: true, sheets: [["organization", "contact", "relationship type"]],
     quick: ["priority", "next"],
     fields: [
       text("title", "Organization", ["organization"], 255, { required: true }), text("person", "Contact", ["contact"], 160), text("type", "Kind of relationship", ["relationship type"], 120), text("priority", "Priority", ["priority"], 60),

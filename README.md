@@ -290,6 +290,7 @@ The links to each state's own pages are in `src/lib/reg-links.ts`. States move t
 Leadership, and the people they give the Executive roadmap role on Staff access, keep the year's milestones, decisions, numbers, projects, reviews and posts at `/roadmap`. It has no switch: it works once
 `WCF_AppRoadmap`, its two objects, the permission set `WCF_Executive_Roadmap` and the class access in `WCF_Super_Admin` are in the org. It starts empty: a super admin brings the workbook in with **Bring in a newer
 workbook**, which reads the .xlsx in the browser and shows every difference first. The lines are never in this repo.
+The page opens on the year as a timeline, where each line can be updated, and has a tab for each sheet of the workbook, with the sheet's name and all of its columns.
 
 ## Card statements
 Staff with `WCF_Spending_Admin` add each month's credit card statement at **Finances > Card statements**. They download the PDF from the card company's website and choose it on the page;

@@ -69,8 +69,8 @@ export const ACCESS_TABS = ["roles", "profiles", "review"] as const;
 export type AccessTab = (typeof ACCESS_TABS)[number];
 export type SystemsTab = (typeof SYSTEMS_TABS)[number];
 
-/** Executive roadmap (Seth, Dec 30 2026), one kind of line to a tab: the first six and the year are the plan, the rest are for leadership alone. */
-export const ROAD_TABS = ["milestones", "year", "decisions", "scorecard", "projects", "reviews", "posts", "relationships", "signals", "leads", "rules"] as const;
+/** Executive roadmap (Seth, Dec 30 2026): it opens on the timeline, then a tab for each sheet of the workbook, in its order. The last three are for leadership alone. */
+export const ROAD_TABS = ["timeline", "dashboard", "milestones", "completed", "decisions", "scorecard", "reviews", "projects", "posts", "relationships", "signals", "leads"] as const;
 export type RoadTab = (typeof ROAD_TABS)[number];
 
 /** Member community for staff, one block to a tab (Seth, Dec 28 2026): the first three are Posts, the rest Setup. */
@@ -273,7 +273,7 @@ export function parse(loc: Location): Route {
   if (p === "/state-registrations") return { name: "registrations", kind: q.get("tab") === "corporate" ? "corporate" : "charity" };
   const reg = /^\/state-registrations\/([A-Za-z0-9]{15,18})$/.exec(p);
   if (reg) return { name: "registration", id: reg[1] };
-  if (p === "/roadmap") return { name: "roadmap", tab: ROAD_TABS.find((t) => t === q.get("tab")) ?? "milestones" };
+  if (p === "/roadmap") return { name: "roadmap", tab: ROAD_TABS.find((t) => t === q.get("tab")) ?? "timeline" };
   if (p === "/roadmap/workbook") return { name: "roadmapWorkbook" };
   const rd = /^\/roadmap\/([A-Za-z0-9]{15,18})$/.exec(p);
   if (rd) return { name: "roadmapItem", id: rd[1] };
