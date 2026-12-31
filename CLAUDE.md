@@ -469,6 +469,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   (`/member/fitness/leaderboard/<code>`); the code is made for each viewer, never an Id. Showing the video there is the member's own choice, for one result
   at a time, off unless they check it (`Show_Video__c`): then the file stays until they stop, the result comes off or a better one replaces it. Photos
   never show. Staff look for other people and private things before approving one. Videos shown share `SHOWN_VIDEO_BYTES` of the storage.
+- Sending a result has its own page (Seth, Dec 31 2026: "Submit leaderboard workouts"; `/member/fitness/leaderboard/send/<event>`): a red button at the top of the Leaderboard opens it, and so do the
+  workout cards and exercise pages with an event's name (`eventNamed`) and a log saved under one. Nothing from the log is ever filled in there. Every problem shows beside its box, and no list is picked for
+  someone who hasn't picked one. One result waits at a time for each event, so a waiting one stands where the form was.
 - Stretch and bands (Seth and A.J., Dec 24 2026; `/member/fitness/stretch`): exercises with an area (`EXERCISE_AREAS`, kept as `Activity__c`) are listed by
   Stretching, Range of motion or Bands. General exercise, never someone's therapy plan or a treatment. The starting set is `worker/stretch-exercises.ts`.
 - Not built, only talked about: body scans, a 3D person. Don't add them without Seth. Blood work has its own page (below).

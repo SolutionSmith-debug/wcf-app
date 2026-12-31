@@ -4,6 +4,7 @@ import { CHECKIN_TABS, checkinHref, lessonPage } from "../src/lib/checkin";
 import { recordHref } from "../src/lib/class-records";
 import { mapHref, onMap } from "../src/lib/donor-map";
 import { asLeft, memberParent, memberRecord, staffPageLabel, staffParent } from "../src/lib/back";
+import { LEADER_EVENTS, sendHref } from "../src/lib/leaderboard";
 import { NAV } from "../src/components/Shell";
 import { MEMBER_MENU } from "../src/lib/router";
 import { TRACK_KEYS, offered } from "../src/lib/tracks";
@@ -158,6 +159,18 @@ describe("the Back button", () => {
     expect(memberParent(routeAt("/member/practice/sit"), "My steps")?.href).toBe("/member/practice");
     expect(memberParent(routeAt("/member/fitness"), "My steps")?.href).toBe("/member");
     expect(memberRecord(routeAt(day))).toBe("the whole day");
+  });
+
+  it("opens the page to send a leaderboard result for one event, and goes from it to the leaderboard", () => {
+    const board = "/member/fitness/leaderboard", who = `${board}/0123456789abcdef`;
+    for (const e of LEADER_EVENTS) {
+      expect(routeAt(sendHref(e.key)), e.key).toEqual({ name: "member", page: "fitness", tab: "leaderboard", event: e.key });
+      expect(memberParent(routeAt(sendHref(e.key)), "My steps"), e.key).toEqual({ href: board, label: "Leaderboard" });
+    }
+    expect(memberParent(routeAt(who), "My steps")).toEqual({ href: board, label: "Leaderboard" });
+    expect(memberParent(routeAt(board), "My steps")?.href).toBe("/member");
+    expect([sendHref("run1"), who].map((x) => memberRecord(routeAt(x)))).toEqual(["sending a result", "their results"]);
+    for (const bad of ["send", "send/", "send/Murph", "send/run1/2"]) expect(routeAt(`${board}/${bad}`), bad).not.toHaveProperty("event");
   });
 
   it("goes up from an exercise to the workout a member built, and from a workout to the list", () => {

@@ -11,7 +11,7 @@ import { isAreaId } from "./volunteer-areas";
 import { OUTCOME_PERIODS, type GeoLevel, type GeoMonths, type GeoShow, type OutcomesPeriod } from "./development";
 import { liftAddress, type LiftPlace } from "./lifting";
 import { mineAddress, type MinePlace } from "./member-workouts";
-import { WHO } from "./leaderboard";
+import { SEND_PATH, WHO } from "./leaderboard";
 import { FITNESS_TABS, type FitnessKind, type FitnessTab } from "./fitness";
 import { CHECKIN_TABS, LESSON_KEY, checkinHref, type CheckinTab } from "./checkin";
 import { EVENT_KEY } from "./member-events";
@@ -228,7 +228,7 @@ export type Route =
   | { name: "realWcf" }
   /** How to put the icon on a phone. phone: the one picked; null = whichever they are holding. */
   | { name: "phoneIcon"; member: boolean; phone: Phone | null }
-  /** n: a training module on /member/training/<n>, or a week on /member/checks/<n> or /member/class/workbook/<n>. event: one event on /member/events/<its day>. tab: one page of Fitness. lift: a program, a day, or an exercise under it. mine: one of their own workouts. checkin: a tab of the Check-in page. lesson: one short course lesson on /member/checkin/lessons/<name>. look: the food guide beside the handbook on Dog food. */
+  /** n: a training module on /member/training/<n>, or a week on /member/checks/<n> or /member/class/workbook/<n>. event: one event on /member/events/<its day>, or what a leaderboard result is sent for on /member/fitness/leaderboard/send/<event>. tab: one page of Fitness. lift: a program, a day, or an exercise under it. mine: one of their own workouts. checkin: a tab of the Check-in page. lesson: one short course lesson on /member/checkin/lessons/<name>. look: the food guide beside the handbook on Dog food. */
   | { name: "member"; page: MemberPage; n?: number; /** The whole class workbook on one page. */ all?: boolean; event?: string; tab?: FitnessTab; lift?: LiftPlace; mine?: MinePlace; view?: ModuleView; command?: string; athlete?: string; post?: string; checkin?: CheckinTab; lesson?: string; look?: boolean; feed?: FeedingTab }
   | { name: "notfound" };
 
@@ -444,6 +444,8 @@ export function parse(loc: Location): Route {
   if (fp && POST_REF.test(fp[1])) return { name: "member", page: "community", post: fp[1] };
   const lw = /^\/member\/fitness\/leaderboard\/([^/]+)$/.exec(p);
   if (lw && WHO.test(lw[1])) return { name: "member", page: "fitness", tab: "leaderboard", athlete: lw[1] };
+  const sr = SEND_PATH.exec(p);
+  if (sr) return { name: "member", page: "fitness", tab: "leaderboard", event: sr[1] };
   const ft = p.startsWith("/member/fitness/") ? FITNESS_TABS.find((t) => t.key !== "" && p === `/member/fitness/${t.key}`) : undefined;
   if (ft) return { name: "member", page: "fitness", tab: ft.key };
   const lift = liftAddress(p);
