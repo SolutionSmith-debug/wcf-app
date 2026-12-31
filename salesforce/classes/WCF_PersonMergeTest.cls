@@ -505,6 +505,7 @@ private class WCF_PersonMergeTest {
         Id mid = (Id) r.get('id');
         Id req = [SELECT Request__c FROM WCF_Merge__c WHERE Id = :mid].Request__c;
         update new Contact(Id = g, WCF_Staff_User__c = u('Asker').Id);
+        WCF_AppSafety.reset();   // what the page looked up before the record was linked
         System.runAs(u('Asker')) {
             try { update new WCF_Approval_Request__c(Id = req, Status__c = 'Approved'); System.assert(false, 'approved a merge of their own record'); }
             catch (DmlException e) { System.assertEquals('own_record', e.getDmlMessage(0)); }
