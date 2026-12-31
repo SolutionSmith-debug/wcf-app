@@ -9,7 +9,7 @@ import { call, cookieFrom, makeEnv } from "./helpers";
 import { LEADER_BASE, leaderFake, lf, resetLeaders } from "./leader-fake";
 import { json, outside, type Seen } from "./member-helpers";
 import { itemProblems } from "../src/lib/fitness";
-import { BACK_REASONS, LEADER_BACK_DAYS, LEADER_EVENTS, LEADER_LISTS, clock, eventOf, markOk, markText, placed, staffBoardHref, staffBoardOf, type MemberLeaders, type StaffLeaders } from "../src/lib/leaderboard";
+import { BACK_REASONS, LEADER_BACK_DAYS, LEADER_EVENTS, LEADER_LISTS, clock, eventNamed, eventOf, markOk, markText, placed, staffBoardHref, staffBoardOf, type MemberLeaders, type StaffLeaders } from "../src/lib/leaderboard";
 import { TOOLS } from "../worker/agent-tools";
 import { sweepProofs } from "../worker/proof-store";
 import { SERVICE_WORKOUTS } from "../worker/service-workouts";
@@ -54,6 +54,12 @@ describe("the rules", () => {
       expect(w.steps.at(-1), w.title).toMatch(/^Source: .+ Checked /);
       if (w.title !== "Murph") expect(w.about, w.title).toContain("not an official score");
     }
+  });
+
+  it("knows which WCF workouts and exercise pages have a leaderboard, by their whole name", () => {
+    expect(SERVICE_WORKOUTS.map((w) => eventNamed(w.title)?.key)).toEqual(["murph", "usmcpft", "usmccft", "aft", "prt", "pfra", "hpa", "uscgpft"]);
+    expect(["Back squat", "Bench press", "Deadlift"].map((x) => eventNamed(x)?.key)).toEqual(["squat", "bench", "deadlift"]);
+    for (const other of ["Squat", "Goblet squat", "Front squat", "Romanian deadlift", "Dumbbell bench press", "Easy run", ""]) expect(eventNamed(other), other).toBeUndefined();
   });
 
   it("opens the staff leaderboard at the exercise and list in the address, or at the first", () => {

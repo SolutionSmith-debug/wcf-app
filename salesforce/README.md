@@ -1346,7 +1346,7 @@ Salesforce (V4S, namespace `GW_Volunteers`), which WCF already has.
   `volunteers?place=1` adds the rough place to each match. A rough place is a mailing ZIP code and state and a phone's
   3-digit area code, nothing else. It is read in system mode, because `WCF_Volunteer_Staff` has no address fields, but
   only for Contacts the staff member's own query returned. The app's server turns it into a wide area
-  (`worker/volunteer-map.ts`) and drops it.
+  and, from a ZIP code only, a county (`worker/volunteer-map.ts`), and drops it.
 - Test: `WCF_AppEventsTest` (`ZZTEST` records, made and dropped by the test).
 - `permissionsets/WCF_Volunteer_Staff` — the class, the new fields, Volunteer Hours create/edit/delete, Volunteer
   Job create, Contact create (walk-ins); also event sign-ups and notes (`WCF_AppEventSignups`, under Volunteers and donors). Adding people to a campaign also needs Campaign edit (Marketing User).
