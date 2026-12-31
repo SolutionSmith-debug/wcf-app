@@ -445,8 +445,10 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           </li>
           <li>
             <strong>Your Zoom class inside the app.</strong> If you join a class here instead of in Zoom&rsquo;s own app, Zoom&rsquo;s call
-            screen loads on our page and may keep items of its own in the browser, such as sound and video settings. They
-            aren&rsquo;t used for advertising. &ldquo;Join on Zoom&rdquo; opens the class outside this app instead.
+            screen loads on our page and keeps items of its own in that browser, also after the call: sound and video settings, random
+            numbers that tell this browser from another one, and Zoom&rsquo;s own records of how its call screen was used and how well the call
+            ran, which it sends to Zoom. We don&rsquo;t read them or use them for advertising. Clearing this site&rsquo;s data in your browser removes them.
+            &ldquo;Join on Zoom&rdquo; opens the class outside this app instead.
           </li>
           <li>
             <strong>Workbook words not saved yet.</strong> What a member types in a workbook box is kept in that tab until they save it, so a page that
