@@ -8,7 +8,7 @@
  *   POST /services/apexrest/wcfapp/v1/run-class/zoom    {"cohort"}   makes the class's Zoom meeting if it has none, and registers
  *        everyone enrolled who has no Zoom link yet (WCF_ZoomCohortProvisioner, in the background). ZOOM EMAILS EACH OF THEM.
  *        409 "busy" while a run asked for here hasn't finished: two at once would make two meetings.
- *   POST /services/apexrest/wcfapp/v1/run-class/start   {"cohort"}   {"url"}: Zoom's link that opens the meeting as its host.
+ *   POST /services/apexrest/wcfapp/v1/run-class/start   {"cohort"}   {"url", "pass"}: Zoom's link that opens the meeting as its host, and the meeting's passcode, which that link leaves out.
  *        Only around a class night. Whoever has the link runs the meeting: it is never saved or logged.
  *   GET  /services/apexrest/wcfapp/v1/run-class/slides?week=1..7[&version=<Id>]   one week's slides and its earlier saves
  *   POST /services/apexrest/wcfapp/v1/run-class/slides  {"week","base","title","count","slides":"<JSON>"}
@@ -53,7 +53,7 @@ global with sharing class WCF_AppRunClass {
             if (!WCF_AppNextClass.runs()) throw no(403, 'forbidden');
             String r = route(req);
             // No savepoint here: Salesforce refuses to call Zoom after one.
-            if (r == 'start') { WCF_AppNextClass.send(200, new Map<String, Object>{ 'url' => hostLink(cohortIn(req)) }); return; }
+            if (r == 'start') { WCF_AppNextClass.send(200, hostLink(cohortIn(req))); return; }
             sp = Database.setSavepoint();
             if (r == 'zoom') { zoom(cohortIn(req)); WCF_AppNextClass.send(200, new Map<String, Object>{ 'ok' => true }); }
             else if (r == 'slides') WCF_AppNextClass.send(200, save(WCF_AppNextClass.body(req)));
@@ -173,7 +173,7 @@ global with sharing class WCF_AppRunClass {
         }
     }
 
-    static String hostLink(Id cid) {
+    static Map<String, Object> hostLink(Id cid) {
         Cohort__c c = cohort(cid);
         Datetime now = System.now();
         Boolean open = false;
@@ -189,9 +189,10 @@ global with sharing class WCF_AppRunClass {
             throw no(409, 'zoom_down');
         }
         if (res.getStatusCode() == 404) throw no(409, 'zoom_missing');
-        Object url = res.getStatusCode() == 200 ? WCF_ZoomApi.parse(res).get('start_url') : null;
+        Map<String, Object> m = res.getStatusCode() == 200 ? WCF_ZoomApi.parse(res) : new Map<String, Object>();
+        Object url = m.get('start_url');
         if (!(url instanceof String)) throw no(409, 'zoom_down');
-        return (String) url;
+        return new Map<String, Object>{ 'url' => url, 'pass' => m.get('password') };
     }
 
     // =========================== slides ===========================

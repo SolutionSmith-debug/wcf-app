@@ -45,7 +45,7 @@ const log = async () => (await env.DB.prepare("SELECT action, record_id, outcome
 
 beforeEach(async () => {
   for (const t of ["sessions", "audit_log", "throttle"]) await env.DB.exec(`DELETE FROM ${t}`);
-  answers = { class: () => json(board()), slides: () => json(deck()), zoom: () => json({ ok: true }), start: () => json({ url: LINK }) };
+  answers = { class: () => json(board()), slides: () => json(deck()), zoom: () => json({ ok: true }), start: () => json({ url: LINK, pass: "445566" }) };
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -66,12 +66,14 @@ describe("running a class", () => {
     expect((await room(on, undefined, { cohort: K })).status).toBe(401);
     expect((await room(on, cookie, { cohort: K, role: 1 })).status).toBe(400);
     const r = await (await room(on, cookie, { cohort: K })).json<Record<string, string>>();
-    expect(r).toEqual({ key: "made-up-key", signature: expect.any(String), meeting: "91234567890", pass: "", name: "Pat Staff", email: "", tk: "", zak: "SECRET-HOST-KEY" });
+    expect(r).toEqual({ key: "made-up-key", signature: expect.any(String), meeting: "91234567890", pass: "445566", name: "Pat Staff", email: "", tk: "", zak: "SECRET-HOST-KEY" });
+    answers.start = () => json({ url: LINK, pass: { a: 1 } });
+    expect(await (await room(on, cookie, { cohort: K })).json()).toMatchObject({ pass: "", zak: "SECRET-HOST-KEY" });
     answers.start = () => json({ error: "not_tonight" }, 409);
     expect((await room(on, cookie, { cohort: K })).status).toBe(409);
     const kept = await log();
     expect(kept.slice(-2)).toMatchObject([{ action: "run_class.start", record_id: K, outcome: "ok" }, { outcome: "denied" }]);
-    expect(JSON.stringify(kept)).not.toMatch(/SECRET|made-up|zoom\.us/);
+    expect(JSON.stringify(kept)).not.toMatch(/SECRET|made-up|zoom\.us|445566/);
   });
 
   it("shows seven weeks, and nothing Salesforce shouldn't have sent", async () => {

@@ -78,9 +78,10 @@ private class WCF_AppRunClassTest {
         User u = WCF_AppTestRoles.staff('run', PERMS);
         Test.startTest();
         System.runAs(u) {
-            Test.setMock(HttpCalloutMock.class, new Zoom(200, '{"id":91234567890,"start_url":"' + LINK + '"}'));
+            Test.setMock(HttpCalloutMock.class, new Zoom(200, '{"id":91234567890,"password":"445566","start_url":"' + LINK + '"}'));
             Map<String, Object> a = call('POST', 'start', null, new Map<String, Object>{ 'cohort' => tonight });
             System.assertEquals(LINK, a.get('url'), JSON.serialize(a));
+            System.assertEquals('445566', a.get('pass'), 'the host link leaves the passcode out');
             System.assertEquals('not_tonight', call('POST', 'start', null, new Map<String, Object>{ 'cohort' => later }).get('error'));
             Test.setMock(HttpCalloutMock.class, new Zoom(404, '{}'));
             System.assertEquals('zoom_missing', call('POST', 'start', null, new Map<String, Object>{ 'cohort' => tonight }).get('error'));

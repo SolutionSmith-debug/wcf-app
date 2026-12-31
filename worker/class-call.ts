@@ -36,13 +36,13 @@ export async function signRoom(key: string, secret: string, meeting: string, rol
 }
 
 /** The room for someone's own Zoom link (already checked to be Zoom's): /w/ or /j/ for a member with a registration, /s/ for the host with a key. null = that link can't open one. */
-export async function roomFor(env: Env, link: string, as: "member" | "host", who: { name: string; email: string }): Promise<CallRoom | null> {
+export async function roomFor(env: Env, link: string, as: "member" | "host", who: { name: string; email: string }, pass = ""): Promise<CallRoom | null> {
   if (!callOpen(env)) return null;
   const u = new URL(link), m = (as === "host" ? /^\/s\/(\d{9,12})$/ : /^\/[wj]\/(\d{9,12})$/).exec(u.pathname);
   const tk = u.searchParams.get("tk") ?? "", zak = u.searchParams.get("zak") ?? "";
   if (!m || !(as === "host" ? zak : tk)) return null;
   return {
     key: env.ZOOM_SDK_KEY!, signature: await signRoom(env.ZOOM_SDK_KEY!, env.ZOOM_SDK_SECRET!, m[1], as === "host" ? 1 : 0),
-    meeting: m[1], pass: u.searchParams.get("pwd") ?? "", ...who, tk: as === "host" ? "" : tk, zak: as === "host" ? zak : "",
+    meeting: m[1], pass: pass || (u.searchParams.get("pwd") ?? ""), ...who, tk: as === "host" ? "" : tk, zak: as === "host" ? zak : "",
   };
 }
