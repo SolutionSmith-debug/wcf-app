@@ -103,7 +103,7 @@ Cloudflare absorbs large network attacks for every site on it. The app adds its 
 | Count | Limit | What it is for |
 |---|---|---|
 | `NET_LIMIT` | 3,000 | One network, pages and data counted apart. A class of 60 opening My steps together is about 1,100. |
-| `DOOR_LIMIT` | 600 | One network, not signed in, for each area (sign-in, emergency page, hours links, agents) |
+| `DOOR_LIMIT` | 600 | One network, not signed in, for each area (sign-in, emergency page, hours links, stopping reminders, agents) |
 | `DOOR_ALL_LIMIT` | 9,000 | Everyone not signed in, for each area. Over it that area closes for a minute; people signed in carry on. |
 | `PERSON_LIMIT` | 600 | One signed-in person. After 10,000 requests in a day a member's account slows to a few a minute. |
 
@@ -117,7 +117,12 @@ Cloudflare absorbs large network attacks for every site on it. The app adds its 
 ## Member accounts
 1. **Invitation.** Staff send one from the person's page, or a new Resiliency interest form does it
    (`INTEREST_INVITES="1"`, checked every minute). It is bound to the exact Contact. Forms that match
-   more than one Contact, or a Contact that already has program records, wait under Participants.
+   more than one Contact, or a Contact that already has program records, wait under Participants. Staff can also invite
+   everyone on the Participants list who has no account at once: each person is checked again just before their email, so nobody
+   gets two (`worker/invite-many.ts`).
+   Until they have an account they get one reminder a day from 10 AM Eastern, 14 at most, with a button that stops them
+   (`worker/invite-reminders.ts`). After the last one they are on "Call them about their app account" on Participants. Off unless
+   `INVITE_REMINDERS` is `"1"`, or a day such as `"2027-01-05"` that has come. Migration 0023 has to run before the Worker that has this.
 2. **Create the account** at `/join`: email address, 6-digit code (7 days, can be sent again),
    password typed twice (8+ characters with a number and a capital letter, no spaces, checked against known data leaks), photo, terms. Every problem
    shows beside its box. Then a passkey is offered, with "Not now" beside it; not on a shared device.
@@ -288,6 +293,11 @@ what was filed. Home and Everything waiting show a place from 60 days before it 
 `WCF_Super_Admin` are in the org. It starts empty: the rows are added in the app, by a super admin, and are never in this repo.
 The links to each state's own pages are in `src/lib/reg-links.ts`. States move their pages: check them each year and change `LINKS_READ` with them.
 
+## Grant answers
+Staff with the Development role keep what grant forms ask WCF for at `/development/grants`, each answer with a Copy button, its source and its date. It has no switch: it works once `WCF_AppGrantAnswers`, its object and the
+class access in `WCF_Development` are in the org. It starts empty: the answers are typed in the app, by staff, and are never in this repo. The questions are one list, `GRANT_QUESTIONS` in `src/lib/grant-answers.ts`:
+a question many forms ask is a line there, and one that a single form asked can be added on the page.
+
 ## Executive roadmap
 Leadership, and the people they give the Executive roadmap role on Staff access, keep the year's milestones, decisions, numbers, projects, reviews and posts at `/roadmap`. It has no switch: it works once
 `WCF_AppRoadmap`, its two objects, the permission set `WCF_Executive_Roadmap` and the class access in `WCF_Super_Admin` are in the org. It starts empty: a super admin brings the workbook in with **Bring in a newer
@@ -311,6 +321,11 @@ first, in the app and never in this repo: until there is one, no invoice can be 
 Staff with `WCF_Volunteer_Staff` see on **Event sign-ups** who signed up for which events, who came, and who agreed to the volunteer
 policies, and add notes on how each person did and what kinds of event to ask them to first. The kinds are the `Prioritize_For__c` values in
 Salesforce. When WCF changes its volunteer policies page, change `VOLUNTEER_TERMS.version` in `src/lib/member-events.ts`.
+
+## Outreach volunteers
+Staff who look after volunteers (super admins and the community relations track) name a volunteer on **Volunteers > Outreach**. That person gets an **Outreach** page in their own app account, with no Salesforce sign-in: they record who they
+reached, finish tasks, and ask WCF to follow up. From an open website, partner or volunteer inquiry, staff press **Hand to a volunteer** to give it to one of them. There is no setting to turn on: the page exists for whoever is named.
+Someone without an account is invited from their outreach page. Nothing here sends an email except that invitation.
 
 ## Ads and website results
 Super admins and the community relations track see what WCF's ads cost and brought in, and visits to the website, at

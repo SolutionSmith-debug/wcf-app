@@ -19,6 +19,8 @@
  *
  * A person's history holds the gifts where they are the primary contact, except those on an organization's account:
  * a company's gift is the company's, and is never shown to the person who sent it.
+ *
+ * find looks a donor up as someone types, among those with a payment on record only.
  */
 public inherited sharing class WCF_Giving {
     public static final String GIFT = 'Gift';
@@ -75,6 +77,8 @@ public inherited sharing class WCF_Giving {
 
         /** Counts as a gift of money. */
         public Boolean counts() { return problem == null && !inKind && amount > 0 && (what == GIFT || what == PART); }
+        /** A gift staff can thank them for by name in an email: money that counts, or donated goods. Never one marked Do Not Acknowledge. */
+        public Boolean thankable() { return !doNotThank && problem == null && (inKind ? what == GIFT : counts() && giftPart() > 0); }
         /** The part that was a gift. */
         public Decimal giftPart() { return Math.max(0, amount - value); }
         /** Staff still have to say what it was, or fill in what is missing. */
@@ -175,6 +179,103 @@ public inherited sharing class WCF_Giving {
         return out;
     }
 
+    // ── finding a donor as someone types ────────────────────────────────────
+
+    /** One donor that matches what was typed. */
+    public class Found implements Comparable {
+        public Id donor;
+        public String name;
+        public Boolean org;
+        /** "Jupiter, FL": tells two donors with one name apart. */
+        public String place;
+        /** What matched: name, email or phone. */
+        public String how = 'name';
+        Integer rank;
+        /** Best match first, then by name. */
+        public Integer compareTo(Object other) {
+            Found b = (Found) other;
+            return rank != b.rank ? (rank > b.rank ? 1 : -1) : name.toLowerCase().compareTo(b.name.toLowerCase());
+        }
+    }
+
+    /**
+     * Donors for what someone has typed so far, by the same rules as WCF_AppViews.search: names from the 1st letter, a person's email and
+     * phone from the 2nd, and always the start of a part, never the middle of one. It looks among the payments on record, not the Contacts,
+     * so the imported contacts who never gave don't crowd out the people who did. Null when there is no letter or number to look for.
+     */
+    public static List<Found> find(String q, Integer most, AccessLevel mode) {
+        String term = q == null ? '' : q.trim().normalizeSpace().toLowerCase();
+        if (term.length() > 80 || !Pattern.matches('.*[\\p{L}\\p{N}].*', term)) return null;
+        Boolean isPhone = Pattern.matches('[0-9 ()+./-]+', term), oneWord = term.length() >= 2 && !term.contains(' ');
+        String digits = isPhone ? term.replaceAll('[^0-9]', '') : '';
+        if (isPhone && (term.startsWith('+') || digits.length() > 4)) digits = digits.removeStart('1');   // the country's 1, as in WCF_AppViews.search
+        List<String> words = term.split(' ');
+
+        String person = 'npsp__Primary_Contact__r.', fields = 'Id, AccountId, Account.Name, Account.RecordType.DeveloperName, Account.BillingCity, Account.BillingState, npsp__Primary_Contact__c, '
+            + person + 'Name, ' + person + 'LastName, ' + person + 'Email, ' + person + 'MailingCity, ' + person + 'MailingState';
+        Map<String, Object> binds = new Map<String, Object>{ 'fees' => feeTypes() };
+        List<String> named = new List<String>(), called = new List<String>();
+        for (Integer i = 0; i < words.size(); i++) {
+            String starts = WCF_AppViews.startsWith(words[i]);
+            binds.put('w' + i, new List<String>{ starts, '% ' + starts, '%-' + starts });
+            named.add(person + 'Name LIKE :w' + i);
+            called.add('Account.Name LIKE :w' + i);
+        }
+        List<String> fits = new List<String>{ '(' + String.join(named, ' AND ') + ')',
+            '((Account.RecordType.DeveloperName = \'Organization\' OR npsp__Primary_Contact__c = null) AND ' + String.join(called, ' AND ') + ')' };
+        if (oneWord) { fits.add(person + 'Email LIKE :email'); binds.put('email', '%' + WCF_AppViews.startsWith(term)); }
+        List<String> phones = new List<String>();
+        if (digits.length() >= 2) {
+            // Not every role may read phone numbers: searching by name works without them.
+            if (Schema.SObjectType.Contact.fields.Phone.isAccessible()) phones.add('Phone');
+            if (Schema.SObjectType.Contact.fields.MobilePhone.isAccessible()) phones.add('MobilePhone');
+            binds.put('phone', '%' + String.join(digits.split(''), '%') + '%');
+            for (String f : phones) { fields += ', ' + person + f; fits.add(person + f + ' LIKE :phone'); }
+        }
+
+        List<Found> out = new List<Found>();
+        Set<Id> seen = new Set<Id>();
+        for (Opportunity o : (List<Opportunity>) Database.queryWithBinds('SELECT ' + fields + ' FROM Opportunity WHERE (' + String.join(fits, ' OR ') + ')' + ALWAYS
+                + 'AND RecordTypeId NOT IN :fees ORDER BY CloseDate DESC, Id DESC LIMIT ' + MAX_RECORDS, binds, mode)) {
+            Found f = new Found();
+            f.org = gaveAsOrg(o);
+            f.donor = f.org ? o.AccountId : o.npsp__Primary_Contact__c;
+            if (f.donor == null || !seen.add(f.donor)) continue;
+            Contact c = f.org ? null : o.npsp__Primary_Contact__r;
+            f.name = f.org ? o.Account.Name : c.Name;
+            f.place = f.org ? placeOf(o.Account.BillingCity, o.Account.BillingState) : placeOf(c.MailingCity, c.MailingState);
+            String low = f.name.toLowerCase();
+            if (low.startsWith(term)) f.rank = 0;
+            else if (c != null && c.LastName.toLowerCase().startsWith(term)) f.rank = 1;
+            else if (startsWords(low, words)) f.rank = 2;
+            else if (c != null && oneWord && c.Email != null && Pattern.compile('(^|[^\\p{L}\\p{N}])' + Pattern.quote(term)).matcher(c.Email.toLowerCase()).find()) { f.rank = 3; f.how = 'email'; }
+            else if (c != null && startsPhone(c, phones, digits)) { f.rank = 3; f.how = 'phone'; }
+            else continue;
+            out.add(f);
+        }
+        out.sort();
+        while (out.size() > most) out.remove(out.size() - 1);
+        return out;
+    }
+
+    static String placeOf(String city, String region) {
+        return String.isBlank(city) || String.isBlank(region) ? (String.isBlank(city) ? region : city) : city + ', ' + region;
+    }
+    /** Every word typed starts a part of the name. */
+    static Boolean startsWords(String name, List<String> words) {
+        for (String w : words) if (!name.startsWith(w) && !name.contains(' ' + w) && !name.contains('-' + w)) return false;
+        return true;
+    }
+    /** The start of the whole number, of the last seven digits or of the last four. */
+    static Boolean startsPhone(Contact c, List<String> phones, String digits) {
+        for (String f : phones) {
+            String n = (String) c.get(f);
+            n = n == null ? '' : n.replaceAll('[^0-9]', '').right(10);
+            if (n.startsWith(digits) || n.right(7).startsWith(digits) || n.right(4).startsWith(digits)) return true;
+        }
+        return false;
+    }
+
     // ── from records to lines ───────────────────────────────────────────────
 
     static List<Line> lines(List<Opportunity> os) { return lines(os, false); }
@@ -247,6 +348,11 @@ public inherited sharing class WCF_Giving {
         return out;
     }
 
+    /** True when an organization gave it, not a person. */
+    static Boolean gaveAsOrg(Opportunity o) {
+        return o.Account != null && (o.npsp__Primary_Contact__c == null || (o.Account.RecordType != null && o.Account.RecordType.DeveloperName == 'Organization'));
+    }
+
     static Line base(Opportunity o, Back back) {
         Line l = new Line();
         l.giftId = o.Id;
@@ -255,7 +361,7 @@ public inherited sharing class WCF_Giving {
         l.contactName = o.npsp__Primary_Contact__r == null ? null : o.npsp__Primary_Contact__r.Name;
         l.accountId = o.AccountId;
         l.accountName = o.Account == null ? null : o.Account.Name;
-        l.org = o.Account != null && (l.contactId == null || (o.Account.RecordType != null && o.Account.RecordType.DeveloperName == 'Organization'));
+        l.org = gaveAsOrg(o);
         String type = o.RecordType == null ? null : o.RecordType.DeveloperName;
         l.inKind = type == IN_KIND;
         l.recurring = o.npe03__Recurring_Donation__c != null;

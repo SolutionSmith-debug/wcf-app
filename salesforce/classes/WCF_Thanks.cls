@@ -19,8 +19,9 @@
  * address, opted out of email, an organization's gift, or a contact from the October 2026 import (never used for
  * outreach, Seth, Dec 21 2026).
  *
- * Staff can also write to one donor themselves (note, below, asked for by WCF_AppGiving). It carries their words only: never an
- * amount or the tax wording, so it is never a second receipt.
+ * Staff can also write to one donor themselves (note, below, asked for by WCF_AppGiving). It can open with one sentence that names a
+ * gift, with its amount and date as Salesforce has them (Seth, Dec 31 2026: "Connect donation amounts"). It never has the tax wording and
+ * says it isn't a receipt, so it is never a second one.
  *
  * Thank-you items are a surprise sent afterwards. They are never promised in return for a gift, so the receipt's "No
  * goods or services were provided" stays true.
@@ -230,6 +231,21 @@ public without sharing class WCF_Thanks implements Callable {
     public static String note(String toAddress, String firstName, String subject, String words) {
         return deliver(new List<Messaging.SingleEmailMessage>{ message(toAddress, firstName, subject, words, null) })[0];
     }
+
+    /** Closes an email that names a gift. Also in the app (src/lib/giving.ts), which shows it before anything is sent; a test compares them. */
+    public static final String NOT_A_RECEIPT = 'This is a thank-you note, not a tax receipt.';
+
+    /** The one sentence that names a gift in an email staff write. The app shows it word for word, and nobody types it. Goods are never priced. */
+    public static String says(WCF_Giving.Line g) {
+        String onDay = ' on ' + longDay(g.receivedOn) + '.';
+        if (g.inKind) return 'Thank you for the goods you donated' + onDay;
+        if (g.value > 0) return 'Thank you for your payment of ' + money(g.amount) + ', which included a gift of ' + money(g.giftPart()) + ',' + onDay;
+        return 'Thank you for your gift of ' + money(g.amount) + onDay;
+    }
+    /** What the list says a thank-you was for. */
+    public static String forGift(WCF_Giving.Line g) { return (g.inKind ? 'Donated goods' : 'Gift of ' + money(g.giftPart())) + ', ' + longDay(g.receivedOn); }
+    /** Staff's words with the gift named above them. */
+    public static String named(WCF_Giving.Line g, String words) { return g == null ? words : says(g) + '\n' + words + '\n' + NOT_A_RECEIPT; }
 
     /** A sample to the person asking for it. For a rule's email, with a made-up $100 gift. Null when it went, else why not. */
     public static String sample(String toAddress, String firstName, String subject, String words, String whenIs) {

@@ -155,7 +155,12 @@ private class WCF_AppAccessTest {
         refused('person_off', ask(b, off.Id, 'WCF_Handler_Uploads', true));
         refused('no_change', ask(b, s.Id, APP, true));
         refused('no_change', ask(b, s.Id, 'WCF_Training_Staff', false));
-        // A switched-off user's leftover role can still be taken away.
+        // Someone switched off is on no list of staff, whatever roles they still hold.
+        Set<Id> listed = new Set<Id>();
+        for (Object o : (List<Object>) call(b, 'GET', 'access', null).get('people')) listed.add((Id) (String) ((Map<String, Object>) o).get('userId'));
+        System.assert(listed.contains(s.Id));
+        System.assert(!listed.contains(off.Id));
+        // A page opened before that can still take a leftover role away.
         System.assertEquals(200, apply(b, ask(b, off.Id, 'WCF_Training_Staff', false).get('changeId')).get('_status'));
         System.assertEquals(new Set<String>{ APP }, roles(off.Id));
     }
