@@ -235,6 +235,17 @@ private class WCF_AppAlertsTest {
         System.assertEquals(0, [SELECT COUNT() FROM WCF_Alert_Setting__c]);
     }
 
+    static Integer chosenFor(String key, User asUser) {
+        WCF_AlertSettings.forget();
+        System.runAs(asUser) {
+            for (Object o : (List<Object>) rest('GET', 'settings', null).get('alerts')) {
+                Map<String, Object> a = (Map<String, Object>) o;
+                if (a.get('key') == key) return ((List<Object>) a.get('people')).size();
+            }
+        }
+        return -1;
+    }
+
     @IsTest
     static void chosenPeopleNarrowAnAlert() {
         User boss = WCF_AppTestRoles.staff('boss', new List<String>{ APP, ALERTS_ADMIN });
@@ -259,6 +270,10 @@ private class WCF_AppAlertsTest {
         System.runAs(chosen) { System.assert(kindsIn(WCF_AppAlerts.feed()).contains('interest')); }
         WCF_AlertSettings.forget();
         System.runAs(other) { System.assert(!kindsIn(WCF_AppAlerts.feed()).contains('interest')); }
+        // Once their login is switched off, they are no longer among the people chosen.
+        System.assertEquals(1, chosenFor('interest', boss));
+        System.runAs(new User(Id = UserInfo.getUserId())) { update new User(Id = chosen.Id, IsActive = false); }
+        System.assertEquals(0, chosenFor('interest', boss));
 
         System.runAs(boss) {
             rest('POST', 'settings', new Map<String, Object>{ 'kind' => 'alert', 'key' => 'volunteer', 'active' => false, 'audience' => 'everyone' });

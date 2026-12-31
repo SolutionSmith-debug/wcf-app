@@ -136,7 +136,7 @@ global without sharing class WCF_MemberEvents {
         Boolean program = inProgram(cid);
         if (program == null) return null;
         Contact c = [SELECT FirstName FROM Contact WHERE Id = :cid];
-        return new Map<String, Object>{ 'contactId' => cid, 'firstName' => c.FirstName, 'program' => program };
+        return new Map<String, Object>{ 'contactId' => cid, 'firstName' => c.FirstName, 'program' => program, 'outreach' => WCF_OutreachVolunteers.active(cid) };
     }
 
     /**
@@ -145,15 +145,21 @@ global without sharing class WCF_MemberEvents {
      * these is a volunteer, a donor or a friend of WCF, and the app shows them no program pages. An application they
      * have started and not sent doesn't count: it isn't a program record yet.
      */
-    public static Boolean inProgram(Id cid) {
-        List<Contact> cs = [SELECT Interest_Status__c, Interest_Date__c, Intake_Invited_On__c FROM Contact WHERE Id = :cid LIMIT 1];
-        if (cs.isEmpty()) return null;
-        Contact c = cs[0];
-        return c.Interest_Status__c != null || c.Interest_Date__c != null || c.Intake_Invited_On__c != null
-            || ![SELECT Id FROM Program_Enrollment__c WHERE Contact__c = :cid LIMIT 1].isEmpty()
-            || ![SELECT Id FROM Assessment_Result__c WHERE Contact__c = :cid LIMIT 1].isEmpty()
-            || ![SELECT Id FROM WCF_Program__c WHERE Contact__c = :cid LIMIT 1].isEmpty()
-            || ![SELECT Id FROM Placement__c WHERE Recipient__c = :cid LIMIT 1].isEmpty();
+    public static Boolean inProgram(Id cid) { return isPerson(cid) ? !inPrograms(new Set<Id>{ cid }).isEmpty() : null; }
+    /** The same for several people at once: those of them who are in a program. */
+    public static Set<Id> inPrograms(Set<Id> people) {
+        Set<Id> yes = new Set<Id>(), ask = people.clone();
+        ask.remove(null);
+        if (!ask.isEmpty()) for (Contact c : [SELECT Id FROM Contact WHERE Id IN :ask AND (Interest_Status__c != null OR Interest_Date__c != null OR Intake_Invited_On__c != null)]) yes.add(c.Id);
+        ask.removeAll(yes);
+        if (!ask.isEmpty()) for (Program_Enrollment__c e : [SELECT Contact__c FROM Program_Enrollment__c WHERE Contact__c IN :ask]) yes.add(e.Contact__c);
+        ask.removeAll(yes);
+        if (!ask.isEmpty()) for (Assessment_Result__c r : [SELECT Contact__c FROM Assessment_Result__c WHERE Contact__c IN :ask]) yes.add(r.Contact__c);
+        ask.removeAll(yes);
+        if (!ask.isEmpty()) for (WCF_Program__c p : [SELECT Contact__c FROM WCF_Program__c WHERE Contact__c IN :ask]) yes.add(p.Contact__c);
+        ask.removeAll(yes);
+        if (!ask.isEmpty()) for (Placement__c p : [SELECT Recipient__c FROM Placement__c WHERE Recipient__c IN :ask]) yes.add(p.Recipient__c);
+        return yes;
     }
 
     static Boolean isPerson(Id cid) { return ![SELECT Id FROM Contact WHERE Id = :cid LIMIT 1].isEmpty(); }

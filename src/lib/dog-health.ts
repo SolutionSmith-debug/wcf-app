@@ -129,7 +129,7 @@ export interface DogFamily {
   grandpuppies: DogFacts[];
 }
 export interface StaffHeat { id: string; on: string; signs: string[]; note: string | null; seen: boolean; byHandler: string | null; byStaff: boolean }
-export interface StaffPaper { id: string; category: string; date: string | null; dueOn: string | null; dueFor: string | null; note: string | null; handlerName: string | null; fileUrl: string | null; tests: LabLine[] }
+export interface StaffPaper { id: string; category: string; date: string | null; dueOn: string | null; dueFor: string | null; note: string | null; handlerName: string | null; /** The File, opened through the app (documents.ts). */ docId: string | null; fileUrl: string | null; tests: LabLine[] }
 export interface DogProfile extends DogFacts {
   /** Opens this dog's photo for this staff member only. null = no photo. */
   photoRef: string | null;

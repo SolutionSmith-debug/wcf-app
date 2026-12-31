@@ -7,6 +7,7 @@ import { useMock } from "./data";
 import { sfAnswer } from "./guard";
 import { memberChecks } from "./knowledge";
 import { MemberServiceOff, memberHome, mustBeFor, serviceFetch } from "./member-data";
+import { sampleNamed } from "./outreach-sample";
 import { SalesforceError } from "./salesforce";
 import type { Env, MemberVars } from "./types";
 import type { MemberMe, MemberPlace } from "../src/lib/member-events";
@@ -17,13 +18,13 @@ export const EVENTS_BASE = "/services/apexrest/wcfmemberevents/v1";
 export const isSampleSupporter = (contactId: string): boolean => /^003SAMPLE[0-9]{6}9$/.test(contactId);
 
 export async function memberMe(env: Env, contactId: string, mock: boolean): Promise<MemberMe> {
-  if (mock) return { firstName: isSampleSupporter(contactId) ? "Riley" : "Jordan", program: !isSampleSupporter(contactId) };
+  if (mock) return { firstName: isSampleSupporter(contactId) ? "Riley" : "Jordan", program: !isSampleSupporter(contactId), outreach: sampleNamed(contactId) };
   const res = await serviceFetch(env, "/me", { base: EVENTS_BASE, query: { contact: contactId } });
   if (res.status === 404) throw new SalesforceError("not_found", "not found");
   if (!res.ok) throw new SalesforceError(res.status === 403 ? "forbidden" : "upstream", `member me ${res.status}`);
   const r = mustBeFor(await res.json(), contactId);
   if (typeof r.program !== "boolean") throw new SalesforceError("upstream", "me answer without program");
-  return { firstName: typeof r.firstName === "string" && r.firstName.trim() ? r.firstName.trim().slice(0, 80) : null, program: r.program };
+  return { firstName: typeof r.firstName === "string" && r.firstName.trim() ? r.firstName.trim().slice(0, 80) : null, program: r.program, outreach: r.outreach === true };
 }
 
 /**

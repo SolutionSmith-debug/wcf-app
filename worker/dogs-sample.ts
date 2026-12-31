@@ -104,7 +104,7 @@ export function mockDog(x: string): Record<string, unknown> | null {
   const d = find(x);
   if (!d) return null;
   const today = etToday();
-  const paper = (n: number, category: string, ago: number, more: Record<string, unknown> = {}) => ({ id: id(9500 + n), category, takenOn: plusDays(today, -ago), handlerName: d.handler?.name, tests: [], ...more });
+  const paper = (n: number, category: string, ago: number, more: Record<string, unknown> = {}) => ({ id: id(9500 + n), category, takenOn: plusDays(today, -ago), handlerName: d.handler?.name, documentId: `069SAMPLE${String(9500 + n).padStart(7, "0")}`, tests: [], ...more });
   return {
     ...facts(d), photo: mockHasPhoto(d.id), chip: "985000000000000", programId: `WCF-${d.id.slice(-4)}`, earlierNames: d.id === SAMPLE_DOG.id ? sampleEarlierNames.join("\n") : null, mayChange: true, family: family(d),
     dna: dna.get(d.id) ?? null, familyDna: { sire: markersOf(litterOf(d)?.sire), dam: markersOf(litterOf(d)?.dam), onFile: [...dna.keys()] },
