@@ -5,7 +5,7 @@ import { MEMBER_AREAS, fits, memberGroups, offered, type MenuFor } from "../src/
 import router from "../src/lib/router.ts?raw";
 
 /** The member pages as the menu lists them, read from the file: it is written for a browser. */
-const FLAGS = ["programOnly", "handlerOnly", "applyOnly", "communityOnly", "fitnessOnly", "labsOnly", "shopOnly", "bookOnly", "timesOnly", "outreachOnly"] as const;
+const FLAGS = ["programOnly", "handlerOnly", "applyOnly", "communityOnly", "fitnessOnly", "labsOnly", "shopOnly", "bookOnly", "timesOnly", "boardOnly", "outreachOnly"] as const;
 const MEMBER_MENU = [...router.matchAll(/\{ page: "(\w+)", href: "([^"]+)", label: "([^"]+)"(.*?)\}/g)].map((m) => ({
   page: m[1], href: m[2], label: m[3], ...Object.fromEntries(FLAGS.map((f) => [f, new RegExp(`\\b${f}: true`).test(m[4])])) as Record<(typeof FLAGS)[number], boolean>,
 }));
