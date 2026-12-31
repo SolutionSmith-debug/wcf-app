@@ -10,7 +10,7 @@ import type { WorkItem } from "./types";
  * are assigned to, or by role.
  */
 export const TODO_TRACKS = [
-  /** What another staff member asked for in Team chat: of them, or of what they look after. Always first. */
+  /** What another staff member asked for in Team chat, and the times members booked: with them, or with what they look after. Always first. */
   { key: "team", label: "Asked of you" },
   { key: "resiliency", label: "Resiliency" },
   { key: "k9", label: "Service dog" },
@@ -24,9 +24,11 @@ interface AreaInfo { track: TodoTrack; label: string; one: string; many: string;
 /** Each kind of work: its track, what it is called (as a heading, and after a number), and the page where it is done. In the order shown when nothing is late. */
 const AREAS = {
   asks: { track: "team", label: "Asks in Team chat", one: "ask in Team chat", many: "asks in Team chat", page: "Team chat", href: "/team-chat?show=me" },
+  bookings: { track: "team", label: "Bookings", one: "booking today or to finish", many: "bookings today or to finish", page: "Bookings", href: "/calendar?tab=bookings" },
   followups: { track: "resiliency", label: "Follow-ups", one: "follow-up", many: "follow-ups", page: "All follow-ups", href: "/work?filter=all" },
   unreached: { track: "resiliency", label: "Couldn’t reach them", one: "person we couldn’t reach", many: "people we couldn’t reach", page: "everyone we couldn’t reach", href: "/work?filter=unreached" },
   accounts: { track: "resiliency", label: "App accounts to approve", one: "app account to approve", many: "app accounts to approve", page: "Participants", href: "/people#accounts" },
+  toCall: { track: "resiliency", label: "No app account after the reminders", one: "person to call about their app account", many: "people to call about their app account", page: "Participants", href: "/people#to-call" },
   missedSessions: { track: "resiliency", label: "Missed classes to review", one: "person who missed classes to review", many: "people who missed classes to review", page: "Next class", href: "/resiliency/next#nc-missed" },
   recordings: { track: "resiliency", label: "Make-up recordings to approve", one: "make-up recording to approve", many: "make-up recordings to approve", page: "Resiliency", href: "/resiliency" },
   weeklyChecks: { track: "resiliency", label: "Weekly checks to approve", one: "weekly check to approve", many: "weekly checks to approve", page: "Weekly checks", href: "/weekly-checks" },
@@ -37,11 +39,10 @@ const AREAS = {
   paidApps: { track: "k9", label: "Paid applications that haven’t saved", one: "paid application that hasn’t saved", many: "paid applications that haven’t saved", page: "Service dog", href: "/service-dog" },
   quizzes: { track: "k9", label: "Quiz answers to mark", one: "quiz answer to mark", many: "quiz answers to mark", page: "Handler training", href: "/training#to-mark" },
   sessions: { track: "k9", label: "One-on-one sessions", one: "one-on-one session to set or write up", many: "one-on-one sessions to set or write up", page: "One-on-one sessions", href: "/training/one-on-one" },
-  dogQuestions: { track: "k9", label: "Handlers’ questions to answer", one: "handler’s question to answer", many: "handlers’ questions to answer", page: "Workbook questions", href: "/workbook?side=dogs" },
+  dogQuestions: { track: "k9", label: "Handlers’ questions to answer", one: "handler’s question to answer", many: "handlers’ questions to answer", page: "Handler questions", href: "/workbook?side=dogs" },
   dogRecords: { track: "k9", label: "Dog records due", one: "dog record due", many: "dog records due", page: "Handler uploads", href: "/service-dog/uploads#due" },
   uploads: { track: "k9", label: "Handler uploads to look at", one: "handler upload to look at", many: "handler uploads to look at", page: "Handler uploads", href: "/service-dog/uploads#uploads" },
   heats: { track: "k9", label: "Dog heats to look at", one: "dog heat to look at", many: "dog heats to look at", page: "Dogs", href: "/service-dog/dogs?tab=heat" },
-  feedingPlans: { track: "k9", label: "Feeding plans to look at", one: "feeding plan to look at", many: "feeding plans to look at", page: "Dogs", href: "/service-dog/dogs?tab=feeding" },
   posts: { track: "community", label: "Community posts to read", one: "community post to read", many: "community posts to read", page: "Member community", href: "/member-community" },
   signups: { track: "community", label: "Volunteer and donor accounts to approve", one: "volunteer or donor account to approve", many: "volunteer and donor accounts to approve", page: "Participants", href: "/people#accounts" },
   orders: { track: "community", label: "Shop orders", one: "shop order", many: "shop orders", page: "Store orders", href: "/store" },

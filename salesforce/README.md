@@ -16,11 +16,15 @@ Sandbox (LetterFix) first; Production only after sign-off.
   side: one member's plain steps (`home`), their own class (`class`: dates, meeting time, their own Zoom link,
   their team and team chat, check-in due dates), the course (`course`: week titles and workbook), the rest of
   their class (`classmates`) and, once they have finished, every other graduate (`graduates`), both as first name
-  and last initial only (plus the File Id of their profile photo, see below), and new interest forms. Reads `npsp__Deceased__c` and `Contact.Interest_Status__c`. Uses `WCF_AppApi`, `WCF_TrackChecklist`, `WCF_Outreach`, and the week titles and workbook
+  and last initial only (plus the File Id of their profile photo, see below), new interest forms marked for the app (`interest`, with the results page's numbers
+  from `WCF_PublicResults` for the reply), and whether someone still has the first questions to answer and may be emailed (`intake`). Reads `npsp__Deceased__c` and `Contact.Interest_Status__c`. Uses `WCF_AppApi`, `WCF_TrackChecklist`, `WCF_Outreach`, and the week titles and workbook
   link from `WCF_SessionReminderJob` and `WCF_ParticipantEmail`, so the app says what the emails say.
   Its only writes: `POST call` (a "Call Request" outreach, one waiting per person, with an optional note), `POST phone` (their own
   number, on `Contact.MobilePhone`; a different one that was there moves to Other Phone when that is empty, and a yes to texts ends),
   `POST zoom-tested` and `POST rate` (an anonymous session rating in `Session_Feedback__c`).
+- `WCF_Outreach__c.App_Invite_On__c` is when `WCF_Outreach` (not in this repo) handed an interest form to the app, in place of its own questionnaire email. It does so
+  only while the custom label `WCF_Intake_In_App` is exactly `on`, never for someone the service dog process added, who opted out of email or has no address.
+  The label, that class and the flow `WCF_Intake_Reminders` (which reads the same label) must be in the org before this class is useful.
 - The note on a call request is `WCF_Outreach__c.Member_Note__c`, never `Details__c` or `Log__c`: those go into staff emails and to agents.
   `WCF_AppApi` reads it as the signed-in user, so the field, its read access in `WCF_App_User`, and the classes `WCF_AppApi` and
   `WCF_MemberApi` go in one deploy. Without the access, staff Home and Participants fail.
@@ -109,11 +113,12 @@ Sandbox (LetterFix) first; Production only after sign-off.
     dogs placed with them; `WCF_AppDogs` `feeding` gives staff WCF's own to change and each handler's to read, never what a handler pays. `WCF_Handler_Uploads` can read both objects and edits neither; the class saves.
     Deploy order: the two objects, `WCF_DogHealth`, `WCF_DogFeeding`, `WCF_MemberDogHealth`, `WCF_AppDogs`, `WCF_BoardShare`, their tests with `WCF_PersonMergeTest`, then `WCF_Handler_Uploads`. No new class
     access, no records to load.
-  - Feeding tracker, the next part (WCF's second workbook, Dec 31 2026): `WCF_Feeding_Plan__c` gets where the plan stands (`Review__c`, blank until someone at WCF looked), `Asked_On__c`, `Revision__c` (what a page
-    has to name before it can change or answer a plan) and `Steps__c` (JSON: who did what and when; a handler never gets the names). `WCF_Feeding_Day__c` gets `Entries__c` (JSON: each feeding) and `Open__c` (the day
+  - Feeding tracker, the next part (WCF's second workbook, Dec 31 2026): `WCF_Feeding_Plan__c` gets `Revision__c` (what a page has to name before it can change a plan) and `Steps__c` (JSON: what the plan
+    said before each time it was put right). `WCF_Feeding_Day__c` gets `Entries__c` (JSON: each feeding) and `Open__c` (the day
     isn't over). `objects/WCF_Dog_Food__c` is the library of foods: the label's numbers in `Details__c`, a new `Version__c` when they change, and `History__c`. `classes/WCF_DogFoods.cls` keeps it. `WCF_AppDogs` gets
-    `feedings` (where every plan stands), `foods` and `POST feeding/review`; `WCF_AppTodo` `feedingPlans` lists the plans a handler asked WCF to look at.
-    Deploy order: `WCF_Dog_Food__c`, the six fields, `WCF_DogFoods`, `WCF_DogFeeding`, `WCF_MemberDogHealth`, `WCF_AppDogs`, `WCF_AppTodo`, `WCF_BoardShare`, their tests with `WCF_AppTracksTest`, then `WCF_Handler_Uploads`. No new class
+    `feedings` (where every plan stands) and `foods`. Nobody at WCF answers a handler's plan (Seth, Dec 31 2026: "No WCF review"): the fields `Review__c` and `Asked_On__c`, which held that for a day, are still in LetterFix and
+    Production, empty of use, and can be deleted in Setup.
+    Deploy order: `WCF_Dog_Food__c`, the four fields, `WCF_DogFoods`, `WCF_DogFeeding`, `WCF_MemberDogHealth`, `WCF_AppDogs`, `WCF_BoardShare`, their tests, then `WCF_Handler_Uploads`. No new class
     access. The library starts empty: staff add foods on Dogs > Food library. Plans made before this read "Still to fill in" until someone adds the kind of food and whether it is complete.
   - Training record on a dog's page (Seth, Dec 28 2026): `WCF_AppDogs` `/training` reads `Evaluation__c` (every result), `Training_Record__c`, command
     levels, the training log and, for whoever holds `WCF_Training_Staff`, the modules its handlers passed. `WCF_Handler_Uploads` now reads the two
@@ -143,6 +148,10 @@ Sandbox (LetterFix) first; Production only after sign-off.
   (`address?id=`, read only). Same safety rules as `WCF_AppApi` (flags for responders only, never one's own record).
   Deploy order: after `WCF_AppSafety`, `WCF_AppViews`, `WCF_AppPostClass`, `WCF_AppEvents`, `WCF_Giving` and
   `WCF_PersonActivity`; then add `WCF_AppTools` to the WCF App User permission set.
+- `classes/WCF_Participants.cls` + `WCF_ParticipantsTest.cls` — `GET /services/apexrest/wcfapp/v1/participants` (routed by `WCF_AppApi`, no
+  parameters) for the staff Participants page: everyone in a program by the rule of `WCF_MemberEvents.inProgram`, each once, with their interest
+  status and dates, classes and service dog stage. With sharing, USER_MODE, each part on its own: one this person can't read is named in
+  `closed`. Resiliency track and leadership only. Never a score, answer, note or flag. Deploy order: with `WCF_AppApi`, after `WCF_AppViews`.
 - `classes/WCF_AppPath.cls` + `WCF_AppPathTest.cls` — `GET /services/apexrest/wcfapp/v1/path/steps`, no parameters, for the
   staff "Where people drop off" page (with sharing, USER_MODE, read only): how many people get from the interest form to
   an invitation, the intake, a class and the end of it, the days between, how long until staff first reached or tried
@@ -236,7 +245,8 @@ Sandbox (LetterFix) first; Production only after sign-off.
   - `WCF_MemberApi`'s `home` carries a `stage` per program for the journey bar on My steps (Resiliency from
     `WCF_TrackChecklist`'s state: interest, invited, waiting, class, finished; service dog from the four plain steps:
     applying, review, interview, decision, where a decline reads as review, like the steps) and, for Resiliency, the
-    30-Day and 60-Day check-ins (`followUps`: wave and done/open/later/closed only).
+    30-Day and 60-Day check-ins (`followUps`: wave and done/open/later/closed only). `intakeOpen` is true for anyone coming into
+    Resiliency whose intake can be filled in now, also before `Intake_Invited_On__c` is set: To do and the bar go by it.
   - `POST zoom-tested` on `WCF_MemberApi`: the member says Zoom's test meeting worked. Stamps the new field
     `Program_Enrollment__c.Zoom_Tested_On__c` (Date) on their current, unfinished enrollment, first day only.
     `WCF_AppViews` shows it on the Resiliency roster (its own query, so staff without the field still get the roster).
@@ -562,6 +572,18 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - `WCF_AppTodo` shows admins how many are new (area `feedback`).
 - Deploy order: the object, the three classes with `WCF_AppTodo`, `WCF_FeedbackTest`, `WCF_AppTodoTest` and `WCF_PersonMergeTest`, then the class access in `permissionsets/WCF_App_User` and `permissionsets/WCF_Member_Service`.
 
+## Booking a time, and the Calendar page (Seth, Dec 31 2026)
+- **WCF_MemberBookings**: `/wcfmemberbookings/v1/*`, the member service user only. GET `mine`, `times?kind=[&moving=]`; POST `book`, `move`, `cancel`. For the app itself: GET `google` (what goes on WCF's Google calendar, naming
+  nobody) and POST `remind` (the day-before reminders, each given out once).
+- **WCF_AppBookings**: `/wcfapp/v1/bookings/*`. GET `calendar?from=&to=`, `list`, `setup`; POST `settle`, `cancel`, `move`, `kind`, `close`, `reopen`. A track gets its own bookings, any admin (`WCF_Admins`) leadership's and `kind`, a class
+  facilitator none, and nobody their own. `waiting()` gives `WCF_AppTodo` the area `bookings`.
+- **WCF_Bookings** holds what both share. It alone says which times are open. Booking and moving lock that team's kinds first, so two people can't get one time.
+- **WCF_Booking_Kind__c**: something to book, with its weekly hours. **WCF_Booking__c**: one booking (`Contact__c` follows a record merge and its undo). **WCF_Booking_Closed__c**: a time nothing can be booked. All are private with no object or
+  field access for anyone, so they are reached only through the classes. A Salesforce administrator can still read them.
+- A change says what the page last saw, so two people can't undo each other. `Save_Key__c` keeps a press that was sent twice from booking twice.
+- Deploy order: the three objects, the three classes with `WCF_AppTodo`, then `WCF_BookingsTest`, `WCF_AppTodoTest`, `WCF_AppTracksTest` and `WCF_PersonMergeTest`, then the class access in `permissionsets/WCF_App_User` and
+  `permissionsets/WCF_Member_Service`.
+
 ## Documents for dogs and programs (Seth, Dec 31 2026)
 - **WCF_AppDocuments**: `/wcfappdocs/v1/*`. GET `list?place=` (dogs, resiliency, k9 or community), `dog?place=`, `file?place=&doc=&version=`; POST `add` and `newer` (the file is the body), `save`, `off`, `back`. Every answer to a
   change is the whole list. A dog's documents need what `WCF_Handler_Uploads` gives; a program's need its track, or no track and that program's records (`WCF_AppTracks.opens`). Checked on every call; then files are read
@@ -571,6 +593,13 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - Taking a document off removes its link to the dog; the File stays on `WCF_Document__c`. A File deleted in Salesforce is gone from the app too. `Save_Key__c` keeps a press that was sent twice from being saved twice.
 - `WCF_Handler_Uploads` now reads vaccinations and vet visits (dates, what and why only), for "Shots and vet visits on record".
 - Deploy order: the object, `WCF_AppDocuments` with `WCF_AppDocumentsTest` and `WCF_BoardShare` with `WCF_AppBoardTest`, then `WCF_Handler_Uploads` and the class access in `permissionsets/WCF_App_User`. No records to load.
+
+## App invitations and the daily reminder (Seth, Dec 31 2026)
+- `WCF_AppInvites` (`/wcfapp/v1/invites/*`, in `WCF_App_User`), for admins (`WCF_Admins`) and the Resiliency track: `check` {ids}, up to 5, says who may be
+  invited just before several invitations go out (a participant by `WCF_MemberEvents.inProgram`, do not contact, deceased, an email opt-out, another Contact
+  with the same address); `who` {ids}, up to 50, gives the name and phone number of whoever still has no account after the last reminder. It changes nothing.
+- `WCF_MemberApi` POST `invited` {contacts}, up to 50, for the app's service user: each person's address today, or that there must be no email. Never a name.
+- Order: `WCF_AppInvites` with `WCF_MemberApi`, then the `WCF_App_User` permission set. No new fields or objects. Test: `WCF_AppInvitesTest`.
 
 ## State registrations (Seth and A.J., Dec 28 2026)
 - **WCF_AppRegistrations**: `/wcfapp/v1/registrations/*`. GET `list`, `one?id=`; POST `save`, `filed`, `unfile`. Super admins only (`WCF_Admins.SUPER_PERM`), checked on every call.
@@ -1228,7 +1257,7 @@ load it as records, never in this repo.
 Built on the seat offers for Resiliency classes. Nothing is scheduled, and nobody is moved for missed sessions by itself.
 - **Seats:** `classes/WCF_CohortSeats.cls` offers an open seat to the person who has waited longest **and whose dates fit**
   (`Contact.Class_Start_From__c` / `Class_Start_To__c`; empty or past dates mean any time works). `WCF_Seat_Offer__c` keeps each offer.
-  A class offers seats only while its `Seat_Assignment__c` says so, which staff still set in Salesforce.
+  A class offers seats only while its `Seat_Assignment__c` says so, which staff set under Set up a class.
 - **Next class page:** `WCF_AppNextClass` (`/wcfapp/v1/next-class/*`): who said yes, who is being held a place, who is waiting, and who
   has missed sessions. Hold a place, record a yes, take someone out, swap, move to the next class, keep in this class. A
   reason is needed when someone goes ahead of a longer wait. Taking someone out sends them no email. Nobody acts on their own record.
@@ -1274,6 +1303,21 @@ Whoever taught a night files its record; two other people check it. It approves 
 - `WCF_AppTodo` lists what waits under `classRecords`.
 - Deploy order: the two objects; `WCF_AppClassRecords` and `WCF_AppTodo` together; the permission sets `WCF_Class_Staff` and `WCF_Track_Facilitator`; then `WCF_AppClassRecordsTest`,
   `WCF_AppTodoTest` and `WCF_AppTracksTest`. No records to load.
+
+## Setting up a class (Seth, Dec 31 2026)
+A whole Resiliency class from the app: its name, seven dates, time, teacher and seats, when it offers seats and when its emails go out.
+- `classes/WCF_AppClassSetup.cls` (`/wcfapp/v1/class-setup/*`): `board`, `create`, `details`, `schedule`, `quiet`, `waiting`, `place`, `seats`, `emails`, `start`, `remove`. Same role as class planning
+  (`WCF_AppNextClass.allowed()`), and `permissionsets/WCF_Class_Staff` opens the class. No new fields or objects.
+- Every change names the class as the page showed it (`stamp`); when someone changed it since, it is refused (`changed`).
+- "Put everyone in the class" (`waiting`, then `place` for one person at a time; `WCF_CohortSeats.everyoneFor` and `place`): whoever holds a place, then the longest waits whose dates fit, while there are seats. Each gets the welcome email.
+  The offer is accepted for them with `Class_Time_Confirmed__c` left off, because nobody asked them. Someone already in the class stays and gets nothing twice. `place` and `seats` answer `too_early` until 7 days before the first class.
+- What the org does by itself after a step, in flows and classes that are not in this repo: a new class gets a Mailchimp list; an enrollment sends the welcome email and, once there is a Zoom meeting, the person's own Zoom link;
+  `Automation_Enabled__c` makes the Zoom meeting and sends the reminders (flow `WCF_Session_Reminder`, 5 PM Eastern on a class day, which also starts a Planned class) and feedback emails; new dates or a new time send everyone the new schedule 30 minutes later (`Schedule_Notice_Due__c`, which `quiet` clears).
+- `classes/WCF_CohortStartNotices.cls`: one email 7 days before the first class to everyone placed in it before that day (whoever is placed later has just had the welcome email), and one that morning. Only classes with `Automation_Enabled__c`.
+  It sends only where someone ran `WCF_CohortStartNotices.schedule()` (8 AM Eastern, every day), which `board` says in `firstNotices`. That emails real people: only with Seth's yes.
+- **In the sandbox** a class made in the app gets a Mailchimp number no list has (`TEST_LIST`), because one without a number would make a real list in WCF's Mailchimp. Turning class emails on, or "Set up Zoom", makes a real Zoom meeting:
+  test with a class whose name starts with ZZTEST and nobody real in it, then delete the meeting.
+- Deploy order: `WCF_CohortStartNotices`, `WCF_CohortSeats`, `WCF_AppClassSetup`, the permission set, then the tests.
 
 ## Running a class (Seth, Dec 23 2026)
 One place for whoever holds the weekly Resiliency class: start it on Zoom, set its Zoom up, change each week's slides.
@@ -1411,7 +1455,8 @@ Members have no Salesforce login, so the app reads their steps as one integratio
    callback address is required but not used.
 3. Cloudflare: `SF_MEMBER_URL` (the org's My Domain address, in `wrangler.local.jsonc`) and the secrets
    `SF_MEMBER_CLIENT_ID` and `SF_MEMBER_CLIENT_SECRET`. Then `INTEREST_INVITES="1"` when form
-   invitations should start; earlier forms are never emailed.
+   invitations should start; earlier forms are never emailed. Nothing is invited until the custom label
+   `WCF_Intake_In_App` says `on` too: turn the app on first, then the label.
 Until then members can sign in and see "Your program steps will show here soon."
 
 ## External Client App ("Log in with Salesforce")

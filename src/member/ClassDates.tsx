@@ -4,6 +4,7 @@ import { MAX_MONTHS_AHEAD, datesPanel, datesProblem, monthsOn, type ClassDates }
 import { ApiError } from "../lib/api";
 import { fullDays, longDay, todayEt } from "../lib/format";
 import { CONTACT_EMAIL } from "../legal/links";
+import { onLink } from "../lib/router";
 import { useAtHash } from "../lib/useAtHash";
 import { memberApi, memberError } from "./api";
 import { Message, useMemberRead } from "./parts";
@@ -96,11 +97,17 @@ function Picker({ d, busy, run }: { d: ClassDates; busy: boolean; run: Run }) {
   if (offered) return null;
   return (
     <>
+      {d.state === "early" && (
+        <>
+          <p>Your intake check-in comes first. After that, you&rsquo;re in line for a class. You can pick your dates now, and we&rsquo;ll keep them until then.</p>
+          <p><a className="go" href="/member/checkin" onClick={onLink}>Go to your intake check-in</a></p>
+        </>
+      )}
       {!open ? (
         <p>You can start a class <strong>{fullDays(d.from!, d.to)}</strong>. <button type="button" className="link-btn" onClick={() => setOpen(true)}>Change my dates</button></p>
       ) : (
         <>
-          <p>{d.from ? "Pick new dates below." : "Right now you're down for any class. If only some dates work, tell us here."} We&rsquo;ll hold a place for you in a class that starts between them.</p>
+          <p>{d.from ? "Pick new dates below." : d.state === "early" ? "If only some dates work for you, tell us here." : "Right now you're down for any class. If only some dates work, tell us here."} We&rsquo;ll hold a place for you in a class that starts between them.</p>
           {d.classes.length > 0 && <><p id={`${id}-c`}>Classes being planned:</p><ul className="cd-starts" aria-labelledby={`${id}-c`}>{d.classes.map((c) => <li key={c.start}>{longDay(c.start, true)}{c.dayTime ? `, ${c.dayTime}` : ""}</li>)}</ul></>}
           <form noValidate onSubmit={save}>
             <div className="cd-dates">
@@ -115,7 +122,6 @@ function Picker({ d, busy, run }: { d: ClassDates; busy: boolean; run: Run }) {
           </form>
         </>
       )}
-      {d.state === "early" && <p className="hint after">Your starting check-in comes first. Your dates are kept until then.</p>}
       <p className="hint after">A date you pick isn&rsquo;t a booking. Questions? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
     </>
   );

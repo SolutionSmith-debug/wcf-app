@@ -31,7 +31,7 @@ import { MAKEUP_WEEKS, emailMakeupLink, memberAttendance } from "./member-attend
 import { programOnly } from "./member-me";
 import { certificatePdf } from "./certificate-pdf";
 import { givingFile, memberGiving, pdfYear } from "./giving";
-import { SAMPLE_GRADUATE } from "./mock";
+import { SAMPLE_GRADUATE, SAMPLE_NEW } from "./mock";
 import { cleanAddress, memberCertificate, memberProgress, saveBinderAddress } from "./postclass";
 import { MAX_MODULE, TrainingNo, cleanAnswers, cleanName, cleanVersion, memberModule, memberTraining, memberTrainingFile, signAck, submitQuiz } from "./training";
 import { CheckNo, cleanLetters, isVersion, memberCheck, memberChecks, sendCheck, weekNumber } from "./knowledge";
@@ -48,6 +48,7 @@ import { applyOpen } from "./application-data";
 import { SAMPLE_BOARD } from "./board-meetings-sample";
 import { boardAccountsOpen } from "./board-open";
 import { tagOpen } from "./dog-tag-open";
+import { bookingOpen } from "./booking-open";
 import { fitnessOpen } from "./fitness-data";
 import { foodOpen, labsOpen } from "./health-open";
 import { workbookOpen } from "./workbook-data";
@@ -363,6 +364,8 @@ const sampleSignIn = (id: string, contactId: string, email: string) => async (c:
 member.get("/sample", sampleSignIn("sample", "003SAMPLE0000001", "sample.member@example.org"));
 /** Someone waiting for a class, with a place held for them (class-dates.ts). */
 member.get("/sample/waiting", sampleSignIn("sample-waiting", "003SAMPLE0000002", "sample.waiting@example.org"));
+/** Someone new: an account, the intake still to do, no class yet. */
+member.get("/sample/new", sampleSignIn("sample-new", SAMPLE_NEW, "sample.new@example.org"));
 /** Someone who has finished the course. */
 member.get("/sample/graduate", sampleSignIn("sample-graduate", SAMPLE_GRADUATE, "sample.graduate@example.org"));
 /** A volunteer or donor who isn't in a program (member-me.ts). */
@@ -385,7 +388,7 @@ member.get("/session", requireMember, noInput, async (c) =>
     page: await pageMark(c.env, c.get("member").memberId),
     idleSeconds: quietLeft(c.get("member").seenAt), expiresAt: c.get("member").createdAt + MEMBER_ABSOLUTE_S, sampleData: useMock(c.env, c.req.url),
     noticesChanged: c.get("member").noticeVersion !== NOTICE_VERSION, notices: NOTICE_VERSION, applyOpen: applyOpen(c.env, c.req.url),
-    communityOpen: communityOpen(c.env, c.req.url), fitnessOpen: fitnessOpen(c.env, c.req.url), labsOpen: labsOpen(c.env, c.req.url), foodOpen: foodOpen(c.env, c.req.url), workbookOpen: workbookOpen(c.env, c.req.url), dogLessonsOpen: handlersMayLook(c.env, c.req.url), shopOpen: shopOpen(c.env, c.req.url), tagOpen: tagOpen(c.env, c.req.url), boardOpen: boardAccountsOpen(c.env, c.req.url),
+    communityOpen: communityOpen(c.env, c.req.url), fitnessOpen: fitnessOpen(c.env, c.req.url), labsOpen: labsOpen(c.env, c.req.url), foodOpen: foodOpen(c.env, c.req.url), workbookOpen: workbookOpen(c.env, c.req.url), dogLessonsOpen: handlersMayLook(c.env, c.req.url), shopOpen: shopOpen(c.env, c.req.url), tagOpen: tagOpen(c.env, c.req.url), boardOpen: boardAccountsOpen(c.env, c.req.url), bookingOpen: bookingOpen(c.env, c.req.url),
     sharedAccount: isShared(c.env, c.get("member").contactId),
   }));
 

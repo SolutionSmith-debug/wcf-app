@@ -10,8 +10,12 @@
  *   GET /services/apexrest/wcfmember/v1/graduates?contact=<Id>       once that person has finished: everyone else who has,
  *                                                                    first name, last initial, the month their class began
  *                                                                    and the Id of their profile photo
- *   GET /services/apexrest/wcfmember/v1/interest?since=<ISO time>    new Resiliency interest forms, to send account invitations
+ *   GET /services/apexrest/wcfmember/v1/interest?since=<ISO time>    new Resiliency interest forms marked for the app, to send account invitations,
+ *                                                                    with what participants report so far (group figures only) for that email
  *                                       &after=<outreach Id>          (the next page: what follows that record, opened at that time)
+ *   GET /services/apexrest/wcfmember/v1/intake?contact=<Contact Id>  whether to remind that person about the first questions, and at which address
+ *   POST /services/apexrest/wcfmember/v1/invited {"contacts":[…]}    for the daily reminder to people who were invited and have no account
+ *                                                                    yet: each one's address today, or that there must be no email. Up to 50.
  *   GET /services/apexrest/wcfmember/v1/call?contact=<Contact Id>    whether that person has asked for a call that is still waiting
  *   POST /services/apexrest/wcfmember/v1/call  {"contact","about","when","note","phone"}   "Ask WCF to call me": opens a Call Request
  *                                                                    outreach. note (why they're asking) and phone (a number to add or
@@ -40,7 +44,7 @@
  * any browser sees the list (Seth, Dec 21 2026: whoever sees the name sees the photo). canSee() is the same rule
  * (and the leaderboard's, and that of people open to being contacted),
  * asked about one person, for WCF_MemberPhoto to check before it sends anyone's photo.
- * Contract mirrored in the app's worker/member-data.ts and worker/interest.ts.
+ * Contract mirrored in the app's worker/member-data.ts, worker/interest.ts and worker/invite-reminders.ts.
  *
  * Session ratings stay anonymous, like the Session Feedback form (FormAssembly Form 18) they sit beside: the record
  * holds the week, the rating, the class and the app's one-way rater key, never the Contact.
@@ -100,7 +104,18 @@ global without sharing class WCF_MemberApi {
                 if (since == null) { send(400, err('bad_time')); return; }
                 Id after = req.params.containsKey('after') ? toId(req.params.get('after'), WCF_Outreach__c.SObjectType) : FIRST;
                 if (after == null) { send(400, err('bad_id')); return; }
-                send(200, new Map<String, Object>{ 'items' => interest(since, after) });
+                List<Object> items = interest(since, after);
+                Map<String, Object> out = new Map<String, Object>{ 'items' => items };
+                if (!items.isEmpty()) out.put('program', program());
+                send(200, out);
+                return;
+            }
+            if (r == 'intake') {
+                Id cid = contactId(req.params.get('contact'));
+                if (cid == null || req.params.size() != 1) { send(400, err('bad_id')); return; }
+                Map<String, Object> i = intake(cid);
+                if (i == null) { send(404, err('not_found')); return; }
+                send(200, i);
                 return;
             }
             send(404, err('not_found'));
@@ -117,7 +132,7 @@ global without sharing class WCF_MemberApi {
         Savepoint sp = Database.setSavepoint();
         try {
             String r = req.requestURI == null ? '' : req.requestURI.substringBefore('?').substringAfter('/wcfmember/v1/').removeEnd('/').toLowerCase();
-            if (r != 'call' && r != 'phone' && r != 'rate' && r != 'zoom-tested') { send(404, err('not_found')); return; }
+            if (r != 'call' && r != 'phone' && r != 'rate' && r != 'zoom-tested' && r != 'invited') { send(404, err('not_found')); return; }
             if (!req.params.isEmpty()) { send(400, err('bad_request')); return; }
             Map<String, Object> body;
             try {
@@ -125,6 +140,12 @@ global without sharing class WCF_MemberApi {
                 body = raw instanceof Map<String, Object> ? (Map<String, Object>) raw : null;
             } catch (Exception e) { body = null; }
             if (body == null) { send(400, err('bad_json')); return; }
+            if (r == 'invited') {
+                List<Id> asked;
+                try { asked = WCF_AppInvites.ids(body.get('contacts'), WCF_AppInvites.MAX_REACH); } catch (WCF_Fitness.StopException e) { send(e.status, err(e.code)); return; }
+                send(200, WCF_AppInvites.reach(asked));
+                return;
+            }
             Id cid = contactId(body.get('contact') instanceof String ? (String) body.get('contact') : null);
             if (cid == null) { send(400, err('bad_id')); return; }
             if (r == 'call') { askForCall(cid, body); return; }
@@ -352,11 +373,13 @@ global without sharing class WCF_MemberApi {
         DateTime sub = c.dog.Application_Submitted_Date__c != null ? c.dog.Application_Submitted_Date__c : c.dog.Signature_Date__c;
         Boolean placed = c.placed != null || st == 'Approved/Placed';
         Boolean interview = placed || st == 'Interview' || st == 'Board Review';
-        Boolean contacted = c.dogOut != null && c.dogOut.Status__c != WCF_Outreach.PENDING;
+        // WCF needs a new one from someone whose application came in on an old form: nothing is in review until it arrives.
+        Boolean again = WCF_MemberApplication.doAgain(c.dog);
+        Boolean contacted = !again && c.dogOut != null && c.dogOut.Status__c != WCF_Outreach.PENDING;
         Boolean review = interview || contacted || closed;
-        Boolean received = review || sub != null || st == 'Application Submitted' || st == 'Fee Paid';
+        Boolean received = review || (!again && (sub != null || st == 'Application Submitted' || st == 'Fee Paid'));
         return new List<Object>{
-            step('Application received', received, WCF_TrackChecklist.et(sub)),
+            step('Application received', received, again ? null : WCF_TrackChecklist.et(sub)),
             step('In review', review, null),
             step('Interview', interview, null),
             step('Decision', placed, null)
@@ -390,11 +413,12 @@ global without sharing class WCF_MemberApi {
     }
 
     /**
-     * Someone WCF invited to the intake who hasn't handed it in: the same answer as the check-in page, which also opens for
-     * people nobody has invited yet, so the invitation is asked for here.
+     * Someone coming into Resiliency (their interest form is in, or WCF invited them) whose intake can be filled in now: the same answer
+     * as the check-in page. An invitation to the intake itself isn't asked for: the account is the invitation (Seth, Dec 31 2026: "trigger an
+     * app invite instead of the initial mental health questionnaire"). Never for someone WCF knows only from another program.
      */
     static Boolean intakeOpen(Id cid, WCF_TrackChecklist.Res r) {
-        return r.invitedOn != null && !r.completed() && WCF_MemberCheckin.intakeOpen(cid);
+        return r.state() != WCF_TrackChecklist.RES_NONE && !r.completed() && WCF_MemberCheckin.intakeOpen(cid);
     }
 
     static Map<String, Object> step(String label, Boolean done, Date onDate) {
@@ -631,18 +655,21 @@ global without sharing class WCF_MemberApi {
 
     // =========================== new interest forms ===========================
     /**
-     * New Interest records opened since a time, oldest first, each with the exact Contact the form wrote. after: leave
-     * out that second's records up to and including this one, because an import can open more than a page in one second.
+     * New Interest records marked for the app since a time, oldest first, each with the exact Contact the form wrote.
+     * WCF_Outreach marks one (App_Invite_On__c) instead of emailing the questionnaire while the label WCF_Intake_In_App is
+     * on, and marks it again when the same person sends the form again while it is still open. A record it emailed has no mark, so
+     * nobody gets both. after: leave out that second's records up to and including this one, because an import can mark
+     * more than a page in one second.
      * fromForm = false for people added by the service dog bridge, who did not fill the interest form.
      * sameEmail = Contacts with that address, this one included. hasRecords = the person was already in a program or
      * has assessment results. The app sends either kind to staff instead of emailing, so an account is never tied to
      * the wrong person's history.
      */
     static List<Object> interest(DateTime since, Id after) {
-        List<WCF_Outreach__c> outs = [SELECT Id, CreatedDate, Contact__c, Contact__r.Email, Contact__r.Interest_Notes__c
+        List<WCF_Outreach__c> outs = [SELECT Id, App_Invite_On__c, Contact__c, Contact__r.Email, Contact__r.Interest_Notes__c
             FROM WCF_Outreach__c WHERE Reason__c = :WCF_Outreach.REASON_INTEREST AND Contact__c != null
-            AND (CreatedDate > :since OR (CreatedDate = :since AND Id > :after))
-            ORDER BY CreatedDate ASC, Id ASC LIMIT :PAGE];
+            AND (App_Invite_On__c > :since OR (App_Invite_On__c = :since AND Id > :after))
+            ORDER BY App_Invite_On__c ASC, Id ASC LIMIT :PAGE];
         Set<Id> cids = new Set<Id>();
         Set<String> emails = new Set<String>();
         for (WCF_Outreach__c o : outs) {
@@ -665,13 +692,50 @@ global without sharing class WCF_MemberApi {
             String notes = o.Contact__r.Interest_Notes__c, email = o.Contact__r.Email;
             items.add(new Map<String, Object>{
                 'outreachId' => o.Id, 'contactId' => o.Contact__c, 'email' => email,
-                'openedOn' => WCF_AppApi.iso(o.CreatedDate),
+                'openedOn' => WCF_AppApi.iso(o.App_Invite_On__c),
                 'fromForm' => notes == null || !notes.startsWith(WCF_Outreach.BRIDGE_NOTE),
                 'sameEmail' => email == null ? 0 : sameEmail.get(email.toLowerCase()),
                 'hasRecords' => known.contains(o.Contact__c)
             });
         }
         return items;
+    }
+
+    /**
+     * What the reply to the interest form says participants report so far: the public results page's own numbers, by its own
+     * rule (WCF_PublicResults leaves out anything about fewer than 5 people). The reply goes out without them if they can't be read.
+     */
+    static Map<String, Object> program() {
+        try {
+            Map<String, Object> r = WCF_PublicResults.build(Date.today());
+            Map<String, Object> groups = (Map<String, Object>) r.get('groups'), everyone = (Map<String, Object>) groups.get('all');
+            Map<String, Object> measures = everyone == null ? new Map<String, Object>() : (Map<String, Object>) everyone.get('measures');
+            Map<String, Object> out = new Map<String, Object>{ 'followUps' => ((Map<String, Object>) r.get('counts')).get('withFollowUp'),
+                'asOf' => DateTime.newInstanceGmt(Date.today(), Time.newInstance(12, 0, 0, 0)).formatGmt('MMMM yyyy') };
+            for (String k : new List<String>{ 'ptsd', 'regulation', 'wellbeing' }) {
+                Map<String, Object> one = (Map<String, Object>) measures.get(k);
+                Object pct = one == null ? null : one.get('improvedPct');
+                out.put(k, pct == null ? null : ((Decimal) pct).setScale(0, RoundingMode.HALF_UP).intValue());
+            }
+            return out;
+        } catch (Exception e) {
+            System.debug(LoggingLevel.ERROR, 'WCF_MemberApi program ' + e.getTypeName());
+            return null;
+        }
+    }
+
+    /**
+     * For the app's reminder to someone with an account whose first questions aren't answered: whether to send it, and to which
+     * address. The same rule as the To do line. Someone the service dog bridge added still gets Salesforce's own reminders, so not both.
+     */
+    static Map<String, Object> intake(Id cid) {
+        List<Contact> cs = [SELECT Email, HasOptedOutOfEmail, npsp__Do_Not_Contact__c, npsp__Deceased__c, Interest_Notes__c FROM Contact WHERE Id = :cid];
+        if (cs.isEmpty()) return null;
+        Contact c = cs[0];
+        Boolean may = c.Email != null && c.HasOptedOutOfEmail != true && c.npsp__Do_Not_Contact__c != true && c.npsp__Deceased__c != true
+            && (c.Interest_Notes__c == null || !c.Interest_Notes__c.startsWith(WCF_Outreach.BRIDGE_NOTE));
+        Boolean remind = may && intakeOpen(cid, WCF_TrackChecklist.resiliency(new Set<Id>{ cid }).get(cid));
+        return new Map<String, Object>{ 'contactId' => cid, 'remind' => remind, 'email' => remind ? c.Email : null };
     }
 
     // =========================== helpers ===========================

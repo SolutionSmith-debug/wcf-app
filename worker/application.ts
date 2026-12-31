@@ -46,7 +46,7 @@ const windowOf = async (c: MC) => {
 
 /** What the page gets. No Salesforce or Stripe ids. */
 const view = (form: FormDef, s: AppState) => ({
-  status: s.status, savedOn: s.savedOn, rev: s.rev, sentOn: s.sentOn, answers: s.status === "draft" ? cleanAnswers(form, s.answers) : {},
+  status: s.status, savedOn: s.savedOn, rev: s.rev, sentOn: s.sentOn, again: s.again, answers: s.status === "draft" ? cleanAnswers(form, s.answers) : {},
   files: s.status === "draft" ? s.files.filter((f) => fileSlots(form).some((q) => q.key === f.slot)) : [],
 });
 

@@ -328,6 +328,25 @@ private class WCF_PersonMergeTest {
     }
 
     @IsTest
+    static void theirBookingsGoAlongAndComeBack() {
+        Id k = keep().Id, g = gone().Id;
+        WCF_Booking_Kind__c kind = new WCF_Booking_Kind__c(Name = 'ZZTEST Merge call', Track__c = 'community', Who__c = 'everyone', How__c = 'phone', Minutes__c = 30, Notice_Hours__c = 1, Days_Ahead__c = 14);
+        insert kind;
+        WCF_Booking__c b = new WCF_Booking__c(Contact__c = g, Kind__c = kind.Id, Starts_At__c = System.now().addDays(2), Minutes__c = 30, Status__c = 'Booked');
+        insert b;
+        Id mid = (Id) ask(k, g, new Map<String, Object>()).get('id');
+        approve(mid);
+        Test.startTest();
+        Map<String, Object> r = post('Asker', 'run', new Map<String, Object>{ 'id' => mid });
+        System.assertEquals(200, r.get('_status'), String.valueOf(r));
+        System.assertEquals(k, [SELECT Contact__c FROM WCF_Booking__c WHERE Id = :b.Id].Contact__c);
+        r = post('Asker', 'undo', new Map<String, Object>{ 'id' => mid, 'reason' => 'They are two people after all' });
+        Test.stopTest();
+        System.assertEquals(200, r.get('_status'), String.valueOf(r));
+        System.assertEquals(g, [SELECT Contact__c FROM WCF_Booking__c WHERE Id = :b.Id].Contact__c);
+    }
+
+    @IsTest
     static void makesThePersonAgainWhenTheRecycleBinIsEmpty() {
         Id k = keep().Id, g = gone().Id;
         update new Contact(Id = g, Interested_in_Volunteering__c = true);

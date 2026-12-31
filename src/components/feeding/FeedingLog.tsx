@@ -20,7 +20,7 @@ const cap = (x: string) => x.replace(/^./, (c) => c.toUpperCase());
 type Open = { what: "feeding"; day?: string } | { what: "day"; day?: string } | null;
 
 /** The daily log: each feeding as it happens or a day at once, and every day logged, newest first. */
-export function FeedingLog({ name, book, foods, edit }: { name: string; book: Pick<FeedingBook, "plan" | "review" | "days">; foods: FoodItem[]; edit: Edit | null }) {
+export function FeedingLog({ name, book, foods, edit }: { name: string; book: Pick<FeedingBook, "plan" | "days">; foods: FoodItem[]; edit: Edit | null }) {
   const today = todayEt(), [open, setOpen] = useState<Open>(null);
   const s = bookSums(book, foods), was = open?.what === "day" ? book.days.find((d) => d.day === open.day) : undefined, now = book.days.find((d) => d.day === today);
   // A day that is one for the vet says so at the top while it is still today or yesterday.
@@ -57,7 +57,7 @@ export function FeedingLog({ name, book, foods, edit }: { name: string; book: Pi
 /** What the plan says for a day and when the next meal is, or that there is nothing to go by. */
 function PlanLine({ s, book, logged }: { s: PlanSums; book: Pick<FeedingBook, "plan">; logged?: FeedingDay }) {
   if (s.state === "food_recalled") return <p className="notice-plain feed-urgent"><strong>This food was recalled. Don&rsquo;t feed it.</strong> Call your vet about what to feed now. The Plan tab says more.</p>;
-  if (s.mainG === null) return <p className="notice-plain"><strong>{s.state === "on_hold" ? "WCF put the plan on hold." : "The plan has no amount yet."}</strong> The Plan tab says {s.state === "on_hold" ? "why" : "what it needs"}.</p>;
+  if (s.mainG === null) return <p className="notice-plain"><strong>The plan has no amount yet.</strong> The Plan tab says what it needs.</p>;
   const next = nextMeal(book.plan!, clockNow()), given = logged?.entries.length ? logged.mainG ?? 0 : null;
   return (
     <div className="notice-plain">

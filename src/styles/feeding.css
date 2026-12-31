@@ -27,7 +27,6 @@
 .feed-scale tbody tr:last-child > * { border-bottom: 0; }
 .feed-times { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); }
 .feed-picked { margin: 8px 0 0; }
-.feed-look { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 div.notice-plain > p { margin: 0; }
 div.notice-plain > p + p { margin-top: 6px; }
 .feed-urgent { border-left-color: #DB0000; }

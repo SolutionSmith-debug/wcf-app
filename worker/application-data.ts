@@ -19,6 +19,8 @@ export interface AppState {
   /** Marks the newest saved copy, so an older window can't save over it. */
   rev: string | null;
   sentOn: string | null;
+  /** WCF has an application from them on an old form and asked for a new one. */
+  again: boolean;
   me: { firstName: string; lastName: string; email: string; phone: string };
 }
 /** rev: the copy that was checked. Salesforce refuses when a newer one was saved meanwhile. */
@@ -90,7 +92,7 @@ export function readState(raw: unknown, contactId: string): AppState {
     files: (Array.isArray(r.files) ? r.files : []).map(obj).slice(0, 30).map((f) => ({ slot: str(f.slot, 40), size: typeof f.size === "number" ? f.size : 0, type: str(f.type, 8) })),
     draftId: isId(r.draftId) ? r.draftId : null,
     paymentRef: typeof r.paymentRef === "string" ? r.paymentRef : null,
-    stuckSince: when(r.stuckSince), savedOn: when(r.savedOn), rev: isRev(r.rev) ? r.rev : null, sentOn: when(r.sentOn),
+    stuckSince: when(r.stuckSince), savedOn: when(r.savedOn), rev: isRev(r.rev) ? r.rev : null, sentOn: when(r.sentOn), again: r.again === true,
     me: { firstName: str(me.firstName, 80), lastName: str(me.lastName, 80), email: str(me.email, 80), phone: str(me.phone, 40) },
   };
 }

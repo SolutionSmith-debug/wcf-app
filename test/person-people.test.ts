@@ -1,20 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { cleanIntake } from "../worker/data";
-import { mockIntake, mockPerson } from "../worker/mock";
+import { mockPerson } from "../worker/mock";
+import { cleanParticipants } from "../worker/participants";
 import { OUTCOMES, isLate, mostUrgentFirst, outcomeEffect, reasonWords, statusWords } from "../src/lib/followups";
-import { recentList, stageList, stageOf } from "../src/lib/intake";
+import { STAGES, narrowedIn, peoplePath, pick, recentList, rowWords, stepOf, withSteps, type Participant } from "../src/lib/participants";
 import { classWords, standing, standingWords, stepsLine } from "../src/lib/standing";
-import { OUTREACH_STATUSES, type IntakeData, type OutreachEntry, type PersonRow } from "../src/lib/types";
+import { OUTREACH_STATUSES, type OutreachEntry } from "../src/lib/types";
 
 const NOW = Date.parse("2026-12-23T15:00:00Z"), TODAY = "2026-12-23";
 const entry = (id: string, x: Partial<OutreachEntry> = {}): OutreachEntry => ({
   id, ref: id, reason: "New Interest", status: "Pending Outreach", openedOn: "2026-12-23T12:00:00Z", lastUpdateOn: null, lastUpdateBy: null,
   log: [], open: true, assignedToId: null, assignedToName: null, followUpOn: null, trying: null, withVolunteer: null, memberNote: null, ...x,
 });
-const row = (personId: string, date: string | null, x: Partial<PersonRow> = {}): PersonRow => ({ personId, name: `Person ${personId}`, status: "", date, days: 1, ...x });
-const block = (...rows: PersonRow[]) => ({ available: true, count: rows.length, rows });
-const none = { available: false, count: 0, rows: [] };
-const intake = (x: Partial<IntakeData>): IntakeData => ({ asOf: "", recentDays: 14, newInterest: block(), invited: block(), awaitingCohort: block(), newIntake: block(), ...x });
 
 describe("follow-ups in plain words", () => {
   it("offers exactly what Salesforce can save", () => {
@@ -69,34 +65,68 @@ describe("where someone stands", () => {
   });
 });
 
-describe("the People list", () => {
-  it("has each person once, the longest wait first, and someone with no date last", () => {
-    const { rows, counts, closed } = stageList(intake({
-      interested: block(row("a", "2026-12-20")), invited: block(row("b", "2026-11-01"), row("a", "2026-12-20")),
-      assessed: block(row("c", null)), awaitingCohort: block(row("d", "2026-10-01")),
-    }));
-    expect(rows.map((r) => [r.personId, r.stage])).toEqual([["d", "waiting"], ["b", "invited"], ["a", "new"], ["c", "done"]]);
-    expect(counts.map((c) => [c.key, c.count])).toEqual([["new", 1], ["invited", 1], ["done", 1], ["waiting", 1]]);
-    expect(counts.reduce((n, c) => n + c.count, 0)).toBe(rows.length);
-    expect(closed).toEqual([]);
+const person = (personId: string, x: Partial<Participant> = {}): Participant => ({
+  personId, name: `Person ${personId}`, status: null, formOn: null, intakeOn: null, possibleDuplicate: false, classes: [], dogProgram: false, dogStage: null, hasDog: false, account: "none", ...x,
+});
+const seat = (status: string, name = "Class 5", id = "a0YSAMPLE000005") => ({ id, name, status });
+const everyone = { stage: null, account: null, cohort: null };
+
+describe("the Participants list", () => {
+  it("has a step for everyone: Salesforce's status first, then what an older record holds", () => {
+    const steps: [Partial<Participant>, string][] = [
+      [{ status: "Interested" }, "new"], [{ status: "Intake Invited" }, "invited"], [{ status: "Assessed" }, "done"], [{ status: "Awaiting Cohort" }, "waiting"],
+      [{ status: "Enrolled" }, "class"], [{ status: "Completed" }, "finished"], [{ status: "Unresponsive" }, "quiet"],
+      [{ status: "Declined" }, "left"], [{ status: "Disqualified" }, "left"], [{ status: "Removed" }, "left"],
+      // A status wins over a class: someone waiting again after an earlier class is waiting.
+      [{ status: "Awaiting Cohort", classes: [seat("Completed")] }, "waiting"],
+      [{ classes: [seat("Active"), seat("Completed")] }, "class"], [{ classes: [seat("Completed"), seat("Withdrawn")] }, "finished"], [{ classes: [seat("Withdrawn")], intakeOn: TODAY }, "left"],
+      [{ classes: [seat("Interested")], intakeOn: TODAY }, "done"], [{ formOn: TODAY }, "new"], [{ dogProgram: true }, "dog"], [{}, "other"],
+      [{ status: "Something New" }, "other"], [{ status: "toString" }, "other"],
+    ];
+    for (const [x, want] of steps) expect(stepOf(person("a", x)), JSON.stringify(x)).toBe(want);
+    expect(new Set(steps.map(([, s]) => s))).toEqual(new Set(STAGES.map((s) => s.key)));
   });
-  it("names a step someone can't read, and stays quiet about one Salesforce doesn't send yet", () => {
-    const { counts, closed } = stageList(intake({ invited: none }));
-    expect(closed).toEqual(["Invited to intake"]);
-    expect(counts.map((c) => c.key)).toEqual(["waiting"]);
+  it("lists everyone by name, and one waiting step with the longest wait first and someone with no date last", () => {
+    const rows = withSteps([person("a", { status: "Intake Invited", formOn: "2026-12-20" }), person("b", { status: "Completed", formOn: "2026-01-02" }), person("c", { status: "Intake Invited" }), person("d", { status: "Intake Invited", formOn: "2026-11-01" })], TODAY);
+    expect(pick(rows, everyone).map((r) => [r.personId, r.days])).toEqual([["a", 3], ["b", null], ["c", null], ["d", 52]]);
+    expect(pick(rows, { ...everyone, stage: "invited" }).map((r) => r.personId)).toEqual(["d", "a", "c"]);
   });
-  it("joins a new form and a new intake into one line for one person", () => {
-    expect(recentList(intake({ newInterest: block(row("a", "2026-12-20"), row("b", "2026-12-21")), newIntake: block(row("a", "2026-12-22")) })))
-      .toEqual([{ personId: "a", name: "Person a", form: "2026-12-20", intake: "2026-12-22" }, { personId: "b", name: "Person b", form: "2026-12-21", intake: null }]);
+  it("narrows to where an app account stands and to the people with a seat in one class", () => {
+    const rows = withSteps([person("a", { account: "active", classes: [seat("Active")] }), person("b", { account: "codeOut", classes: [seat("Withdrawn")] }), person("c", { classes: [seat("Completed", "Class 3", "a0YSAMPLE000003"), seat("Enrolled")] }), person("d", { account: "invited" })], TODAY);
+    const who = (x: Partial<typeof everyone> | object) => pick(rows, { ...everyone, ...x }).map((r) => r.personId);
+    expect(who({ account: "invited" })).toEqual(["b", "d"]);   // a code that ran out is still an invitation
+    expect(who({ account: "none" })).toEqual(["c"]);
+    expect(who({ cohort: "a0YSAMPLE000005AAA" })).toEqual(["a", "c"]);
+    expect(who({ cohort: "a0YSAMPLE000005", account: "none" })).toEqual(["c"]);
   });
-  it("takes only a step it knows from the address", () => {
-    expect(stageOf("invited")).toBe("invited");
-    for (const x of [null, "", "toString", "Invited"]) expect(stageOf(x)).toBeNull();
+  it("says where someone stands in one line", () => {
+    const say = (x: Partial<Participant>) => rowWords(withSteps([person("a", x)], TODAY)[0]);
+    expect(say({ status: "Enrolled", classes: [seat("Active")] })).toBe("In a class: Class 5.");
+    expect(say({ status: "Completed", dogProgram: true, dogStage: "Approved/Placed", hasDog: true })).toBe("Finished the course. Has a WCF dog.");
+    expect(say({ dogProgram: true, dogStage: "Interview" })).toBe("Service dog program only. Service dog: Interview.");
+    expect(say({ status: "Declined" })).toBe("Declined.");
+    expect(say({ classes: [seat("Withdrawn")] })).toBe("Left their class.");
+    expect(say({ status: "Something New" })).toBe("Something New.");
   });
-  it("re-shapes the two new steps like the others, and leaves them out when Salesforce does", () => {
-    const got = cleanIntake({ ...mockIntake(), assessed: { available: true, rows: [{ personId: "003SAMPLE000003", name: "A", status: "Assessed", date: "2026-12-01", days: 3, note: "never" }] } });
-    expect(got.assessed?.rows).toEqual([{ personId: "003SAMPLE000003", name: "A", status: "Assessed", date: "2026-12-01", days: 3 }]);
-    expect(cleanIntake({})).not.toHaveProperty("assessed");
-    expect(cleanIntake({})).not.toHaveProperty("interested");
+  it("joins a new form and a new intake into one line for one person, without who has left", () => {
+    const rows = withSteps([person("a", { status: "Assessed", formOn: "2026-12-20", intakeOn: "2026-12-22" }), person("b", { status: "Intake Invited", formOn: "2026-12-21" }), person("c", { status: "Removed", formOn: "2026-12-21" }), person("d", { status: "Completed", formOn: "2026-12-08" })], TODAY);
+    expect(recentList(rows, TODAY)).toEqual([{ personId: "a", name: "Person a", form: "2026-12-20", intake: "2026-12-22" }, { personId: "b", name: "Person b", form: "2026-12-21", intake: null }]);
+  });
+  it("takes only what it knows from the address", () => {
+    const at = (search: string) => narrowedIn(new URLSearchParams(search));
+    expect(at("?stage=invited&account=none&class=a0YSAMPLE000005")).toEqual({ stage: "invited", account: "none", cohort: "a0YSAMPLE000005" });
+    for (const x of ["", "?stage=toString&account=codeOut&class=1", "?stage=Invited&account=&class=../x"]) expect(at(x)).toEqual(everyone);
+    expect(peoplePath({ stage: "invited", account: "none", cohort: "a0YSAMPLE000005" })).toBe("/people?stage=invited&account=none&class=a0YSAMPLE000005");
+    expect(peoplePath(everyone)).toBe("/people");
+  });
+  it("re-shapes Salesforce's answer field by field", () => {
+    const row = { personId: "003000000000001AAA", name: "A\u0000 B", status: "Enrolled", formOn: "2026-12-01", intakeOn: "soon", classes: [{ id: "a0Y000000000001AAA", name: "Class 5", status: "Active", note: "never" }], dogProgram: true, dogStage: "Interview", hasDog: "yes", score: 41, account: "active" };
+    const got = cleanParticipants({ asOf: "x", closed: ["dogs", "secrets"], people: [row, { name: "No Id" }, null] });
+    expect(got).toEqual({ asOf: "x", closed: ["dogs"], more: false, people: [{
+      personId: "003000000000001AAA", name: "A B", status: "Enrolled", formOn: "2026-12-01", intakeOn: null, possibleDuplicate: false,
+      classes: [{ id: "a0Y000000000001AAA", name: "Class 5", status: "Active" }], dogProgram: true, dogStage: "Interview", hasDog: false, account: "none",
+    }] });
+    // An answer without the list is an error, never "no participants".
+    expect(() => cleanParticipants({ closed: [] })).toThrow();
   });
 });

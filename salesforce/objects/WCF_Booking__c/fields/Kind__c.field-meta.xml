@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Kind__c</fullName>
+    <description>What it is for. Its name, way and Zoom link are read from there.</description>
+    <label>Kind</label>
+    <deleteConstraint>Restrict</deleteConstraint>
+    <referenceTo>WCF_Booking_Kind__c</referenceTo>
+    <relationshipLabel>Bookings</relationshipLabel>
+    <relationshipName>Bookings</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

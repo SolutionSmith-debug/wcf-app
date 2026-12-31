@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import type { MemberBookings } from "../lib/booking";
 import type { MemberFeeding } from "../lib/feeding";
 import { shortDate, titleClass, todayEt } from "../lib/format";
 import { dogJourney, resiliencyJourney, type DogStage, type Journey, type ResStage, type TrainingCount } from "../lib/journey";
@@ -16,6 +17,7 @@ import "../styles/member-home.css";
 import { binderNeeded } from "./AfterCourse";
 import { nightOf } from "./Attendance";
 import { memberApi } from "./api";
+import { BookLine } from "./BookPage";
 import { CallMe } from "./CallMe";
 import { CommunityNews } from "./CommunityNews";
 import { OutLink, longDay, useMemberRead } from "./parts";
@@ -36,10 +38,11 @@ type Cohort = NonNullable<MemberClass["cohort"]>;
  * applyOpen: the service dog application can be opened here.
  * community: the member community is switched on here, so there may be something new in it.
  * book: the workbook in the lessons is switched on here, so WCF may have answered a question.
+ * times: calls with WCF can be booked here.
  * outreach: WCF named them an outreach volunteer, so they may have tasks.
  */
-export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community, book, board, outreach }: {
-  onEnd: (why: string) => void; dog: HandlerInfo | null; dogDown: boolean; onDogRetry: () => void; applyOpen: boolean; community: boolean; book: boolean; /** What waits on them as a member of WCF’s board. */ board: BoardRead; outreach: boolean;
+export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community, book, board, times, outreach }: {
+  onEnd: (why: string) => void; dog: HandlerInfo | null; dogDown: boolean; onDogRetry: () => void; applyOpen: boolean; community: boolean; book: boolean; /** What waits on them as a member of WCF’s board. */ board: BoardRead; times: boolean; outreach: boolean;
 }) {
   const home = useMemberRead(memberApi.home, onEnd);
   const mine = useMemberRead(memberApi.myClass, onEnd);
@@ -55,6 +58,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
   const training = useMemberRead(dog?.handler ? memberApi.training : noTraining, onEnd);
   const feeding = useMemberRead(dog?.handler ? memberApi.dogFeeding : noFeeding, onEnd);
   const oneOnOne = useMemberRead(dog?.handler ? memberApi.trainingSessions : noSessions, onEnd);
+  const calls = useMemberRead(times ? memberApi.booking : noBookings, onEnd);
   const reach = useMemberRead<Pick<MyOutreach, "named" | "agreed" | "tasks">>(outreach ? memberApi.outreach : noOutreach, onEnd);
   const modules = training.data?.handler ? training.data.modules : [];
   const count = modules.length ? { done: modules.filter((m) => m.state === "done").length, total: modules.length } : null;
@@ -78,18 +82,20 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
     checks: checks.data,
     modules,
     sessions: oneOnOne.data?.sessions,
+    bookings: calls.data?.bookings,
     needsZoom: mine.data ? needsZoomTest(mine.data) : false,
     rate,
     board: board.data?.mine,
     outreach: reach.data ?? undefined,
     needsPhoto: photo.data?.photo === false,
   }, todayEt());
-  const reads = [home, mine, att, checks, photo, training, oneOnOne, feeding, wrote, news, asked, dates, buddies, board, reach];
+  const reads = [home, mine, att, checks, photo, training, oneOnOne, feeding, wrote, news, asked, dates, buddies, board, calls, reach];
   // The day someone finishes, the menu folds Resiliency for them, once (Seth, Dec 23 2026). Only when Salesforce says where they are.
   const stage = data?.tracks.find((t) => t.key === "resiliency")?.stage;
   useEffect(() => { if (stage) memberMenu.change((m) => foldOnce(m, "resiliency", stage === "finished")); }, [stage]);
   // Which box is on top waits for what decides it, so one never swaps for the other.
   const settled = [home, mine, cert].every((r) => r.data || r.problem) && (dog !== null || dogDown);
+  const k9 = data?.tracks.find((t) => t.key === "k9");
   const finish = settled && opensWithFinish({
     finished: data?.tracks.some((t) => t.key === "resiliency" && t.stage === "finished") ?? false,
     inClass: k !== null && k.state !== "finished", handler: dog?.handler === true,
@@ -105,8 +111,8 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
           unsure={dogDown || reads.some((r) => r.problem === "down")}
           onRetry={() => { for (const r of reads) if (r.problem === "down") r.retry(); if (dogDown) onDogRetry(); }} />
       )}
-      {applyOpen && data && !data.tracks.some((t) => t.key === "k9") && (
-        <p className="apply-line"><a className="btn-line" href="/member/apply" onClick={onLink}>Apply for a service dog</a> <span className="hint">Fill it in a little at a time. We save your answers as you go.</span></p>
+      {applyOpen && data && !dog?.handler && (!k9 || k9.stage === "applying") && (
+        <p className="apply-line"><a className="btn-line" href="/member/apply" onClick={onLink}>{k9 ? "Go to your application" : "Apply for a service dog"}</a> <span className="hint">Fill it in a little at a time. We save your answers as you go.</span></p>
       )}
       <CommunityNews n={news.data} />
       {!data && !home.problem && <p className="empty">Loading…</p>}
@@ -116,6 +122,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
       )}
       {data && data.tracks.length === 0 && <p className="notice-plain">There&rsquo;s nothing to show here yet. WCF will be in touch with your next step.</p>}
       {data && data.tracks.length > 0 && <WhereYouAre tracks={data.tracks} training={count} />}
+      <BookLine kinds={calls.data?.kinds} />
       {(data || home.problem === "down") && <CallMe onEnd={onEnd} folded />}
       <EventsPeek onEnd={onEnd} />
     </>
@@ -124,7 +131,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
 
 type Track = MemberHome["tracks"][number];
 const journeyOf = (t: Track, training: TrainingCount | null): Journey | null =>
-  t.key === "resiliency" ? resiliencyJourney(t.stage as ResStage | null, t.followUps) : dogJourney(t.stage as DogStage | null, training);
+  t.key === "resiliency" ? resiliencyJourney(t.stage as ResStage | null, t.followUps, t.intakeOpen) : dogJourney(t.stage as DogStage | null, training);
 
 /** A bar for each program, one line for a program that's finished, and every step with its date one press away. */
 function WhereYouAre({ tracks, training }: { tracks: Track[]; training: TrainingCount | null }) {
@@ -177,6 +184,7 @@ const noSessions = () => Promise.resolve(NO_SESSIONS);
 const noOutreach = () => Promise.resolve({ named: false, agreed: false, tasks: [] });
 const NO_FEEDING: MemberFeeding = { dogs: [], foods: [] };
 const noFeeding = () => Promise.resolve(NO_FEEDING);
+const noBookings = (): Promise<MemberBookings> => Promise.resolve({ kinds: [], bookings: [] });
 const noNews = () => Promise.resolve({ replies: 0, messages: 0, asks: 0 });
 
 /** The one black box: class today with its Zoom button, else the next class, and the binder address when WCF needs it. */

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { LegalDoc } from "../legal/content";
+import type { MemberMenuLine } from "./member-menu";
 import { REAL_WCF } from "./real-wcf";
 import { PHONE_ICON, type Phone } from "./phone-icon";
 import { isPeriod } from "./finance";
@@ -16,11 +17,12 @@ import { FITNESS_TABS, type FitnessKind, type FitnessTab } from "./fitness";
 import { CHECKIN_TABS, LESSON_KEY, checkinHref, type CheckinTab } from "./checkin";
 import { EVENT_KEY } from "./member-events";
 import { FEEDING_TABS, type FeedingTab } from "./feeding";
-import { stageOf, type StageKey } from "./intake";
+import { narrowedIn, type Narrowed } from "./participants";
 import { TODO_TRACKS, type TodoTrack } from "./todo";
 import type { RegKind } from "./registrations";
 import { isDocTab, type DocTab } from "./documents";
 import { chatView, type ChatView } from "./team-chat";
+import { CALENDAR_TABS, isDayText, type CalendarTab, type CalendarView } from "./booking";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
 export type EventView = "door" | "costs";
@@ -30,18 +32,19 @@ const POST_REF = /^[\w-]{20,600}$/;
 export const DOGS_TABS = ["list", "family", "heat", "labs", "feeding", "foods", "handbook", "food"] as const;
 export type DogsTab = (typeof DOGS_TABS)[number];
 
-export type MemberPage = "home" | "class" | "workbook" | "checkin" | "checks" | "graduates" | "help" | "feedback" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "dogFood" | "dogFeeding" | "labs" | "practice" | "fitness" | "leaderboard" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "board" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "outreach" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
+export type MemberPage = "home" | "class" | "workbook" | "checkin" | "checks" | "graduates" | "help" | "book" | "feedback" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "dogFood" | "dogFeeding" | "labs" | "practice" | "fitness" | "leaderboard" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "board" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "outreach" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "stopReminders" | "apply";
 
 /**
  * Signed-in member pages, in menu order. programOnly pages are for people WCF has in a program (GET /api/member/me):
  * a volunteer or donor who isn't never sees them, and their first page is "Home" instead of "My steps".
  * handlerOnly pages show only to dog handlers (GET /api/member/handler); communityOnly pages show only where the member
  * community is switched on (the session's communityOpen), fitnessOnly the same for the Fitness page (fitnessOpen),
- * labsOnly for Blood work (labsOpen), shopOnly where the members' shop is (shopOpen), and bookOnly for the class workbook (workbookOpen).
+ * labsOnly for Blood work (labsOpen), shopOnly where the members' shop is (shopOpen), bookOnly for the class workbook (workbookOpen), and timesOnly for "Book a time" (bookingOpen).
+ * applyOnly is for people in a program who don't have a dog from WCF yet, where the application is open. Which lines someone gets: offered (member-menu.ts).
  * outreachOnly pages show only to volunteers WCF named for outreach (outreach in GET /api/member/me), and boardOnly to WCF’s board members
  * (GET /api/member/board/me).
  */
-export const MEMBER_MENU: { page: MemberPage; href: string; label: string; programOnly?: boolean; handlerOnly?: boolean; communityOnly?: boolean; fitnessOnly?: boolean; labsOnly?: boolean; shopOnly?: boolean; bookOnly?: boolean; boardOnly?: boolean; outreachOnly?: boolean }[] = [
+export const MEMBER_MENU: (MemberMenuLine & { page: MemberPage })[] = [
   { page: "home", href: "/member", label: "My steps" },
   // WCF’s board members only (GET /api/member/board/me).
   { page: "board", href: "/member/board", label: "Board", boardOnly: true },
@@ -65,7 +68,11 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; progr
   { page: "sponsor", href: "/member/sponsor", label: "Sponsor" },
   { page: "impact", href: "/member/impact", label: "Where the money goes" },
   { page: "shop", href: "/member/shop", label: "Shop", shopOnly: true },
+  // Everyone with an account (Seth, Dec 31 2026).
+  { page: "book", href: "/member/book", label: "Book a time", timesOnly: true },
   { page: "help", href: "/member/help", label: "Help near you" },
+  // Everyone coming into the Resiliency Program has a dog tab, and until they have a dog it is the application (Seth, Dec 31 2026).
+  { page: "apply", href: "/member/apply", label: "Service dog", programOnly: true, applyOnly: true },
   { page: "dog", href: "/member/dog", label: "My dog", programOnly: true, handlerOnly: true },
   { page: "practice", href: "/member/practice", label: "Training log", programOnly: true, handlerOnly: true },
   { page: "training", href: "/member/training", label: "Training lessons", programOnly: true, handlerOnly: true },
@@ -125,6 +132,8 @@ export type Route =
   | { name: "work"; filter: string | null; track: TodoTrack | null }
   /** Staff writing to each other. show: the messages to everyone, to one person or to a group, or the asks that are theirs to do, theirs to wait for, or done. */
   | { name: "teamChat"; show: ChatView }
+  /** What is coming up: bookings, classes, events and WCF's Google calendar. bookings: the ones to work with. setup: what members can book, and when. google: its connection (admins). */
+  | { name: "calendar"; tab: CalendarTab; view: CalendarView; /** The day shown, YYYY-MM-DD; null = today. */ day: string | null }
   /** Sending feedback, or what everyone sent (admins). */
   | { name: "feedback"; tab: "send" | "all" }
   /** What people write to WCF on Facebook, Instagram and LinkedIn, or how many each week (leadership); and one person's messages. */
@@ -134,11 +143,13 @@ export type Route =
   /** Two records of one person side by side (keep stays), and one merge from the request to undoing it. */
   | { name: "mergePair"; keep: string; gone: string }
   | { name: "merge"; id: string }
-  /** stage: the People list narrowed to one step between the interest form and a class. */
-  | { name: "people"; stage: StageKey | null }
+  /** The participants, narrowed to one step, to where their app account stands, or to the people in one class. */
+  | ({ name: "people" } & Narrowed)
   | { name: "resiliency"; cohort: string | null }
   | { name: "teams"; cohort: string }
   | { name: "nextClass"; cohort: string | null }
+  /** Setting up a class: the list, a new one (fresh), or one class. */
+  | { name: "classSetup"; cohort: string | null; fresh: boolean }
   | { name: "classNotes"; cohort: string }
   /** The people in a class, for whoever runs it; and one of them, by their place in the class. */
   | { name: "classPeople"; cohort: string | null }
@@ -153,7 +164,7 @@ export type Route =
   | { name: "missionBrief"; cohort: string; week: number }
   | { name: "present" | "slideshow"; week: number }
   /** How many people get from each step to the next, and how long it takes. */
-  | { name: "dropoff"; since: WindowKey }
+  | { name: "dropoff"; since: WindowKey; /** null: the program of whoever opens it (menu-parts.ts). */ program: "class" | "dogs" | null }
   /** Group averages of the check-in scores. group: null = everyone, or a cohort. */
   | { name: "progress"; group: string | null; area: AreaKey | null; point: PointKey }
   | { name: "k9"; stage: string | null }
@@ -265,16 +276,23 @@ export function parse(loc: Location): Route {
   // The All staff board had this address before it was the first tab (Dec 31 2026).
   if (p === "/team-chat/all-staff") return { name: "teamChat", show: "board" };
   if (p === "/team-chat") return { name: "teamChat", show: chatView(q.get("show")) };
+  if (p === "/calendar") {
+    const d = q.get("day");
+    return { name: "calendar", tab: CALENDAR_TABS.find((t) => t === q.get("tab")) ?? "calendar", view: q.get("view") === "month" ? "month" : "week", day: isDayText(d) ? d : null };
+  }
   if (p === "/feedback") return { name: "feedback", tab: q.get("tab") === "all" ? "all" : "send" };
   if (p === "/social") return { name: "social", tab: q.get("tab") === "numbers" ? "numbers" : "list" };
   const sm = /^\/social\/([A-Za-z0-9]{15,18})$/.exec(p);
   if (sm) return { name: "socialChat", id: sm[1] };
-  if (p === "/people") return { name: "people", stage: stageOf(q.get("stage")) };
+  if (p === "/people") return { name: "people", ...narrowedIn(q) };
   const mg = /^\/merge\/([A-Za-z0-9]{15,18})(?:\/([A-Za-z0-9]{15,18}))?$/.exec(p);
   if (mg) return mg[2] ? { name: "mergePair", keep: mg[1], gone: mg[2] } : { name: "merge", id: mg[1] };
   if (p === "/resiliency") return { name: "resiliency", cohort: q.get("cohort") };
   const tc = q.get("cohort");
   if (p === "/resiliency/teams" && tc && /^[A-Za-z0-9]{15,18}$/.test(tc)) return { name: "teams", cohort: tc };
+  if (p === "/resiliency/setup" || p === "/resiliency/setup/new") return { name: "classSetup", cohort: null, fresh: p.endsWith("/new") };
+  const su = p.match(/^\/resiliency\/setup\/([A-Za-z0-9]{15,18})$/);
+  if (su) return { name: "classSetup", cohort: su[1], fresh: false };
   if (p === "/resiliency/next") return { name: "nextClass", cohort: tc && /^[A-Za-z0-9]{15,18}$/.test(tc) ? tc : null };
   if (p === "/resiliency/notes" && tc && /^[A-Za-z0-9]{15,18}$/.test(tc)) return { name: "classNotes", cohort: tc };
   if (p === "/resiliency/people") return { name: "classPeople", cohort: tc && /^[A-Za-z0-9]{15,18}$/.test(tc) ? tc : null };
@@ -288,7 +306,7 @@ export function parse(loc: Location): Route {
   if (p === "/resiliency/record" && tc && /^[A-Za-z0-9]{15,18}$/.test(tc)) return { name: "classRecord", cohort: tc, week: sw, again: /^[1-3]$/.test(q.get("again") ?? "") ? Number(q.get("again")) : 0 };
   if (p === "/resiliency/slides") return { name: "classSlides", week: sw };
   if (p === "/resiliency/present" || p === "/resiliency/slideshow") return { name: p === "/resiliency/present" ? "present" : "slideshow", week: sw };
-  if (p === "/drop-off") return { name: "dropoff", since: WINDOWS.find((w) => w.key === q.get("since"))?.key ?? "all" };
+  if (p === "/drop-off") { const g = q.get("program"); return { name: "dropoff", since: WINDOWS.find((w) => w.key === q.get("since"))?.key ?? "all", program: g === "class" || g === "dogs" ? g : null }; }
   if (p === "/progress") {
     const g = q.get("cohort");
     return {
@@ -433,8 +451,9 @@ export function parse(loc: Location): Route {
   if (p === "/signup") return { name: "member", page: "signup" };
   // A volunteer's own link for logging hours. Who it is for comes after the #, so it never reaches a server log.
   if (p === "/hours") return { name: "member", page: "hours" };
+  // The link in the daily reminder to create an account. Whose it is comes after the #.
+  if (p === "/stop-reminders") return { name: "member", page: "stopReminders" };
   if (p === "/member") return { name: "member", page: "home" };
-  if (p === "/member/apply") return { name: "member", page: "apply" };
   if (p === "/member/signin" || p === "/member/reset") return { name: "member", page: p === "/member/signin" ? "signin" : "reset" };
   const tm = /^\/member\/training\/(\d{1,2})$/.exec(p);
   if (tm && Number(tm[1]) <= 19) {
@@ -532,7 +551,7 @@ function pageKey(r: Route): string {
 const isPublic = (r: Route) => r.name === "legal" || r.name === "realWcf" || r.name === "phoneIcon";
 /** Pages that never count as the one a page was opened from: signing in, joining, a notice, and the page that allows an AI agent. */
 const noReturn = (r: Route) => r.name === "tag" || r.name === "login" || isPublic(r) || r.name === "connectAgent" || r.name === "notfound"
-  || (r.name === "member" && (r.page === "signin" || r.page === "reset" || r.page === "join" || r.page === "signup" || r.page === "hours"));
+  || (r.name === "member" && (r.page === "signin" || r.page === "reset" || r.page === "join" || r.page === "signup" || r.page === "hours" || r.page === "stopReminders"));
 
 /** What the browser remembers with this page, if it was opened from another page of the app. */
 export function readCameFrom(state: unknown = history.state): CameFrom | null {

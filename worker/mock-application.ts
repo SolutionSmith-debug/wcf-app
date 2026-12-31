@@ -60,7 +60,7 @@ export function mockApplications(contactId: string): Applications {
     const k = get();
     return {
       status: k.status, answers: k.answers, files: k.files, draftId: k.status === "none" ? null : "a0XSAMPLE000000001", paymentRef: k.ref, stuckSince: k.stuck,
-      savedOn: k.status === "none" ? null : k.at, rev: k.rev, sentOn: k.status === "submitted" ? k.at : null,
+      savedOn: k.status === "none" ? null : k.at, rev: k.rev, sentOn: k.status === "submitted" ? k.at : null, again: false,
       me: { firstName: "Sample", lastName: "Member", email: "sample.member@example.org", phone: "(555) 010-0100" },
     };
   };

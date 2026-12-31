@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Steps__c</fullName>
-    <description>What happened to this plan, as the app reads it: asked, changed, reviewed, put on hold. The handler sees all of it but who at WCF.</description>
+    <description>What the plan said before each time it was put right, as the app reads it.</description>
     <label>History</label>
     <length>60000</length>
     <type>LongTextArea</type>

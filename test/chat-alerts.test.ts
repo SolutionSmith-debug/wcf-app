@@ -123,6 +123,16 @@ describe("where a notice may go", () => {
     expect(call).not.toContain("<users/all>");
     expect(urgentText([i("high_risk", "lead"), i("call_request", null)], APP)).not.toContain(RISK_1);
   });
+
+  it("on a sandbox every notice says it is the test site, and none pings anyone", () => {
+    const i = (kind: UrgentItem["kind"]): UrgentItem => ({ key: RISK_1, kind, openedOn: "x", routed: kind === "high_risk" ? "lead" : null, space: "urgent" });
+    const text = urgentText([i("high_risk"), i("call_request"), i("social_urgent"), i("post_reported")], APP, true);
+    expect(text).not.toContain("<users/all>");
+    const says = text.split("\n").filter((l) => !l.startsWith("<"));
+    expect(says).toHaveLength(4);
+    for (const l of says) expect(l).toMatch(/^Test site: \*/);
+    expect(urgentText([i("high_risk")], APP, true)).toBe(`Test site: *1 new urgent follow-up* in the WCF app. It went to the safety lead.\n<${APP}/work?filter=risk|Open urgent follow-ups>`);
+  });
 });
 
 describe("community posts a moderator has to read (Seth, Dec 29 2026)", () => {
@@ -294,14 +304,16 @@ describe("urgent follow-ups to the safety space, every minute", () => {
   });
 
   it("posts one notice to the safety space with counts only, logs it, and never repeats it", async () => {
-    const seenCalls = fakes();
+    // The live app. A sandbox says "Test site:" and pings nobody.
+    const LIVE = "https://example.my.salesforce.com", live = makeEnv({ ...e, SF_MEMBER_URL: LIVE });
+    const seenCalls = fakes(LIVE);
     await startAt(120);
     items = [
       item(RISK_1, "high_risk", 2, { name: "Jordan Sample", email: "jordan@example.org", answers: [3, 3], score: 21 }),
       item(RISK_2, "high_risk", 1, { routed: "deputy" }),
       item(CALL_1, "call_request", 1, { routed: null }),
     ];
-    await pollUrgent(e);
+    await pollUrgent(live);
     expect(posted).toHaveLength(1);
     expect(posted[0].space).toBe("TESTSAFETY");
     expect(posted[0].text).toContain("<users/all> *2 new urgent follow-ups* in the WCF app. Sent 1 to the safety lead, 1 to the safety deputy.");
@@ -318,7 +330,7 @@ describe("urgent follow-ups to the safety space, every minute", () => {
     const rows = (await env.DB.prepare("SELECT key_mac FROM chat_seen").all<{ key_mac: string }>()).results;
     expect(rows.every((r) => ![RISK_1, RISK_2, CALL_1].includes(r.key_mac))).toBe(true);
 
-    await pollUrgent(e);
+    await pollUrgent(live);
     expect(posted).toHaveLength(1);
   });
 

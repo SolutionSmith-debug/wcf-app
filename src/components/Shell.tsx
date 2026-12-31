@@ -14,13 +14,14 @@ import { OwnMenu } from "./OwnMenu";
 import { BackButton } from "./BackButton";
 import { JumpTo } from "./Section";
 import { staffMark, titleMark } from "../lib/marks";
+import { PART_TITLE, menuLine, partTitle } from "../lib/menu-parts";
 import { staffPageLabel, staffParent } from "../lib/back";
 import { useMenuHidden } from "../lib/useMenuHidden";
 import type { MenuGroup } from "../lib/own-menu";
 import { staffMenu } from "../lib/useOwnMenu";
 
-/** only: a page inside another for everyone else, in the menu itself for this one track. */
-type NavItem = { href: string; label: string; route: Route["name"]; only?: TrackKey };
+/** only: a page inside another for everyone else, in the menu itself for this one track. part: the line opens one program's part of the page (menu-parts.ts). */
+type NavItem = { href: string; label: string; route: Route["name"]; part?: string; only?: TrackKey };
 /**
  * The staff menu, in groups. The same groups show beside the page on a computer and on the phone's More page.
  * Grouped by what the work is for, so a page is found by its heading rather than by reading two dozen links.
@@ -31,28 +32,36 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
     { href: "/", label: "Home", route: "home" },
     { href: "/resiliency/run", label: "Run a class", route: "runClass", only: "facilitator" },
     { href: "/team-chat", label: "Team chat", route: "teamChat" },
+    { href: "/calendar", label: "Calendar", route: "calendar" },
     { href: "/social", label: "Social messages", route: "social" },
     { href: "/alerts", label: "Alerts", route: "alerts" },
     { href: "/summary", label: "Summaries", route: "summary" },
     { href: "/time", label: "My time", route: "time" },
     { href: "/feedback", label: "Feedback", route: "feedback" },
   ] },
-  { id: "programs", label: "Programs", items: [
+  { id: "programs", label: "Both programs", items: [
     { href: "/people", label: "Participants", route: "people" },
-    { href: "/resiliency", label: "Resiliency", route: "resiliency" },
-    { href: "/drop-off", label: "Where people drop off", route: "dropoff" },
-    { href: "/progress", label: "Participant progress", route: "progress" },
-    { href: "/weekly-checks", label: "Weekly checks", route: "weeklyChecks" },
-    { href: "/workbook", label: "Workbook questions", route: "workbook" },
     { href: "/fitness", label: "Member fitness", route: "fitness" },
     { href: "/blood-work", label: "Blood work", route: "labs" },
+  ] },
+  { id: "resiliency", label: "Resiliency program", items: [
+    { href: "/resiliency", label: "Resiliency", route: "resiliency" },
+    { href: "/drop-off?program=class", label: "Where people drop off", route: "dropoff" },
+    { href: "/progress", label: "Participant progress", route: "progress" },
+    { href: "/weekly-checks", label: "Weekly checks", route: "weeklyChecks" },
+    { href: "/workbook?side=class", label: "Workbook questions", route: "workbook" },
+    { href: "/documents?tab=resiliency", label: PART_TITLE.documents, route: "documents" },
+  ] },
+  { id: "dogs", label: "Service dog program", items: [
     { href: "/service-dog", label: "Service Dog", route: "k9" },
     { href: "/service-dog/dogs", label: "Dogs", route: "dogs" },
     { href: "/service-dog/uploads", label: "Handler uploads", route: "handlerUploads" },
     { href: "/service-dog/practice", label: "Handler training logs", route: "handlerPractice" },
     { href: "/training", label: "Handler training", route: "training" },
     { href: "/dog-lessons", label: "3D dog lessons", route: "dogLessons" },
-    { href: "/documents", label: "Documents", route: "documents" },
+    { href: "/workbook?side=dogs", label: PART_TITLE.dogQuestions, route: "workbook", part: "dogQuestions" },
+    { href: "/drop-off?program=dogs", label: PART_TITLE.dogDropoff, route: "dropoff", part: "dogDropoff" },
+    { href: "/documents?tab=dogs", label: PART_TITLE.dogDocuments, route: "documents", part: "dogDocuments" },
   ] },
   { id: "community", label: "Community", items: [
     { href: "/member-community", label: "Member community", route: "forum" },
@@ -63,6 +72,7 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
     { href: "/app-events", label: "App events", route: "appEvents" },
     { href: "/website-events", label: "Website events", route: "websiteEvents" },
     { href: "/ads", label: "Ads and website results", route: "marketing" },
+    { href: "/documents?tab=community", label: PART_TITLE.communityDocuments, route: "documents", part: "communityDocuments" },
   ] },
   { id: "money", label: "Fundraising & finance", items: [
     { href: "/development", label: "Development", route: "development" },
@@ -85,9 +95,9 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
 const PAGES = NAV.flatMap((g) => g.items);
 /** The menu for this person: on a track, only the pages it offers, and no group left empty. */
 export const menuFor = (mine: MyTrack): typeof NAV =>
-  NAV.map((g) => ({ ...g, items: g.items.filter((x) => (!x.only || x.only === mine.track) && offered(mine, x.route)) })).filter((g) => g.items.length > 0);
+  NAV.map((g) => ({ ...g, items: g.items.filter((x) => (!x.only || x.only === mine.track) && offered(mine, x.part ?? x.route)) })).filter((g) => g.items.length > 0);
 /** The menu as OwnMenu takes it. Every link there is, and the ones this person is offered. */
-const asGroups = (nav: typeof NAV): MenuGroup[] => nav.map((g) => ({ ...g, items: g.items.map((x) => ({ id: x.route, href: x.href, label: x.label })) }));
+const asGroups = (nav: typeof NAV): MenuGroup[] => nav.map((g) => ({ ...g, items: g.items.map((x) => ({ id: x.part ?? x.route, href: x.href, label: x.label })) }));
 export const EVERY_PAGE = asGroups(NAV);
 export const ownGroups = (mine: MyTrack): MenuGroup[] => asGroups(menuFor(mine));
 /** Pages reached from the phone's More tab: everything without a tab of its own (Alerts and Team chat are in the header). */
@@ -95,7 +105,7 @@ const UNDER_MORE = new Set<Route["name"]>(PAGES.map((x) => x.route).filter((r) =
 
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
-  home: "Home", teamChat: "Team chat", social: "Social messages", socialChat: "Social message", feedback: "Feedback", work: "Everything waiting", person: "Person", mergePair: "Two records side by side", merge: "Record merge", people: "Participants", resiliency: "Resiliency", teams: "Resiliency teams", nextClass: "Next class", classNotes: "Class notes", classPeople: "Class dashboard", classPerson: "One person in a class", runClass: "Run a class", missionBrief: "Mission Brief", classSlides: "Class slides", classRecords: "Class records", classRecord: "Class record", formTime: "Time on forms", k9: "Service Dog", dogReview: "Application review", dogs: "Dogs", dog: "One dog", documents: "Documents", dogFeeding: "A dog’s feeding", handlerUploads: "Handler uploads",
+  home: "Home", teamChat: "Team chat", calendar: "Calendar", social: "Social messages", socialChat: "Social message", feedback: "Feedback", work: "Everything waiting", person: "Person", mergePair: "Two records side by side", merge: "Record merge", people: "Participants", resiliency: "Resiliency", teams: "Resiliency teams", classSetup: "Set up a class", nextClass: "Next class", classNotes: "Class notes", classPeople: "Class dashboard", classPerson: "One person in a class", runClass: "Run a class", missionBrief: "Mission Brief", classSlides: "Class slides", classRecords: "Class records", classRecord: "Class record", formTime: "Time on forms", k9: "Service Dog", dogReview: "Application review", dogs: "Dogs", dog: "One dog", documents: "Documents", dogFeeding: "A dog’s feeding", handlerUploads: "Handler uploads",
   summary: "Summaries", systems: "Systems & Governance", staffAccess: "Staff access", training: "Handler training", trainingSessions: "One-on-one sessions", trainingSession: "One-on-one session", dogLessons: "3D dog lessons", weeklyChecks: "Weekly checks", workbook: "Workbook questions", time: "My time", finance: "Finances", store: "Shop", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
   approvals: "Approvals", board: "Board", boardMeeting: "Board meeting", boardItem: "Review item", boardReviews: "Board reviews", boardCycle: "Board review", boardRoster: "Board roster", boardRegister: "Governance register",
   registrations: "State registrations", registration: "State registration", roadmap: "Executive roadmap", roadmapItem: "Executive roadmap", roadmapWorkbook: "Bring in a workbook",
@@ -106,7 +116,7 @@ const TITLES: Partial<Record<Route["name"], string>> = {
 };
 
 /** A page by its name in plain words, for Feedback: never whose record it was. */
-export const staffPageName = (r: Route): string => { const n = staffPageLabel(r, TITLES); return n[0].toUpperCase() + n.slice(1); };
+export const staffPageName = (r: Route, track: TrackKey | null): string => { const n = partTitle(r, track) ?? staffPageLabel(r, TITLES); return n[0].toUpperCase() + n.slice(1); };
 
 /** Hands a shared login to the next person: they give their own PIN, with no second Salesforce sign-in. */
 export function SwitchPerson() {
@@ -140,10 +150,11 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
     : route.name === "roadmapItem" ? `roadmap/${route.id}` : route.name === "mergePair" ? `merge/${route.keep}/${route.gone}` : route.name === "merge" ? `merge/${route.id}` : route.name;
   const shown = useRef(page);
 
+  const title = partTitle(route, session.mine.track) ?? TITLES[route.name] ?? "Team Room";
   useEffect(() => {
-    document.title = `${TITLES[route.name] ?? "Team Room"} · WCF Team Room`;
+    document.title = `${title} · WCF Team Room`;
     return () => { document.title = "WCF"; };
-  }, [route.name]);
+  }, [title]);
 
   // Links here don't reload the page, so move focus to the new page's content ourselves.
   useEffect(() => {
@@ -159,12 +170,14 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
   const mine = session.mine, facilitator = mine.track === "facilitator";
   // Someone who only runs classes has the class dashboard as Home and Run a class in the menu itself.
   const forFacilitator: Partial<Record<Route["name"], Route["name"]>> = { classPeople: "home", classPerson: "home", classNotes: "home", runClass: "runClass", classSlides: "runClass", missionBrief: "runClass", classRecords: "runClass", classRecord: "runClass" };
-  const current = facilitator && forFacilitator[route.name] ? forFacilitator[route.name]! : BOARD.includes(route.name) ? "board" : ["teams", "nextClass", "classNotes", "classPeople", "classPerson", "formTime", "runClass", "classSlides", "missionBrief", "classRecords", "classRecord"].includes(route.name) ? "resiliency" : route.name === "dogReview" ? "k9" : route.name === "trainingSessions" || route.name === "trainingSession" ? "training" : route.name === "dog" || route.name === "dogFeeding" ? "dogs" : route.name === "checkinEvent" || route.name === "checkinScan" ? "checkin"
+  const current = facilitator && forFacilitator[route.name] ? forFacilitator[route.name]! : BOARD.includes(route.name) ? "board" : ["teams", "nextClass", "classSetup", "classNotes", "classPeople", "classPerson", "formTime", "runClass", "classSlides", "missionBrief", "classRecords", "classRecord"].includes(route.name) ? "resiliency" : route.name === "dogReview" ? "k9" : route.name === "trainingSessions" || route.name === "trainingSession" ? "training" : route.name === "dog" || route.name === "dogFeeding" ? "dogs" : route.name === "checkinEvent" || route.name === "checkinScan" ? "checkin"
     : route.name === "giving" || route.name === "givingDonor" || route.name === "thankYous" || route.name === "geography" ? "development"
     : route.name === "person" || route.name === "mergePair" || route.name === "merge" ? "people"
     : route.name === "eventSignupsEvent" || route.name === "eventSignupsPerson" || route.name === "eventPlan" ? "eventSignups" : route.name === "largeEvent" ? "largeEvents"
     : route.name === "work" ? "home" : route.name === "registration" ? "registrations" : route.name === "roadmapItem" || route.name === "roadmapWorkbook" ? "roadmap" : route.name === "alertSettings" ? "alerts" : route.name === "connectAgent" ? "agents" : route.name;
   const at = (n: Route["name"]) => (current === n ? "page" : undefined);
+  // The menu's own line for it: a page both programs use has one for each.
+  const line = current === route.name ? menuLine(route, mine.track) : current;
   // Someone on a track is offered their own track's pages (src/lib/tracks.ts). Salesforce decides what opens.
   const groups = menuFor(mine);
 
@@ -178,7 +191,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
     if (!nav || !link) return;
     const top = link.offsetTop;
     if (top < nav.scrollTop + 40 || top + link.offsetHeight > nav.scrollTop + nav.clientHeight - 40) nav.scrollTop = Math.max(0, top - nav.clientHeight / 2);
-  }, [current, menu.hidden]);
+  }, [line, menu.hidden]);
   return (
     <div className="shell">
       {/* Not a plain #main link: the browser's own step would make the Back button forget how the page above was left. */}
@@ -203,7 +216,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
       )}
       <div className={menu.hidden ? "body menu-hidden" : arranging ? "body menu-arranging" : "body"}>
         <nav ref={side} className="side" aria-label="Main">
-          <OwnMenu mark={staffMark} store={staffMenu} every={EVERY_PAGE} groups={ownGroups(mine)} current={current} arranging={arranging} onArrange={setArranging} fold={menu} listId="side-list" />
+          <OwnMenu mark={staffMark} store={staffMenu} every={EVERY_PAGE} groups={ownGroups(mine)} current={line} arranging={arranging} onArrange={setArranging} fold={menu} listId="side-list" />
         </nav>
         <main id="main" tabIndex={-1} {...titleMark(staffMark(route.name))}>
           <BackButton parent={staffParent(route, mine.track)} />

@@ -2,10 +2,11 @@
 // What is on the list is worked out here; the page says it in words and gives each its button.
 // No browser or Worker globals here.
 
+import { momentOver, type MemberBooking } from "./booking";
 import { buddyNames, sundayOf, type MemberBuddies } from "./buddies";
 import type { BoardMine } from "./board-meetings";
 import type { ClassDates } from "./class-dates";
-import { feedingTold, type FeedingTold, type MemberFeeding } from "./feeding";
+import { foodRecalled, type MemberFeeding } from "./feeding";
 import type { DueReminder } from "./handler";
 import { newNotes, sessionOver, type MemberTrainingSession } from "./training-sessions";
 import { canDoNow, nextModule, signLeft } from "./training-next";
@@ -22,8 +23,8 @@ export type Step =
   | { kind: "about"; due: null; count: number }
   /** WCF answered something they asked in a lesson. */
   | { kind: "answer"; due: null; side: Side; n: number; count: number }
-  /** WCF wrote about a dog's feeding plan, or its food was recalled. */
-  | { kind: "feeding"; due: null; dog: string; told: FeedingTold }
+  /** The food in a dog's feeding plan was recalled. */
+  | { kind: "feeding"; due: null; dog: string }
   /** place: which reminder it is on My dog, from 1, so its button opens the form for that one. */
   | { kind: "record"; due: string; record: DueReminder; place: number }
   | { kind: "makeup"; due: string | null; week: number; until: string | null; required: boolean; watchedEnough: boolean }
@@ -40,6 +41,8 @@ export type Step =
   | { kind: "notes"; due: null; dog: string; at: string | null }
   /** Something WCF’s board waits for from them: they sit on it. */
   | { kind: "board"; due: string | null; what: BoardMine; n: number }
+  /** A call with WCF they booked, or one WCF had to call off. */
+  | { kind: "booked"; due: string; at: string; name: string; how: "phone" | "zoom"; off: boolean }
   /** An outreach volunteer's open tasks, due with the first of them. agreed false = the volunteer policies come first. */
   | { kind: "outreach"; due: string | null; agreed: boolean; count: number; late: number }
   | { kind: "photo"; due: null };
@@ -66,6 +69,7 @@ export interface StepsFrom {
   checks?: { inClass: boolean; finished: boolean; required: boolean; weeks: { week: number; open: boolean; done: boolean }[] } | null;
   modules?: TrainingCard[];
   sessions?: MemberTrainingSession[];
+  bookings?: MemberBooking[];
   needsZoom?: boolean;
   rate?: { week: number; title: string | null };
   /** What waits on them as a member of WCF’s board. */
@@ -91,7 +95,7 @@ export function memberSteps(from: StepsFrom, today: string): Step[] {
   if (from.unread) steps.push({ kind: "message", due: null, count: from.unread });
   if (from.dates?.state === "offered" && from.dates.start) steps.push({ kind: "place", due: null, start: from.dates.start, dayTime: from.dates.dayTime });
   for (const p of from.workbook ?? []) if (p.news) steps.push({ kind: "answer", due: null, side: p.side, n: p.n, count: p.news });
-  for (const d of from.feeding?.dogs ?? []) { const told = feedingTold(d, from.feeding!.foods); if (told) steps.push({ kind: "feeding", due: null, dog: d.name, told }); }
+  for (const d of from.feeding?.dogs ?? []) if (foodRecalled(d, from.feeding!.foods)) steps.push({ kind: "feeding", due: null, dog: d.name });
   for (const [i, record] of (from.reminders ?? []).entries()) steps.push({ kind: "record", due: record.dueOn, record, place: i + 1 });
   for (const { week, makeup: m } of from.nights ?? []) {
     if (m?.state === "open") steps.push({ kind: "makeup", due: dayEt(m.due), week, until: m.due, required: m.required, watchedEnough: m.watchedEnough });
@@ -101,6 +105,7 @@ export function memberSteps(from: StepsFrom, today: string): Step[] {
   if (from.buddy?.due && !from.buddy.talked) steps.push({ kind: "buddy", due: sundayOf(from.buddy.week), who: buddyNames(from.buddy.people) });
   for (const s of from.sessions ?? []) if (s.state === "set" && s.startsAt && !sessionOver(s)) steps.push({ kind: "session", due: dayEt(s.startsAt)!, at: s.startsAt, dog: s.dog });
   for (const s of newNotes(from.sessions ?? [])) steps.push({ kind: "notes", due: null, dog: s.dog, at: s.startsAt });
+  for (const b of from.bookings ?? []) if (!momentOver(b)) steps.push({ kind: "booked", due: dayEt(b.startsAt)!, at: b.startsAt, name: b.name, how: b.how, off: b.off });
   if (from.needsZoom) steps.push({ kind: "zoom", due: null });
   if (from.checks?.inClass) {
     const ready = from.checks.weeks.filter((w) => w.open && !w.done);

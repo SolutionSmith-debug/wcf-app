@@ -2,6 +2,7 @@ import type { Answers, FormDef } from "./form";
 import type { ReferenceCounts } from "./dog-review";
 
 // Mirror of worker/types.ts data contract (kept separate: client and worker typecheck apart).
+import type { Reminders } from "./invites";
 import type { DogStage, FollowUp, ResStage } from "./journey";
 import type { MyTrack, TrackKey } from "./tracks";
 import type { Trying } from "./trying";
@@ -70,6 +71,8 @@ export interface AccountStatus {
   since: string | null; lastSignIn: string | null; codeExpires: string | null; reason: string | null;
   /** Waiting for approval: an interest form, or their own sign-up with the name they typed. */
   from: "form" | "signup" | null; typedName: string | null;
+  /** Invited, and no account yet: the daily reminders. */
+  reminders: Reminders | null;
 }
 /** from: an interest form, or someone signing up by themselves (then typedName is the name they gave). */
 export interface ReviewRow { id: string; personId: string; name: string | null; reason: string; at: string; from: "form" | "signup"; typedName: string | null }
@@ -101,28 +104,6 @@ export interface Block<T> {
   available: boolean;
   count: number;
   rows: T[];
-}
-
-export interface PersonRow {
-  personId: string;
-  name: string;
-  status: string;
-  date: string | null;     // YYYY-MM-DD
-  days: number | null;     // days since that date
-  possibleDuplicate?: boolean;
-}
-
-export interface IntakeData {
-  asOf: string;
-  recentDays: number;
-  newInterest: Block<PersonRow>;
-  /** Interest form in, not invited yet. Missing (like assessed) while Salesforce doesn't send it. */
-  interested?: Block<PersonRow>;
-  invited: Block<PersonRow>;
-  /** Intake done, not on the class list yet. */
-  assessed?: Block<PersonRow>;
-  awaitingCohort: Block<PersonRow>;
-  newIntake: Block<PersonRow>;
 }
 
 /** by: what matched, a name, the email or a phone number. phone: the number that matched, only when one did. */
@@ -295,6 +276,8 @@ export interface ApplicationView {
   /** Marks the newest saved copy (AppWindow). */
   rev: string | null;
   sentOn: string | null;
+  /** WCF has an application from them on an old form, with answers missing, and needs a new one. */
+  again: boolean;
 }
 /** One open window of the application: a random name of its own, and the newest copy it knows. An older one saves nothing. */
 export interface AppWindow { tab: string; seen: string | null }
@@ -326,6 +309,8 @@ export interface MemberSessionInfo {
   tagOpen: boolean;
   /** Board members have their own pages here (BOARD_ACCOUNTS). Whether this person is one is asked apart. */
   boardOpen: boolean;
+  /** "Book a time" is in the app here (MEMBER_BOOKING). */
+  bookingOpen: boolean;
   /** Notes, questions and thoughts in the lessons are in the app here. */
   workbookOpen: boolean;
   /** The draft 3D dog lessons can be seen by handlers here: never where members are real (worker/dog-lessons.ts). */

@@ -4,13 +4,13 @@ import type { DogHandbook } from "./dog-handbook";
 import type { LabPeople, PersonLabs } from "./labs";
 import type { AppEvent, AppEventInput, AppEventsData } from "./member-events";
 import type {
-  AgentRequestView, AgentsData, AfterCourseData, BindersData, AccountStatus, TeamMove, TeamsData, HomeData, IntakeData, K9Data, PersonData, ResiliencyData, ReviewRow, SearchData, SessionInfo, StaffMember, SummaryData, SummaryDays, SummaryProgram, SystemsData, WorkData, WorkFilter, WorkItem, ScoresData
+  AgentRequestView, AgentsData, AfterCourseData, BindersData, AccountStatus, TeamMove, TeamsData, HomeData, K9Data, PersonData, ResiliencyData, ReviewRow, SearchData, SessionInfo, StaffMember, SummaryData, SummaryDays, SummaryProgram, SystemsData, WorkData, WorkFilter, WorkItem, ScoresData
 } from "./types";
 import type { TrainingOverview, TrainingTryDetail } from "./training-types";
 import type { DogLessons } from "./dog-lessons";
 import type { DnaInput } from "./dog-dna";
 import type { DogLabs, DogList, DogProfile } from "./dog-health";
-import type { FeedingChange, PlanAnswer, StaffFeeding, StaffFeedings } from "./feeding";
+import type { FeedingChange, StaffFeeding, StaffFeedings } from "./feeding";
 import type { DogFoods, FoodItem, FoodLabel, FoodStatus } from "./dog-foods";
 import type { StaffDue, StaffUploads, UploadsShow } from "./handler";
 import type { DoctorCall, DoctorInput, DoctorPanelData, DoctorSent } from "./doctor";
@@ -26,7 +26,9 @@ import type { AttendanceData } from "./attendance-types";
 import type { StoreData, StoreOrder } from "./store";
 import type { CallResult, ReachSent, ReachWay, ReachWays } from "./reach";
 import type { TodoData, TodoShop } from "./todo";
+import type { ParticipantsData } from "./participants";
 import type { PathData } from "./path";
+import type { InviteResult, ReminderStep, ToCallData } from "./invites";
 import type { ProgressData } from "./progress";
 import type { DogHealth, DogReview, NewContact } from "./dog-review";
 import type { MyTime, Spending, SpendingMonths, TimeEntry } from "./time";
@@ -128,7 +130,7 @@ export const api = {
     req<{ item: WorkItem }>(`/api/assign/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ userId }) }),
   followUp: (id: string, date: string | null) =>
     req<{ item: WorkItem }>(`/api/followup/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ date }) }),
-  intake: () => req<IntakeData>("/api/intake"),
+  participants: () => req<ParticipantsData>("/api/participants"),
   people: (q: string) => req<SearchData>("/api/people", { method: "POST", body: JSON.stringify({ q }) }),
   resiliency: () => req<ResiliencyData>("/api/resiliency"),
   dogLessons: () => req<DogLessons>("/api/dog-lessons"),
@@ -141,6 +143,11 @@ export const api = {
   systems: () => req<SystemsData>("/api/systems"),
   invite: (personId: string, confirm: boolean) =>
     req<{ account: AccountStatus; held: boolean }>(`/api/accounts/invite/${encodeURIComponent(personId)}`, { method: "POST", body: JSON.stringify({ confirm }) }),
+  /** Several at once, INVITE_BATCH in a request (components/InviteMany.tsx). */
+  inviteMany: (people: string[]) => req<{ results: InviteResult[] }>("/api/accounts/invite-many", { method: "POST", body: JSON.stringify({ people }) }),
+  /** One person's daily reminders to create an account, and whom to call once they have had them all. */
+  reminders: (personId: string, step: ReminderStep) => req<{ account: AccountStatus }>(`/api/accounts/reminders/${encodeURIComponent(personId)}`, { method: "POST", body: JSON.stringify({ do: step }) }),
+  toCall: () => req<ToCallData>("/api/accounts/to-call"),
   accountReview: () => req<{ count: number; signups: number; rows: ReviewRow[] }>("/api/accounts/review"),
   closeReview: (id: string) => req<{ ok: true }>(`/api/accounts/review/${encodeURIComponent(id)}/close`, { method: "POST" }),
   logout: () => req<{ ok: true }>("/api/logout", { method: "POST" }),
@@ -182,8 +189,6 @@ export const api = {
   removeDogDna: (id: string) => req<DogProfile>(`/api/dogs/${encodeURIComponent(id)}/dna/remove`, { method: "POST" }),
   dogFeeding: (id: string) => req<StaffFeeding>(`/api/dogs/${encodeURIComponent(id)}/feeding`),
   changeDogFeeding: (id: string, what: FeedingChange, body: Record<string, unknown>) => req<StaffFeeding>(`/api/dogs/${encodeURIComponent(id)}/feeding/${what}`, { method: "POST", body: JSON.stringify(body) }),
-  /** What WCF says about a plan. handler null = WCF's own plan. copy: the one the page showed. */
-  reviewFeeding: (id: string, handler: string | null, copy: string | null, a: PlanAnswer) => req<StaffFeeding>(`/api/dogs/${encodeURIComponent(id)}/feeding/review`, { method: "POST", body: JSON.stringify({ handler, copy, ...a }) }),
   dogFeedings: () => req<StaffFeedings>("/api/dogs/feedings"),
   dogFoods: () => req<DogFoods>("/api/dogs/foods"),
   /** One food added (was null) or changed. The answer is the whole list. */
