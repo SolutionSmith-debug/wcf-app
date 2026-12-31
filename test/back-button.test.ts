@@ -62,7 +62,7 @@ describe("the Back button", () => {
 
   it("goes up one level, never to the page someone happened to come from", () => {
     const person = staffParent(routeAt("/person/003SAMPLE0000002"))!;
-    expect(person).toEqual({ href: "/people", label: "People" });
+    expect(person).toEqual({ href: "/people", label: "Participants" });
     for (const from of ["/", "/work?filter=mine", "/person/003SAMPLE0000004", "/finance"]) expect(asLeft(person, { from, steps: 1 }), from).toBeNull();
     expect(asLeft(person, null)).toBeNull();
     expect(staffParent(routeAt("/work?filter=mine"))?.href).toBe("/work");

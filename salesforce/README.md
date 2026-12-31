@@ -23,7 +23,7 @@ Sandbox (LetterFix) first; Production only after sign-off.
   `POST zoom-tested` and `POST rate` (an anonymous session rating in `Session_Feedback__c`).
 - The note on a call request is `WCF_Outreach__c.Member_Note__c`, never `Details__c` or `Log__c`: those go into staff emails and to agents.
   `WCF_AppApi` reads it as the signed-in user, so the field, its read access in `WCF_App_User`, and the classes `WCF_AppApi` and
-  `WCF_MemberApi` go in one deploy. Without the access, staff Home and People fail.
+  `WCF_MemberApi` go in one deploy. Without the access, staff Home and Participants fail.
 - Saving once: `classes/WCF_SaveOnce.cls` and `Save_Key__c` (unique) on `WCF_Practice_Session__c`, `WCF_Handler_Upload__c`,
   `WCF_Workout_Log__c`, `WCF_Workbook_Entry__c`, `WCF_Time_Entry__c`,
   `WCF_Approval_Request__c`, `WCF_Board_Note__c` and `WCF_Board_Disclosure__c`, and `Last_Try_Key__c` on `WCF_Outreach__c`. The app sends a random key with a
