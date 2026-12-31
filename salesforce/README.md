@@ -1257,11 +1257,12 @@ A whole Resiliency class from the app: its name, seven dates, time, teacher and 
   (`WCF_AppNextClass.allowed()`), and `permissionsets/WCF_Class_Staff` opens the class. No new fields or objects.
 - Every change names the class as the page showed it (`stamp`); when someone changed it since, it is refused (`changed`).
 - What the org does by itself after a step, in flows and classes that are not in this repo: a new class gets a Mailchimp list; an enrollment sends the welcome email and, once there is a Zoom meeting, the person's own Zoom link;
-  `Automation_Enabled__c` makes the Zoom meeting and sends the reminders (flow `WCF_Session_Reminder`, 5 PM Eastern on a class day, which also starts a Planned class) and feedback emails; the notices 15 days, 7 days and the morning
-  before a first class go out only where `WCF_CohortStartNotices` is scheduled as `WCF Cohort Start Notices (8 AM ET)`, which `board` says in `firstNotices`; new dates or a new time send everyone the new schedule 30 minutes later (`Schedule_Notice_Due__c`, which `quiet` clears).
+  `Automation_Enabled__c` makes the Zoom meeting and sends the reminders (flow `WCF_Session_Reminder`, 5 PM Eastern on a class day, which also starts a Planned class) and feedback emails; new dates or a new time send everyone the new schedule 30 minutes later (`Schedule_Notice_Due__c`, which `quiet` clears).
+- `classes/WCF_CohortStartNotices.cls`: one email 7 days before the first class to everyone placed in it before that day (whoever is placed later has just had the welcome email), and one that morning. Only classes with `Automation_Enabled__c`.
+  It sends only where someone ran `WCF_CohortStartNotices.schedule()` (8 AM Eastern, every day), which `board` says in `firstNotices`. That emails real people: only with Seth's yes.
 - **In the sandbox** a class made in the app gets a Mailchimp number no list has (`TEST_LIST`), because one without a number would make a real list in WCF's Mailchimp. Turning class emails on, or "Set up Zoom", makes a real Zoom meeting:
   test with a class whose name starts with ZZTEST and nobody real in it, then delete the meeting.
-- Deploy order: `WCF_AppClassSetup`, the permission set, then `WCF_AppClassSetupTest`.
+- Deploy order: `WCF_CohortStartNotices`, `WCF_AppClassSetup`, the permission set, then `WCF_AppClassSetupTest`.
 
 ## Running a class (Seth, Dec 23 2026)
 One place for whoever holds the weekly Resiliency class: start it on Zoom, set its Zoom up, change each week's slides.

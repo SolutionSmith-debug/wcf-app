@@ -29,8 +29,8 @@ global with sharing class WCF_AppClassSetup {
     static final Set<String> GOING = new Set<String>{ 'Planned', 'Active' };
     /** A sandbox reaches WCF's real Mailchimp. A class without a list number makes a new list there, so one made here gets a number no list has. */
     @TestVisible static final Decimal TEST_LIST = 990199;
-    /** The daily job (WCF_CohortStartNotices, not in this repo) that emails people 15 days before, 7 days before and on the morning of a first class. */
-    @TestVisible static final String FIRST_NOTICES_JOB = 'WCF Cohort Start Notices (8 AM ET)';
+    /** The daily job that emails people 7 days before a first class and that morning. */
+    @TestVisible static final String FIRST_NOTICES_JOB = WCF_CohortStartNotices.JOB_NAME;
     static final Map<String, Set<String>> STEPS = new Map<String, Set<String>>{
         'create' => new Set<String>{ 'name', 'type', 'capacity', 'teacher', 'dates', 'time', 'minutes' },
         'details' => new Set<String>{ 'cohort', 'stamp', 'name', 'type', 'capacity', 'teacher' },

@@ -388,7 +388,7 @@ function Emails({ c, d: { firstNotices }, busy, run }: Panel) {
   const go = async (on: boolean, done: string) => { if (await run(() => setupApi.emails(c, on), done)) setAsk(false); };
   const list = (
     <ul className="cs-what">
-      {firstNotices && <li>a notice 15 days before, 7 days before and on the morning of the first class</li>}
+      {firstNotices && <li>a notice 7 days before the first class, and another that morning</li>}
       <li>a reminder at {clockWords(REMINDER_AT)} on each class day, with their own Zoom link</li>
       <li>a short feedback email each week</li>
       <li>their team in Week 1, and their check-ins after the class ends</li>
@@ -398,7 +398,7 @@ function Emails({ c, d: { firstNotices }, busy, run }: Panel) {
     <Section id="cs-emails" title="Class emails">
       <p>{c.emails ? <><strong>On.</strong> Everyone in this class gets:</> : <><strong>Off.</strong> Once these are on, everyone in the class gets:</>}</p>
       {list}
-      {!firstNotices && <p>The notices before a first class (15 days before, 7 days before and that morning) aren’t switched on for WCF yet, so nobody gets those.</p>}
+      {!firstNotices && <p>The notices before a first class (7 days before and that morning) aren’t switched on for WCF yet, so nobody gets those.</p>}
       {reminderLate(c) && <p className="notice-plain">This class starts at {clockWords(c.time)}, and the reminder goes out at {clockWords(REMINDER_AT)} for every class. It comes too late for this one, so remind people another way.</p>}
       {!c.list && <p className="hint">Mailchimp has no list for this class yet, and the reminders go out through it. That is made by itself a minute or two after the class is; if it still says this later, tell whoever looks after Salesforce.</p>}
       {!c.emails && !ready && <p>Before they can be turned on, the class needs {[!datesSet(c) && "its dates and time", !c.teacher && "a teacher"].filter(Boolean).join(" and ")}.</p>}

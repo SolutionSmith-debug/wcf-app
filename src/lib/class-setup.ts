@@ -36,7 +36,7 @@ export interface ClassSetup {
   asOf: string; today: string; classes: SetupRow[]; teachers: Teacher[]; cohort: SetupClass | null;
   /** What the last class used. */
   usual: { time: string | null; minutes: number | null; capacity: number | null; teacher: string | null };
-  /** The notices before a first class (15 days, 7 days, that morning) really go out: Salesforce's daily job for them is running. */
+  /** The notices before a first class (7 days before and that morning) really go out: Salesforce's daily job for them is running. */
   firstNotices: boolean;
 }
 
