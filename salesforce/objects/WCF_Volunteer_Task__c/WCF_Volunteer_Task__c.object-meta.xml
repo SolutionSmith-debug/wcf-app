@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>Something an outreach volunteer is to do: from WCF, or one they added for themselves. It can carry a website, partner or volunteer inquiry staff handed to them. No permission set opens this object: everyone reaches it through the classes.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Outreach Volunteer Task</label>
+    <nameField>
+        <displayFormat>VT-{00000}</displayFormat>
+        <label>Task</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Outreach Volunteer Tasks</pluralLabel>
+    <sharingModel>ControlledByParent</sharingModel>
+</CustomObject>
