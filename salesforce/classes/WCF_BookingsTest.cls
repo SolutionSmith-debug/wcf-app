@@ -75,7 +75,7 @@ private class WCF_BookingsTest {
         System.assert(WCF_Bookings.joins(MEET) && !WCF_Bookings.joins('https://us06web.zoom.us/s/12345678901') && !WCF_Bookings.joins(MEET + '&zak=1') && !WCF_Bookings.joins('https://zoom.us.example.com/j/123'));
     }
 
-    @IsTest static void aMemberBooksMovesAndCallsOffTheirOwn() {
+    @IsTest static void aMemberBooksAnOpenTime() {
         Id one = who('One'), two = who('Two'), volunteer = kind('Volunteer call'), dog = kind('Dog talk');
         Map<String, Object> m = mine(one);
         System.assertEquals(one, m.get('contactId'));
@@ -101,7 +101,12 @@ private class WCF_BookingsTest {
         System.assert(!new Set<Object>(times(two, volunteer, null)).contains(open[0]));
         System.assert(new Set<Object>(times(two, dog, null)).contains(open[0]), 'another team can take it');
         System.assert(new Set<Object>(times(one, volunteer, (String) b.get('id'))).contains(open[0]), 'its own time does not stand in its way');
+    }
 
+    @IsTest static void onlyTheirOwnIsMovedOrCalledOff() {
+        Id one = who('One'), two = who('Two'), volunteer = kind('Volunteer call');
+        List<Object> open = times(one, volunteer, null);
+        Map<String, Object> b = at(rows(book(want(one, volunteer, open[0]), 200), 'bookings'), 0);
         // Someone else's looks like one that isn't there.
         call('GET', '/wcfmemberbookings/v1/times', new Map<String, String>{ 'contact' => two, 'kind' => volunteer, 'moving' => (String) b.get('id') }, null, 404);
         member('move', two, b.get('id'), open[3], 404);
@@ -206,7 +211,7 @@ private class WCF_BookingsTest {
         Test.startTest();
         System.runAs(community) {
             Map<String, Object> w = (Map<String, Object>) JSON.deserializeUntyped(JSON.serialize(WCF_AppBookings.waiting()[0]));
-            System.assertEquals(new Set<String>{ 'id', 'who', 'kind', 'startsAt', 'over' }, w.keySet(), 'never their note');
+            System.assertEquals(new Set<String>{ 'id', 'contactId', 'who', 'kind', 'startsAt', 'over' }, w.keySet(), 'never their note');
             System.assertEquals(true, w.get('over'));
             staff('settle', new Map<String, Object>{ 'id' => a, 'was' => 'Booked', 'status' => 'Cancelled' }, 400);
             Map<String, Object> r = staff('settle', new Map<String, Object>{ 'id' => a, 'was' => 'Booked', 'status' => 'Missed' }, 200);
