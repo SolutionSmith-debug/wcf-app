@@ -11,7 +11,7 @@ import { isAreaId } from "./volunteer-areas";
 import { OUTCOME_PERIODS, type GeoLevel, type GeoMonths, type GeoShow, type OutcomesPeriod } from "./development";
 import { liftAddress, type LiftPlace } from "./lifting";
 import { mineAddress, type MinePlace } from "./member-workouts";
-import { WHO } from "./leaderboard";
+import { SEND_PATH, WHO } from "./leaderboard";
 import { FITNESS_TABS, type FitnessKind, type FitnessTab } from "./fitness";
 import { CHECKIN_TABS, LESSON_KEY, checkinHref, type CheckinTab } from "./checkin";
 import { EVENT_KEY } from "./member-events";
@@ -89,14 +89,15 @@ export type ModuleView = (typeof MODULE_VIEWS)[number];
 export const PRACTICE_SPANS = [4, 8, 13] as const;
 export type PracticeSpan = (typeof PRACTICE_SPANS)[number];
 
-export interface VolunteersView { tab: "people" | "hours" | "approve" | "map"; where: "fl" | "us"; group: string | null; skill: string | null; area: string | null }
+/** state: on the county map, the state whose counties are open, or "all" for the whole country. Null leaves it to the page. */
+export interface VolunteersView { tab: "people" | "hours" | "approve" | "map"; where: "fl" | "us" | "county"; state: string | null; group: string | null; skill: string | null; area: string | null }
 
 /** The address of a Volunteers tab with these picked. */
 export function volunteersHref(v: Partial<VolunteersView>): string {
   const q = new URLSearchParams();
   if (v.tab && v.tab !== "people") q.set("tab", v.tab);
-  if (v.where === "us") q.set("where", "us");
-  for (const k of ["group", "skill", "area"] as const) if (v[k]) q.set(k, v[k]);
+  if (v.where && v.where !== "fl") q.set("where", v.where);
+  for (const k of ["state", "group", "skill", "area"] as const) if (v[k]) q.set(k, v[k]);
   return `/volunteers${q.size ? `?${q}` : ""}`;
 }
 
@@ -104,7 +105,7 @@ export type Route =
   | { name: "home" }
   /** filter: the follow-ups alone (Home's tiles). Without one, everything waiting on this person, or one track of it. */
   | { name: "work"; filter: string | null; track: TodoTrack | null }
-  /** Staff writing to each other. show: every message, or the asks that are theirs to do, theirs to wait for, or done. */
+  /** Staff writing to each other. show: the messages to everyone, to one person or to a group, or the asks that are theirs to do, theirs to wait for, or done. */
   | { name: "teamChat"; show: ChatView }
   /** Sending feedback, or what everyone sent (admins). */
   | { name: "feedback"; tab: "send" | "all" }
@@ -229,7 +230,7 @@ export type Route =
   | { name: "realWcf" }
   /** How to put the icon on a phone. phone: the one picked; null = whichever they are holding. */
   | { name: "phoneIcon"; member: boolean; phone: Phone | null }
-  /** n: a training module on /member/training/<n>, or a week on /member/checks/<n> or /member/class/workbook/<n>. event: one event on /member/events/<its day>. tab: one page of Fitness. lift: a program, a day, or an exercise under it. mine: one of their own workouts. checkin: a tab of the Check-in page. lesson: one short course lesson on /member/checkin/lessons/<name>. look: the food guide beside the handbook on Dog food. */
+  /** n: a training module on /member/training/<n>, or a week on /member/checks/<n> or /member/class/workbook/<n>. event: one event on /member/events/<its day>, or what a leaderboard result is sent for on /member/fitness/leaderboard/send/<event>. tab: one page of Fitness. lift: a program, a day, or an exercise under it. mine: one of their own workouts. checkin: a tab of the Check-in page. lesson: one short course lesson on /member/checkin/lessons/<name>. look: the food guide beside the handbook on Dog food. */
   | { name: "member"; page: MemberPage; n?: number; /** The whole class workbook on one page. */ all?: boolean; event?: string; tab?: FitnessTab; lift?: LiftPlace; mine?: MinePlace; view?: ModuleView; command?: string; athlete?: string; post?: string; checkin?: CheckinTab; lesson?: string; look?: boolean; feed?: FeedingTab }
   | { name: "notfound" };
 
@@ -238,6 +239,7 @@ export function parse(loc: Location): Route {
   const q = new URLSearchParams(loc.search);
   if (p === "/") return { name: "home" };
   if (p === "/work") return { name: "work", filter: q.get("filter"), track: TODO_TRACKS.find((t) => t.key === q.get("track"))?.key ?? null };
+  // The All staff board had this address before it was the first tab (Dec 31 2026).
   if (p === "/team-chat/all-staff") return { name: "teamChat", show: "board" };
   if (p === "/team-chat") return { name: "teamChat", show: chatView(q.get("show")) };
   if (p === "/feedback") return { name: "feedback", tab: q.get("tab") === "all" ? "all" : "send" };
@@ -360,9 +362,10 @@ export function parse(loc: Location): Route {
   const ci = /^\/check-in\/([A-Za-z0-9]{15,18})(\/scan)?$/.exec(p);
   if (ci) return ci[2] ? { name: "checkinScan", id: ci[1] } : { name: "checkinEvent", id: ci[1] };
   if (p === "/volunteers") {
-    const tab = q.get("tab"), area = q.get("area");
+    const tab = q.get("tab"), area = q.get("area"), where = q.get("where");
     return {
-      name: "volunteers", tab: tab === "hours" || tab === "map" || tab === "approve" ? tab : "people", where: q.get("where") === "us" ? "us" : "fl",
+      name: "volunteers", tab: tab === "hours" || tab === "map" || tab === "approve" ? tab : "people", where: where === "us" || where === "county" ? where : "fl",
+      state: (where === "county" && /^([A-Z]{2}|all)$/.exec(q.get("state") ?? "")?.[0]) || null,
       group: q.get("group")?.slice(0, 80) || null, skill: q.get("skill")?.slice(0, 80) || null, area: area && isAreaId(area) ? area : null,
     };
   }
@@ -379,7 +382,7 @@ export function parse(loc: Location): Route {
     return { name: "fitness", tab: t === "challenges" ? "Challenge" : t === "recipes" ? "Recipe" : t === "programs" ? "Program" : t === "exercises" ? "Exercise" : t === "shared" || t === "leaderboard" ? t : t === "workouts" ? "Workout" : "first", event: q.get("event"), list: q.get("list") };
   }
   // "By person" is the People list on Volunteers now; links to it still work.
-  if (p === "/event-signups") return q.get("tab") === "people" ? { name: "volunteers", tab: "people", where: "fl", group: null, skill: null, area: null } : { name: "eventSignups" };
+  if (p === "/event-signups") return q.get("tab") === "people" ? { name: "volunteers", tab: "people", where: "fl", state: null, group: null, skill: null, area: null } : { name: "eventSignups" };
   const es = /^\/event-signups\/(person\/)?([A-Za-z0-9]{15,18})$/.exec(p);
   if (es) return es[1] ? { name: "eventSignupsPerson", id: es[2] } : { name: "eventSignupsEvent", id: es[2] };
   if (p === "/large-events") return { name: "largeEvents" };
@@ -447,6 +450,8 @@ export function parse(loc: Location): Route {
   if (fp && POST_REF.test(fp[1])) return { name: "member", page: "community", post: fp[1] };
   const lw = /^\/member\/fitness\/leaderboard\/([^/]+)$/.exec(p);
   if (lw && WHO.test(lw[1])) return { name: "member", page: "fitness", tab: "leaderboard", athlete: lw[1] };
+  const sr = SEND_PATH.exec(p);
+  if (sr) return { name: "member", page: "fitness", tab: "leaderboard", event: sr[1] };
   const ft = p.startsWith("/member/fitness/") ? FITNESS_TABS.find((t) => t.key !== "" && p === `/member/fitness/${t.key}`) : undefined;
   if (ft) return { name: "member", page: "fitness", tab: ft.key };
   const lift = liftAddress(p);
@@ -490,7 +495,6 @@ function pageKey(r: Route): string {
     case "work": return r.filter ? "work/follow-ups" : "work";
     case "development": case "giving": case "thankYous": return "development";
     case "eventSignupsEvent": case "eventPlan": case "checkinEvent": return `event/${r.id}`;
-    case "teamChat": return r.show === "board" ? "teamChat/board" : "teamChat";
     case "geography": return r.state ? "geography/state" : "development";
     default: return "id" in r ? `${r.name}/${r.id}` : "cohort" in r && r.name === "classNotes" ? `${r.name}/${r.cohort}` : r.name;
   }

@@ -1,9 +1,11 @@
+import { chatHref } from "../src/lib/team-chat";
 import { describe, expect, it } from "vitest";
 import { nextCameFrom, readCameFrom, routeAt } from "../src/lib/router";
 import { CHECKIN_TABS, checkinHref, lessonPage } from "../src/lib/checkin";
 import { recordHref } from "../src/lib/class-records";
 import { mapHref, onMap } from "../src/lib/donor-map";
 import { asLeft, memberParent, memberRecord, staffPageLabel, staffParent } from "../src/lib/back";
+import { LEADER_EVENTS, sendHref } from "../src/lib/leaderboard";
 import { NAV } from "../src/components/Shell";
 import { MEMBER_MENU } from "../src/lib/router";
 import { TRACK_KEYS, offered } from "../src/lib/tracks";
@@ -81,7 +83,7 @@ describe("the Back button", () => {
   });
 
   it("climbs from every page to a first page, through pages the person is offered", () => {
-    const staff = ["/work?filter=all", "/person/" + ID, `/merge/${ID}`, `/merge/${ID}/a0YSAMPLE000009`, `/resiliency/teams?cohort=${ID}`, "/resiliency/next", "/resiliency/setup", "/resiliency/setup/new", `/resiliency/setup/${ID}`, `/resiliency/notes?cohort=${ID}`, "/resiliency/people", `/resiliency/people/${ID}`, "/resiliency/time", "/resiliency/run", `/resiliency/brief?cohort=${ID}`, "/resiliency/records", `/resiliency/record?cohort=${ID}&week=2`, "/resiliency/slides", `/service-dog/application/${ID}`, `/service-dog/dogs/${ID}`, `/training/one-on-one/${ID}`, `/blood-work/${ID}`, `/check-in/${ID}/scan`, `/event-signups/${ID}`, `/event-signups/person/${ID}`, `/events/${ID}/costs`, `/large-events/${ID}/summary`, `/board/cycle/${ID}`, "/board/roster", `/state-registrations/${ID}`, `/roadmap/${ID}`, "/roadmap/workbook", `/social/${ID}`, "/team-chat/all-staff", "/alerts/settings", `/development/giving/${ID}`, "/donor-geography?state=FL", "/connect-agent"];
+    const staff = ["/work?filter=all", "/person/" + ID, `/merge/${ID}`, `/merge/${ID}/a0YSAMPLE000009`, `/resiliency/teams?cohort=${ID}`, "/resiliency/next", "/resiliency/setup", "/resiliency/setup/new", `/resiliency/setup/${ID}`, `/resiliency/notes?cohort=${ID}`, "/resiliency/people", `/resiliency/people/${ID}`, "/resiliency/time", "/resiliency/run", `/resiliency/brief?cohort=${ID}`, "/resiliency/records", `/resiliency/record?cohort=${ID}&week=2`, "/resiliency/slides", `/service-dog/application/${ID}`, `/service-dog/dogs/${ID}`, `/training/one-on-one/${ID}`, `/blood-work/${ID}`, `/check-in/${ID}/scan`, `/event-signups/${ID}`, `/event-signups/person/${ID}`, `/events/${ID}/costs`, `/large-events/${ID}/summary`, `/board/cycle/${ID}`, "/board/roster", `/state-registrations/${ID}`, `/roadmap/${ID}`, "/roadmap/workbook", `/social/${ID}`, "/alerts/settings", `/development/giving/${ID}`, "/donor-geography?state=FL", "/connect-agent"];
     const climb = (href: string, track: (typeof TRACK_KEYS)[number] | null) => {
       const seen: string[] = [];
       for (let r = routeAt(href), up = staffParent(r, track); up; r = routeAt(up.href), up = staffParent(r, track)) {
@@ -106,8 +108,11 @@ describe("the Back button", () => {
   it("goes to the page a page belongs to when it was opened from a link", () => {
     expect(staffParent(routeAt(`/resiliency/notes?cohort=${ID}`))?.href).toBe(`/resiliency?cohort=${ID}`);
     expect(staffParent(routeAt("/people"))?.href).toBe("/");
-    expect(staffParent(routeAt("/team-chat/all-staff"))).toEqual({ href: "/team-chat", label: "Team chat" });
-    expect(staffParent(routeAt("/team-chat?show=me"))?.href).toBe("/");
+    for (const v of ["board", "people", "groups", "me", "asked", "done"] as const) {
+      expect(routeAt(chatHref(v))).toEqual({ name: "teamChat", show: v });
+      expect(staffParent(routeAt(chatHref(v)))?.href, "a tab counts as its page").toBe("/");
+    }
+    expect(routeAt("/team-chat/all-staff"), "its address before it was a tab").toEqual({ name: "teamChat", show: "board" });
     expect(staffParent(routeAt("/"))).toBeNull();
     expect(memberParent(routeAt("/member/checks/3"), "My steps")?.href).toBe("/member/checks");
     expect(memberParent(routeAt("/member/events"), "Home")).toEqual({ href: "/member", label: "Home" });
@@ -158,6 +163,18 @@ describe("the Back button", () => {
     expect(memberParent(routeAt("/member/practice/sit"), "My steps")?.href).toBe("/member/practice");
     expect(memberParent(routeAt("/member/fitness"), "My steps")?.href).toBe("/member");
     expect(memberRecord(routeAt(day))).toBe("the whole day");
+  });
+
+  it("opens the page to send a leaderboard result for one event, and goes from it to the leaderboard", () => {
+    const board = "/member/fitness/leaderboard", who = `${board}/0123456789abcdef`;
+    for (const e of LEADER_EVENTS) {
+      expect(routeAt(sendHref(e.key)), e.key).toEqual({ name: "member", page: "fitness", tab: "leaderboard", event: e.key });
+      expect(memberParent(routeAt(sendHref(e.key)), "My steps"), e.key).toEqual({ href: board, label: "Leaderboard" });
+    }
+    expect(memberParent(routeAt(who), "My steps")).toEqual({ href: board, label: "Leaderboard" });
+    expect(memberParent(routeAt(board), "My steps")?.href).toBe("/member");
+    expect([sendHref("run1"), who].map((x) => memberRecord(routeAt(x)))).toEqual(["sending a result", "their results"]);
+    for (const bad of ["send", "send/", "send/Murph", "send/run1/2"]) expect(routeAt(`${board}/${bad}`), bad).not.toHaveProperty("event");
   });
 
   it("goes up from an exercise to the workout a member built, and from a workout to the list", () => {

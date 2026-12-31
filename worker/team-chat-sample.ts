@@ -1,10 +1,11 @@
 // A made-up Team chat for local development (DEV_MOCK=1, localhost only), in the shape Salesforce answers with (WCF_AppTeamChat).
 // It keeps the same rules for who sees what, so DEV_MOCK_TRACK shows it as someone on a track. Nobody here is real.
 
-import { chatLate, type ChatStep, type ChatTo, type ChatView } from "../src/lib/team-chat";
+import { chatLate, type ChatStep, type ChatTo } from "../src/lib/team-chat";
 import { TRACK_KEYS, isTrackKey, type TrackKey } from "../src/lib/tracks";
 import { mockStaff, todayEt } from "./mock";
 import { SalesforceError } from "./salesforce";
+import type { SalesforceList } from "./team-chat-people";
 import { addDays } from "../src/lib/format";
 import type { Env } from "./types";
 
@@ -63,7 +64,7 @@ const forMe = (r: Row, t: Task, track: TrackKey | null): boolean =>
 const tasksOf = (r: Row): Task[] => [...(r.todo && !r.removed ? [r.todo] : []), ...r.tasks];
 const seen = (track: TrackKey | null) => store().filter((r) => sees(r, track));
 
-function todo(env: Env, show: Exclude<ChatView, "all" | "board">): { r: Row; t: Task }[] {
+function todo(env: Env, show: Exclude<SalesforceList, "all" | "board">): { r: Row; t: Task }[] {
   const track = myTrack(env), all = seen(track).flatMap((r) => tasksOf(r).map((t) => ({ r, t })));
   if (show === "done") return all.filter(({ t }) => t.doneOn).sort((a, b) => b.t.doneOn!.localeCompare(a.t.doneOn!));
   return all.filter(({ r, t }) => !t.doneOn && (show === "asked" ? t.by === ME : forMe(r, t, track))).sort((a, b) => (a.t.due ?? "9999").localeCompare(b.t.due ?? "9999") || a.t.at.localeCompare(b.t.at));
@@ -77,7 +78,7 @@ const thread = (r: Row) => ({
 const news = (track: TrackKey | null, board: boolean): number =>
   seen(track).filter((r) => (r.to === "everyone") === board).flatMap((r) => [...(r.removed ? [] : [r]), ...r.answers, ...r.tasks]).filter((s) => s.by !== ME && s.at > (board ? read.board : read.rest)).length;
 
-export function sampleChat(env: Env, show: ChatView, n: number): unknown {
+export function sampleChat(env: Env, show: SalesforceList, n: number): unknown {
   const people = mockStaff().staff.filter((s) => s.id !== ME).map((s) => ({ id: s.id, name: s.name, track: s.track })), track = myTrack(env), waiting = todo(env, "me").length;
   const board = seen(track).filter((r) => r.to === "everyone"), last = board.flatMap((r) => [...(r.removed ? [] : [r]), ...r.answers]).sort((a, b) => b.at.localeCompare(a.at))[0];
   const from = { news: news(track, true) + news(track, false), board: { total: board.length, news: news(track, true), who: last ? name(last.by) : null, mine: last?.by === ME, at: last?.at ?? null } };

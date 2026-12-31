@@ -3,13 +3,14 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 import { Filter } from "../components/Filter";
 import { LinkCaution } from "../components/LinkCaution";
 import { LoadError } from "../components/LoadError";
+import { PageTabs } from "../components/PageTabs";
 import { Said } from "../components/Said";
 import { Section } from "../components/Section";
 import { addDays, dueDate, shortDate, timeOfDay, todayEt } from "../lib/format";
-import { navigate, onLink } from "../lib/router";
+import { navigate } from "../lib/router";
 import {
-  BOARD_HREF, CHAT_MAX, CHAT_MOST, CHAT_STEP, CHAT_VIEWS, GROUP_LABEL, GROUPS, boardActivity, chatHistory, chatHref, chatLate, newestAt, seenBy, toWords, waitsOn,
-  type ChatBoard, type ChatData, type ChatEvent, type ChatTask, type ChatThread, type ChatTo, type ChatView, type ChatWords, type ChatTold,
+  CHAT_LISTS, CHAT_MAX, CHAT_MOST, CHAT_STEP, GROUP_LABEL, GROUPS, TODO_VIEWS, allNew, boardActivity, chatHistory, chatHref, chatLate, isChatList, newestAt, seenBy, toWords, waitsOn,
+  type ChatData, type ChatEvent, type ChatList, type ChatTask, type ChatThread, type ChatTo, type ChatView, type ChatWords, type ChatTold,
 } from "../lib/team-chat";
 import { chatApi, chatErrorText, sayNews } from "../lib/team-chat-api";
 import { TRACK_LABEL } from "../lib/tracks";
@@ -24,55 +25,69 @@ const LAST = 3;
 const when = (iso: string) => (new Date(iso).toDateString() === new Date().toDateString() ? timeOfDay(iso) : `${shortDate(iso)}, ${timeOfDay(iso)}`);
 
 const EMPTY: Record<ChatView, string> = {
-  all: "Nobody has written to you yet.", board: "Nobody has written here yet.", me: "Nobody is waiting on you.", asked: "You have no open asks.", done: "Nothing has been checked off yet.",
+  board: "Nobody has written here yet.", people: "No messages between you and one other person yet.", groups: "No messages to a group yet.", me: "Nobody is waiting on you.", asked: "You have no open asks.", done: "Nothing has been checked off yet.",
 };
+/** Where each tab writes to. "todo": asking for something, from the To do tab. */
+type Box = ChatList | "todo";
+const BOXES: Box[] = [...CHAT_LISTS.map((l) => l.key), "todo"];
 
 /**
- * Staff writing to each other: to a responsibility or to one person, and asking for something to be done (Seth and A.J., Dec 28
- * 2026). show "board": the All staff board, one running place that everyone reads and writes on, opened from here.
+ * Staff writing to each other: to everyone, to one person or to a responsibility, and asking for something to be done (Seth and
+ * A.J., Dec 28 2026). Each is a tab (Seth, Dec 31 2026), and To do has what was asked in any of them.
  */
 export function TeamChatPage({ show }: { show: ChatView }) {
-  const [n, setN] = useState(CHAT_STEP);
-  const { data: d, err, reload, retry } = useData(() => chatApi.list(show, n), show, { keep: true, text: chatErrorText });
+  // How far "Show more" went belongs to the tab it was pressed on.
+  const [more, setMore] = useState({ show, n: CHAT_STEP });
+  const n = more.show === show ? more.n : CHAT_STEP;
+  const { data, err, reload, retry } = useData(() => chatApi.list(show, n).then((got) => ({ ...got, show })), show, { keep: true, text: chatErrorText });
+  // While a tab loads, what is still here belongs to the one before it.
+  const d = data?.show === show ? data : null;
+  /** The last page that came, without the news that was on it: the tabs and the boxes to write in stay while another list loads. */
+  const [last, setLast] = useState<ChatData | null>(null);
   const [said, setSaid] = useState<string | null>(null);
-  const read = useRef("");
+  const read = useRef<Partial<Record<ChatList, string>>>({});
   useEffect(() => { if (n !== CHAT_STEP) reload(); }, [n]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setSaid(null); setActivity(false); }, [show]);
   useAgain(reload);
 
   // Everything new is on this list, so having it on the screen is having seen it.
   useEffect(() => {
-    if (!d || (show !== "all" && show !== "board")) return;
-    const at = newestAt(d.threads), fresh = show === "board" ? d.board.news : d.news - d.board.news;
-    if (!at || fresh <= 0 || at <= read.current) return sayNews(d.news);
-    read.current = at;
-    chatApi.read(at, show === "board").catch(() => { read.current = ""; });
+    if (!d) return;
+    setLast(isChatList(show) ? { ...d, fresh: { ...d.fresh, [show]: 0 } } : d);
+    if (!isChatList(show)) return;
+    const at = newestAt(d.threads);
+    if (!at || d.fresh[show] <= 0 || at <= (read.current[show] ?? "")) return sayNews(allNew(d.fresh));
+    read.current[show] = at;
+    chatApi.read(at, show).catch(() => { delete read.current[show]; });
   }, [d, show]);
 
-  const board = show === "board", talks = board || show === "all";
+  const board = show === "board", talks = isChatList(show), here: Box = talks ? show : "todo";
   const [activity, setActivity] = useState(false);
   const listed = d ? (talks ? d.threads.length : d.tasks.length) : 0;
   const changed = (words: string | null) => { setSaid(words); reload(); };
   return (
     <>
       <div className="page-head">
-        <h1>{board ? "All staff" : "Team chat"}</h1>
+        <h1>Team chat</h1>
         <p className="fresh">
-          {d ? <>{board ? "Everyone with the app reads this and can write here." : "Messages between WCF staff."} Updated {timeOfDay(d.asOf)}. </> : err ? null : "Loading… "}
+          {d ? <>Messages between WCF staff. Updated {timeOfDay(d.asOf)}. </> : err ? null : "Loading… "}
           <button type="button" className="link-btn" onClick={reload}>Refresh</button>
         </p>
       </div>
-      {d && !board && <BoardBox b={d.board} />}
-      {d && <Write d={d} board={board} onSent={changed} />}
+      <PageTabs label="Team chat" tabs={[
+        ...CHAT_LISTS.map((l) => ({ href: chatHref(l.key), on: l.key === show, label: <TabName l={l} fresh={l.key === show ? 0 : last?.fresh[l.key] ?? 0} /> })),
+        { href: chatHref("me"), on: !talks, label: `To do${last && last.waiting > 0 ? ` (${last.waiting})` : ""}` },
+      ]} />
       <Said text={said} />
-      <Filter label="Show" wrap>
-        {board ? [false, true].map((x) => <button key={String(x)} type="button" className="chip" aria-pressed={x === activity} onClick={() => setActivity(x)}>{x ? "Activity" : "Messages"}</button>) : CHAT_VIEWS.map((v) => (
-          <button key={v.key} type="button" className="chip" aria-pressed={v.key === show} onClick={() => { setSaid(null); setN(CHAT_STEP); navigate(chatHref(v.key)); }}>
-            {v.label}{v.key === "me" && d && d.waiting > 0 ? ` (${d.waiting})` : ""}
-          </button>
-        ))}
-      </Filter>
+      {last && BOXES.map((x) => <div key={x} hidden={x !== here}><Write d={last} box={x} onSent={changed} /></div>)}
+      {(board || !talks) && (
+        <Filter label="Show" wrap>
+          {board ? [false, true].map((x) => <button key={String(x)} type="button" className="chip" aria-pressed={x === activity} onClick={() => setActivity(x)}>{x ? "Activity" : "Messages"}</button>)
+            : TODO_VIEWS.map((v) => <button key={v.key} type="button" className="chip" aria-pressed={v.key === show} onClick={() => navigate(chatHref(v.key))}>{v.label}{v.key === "me" && last && last.waiting > 0 ? ` (${last.waiting})` : ""}</button>)}
+        </Filter>
+      )}
       {err && <LoadError err={err} retry={retry} />}
-      <Section id="messages" title={board ? (activity ? "Activity" : "Messages") : CHAT_VIEWS.find((v) => v.key === show)!.label} count={board && activity ? undefined : d?.total}>
+      <Section id="messages" title={board && activity ? "Activity" : talks ? "Messages" : TODO_VIEWS.find((v) => v.key === show)!.label} count={board && activity ? undefined : d?.total}>
         {!d && !err && <p className="empty">Loading…</p>}
         {d && d.total === 0 && <p className="empty">{EMPTY[show]}</p>}
         {d && board && activity && d.threads.length > 0 && <Activity threads={d.threads} />}
@@ -82,16 +97,19 @@ export function TeamChatPage({ show }: { show: ChatView }) {
             {d.tasks.flatMap((id) => { const t = d.threads.find((x) => x.tasks.some((k) => k.id === id)); return t ? [<TaskRow key={id} k={t.tasks.find((k) => k.id === id)!} t={t} onChanged={changed} />] : []; })}
           </ul>
         )}
-        {d && d.total > listed && (
+        {d && (d.total > listed || d.older) && (
           <p className="list-more">
-            Showing {board && activity ? "what's under the newest " : ""}{listed} of {d.total.toLocaleString()}{board ? " messages" : ""}.{" "}
-            {n < CHAT_MOST ? <button type="button" className="btn-line" onClick={() => setN(Math.min(CHAT_MOST, n + CHAT_STEP))}>Show more</button> : "Older ones stay in Salesforce."}
+            {d.total > listed && <>Showing {board && activity ? "what's under the newest " : ""}{listed} of {d.total.toLocaleString()}{board ? " messages" : ""}.{" "}</>}
+            {d.total > listed && n < CHAT_MOST ? <button type="button" className="btn-line" onClick={() => setMore({ show, n: Math.min(CHAT_MOST, n + CHAT_STEP) })}>Show more</button> : "Older ones stay in Salesforce."}
           </p>
         )}
       </Section>
     </>
   );
 }
+
+const TabName = ({ l, fresh }: { l: (typeof CHAT_LISTS)[number]; fresh: number }) =>
+  <>{l.label}{l.wide && <span className="tc-wide">&nbsp;{l.wide}</span>}{fresh > 0 && <> <span className="tc-new">{fresh} new</span></>}</>;
 
 /** Loads again every minute while the tab shows and someone is using it, and when they come back to it. */
 function useAgain(reload: () => void) {
@@ -120,15 +138,6 @@ const TOLD: Record<Exclude<ChatTold, null>, string> = {
   failed: " The email about it didn't go out to everyone. It shows on their Home page.",
 };
 
-/** The way in to the All staff board: how much is new, and who wrote last. Never the words. */
-const BoardBox = ({ b }: { b: ChatBoard }) => (
-  <a className="tc-board cut" href={BOARD_HREF} onClick={onLink}>
-    <strong>All staff board</strong>
-    {b.news > 0 && <span className="tc-new">{b.news} new</span>}
-    <span className="tc-last">{b.at ? <>{b.total} {b.total === 1 ? "message" : "messages"}. Last: {b.mine ? "you" : b.who}, {when(b.at)}</> : "Nobody has written here yet."}</span>
-  </a>
-);
-
 /** Every message and reply on the board one after the other, the newest first. */
 const Activity = ({ threads }: { threads: ChatThread[] }) => (
   <ol className="tc-list" aria-label="Activity">
@@ -141,17 +150,26 @@ const Activity = ({ threads }: { threads: ChatThread[] }) => (
   </ol>
 );
 
-function Write({ d, board, onSent }: { d: ChatData; board: boolean; onSent: (words: string) => void }) {
-  const uid = useId();
+const WRITE: Record<Box, { title: string; pick: string; hint: string; fold?: string }> = {
+  board: { title: "Write to all staff", pick: "", hint: "All WCF staff with the app see this and can answer." },
+  people: { title: "Write to one person", pick: "Choose a person", hint: "Only the two of you see it here." },
+  groups: { title: "Write to a group", pick: "Choose a group", hint: "A group is a track, or leadership. Everyone in it sees the message." },
+  todo: { title: "Ask for something", pick: "Choose who it's for", hint: "One person or one group. For everyone, use the All staff tab.", fold: "It waits on one person or one group until someone checks it off." },
+};
+
+function Write({ d, box, onSent }: { d: ChatData; box: Box; onSent: (words: string) => void }) {
+  const uid = useId(), board = box === "board", w = WRITE[box];
   const [pick, setPick] = useState(board ? "everyone" : "");
   const [text, setText] = useState("");
-  const [todo, setTodo] = useState(false);
+  const [ticked, setTicked] = useState(false);
   const [due, setDue] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const to = ((GROUPS as readonly string[]).includes(pick) ? pick : "person") as ChatTo;
   const person = to === "person" ? d.people.find((p) => p.id === pick) ?? null : null;
-  const ask = todo && to !== "everyone";
+  const ask = !board && (ticked || box === "todo");
+  const groups = GROUPS.filter((g) => g !== "everyone").map((g) => <option key={g} value={g}>{GROUP_LABEL[g]}</option>);
+  const people = d.people.map((p) => <option key={p.id} value={p.id}>{p.name}{p.track ? ` (${TRACK_LABEL[p.track]})` : ""}</option>);
 
   const send = async (e: FormEvent) => {
     e.preventDefault();
@@ -163,7 +181,7 @@ function Write({ d, board, onSent }: { d: ChatData; board: boolean; onSent: (wor
     try {
       const got = await chatApi.write({ to, person: person?.id ?? null, text, todo: ask, due: ask && due ? due : null });
       setText("");
-      setTodo(false);
+      setTicked(false);
       setDue("");
       onSent(`${board ? "It's on the board" : `Sent to ${toWords(got.thread)}`}.${got.told ? TOLD[got.told] : ""}`);
     } catch (x) {
@@ -173,32 +191,26 @@ function Write({ d, board, onSent }: { d: ChatData; board: boolean; onSent: (wor
     }
   };
   return (
-    <section className="panel" aria-labelledby={`${uid}-h`}>
-      <div className="panel-head"><h2 id={`${uid}-h`}>{board ? "Write to all staff" : "Write a message"}</h2></div>
+    <Section id={`write-${box}`} title={w.title} fold={w.fold}>
       <form onSubmit={(e) => void send(e)}>
         <fieldset className="tc-write" disabled={busy}>
-          {!board && <div className="field tc-to">
+          {board ? <p className="hint">{w.hint}</p> : <div className="field tc-to">
             <label htmlFor={`${uid}-to`}>To</label>
             <select id={`${uid}-to`} value={pick} aria-describedby={`${uid}-who`} onChange={(e) => { setPick(e.target.value); setErr(null); }}>
-              <option value="">Choose who it's for</option>
-              <optgroup label="A responsibility">
-                {GROUPS.filter((g) => g !== "everyone").map((g) => <option key={g} value={g}>{GROUP_LABEL[g]}</option>)}
-              </optgroup>
-              <optgroup label="One person">
-                {d.people.map((p) => <option key={p.id} value={p.id}>{p.name}{p.track ? ` (${TRACK_LABEL[p.track]})` : ""}</option>)}
-              </optgroup>
+              <option value="">{w.pick}</option>
+              {box === "people" ? people : box === "groups" ? groups : <><optgroup label="A group">{groups}</optgroup><optgroup label="One person">{people}</optgroup></>}
             </select>
-            <p className="hint" id={`${uid}-who`}>{pick ? seenBy(to, person?.name ?? null, d.track) : "For everyone, use the All staff board."}</p>
+            <p className="hint" id={`${uid}-who`}>{pick ? seenBy(to, person?.name ?? null, d.track) : w.hint}</p>
           </div>}
           <div className="field">
-            <label htmlFor={`${uid}-text`}>Message</label>
+            <label htmlFor={`${uid}-text`}>{box === "todo" ? "What you need" : "Message"}</label>
             <textarea id={`${uid}-text`} rows={3} value={text} maxLength={CHAT_MAX} aria-describedby={`${uid}-care`} onChange={(e) => { setText(e.target.value); setErr(null); }} />
             <p className="hint" id={`${uid}-care`}>Leave out anything private about someone WCF serves. That belongs on their own page. If someone may be in danger, call: nobody watches this chat.</p>
           </div>
           {!board && (
             <div className="tc-ask">
-              <div className="field"><label className="check"><input type="checkbox" checked={todo} onChange={(e) => setTodo(e.target.checked)} />This is something to do</label></div>
-              {todo && (
+              {box !== "todo" && <div className="field"><label className="check"><input type="checkbox" checked={ticked} onChange={(e) => setTicked(e.target.checked)} />This is something to do</label></div>}
+              {ask && (
                 <div className="field">
                   <label htmlFor={`${uid}-due`}>Needed by (optional)</label>
                   <input id={`${uid}-due`} type="date" value={due} min={todayEt()} max={addDays(todayEt(), 365)} onChange={(e) => setDue(e.target.value)} />
@@ -210,7 +222,7 @@ function Write({ d, board, onSent }: { d: ChatData; board: boolean; onSent: (wor
           <div className="tc-send"><button type="submit" className="btn-red">{busy ? "Sending…" : ask ? "Send and ask" : "Send"}</button></div>
         </fieldset>
       </form>
-    </section>
+    </Section>
   );
 }
 
