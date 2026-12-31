@@ -2078,7 +2078,7 @@ describe("weekly checks: a member sees their own and nothing else", () => {
     ]);
     expect(wA.version).toBe(READ);
     expect(wA.last).toBeNull();
-    expect(JSON.stringify(wA)).not.toMatch(/Pat Staff|leak|answer|why|right|MODULE/);
+    expect(unsealed(wA)).not.toMatch(/Pat Staff|leak|answer|why|right|MODULE/);
     const wB = await (await b.go("/api/member/checks/1")).json<{ last: { right: number; total: number; review: Record<string, unknown>[] } }>();
     expect([wB.last.right, wB.last.total]).toEqual([1, 2]);
     expect(wB.last.review[1]).toEqual({ n: 2, type: "mc", stem: "Question 2", choices: [{ key: "A", text: "a" }, { key: "B", text: "b" }], yours: "A", right: "B", correct: false, why: "Because 2" });
@@ -4340,7 +4340,7 @@ describe("the workbook: a member reaches only what they wrote", () => {
     expect(seven.carried).toEqual([{ n: 2, asked: "What did you keep?", text: "ann's words" }]);
     expect(await (await x.go(`${W}/dogs/1`)).json()).toMatchObject({ cues: [], branches: [], carried: [] });
     expect(a.entries[1].prompt).toBe(a.prompts[0].ref);
-    expect(JSON.stringify(a)).not.toMatch(/a5[NQRS]WK|003WK|005WK|Pat Staff|Ann Example|bo's|faq|answers|waiting/);
+    expect(unsealed(a)).not.toMatch(/a5[NQRS]WK|003WK|005WK|Pat Staff|Ann Example|bo's|faq|answers|waiting/);
     expect(await (await x.go(W)).json()).toEqual({ places: [{ side: "class", n: 3, written: 1, news: 1 }] });
   });
 
