@@ -98,7 +98,8 @@ public without sharing class WCF_DogFoods {
         f.Status__c = status;
         f.Details__c = WCF_DogFeeding.write(d);
         List<Object> past = steps(f);
-        past.add(0, new Map<String, Object>{ 'at' => WCF_AppApi.nowIso(), 'by' => who, 'version' => f.Version__c, 'status' => status, 'kcalKg' => d.get('kcalKg') });
+        Map<String, Object> step = new Map<String, Object>{ 'at' => WCF_AppApi.nowIso(), 'by' => who, 'version' => f.Version__c, 'status' => status, 'kcalKg' => d.get('kcalKg') };
+        if (past.isEmpty()) past.add(step); else past.add(0, step);   // Apex can't put something at 0 in an empty list
         while (past.size() > STEPS_MAX) past.remove(past.size() - 1);
         f.History__c = JSON.serialize(past);
         WCF_DogFeeding.store(f);
