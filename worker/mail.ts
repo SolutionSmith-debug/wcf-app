@@ -59,9 +59,10 @@ function copy(kind: MailKind, origin: string, code: string, given?: ReminderFact
   switch (kind) {
     case "invite":
       return {
-        subject: "You have something waiting from WCF",
+        subject: "Set up your Warriors Choice Foundation account",
         title: "Create your WCF account",
-        lead: "Create your WCF account to continue. It takes about two minutes.",
+        // For someone new and for someone WCF has known for years (Seth, Dec 31 2026: "invite all Warrior's Choice participants").
+        lead: "Warriors Choice Foundation has a new app, and your account is ready to set up. It takes about two minutes.",
         steps: ["Open the page to create your account", "Enter this email address and your code", "Choose a password and add a photo of yourself"],
         code,
         only: `Type the code only at ${host}. Any other page asking for it is fake.`,
