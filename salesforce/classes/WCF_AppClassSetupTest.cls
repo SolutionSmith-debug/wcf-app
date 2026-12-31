@@ -157,6 +157,8 @@ private class WCF_AppClassSetupTest {
         Cohort__c soon = existing('ZZTEST Setup E', 'Planned', TODAY_ET.addDays(9)), tonight = existing('ZZTEST Setup F', 'Planned', TODAY_ET), ended = existing('ZZTEST Setup G', 'Completed', TODAY_ET.addDays(-60));
         Contact t = new Contact(FirstName = 'Dee', LastName = 'ZZTEST Teacher');
         insert t;
+        // With its meeting already there, turning the emails on has nothing to ask Zoom.
+        update new Cohort__c(Id = soon.Id, Zoom_Meeting_ID__c = '90000000001');
         User u = WCF_AppTestRoles.staff('setup', PERMS);
         Test.startTest();
         System.runAs(u) {
