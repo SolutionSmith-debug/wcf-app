@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { resetMock } from "../worker/mock";
+import { todayEt } from "../src/lib/format";
+import { withSteps, type ParticipantsData } from "../src/lib/participants";
 
 const LOCAL = "http://localhost:5173";
 const mockEnv = makeEnv({ DEV_MOCK: "1" });
@@ -119,6 +121,32 @@ describe("sample-data mode (localhost only)", () => {
     expect((await post("/api/followup/a0XSAMPLE000004", { date: null }, false)).status).toBe(403);
   });
 
+  it("lists every participant with where their app account stands, by the rules of a person's own page", async () => {
+    const e = makeEnv({ DEV_MOCK: "1" }), ck = await signIn(), t = Math.floor(Date.now() / 1000), id = (n: number) => `003SAMPLE000000${n}`;
+    const invite = (contact: string, status: string, until: number | null) =>
+      e.DB.prepare("INSERT INTO member_invites (id, contact_id, email_mac, source, status, created_at, code_expires_at) VALUES (?, ?, ?, 'staff', ?, ?, ?)").bind(crypto.randomUUID(), contact, crypto.randomUUID(), status, t, until);
+    await e.DB.batch([
+      e.DB.prepare("INSERT INTO members (id, contact_id, email_mac, pw_hash, adult_at, notice_version, created_at, pw_changed_at) VALUES ('m', ?, 'x', 'x', 1, '1', ?, ?)").bind(id(1), t, t),
+      invite(id(1), "used", null), invite(id(2), "sent", t + 60), invite(id(3), "sent", t - 60), invite(id(4), "review", null), invite(id(5), "closed", t + 60),
+    ]);
+    const got = await (await call(e, `${LOCAL}/api/participants`, { cookie: ck })).json<ParticipantsData>();
+    expect(got.accounts).toBe(true);
+    expect([1, 2, 3, 4, 5].map((n) => got.people.find((p) => p.personId === id(n))?.account)).toEqual(["active", "invited", "codeOut", "review", "none"]);
+    const page = async (n: number) => (await (await call(e, `${LOCAL}/api/person/${id(n)}`, { cookie: ck })).json<{ account: { state: string } }>()).account.state;
+    expect(await Promise.all([1, 2, 3, 4, 5].map(page))).toEqual(["active", "invited", "invited", "review", "none"]);
+    // Without member accounts the list says nothing about anyone's.
+    expect(await (await call(makeEnv({ DEV_MOCK: "1", MEMBER_KEY: undefined }), `${LOCAL}/api/participants`, { cookie: ck })).json()).toMatchObject({ accounts: false });
+  });
+
+  it("gives a track the participants its own program has, or none", async () => {
+    const ck = await signIn(), as = (track: string) => call(makeEnv({ DEV_MOCK: "1", DEV_MOCK_TRACK: track }), `${LOCAL}/api/participants`, { cookie: ck });
+    const res = await (await as("resiliency")).json<ParticipantsData>();
+    expect(res.closed).toEqual(["dogs"]);
+    expect(JSON.stringify(res.people)).not.toContain("Interview");
+    for (const t of ["k9", "community", "facilitator"]) expect((await as(t)).status, t).toBe(403);
+    expect((await call(mockEnv, `${LOCAL}/api/participants`)).status).toBe(401);
+  });
+
   it("serves the section pages", async () => {
     const ck = await signIn();
     const get = async <T,>(path: string) => {
@@ -126,9 +154,10 @@ describe("sample-data mode (localhost only)", () => {
       expect(r.status).toBe(200);
       return r.json<T>();
     };
-    const intake = await get<{ invited: { available: boolean; rows: { possibleDuplicate?: boolean }[] } }>("/api/intake");
-    expect(intake.invited.available).toBe(true);
-    expect(intake.invited.rows.some((r) => r.possibleDuplicate)).toBe(true);
+    const all = await get<ParticipantsData>("/api/participants");
+    expect(all).toMatchObject({ closed: [], more: false });
+    expect(all.people.some((p) => p.possibleDuplicate)).toBe(true);
+    expect(new Set(withSteps(all.people, todayEt()).map((p) => p.stage)).size).toBeGreaterThan(8);
     const search = (q: unknown, write = true) => call(mockEnv, `${LOCAL}/api/people`, { method: "POST", cookie: ck, write, body: JSON.stringify({ q }) });
     const found = await (await search("okafor")).json<{ people: { name: string }[] }>();
     expect(found.people.map((p) => p.name)).toEqual(["Thomas Okafor", "Tom Okafor"]);

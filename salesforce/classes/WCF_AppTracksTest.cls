@@ -116,11 +116,11 @@ private class WCF_AppTracksTest {
 
     @IsTest static void aTrackOpensItsOwnPagesOnly() {
         Map<String, Set<String>> want = new Map<String, Set<String>>{
-            RES => new Set<String>{ 'intake', 'resiliency', 'resiliency summary' }, DOG => new Set<String>{ 'k9', 'service-dog summary' }, CR => new Set<String>{ 'community summary' } };
+            RES => new Set<String>{ 'intake', 'participants', 'resiliency', 'resiliency summary' }, DOG => new Set<String>{ 'k9', 'service-dog summary' }, CR => new Set<String>{ 'community summary' } };
         for (String g : want.keySet()) {
             User u = WCF_AppTestRoles.onTrack('pages', g);
             Set<String> open = new Set<String>();
-            for (String p : new List<String>{ 'intake', 'resiliency', 'k9' }) if (call(u, 'GET', p, null, null).get('_status') == 200) open.add(p);
+            for (String p : new List<String>{ 'intake', 'participants', 'resiliency', 'k9' }) if (call(u, 'GET', p, null, null).get('_status') == 200) open.add(p);
             for (String p : WCF_AppReports.PROGRAMS)
                 if (call(u, 'GET', 'summary', new Map<String, String>{ 'program' => p, 'days' => '7' }, null).get('_status') == 200) open.add(p + ' summary');
             System.assertEquals(want.get(g), open, g);

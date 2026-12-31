@@ -2,18 +2,19 @@ import "../styles/person.css";
 import { useEffect, useId, useRef, useState } from "react";
 import { api, errorText } from "../lib/api";
 import { INVITE_BATCH, INVITE_WHY, REMINDERS_MOST, type InviteResult, type InviteWhy } from "../lib/invites";
-import { PersonLink, Section } from "./Section";
+import { PersonLink } from "./Section";
 
-export interface Invitable { id: string; name: string }
+/** note: where they stand, so whoever sends it can leave someone out. */
+export interface Invitable { id: string; name: string; note: string }
 const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
 
 /**
  * The app invitation for several people at once (Seth, Dec 31 2026: "We will send out all invites at the same time"). A few go in each request,
  * one request after the other, and the Worker checks each person again just before their email (worker/invite-many.ts). So stopping halfway,
  * losing the connection or pressing it twice never sends anyone two: whoever has an invitation is passed over.
- * list: whoever has no account and no invitation. onDone: load that list again.
+ * list: whoever has no account and no invitation. onDone: closed. some: something was sent, so that list has changed.
  */
-export function InviteMany({ list, onDone }: { list: Invitable[]; onDone?: () => void }) {
+export function InviteMany({ list, onDone }: { list: Invitable[]; onDone: (some: boolean) => void }) {
   const id = useId();
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const [step, setStep] = useState<"pick" | "sure" | "sending" | "done">("pick");
@@ -23,7 +24,8 @@ export function InviteMany({ list, onDone }: { list: Invitable[]; onDone?: () =>
   const [err, setErr] = useState<string | null>(null);
   const stop = useRef(false), live = useRef(true), box = useRef<HTMLDivElement>(null);
   useEffect(() => { live.current = true; return () => { live.current = false; stop.current = true; }; }, []);
-  useEffect(() => { if (step !== "pick") box.current?.focus(); }, [step]);
+  // The filters it opened from are gone, so the keyboard goes along.
+  useEffect(() => { box.current?.focus(); }, [step]);
   useEffect(() => {
     if (step !== "sending") return;
     const stay = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -51,16 +53,15 @@ export function InviteMany({ list, onDone }: { list: Invitable[]; onDone?: () =>
     if (live.current) setStep("done");
   };
 
-  if (step === "pick" && list.length === 0) return null;
   const went = said.filter((r) => r.said === "sent" || r.said === "held"), held = said.some((r) => r.said === "held"), left = to.length - said.length;
   const not = said.filter((r): r is { id: string; said: InviteWhy } => r.said !== "sent" && r.said !== "held");
   const nameOf = (x: string) => to.find((p) => p.id === x)?.name ?? "Someone";
-  const again = () => { setStep("pick"); setSaid([]); setTo([]); setOff(new Set()); setErr(null); onDone?.(); };
 
   return (
-    <Section id="invite-many" title="Invite to the app" hint={`Each person gets an email with a code to create their account. If they have no account the next day, they get one reminder a day, ${REMINDERS_MOST} at most, and then they are on the list to call.`}>
+    <>
       {step === "pick" && (
-        <>
+        <div ref={box} tabIndex={-1}>
+          <p className="hint">Each person gets an email with a code to create their account. If they have no account the next day, they get one reminder a day, {REMINDERS_MOST} at most, and then they are on the list to call.</p>
           <fieldset className="invite-pick">
             <legend>Who gets it ({picked.length} of {list.length})</legend>
             <div className="search-row">
@@ -69,12 +70,15 @@ export function InviteMany({ list, onDone }: { list: Invitable[]; onDone?: () =>
             </div>
             <div className="invite-names">
               {list.map((p) => (
-                <label key={p.id} className="check"><input type="checkbox" checked={!off.has(p.id)} onChange={(e) => setOff((o) => { const n = new Set(o); if (e.target.checked) n.delete(p.id); else n.add(p.id); return n; })} /><span>{p.name}</span></label>
+                <label key={p.id} className="check"><input type="checkbox" checked={!off.has(p.id)} onChange={(e) => setOff((o) => { const n = new Set(o); if (e.target.checked) n.delete(p.id); else n.add(p.id); return n; })} /><span>{p.name} <span className="row-meta">{p.note}</span></span></label>
               ))}
             </div>
           </fieldset>
-          <button type="button" className="btn-red" disabled={!picked.length} onClick={() => setStep("sure")}>Invite {people(picked.length)}</button>
-        </>
+          <div className="search-row">
+            <button type="button" className="btn-red" disabled={!picked.length} onClick={() => setStep("sure")}>Invite {people(picked.length)}</button>
+            <button type="button" className="btn-line" onClick={() => onDone(false)}>Not now</button>
+          </div>
+        </div>
       )}
       {step === "sure" && (
         <div ref={box} tabIndex={-1} className="notice-plain" role="group" aria-labelledby={`${id}-sure`}>
@@ -103,10 +107,10 @@ export function InviteMany({ list, onDone }: { list: Invitable[]; onDone?: () =>
           )}
           <div className="search-row">
             {left > 0 && <button type="button" className="btn-red" onClick={() => void go(to, said)}>Carry on with the other {left}</button>}
-            <button type="button" className="btn-line" onClick={again}>Done</button>
+            <button type="button" className="btn-line" onClick={() => onDone(true)}>Done</button>
           </div>
         </div>
       )}
-    </Section>
+    </>
   );
 }

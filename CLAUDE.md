@@ -212,7 +212,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   emails and of how staff sign in: change it with them. No email asks for a password, a code or a card number, or carries a link that signs in.
 
 ## Inviting everyone, and the daily reminder (Seth, Dec 31 2026: "We will send out all invites at the same time", "reminder emails that go out once a day ... until they make the account")
-- Several at once (`src/components/InviteMany.tsx`, `worker/invite-many.ts`, Apex `WCF_AppInvites`): participants without an account, 5 in a request, each checked again just before their email. Nobody gets two,
+- Several at once (Participants with "Not invited" picked; `src/components/InviteMany.tsx`, `worker/invite-many.ts`, Apex `WCF_AppInvites`): participants without an account or an invitation, 5 in a request, each checked again just before their email. Nobody gets two,
   however often it is pressed or by whom, and nobody is invited at an address the app can't email yet. Nobody invites themselves.
 - An invitation's code stays the same for its whole life (`inviteCode` in `member-store.ts`), so an older email still works. Asking for it again gives no more guesses.
 - The reminder (`worker/invite-reminders.ts`; off unless `INVITE_REMINDERS` is "1" or a day that has come): one email with a code a day at most, from 10 AM Eastern, 14 in all, then the person is on the staff list to call
@@ -690,8 +690,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - A person's page (`/person/:id`; Seth, Dec 23 2026) opens on their open follow-ups, high-risk first, each with one button, "Record what happened".
   Then where they stand, said once (`src/lib/standing.ts`: the stage from the timeline, the steps folded), then the timeline. A panel with nothing
   in it isn't shown. Staff read plain words for Salesforce's values (`src/lib/followups.ts`), and the form says whether saving closes the follow-up: keep that true.
-- Participants (`/people`; Seth, Dec 31 2026: "People to participants") is one list by step between the interest form and a class (`src/lib/intake.ts`), each person once, longest wait first.
-  A new intake status needs a step there and a block in `WCF_AppViews.intake`, or the people on it are in no list.
+- Participants (`/people`; Seth, Dec 31 2026: "People to participants", "We also need to be able to see all participants in the Participants tab") lists everyone who is or was in a program, each once, with
+  their step, class and app account (`src/lib/participants.ts`, `worker/participants.ts`, Apex `WCF_Participants`). Who counts is `WCF_MemberEvents.inProgram`; a test holds the two together, so change both. A new
+  intake status needs a step in `stepOf`, or its people read "No step yet". `?stage=`, `?account=` and `?class=<Id>` narrow it. Leadership and the Resiliency track have it; what someone can't read is named. Agents keep the
+  short intake lists (`WCF_AppViews.intake`). Someone WCF never put in Salesforce can't be on it.
 - Each area keeps its own access rule. A list someone may not work in is left out; one that breaks is named on the page and
   never blanks the rest. Rows link to the page where the work is done and have no buttons of their own.
 - Never in a row: scores, notes, answers, a request's or board item's wording, a post's words, a buyer's name or an amount.

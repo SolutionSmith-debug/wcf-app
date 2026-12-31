@@ -114,6 +114,7 @@ import { attendanceStaff } from "./attendance";
 import { memberShop, shopStaff } from "./shop-control";
 import { store } from "./store";
 import { storeLabel } from "./store-label";
+import { participants } from "./participants";
 import { path } from "./path";
 import { progress } from "./progress";
 import { doctor } from "./doctor";
@@ -419,13 +420,8 @@ app.post("/api/outreach/:id", requireSession, requireAppWrite, async (c) => {
 
 // ── Section pages ────────────────────────────────────────────────────────────
 
-app.get("/api/intake", requireSession, async (c) => {
-  try {
-    return c.json(await source(c).intake());
-  } catch (e) {
-    return handleSfError(c, e);
-  }
-});
+// Everyone in a WCF program, with where they stand and their app account (participants.ts).
+app.route("/api/participants", participants);
 
 // POST, not GET: the search text (a name, email or phone number) stays out of addresses, browser
 // history and request logs.
