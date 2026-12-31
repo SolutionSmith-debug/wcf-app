@@ -339,6 +339,7 @@ private class WCF_AppDogsTest {
             said.put('handler', 'x');
             System.assertEquals('bad_request', call('POST', 'feeding/review', null, said).get('error'));
 
+            Test.startTest();
             // WCF's own, one feeding at a time.
             Map<String, Object> e = new Map<String, Object>{ 'dog' => loner, 'day' => today, 'entry' => new Map<String, Object>{ 'key' => 'zztest-1', 'at' => '07:00', 'kind' => 'main', 'grams' => 400 } };
             r = call('POST', 'feeding/entry', null, e);

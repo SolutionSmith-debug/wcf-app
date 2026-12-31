@@ -294,9 +294,16 @@ private class WCF_MemberDogHealthTest {
         System.assertEquals('bad_request', post('feeding/entry', fed(a, girl, 'key-morning', '07:00', 'main', 181)).get('error'));
         for (Map<String, Object> bad : new List<Map<String, Object>>{ fed(a, girl, 'k1', '24:00', 'main', 1), fed(a, girl, 'k2', '07:00', 'main', null), fed(a, girl, 'k3', '07:00', 'snack', 1), fed(a, girl, null, '07:00', 'main', 1) })
             System.assertEquals('bad_request', post('feeding/entry', bad).get('error'), bad);
+    }
 
+    @IsTest
+    static void theDayIsOverAndAFeedingIsTakenOff() {
+        Id a = person('Heat A'), girl = dogId('ZZTEST Girl');
+        post('feeding/plan', plan(a, girl, 3, 1400));
+        post('feeding/entry', fed(a, girl, 'key-evening', '17:30', 'main', 200.5));
+        post('feeding/entry', fed(a, girl, 'key-morning', '07:00', 'main', 180));
         Map<String, Object> done = new Map<String, Object>{ 'contact' => a, 'dog' => girl, 'day' => day(0), 'done' => true };
-        d = (Map<String, Object>) days(post('feeding/done', done))[0];
+        Map<String, Object> r, d = (Map<String, Object>) days(post('feeding/done', done))[0];
         System.assertEquals(false, d.get('open'));
         System.assertEquals(0, d.get('extraKcal'), 'that was everything, so there were no extras');
         d = (Map<String, Object>) days(post('feeding/entry', fed(a, girl, 'key-treat', '20:00', 'extra', 40)))[0];
@@ -306,22 +313,27 @@ private class WCF_MemberDogHealthTest {
         System.assertEquals(380.5, d.get('mainG'));
         System.assertEquals(true, d.get('water'));
 
+        Test.startTest();
         Map<String, Object> off = new Map<String, Object>{ 'contact' => a, 'dog' => girl, 'day' => day(0), 'key' => 'key-treat' };
         for (String k : new List<String>{ 'key-treat', 'key-morning', 'key-evening' }) { off.put('key', k); r = post('feeding/entry/remove', off); }
         d = (Map<String, Object>) days(r)[0];
         System.assertEquals(null, d.get('mainG'), 'the water is still there, the food is not');
         System.assertEquals('bad_request', post('feeding/done', done).get('error'), 'nothing is logged');
+        Test.stopTest();
+    }
 
-        // A day logged as a whole takes no single feedings, and one with nothing else in it goes with its last one.
+    @IsTest
+    static void aWholeDayTakesNoSingleFeedings() {
+        Id a = person('Heat A'), girl = dogId('ZZTEST Girl');
         post('feeding/day', new Map<String, Object>{ 'contact' => a, 'dog' => girl, 'day' => day(1), 'mainG' => 300 });
         Map<String, Object> e = fed(a, girl, 'key-late', '18:00', 'main', 100);
         e.put('day', day(1));
         System.assertEquals('whole_day', post('feeding/entry', e).get('error'));
+        // A day with nothing else in it goes with its last feeding.
         e.put('day', day(2));
-        System.assertEquals(3, days(post('feeding/entry', e)).size());
-        off.put('day', day(2));
-        off.put('key', 'key-late');
-        System.assertEquals(2, days(post('feeding/entry/remove', off)).size());
+        System.assertEquals(2, days(post('feeding/entry', e)).size());
+        Map<String, Object> off = new Map<String, Object>{ 'contact' => a, 'dog' => girl, 'day' => day(2), 'key' => 'key-late' };
+        System.assertEquals(1, days(post('feeding/entry/remove', off)).size());
     }
 
     @IsTest
@@ -351,6 +363,7 @@ private class WCF_MemberDogHealthTest {
         System.assert(!JSON.serialize(r).contains('ZZTEST Staff'), 'never who at WCF');
         System.assertEquals('ZZTEST Vet', first(review, 'steps').get('vet'));
 
+        Test.startTest();
         // A plan changed afterwards isn't the one they looked at. The same plan saved again is.
         p.put('copy', dog.get('copy'));
         System.assertEquals('Reviewed', ((Map<String, Object>) first(post('feeding/plan', p), 'dogs').get('review')).get('state'));
@@ -396,6 +409,7 @@ private class WCF_MemberDogHealthTest {
         ((Map<String, Object>) p.get('details')).put('foodKcalKg', 3400);
         System.assertEquals('food_changed', post('feeding/plan', p).get('error'), 'not with other calories');
 
+        Test.startTest();
         // Another label: the plan keeps what it copied, and a recall still reaches whoever feeds it.
         label.put('kcalKg', 3600);
         b.putAll(new Map<String, Object>{ 'was' => 'Approved', 'status' => 'Recalled' });
