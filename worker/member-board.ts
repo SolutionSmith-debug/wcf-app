@@ -1,0 +1,175 @@
+// The board's own pages: /api/member/board/* (Seth, Dec 31 2026: "voting privileges", "front end board user accounts").
+//
+//   GET  /me                        on the board or not, and what waits on them
+//   GET  /  /meeting/:ref  /item/:ref  /chat/:n  /meeting/:ref/chat  /item/:ref/chat  /meeting/:ref/agenda.pdf  /meeting/:ref/minutes.pdf
+//   POST /plan {ref, plan}  /here {ref}  /vote {ref, vote}  /sign {ref, version, yes, name}  /reply {ref, version, answer, note}
+//        /done {ref, done, answer}  /say {text, item, meeting}  /seen {at}  /room {ref}
+//
+// OFF unless BOARD_ACCOUNTS is "1". A board member has an ordinary app account; these pages answer only when that account's Contact is on
+// an active seat the Secretary verified and opened (WCF_MemberBoard asks every time). Everyone else hears "not on the board" and nothing more.
+//
+// A vote and a signature are the signed-in person's own: the request never says whose, and Salesforce takes the seat from the Contact, which
+// comes only from the session. The words above a signature come from here (CONSENT_WORDS), never from the browser. No Salesforce id leaves:
+// records are sealed refs made for this member, and seats are "s1", "s2" and so on (conceal). The log gets the step only: never the motion,
+// how someone voted, a note or a message.
+
+import { Hono } from "hono";
+import { BOARD_NO, CONSENT_VERSION, CONSENT_WORDS, MAX, PLANS, REPLIES, VOTES, type BoardHome, type BoardMe, type ItemFull, type MeetingFull } from "../src/lib/board-meetings";
+import { agendaPdf, minutesPdf, pdfFile } from "./board-meeting-pdf";
+import { chatCount } from "./board-meetings";
+import { clean, conceal, oneOf, readRef, shapeChat, shapeHome, shapeItem, shapeMeeting, shapeMine, timeOf, whole, words, yes } from "./board-meetings-data";
+import { sampleBoardAct, sampleBoardRead, sampleMine, sampleSeat } from "./board-meetings-sample";
+import { boardAccountsOpen, boardWrittenOpen } from "./board-open";
+import { callOpen, guestRoom } from "./class-call";
+import { useMock } from "./data";
+import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
+import { log, noInput, requireMember, wait } from "./member";
+import { MemberServiceOff, mustBeFor, serviceFetch } from "./member-data";
+import { slowDown, type MC } from "./member-store";
+import { SalesforceError } from "./salesforce";
+import { saveKey } from "./save-key";
+import type { Env, MemberVars } from "./types";
+
+export const BOARD_BASE = "/services/apexrest/wcfmemberboard/v1";
+type Raw = Record<string, unknown>;
+
+/** Salesforce's own reason, which the page has words for. */
+class Refused extends Error { constructor(public code: string) { super(code); } }
+
+const mock = (c: MC) => useMock(c.env, c.req.url);
+const me = (c: MC) => c.get("member").contactId;
+async function said(res: Response, contactId: string): Promise<Raw> {
+  if (res.ok) return mustBeFor(await res.json(), contactId);
+  const why = ((await res.json().catch(() => null)) as Raw | null)?.error;
+  if (typeof why === "string" && Object.hasOwn(BOARD_NO, why)) throw new Refused(why);
+  throw new SalesforceError(res.status === 404 ? "not_found" : res.status === 403 ? "forbidden" : res.status === 400 ? "bad_request" : "upstream", `member board ${res.status}`);
+}
+/** One read for this member. what: Salesforce's own name for it. */
+async function ask(c: MC, what: "home" | "meeting" | "item" | "chat", q: { id?: string; n?: number; item?: string; meeting?: string } = {}): Promise<Raw> {
+  if (mock(c)) {
+    const seat = sampleSeat(me(c));
+    if (!seat) throw new Refused("not_on_board");
+    return sampleBoardRead(what, seat, q);
+  }
+  const query: Record<string, string> = { contact: me(c) };
+  for (const [k, v] of Object.entries(q)) if (v !== undefined) query[k] = String(v);
+  return said(await serviceFetch(c.env, `/${what}`, { base: BOARD_BASE, query }), me(c));
+}
+async function act(c: MC, what: string, body: Raw): Promise<void> {
+  if (mock(c)) {
+    const seat = sampleSeat(me(c));
+    if (!seat) throw new Refused("not_on_board");
+    try { sampleBoardAct(what, seat, body); } catch (e) { throw e instanceof SalesforceError && e.apexCode && Object.hasOwn(BOARD_NO, e.apexCode) ? new Refused(e.apexCode) : e; }
+    return;
+  }
+  await said(await serviceFetch(c.env, `/${what}`, { base: BOARD_BASE, body: { contact: me(c), ...body } }), me(c));
+}
+function trouble(c: MC, what: string, e: unknown) {
+  if (e instanceof MemberServiceOff) return c.json({ error: "not_connected" }, 503);
+  if (e instanceof Refused) return c.json({ error: e.code }, e.code === "not_on_board" ? 403 : 409);
+  if (e instanceof SalesforceError && e.code === "not_found") return c.json({ error: "not_found" }, 404);
+  console.error(`member_board_${what}_failed`, sfAnswer(e).error);
+  return c.json({ error: "salesforce_unavailable" }, 502);
+}
+async function get(c: MC, what: string, go: () => Promise<Response>): Promise<Response> {
+  try { return await go(); } catch (e) { return trouble(c, what, e); }
+}
+/** With written consents switched off, nobody is shown one or told to sign one. */
+const written = (c: MC) => boardWrittenOpen(c.env, c.req.url);
+
+export const memberBoard = new Hono<{ Bindings: Env; Variables: MemberVars }>();
+memberBoard.use("*", requireMember, noInput, async (c, next) => (boardAccountsOpen(c.env, c.req.url) ? next() : c.json({ error: "not_found" }, 404)));
+
+memberBoard.get("/me", (c) => get(c, "me", async () => {
+  let raw: Raw;
+  if (mock(c)) { const seat = sampleSeat(me(c)); raw = { onBoard: !!seat, mine: seat ? sampleMine(seat) : [] }; }
+  else raw = await said(await serviceFetch(c.env, "/me", { base: BOARD_BASE, query: { contact: me(c) } }), me(c));
+  const on = raw.onBoard === true, mine = on ? shapeMine(raw.mine).filter((m) => m.kind !== "sign" || written(c)) : [];
+  return c.json(await conceal(c.env, me(c), { onBoard: on, mine } satisfies BoardMe));
+}));
+memberBoard.get("/", (c) => get(c, "home", async () => {
+  const h: BoardHome = shapeHome(await ask(c, "home"), { written: written(c), accounts: true });
+  if (!h.writtenOpen) { h.written = []; h.mine = h.mine.filter((m) => m.kind !== "sign"); }
+  return c.json(await conceal(c.env, me(c), h));
+}));
+/** The record this member's ref stands for, or an answer that says the page is too old. */
+async function named(c: MC, ref: unknown): Promise<string> {
+  const id = await readRef(c.env, me(c), ref);
+  if (!id) throw new Refused("changed");
+  return id;
+}
+const oneMeeting = async (c: MC, id: string): Promise<MeetingFull> => shapeMeeting(await ask(c, "meeting", { id }), id, callOpen(c.env));
+memberBoard.get("/meeting/:ref", (c) => get(c, "meeting", async () => c.json(await conceal(c.env, me(c), await oneMeeting(c, await named(c, c.req.param("ref")))))));
+for (const what of ["agenda", "minutes"] as const) {
+  memberBoard.get(`/meeting/:ref/${what}.pdf`, (c) => get(c, `${what}_pdf`, async () => {
+    const m = await oneMeeting(c, await named(c, c.req.param("ref")));
+    // Minutes nobody has sent out yet are the Secretary's draft.
+    if (what === "minutes" && m.minutesStatus === "Draft") throw new Refused("minutes_not_out");
+    return pdfFile(what === "agenda" ? agendaPdf(m) : minutesPdf(m), `WCF-board-${what}-${m.ref}.pdf`);
+  }));
+}
+memberBoard.get("/item/:ref", (c) => get(c, "item", async () => {
+  const id = await named(c, c.req.param("ref")), i: ItemFull = shapeItem(await ask(c, "item", { id }), id);
+  if (!written(c)) i.motions = i.motions.filter((x) => x.way !== "Written");
+  return c.json(await conceal(c.env, me(c), i));
+}));
+const chatOf = async (c: MC, q: { n: number; item?: string; meeting?: string }) => c.json(await conceal(c.env, me(c), shapeChat(await ask(c, "chat", q))));
+memberBoard.get("/chat/:n", (c) => get(c, "chat", async () => { const n = chatCount(c.req.param("n")); return n ? chatOf(c, { n }) : c.json({ error: "bad_request" }, 400); }));
+memberBoard.get("/meeting/:ref/chat", (c) => get(c, "chat", async () => chatOf(c, { n: 60, meeting: await named(c, c.req.param("ref")) })));
+memberBoard.get("/item/:ref/chat", (c) => get(c, "chat", async () => chatOf(c, { n: 60, item: await named(c, c.req.param("ref")) })));
+
+// ── what they do ─────────────────────────────────────────────────────────────
+
+const REF = { ref: words(600) };
+type Specs = Parameters<typeof clean>[1];
+/** What each step takes, and what the log says about it. */
+const STEPS: Record<string, { must: Specs; may?: Specs; log: (b: Raw) => string }> = {
+  plan: { must: { ...REF, plan: oneOf(PLANS) }, log: () => "said whether they are coming" },
+  here: { must: REF, log: () => "said they are here" },
+  vote: { must: { ...REF, vote: oneOf(VOTES) }, log: () => "answered a vote" },
+  sign: { must: { ...REF, version: oneOf([CONSENT_VERSION]), yes, name: words(MAX.signature) }, log: (b) => `${b.yes ? "signed" : "declined"} a written consent` },
+  reply: { must: { ...REF, version: whole(1, 9999), answer: oneOf(REPLIES), note: words(MAX.correction, true) }, log: () => "answered the minutes" },
+  done: { must: { ...REF, done: yes, answer: words(MAX.says, true) }, log: (b) => (b.done ? "finished a task" : "opened a task again") },
+  say: { must: { text: words(MAX.says, true) }, may: { item: words(600), meeting: words(600) }, log: () => "wrote in the board chat" },
+  seen: { must: { at: timeOf }, log: () => "" },
+};
+/** The meeting's Zoom inside the page, as someone who isn't its host. Asked for as it opens; nothing is kept. */
+memberBoard.post("/room", requireAppWrite, (c) => get(c, "room", async () => {
+  if (!callOpen(c.env)) throw new Refused("call_off");
+  const b = clean(await jsonObject(c), REF);
+  if (!b) return c.json({ error: "bad_request" }, 400);
+  const w = await slowDown(c.env, "member-board-room", c.get("member").memberId, { free: 20, capS: 600 });
+  if (w) return wait(c, w);
+  const m = await oneMeeting(c, await named(c, b.ref)), mine = m.seats.find((s) => s.id === m.roles.seatId);
+  const room = m.zoomLink && mine ? await guestRoom(c.env, m.zoomLink, { name: mine.name, email: "" }, m.zoomPass ?? "") : null;
+  if (!room) throw new Refused("no_meeting");
+  return c.json(room);
+}));
+memberBoard.post("/:what", requireAppWrite, (c) => get(c, "save", async () => {
+  const what = c.req.param("what");
+  if (!Object.hasOwn(STEPS, what)) return c.json({ error: "not_found" }, 404);
+  const step = STEPS[what], sent = await jsonObject(c), b = clean(sent, step.must, step.may), key = saveKey(c);
+  if (!b) {
+    // The words above the signature changed since the page opened: nothing is signed that wasn't read.
+    if (what === "sign" && sent && sent.version !== CONSENT_VERSION) throw new Refused("changed");
+    return c.json({ error: Object.values(sent ?? {}).some((v) => typeof v === "string" && v.length > 1000) ? "too_long" : "bad_details" }, 400);
+  }
+  if (what === "sign" && !written(c)) throw new Refused("consent_off");
+  if (what === "sign" && b.yes && !b.name) return c.json({ error: "bad_details" }, 400);
+  if (what === "say" && (!key || !b.text || (b.item && b.meeting))) return c.json({ error: "bad_details" }, 400);
+  const w = await slowDown(c.env, "member-board", c.get("member").memberId, { free: 120, capS: 600, quietS: 3600 });
+  if (w) return wait(c, w);
+  const { ref, version, item, meeting, ...rest } = b, body: Raw = { ...rest };
+  if ("ref" in b) body.id = await named(c, ref);
+  if (what === "reply") body.version = version;
+  if (what === "sign") body.words = b.yes ? `${CONSENT_VERSION}: ${CONSENT_WORDS}` : null;
+  if (what === "say") Object.assign(body, { itemId: item ? await named(c, item) : null, meetingId: meeting ? await named(c, meeting) : null, saveKey: key });
+  try {
+    await act(c, what, body);
+  } catch (e) {
+    if (what !== "seen") await log(c, "member.board", me(c), e instanceof Refused ? "denied" : "error", `${step.log(b)}: ${e instanceof Refused ? e.code : "not saved"}`);
+    throw e;
+  }
+  if (what !== "seen") await log(c, "member.board", me(c), "ok", step.log(b));
+  return c.json({ ok: true });
+}));

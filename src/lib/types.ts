@@ -322,6 +322,8 @@ export interface MemberSessionInfo {
   foodOpen: boolean;
   /** Dogs' emergency pages are switched on (DOG_EMERGENCY). */
   tagOpen: boolean;
+  /** Board members have their own pages here (BOARD_ACCOUNTS). Whether this person is one is asked apart. */
+  boardOpen: boolean;
   /** Notes, questions and thoughts in the lessons are in the app here. */
   workbookOpen: boolean;
   /** The draft 3D dog lessons can be seen by handlers here: never where members are real (worker/dog-lessons.ts). */

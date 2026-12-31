@@ -128,6 +128,12 @@
     // "1" = the Zoom class can open inside the app, beside the workbook and the slides. Being tried on the dev site: not for real
     // members before the member notices describe it and Seth says yes. Needs the secrets ZOOM_SDK_KEY and ZOOM_SDK_SECRET.
     "ZOOM_IN_APP": "0",
+    // "1" = a board member whose seat the Secretary opened (Team Room > Board > Members) has the board's pages under their own app account.
+    // Set it only once WCF_BoardMeetings, WCF_MemberBoard and their objects are in that org, and Seth has said who gets one.
+    "BOARD_ACCOUNTS": "0",
+    // "1" = the board may act without a meeting when every voting director has signed the exact wording. Keep it "0" in Production until
+    // counsel has checked it against the bylaws and Seth says yes. A vote in a meeting doesn't need it.
+    "BOARD_WRITTEN_CONSENT": "0",
     // "1" = messages to WCF's Facebook Page and Instagram account come in at /hooks/meta and are answered from the menu. Set it only once
     // WCF_SocialService, WCF_AppSocial and their two objects are in that org. Staff can add LinkedIn ones by hand either way.
     "SOCIAL_INBOX": "0",
