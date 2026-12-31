@@ -23,10 +23,10 @@ public without sharing class WCF_DogHandbook {
     /** The text (null when it isn't loaded) and which files can be downloaded. */
     public static Map<String, Object> book() {
         Set<String> there = named(new Set<String>(FILES.values()));
-        List<String> files = new List<String>();
-        for (String f : FILES.keySet()) if (there.contains(FILES.get(f))) files.add(f);
+        List<String> loaded = new List<String>();
+        for (String f : FILES.keySet()) if (there.contains(FILES.get(f))) loaded.add(f);
         Blob b = body(TEXT);
-        return new Map<String, Object>{ 'handbook' => b == null ? null : b.toString(), 'files' => files };
+        return new Map<String, Object>{ 'handbook' => b == null ? null : b.toString(), 'files' => loaded };
     }
 
     /** One file by its short name, or null. */
