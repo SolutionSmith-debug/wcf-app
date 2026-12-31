@@ -73,7 +73,7 @@ describe("a merge through Salesforce", () => {
       person: () => json({ asOf: "x", person: { id: KEEP, name: "Ann Example" }, more: 0, lookalikes: 3,
         matches: [{ id: GONE, name: "Anne Example", added: "2026-06-01", why: ["same_phone"], email: "b@example.org", Birthdate: "1980-01-01" }, { id: KEEP, name: "Ann Example", why: ["same_name"] }, { id: SELF, name: "X", why: ["nothing"] }],
         merges: [{ id: MERGE, ref: "MRG-0001", state: "merged", kept: true, otherName: "Anne Example", on: "2026-12-23T15:00:00.000Z" }, { id: MERGE, state: "odd" }] }),
-      pair: () => json({ asOf: "2026-12-23T15:00:00.000Z", state: "new", open: true, decider: null, anyAdmin: true, blocked: null, approverId: STAFF, compare: compare() }),
+      pair: () => json({ asOf: "2026-12-23T15:00:00.000Z", state: "new", open: true, decider: null, anyAdmin: true, own: true, blocked: null, approverId: STAFF, compare: compare() }),
       one: () => json(one("approved")), ask: () => json(one("waiting")), run: () => json(one("merged")),
       undo: () => json(one("undone", { undo: { on: "2026-12-23T16:00:00.000Z", by: "Kim Staff", reason: "Two people", moved: 4, remade: false, left: [{ what: "Notes", count: 1 }], kept: ["Email"], notFilled: [], errors: ["raw words"] } })),
     };
@@ -90,7 +90,7 @@ describe("a merge through Salesforce", () => {
     expect(p.lookalikes).toBe(3);
     expect(p.merges).toHaveLength(1);
     const d = await (await call(e, `${APP}/api/merge/pair/${KEEP}/${GONE}`, { cookie: ck })).json<MergePair>();
-    expect([d.open, d.decider, d.anyAdmin, d.stuck]).toEqual([true, null, true, false]);
+    expect([d.open, d.decider, d.anyAdmin, d.own, d.stuck]).toEqual([true, null, true, true, false]);
     expect(d.compare.rows.map((r) => r.key)).toEqual(["email"]);
     expect(d.compare.why).toEqual(["same_phone"]);
     expect(d.compare.warnings).toEqual(["no_contact"]);
@@ -230,7 +230,12 @@ describe("sample data", () => {
     const again = (await get<MergePair>(`merge/pair/${TOM}/${THOMAS}`)).compare;
     expect([again.refusal, again.openId, pair.compare.openId]).toEqual(["already_asked", asked.id, null]);
     expect(await (await post(`${asked.id}/run`, {})).json()).toEqual({ error: "not_approved" });
-    expect((await get<ApprovalQueue>("approvals")).requests.find((r) => r.mergeId === asked.id)).toMatchObject({ status: "Waiting", type: "merge", canDecide: false });
+    expect((await get<ApprovalQueue>("approvals")).requests.find((r) => r.mergeId === asked.id)).toMatchObject({ status: "Waiting", type: "merge", canDecide: true });
+    // The admin who asked says yes alone, and the merge opens (Seth, Dec 31 2026).
+    const request = (await get<ApprovalQueue>("approvals")).requests.find((r) => r.mergeId === asked.id)!;
+    expect((await call(e, `${LOCAL}/api/approvals/${request.id}/decide`, { cookie: ck, method: "POST", write: true, body: JSON.stringify({ decision: "approve" }) })).status).toBe(200);
+    expect(await get<MergeOne>(`merge/${asked.id}`)).toMatchObject({ state: "approved", canMerge: true });
+    expect((await (await post(`${asked.id}/run`, {})).json<MergeOne>()).state).toBe("merged");
 
     const approved = "a0XSAMPLE0009001";
     const row = async () => (await get<ApprovalQueue>("approvals")).requests.find((r) => r.mergeId === approved);

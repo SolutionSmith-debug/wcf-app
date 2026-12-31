@@ -6,7 +6,7 @@ import { MERGE_ERRORS } from "./merge";
 
 export const REFUSALS: Record<string, string> = {
   // approvals
-  own_request: "You asked for this, so someone else has to decide it.",
+  own_request: "You asked for this, and only an admin can approve their own request. Someone else has to decide it.",
   not_approver: "You can't decide this kind of request. The table on this page says who can.",
   not_yours: "Only the person who asked can withdraw or mark this request.",
   note_required: "Say why in the note. The person who asked will see it.",
@@ -22,7 +22,7 @@ export const REFUSALS: Record<string, string> = {
   type_not_open: "Leadership hasn't turned this kind of request on yet.",
   approver_not_named: "Nobody is named to approve this kind of request yet.",
   alternate_not_named: "You're the named approver, and nobody is named as your alternate yet.",
-  no_other_admin: "You're the only admin in the app, so another admin is needed to approve this.",
+  no_other_admin: "Nobody in the app is an admin yet, so nobody can approve this.",
   second_not_named: "This needs a second approver, and none is named yet.",
   second_is_requester: "You're the named second approver, so someone else has to be named for this one.",
   not_approved: "This hasn't been approved, so it can't be marked done.",

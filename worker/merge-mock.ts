@@ -1,7 +1,7 @@
 // Made-up merges for local development with DEV_MOCK=1 (localhost only). Every person here is invented. Answers have the
 // same shape as WCF_AppMerge's, so they go through the same checks as the real thing.
 
-import { mockMergeDone, mockMergeRequest, mockMergeWithdrawn } from "./approvals-mock";
+import { mockMergeApproved, mockMergeDone, mockMergeRequest, mockMergeWithdrawn } from "./approvals-mock";
 import { mockPerson } from "./mock";
 import type { MergeAsk, MergeState, PickKey, Side, Why } from "./merge-types";
 import { SalesforceError } from "./salesforce";
@@ -41,7 +41,7 @@ const KEYS: PickKey[] = ["name", "email", "mobile", "home", "work", "birthdate",
 
 interface M {
   id: string; ref: string; state: MergeState; keep: string; gone: string; picks: Partial<Record<PickKey, Side>>; reason: string; by: string; asked: number;
-  approved?: number; merged?: number; mergedBy?: string; undone?: number; undoneBy?: string; undoReason?: string;
+  approved?: number; approvedBy?: string; merged?: number; mergedBy?: string; undone?: number; undoneBy?: string; undoReason?: string;
 }
 let seq = 9003;
 const seed = (): M[] => [
@@ -52,9 +52,13 @@ const seed = (): M[] => [
 let rows: M[] = seed();
 export function resetMergeMock(): void { rows = seed(); seq = 9003; }
 
-/** Every sample merge, after a request withdrawn in Approvals has closed its own. */
+/** Every sample merge, after what was decided in Approvals: a yes opens it, a request withdrawn closes it. */
 const all = (): M[] => {
   for (const m of rows) if ((m.state === "waiting" || m.state === "approved") && mockMergeWithdrawn(m.id)) m.state = "withdrawn";
+  for (const m of rows) {
+    const by = m.state === "waiting" ? mockMergeApproved(m.id) : null;
+    if (by) Object.assign(m, { state: "approved", approved: 0, approvedBy: by });
+  }
   return rows;
 };
 const nameOf = (id: string) => PEOPLE[id]?.facts.name ?? "Unknown person";
@@ -109,20 +113,23 @@ export function mockMergePerson(id: string): unknown {
 
 export function mockPair(keep: string, gone: string): unknown {
   if (!PEOPLE[keep] || !PEOPLE[gone] || isGone(keep) || isGone(gone)) missing();
-  return { asOf: new Date().toISOString(), state: "new", open: true, decider: null, anyAdmin: true, blocked: null, compare: compare(keep, gone, {}) };
+  return { asOf: new Date().toISOString(), state: "new", open: true, decider: null, anyAdmin: true, own: true, blocked: null, compare: compare(keep, gone, {}) };
 }
+
+/** Asked under this person's own name, or under the login they share, as Salesforce sees it. */
+const mine = (m: M, me: string) => m.by === me || m.by === ME;
 
 function find(id: string): M {
   return all().find((m) => m.id === id) ?? missing();
 }
-export function mockOneMerge(id: string): unknown {
+export function mockOneMerge(me: string, id: string): unknown {
   const m = find(id);
   const before = m.state === "waiting" || m.state === "approved";
   const n = Object.values(PEOPLE[m.gone].counts).reduce((a, b) => a + b, 0);
   return {
-    asOf: new Date().toISOString(), id: m.id, ref: m.ref, state: m.state, open: true, decider: null, anyAdmin: true, blocked: null, keepId: m.keep, keepName: nameOf(m.keep), goneId: m.state === "merged" ? null : m.gone, goneName: nameOf(m.gone),
-    askedBy: m.by, askedOn: at(m.asked), canMerge: m.state === "approved" && m.by === ME, canUndo: m.state === "merged",
-    request: { id: "a0XSAMPLE0001006", ref: "APR-01006", reason: m.reason, note: null, decidedBy: m.approved === undefined ? null : LEAD, decidedOn: m.approved === undefined ? null : at(m.approved), expiresOn: m.approved === undefined ? null : day(m.approved - 7) },
+    asOf: new Date().toISOString(), id: m.id, ref: m.ref, state: m.state, open: true, decider: null, anyAdmin: true, own: mine(m, me), blocked: null, keepId: m.keep, keepName: nameOf(m.keep), goneId: m.state === "merged" ? null : m.gone, goneName: nameOf(m.gone),
+    askedBy: m.by, askedOn: at(m.asked), canMerge: m.state === "approved" && mine(m, me), canUndo: m.state === "merged",
+    request: { id: "a0XSAMPLE0001006", ref: "APR-01006", reason: m.reason, note: null, decidedBy: m.approved === undefined ? null : m.approvedBy ?? LEAD, decidedOn: m.approved === undefined ? null : at(m.approved), expiresOn: m.approved === undefined ? null : day(m.approved - 7) },
     ...(before ? { compare: compare(m.keep, m.gone, m.picks, m.id), changed: false }
       : { rows: compared(m.keep, m.gone, m.picks), moved: n, notesFull: false, mergedOn: m.merged === undefined ? null : at(m.merged), mergedBy: m.mergedBy }),
     ...(m.state === "undone" ? { undo: { on: at(m.undone!), by: m.undoneBy, reason: m.undoReason, moved: n, remade: false, left: [], kept: [], notFilled: [] } } : {}),
@@ -137,7 +144,7 @@ export function mockAskMerge(me: string, ask: MergeAsk): unknown {
   rows.push(m);
   mockMergeRequest(me, m.id, { type: "merge", title: `Merge two records for ${nameOf(ask.keep)} (sample)`, reason: ask.reason, before: "Two records for one person.", after: "One record.",
     evidence: "Both records are side by side on the merge page.", recovery: "A copy of both records is saved before the merge.", touches: 3 });
-  return mockOneMerge(m.id);
+  return mockOneMerge(me, m.id);
 }
 export function mockRunMerge(me: string, id: string): unknown {
   const m = find(id);
@@ -145,11 +152,11 @@ export function mockRunMerge(me: string, id: string): unknown {
   if (m.state !== "approved") refuse("not_approved");
   Object.assign(m, { state: "merged", merged: 0, mergedBy: me });
   mockMergeDone(m.id, me);
-  return mockOneMerge(id);
+  return mockOneMerge(me, id);
 }
 export function mockUndoMerge(me: string, id: string, reason: string): unknown {
   const m = find(id);
   if (m.state !== "merged") refuse("not_merged");
   Object.assign(m, { state: "undone", undone: 0, undoneBy: me, undoReason: reason });
-  return mockOneMerge(id);
+  return mockOneMerge(me, id);
 }

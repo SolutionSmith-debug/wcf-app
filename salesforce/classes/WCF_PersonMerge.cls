@@ -4,7 +4,7 @@
  *
  *  - One pair at a time, never in bulk. The October 2026 import holds about 500,000 Contacts and many share a name with
  *    a real participant, so two records that only share a name can't be merged when either came from it.
- *  - Nothing is merged without an approved "Record merge" request (WCF_Approvals: the person who asked can't approve it,
+ *  - Nothing is merged without an approved "Record merge" request (WCF_Approvals: the person who asked can approve it only as an admin,
  *    and only the person who asked or the person who decides can carry it out, before the approval runs out).
  *  - What was approved is what happens: if either person's name, email, phones, birthday, address, status or consents
  *    changed since the request, the merge stops and has to be asked for again.
