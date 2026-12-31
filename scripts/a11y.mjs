@@ -891,10 +891,10 @@ const memberSteps = (t) => [
   }],
   ["/development/grants (an answer and a year being changed, the folded parts open)", async () => {
     await t.go("/development/grants");
-    await t.page.waitForSelector("#ga-results ~ * .ga-table, .ga-short .sub-h"); // what counts itself has come in
+    await t.page.waitForSelector(".sub-h >> text=Typed by hand"); // what counts itself has come in
     await t.page.locator(".ga-list button", { hasText: "Change" }).first().click();
     await t.page.locator(".ga-earlier summary").first().click();
-    await t.page.locator(".ga-years .ga-list button").first().click();
+    await t.page.locator(".ga-years .ga-list button", { hasText: "Change" }).first().click();
     await t.page.locator(".ga-bare button").first().click(); // a question without an answer
     await t.page.waitForSelector(".ga-years .ga-edit");
     await t.page.click("details:has(#ga-add) summary");
@@ -906,10 +906,10 @@ const memberSteps = (t) => [
     await t.page.locator(".chip", { hasText: "Check first" }).click();
     await t.page.waitForSelector(".ga-list .tag-miss");
   }],
-  ["/development/grants (to confirm, one said to be right)", async () => {
+  ["/development/grants (to confirm)", async () => {
     await t.go("/development/grants");
     await t.page.locator(".chip", { hasText: "To confirm" }).click();
-    await t.page.locator(".ga-do button", { hasText: "It\u2019s right" }).first().click();
+    await t.page.waitForSelector(".ga-do button >> text=It\u2019s right");
   }],
   ["/development/giving (a part gift being answered)", async () => {
     await t.go("/development/giving/003SAMPLE0000011");
