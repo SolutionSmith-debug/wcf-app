@@ -35,7 +35,7 @@ const named = (r: Row) => ({ first: PEOPLE[r.member]![0], initial: PEOPLE[r.memb
 
 export const sampleBoard = (me: string): Record<string, unknown> => ({
   contactId: me, open: true, rows: rows.filter((r) => r.state === "Posted").map((r) => ({ ...named(r), event: r.event, list: r.list, mark: r.mark, date: r.date, me: r.member === me, photo: null, member: r.member, video: plays(r) ? r.id : null })),
-  mine: rows.filter((r) => r.member === me).map((r) => ({ ...view(r), state: r.state, reason: r.reason, shows: plays(r) })),
+  mine: rows.filter((r) => r.member === me).reverse().sort((a, b) => b.sentOn.localeCompare(a.sentOn)).map((r) => ({ ...view(r), state: r.state, reason: r.reason, shows: plays(r) })),
 });
 interface Sent { event: string; list: string; mark: number; date: string; show?: boolean }
 export function sampleRoom(me: string, s: Sent): Record<string, unknown> {
