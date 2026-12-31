@@ -37,7 +37,7 @@ import { isDay } from "../src/lib/handler";
 import { plusDays } from "../src/lib/dog-health";
 import { MAIN_KINDS } from "../src/lib/dog-foods";
 import {
-  APPETITES, BLANK_DAY, BLANK_ENTRY, BLANK_PLAN, BLANK_PRODUCT, DAY_LIMITS, DOGS_MAX, ENTRIES_MAX, ENTRY_LIMITS, FEEDING_CHANGES, FEEDING_RULES, FOOD_MAX, LOG_BACK_DAYS, MEALS_MAX, MUSCLES, NOTE_MAX, PLAN_LIMITS, PRODUCTS_MAX,
+  ADULTS, APPETITES, BLANK_DAY, BLANK_ENTRY, BLANK_PLAN, BLANK_PRODUCT, DAY_LIMITS, DOGS_MAX, ENTRIES_MAX, ENTRY_LIMITS, FEEDING_CHANGES, FEEDING_RULES, FOOD_MAX, LOG_BACK_DAYS, MEALS_MAX, MUSCLES, NOTE_MAX, PLAN_LIMITS, PRODUCTS_MAX,
   PRODUCT_LIMITS, RECOVERIES, REVIEW_MAX, SOURCES, STAGES, SUPPLEMENT_MAX, UNITS, VET_MAX, WORKLOADS, isFeedingNo, isTime, planSums, recordFile, recordSpan, refOf, timesOf,
   type Entry, type FeedingBook, type FeedingChange, type FeedingDay, type FeedingPlan, type FeedingRow, type MemberFeeding, type PlanChange, type Product, type StaffFeeding, type StaffFeedings, type Supplies,
 } from "../src/lib/feeding";
@@ -51,7 +51,7 @@ const mealTimes: Rule = (x) => {
   return t.length > 0 && t.length <= MEALS_MAX && t.every(isTime) && t.every((v, i) => i === 0 || t[i - 1] < v) ? x : undefined;
 };
 const PLAN: Record<string, Rule> = {
-  ...numbers(PLAN_LIMITS), startsOn: aDay, stage: pick(STAGES), muscle: pick(MUSCLES), workload: pick(WORKLOADS), food: words(FOOD_MAX), supplement: words(SUPPLEMENT_MAX), vet: words(VET_MAX),
+  ...numbers(PLAN_LIMITS), startsOn: aDay, stage: pick(STAGES), muscle: pick(MUSCLES), adult: pick(ADULTS), workload: pick(WORKLOADS), food: words(FOOD_MAX), supplement: words(SUPPLEMENT_MAX), vet: words(VET_MAX),
   treatOneInMain: yesNo, treatTwoInMain: yesNo, foodRef: aRef, treatOneRef: aRef, treatTwoRef: aRef, treatOne: words(FOOD_MAX), treatTwo: words(FOOD_MAX), foodKind: pick(MAIN_KINDS), complete: yesNo, times: mealTimes,
 };
 const DAY: Record<string, Rule> = { ...numbers(DAY_LIMITS), water: yesNo, appetite: pick(APPETITES), recovery: pick(RECOVERIES), muscle: pick(MUSCLES), note: words(NOTE_MAX) };
