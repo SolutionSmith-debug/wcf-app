@@ -56,7 +56,7 @@ export function FeedingLog({ name, book, foods, edit }: { name: string; book: Pi
 
 /** What the plan says for a day and when the next meal is, or that there is nothing to go by. */
 function PlanLine({ s, book, logged }: { s: PlanSums; book: Pick<FeedingBook, "plan">; logged?: FeedingDay }) {
-  if (s.state === "food_recalled") return <p className="notice-plain feed-urgent"><strong>This food was recalled. Don&rsquo;t feed it.</strong> Call your vet about what to feed now. The Plan tab says more.</p>;
+  if (s.state === "food_recalled") return <p className="notice-plain feed-urgent"><strong>This food was recalled. Don&rsquo;t feed it.</strong> Pick another food on the Plan tab.</p>;
   if (s.mainG === null) return <p className="notice-plain"><strong>The plan has no amount yet.</strong> The Plan tab says what it needs.</p>;
   const next = nextMeal(book.plan!, clockNow()), given = logged?.entries.length ? logged.mainG ?? 0 : null;
   return (

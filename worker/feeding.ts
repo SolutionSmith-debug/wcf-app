@@ -51,7 +51,7 @@ const mealTimes: Rule = (x) => {
   return t.length > 0 && t.length <= MEALS_MAX && t.every(isTime) && t.every((v, i) => i === 0 || t[i - 1] < v) ? x : undefined;
 };
 const PLAN: Record<string, Rule> = {
-  ...numbers(PLAN_LIMITS), startsOn: aDay, vetOn: aDay, stage: pick(STAGES), muscle: pick(MUSCLES), workload: pick(WORKLOADS), food: words(FOOD_MAX), supplement: words(SUPPLEMENT_MAX), vet: words(VET_MAX),
+  ...numbers(PLAN_LIMITS), startsOn: aDay, stage: pick(STAGES), muscle: pick(MUSCLES), workload: pick(WORKLOADS), food: words(FOOD_MAX), supplement: words(SUPPLEMENT_MAX), vet: words(VET_MAX),
   treatOneInMain: yesNo, treatTwoInMain: yesNo, foodRef: aRef, treatOneRef: aRef, treatTwoRef: aRef, treatOne: words(FOOD_MAX), treatTwo: words(FOOD_MAX), foodKind: pick(MAIN_KINDS), complete: yesNo, times: mealTimes,
 };
 const DAY: Record<string, Rule> = { ...numbers(DAY_LIMITS), water: yesNo, appetite: pick(APPETITES), recovery: pick(RECOVERIES), muscle: pick(MUSCLES), note: words(NOTE_MAX) };
@@ -63,7 +63,7 @@ export function planFrom(x: unknown, today: string): (FeedingPlan & { startsOn: 
   const p = strict(x, PLAN, BLANK_PLAN);
   // A food from the library comes with its calories, and as many meal times as meals.
   const whole = p && [[p.foodRef, p.foodKcalKg], [p.treatOneRef, p.treatOneKcalKg], [p.treatTwoRef, p.treatTwoKcalKg]].every(([ref, kcal]) => ref === null || kcal !== null) && (p.times === null || timesOf(p).length === p.meals);
-  return p && whole && p.weightLb !== null && recent(p.startsOn, today) && (p.vetOn === null || p.vetOn <= today) ? { ...p, startsOn: p.startsOn } : null;
+  return p && whole && p.weightLb !== null && recent(p.startsOn, today) ? { ...p, startsOn: p.startsOn } : null;
 }
 export function dayFrom(x: unknown, today: string): Omit<FeedingDay, "targetKcal" | "foodKcalKg" | "entries" | "open"> | null {
   const { day, ...rest } = obj(x), d = strict(rest, DAY, BLANK_DAY);

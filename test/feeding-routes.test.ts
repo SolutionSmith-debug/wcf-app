@@ -25,7 +25,7 @@ describe("what a page may send", () => {
     expect(planFrom({ ...PLAN, food: "  Two\nlines ", weightLb: 60.12345 }, NOW)).toMatchObject({ food: "Two lines", weightLb: 60.123 });
     for (const bad of [
       { startsOn: null }, { startsOn: plusDays(NOW, 1) }, { startsOn: plusDays(NOW, -121) }, { startsOn: "2026-02-30" }, { weightLb: null }, { weightLb: 0 }, { weightLb: "60" }, { weightLb: NaN }, { stage: "Pup" }, { body: 10 }, { body: 4.5 },
-      { factor: 0.1 }, { meals: 0 }, { muscle: "Fine" }, { treatOneInMain: "yes" }, { food: "x".repeat(121) }, { vet: 5 }, { vetOn: plusDays(NOW, 1) }, { vetOn: "yes" }, { workload: "Lazy" }, { foodKind: "Treat" }, { complete: "yes" }, { foodRef: "FOOD-1/1" }, { foodRef: "FOOD-00001" }, { foodRef: "FOOD-00001/1", foodKcalKg: null },
+      { factor: 0.1 }, { meals: 0 }, { muscle: "Fine" }, { treatOneInMain: "yes" }, { food: "x".repeat(121) }, { vet: 5 }, { vetOn: NOW }, { workload: "Lazy" }, { foodKind: "Treat" }, { complete: "yes" }, { foodRef: "FOOD-1/1" }, { foodRef: "FOOD-00001" }, { foodRef: "FOOD-00001/1", foodKcalKg: null },
       { treatOneRef: "FOOD-00001/1" }, { times: "07:00" }, { times: "17:30,07:00" }, { times: "07:00,07:00" }, { times: "7:00,17:30" }, { times: "07:00,17:30,", meals: 3 }, { handler: PERSON }, { __proto__x: 1 },
     ]) expect(planFrom({ ...PLAN, ...bad }, NOW), JSON.stringify(bad)).toBeNull();
     expect(planFrom({ ...PLAN, foodRef: "FOOD-00012/3", times: "07:00,17:30", workload: "Heavy" }, NOW)).toMatchObject({ foodRef: "FOOD-00012/3", times: "07:00,17:30", workload: "Heavy" });
@@ -251,11 +251,10 @@ describe("the record for a vet visit", () => {
     expect(text()).toContain("Nothing was logged in these days.");
     expect(text({ plan: null })).toContain("No feeding plan on record.");
   });
-  it("calls the plan an estimate until their own vet looked, and shows no amount of a recalled food", () => {
-    expect(text()).toContain("until your vet has looked at it");
-    const seen = text({ plan: { ...plan, vetOn: "2026-12-19", vet: "Weigh again in four weeks." } });
-    expect(seen).toContain("Your vet looked at this plan on December 19, 2026");
-    expect(seen).not.toContain("estimate");
+  it("asks nobody to check with a vet, and shows no amount of a recalled food", () => {
+    expect(text()).toContain("feeding guidance");
+    expect(text()).not.toMatch(/estimate|prescription|your vet/i);
+    expect(text({ plan: { ...plan, vet: "Weigh again in four weeks." } })).toContain("Weigh again in four weeks.");
     const food = { ...BLANK_LABEL, product: "Sample food", ref: "FOOD-00001", version: 1, status: "Recalled" as const }, held = text({ plan: { ...plan, foodRef: "FOOD-00001/1" } }, 30, [food]);
     expect(held).toMatch(/This food was recalled/);
     expect(held).toContain("No amount");
