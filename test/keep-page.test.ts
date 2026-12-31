@@ -56,5 +56,5 @@ it("says to copy what was typed and sign in again, also when it is someone else'
 it("no page sends a button's work to the sign-in page by itself", () => {
   // Each of these is a read as something opens. A new line here must be one too. (OfferPasskey opens the app after an account is made; nothing is typed there.)
   const lines = Object.entries(files).flatMap(([name, text]) => text.split("\n").filter((l) => /status === 401/.test(l)).map(() => name.replace("../src/member/", "")));
-  expect(lines.sort()).toEqual(["Apply.tsx", "Apply.tsx", "ForumPage.tsx", "ForumPost.tsx", "MemberApp.tsx", "MemberApp.tsx", "MessagesPage.tsx", "OfferPasskey.tsx", "parts.tsx"]);
+  expect(lines.sort()).toEqual(["Apply.tsx", "Apply.tsx", "BoardPages.tsx", "ForumPage.tsx", "ForumPost.tsx", "MemberApp.tsx", "MemberApp.tsx", "MessagesPage.tsx", "OfferPasskey.tsx", "parts.tsx"]);
 });

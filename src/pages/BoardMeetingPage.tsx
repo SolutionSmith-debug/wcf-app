@@ -329,7 +329,7 @@ function Votes({ m, runs, reload }: { m: MeetingFull; runs: boolean; reload: Rel
 
 function NewMotion({ m, items, onDone }: { m: MeetingFull; items: { value: string; label: string }[]; onDone: () => void }) {
   const [about, setAbout] = useState<"words" | "item" | "minutes">(items.length ? "item" : "words");
-  const { data: h } = useData(() => boardApi.home(), "home", { text: boardErrorText });
+  const { data: h, err, retry } = useData(() => boardApi.home(), "home", { text: boardErrorText });
   const out = (h?.meetings ?? []).filter((x) => x.id !== m.id && x.minutesStatus === "With the board").map((x) => ({ value: x.id, label: x.title }));
   const fixed = { way: "Meeting", meetingId: m.id, itemId: null, minutesOfId: null };
   const kinds = [["item", "A review item’s wording", items.length], ["minutes", "Approving earlier minutes", out.length], ["words", "New words", 1]] as const;
@@ -340,6 +340,8 @@ function NewMotion({ m, items, onDone }: { m: MeetingFull; items: { value: strin
       <div className="chips wrap" role="group" aria-label="What the motion is about">
         {kinds.map(([k, label, n]) => n > 0 && <button key={k} type="button" className="chip" aria-pressed={about === k} onClick={() => setAbout(k)}>{label}</button>)}
       </div>
+      {/* The words can still be typed: only the earlier minutes to approve are missing. */}
+      {err && <LoadError err={err} retry={retry} />}
       <OpForm key={about} fields={[...top, ...motionFields(m)]} initial={about === "minutes" ? { wording: "RESOLVED, that the minutes are approved as sent to the board." } : {}} submit="Save the motion" text={boardErrorText}
         run={(b) => boardApi.add("motion", { ...fixed, wording: null, dueOn: null, ...b })} onDone={onDone} />
     </div>
