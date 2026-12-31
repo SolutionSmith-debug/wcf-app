@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { api, errorText } from "../lib/api";
-import { KIN_WORDS, dogAge, type DogFacts, type DogFamily, type DogParent, type DogProfile, type StaffHeat, type StaffPaper } from "../lib/dog-health";
+import { KIN_WORDS, dogAge, type DogFacts, type DogFamily, type DogParent, type DogProfile, type StaffHeat } from "../lib/dog-health";
 import { shortDate, todayEt } from "../lib/format";
 import { onLink } from "../lib/router";
 import { LoadError } from "../components/LoadError";
@@ -8,10 +8,10 @@ import { useData } from "../lib/useData";
 import { DogFace, staffDogPhoto } from "../components/DogPhoto";
 import { DnaForm } from "../components/DnaForm";
 import { DnaReport } from "../components/DnaReport";
+import { DogDocuments } from "../components/DogDocuments";
 import { DogTraining } from "../components/DogTraining";
 import { FirstRows } from "../components/FirstRows";
 import { HeatForm, HeatKey, HeatMonths, HeatStrip, dogError, heatWhy, heatWords } from "../components/HeatForm";
-import { LabLines } from "../components/LabLines";
 import { PersonLink, Section } from "../components/Section";
 
 /** One change at a time: while it saves, what went wrong, and what it did. The answer is the whole dog, so the page shows it at once. */
@@ -35,7 +35,7 @@ function useChange(onDog: (d: DogProfile) => void) {
   return { busy, run, said: msg && <p className={msg.ok ? "notice-ok" : "error"} role={msg.ok ? "status" : "alert"}>{msg.text}</p> };
 }
 
-/** One dog: who has it, its training record, its heats, its family with a link to each relative, and the papers its handlers sent. */
+/** One dog: who has it, its training record, its heats, its family with a link to each relative, and its papers. */
 export function DogProfilePage({ id }: { id: string }) {
   const { data, err, retry } = useData(() => api.dog(id), `dog-${id}`);
   const [changed, setChanged] = useState<DogProfile | null>(null);
@@ -65,7 +65,7 @@ export function DogProfilePage({ id }: { id: string }) {
       {d.sex !== "Male" && <Heats d={d} onDog={setChanged} />}
       <Family d={d} onDog={setChanged} />
       <Dna d={d} onDog={setChanged} />
-      <Papers papers={d.papers} />
+      <DogDocuments id={d.id} name={d.name} papers={d.papers} />
     </>
   );
 }
@@ -240,47 +240,5 @@ function Dna({ d, onDog }: { d: DogProfile; onDog: (d: DogProfile) => void }) {
         </div>
       )}
     </Section>
-  );
-}
-
-// ── papers ───────────────────────────────────────────────────────────────────
-
-const GROUPS: { id: string; title: string; kinds: string[] | null; none: string }[] = [
-  { id: "labs", title: "Lab results", kinds: ["Lab result"], none: "No lab results sent yet." },
-  { id: "shots", title: "Shots and licenses", kinds: ["Vaccination record", "License or registration"], none: "No shot records or licenses sent yet." },
-  { id: "travel", title: "Travel papers", kinds: ["Travel form"], none: "No travel papers sent yet." },
-  { id: "other", title: "Other records", kinds: null, none: "" },
-];
-function Papers({ papers }: { papers: StaffPaper[] }) {
-  const named = GROUPS.flatMap((g) => g.kinds ?? []);
-  return (
-    <>
-      {GROUPS.map((g) => {
-        const rows = papers.filter((p) => (g.kinds ? g.kinds.includes(p.category) : !named.includes(p.category)));
-        if (!g.kinds && !rows.length) return null;
-        return (
-          <Section key={g.id} id={g.id} title={g.title} count={rows.length} hint={g.id === "labs" ? "What the handler read from the paper, with the range printed on it." : undefined}>
-            {rows.length === 0 ? <p className="empty">{g.none}</p> : <FirstRows rows={rows} what="records">{(shown) => <ul className="sent">{shown.map((p) => <Paper key={p.id} p={p} papers={rows} />)}</ul>}</FirstRows>}
-          </Section>
-        );
-      })}
-    </>
-  );
-}
-
-function Paper({ p, papers }: { p: StaffPaper; papers: StaffPaper[] }) {
-  const title = p.dueFor ? `${p.category}: ${p.dueFor}` : p.category;
-  return (
-    <li>
-      <p className="sent-head"><strong>{title}</strong>{p.date && ` · ${shortDate(p.date)}`}</p>
-      <p className="sent-meta">
-        {p.handlerName && `Sent by ${p.handlerName}`}{p.dueOn && ` · ${p.dueOn < todayEt() ? "was due" : "next due"} ${shortDate(p.dueOn)}`}
-        {p.fileUrl && <> · <a className="link-btn" href={p.fileUrl} target="_blank" rel="noopener noreferrer">Open in Salesforce<span className="sr-only"> ({title}, opens in a new tab)</span></a></>}
-      </p>
-      {p.note && <p className="sent-note">{p.note}</p>}
-      {p.category === "Lab result" && (p.tests.length > 0
-        ? <LabLines lines={p.tests} date={p.date} papers={papers.map((x) => ({ date: x.date, lines: x.tests }))} whose="dog" caption={`Lab result${p.date ? `, ${shortDate(p.date)}` : ""}`} />
-        : <p className="sent-meta">The results aren&rsquo;t filled in yet.</p>)}
-    </li>
   );
 }

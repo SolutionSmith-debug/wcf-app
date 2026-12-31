@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>What staff wrote about one document in the WCF app: a dog&apos;s or a program&apos;s. The document itself is a Salesforce File on this record, and on the Dog when it is about a dog. Read and written only by WCF_AppDocuments. No permission set opens this object.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>WCF Document</label>
+    <nameField>
+        <displayFormat>DOC-{00000}</displayFormat>
+        <label>Document</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>WCF Documents</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

@@ -8,9 +8,15 @@ import type { WorkItem } from "../lib/types";
 import { useReachWays } from "../lib/useReach";
 import { OutreachForm, TimeAfterOutreach, useRecordOutreach } from "./RecordOutreach";
 import { TryingLine } from "./TryingLine";
+import { HandToVolunteer } from "./HandToVolunteer";
+import { useMyTrack } from "../lib/my-track";
+import { namesOutreach } from "../lib/tracks";
+import { canHand } from "../lib/volunteer-outreach";
 
 /** One open follow-up, as every list has it. */
-export interface ReachTo { id: string; reason: string; name: string; phone: string | null; email: string | null; trying?: Trying | null }
+export interface ReachTo { id: string; reason: string; name: string; phone: string | null; email: string | null; trying?: Trying | null;
+  /** The outreach volunteer who has it now, by name. */
+  withVolunteer?: string | null }
 
 /**
  * Reaching someone from where staff see them (Seth, Dec 23 2026): their number and address, a message sent from here, and one tap for how
@@ -18,19 +24,24 @@ export interface ReachTo { id: string; reason: string; name: string; phone: stri
  * onReached: the page already has that form, so it opens there. onTried: something was logged; it gets the follow-up as it now stands, when Salesforce said. contact = false where the page shows the number and address itself.
  */
 export function ReachOut({ to, contact = true, onReached, onTried }: { to: ReachTo; contact?: boolean; onReached?: () => void; onTried?: (item: WorkItem | null) => void }) {
-  const [step, setStep] = useState<"message" | "call" | "record" | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  const [step, setStep] = useState<"message" | "call" | "record" | "hand" | null>(null);
+  const [done, setDone] = useState<{ text: string; time: boolean } | null>(null);
+  // Handed over or taken back from here: a list keeps the row it was given, so this row says who has it now.
+  const [moved, setMoved] = useState<{ was: string | null; now: string | null } | null>(null);
+  const has = to.withVolunteer ?? null, holder = moved && moved.was === has ? moved.now : has;
   const msg = useRef<HTMLParagraphElement>(null);
   const rec = useRecordOutreach(to.id, () => { setStep(null); onTried?.(null); });
   // The box that had the focus is gone once it's sent, so the focus goes to what happened.
   useEffect(() => { if (done) msg.current?.focus(); }, [done]);
-  const flip = (s: "message" | "call") => { setDone(null); setStep(step === s ? null : s); };
-  const tried = (said: string, item: WorkItem | null) => { setStep(null); setDone(said); onTried?.(item); };
+  const mayHand = namesOutreach(useMyTrack()) && canHand(to.reason);
+  const flip = (s: "message" | "call" | "hand") => { setDone(null); setStep(step === s ? null : s); };
+  const tried = (said: string, item: WorkItem | null) => { setStep(null); setDone({ text: said, time: true }); onTried?.(item); };
   const reached = () => { if (onReached) { setStep(null); onReached(); } else setStep("record"); };
 
   return (
     <div className="reach">
       {to.trying && !rec.saved && <TryingLine id={to.id} name={to.name} trying={to.trying} onChanged={onTried} />}
+      {holder && !rec.saved && <p className="reach-with"><strong>{holder}</strong>, an outreach volunteer, has this one.</p>}
       <div className="reach-line">
         {contact && !to.phone && !to.email && <span className="row-meta">No phone or email on file</span>}
         {/* Tapping the number starts the call on their phone, so the question about it is ready when they come back. */}
@@ -40,13 +51,15 @@ export function ReachOut({ to, contact = true, onReached, onTried }: { to: Reach
           <span className="reach-do">
             <button type="button" className="btn-line" aria-expanded={step === "message"} onClick={() => flip("message")}>{step === "message" ? "Close" : "Message"}<span className="sr-only"> {to.name}</span></button>
             {to.phone && <button type="button" className="btn-line" aria-expanded={step === "call"} onClick={() => flip("call")}>{step === "call" ? "Close" : "Log a call"}<span className="sr-only"> with {to.name}</span></button>}
+            {mayHand && <button type="button" className="btn-line" aria-expanded={step === "hand"} onClick={() => flip("hand")}>{step === "hand" ? "Close" : holder ? "Who has it" : "Hand to a volunteer"}<span className="sr-only">: {to.name}</span></button>}
           </span>
         )}
       </div>
       {step === "message" && <MessageBox to={to} onSent={(s) => tried(sentWords(s, to.name), s.item)} />}
       {step === "call" && <CallBox to={to} onReached={reached} onLogged={tried} />}
+      {step === "hand" && <HandToVolunteer id={to.id} name={to.name} onDone={(said, now) => { setMoved({ was: has, now }); setStep(null); setDone({ text: said, time: false }); onTried?.(null); }} />}
       {step === "record" && <OutreachForm id={to.id} reason={to.reason} busy={rec.busy} onSave={rec.save} start="Contacted" />}
-      {done && <><p ref={msg} tabIndex={-1} className="ok" role="status">{done}</p><TimeAfterOutreach outreachId={to.id} /></>}
+      {done && <><p ref={msg} tabIndex={-1} className="ok" role="status">{done.text}</p>{done.time && <TimeAfterOutreach outreachId={to.id} />}</>}
       {rec.result}
     </div>
   );

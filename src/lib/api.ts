@@ -53,7 +53,8 @@ export async function send<T>(path: string, init: RequestInit = {}): Promise<T> 
   for (const [k, v] of Object.entries(markFor(path))) headers.set(k, v);
   if (init.method && init.method !== "GET") {
     headers.set("X-WCF-App", "1");
-    if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+    // A form with a file says what it is by itself.
+    if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   }
   const res = await fetch(path, { ...init, headers, credentials: "same-origin" });
   let body: unknown = null;

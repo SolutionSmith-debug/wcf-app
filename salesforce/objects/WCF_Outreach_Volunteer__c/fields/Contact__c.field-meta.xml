@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Contact__c</fullName>
+    <description>The volunteer. Follows a record merge, and their tasks and records come along with this one.</description>
+    <label>Person</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>Contact</referenceTo>
+    <relationshipLabel>Outreach Volunteer</relationshipLabel>
+    <relationshipName>WCF_Outreach_Volunteers</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Volunteer__c</fullName>
+    <description>Who did it.</description>
+    <label>Outreach Volunteer</label>
+    <referenceTo>WCF_Outreach_Volunteer__c</referenceTo>
+    <relationshipLabel>Outreach</relationshipLabel>
+    <relationshipName>Outreach_Records</relationshipName>
+    <relationshipOrder>0</relationshipOrder>
+    <reparentableMasterDetail>false</reparentableMasterDetail>
+    <type>MasterDetail</type>
+    <writeRequiresMasterRead>false</writeRequiresMasterRead>
+</CustomField>

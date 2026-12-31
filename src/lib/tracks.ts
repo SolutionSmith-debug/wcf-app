@@ -35,10 +35,10 @@ const FACILITATORS = ["home", "teamChat", "time", "feedback"];
 /** Pages everyone has, and the ones each track adds. By route name; a page left out here is simply not offered. */
 const EVERYONE = ["home", "teamChat", "social", "work", "alerts", "summary", "people", "time", "feedback", "approvals", "agents"];
 const PAGES: Record<TrackKey, string[]> = {
-  resiliency: ["resiliency", "dropoff", "weeklyChecks", "workbook"],
+  resiliency: ["resiliency", "dropoff", "weeklyChecks", "workbook", "documents"],
   facilitator: ["runClass", "workbook"],
-  k9: ["k9", "dropoff", "dogs", "handlerUploads", "handlerPractice", "training", "trainingSessions", "trainingSession", "workbook", "dogLessons"],
-  community: ["largeEvents", "checkin", "eventSignups", "volunteers", "websiteEvents", "appEvents", "store", "sponsorShare", "marketing"],
+  k9: ["k9", "dropoff", "dogs", "handlerUploads", "handlerPractice", "training", "trainingSessions", "trainingSession", "workbook", "dogLessons", "documents"],
+  community: ["largeEvents", "checkin", "eventSignups", "volunteers", "websiteEvents", "appEvents", "store", "sponsorShare", "marketing", "documents"],
 };
 /** Pages that come with a role held on top of the track. */
 const BY_ROLE: Partial<Record<MenuRole, string[]>> = {
@@ -57,6 +57,9 @@ export function offered(m: MyTrack, route: string): boolean {
   if (!m.track) return true;
   return (m.track === "facilitator" ? FACILITATORS : EVERYONE).includes(route) || PAGES[m.track].includes(route) || m.roles.some((r) => BY_ROLE[r]?.includes(route));
 }
+
+/** Who looks after outreach volunteers: super admins and community relations. With nothing known about someone it shows, as the menu does: Salesforce decides. */
+export const namesOutreach = (m: MyTrack): boolean => m.track === "community" || m.roles.includes("WCF_Super_Admin") || (!m.track && m.roles.length === 0);
 
 /** Which roles open each Finances tab. Keep in step with what Salesforce answers: it decides, this only leaves out a tab it would refuse. */
 const FINANCE_ROLES = {

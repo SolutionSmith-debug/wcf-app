@@ -122,7 +122,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   for a gift, never put a value on donated goods, and never email a thank-you for a payment the website receipt covers.
   "Payments to sort" is one list of every year (`WCF_Giving.waiting`): the overview, `/work` and the page count that same list. The overview's
   thank-you count is the Thank-yous list's. Staff can also write one email to one donor, or start from a saved one (Seth, Dec 28 2026: "our own unique thank yous";
-  `src/components/ThanksWords.tsx`): their words only, never an amount or the tax wording. Picking a saved one for a rule copies it; only a super admin changes a rule. The attorney's tax paragraph changes only when WCF says so. Agents get none of it; the log gets the step and record only.
+  `src/components/ThanksWords.tsx`). It can name one gift (Seth, Dec 31 2026: "Connect donation amounts and auto search to thank you feature"): staff find the donor as they type
+  (`WCF_Giving.find`, among people who gave) and one sentence with the amount and date comes from the record. Salesforce alone writes it (`WCF_Thanks.says`), nobody types it, and nothing goes if the gift changed.
+  It never has the tax wording and always says it isn't a tax receipt. Picking a saved one for a rule copies it; only a super admin changes a rule. The attorney's tax paragraph changes only when WCF says so. Agents get none of it; the log gets the step and record only.
 - Store orders (`worker/store.ts`, Apex `WCF_AppStore`): WCF Store Orders permission set only. The website shop is read
   only through WCF's own add-on on the site (`website/app-orders.php`, `worker/shop.ts`; secret `SHOP_ORDERS_KEY`, var
   `WC_URL`), never with a WooCommerce key. Orders stay in WooCommerce and nothing is copied here. The printed
@@ -285,6 +287,17 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Retired. A real brand never goes in this repo (the samples are invented).
 - Red here is only a main button, where you are, or late. Totals, week bars and done ticks are grey or black.
 
+## Documents (Seth, Dec 31 2026: "Add and edit documents from the back office side for dogs and other programs", "Sync docs in salesforce for dogs")
+- On a dog's staff page (`src/components/DogDocuments.tsx`) and `/documents` (`src/pages/DocumentsPage.tsx`: every dog, Resiliency, Service dog, Community relations; `src/lib/documents.ts`, `worker/documents.ts`,
+  Apex `WCF_AppDocuments`, `WCF_Document__c`). A document is a Salesforce File and there is no other copy: what is on a dog in the app is what is under Files on that dog in Salesforce, so adding, renaming, replacing
+  or taking off in either place is the same in both. Never keep a copy, or a job that syncs one. `WCF_Document__c` holds only what a File has no room for: what kind, its dates, a note, who took it off.
+- `WCF_AppDocuments` alone decides who: a dog's are for whoever sees what handlers send, a program's for its track and leadership. A file added in the app hangs on the dog and on its own `WCF_Document__c`, so it follows the dog's access in Salesforce.
+- Taking one off keeps the file and it can be put back; a newer version keeps the earlier ones. The app never deletes a file: that is done in Salesforce. Editing the words inside a file is done in Word or Excel, then added as a newer version.
+- What handlers send stays apart, in its own lists on the dog's page. A dog's photo and handlers' receipts are never listed. A file on a shot, a vet visit, an evaluation or a training record shows on the dog's page and is changed on that record.
+  "Shots and vet visits on record" is read only: they are typed in Salesforce.
+- A paper about one person belongs on that person's record, never here, and the page says so. A file is known by its first bytes; one with macros is refused, and where a photo was taken is left out.
+- Handlers and members never get this list. Never an agent tool. The audit log gets the step and the document: never its name, kind or note.
+
 ## Emergency patch (Seth and A.J., Dec 24 2026)
 - `/member/dog-emergency` (`worker/dog-tag.ts`, `src/member/DogTagPage.tsx`, Apex `WCF_MemberDogTag`), reached from My dog: a page for each dog that opens at `/tag#<code>` when someone
   scans the vest patch (`src/tag/TagPage.tsx`, no sign-in). Off unless `DOG_EMERGENCY` is "1". Rules both share: `src/lib/dog-tag.ts`.
@@ -334,6 +347,14 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   I ask?" has one place, the People list `/volunteers` opens on (`src/components/volunteers/PeopleList.tsx`, `WCF_AppEvents` people). A Private
   event never shows. Nobody sees or writes notes about themselves; the person never sees one in the app. A note is taken off, never
   deleted. No email or phone in the answers, no export, never an agent tool. The audit log gets whose record, never the rating, kinds or words.
+
+- Outreach volunteers (Seth, Dec 31 2026: "high-level volunteers with their own account where they can record outreach and task completion without Salesforce"; `/member/outreach`, `worker/member-outreach.ts`,
+  `src/member/OutreachPage.tsx`; staff `/volunteers?tab=outreach`, `worker/outreach-volunteers.ts`; rules `WCF_OutreachVolunteers`, `src/lib/volunteer-outreach.ts`): super admins and community relations name a volunteer, give
+  tasks, read what they record and mark what they asked WCF to follow up on, never on their own record. The page and its menu line are there only while someone is named (`outreach` in `/api/member/me`), and after they agreed to the
+  volunteer policies. No switch: with nobody named, nobody has it. No emails, no agent tool, no export. The log gets whose record and the step.
+- Staff can hand them a website, partner or volunteer inquiry (Seth, same day, chose "Also inquiries staff hand to them"): the volunteer sees that person's name, phone, email and message until it is done, given back or taken back, asked
+  of Salesforce each time. Never anyone WCF has in a program, never another kind of follow-up: `WCF_OutreachVolunteers.staysWithStaff` decides, and staff read only "This one stays with staff", never why. The follow-up stays open for staff,
+  and what the volunteer did is a line in its history. In `/work` what they asked for is area `volunteerOutreach`: the volunteer's name only, never whom they met.
 
 - Everyday events stay simple (Seth, Dec 23 2026): an event has Sign-ups, Check-in, and Costs and results (`/events/<id>/door`, `/costs`,
   `worker/event-plan.ts`, Apex `WCF_AppEventPlan`). Plans and tables are only for an event inside a large one; Salesforce refuses them elsewhere (`not_large`).
@@ -705,6 +726,15 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Each place links to its state's own pages (`src/lib/reg-links.ts`, public addresses only, with the day they were read). Never a link that signs someone in, and never say what a state's law asks of WCF.
 - Never an agent tool, no export, no emails. The audit log gets the record and the step: never a number, a note or a place.
 
+## Grant answers (Seth, Dec 31 2026: "displayed in a generic fashion so someone filling out can easily copy")
+- `/development/grants` opens on "Answers to copy" (`src/components/grants/`, `src/lib/grant-answers.ts`, `worker/grant-answers.ts`, Apex `WCF_AppGrantAnswers`): what grant forms ask an organization for, each with a
+  Copy button, for the Development role. The grants WCF asked for and won are the second tab (`/development/grants/asks`). The questions are for any funder: never one form's own list.
+- The questions are in this repo. WCF's answers are in Salesforce only, never here (the samples are a walking club that doesn't exist).
+- An answer needs where it came from and the day it was true, and shows both. Never fill a gap with a guess: it says "No answer yet", and a note can say why. Two papers that disagree are a note, not an answer.
+- "Check first" is ticked by a person. An answer over a year old says so by itself, unless it is one that never changes (`lasts`). A save adds a version and changes no earlier one; only a question someone added can come off the list.
+- The counts there are the Funder report's own, never typed. Never a story, a photo or a detail about someone WCF serves. A sign-in, a Social Security number or a bank account is refused.
+- It applies for nothing and writes to no funder. Never an agent tool, no emails. The audit log gets the record and the step: never the question or a word of the answer.
+
 ## Executive roadmap (Seth, Dec 30 2026: "Make this a new tab underneath organization. Make it editable and updatable.")
 - `/roadmap` (`src/pages/RoadmapPage.tsx`, `RoadmapItemPage.tsx`, `RoadmapWorkbookPage.tsx`, `src/components/RoadmapParts.tsx`, `worker/roadmap.ts`, Apex `WCF_AppRoadmap`): WCF's milestones, decisions, scorecard, projects,
   reviews and marketing calendar for the year, which were a workbook. Every kind and its fields are listed once, in `src/lib/roadmap.ts`: the tables, forms, checks and workbook reader all go by it, so a new field is one line there.
@@ -788,6 +818,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Super admins (`WCF_Super_Admin` permission set) give and take away WCF's own app roles at `/staff-access`. The rules live in
   `WCF_AppAccess` (Salesforce), not only in the app: listed roles only, never your own access, a reason every time, every
   change logged in `WCF_Access_Change__c`. A new app permission set goes in both role lists (a test compares them).
+- A switched-off login is on no list or picker of staff (Seth, Dec 31 2026), the access review and hourly costs too: every new one asks for `IsActive = true`. Records keep the name of who did something.
 - Several roles can be ticked, or a group at a time, and saved with one reason (Seth, Dec 23 2026): each is still checked, made and logged on its own.
   "Tick all" is by group: one for the everyday roles, one inside each private group. It never ticks super admin, safety lead or deputy, Board
   Secretary or Chair, or a track. Safety responder and Score viewer (`alone`) are given in a save of their own, with their own reason.

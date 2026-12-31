@@ -52,6 +52,7 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
     { href: "/service-dog/practice", label: "Handler training logs", route: "handlerPractice" },
     { href: "/training", label: "Handler training", route: "training" },
     { href: "/dog-lessons", label: "3D dog lessons", route: "dogLessons" },
+    { href: "/documents", label: "Documents", route: "documents" },
   ] },
   { id: "community", label: "Community", items: [
     { href: "/member-community", label: "Member community", route: "forum" },
@@ -94,13 +95,13 @@ const UNDER_MORE = new Set<Route["name"]>(PAGES.map((x) => x.route).filter((r) =
 
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
-  home: "Home", teamChat: "Team chat", social: "Social messages", socialChat: "Social message", feedback: "Feedback", work: "Everything waiting", person: "Person", mergePair: "Two records side by side", merge: "Record merge", people: "Participants", resiliency: "Resiliency", teams: "Resiliency teams", nextClass: "Next class", classNotes: "Class notes", classPeople: "Class dashboard", classPerson: "One person in a class", runClass: "Run a class", missionBrief: "Mission Brief", classSlides: "Class slides", classRecords: "Class records", classRecord: "Class record", formTime: "Time on forms", k9: "Service Dog", dogReview: "Application review", dogs: "Dogs", dog: "One dog", dogFeeding: "A dog’s feeding", handlerUploads: "Handler uploads",
+  home: "Home", teamChat: "Team chat", social: "Social messages", socialChat: "Social message", feedback: "Feedback", work: "Everything waiting", person: "Person", mergePair: "Two records side by side", merge: "Record merge", people: "Participants", resiliency: "Resiliency", teams: "Resiliency teams", nextClass: "Next class", classNotes: "Class notes", classPeople: "Class dashboard", classPerson: "One person in a class", runClass: "Run a class", missionBrief: "Mission Brief", classSlides: "Class slides", classRecords: "Class records", classRecord: "Class record", formTime: "Time on forms", k9: "Service Dog", dogReview: "Application review", dogs: "Dogs", dog: "One dog", documents: "Documents", dogFeeding: "A dog’s feeding", handlerUploads: "Handler uploads",
   summary: "Summaries", systems: "Systems & Governance", staffAccess: "Staff access", training: "Handler training", trainingSessions: "One-on-one sessions", trainingSession: "One-on-one session", dogLessons: "3D dog lessons", weeklyChecks: "Weekly checks", workbook: "Workbook questions", time: "My time", finance: "Finances", store: "Shop", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
   approvals: "Approvals", board: "Board review", boardCycle: "Board review", boardRoster: "Board roster", boardRegister: "Governance register",
   registrations: "State registrations", registration: "State registration", roadmap: "Executive roadmap", roadmapItem: "Executive roadmap", roadmapWorkbook: "Bring in a workbook",
   alerts: "Alerts", alertSettings: "Alerts and reports settings",
   development: "Development", giving: "Giving histories", givingDonor: "Giving history", thankYous: "Donor thank-yous", geography: "Donor Geography", handlerPractice: "Handler training logs",
-  checkin: "Event check-in", checkinEvent: "Event check-in", checkinScan: "Scan passes", volunteers: "Volunteers",
+  checkin: "Event check-in", checkinEvent: "Event check-in", checkinScan: "Scan passes", volunteers: "Volunteers", outreachVolunteer: "Outreach volunteer",
   dropoff: "Where people drop off", progress: "Participant progress", websiteEvents: "Website events", appEvents: "App events", marketing: "Ads and website results", donorPages: "Donor pages", sponsorShare: "Photos for sponsors", fitness: "Member fitness", labs: "Blood work", personLabs: "Blood work", eventSignups: "Event sign-ups", eventSignupsEvent: "Event sign-ups", eventSignupsPerson: "Event sign-ups", largeEvents: "Large events", largeEvent: "Large event", eventPlan: "Event", forum: "Member community",
 };
 

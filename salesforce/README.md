@@ -465,9 +465,14 @@ first; Production only with Seth's go. Needs NPSP, `WCF_AppDevelopment`, `WCF_Ap
   It never promises an item: a promised item lowers what the donor can deduct.
 - Staff's own words (Seth, Dec 28 2026: "can we create our own unique thank yous?"): anyone with `WCF_Development` can write one email to one
   donor (`note`; the subject and words stay on the `WCF_Donor_Thanks__c`) and keep thank-yous to use again (`objects/WCF_Saved_Thanks__c`).
-  A note is their words only: no amount and no tax wording, so it is never a second receipt. It never goes to someone who opted out of email, is
+  A note has no tax wording, so it is never a second receipt. It never goes to someone who opted out of email, is
   marked do not contact, has died, came with the October 2026 import or has no gift WCF is sure of (`WCF_Thanks.cantEmail`). Picking a saved one for a
   rule copies its words, so only a super admin ever changes what goes out by itself.
+- Naming the gift (Seth, Dec 31 2026: "Connect donation amounts and auto search to thank you feature"): `find` answers for what someone has typed of a
+  donor's name, email or phone, looking among payments on record and not the Contacts, so people who never gave don't come up. A note can name one of that
+  donor's gifts, never one marked Do Not Acknowledge. `WCF_Thanks.says` writes the sentence and `NOT_A_RECEIPT` closes the email. The app shows the sentence and sends it
+  back as it was shown; if Salesforce would say something else by then, nothing goes (`gift_changed`). The gift gets its acknowledgment date, and a line on the
+  list about that same gift is settled by it. Donated goods are named without a value.
 - `Save_Key__c` on `WCF_Donor_Thanks__c` keeps a press of "Add to the list" or Send that was sent twice from adding or emailing twice. `Thanks_Key__c` is the rules' own. `Save_Key__c` on `WCF_Thanks_Rule__c` does the same for a new rule; only Apex reads it, so no permission set names it.
 - The tax paragraph and the Florida statement are the ones on `WCF_DonationReceipt`. They are also in the app
   (`src/lib/giving.ts`, on the yearly PDF); a test compares all three. The tax paragraph came from WCF's attorney.
@@ -558,6 +563,16 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - `WCF_AppTodo` shows admins how many are new (area `feedback`).
 - Deploy order: the object, the three classes with `WCF_AppTodo`, `WCF_FeedbackTest`, `WCF_AppTodoTest` and `WCF_PersonMergeTest`, then the class access in `permissionsets/WCF_App_User` and `permissionsets/WCF_Member_Service`.
 
+## Documents for dogs and programs (Seth, Dec 31 2026)
+- **WCF_AppDocuments**: `/wcfappdocs/v1/*`. GET `list?place=` (dogs, resiliency, k9 or community), `dog?place=`, `file?place=&doc=&version=`; POST `add` and `newer` (the file is the body), `save`, `off`, `back`. Every answer to a
+  change is the whole list. A dog's documents need what `WCF_Handler_Uploads` gives; a program's need its track, or no track and that program's records (`WCF_AppTracks.opens`). Checked on every call; then files are read
+  and written in system mode, because a File follows its record and not whoever added it.
+- The document is the Salesforce File. On a dog it is linked to the `Dog__c` record, so it is the same one as in that record's Files. **WCF_Document__c** has one record for each document staff added or changed in the app
+  (`File_Id__c`), with its kind, dates and note, and who took it off. It is private and no permission set opens it, so it is reached only through the class. A Salesforce administrator can still read it.
+- Taking a document off removes its link to the dog; the File stays on `WCF_Document__c`. A File deleted in Salesforce is gone from the app too. `Save_Key__c` keeps a press that was sent twice from being saved twice.
+- `WCF_Handler_Uploads` now reads vaccinations and vet visits (dates, what and why only), for "Shots and vet visits on record".
+- Deploy order: the object, `WCF_AppDocuments` with `WCF_AppDocumentsTest` and `WCF_BoardShare` with `WCF_AppBoardTest`, then `WCF_Handler_Uploads` and the class access in `permissionsets/WCF_App_User`. No records to load.
+
 ## State registrations (Seth and A.J., Dec 28 2026)
 - **WCF_AppRegistrations**: `/wcfapp/v1/registrations/*`. GET `list`, `one?id=`; POST `save`, `filed`, `unfile`. Super admins only (`WCF_Admins.SUPER_PERM`), checked on every call.
   `waiting()` gives `WCF_AppTodo` the area `registrations`, and is null for everyone else.
@@ -565,6 +580,14 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
   object or field access for anyone, so they are reached only through the class. A Salesforce administrator can still read them. Neither has a field for a user name or password.
 - A change needs the time the record was last changed (`seen`), so two people can't undo each other. `Save_Key__c` keeps a press that was sent twice from being saved twice.
 - Deploy order: the two objects, `WCF_AppRegistrations` with `WCF_AppTodo`, `WCF_AppRegistrationsTest` and `WCF_AppTodoTest`, then the class access in `permissionsets/WCF_Super_Admin`.
+
+## Grant answers (Seth, Dec 31 2026)
+- **WCF_AppGrantAnswers**: `/wcfapp/v1/grant-answers/*`. GET `list`, `earlier?key=`; POST `save`, `off`. The Development role (`WCF_AppDevelopment.allowed()`), checked on every call.
+- **WCF_Grant_Answer__c**: one for each version of an answer. `Current_Key__c` is on the newest one only and is unique, so two people can't both save the newest. An earlier version is never changed and nothing is deleted.
+  The object is private with no object or field access for anyone, so it is reached only through the class. A Salesforce administrator can still read it.
+- A save names the version that was on the screen (`seen`), so two people can't undo each other. `Save_Key__c` keeps a press that was sent twice from being saved twice.
+- `WCF_BoardShare.SENSITIVE` lists the object, so a director's own sign-in is checked for it.
+- Deploy order: the object, `WCF_AppGrantAnswers` with `WCF_AppGrantAnswersTest` and `WCF_BoardShare`, then the class access in `permissionsets/WCF_Development`.
 
 ## Executive roadmap (Seth, Dec 30 2026)
 - **WCF_AppRoadmap**: `/wcfapp/v1/roadmap/*`. GET `list`, `one?id=`, `lines`; POST `save`, `off`, `workbook`. Super admins (`WCF_Admins.SUPER_PERM`) and the `WCF_Executive_Roadmap` role, checked on every call.
@@ -691,7 +714,7 @@ is not enough, because office staff and read-only profiles have it). Read-only t
   storage, background Apex runs, emails from Apex and from flows). `GET access`: every assigned permission set and
   permission set group, plus each profile that gives Modify All Data, View All Data, Manage Users or View Setup, or
   a WCF safety, score, spending or approvals custom permission; who holds each (name, profile, active, last
-  sign-in) and flags (switched off, no sign-in for 90 days, never signed in); this quarter (Eastern time) and the
+  sign-in) and flags (no sign-in for 90 days, never signed in), switched-on logins only; this quarter (Eastern time) and the
   last 8 reviews. The app shows it under Staff access, as one line for each person, with all they hold (`byPerson` in
   `src/lib/governance.ts`; Seth, Dec 28 2026). `POST access {note?, key?}`: records a review, once for each
   press (`Save_Key__c`, `WCF_SaveOnce`). Answers 403 to anyone else.
@@ -792,7 +815,8 @@ below stay in Salesforce Setup.
     `test/staff-access.test.ts` fails when the two lists differ.
   - Nobody changes their own access, super admins included. So nobody can raise their own, and the last super admin
     can't be removed here: whoever does the removing is always still one.
-  - Only switched-on staff users can be given a role; never the integration users. Every role needs `WCF_App_User`
+  - Only switched-on staff users are listed or can be given a role (a leftover role on a switched-off login does nothing, but
+    counts again if someone switches it back on, so take the roles off in Setup); never the integration users. Every role needs `WCF_App_User`
     first, and taking that away takes every other listed role with it.
   - One safety lead and one deputy at a time, never the same person. The Board Secretary and Chair are two people.
   - Service dog applications, Class teams and Form problems (`NO_TRACK`) are for people on no track, because each opens more than
@@ -1365,6 +1389,17 @@ them out (or enters them), and approved hours go on a certificate for the volunt
 - Hours at a Private event are never on a volunteer's page or certificate.
 - Deploy order: the fields and the new `Check_In_Method__c` value, the three classes with `WCF_AppEvents`, `WCF_MemberEvents`, `WCF_AppTodo` and
   the tests in one go, then `WCF_Volunteer_Staff` and `WCF_Member_Service`, then the app.
+
+### Outreach volunteers (Seth, Dec 31 2026)
+Senior volunteers who do outreach record it in their app account. They are not Salesforce users.
+- `objects/WCF_Outreach_Volunteer__c` (one a person, named or stopped), `objects/WCF_Volunteer_Task__c` (a task from WCF or their own; `Inquiry__c` when it is a follow-up staff handed over) and `objects/WCF_Volunteer_Outreach__c`
+  (one time they reached out). Nothing is deleted: a record or task taken off is marked. No permission set reads the fields; the classes do, after their checks.
+- `classes/WCF_OutreachVolunteers.cls` has the rules both sides share. `classes/WCF_MemberOutreach.cls` is `/wcfmemberoutreach/v1/*` for the member service user: `mine`, POST `agree`, `save`, `remove`, `task`, `done`, `drop`, `back`.
+  `classes/WCF_AppOutreachVolunteers.cls` is `/wcfapp/v1/outreach-volunteers/*` for staff: `list`, `person`, `hand`, POST `add`, `end`, `task`, `hand`, `takeback`, `handled`. Super admins and the community relations track only, never one's own record.
+- An inquiry can go to a volunteer only when its reason is Website Inquiry, Partnership Inquiry or Volunteer Application, it is open, the person isn't in a program (an inquiry that only shares its email address with one counts) and isn't marked
+  do not contact. All of it is asked again each time the volunteer opens the page.
+- `WCF_AppApi` adds `withVolunteer` to open follow-ups, `WCF_MemberEvents` `outreach` to `me`, and `WCF_AppTodo` has the area `volunteerOutreach`.
+- Test: `WCF_OutreachVolunteersTest`. Deploy order: the three objects, the classes and tests in one go, then `WCF_App_User` and `WCF_Member_Service`, then the app.
 
 ## Member service user (sandbox first)
 Members have no Salesforce login, so the app reads their steps as one integration user.

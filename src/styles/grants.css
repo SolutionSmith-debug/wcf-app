@@ -1,0 +1,48 @@
+/* Answers to copy (src/components/grants/): a question, its answer and a Copy button on one line, on a phone under each other. */
+.ga-how { margin: 0 0 14px; max-width: 68ch; }
+.ga-top .field { max-width: 460px; margin: 0 0 14px; }
+.ga-jump { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
+.ga-all { margin: 16px 0 0; }
+.ga-list { list-style: none; margin: 0; padding: 0; }
+.ga-row { display: grid; grid-template-columns: minmax(150px, 230px) 72px minmax(0, 1fr) auto; gap: 4px 16px; padding: 14px 0; border-top: 1px solid var(--line); }
+.ga-list > .ga-row:first-child { border-top: 0; padding-top: 4px; }
+.ga-row :is(h3, h4) { margin: 0; font-size: 16px; line-height: 1.35; }
+.ga-q p, .ga-a p { margin: 4px 0 0; }
+.ga-a > :first-child { margin-top: 0; }
+.ga-text { max-width: 68ch; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.ga-none { color: var(--muted); font-style: italic; }
+.ga-short { margin: 10px 0 6px; padding-left: 12px; border-left: 2px solid var(--line); }
+.ga-short .sub-h { margin: 0; }
+.ga-note { max-width: 68ch; padding-left: 12px; border-left: 2px solid var(--edge); font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ga-a .tag + .tag { margin-left: 6px; }
+.ga-do { display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: flex-end; gap: 8px; }
+.ga-copy [data-copied], .ga-short [data-copied], .ga-num[data-copied] { color: var(--ok); }
+.ga-bare { margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+.ga-bare .sub-h { margin: 0 0 8px; }
+.ga-bare ul { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; }
+.ga-edit { grid-column: 1 / -1; width: 100%; }
+.ga-earlier { margin: 14px 0 0; }
+.ga-old { list-style: none; margin: 8px 0 0; padding: 0; }
+.ga-old li { padding: 8px 0; border-top: 1px solid var(--line); }
+.ga-old p { margin: 0; }
+.ga-off { margin-top: 14px; }
+.ga-years, .ga-won { margin: 0 0 22px; }
+.ga-won { margin: 18px 0 0; }
+:is(.ga-years, .ga-won) > h3 { margin: 0 0 4px; }
+.ga-table { max-width: 860px; margin: 0 0 18px; }
+.dtable.ga-table tbody > tr > * { padding-block: 5px; vertical-align: middle; }
+.dtable.ga-table td .link-btn { display: inline-flex; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .ga-row { grid-template-columns: auto minmax(0, 1fr); gap: 4px 8px; }
+  .ga-q, .ga-a { grid-column: 1 / -1; }
+  .ga-copy { order: 1; margin-top: 6px; }
+  .ga-copy:empty { display: none; }
+  .ga-do { order: 1; justify-content: flex-start; margin-top: 6px; }
+  .ga-copy:empty ~ .ga-do { grid-column: 1 / -1; }
+  .ga-edit { order: 2; }
+  .ga-bare .link-btn, .ga-copy .link-btn, .ga-do .link-btn, .ga-short .link-btn, .ga-jump .link-btn { min-height: 44px; }
+}
+@media (max-width: 640px) {
+  .ga-table td { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .dtable.ga-table td .link-btn { min-height: 40px; }
+}

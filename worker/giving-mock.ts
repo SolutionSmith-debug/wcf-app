@@ -1,6 +1,8 @@
 // Sample gifts, donors and thank-yous for localhost (DEV_MOCK=1). Everyone here is made up. Changes last while the dev
 // server runs. The answers have the shapes WCF_AppGiving and WCF_MemberGiving send, before the Worker cleans them.
 
+import { fullDay } from "../src/lib/format";
+import { exact } from "../src/lib/giving";
 import { addDays } from "../src/lib/time";
 import { todayEt } from "./member-data";
 import { sampleOnce } from "./save-key";
@@ -43,13 +45,14 @@ function start() {
   ];
   const thank = (k: number, donorId: string, extra: Row): Row => ({
     id: `a0XSAMPLE${String(k).padStart(7, "0")}`, kind: "Gift to mail", status: "To do", donorId, attention: null, item: "Sample challenge coin", reason: "One gift of $250.00",
-    byHand: false, problem: null, on: addDays(today, -3), giftOn: `${y}-01-01`, warning: false, doneOn: null, doneBy: null, tracking: null, skipReason: null, subject: null, ...extra,
+    byHand: false, problem: null, on: addDays(today, -3), giftOn: `${y}-01-01`, giftId: null, warning: false, doneOn: null, doneBy: null, tracking: null, skipReason: null, subject: null, ...extra,
   });
+  const about = (donorId: string, amount: number) => gifts.find((g) => g.donorId === donorId && g.amount === amount)!.id;
   const thanks = [
-    thank(301, "003SAMPLE0000001", {}),
-    thank(302, "001SAMPLE0000013", { kind: "Personal thank-you", item: null, attention: "Riley Sample", reason: "One gift of $2,500.00", problem: "An organization gave this, so it is yours to thank in person." }),
-    thank(306, "003SAMPLE0000011", { kind: "Personal thank-you", item: null, reason: "One gift of $500.00", giftOn: `${y}-01-03` }),
-    thank(303, "003SAMPLE0000012", { warning: true, reason: "One gift of $1,500.00" }),
+    thank(301, "003SAMPLE0000001", { giftId: about("003SAMPLE0000001", 250) }),
+    thank(302, "001SAMPLE0000013", { kind: "Personal thank-you", item: null, giftId: about("001SAMPLE0000013", 2500), giftOn: `${y}-01-02`, attention: "Riley Sample", reason: "One gift of $2,500.00", problem: "An organization gave this, so it is yours to thank in person." }),
+    thank(306, "003SAMPLE0000011", { kind: "Personal thank-you", item: null, reason: "One gift of $500.00", giftId: about("003SAMPLE0000011", 500), giftOn: `${y}-01-03` }),
+    thank(303, "003SAMPLE0000012", { warning: true, reason: "One gift of $1,500.00", giftId: about("003SAMPLE0000012", 1500), giftOn: `${y}-01-02` }),
     thank(304, "003SAMPLE0000011", { kind: "Email", item: null, status: "Done", reason: "First gift, $60.00", doneOn: addDays(today, -2) }),
     thank(305, "003SAMPLE0000011", { status: "Skipped", reason: "$500.00 in 2026", doneOn: addDays(today, -5), doneBy: "Sample Staff", skipReason: "Already thanked" }),
   ];
@@ -75,6 +78,45 @@ const counts = (g: Row): boolean => !g.problem && !g.goods && (g.amount as numbe
 const shown = (id: string): Row[] => s.gifts.filter((g) => g.donorId === id && (counts(g) || (g.goods && g.what === "Gift")))
   .sort((a, b) => String(a.on).localeCompare(String(b.on)))
   .map((g) => ({ on: g.on, kind: g.kind, amount: g.amount, refunded: g.refunded, part: g.what === "Part gift", value: g.value, goods: g.goods, description: g.description }));
+
+/** The gifts an email can name, newest first, with the sentence for each (WCF_Thanks.says). */
+const thankable = (id: string): Row[] => s.gifts.filter((g) => g.donorId === id && (counts(g) || (g.goods && g.what === "Gift")))
+  .sort((a, b) => String(b.on).localeCompare(String(a.on)))
+  .map((g) => {
+    const amount = g.amount as number, value = g.value as number, onDay = ` on ${fullDay(String(g.on))}.`;
+    return {
+      id: g.id, on: g.on, amount: amount - value, goods: g.goods, thankedOn: g.thankedOn ?? null,
+      says: g.goods ? `Thank you for the goods you donated${onDay}`
+        : value > 0 ? `Thank you for your payment of ${exact(amount)}, which included a gift of ${exact(amount - value)},${onDay}` : `Thank you for your gift of ${exact(amount)}${onDay}`,
+    };
+  });
+/** The gift an email names, when the page still shows it as it is. */
+const named = (b: Row): Row | null => {
+  if (!b.gift) return null;
+  const g = thankable(String(b.donor)).find((x) => x.id === b.gift && x.says === b.says);
+  if (!g) throw new MockNo(409, "gift_changed");
+  return g;
+};
+const cant = (id: string): string | null => (donors[id].org ? "no_contact" : shown(id).length === 0 ? "no_gift" : donors[id].cant);
+/** Sample email addresses and phone numbers, only to find someone by. */
+const reach: Record<string, { email: string; phone: string }> = {
+  "003SAMPLE0000001": { email: "sample.member@example.org", phone: "5615550101" }, "003SAMPLE0000011": { email: "jesse@example.org", phone: "8135550111" },
+};
+function find(q: string): Row {
+  const term = q.toLowerCase(), words = term.split(/\s+/), digits = /^[0-9 ()+./-]+$/.test(term) ? term.replace(/\D/g, "") : "";
+  const people = Object.entries(donors).flatMap(([id, d]) => {
+    const parts = d.name.toLowerCase().split(/[\s-]+/), at = reach[id];
+    const by = words.every((w) => parts.some((p) => p.startsWith(w))) ? "name"
+      : at && term.length > 1 && at.email.split(/[^a-z0-9]+/).some((p) => p.startsWith(term)) ? "email"
+      : at && digits.length > 1 && [at.phone, at.phone.slice(-7), at.phone.slice(-4)].some((p) => p.startsWith(digits)) ? "phone" : null;
+    const last = thankable(id)[0];
+    return by ? [{
+      id, name: d.name, org: d.org, place: d.address.at(-1)?.replace(/ \d{5}$/, "") ?? null, by, waiting: s.gifts.filter((g) => g.donorId === id && g.asks).length, cantEmail: cant(id),
+      last: last ? { on: last.on, amount: last.amount, goods: last.goods } : null,
+    }] : [];
+  });
+  return { people };
+}
 
 export function mockMemberGiving(contactId: string): Row {
   const d = donors[contactId];
@@ -116,11 +158,12 @@ export async function mockGiving(method: "GET" | "POST", path: string, q: Record
     const d = donors[q.id];
     if (!d) throw new MockNo(404, "not_found");
     const theirs = s.gifts.filter((g) => g.donorId === q.id).sort((x, y) => String(y.on).localeCompare(String(x.on)));
-    return { asOf: now, today, id: q.id, name: d.name, org: d.org, address: d.address, firstName: d.first, cantEmail: d.org ? "no_contact" : shown(q.id).length === 0 ? "no_gift" : d.cant, gifts: shown(q.id), records: theirs.map(full), truncated: false };
+    return { asOf: now, today, id: q.id, name: d.name, org: d.org, address: d.address, firstName: d.first, cantEmail: cant(q.id), thankable: thankable(q.id), gifts: shown(q.id), records: theirs.map(full), truncated: false };
   }
   if (method === "GET" && path === "thanks") return thanksData();
   if (method === "GET" && path === "rules") return rulesData();
   if (method === "GET" && path === "saved") return savedData();
+  if (path === "find") return find(String(b.q));
   if (path === "answer") {
     const g = s.gifts.find((x) => x.id === b.id);
     if (!g) throw new MockNo(404, "not_found");
@@ -147,7 +190,7 @@ export async function mockGiving(method: "GET" | "POST", path: string, q: Record
     if (!donors[String(b.donor)]) throw new MockNo(404, "not_found");
     s.thanks.unshift({
       id: `a0XSAMPLE${String(++s.next).padStart(7, "0")}`, kind: b.kind, status: "To do", donorId: b.donor, attention: null, item: b.item ?? null, reason: "Added by staff", byHand: true,
-      problem: null, on: today, giftOn: null, warning: false, doneOn: null, doneBy: null, tracking: null, skipReason: null, subject: null,
+      problem: null, on: today, giftOn: null, giftId: null, warning: false, doneOn: null, doneBy: null, tracking: null, skipReason: null, subject: null,
     });
     return { ok: true };
   }
@@ -169,22 +212,30 @@ export async function mockGiving(method: "GET" | "POST", path: string, q: Record
     return savedData();
   }
   if (path === "note") {
-    const d = donors[String(b.donor)], t = b.thanks ? s.thanks.find((x) => x.id === b.thanks) : null;
+    const d = donors[String(b.donor)], about = d ? named(b) : null;
+    const t = b.thanks ? s.thanks.find((x) => x.id === b.thanks)
+      : about && s.thanks.find((x) => x.donorId === b.donor && x.giftId === about.id && x.kind !== "Gift to mail" && (x.status === "To do" || x.status === "Could not send"));
     if (!d || (b.thanks && !t)) throw new MockNo(404, "not_found");
     sampleOnce("thanks", b.key as string | null, () => {
       if (t && t.status !== "To do" && t.status !== "Could not send") throw new MockNo(409, "bad_state");
       const no = t ? writeTo(t).cantEmail : d.cant;
       if (no) throw new MockNo(400, String(no));
+      const sorted = about && s.gifts.find((g) => g.id === about.id);
+      if (sorted) sorted.thankedOn = today;
       const sent = { kind: "Email", status: "Done", subject: b.subject, doneOn: today, doneBy: "Sample Staff" };
       if (t) Object.assign(t, sent);
       else s.thanks.unshift({
-        id: `a0XSAMPLE${String(++s.next).padStart(7, "0")}`, donorId: b.donor, attention: null, item: null, reason: "Written by staff", byHand: true, problem: null, on: today,
-        giftOn: null, warning: false, tracking: null, skipReason: null, ...sent,
+        id: `a0XSAMPLE${String(++s.next).padStart(7, "0")}`, donorId: b.donor, attention: null, item: null, byHand: true, problem: null, on: today,
+        reason: !about ? "Written by staff" : `${about.goods ? "Donated goods" : `Gift of ${exact(about.amount as number)}`}, ${fullDay(String(about.on))}`,
+        giftOn: about?.on ?? null, giftId: about?.id ?? null, warning: false, tracking: null, skipReason: null, ...sent,
       });
       return true;
     });
     return thanksData();
   }
-  if (path === "sample") return { ok: true };
+  if (path === "sample") {
+    named(b);
+    return { ok: true };
+  }
   throw new MockNo(404, "not_found");
 }

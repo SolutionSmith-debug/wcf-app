@@ -44,6 +44,7 @@ import type { GivingHistory } from "../lib/giving";
 import type { ClassDates } from "../lib/class-dates";
 import type { MemberTrainingSessions, SessionAsk } from "../lib/training-sessions";
 import type { FormTimeSend } from "../lib/form-time";
+import type { MyOutreach, OutreachInput, TaskInput } from "../lib/volunteer-outreach";
 
 /** Opens something, and is a POST only to keep what was asked out of the address: signed out, the page goes to sign-in like any other read. */
 const look = <T,>(path: string, body: Record<string, unknown> = {}) => send<T>(`/api/member${path}`, { method: "POST", body: JSON.stringify(body) });
@@ -184,6 +185,16 @@ export const memberApi = {
   /** What WCF staff wrote to them, and "I've been shown everything up to this one". */
   fromWcf: () => send<FromWcf>("/api/member/from-wcf"),
   fromWcfRead: (to: string) => post<FromWcf>("/from-wcf/read", { to }),
+  /** Outreach volunteers: their tasks and what they recorded. Every one of these answers with the page as it now stands. */
+  outreach: () => send<MyOutreach>("/api/member/outreach"),
+  agreeOutreach: () => post<MyOutreach>("/outreach/agree", { agree: VOLUNTEER_TERMS.version }),
+  saveOutreach: (v: OutreachInput, w: { task: string | null; finish: boolean; next: string | null }) => postOnce<MyOutreach>("/outreach/save", { ...v, ...w }),
+  changeOutreach: (ref: string, v: OutreachInput) => post<MyOutreach>("/outreach/save", { ref, ...v }),
+  removeOutreach: (ref: string) => post<MyOutreach>("/outreach/remove", { ref }),
+  addOutreachTask: (t: TaskInput) => postOnce<MyOutreach>("/outreach/task", { ...t }),
+  finishOutreachTask: (ref: string, done: boolean, note: string | null) => post<MyOutreach>("/outreach/done", { ref, done, note }),
+  dropOutreachTask: (ref: string) => post<MyOutreach>("/outreach/drop", { ref }),
+  giveBackInquiry: (ref: string, note: string | null) => post<MyOutreach>("/outreach/back", { ref, note }),
   /** Private messages between classmates or graduates. Refs come from the member's own list, a post, or an open conversation. */
   messages: () => send<MemberMessages>("/api/member/messages"),
   /** Class coaches and alumni who are open to contact, and this member's own choice to be. */

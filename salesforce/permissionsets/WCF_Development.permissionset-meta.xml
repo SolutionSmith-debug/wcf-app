@@ -12,11 +12,15 @@
         <apexClass>WCF_AppGiving</apexClass>
         <enabled>true</enabled>
     </classAccesses>
+    <classAccesses>
+        <apexClass>WCF_AppGrantAnswers</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
     <customPermissions>
         <enabled>true</enabled>
         <name>WCF_Development</name>
     </customPermissions>
-    <description>Development pages of the WCF web app: gifts, lapsed donors, shop, donor map, grants, funder report, yearly giving histories and donor thank-yous. Reads gifts; marks what a payment was and works the thank-you list. Assign with WCF App User.</description>
+    <description>Development pages of the WCF web app: gifts, lapsed donors, shop, donor map, grants, grant answers, funder report, yearly giving histories and donor thank-yous. Reads gifts; marks what a payment was and works the thank-you list. Assign with WCF App User.</description>
     <fieldPermissions>
         <editable>false</editable>
         <field>Account.BillingAddress</field>
