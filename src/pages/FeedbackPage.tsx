@@ -13,6 +13,7 @@ import { feedbackApi, feedbackError } from "../lib/feedback-api";
 import { shortDate } from "../lib/format";
 import { readCameFrom, routeAt } from "../lib/router";
 import { useData } from "../lib/useData";
+import { useMyTrack } from "../lib/my-track";
 
 export type FeedbackTab = "send" | "all";
 
@@ -24,7 +25,8 @@ export function FeedbackPage({ tab }: { tab: FeedbackTab }) {
   const { data, err, retry } = useData(feedbackApi.mine, "feedback", { text: feedbackError });
   const [now, setNow] = useState<StaffFeedback | null>(null);
   useEffect(() => { if (data) setNow(data); }, [data]);
-  const [page] = useState(() => { const came = readCameFrom(); return came ? staffPageName(routeAt(came.from)) : ""; });
+  const { track } = useMyTrack();
+  const [page] = useState(() => { const came = readCameFrom(); return came ? staffPageName(routeAt(came.from), track) : ""; });
   return (
     <>
       <div className="page-head">

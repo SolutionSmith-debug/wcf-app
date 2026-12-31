@@ -37,6 +37,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   The member menu also fits where the person is (Seth, Dec 23 2026; `fits` in that file, `GET /api/member/place`): no Resiliency area for
   someone not in Resiliency, weekly checks while a class runs or one is still open, Graduates once they finish. If that can't be read,
   every page shows. It only shapes the menu. The course has no page of its own: it is "About the course" on My class (`AboutCourse.tsx`).
+- The staff menu keeps the two programs apart (Seth, Dec 31 2026: "we need to split the resiliency program tabs and the dog program tabs"; `src/lib/menu-parts.ts`): Resiliency program, Service dog program,
+  and Both programs for what truly serves both. A page the two share (Documents, the workbook, drop-off) opens one program's part at a time, with its own title and a line in each group (`part` in `NAV`), and never
+  a choice that puts the two side by side again. A new staff page goes in its own program's group. An id in `NAV` is never renamed: people's pins and order go by it.
 - **Salesforce is the system of record.** D1 holds only sign-in data: staff sessions (tokens
   AES-GCM encrypted), staff profiles (name, login, linked record) with scrambled PINs, who wrote which Team chat message and whose a time entry is (never the words or a note), one-time OAuth state, member accounts (hashed password, hashed email
   address, Salesforce Contact Id, passkey public keys), member sessions, known devices, short-lived codes,
@@ -529,7 +532,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   An entry written while notes were private (`Shared__c` off) stays closed for good, and a save from a page that still promised it is refused.
 - Who reads notes (Seth, Dec 24 2026: "super admins, resiliency, program managers / facilitators, and moderators", and "service dogs staff should absolutely have dog lesson notes") is `WCF_AppWorkbook.noteSides` alone: super admins and community moderators, both sides; Class
   planning, the class only; Handler training, the dog lessons only. The privacy notice names them, so change both. Each look at the Notes tab is logged. A prompt's "Show the answers under What they said" only sorts them.
-- The class side is for the Class planning role, the dog side for the Handler training role, any admin keeps the prompts. Nobody sees or answers their own. A member never learns who answered.
+- Staff read the two sides on two pages, "Workbook questions" (the class) and "Handler questions" (`?side=dogs`). The class side is for the Class planning role, the dog side for the Handler training role, any admin keeps the prompts. Nobody sees or answers their own. A member never learns who answered.
 - "Questions we get" is staff only: no member route may give it. Staff put questions together by hand and thoughts are counted by the topic tapped: no AI (Seth).
 - Prompts are WCF's course material: in Salesforce only, never in this repo (the samples are invented). A prompt never asks someone to report that they need help now, because nobody is watching.
 - The class workbook is also a reference guide (Seth, Dec 29 2026: "It should serve as a reference guide for resiliency program completers who can go back and review"): its own menu line for people in a class
@@ -640,7 +643,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   the direction only: no clinical cut-off until a clinical reviewer signs off. Every look is logged. Never an agent tool.
 - `/drop-off` (`worker/path.ts`, Apex `WCF_AppPath`): how many people get from the interest form to the end of a class, days between,
   follow-up speed, class seats, check-ins answered, dog application stages. Anyone with the staff app, as themselves (on a track:
-  their own program's parts). Counts and days only, nothing worked out for under 5; never scores, reasons, staff names, or the high-risk and check-in follow-ups. Not an agent tool.
+  their own program's parts). "Where people drop off" is Resiliency's, "Where applicants drop off" (`?program=dogs`) the dog applications'. Counts and days only, nothing worked out for under 5; never scores, reasons, staff names, or the high-risk and check-in follow-ups. Not an agent tool.
 - A panel that isn't the point of its page folds (`Section`'s `fold`: its one sentence stays in view); link to it with `JumpTo` or `#id`.
 - Views of one page are tabs with a red bar (`src/components/PageTabs.tsx`); choices that narrow a list have the buttons' cut corners and a label (`Filter.tsx`).
 - Staff charts share one set of parts: `src/components/charts/` with `src/styles/charts.css`. Use those before writing a new one.

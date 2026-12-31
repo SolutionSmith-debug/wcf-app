@@ -138,7 +138,7 @@ export type Route =
   | { name: "missionBrief"; cohort: string; week: number }
   | { name: "present" | "slideshow"; week: number }
   /** How many people get from each step to the next, and how long it takes. */
-  | { name: "dropoff"; since: WindowKey }
+  | { name: "dropoff"; since: WindowKey; /** null: the program of whoever opens it (menu-parts.ts). */ program: "class" | "dogs" | null }
   /** Group averages of the check-in scores. group: null = everyone, or a cohort. */
   | { name: "progress"; group: string | null; area: AreaKey | null; point: PointKey }
   | { name: "k9"; stage: string | null }
@@ -269,7 +269,7 @@ export function parse(loc: Location): Route {
   if (p === "/resiliency/record" && tc && /^[A-Za-z0-9]{15,18}$/.test(tc)) return { name: "classRecord", cohort: tc, week: sw, again: /^[1-3]$/.test(q.get("again") ?? "") ? Number(q.get("again")) : 0 };
   if (p === "/resiliency/slides") return { name: "classSlides", week: sw };
   if (p === "/resiliency/present" || p === "/resiliency/slideshow") return { name: p === "/resiliency/present" ? "present" : "slideshow", week: sw };
-  if (p === "/drop-off") return { name: "dropoff", since: WINDOWS.find((w) => w.key === q.get("since"))?.key ?? "all" };
+  if (p === "/drop-off") { const g = q.get("program"); return { name: "dropoff", since: WINDOWS.find((w) => w.key === q.get("since"))?.key ?? "all", program: g === "class" || g === "dogs" ? g : null }; }
   if (p === "/progress") {
     const g = q.get("cohort");
     return {

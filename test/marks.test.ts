@@ -7,7 +7,7 @@ import shell from "../src/components/Shell.tsx?raw";
 describe("page marks", () => {
   it("gives every page and group in both menus its own area's drawing", () => {
     const nav = shell.slice(shell.indexOf("export const NAV"), shell.indexOf("/** Pages the quick search can open. */"));
-    const routes = [...nav.matchAll(/route: "(\w+)"/g)].map((m) => m[1]!), groups = [...nav.matchAll(/id: "(\w+)", label: "/g)].map((m) => m[1]!);
+    const routes = [...nav.matchAll(/(?:route|part): "(\w+)"/g)].map((m) => m[1]!), groups = [...nav.matchAll(/id: "(\w+)", label: "/g)].map((m) => m[1]!);
     expect(routes.length).toBeGreaterThan(25);
     expect(routes.filter((r) => !staffMark(r))).toEqual([]);
     expect([...groups, ...MEMBER_AREAS.filter((a) => a.label).map((a) => a.id)].filter((g) => !groupMark(g))).toEqual([]);

@@ -111,7 +111,7 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "missionBrief" && <MissionBriefPage key={route.cohort} cohort={route.cohort} week={route.week} />}
       {route.name === "classSlides" && <ClassSlidesPage key={route.week} week={route.week} />}
       {route.name === "formTime" && <FormTimePage />}
-      {route.name === "dropoff" && <DropOffPage since={route.since} />}
+      {route.name === "dropoff" && <DropOffPage since={route.since} program={route.program} />}
       {route.name === "progress" && <ProgressPage group={route.group} area={route.area} point={route.point} />}
       {route.name === "k9" && <ServiceDogPage stage={route.stage} />}
       {route.name === "dogReview" && <DogReviewPage key={route.id} id={route.id} />}

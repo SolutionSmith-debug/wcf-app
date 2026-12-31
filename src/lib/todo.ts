@@ -37,7 +37,7 @@ const AREAS = {
   paidApps: { track: "k9", label: "Paid applications that haven’t saved", one: "paid application that hasn’t saved", many: "paid applications that haven’t saved", page: "Service dog", href: "/service-dog" },
   quizzes: { track: "k9", label: "Quiz answers to mark", one: "quiz answer to mark", many: "quiz answers to mark", page: "Handler training", href: "/training#to-mark" },
   sessions: { track: "k9", label: "One-on-one sessions", one: "one-on-one session to set or write up", many: "one-on-one sessions to set or write up", page: "One-on-one sessions", href: "/training/one-on-one" },
-  dogQuestions: { track: "k9", label: "Handlers’ questions to answer", one: "handler’s question to answer", many: "handlers’ questions to answer", page: "Workbook questions", href: "/workbook?side=dogs" },
+  dogQuestions: { track: "k9", label: "Handlers’ questions to answer", one: "handler’s question to answer", many: "handlers’ questions to answer", page: "Handler questions", href: "/workbook?side=dogs" },
   dogRecords: { track: "k9", label: "Dog records due", one: "dog record due", many: "dog records due", page: "Handler uploads", href: "/service-dog/uploads#due" },
   uploads: { track: "k9", label: "Handler uploads to look at", one: "handler upload to look at", many: "handler uploads to look at", page: "Handler uploads", href: "/service-dog/uploads#uploads" },
   heats: { track: "k9", label: "Dog heats to look at", one: "dog heat to look at", many: "dog heats to look at", page: "Dogs", href: "/service-dog/dogs?tab=heat" },

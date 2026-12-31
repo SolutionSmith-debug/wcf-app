@@ -9,6 +9,7 @@ import { api } from "../lib/api";
 import { docApi, docErrorText } from "../lib/documents-api";
 import { DOC_TAB_NAMES, docTabsFor, matches, runsOut, withDog, type DocList, type DocTab } from "../lib/documents";
 import { todayEt } from "../lib/format";
+import { PART_TITLE } from "../lib/menu-parts";
 import { useMyTrack } from "../lib/my-track";
 import { useData } from "../lib/useData";
 
@@ -19,16 +20,20 @@ const HINT: Record<DocTab, string> = {
   community: "Guides, forms, agreements and insurance for events and volunteers. Leave out anything about one volunteer or donor.",
 };
 
-/** Documents for every dog and each program (Seth, Dec 31 2026: "Add and edit documents from the back office side for dogs and other programs"). */
+/**
+ * Documents for every dog and each program (Seth, Dec 31 2026: "Add and edit documents from the back office side for dogs and other programs").
+ * Each program's are a page of their own, from its group in the menu. The dogs' and the service dog program's are two tabs of one.
+ */
 export function DocumentsPage({ tab }: { tab: DocTab | null }) {
-  const tabs = docTabsFor(useMyTrack().track), on = tab ?? tabs[0] ?? "dogs";
+  const { track } = useMyTrack(), on = tab ?? docTabsFor(track)[0] ?? "dogs", title = PART_TITLE[on === "resiliency" ? "documents" : on === "community" ? "communityDocuments" : "dogDocuments"];
+  const tabs: DocTab[] = on === "dogs" || on === "k9" ? ["dogs", "k9"] : [];
   return (
     <>
       <div className="page-head">
-        <h1>Documents</h1>
+        <h1>{title}</h1>
         <p className="fresh">Add a file, change what it says about it, or put a newer version in its place. The files are kept in Salesforce.</p>
       </div>
-      <PageTabs label="Documents" tabs={tabs.map((t) => ({ href: `/documents?tab=${t}`, label: DOC_TAB_NAMES[t], on: t === on }))} />
+      {tabs.length > 0 && <PageTabs label={title} tabs={tabs.map((t) => ({ href: `/documents?tab=${t}`, label: DOC_TAB_NAMES[t], on: t === on }))} />}
       <Shelf key={on} tab={on} />
     </>
   );

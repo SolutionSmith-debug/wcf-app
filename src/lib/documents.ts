@@ -7,12 +7,12 @@ import type { TrackKey } from "./tracks";
 
 export const PROGRAM_PLACES = ["resiliency", "k9", "community"] as const;
 export type ProgramPlace = (typeof PROGRAM_PLACES)[number];
-/** The Documents page's tabs: every dog's documents, then each program's. */
+/** What Documents opens: every dog's documents, then each program's. The dogs' and the service dog program's are two tabs of one page; the others have a page each (menu-parts.ts). */
 export const DOC_TABS = ["dogs", ...PROGRAM_PLACES] as const;
 export type DocTab = (typeof DOC_TABS)[number];
 export const isDocTab = (x: unknown): x is DocTab => (DOC_TABS as readonly unknown[]).includes(x);
 export const isProgramPlace = (x: unknown): x is ProgramPlace => (PROGRAM_PLACES as readonly unknown[]).includes(x);
-export const DOC_TAB_NAMES: Record<DocTab, string> = { dogs: "Dogs", resiliency: "Resiliency", k9: "Service dog", community: "Community relations" };
+export const DOC_TAB_NAMES: Record<DocTab, string> = { dogs: "Dogs", resiliency: "Resiliency", k9: "Service dog program", community: "Community relations" };
 
 /** The tabs worth offering: a track has its own program, and canine operations the dogs too. Salesforce decides what opens. */
 export const docTabsFor = (track: TrackKey | null): DocTab[] => DOC_TABS.filter((t) => !track || t === track || (t === "dogs" && track === "k9"));

@@ -39,6 +39,13 @@ export function arranged(kept: string[] | undefined, all: string[]): string[] {
   return [...first, ...all.filter((x) => !first.includes(x))];
 }
 
+/** The groups in the order someone kept. A new group goes right after the one it follows in WCF's order, so a group that was split in two stays together. */
+export function groupOrder(kept: string[], all: string[]): string[] {
+  const out = kept.filter((x) => all.includes(x));
+  all.forEach((x, i) => { if (!out.includes(x)) out.splice((i > 0 ? out.indexOf(all[i - 1]!) + 1 : 0) || out.length, 0, x); });
+  return out;
+}
+
 /**
  * The whole list after the part on screen was put in a new order. A page that isn't offered right now (still loading, or
  * switched off) keeps its place, so it doesn't jump to the end when it comes back.
@@ -52,7 +59,7 @@ export function reordered(kept: string[] | undefined, all: string[], shown: stri
 export function laidOut(menu: MenuGroup[], own: OwnMenu): { pins: MenuLink[]; groups: MenuGroup[] } {
   const every = menu.flatMap((g) => g.items);
   const named = menu.filter((g) => g.label !== null);
-  const sorted = arranged(own.groups, named.map((g) => g.id)).map((id) => named.find((g) => g.id === id)!);
+  const sorted = groupOrder(own.groups, named.map((g) => g.id)).map((id) => named.find((g) => g.id === id)!);
   return {
     pins: own.pins.flatMap((id) => every.find((x) => x.id === id) ?? []),
     groups: [...menu.filter((g) => g.label === null), ...sorted]
@@ -63,7 +70,7 @@ export function laidOut(menu: MenuGroup[], own: OwnMenu): { pins: MenuLink[]; gr
 /** A list put in a new order. `every` is the whole menu, with the pages this person isn't offered right now. */
 export function withOrder(own: OwnMenu, every: MenuGroup[], list: MenuList, shown: string[]): OwnMenu {
   if (list === "pins") return { ...own, pins: reordered(own.pins, own.pins, shown) };
-  if (list === "groups") return { ...own, groups: reordered(own.groups, every.filter((g) => g.label !== null).map((g) => g.id), shown) };
+  if (list === "groups") { const all = every.filter((g) => g.label !== null).map((g) => g.id); return { ...own, groups: reordered(groupOrder(own.groups, all), all, shown) }; }
   return { ...own, order: { ...own.order, [list]: reordered(own.order[list], every.find((g) => g.id === list)?.items.map((x) => x.id) ?? shown, shown) } };
 }
 
