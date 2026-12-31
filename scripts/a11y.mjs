@@ -1142,7 +1142,8 @@ const memberSteps = (t) => [
   ["/member/board/item", async () => {
     await t.go("/member/board?tab=items");
     await t.page.locator("main a[href^='/member/board/item/']").first().click();
-    await t.page.waitForSelector(".back, main h1");
+    // Its chat too: the next step signs in as someone else, and a request still on its way would then send this page to the sign-in page.
+    await t.page.waitForSelector("main .board-chat");
   }],
   ["/member (a volunteer's or donor's home)", async () => {
     await t.go("/api/member/sample/supporter");
