@@ -117,7 +117,7 @@ Cloudflare absorbs large network attacks for every site on it. The app adds its 
 ## Member accounts
 1. **Invitation.** Staff send one from the person's page, or a new Resiliency interest form does it
    (`INTEREST_INVITES="1"`, checked every minute). It is bound to the exact Contact. Forms that match
-   more than one Contact, or a Contact that already has program records, wait under People.
+   more than one Contact, or a Contact that already has program records, wait under Participants.
 2. **Create the account** at `/join`: email address, 6-digit code (7 days, can be sent again),
    password typed twice (8+ characters with a number and a capital letter, no spaces, checked against known data leaks), photo, terms. Every problem
    shows beside its box. Then a passkey is offered, with "Not now" beside it; not on a shared device.
@@ -132,7 +132,7 @@ Cloudflare absorbs large network attacks for every site on it. The app adds its 
 
 Volunteers and donors can create an account without an invitation at `/signup`: an emailed code first, then name, password
 and photo. Off unless `SUPPORTER_SIGNUP="1"`; it also needs the member Salesforce connection and, once `MAIL_MODE="send"`, the
-bot check. Someone the app can't place safely waits under People > Accounts to approve, for any staff member.
+bot check. Someone the app can't place safely waits under Participants > Accounts to approve, for any staff member.
 
 **Shared test accounts** (`worker/shared-account.ts`). The development site emails nobody, so made-up members can be opened
 with the password alone: `wrangler secret put SHARED_MEMBER` with that person's Contact Id, or up to 20 with commas between them,
