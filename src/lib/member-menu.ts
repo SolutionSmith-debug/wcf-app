@@ -11,7 +11,7 @@ export const MEMBER_AREAS: { id: string; label: string | null; pages: string[]; 
   { id: "dog", label: "My dog", pages: ["dog", "practice", "training"] },
   { id: "resiliency", label: "Resiliency", pages: ["class", "workbook", "checks", "checkin"] },
   { id: "community", label: "Community", pages: ["community", "graduates"] },
-  { id: "events", label: "Events and volunteering", pages: ["events", "volunteer"] },
+  { id: "events", label: "Events and volunteering", pages: ["events", "volunteer", "outreach"] },
   { id: "giving", label: "Giving", pages: ["giving", "sponsor", "impact", "shop"], also: { page: "shop", label: "Giving and shop" } },
   { id: "help", label: "Help and account", pages: ["help", "account"] },
 ];
@@ -48,13 +48,13 @@ export function fits(page: string, place: MemberPlace | null | undefined): boole
 }
 
 /** One line of the member menu (MEMBER_MENU in router.ts, which says what each of these is for). */
-export interface MemberMenuLine { page: string; href: string; label: string; programOnly?: boolean; handlerOnly?: boolean; applyOnly?: boolean; communityOnly?: boolean; fitnessOnly?: boolean; labsOnly?: boolean; shopOnly?: boolean; bookOnly?: boolean }
+export interface MemberMenuLine { page: string; href: string; label: string; programOnly?: boolean; handlerOnly?: boolean; applyOnly?: boolean; communityOnly?: boolean; fitnessOnly?: boolean; labsOnly?: boolean; shopOnly?: boolean; bookOnly?: boolean; outreachOnly?: boolean }
 /** Who the menu is for, and what is switched on here (MemberFrame's props say what each one means). */
 export interface MenuFor {
   /** The page they are on. */
   at?: string;
   program: boolean; place: MemberPlace | null | undefined; handler: boolean; apply: boolean;
-  community: boolean; fitness: boolean; labs: boolean; shop: boolean; book: boolean;
+  community: boolean; fitness: boolean; labs: boolean; shop: boolean; book: boolean; outreach: boolean;
 }
 /** Whether this line is in their menu. The page someone is on always is, except a program page for someone in no program. */
 export function offered(x: MemberMenuLine, who: MenuFor): boolean {
@@ -62,5 +62,5 @@ export function offered(x: MemberMenuLine, who: MenuFor): boolean {
   if (x.page === who.at) return true;
   if (x.programOnly && !fits(x.page, who.place)) return false;
   return (!x.handlerOnly || who.handler) && (!x.applyOnly || who.apply) && (!x.communityOnly || who.community) && (!x.fitnessOnly || who.fitness)
-    && (!x.labsOnly || who.labs) && (!x.shopOnly || who.shop) && (!x.bookOnly || who.book);
+    && (!x.labsOnly || who.labs) && (!x.shopOnly || who.shop) && (!x.bookOnly || who.book) && (!x.outreachOnly || who.outreach);
 }

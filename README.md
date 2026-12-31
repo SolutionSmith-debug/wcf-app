@@ -288,6 +288,11 @@ what was filed. Home and Everything waiting show a place from 60 days before it 
 `WCF_Super_Admin` are in the org. It starts empty: the rows are added in the app, by a super admin, and are never in this repo.
 The links to each state's own pages are in `src/lib/reg-links.ts`. States move their pages: check them each year and change `LINKS_READ` with them.
 
+## Grant answers
+Staff with the Development role keep what grant forms ask WCF for at `/development/grants`, each answer with a Copy button, its source and its date. It has no switch: it works once `WCF_AppGrantAnswers`, its object and the
+class access in `WCF_Development` are in the org. It starts empty: the answers are typed in the app, by staff, and are never in this repo. The questions are one list, `GRANT_QUESTIONS` in `src/lib/grant-answers.ts`:
+a question many forms ask is a line there, and one that a single form asked can be added on the page.
+
 ## Executive roadmap
 Leadership, and the people they give the Executive roadmap role on Staff access, keep the year's milestones, decisions, numbers, projects, reviews and posts at `/roadmap`. It has no switch: it works once
 `WCF_AppRoadmap`, its two objects, the permission set `WCF_Executive_Roadmap` and the class access in `WCF_Super_Admin` are in the org. It starts empty: a super admin brings the workbook in with **Bring in a newer
@@ -311,6 +316,11 @@ first, in the app and never in this repo: until there is one, no invoice can be 
 Staff with `WCF_Volunteer_Staff` see on **Event sign-ups** who signed up for which events, who came, and who agreed to the volunteer
 policies, and add notes on how each person did and what kinds of event to ask them to first. The kinds are the `Prioritize_For__c` values in
 Salesforce. When WCF changes its volunteer policies page, change `VOLUNTEER_TERMS.version` in `src/lib/member-events.ts`.
+
+## Outreach volunteers
+Staff who look after volunteers (super admins and the community relations track) name a volunteer on **Volunteers > Outreach**. That person gets an **Outreach** page in their own app account, with no Salesforce sign-in: they record who they
+reached, finish tasks, and ask WCF to follow up. From an open website, partner or volunteer inquiry, staff press **Hand to a volunteer** to give it to one of them. There is no setting to turn on: the page exists for whoever is named.
+Someone without an account is invited from their outreach page. Nothing here sends an email except that invitation.
 
 ## Ads and website results
 Super admins and the community relations track see what WCF's ads cost and brought in, and visits to the website, at

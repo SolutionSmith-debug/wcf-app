@@ -55,7 +55,7 @@ private class WCF_MemberEventsTest {
 
     @IsTest static void programPagesAreForPeopleInAProgram() {
         Contact v = who('EventsVolunteer');
-        System.assertEquals(new Map<String, Object>{ 'contactId' => String.valueOf(v.Id), 'firstName' => 'Vera', 'program' => false, '_status' => 200 }, get('me', v.Id));
+        System.assertEquals(new Map<String, Object>{ 'contactId' => String.valueOf(v.Id), 'firstName' => 'Vera', 'program' => false, 'outreach' => false, '_status' => 200 }, get('me', v.Id));
         System.assertEquals(true, get('me', who('EventsInClass').Id).get('program'));
         System.assertEquals(true, get('me', who('EventsAsked').Id).get('program'));
         insert new Assessment_Result__c(Contact__c = v.Id, Assessment_Wave__c = 'Baseline', Administration_Date__c = Date.today());

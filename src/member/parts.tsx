@@ -51,7 +51,7 @@ function useMedia(query: string): boolean {
  * Pages only for someone matched with a service dog show when `handler` is true (or when that page is open).
  * The service dog application shows when `apply` is true: for someone without a dog from WCF, where it is open.
  * The Community page shows when `community` is true: the member community is switched on here.
- * The Fitness page shows the same way when `fitness` is true, Blood work when `labs` is, Shop when `shop` is, and Workbook when `book` is.
+ * The Fitness page shows the same way when `fitness` is true, Blood work when `labs` is, Shop when `shop` is, Workbook when `book` is, and Outreach when `outreach` is.
  * `program` false = a volunteer or donor who isn't in a program: the menu leaves the program pages out.
  * `place` = where they are in the Resiliency Program: its pages show only when they are for this person (src/lib/member-menu.ts).
  * The menu stands beside the page when the screen has room for both at the member's text size. Otherwise it folds
@@ -61,7 +61,7 @@ function useMedia(query: string): boolean {
  * `narrow` is for the sign-in, join and new-password forms: a shorter line, so the fields aren't stretched.
  * Text size and read-aloud open from the "Reading help" button in the header, on every screen.
  */
-export function MemberFrame({ title, onSignOut, sample, shared = false, menu, handler = false, apply = false, community = false, fitness = false, labs = false, shop = false, book = false, program = true, place, narrow = false, back = true, children }: { title: string; onSignOut?: () => void; sample?: boolean; shared?: boolean; menu?: MemberPage; handler?: boolean; apply?: boolean; community?: boolean; fitness?: boolean; labs?: boolean; shop?: boolean; book?: boolean; program?: boolean; place?: MemberPlace | null; narrow?: boolean; back?: boolean; children: ReactNode }) {
+export function MemberFrame({ title, onSignOut, sample, shared = false, menu, handler = false, apply = false, community = false, fitness = false, labs = false, shop = false, book = false, outreach = false, program = true, place, narrow = false, back = true, children }: { title: string; onSignOut?: () => void; sample?: boolean; shared?: boolean; menu?: MemberPage; handler?: boolean; apply?: boolean; community?: boolean; fitness?: boolean; labs?: boolean; shop?: boolean; book?: boolean; outreach?: boolean; program?: boolean; place?: MemberPlace | null; narrow?: boolean; back?: boolean; children: ReactNode }) {
   const shown = useRef(menu);
   useEffect(() => {
     // Neutral on purpose: titles end up in browser history on shared devices.
@@ -97,7 +97,7 @@ export function MemberFrame({ title, onSignOut, sample, shared = false, menu, ha
     document.addEventListener("pointerdown", press);
     return () => { document.removeEventListener("keydown", key); document.removeEventListener("pointerdown", press); };
   }, [open]);
-  const pages = MEMBER_MENU.filter((x) => offered(x, { at: menu, program, place, handler, apply, community, fitness, labs, shop, book }));
+  const pages = MEMBER_MENU.filter((x) => offered(x, { at: menu, program, place, handler, apply, community, fitness, labs, shop, book, outreach }));
   const labelOf = (x: (typeof MEMBER_MENU)[number]) => (x.page === "home" && !program ? "Home" : x.label);
   const home = program ? "My steps" : "Home";
   const now = pages.find((x) => x.page === menu), here = now ? labelOf(now) : title;

@@ -16,6 +16,8 @@ export interface WorkItem {
   phone: string | null; email: string | null;
   /** Where they stand when staff couldn't reach them; null when they aren't in that group. */
   trying: Trying | null;
+  /** The outreach volunteer who has this inquiry now, by name (volunteer-outreach.ts). */
+  withVolunteer: string | null;
 }
 export interface Tile { key: string; label: string; count: number; hint: string; filter: string }
 /** Safety roles (Salesforce decides): names of the lead and deputy; whether this user sees high-risk flags, and scores. */
@@ -29,7 +31,7 @@ export interface OutreachEntry {
   id: string; ref: string; reason: string; status: string; openedOn: string | null;
   lastUpdateOn: string | null; lastUpdateBy: string | null; log: string[]; open: boolean;
   assignedToId: string | null; assignedToName: string | null; followUpOn: string | null;
-  trying: Trying | null;
+  trying: Trying | null; withVolunteer: string | null;
   /** What they wrote when they asked WCF to call them. */
   memberNote: string | null;
 }

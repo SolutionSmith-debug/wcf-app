@@ -50,6 +50,7 @@ import { ShopPage, forgetCart } from "./ShopPage";
 import { SponsorPage } from "./SponsorPage";
 import { SupporterHome } from "./SupporterHome";
 import { TrainingPage } from "./TrainingPage";
+import { OutreachPage } from "./OutreachPage";
 import { VolunteerPage } from "./Volunteer";
 import { WorkbookPages } from "./Workbook";
 import { ChecksPage } from "./knowledge/ChecksPage";
@@ -142,10 +143,10 @@ function GoHome() {
   return <div className="boot" aria-busy="true" />;
 }
 
-const TITLES: Record<SignedInPage, string> = { home: "My steps", apply: "My application", class: "My class", workbook: "Your workbook", checkin: "Check-in", checks: "Weekly checks", graduates: "Alumni", help: "Help near you", feedback: "Feedback", community: "Community", messages: "Messages", fromWcf: "Messages from WCF", dogFood: "Dog food", dogFeeding: "Feeding tracker", labs: "Blood work", dog: "My dog", dogHealth: "Health and travel", practice: "Training log", fitness: "Fitness", training: "Training lessons", oneOnOne: "One-on-one training", dogLessons: "Training lessons", dogTag: "Emergency patch", account: "Account", certificate: "Your certificate", photo: "Your photo", pass: "Volunteer pass", events: "Events", volunteer: "Volunteer", giving: "My giving", impact: "Where the money goes", sponsor: "Sponsor", shop: "Shop" };
-type SignedInPage = "home" | "apply" | "class" | "workbook" | "checkin" | "checks" | "graduates" | "help" | "feedback" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "dogFood" | "dogFeeding" | "labs" | "practice" | "fitness" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop";
+const TITLES: Record<SignedInPage, string> = { home: "My steps", apply: "My application", class: "My class", workbook: "Your workbook", checkin: "Check-in", checks: "Weekly checks", graduates: "Alumni", help: "Help near you", feedback: "Feedback", community: "Community", messages: "Messages", fromWcf: "Messages from WCF", dogFood: "Dog food", dogFeeding: "Feeding tracker", labs: "Blood work", dog: "My dog", dogHealth: "Health and travel", practice: "Training log", fitness: "Fitness", training: "Training lessons", oneOnOne: "One-on-one training", dogLessons: "Training lessons", dogTag: "Emergency patch", account: "Account", certificate: "Your certificate", photo: "Your photo", pass: "Volunteer pass", events: "Events", volunteer: "Volunteer", outreach: "Outreach", giving: "My giving", impact: "Where the money goes", sponsor: "Sponsor", shop: "Shop" };
+type SignedInPage = "home" | "apply" | "class" | "workbook" | "checkin" | "checks" | "graduates" | "help" | "feedback" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "dogFood" | "dogFeeding" | "labs" | "practice" | "fitness" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "outreach" | "giving" | "impact" | "sponsor" | "shop";
 /** Pages every account has. The rest are for people WCF has in a program. The application is one: anyone may apply, and it never waits for that answer. */
-const EVERYONE: readonly SignedInPage[] = ["home", "apply", "events", "volunteer", "giving", "impact", "sponsor", "shop", "help", "feedback", "fitness", "account", "photo", "pass", "fromWcf"];
+const EVERYONE: readonly SignedInPage[] = ["home", "apply", "events", "volunteer", "outreach", "giving", "impact", "sponsor", "shop", "help", "feedback", "fitness", "account", "photo", "pass", "fromWcf"];
 
 const NO_DOG: HandlerInfo = { handler: false, dogs: [] };
 
@@ -180,7 +181,7 @@ function SignedIn({ page, n, all, event, tab, lift, mine, view, command, athlete
   const waiting = !who.me && (page === "home" || !EVERYONE.includes(page));
 
   return (
-    <MemberFrame title={page === "home" && supporter ? "Home" : TITLES[page]} onSignOut={signOut} sample={session.sampleData} shared={session.sharedAccount} menu={page === "dogLessons" || page === "oneOnOne" ? "training" : page === "dogTag" ? "dog" : page === "fitness" && tab === "leaderboard" ? "leaderboard" : page === "dogHealth" || page === "dogFood" || page === "dogFeeding" ? "dog" : page} handler={handler?.handler === true} apply={apply} community={session.communityOpen} fitness={session.fitnessOpen} labs={session.labsOpen} shop={session.shopOpen} book={session.workbookOpen} program={who.me?.program === true} place={place}>
+    <MemberFrame title={page === "home" && supporter ? "Home" : TITLES[page]} onSignOut={signOut} sample={session.sampleData} shared={session.sharedAccount} menu={page === "dogLessons" || page === "oneOnOne" ? "training" : page === "dogTag" ? "dog" : page === "fitness" && tab === "leaderboard" ? "leaderboard" : page === "dogHealth" || page === "dogFood" || page === "dogFeeding" ? "dog" : page} handler={handler?.handler === true} apply={apply} community={session.communityOpen} fitness={session.fitnessOpen} labs={session.labsOpen} shop={session.shopOpen} book={session.workbookOpen} outreach={who.me?.outreach === true} program={who.me?.program === true} place={place}>
       {session.noticesChanged && <NoticesChanged version={session.notices} refresh={refresh} />}
       <Message msg={a.msg} />
       {waiting || lost || dogDown ? (who.down || dogDown ? (
@@ -199,11 +200,12 @@ function Pages({ page, n, all, event, tab, lift, mine, view, command, athlete, p
   const supporter = me?.program === false;
   return (
     <>
-      {page === "home" && (supporter ? <SupporterHome firstName={me.firstName} onEnd={onEnd} applyOpen={session.applyOpen} />
-        : <HomePage onEnd={onEnd} dog={handler} dogDown={!handler && dog.problem === "down"} onDogRetry={dog.retry} applyOpen={session.applyOpen} community={session.communityOpen} book={session.workbookOpen} />)}
+      {page === "home" && (supporter ? <SupporterHome firstName={me.firstName} outreach={me.outreach} onEnd={onEnd} applyOpen={session.applyOpen} />
+        : <HomePage onEnd={onEnd} dog={handler} dogDown={!handler && dog.problem === "down"} onDogRetry={dog.retry} applyOpen={session.applyOpen} community={session.communityOpen} book={session.workbookOpen} outreach={me?.outreach === true} />)}
       {page === "apply" && <Apply session={session} onEnd={onEnd} beforeOut={beforeOut} />}
       {page === "events" && <EventsPage show={event} onEnd={onEnd} />}
       {page === "volunteer" && <VolunteerPage onEnd={onEnd} />}
+      {page === "outreach" && <OutreachPage onEnd={onEnd} program={me?.program === true} />}
       {page === "impact" && <ImpactPage onEnd={onEnd} />}
       {page === "sponsor" && <SponsorPage onEnd={onEnd} />}
       {page === "shop" && <ShopPage onEnd={onEnd} />}
