@@ -162,7 +162,8 @@ private class WCF_AppTracksTest {
                 Map<String, Object> waiting = WCF_AppTodo.everything();
                 Set<String> areas = ((Map<String, Object>) waiting.get('areas')).keySet().clone();
                 System.assert(areas.contains('social'), g + ' answers the messages about its own topics');
-                areas.removeAll(new Set<String>{ 'asks', 'approvals', 'approved', 'social' });   // every track has these
+                System.assert(areas.contains('bookings'), g + ' has its own bookings');
+                areas.removeAll(new Set<String>{ 'asks', 'approvals', 'approved', 'social', 'bookings' });   // every track has these
                 System.assertEquals(want.get(g), areas, g);
                 System.assertEquals(new List<String>{ track.get(g) }, (List<String>) waiting.get('tracks'), g);
                 System.assertEquals(new List<String>(), (List<String>) waiting.get('failed'), g);

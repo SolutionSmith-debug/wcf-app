@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Reminded_On__c</fullName>
+    <description>When the app took this one to send its reminder, so nobody gets two.</description>
+    <label>Reminder Taken</label>
+    <required>false</required>
+    <type>DateTime</type>
+</CustomField>
