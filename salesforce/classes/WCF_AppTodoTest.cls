@@ -43,7 +43,6 @@ private class WCF_AppTodoTest {
             new WCF_Dog_Heat__c(Dog__c = dog.Id, Handler__c = cs[2].Id, First_Signs_On__c = today.addDays(-2), Note__c = 'A private heat note'),
             new WCF_Dog_Heat__c(Dog__c = dog.Id, Handler__c = cs[2].Id, First_Signs_On__c = today.addDays(-200), Seen_By_Staff__c = true)
         };
-        insert new Placement__c(Recipient__c = cs[2].Id, Dog__c = dog.Id, Placement_Status__c = 'Active');
         WCF_Training_Module__c m = new WCF_Training_Module__c(Name = 'Module 5', Number__c = 5, Title__c = 'Patterns', Pass_Mark__c = 80, Active__c = true);
         WCF_Training_Module__c week = new WCF_Training_Module__c(Name = 'Resiliency Week 1', Course__c = WCF_MemberKnowledge.COURSE, Number__c = 1, Title__c = 'Week 1',
             Pass_Mark__c = 0, Active__c = false);
