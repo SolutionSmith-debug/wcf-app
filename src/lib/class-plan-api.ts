@@ -29,7 +29,7 @@ export function classErrorText(e: unknown): string {
   switch (e instanceof ApiError ? e.code : "") {
     case "needs_reason": return "Someone who can make this class has waited longer. Say why this person goes first, then save again.";
     case "full": return "This class is full. Pick someone to take out first.";
-    case "not_offering": return "This class isn't offering seats yet. That is switched on for the class in Salesforce, under Seat Assignment.";
+    case "not_offering": return "This class isn't offering seats yet. Turn that on under Set up a class first.";
     case "not_available": return "That person can't be offered a seat right now: they may already have a class, or WCF isn't waiting to place them. Refresh the page.";
     case "changed": return "Someone changed this list since you opened it, so nothing was saved. Refresh the page and try again.";
     case "own_record": return "This is your own record. Another member of staff has to do this.";

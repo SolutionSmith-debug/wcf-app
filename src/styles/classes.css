@@ -37,3 +37,26 @@
 .cp-weeks div { border-left: 2px solid var(--line); padding-left: 12px; }
 .cp-weeks dt { font-size: 13px; color: var(--muted); }
 .cp-weeks dd { margin: 0; font-weight: 700; }
+
+/* Setting up a class: its form, its seven dates and what it still needs. */
+.cs-pair { display: flex; flex-wrap: wrap; gap: 0 24px; }
+.cs-pair .field { flex: 1 1 260px; min-width: 0; max-width: 420px; }
+.cs-seats { max-width: 120px; }
+.cs-dates legend, .cs-label { font-weight: 700; }
+.cs-weeks, .cs-nights { list-style: none; margin: 8px 0 0; padding: 0; }
+.cs-weeks li { display: grid; grid-template-columns: 72px 190px minmax(0, 1fr) auto; align-items: center; gap: 6px 14px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.cs-weeks input { width: 100%; box-sizing: border-box; }
+.cs-day { min-width: 0; overflow-wrap: anywhere; }
+.cs-day .tag, .cs-nights .tag { margin-left: 8px; }
+.cs-nights li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.cs-nights li > span:first-child { flex: 0 0 72px; color: var(--muted); font-size: 14px; }
+.cs-teach { max-width: 420px; }
+.rows.cs-steps li { align-items: center; }
+.cs-steps .row-meta { flex: 1 1 240px; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.cs-mark { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; box-sizing: border-box; border: 2px solid var(--muted); font-size: 14px; font-weight: 700; line-height: 1; }
+.cs-mark.on { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.cs-what { margin: 8px 0 14px; padding-left: 22px; }
+.cs-what li { margin: 4px 0; }
+.cs-notice p { margin: 0; }
+.cs-notice .row-actions { margin-top: 10px; }
+@media (max-width: 640px) { .cs-weeks li { grid-template-columns: 64px minmax(0, 1fr); } .cs-weeks .cs-day, .cs-weeks .link-btn { grid-column: 2; justify-self: start; } }

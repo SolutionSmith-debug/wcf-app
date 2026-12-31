@@ -14,6 +14,7 @@ import { PersonPage } from "./pages/PersonPage";
 import { PeoplePage } from "./pages/PeoplePage";
 import { ResiliencyPage } from "./pages/ResiliencyPage";
 import { TeamsPage } from "./pages/TeamsPage";
+import { ClassSetupPage } from "./pages/ClassSetupPage";
 import { NextClassPage } from "./pages/NextClassPage";
 import { ClassNotesPage } from "./pages/ClassNotesPage";
 import { ClassPeoplePage } from "./pages/ClassPeoplePage";
@@ -100,6 +101,7 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "resiliency" && <ResiliencyPage cohort={route.cohort} />}
       {route.name === "teams" && <TeamsPage cohort={route.cohort} />}
       {route.name === "nextClass" && <NextClassPage cohort={route.cohort} />}
+      {route.name === "classSetup" && <ClassSetupPage cohort={route.cohort} fresh={route.fresh} />}
       {route.name === "classNotes" && <ClassNotesPage key={route.cohort} cohort={route.cohort} />}
       {route.name === "classPeople" && <ClassPeoplePage cohort={route.cohort} />}
       {route.name === "classPerson" && <ClassPersonPage key={route.id} id={route.id} />}

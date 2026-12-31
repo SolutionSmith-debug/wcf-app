@@ -7,8 +7,9 @@ import type { DeckInput, Slide } from "../src/lib/run-class";
 
 const HOUR = 3_600_000;
 /** first: days from today of its first night. zoom: its meeting, and how many of its people have their own link. */
-interface SampleClass { id: string; name: string; status: string; dayTime: string | null; first: number; atTime: boolean; meeting: string | null; people: number; linked: number }
-const CLASSES: SampleClass[] = [
+export interface SampleClass { id: string; name: string; status: string; dayTime: string | null; first: number; atTime: boolean; meeting: string | null; people: number; linked: number }
+/** Setting up a class (class-setup-sample.ts) adds to these. */
+export const CLASSES: SampleClass[] = [
   { id: "a0YSAMPLE000007", name: "Cohort 7 (sample, starts tonight)", status: "Active", dayTime: "Weekly, this evening", first: 0, atTime: true, meeting: "91200000007", people: 9, linked: 8 },
   { id: "a0YSAMPLE000005", name: "Cohort 5 (sample, in progress)", status: "Active", dayTime: "Weekly, evenings", first: -16, atTime: true, meeting: "91200000005", people: 4, linked: 4 },
   { id: "a0YSAMPLE000004", name: "Cohort 4 (January)", status: "Planned", dayTime: null, first: 25, atTime: true, meeting: null, people: 1, linked: 0 },

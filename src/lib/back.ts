@@ -45,6 +45,7 @@ export function staffParent(r: Route, track: TrackKey | null = null): Parent | n
     case "classSlides": return { href: "/resiliency/run", label: "Run a class" };
     case "present": case "slideshow": return null;
     case "nextClass": return { href: `/resiliency${r.cohort ? `?cohort=${encodeURIComponent(r.cohort)}` : ""}`, label: "Resiliency" };
+    case "classSetup": return r.fresh || r.cohort ? { href: "/resiliency/setup", label: "Set up a class" } : { href: "/resiliency", label: "Resiliency" };
     case "formTime": return { href: "/resiliency", label: "Resiliency" };
     case "dogReview": return { href: "/service-dog", label: "Service Dog" };
     case "trainingSessions": return { href: "/training", label: "Handler training" };
