@@ -345,6 +345,14 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   event never shows. Nobody sees or writes notes about themselves; the person never sees one in the app. A note is taken off, never
   deleted. No email or phone in the answers, no export, never an agent tool. The audit log gets whose record, never the rating, kinds or words.
 
+- Outreach volunteers (Seth, Dec 31 2026: "high-level volunteers with their own account where they can record outreach and task completion without Salesforce"; `/member/outreach`, `worker/member-outreach.ts`,
+  `src/member/OutreachPage.tsx`; staff `/volunteers?tab=outreach`, `worker/outreach-volunteers.ts`; rules `WCF_OutreachVolunteers`, `src/lib/volunteer-outreach.ts`): super admins and community relations name a volunteer, give
+  tasks, read what they record and mark what they asked WCF to follow up on, never on their own record. The page and its menu line are there only while someone is named (`outreach` in `/api/member/me`), and after they agreed to the
+  volunteer policies. No switch: with nobody named, nobody has it. No emails, no agent tool, no export. The log gets whose record and the step.
+- Staff can hand them a website, partner or volunteer inquiry (Seth, same day, chose "Also inquiries staff hand to them"): the volunteer sees that person's name, phone, email and message until it is done, given back or taken back, asked
+  of Salesforce each time. Never anyone WCF has in a program, never another kind of follow-up: `WCF_OutreachVolunteers.staysWithStaff` decides, and staff read only "This one stays with staff", never why. The follow-up stays open for staff,
+  and what the volunteer did is a line in its history. In `/work` what they asked for is area `volunteerOutreach`: the volunteer's name only, never whom they met.
+
 - Everyday events stay simple (Seth, Dec 23 2026): an event has Sign-ups, Check-in, and Costs and results (`/events/<id>/door`, `/costs`,
   `worker/event-plan.ts`, Apex `WCF_AppEventPlan`). Plans and tables are only for an event inside a large one; Salesforce refuses them elsewhere (`not_large`).
 - Large events (`/large-events`, `worker/large-event.ts`, Apex `WCF_AppLargeEvent`; Seth, Dec 23 2026: "our annual gala, where we manage a full

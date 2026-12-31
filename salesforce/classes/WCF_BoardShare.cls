@@ -42,7 +42,7 @@ public without sharing class WCF_BoardShare {
         'WCF_Donation_Config__c', 'WCF_Stripe_Event__c', 'WCF_Donor_Thanks__c', 'WCF_Saved_Thanks__c', 'Fee_Waiver_Code__c', 'GW_Volunteers__Volunteer_Hours__c',
         'GW_Volunteers__Volunteer_Job__c', 'GW_Volunteers__Volunteer_Shift__c', 'WCF_Volunteer_Agreement__c', 'WCF_Event_Plan__c',
         'WCF_Event_Guest__c', 'WCF_Event_Table__c', 'WCF_Event_Role__c', 'WCF_Event_Note__c', 'WCF_Event_Check__c', 'WCF_Event_Cost__c',
-        'WCF_Event_Income__c',
+        'WCF_Event_Income__c', 'WCF_Outreach_Volunteer__c', 'WCF_Volunteer_Task__c', 'WCF_Volunteer_Outreach__c',
         // Staff.
         'WCF_Approval_Request__c', 'WCF_Team_Post__c', 'WCF_Team_Step__c', 'WCF_Team_Read__c', 'WCF_Time_Entry__c', 'WCF_Staff_Cost_Rate__c',
         'WCF_Access_Change__c', 'WCF_Access_Review__c', 'WCF_Alert_Inbox__c', 'WCF_Alert_Recipient__c', 'WCF_Alert_Setting__c',
