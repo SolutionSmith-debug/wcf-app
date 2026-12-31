@@ -83,9 +83,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Salesforce is asked. Leave room for a whole class on one network, slow down and never lock out, and a turned-away page shows the crisis lines. Read a JSON body with `jsonObject` or
   `readSmall`, never `c.req.json()`. Near the end of Salesforce's daily calls members' reads pause first: staff, safety notices and saves never do.
 - `DEV_MOCK=1` serves fictional sample data, honoured only on localhost.
-- Volunteer skills map (`/volunteers?tab=map`, `worker/volunteer-map.ts`, Apex `WCF_AppEvents`): volunteers by wide area only (14 parts
-  of Florida, else the state; `src/lib/volunteer-areas.ts`). ZIP codes and phone area codes stop in the Worker. Always say when a place
-  comes from a phone number: it is a guess. Never narrower than these areas, no pins.
+- Volunteer skills map (`/volunteers?tab=map`, `worker/volunteer-map.ts`, Apex `WCF_AppEvents`): volunteers by wide area (14 parts of Florida, else the state; `src/lib/volunteer-areas.ts`) or by county
+  (Seth, Dec 31 2026: "county breakdown for volunteer map based on ZIP Code"; `CountyMap.tsx`). A county comes from a ZIP code only, never from a phone number, and whoever has no ZIP code is counted and
+  listed as that (`NO_COUNTY`), never left out quietly. ZIP codes and phone area codes stop in the Worker. Always say when a place comes from a phone number: it is a guess. Never narrower than a county, no pins.
+  The staff and member privacy notices say what staff see: change them together. `node scripts/build-geo.mjs` makes the county names and ZIP table.
 - Development pages (`worker/development.ts`, Apex `WCF_AppDevelopment`): WCF Development permission set only. The
   website shop's totals come without a buyer's name, contact details or street address. The donor map gets ZIP codes from Salesforce and turns them into
   county counts in the Worker: no ZIP code reaches the browser, counties under 5 say "fewer than 5", no pins. A state opens to its
