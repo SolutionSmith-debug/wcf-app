@@ -4,6 +4,7 @@ import type { SessionInfo } from "./lib/types";
 import { Shell } from "./components/Shell";
 import { CalendarPage } from "./pages/CalendarPage";
 import { HomePage } from "./pages/HomePage";
+import { OutreachVolunteerPage } from "./pages/OutreachVolunteerPage";
 import { RegistrationPage } from "./pages/RegistrationPage";
 import { RegistrationsPage } from "./pages/RegistrationsPage";
 import { RoadmapItemPage } from "./pages/RoadmapItemPage";
@@ -166,6 +167,7 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "checkinEvent" && <CheckInEventPage id={route.id} />}
       {route.name === "checkinScan" && <Suspense fallback={<p className="empty">Opening the scanner…</p>}><ScanPage id={route.id} /></Suspense>}
       {route.name === "volunteers" && <VolunteersPage {...route} />}
+      {route.name === "outreachVolunteer" && <OutreachVolunteerPage key={route.id} id={route.id} />}
       {route.name === "websiteEvents" && <WebsiteEventsPage />}
       {route.name === "marketing" && <MarketingPage period={route.period} />}
       {route.name === "appEvents" && <AppEventsPage />}

@@ -34,6 +34,7 @@ import { sampleRecordsWaiting } from "./class-records-sample";
 import { sampleCardsWaiting } from "./cards-sample";
 import { sampleFeedbackWaiting } from "./feedback-sample";
 import { sampleInvoicesWaiting } from "./invoices-sample";
+import { sampleOutreachWaiting } from "./outreach-sample";
 import { sampleRegistrationsWaiting } from "./registrations-sample";
 import { sampleSocialWaiting } from "./social-sample";
 import { sampleAsks } from "./team-chat-sample";
@@ -129,6 +130,8 @@ const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
   }),
   hoursToApprove: (r) => ({ title: line(r.who, 160) || "A volunteer", detail: "Logged hours for work outside an event" }),
   leaderboard: (r) => ({ title: line(r.who, 60) || "A member", detail: `${eventOf(r.event)?.label ?? "Leaderboard"}: look at the proof, then approve it or send it back` }),
+  // Whose record it is on, never whom they met or what they wrote.
+  volunteerOutreach: (r, ok) => ({ title: line(r.who, 160) || "An outreach volunteer", detail: "Asked WCF to follow up on their outreach", ...(ok(r.personId) ? { href: `/volunteers/outreach/${ok(r.personId)}` } : {}) }),
   grants: (r) => ({ title: line(r.who, 160) || "A grant", detail: [line(r.what, 120), line(r.kind, 60)].filter((x, i, a) => x && (i === 0 || x.toLowerCase() !== a[0].toLowerCase())).join(" · ") || null }),
   recurring: (r) => ({ title: line(r.who, 160) || "Unknown donor", detail: r.kind === "failed" ? `Payment failed ${count(r.n) < 2 ? "once" : `${count(r.n)} times`}` : r.kind === "paused" ? "Paused" : "Lapsed" }),
   thanks: (r) => ({ title: line(r.who, 160) || "Unknown donor", detail: r.failed === true ? "The thank-you email didn’t go out" : (THANKS_KIND_TEXT as Record<string, string>)[line(r.kind, 40)] ?? "Thank-you" }),
@@ -302,7 +305,7 @@ todo.get("/shop", async (c) => {
 function mockTodo(track: TrackKey | null): unknown {
   const all = mockLists(track);
   if (!track) return all;
-  const open: Record<TrackKey, TodoArea[]> = { resiliency: ["missedSessions", "recordings", "weeklyChecks", "classQuestions", "classRecords", "binders"], facilitator: ["classQuestions"], k9: ["quizzes", "dogQuestions", "sessions", "uploads", "heats", "feedingPlans", "paidApps"], community: ["volunteerHours", "hoursToApprove"] };
+  const open: Record<TrackKey, TodoArea[]> = { resiliency: ["missedSessions", "recordings", "weeklyChecks", "classQuestions", "classRecords", "binders"], facilitator: ["classQuestions"], k9: ["quizzes", "dogQuestions", "sessions", "uploads", "heats", "feedingPlans", "paidApps"], community: ["volunteerHours", "hoursToApprove", "volunteerOutreach"] };
   for (const t of ["resiliency", "k9", "community"] as const) open[t].push("social");
   return { ...all, tracks: [track], store: track === "community", areas: Object.fromEntries(Object.entries(all.areas).filter(([a]) => ["asks", ...(track === "facilitator" ? [] : ["bookings"]), "approvals", "approved", ...open[track]].includes(a))) };
 }
@@ -340,6 +343,7 @@ function mockLists(track: TrackKey | null) {
       posts: [{ n: 2, since: d(0) }],
       volunteerHours: [{ id: "701SAMPLE000006AAA", event: "Sample pantry day", n: 3, since: d(-4) }],
       hoursToApprove: [{ id: "a1HSAMPLE000501", who: "Casey Testperson", since: d(-5) }, { id: "a1HSAMPLE000502", who: "Emery Fictional", since: d(-3) }, { id: "a1HSAMPLE000503", who: "Devon Madeup", since: d(-1) }],
+      volunteerOutreach: sampleOutreachWaiting(),
       leaderboard: [{ id: "a1RSAMPLE000101", who: "Marcus B.", event: "deadlift", since: d(-2) }, { id: "a1RSAMPLE000102", who: "Dana W.", event: "run1", since: d(-1) }],
       grants: [
         { id: "a0XSAMPLE0000741", who: "Sample Community Foundation", what: "Interim report", kind: "Interim Report", due: d(-3) },

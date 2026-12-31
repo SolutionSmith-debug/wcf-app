@@ -299,6 +299,9 @@ private class WCF_PersonMergeTest {
         // And a Facebook chat staff had linked to the record that goes.
         WCF_Social_Chat__c s = new WCF_Social_Chat__c(Key__c = 'facebook|111|222', Platform__c = 'facebook', Sender__c = '222', Contact__c = g);
         insert s;
+        // And a volunteer who records outreach: the one record moves, and their tasks and records hang on that.
+        WCF_Outreach_Volunteer__c v = new WCF_Outreach_Volunteer__c(Contact__c = g, Active__c = true);
+        insert v;
         Id mid = (Id) ask(k, g, new Map<String, Object>()).get('id');
         approve(mid);
         Test.startTest();
@@ -306,11 +309,13 @@ private class WCF_PersonMergeTest {
         System.assertEquals(200, r.get('_status'), String.valueOf(r));
         System.assertEquals(k, [SELECT Member__c FROM WCF_App_Feedback__c WHERE Id = :f.Id].Member__c);
         System.assertEquals(k, [SELECT Contact__c FROM WCF_Social_Chat__c WHERE Id = :s.Id].Contact__c);
+        System.assertEquals(k, [SELECT Contact__c FROM WCF_Outreach_Volunteer__c WHERE Id = :v.Id].Contact__c);
         r = post('Asker', 'undo', new Map<String, Object>{ 'id' => mid, 'reason' => 'They are two people after all' });
         Test.stopTest();
         System.assertEquals(200, r.get('_status'), String.valueOf(r));
         System.assertEquals(g, [SELECT Member__c FROM WCF_App_Feedback__c WHERE Id = :f.Id].Member__c);
         System.assertEquals(g, [SELECT Contact__c FROM WCF_Social_Chat__c WHERE Id = :s.Id].Contact__c);
+        System.assertEquals(g, [SELECT Contact__c FROM WCF_Outreach_Volunteer__c WHERE Id = :v.Id].Contact__c);
     }
 
     @IsTest

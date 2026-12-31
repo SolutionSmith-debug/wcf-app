@@ -8,7 +8,10 @@ import { AboutYou, EventCards, EventsState, useEvents, type Events } from "./Eve
 import { GivingPanel } from "./GivingPanel";
 import { PhotoReminder } from "./PhotoReminder";
 import { Message, OutLink, useMemberRead } from "./parts";
+import { todayEt } from "../lib/format";
+import { memberSteps } from "../lib/steps";
 import { sayHours } from "../lib/volunteer-hours";
+import { outreachWords } from "./ToDo";
 
 const RESILIENCY = "https://warriorschoice.org/resiliency-program/";
 
@@ -17,7 +20,7 @@ const RESILIENCY = "https://warriorschoice.org/resiliency-program/";
  * experience that isn't necessarily resiliency program focused"): what they've said yes to, what's coming up, and ways
  * to help and give. Nothing here comes from a program or a health record.
  */
-export function SupporterHome({ firstName, onEnd, applyOpen, times }: { firstName: string | null; onEnd: (why: string) => void; applyOpen: boolean; times: boolean }) {
+export function SupporterHome({ firstName, outreach, onEnd, applyOpen, times }: { firstName: string | null; outreach: boolean; onEnd: (why: string) => void; applyOpen: boolean; times: boolean }) {
   const ev = useEvents(onEnd);
   const next = ev.events?.find((e) => e.going);
   // The featured ones first, then the soonest.
@@ -27,6 +30,7 @@ export function SupporterHome({ firstName, onEnd, applyOpen, times }: { firstNam
       <h1>{firstName ? `Hello, ${firstName}` : "Hello"}</h1>
       <NewMessage onEnd={onEnd} />
       {times && <Calls onEnd={onEnd} />}
+      {outreach && <Outreach onEnd={onEnd} />}
       {next && <Next e={next} page={ev.pageOf(next)} />}
       <PhotoReminder onEnd={onEnd} />
       <Promoted ev={ev} show={show} />
@@ -64,6 +68,21 @@ function Calls({ onEnd }: { onEnd: (why: string) => void }) {
       <div className="panel-head"><h2 id="calls-h">Talk with WCF</h2></div>
       {b.map((x) => <p key={x.ref}>{x.off ? <>WCF called off {x.name}, which was on {momentText(x.startsAt)}.</> : <><strong>{x.name}</strong>: {momentText(x.startsAt)}.</>}</p>)}
       <p><a className="go" href="/member/book" onClick={onLink}>{b.length ? "See or change your bookings" : "Book a time with WCF"}</a></p>
+    </section>
+  );
+}
+
+/** An outreach volunteer's work comes before what's coming up at WCF. */
+function Outreach({ onEnd }: { onEnd: (why: string) => void }) {
+  const { data: d, problem, retry } = useMemberRead(memberApi.outreach, onEnd);
+  const step = d ? memberSteps({ outreach: d }, d.today || todayEt()).find((s) => s.kind === "outreach") : undefined;
+  return (
+    <section className="panel" aria-labelledby="outreach-h">
+      <div className="panel-head"><h2 id="outreach-h">Your outreach for WCF</h2></div>
+      {problem ? <p className="error" role="alert">We can&rsquo;t show your tasks right now. <button type="button" className="link-btn" onClick={retry}>Try again</button></p>
+        : !d ? <p className="empty">Loading…</p>
+          : <p>{!step ? "No open tasks right now." : step.agreed ? <><strong>{step.count === 1 ? "1 task" : `${step.count} tasks`}</strong> to do. {outreachWords(step)}</> : outreachWords(step)}</p>}
+      <p><a className="btn-red" href="/member/outreach" onClick={onLink}>{d && !d.agreed ? "Get started" : "Open your outreach"}</a></p>
     </section>
   );
 }

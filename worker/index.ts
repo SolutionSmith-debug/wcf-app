@@ -126,6 +126,8 @@ import { eventsStaff, volunteersStaff } from "./events-staff";
 import { memberHours } from "./hours";
 import { hoursLink } from "./hours-link";
 import { hoursStaff } from "./hours-staff";
+import { memberOutreach } from "./member-outreach";
+import { outreachVolunteers } from "./outreach-volunteers";
 import { memberPass } from "./member-pass";
 import { todo } from "./todo";
 import { teamChat } from "./team-chat";
@@ -595,6 +597,8 @@ member.route("/labs", labs);
 member.route("/feedback", memberFeedback);
 // "Book a time": a phone or Zoom call with WCF (member-booking.ts). Off unless MEMBER_BOOKING is "1".
 member.route("/booking", memberBooking);
+// Outreach volunteers: what they did, their tasks, and inquiries WCF handed over (member-outreach.ts).
+member.route("/outreach", memberOutreach);
 // Notes, questions and thoughts in the class and dog lessons (workbook.ts). Off unless MEMBER_WORKBOOK is "1".
 member.route("/workbook", workbook);
 // Their battle buddy in a Resiliency class, and "We talked this week" (member-buddies.ts).
@@ -734,6 +738,8 @@ app.route("/api/volunteers", volunteersStaff);
 // Hours for work outside an event: staff approve them, and a volunteer without an account logs them from a link.
 app.route("/api/volunteer-hours", hoursStaff);
 app.route("/api/hours-link", hoursLink);
+// Senior volunteers with a page of their own to record outreach: staff name them, give them tasks and read it (outreach-volunteers.ts).
+app.route("/api/outreach-volunteers", outreachVolunteers);
 // What someone sees after scanning the code on a dog's vest patch, without a sign-in (dog-tag.ts).
 app.route("/api/tag", tagPublic);
 // Website events: post, take down and archive events on warriorschoice.org (website-events-routes.ts).

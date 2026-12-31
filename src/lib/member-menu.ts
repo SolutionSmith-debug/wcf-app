@@ -10,7 +10,7 @@ export const MEMBER_AREAS: { id: string; label: string | null; pages: string[]; 
   { id: "dog", label: "My dog", pages: ["dog", "practice", "training"] },
   { id: "resiliency", label: "Resiliency", pages: ["class", "workbook", "checks", "checkin"] },
   { id: "community", label: "Community", pages: ["community", "graduates"] },
-  { id: "events", label: "Events and volunteering", pages: ["events", "volunteer"] },
+  { id: "events", label: "Events and volunteering", pages: ["events", "volunteer", "outreach"] },
   { id: "giving", label: "Giving", pages: ["giving", "sponsor", "impact", "shop"], also: { page: "shop", label: "Giving and shop" } },
   { id: "help", label: "Help and account", pages: ["book", "help", "account"] },
 ];

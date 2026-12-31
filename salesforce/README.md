@@ -1401,6 +1401,17 @@ them out (or enters them), and approved hours go on a certificate for the volunt
 - Deploy order: the fields and the new `Check_In_Method__c` value, the three classes with `WCF_AppEvents`, `WCF_MemberEvents`, `WCF_AppTodo` and
   the tests in one go, then `WCF_Volunteer_Staff` and `WCF_Member_Service`, then the app.
 
+### Outreach volunteers (Seth, Dec 31 2026)
+Senior volunteers who do outreach record it in their app account. They are not Salesforce users.
+- `objects/WCF_Outreach_Volunteer__c` (one a person, named or stopped), `objects/WCF_Volunteer_Task__c` (a task from WCF or their own; `Inquiry__c` when it is a follow-up staff handed over) and `objects/WCF_Volunteer_Outreach__c`
+  (one time they reached out). Nothing is deleted: a record or task taken off is marked. No permission set reads the fields; the classes do, after their checks.
+- `classes/WCF_OutreachVolunteers.cls` has the rules both sides share. `classes/WCF_MemberOutreach.cls` is `/wcfmemberoutreach/v1/*` for the member service user: `mine`, POST `agree`, `save`, `remove`, `task`, `done`, `drop`, `back`.
+  `classes/WCF_AppOutreachVolunteers.cls` is `/wcfapp/v1/outreach-volunteers/*` for staff: `list`, `person`, `hand`, POST `add`, `end`, `task`, `hand`, `takeback`, `handled`. Super admins and the community relations track only, never one's own record.
+- An inquiry can go to a volunteer only when its reason is Website Inquiry, Partnership Inquiry or Volunteer Application, it is open, the person isn't in a program (an inquiry that only shares its email address with one counts) and isn't marked
+  do not contact. All of it is asked again each time the volunteer opens the page.
+- `WCF_AppApi` adds `withVolunteer` to open follow-ups, `WCF_MemberEvents` `outreach` to `me`, and `WCF_AppTodo` has the area `volunteerOutreach`.
+- Test: `WCF_OutreachVolunteersTest`. Deploy order: the three objects, the classes and tests in one go, then `WCF_App_User` and `WCF_Member_Service`, then the app.
+
 ## Member service user (sandbox first)
 Members have no Salesforce login, so the app reads their steps as one integration user.
 1. User "WCF App Member Service": license Salesforce Integration, profile "Minimum Access - API Only

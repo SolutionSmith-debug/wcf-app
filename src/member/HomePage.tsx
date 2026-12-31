@@ -24,6 +24,7 @@ import { OutLink, longDay, useMemberRead } from "./parts";
 import { JourneyBar } from "./Journey";
 import { needsZoomTest } from "./ZoomTest";
 import { EventsPeek } from "./Events";
+import type { MyOutreach } from "../lib/volunteer-outreach";
 import { Finish } from "./Finish";
 import { QuickPractice } from "./QuickPractice";
 import { ToDo } from "./ToDo";
@@ -37,9 +38,10 @@ type Cohort = NonNullable<MemberClass["cohort"]>;
  * community: the member community is switched on here, so there may be something new in it.
  * book: the workbook in the lessons is switched on here, so WCF may have answered a question.
  * times: calls with WCF can be booked here.
+ * outreach: WCF named them an outreach volunteer, so they may have tasks.
  */
-export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community, book, times }: {
-  onEnd: (why: string) => void; dog: HandlerInfo | null; dogDown: boolean; onDogRetry: () => void; applyOpen: boolean; community: boolean; book: boolean; times: boolean;
+export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community, book, times, outreach }: {
+  onEnd: (why: string) => void; dog: HandlerInfo | null; dogDown: boolean; onDogRetry: () => void; applyOpen: boolean; community: boolean; book: boolean; times: boolean; outreach: boolean;
 }) {
   const home = useMemberRead(memberApi.home, onEnd);
   const mine = useMemberRead(memberApi.myClass, onEnd);
@@ -56,6 +58,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
   const feeding = useMemberRead(dog?.handler ? memberApi.dogFeeding : noFeeding, onEnd);
   const oneOnOne = useMemberRead(dog?.handler ? memberApi.trainingSessions : noSessions, onEnd);
   const calls = useMemberRead(times ? memberApi.booking : noBookings, onEnd);
+  const reach = useMemberRead<Pick<MyOutreach, "named" | "agreed" | "tasks">>(outreach ? memberApi.outreach : noOutreach, onEnd);
   const modules = training.data?.handler ? training.data.modules : [];
   const count = modules.length ? { done: modules.filter((m) => m.state === "done").length, total: modules.length } : null;
   const data = home.data, k = mine.data?.cohort ?? null;
@@ -81,9 +84,10 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
     bookings: calls.data?.bookings,
     needsZoom: mine.data ? needsZoomTest(mine.data) : false,
     rate,
+    outreach: reach.data ?? undefined,
     needsPhoto: photo.data?.photo === false,
   }, todayEt());
-  const reads = [home, mine, att, checks, photo, training, oneOnOne, feeding, wrote, news, asked, dates, buddies, calls];
+  const reads = [home, mine, att, checks, photo, training, oneOnOne, feeding, wrote, news, asked, dates, buddies, calls, reach];
   // The day someone finishes, the menu folds Resiliency for them, once (Seth, Dec 23 2026). Only when Salesforce says where they are.
   const stage = data?.tracks.find((t) => t.key === "resiliency")?.stage;
   useEffect(() => { if (stage) memberMenu.change((m) => foldOnce(m, "resiliency", stage === "finished")); }, [stage]);
@@ -174,6 +178,7 @@ const noWorkbook = () => Promise.resolve(NO_WORKBOOK);
 const noTraining = () => Promise.resolve(NOT_A_HANDLER);
 const NO_SESSIONS: MemberTrainingSessions = { topics: [], dogs: [], sessions: [] };
 const noSessions = () => Promise.resolve(NO_SESSIONS);
+const noOutreach = () => Promise.resolve({ named: false, agreed: false, tasks: [] });
 const NO_FEEDING: MemberFeeding = { dogs: [], foods: [] };
 const noFeeding = () => Promise.resolve(NO_FEEDING);
 const noBookings = (): Promise<MemberBookings> => Promise.resolve({ kinds: [], bookings: [] });
