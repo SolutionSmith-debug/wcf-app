@@ -2,10 +2,9 @@
 // (WCF_MemberOutreach and WCF_AppOutreachVolunteers). One set for both sides, so what the sample volunteer records shows on the staff
 // pages. Riley Sample is the sample supporter's own sign-in. Nobody here is real.
 
-import { mockName } from "./events-mock";
-import { mockInquiry, mockInquiryNote } from "./mock";
-import { sampleDay } from "./member-events";
+import { mockInquiry, mockInquiryNote, withVolunteer } from "./mock";
 import { SalesforceError } from "./salesforce";
+import { todayEt } from "../src/lib/format";
 import { VOLUNTEER_TERMS } from "../src/lib/member-events";
 import { canHand, dayFrom, type OutreachInput, type OutreachWith, type TaskInput } from "../src/lib/volunteer-outreach";
 
@@ -14,6 +13,9 @@ interface Named { contact: string; active: boolean; since: string; endedOn: stri
 interface Task { id: string; contact: string; title: string; details: string | null; due: string | null; fromWcf: boolean; inquiry: string | null; since: string; doneOn: string | null; note: string | null; gone: boolean }
 interface Entry extends OutreachInput { id: string; contact: string; task: string | null; since: string; handledOn: string | null; handledBy: string | null; gone: boolean }
 
+/** Who the sample people are: outreach-volunteers.ts hands it over. This file is read while the member side still loads, so it needs little from others. */
+export const names: { of: (contact: string) => string | null } = { of: () => null };
+const sampleDay = (n: number): string => dayFrom(todayEt(), n);
 const ME = "Sample Staff", RILEY = "003SAMPLE0000009";
 let set: { named: Named[]; tasks: Task[]; entries: Entry[] } | null = null, made = 0;
 const id = (p: "task" | "entry"): string => `${p === "task" ? "a1T" : "a1E"}SAMPLE${String(++made).padStart(6, "0")}`;
@@ -52,7 +54,7 @@ function build() {
   };
 }
 const store = () => (set ??= build());
-const nameOf = (contact: string): string => (contact === RILEY ? "Riley Sample" : mockName(contact) ?? "Sample Volunteer");
+const nameOf = (contact: string): string => (contact === RILEY ? "Riley Sample" : names.of(contact) ?? "Sample Volunteer");
 const recordOf = (contact: string): Named | null => store().named.find((v) => v.contact === contact) ?? null;
 /** The sample supporter's menu has the page (worker/member-me.ts). */
 export const sampleNamed = (contact: string): boolean => recordOf(contact)?.active === true;
@@ -172,7 +174,7 @@ export function sampleStaffList(): Raw {
   };
 }
 export function sampleOne(contact: string): Raw {
-  if (contact !== RILEY && !mockName(contact)) throw no(404, "not_found");
+  if (contact !== RILEY && !names.of(contact)) throw no(404, "not_found");
   const v = recordOf(contact), shown = (t: Task): Raw => { const q = inquiryOf(t); return { ...taskOut(t), inquiry: t.inquiry && { name: q?.name ?? null, reason: q?.reason ?? null } }; };
   return {
     personId: contact, name: nameOf(contact), email: `${nameOf(contact).split(" ")[0].toLowerCase()}@example.org`, named: v && { active: v.active, since: v.since, endedOn: v.endedOn },
@@ -183,6 +185,7 @@ export function sampleOne(contact: string): Raw {
 const holding = (outreach: string): Task | null => store().tasks.find((t) => t.inquiry === outreach && !t.doneOn && !t.gone && sampleNamed(t.contact)) ?? null;
 /** The name of whoever has each follow-up, for the staff lists (WCF_AppApi.withVolunteer). */
 export const sampleHolder = (outreach: string): string | null => { const t = holding(outreach); return t && nameOf(t.contact); };
+withVolunteer.of = sampleHolder;
 export function sampleHand(outreach: string): Raw {
   const q = mockInquiry(outreach), t = holding(outreach);
   if (!q) throw no(404, "not_found");

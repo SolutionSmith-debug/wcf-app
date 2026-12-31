@@ -1,7 +1,6 @@
 // Built-in SAMPLE data for local development only (DEV_MOCK=1 on localhost).
 // Every person here is fictional. Nothing in this file is ever served from a real host.
 
-import { sampleHolder } from "./outreach-sample";
 import { SAMPLE_JPEG } from "./photo-data";
 import { SalesforceError } from "./salesforce";
 import { phoneDigits } from "../src/lib/phone-digits";
@@ -119,7 +118,7 @@ function toItem(o: MockOutreach): WorkItem {
     assignedToId: o.assignedToId ?? null, assignedToName: staffName(o.assignedToId),
     mine: o.assignedToId === ME, followUpOn: o.followUpOn ?? null,
     phone: o.phone ?? PEOPLE[o.personId ?? ""]?.phone ?? null, email: o.email ?? PEOPLE[o.personId ?? ""]?.email ?? null,
-    trying: o.trying ?? null, withVolunteer: sampleHolder(o.id),
+    trying: o.trying ?? null, withVolunteer: withVolunteer.of(o.id),
   };
 }
 
@@ -220,7 +219,7 @@ export function mockPerson(id: string, track: TrackKey | null = null): PersonDat
     outreach: mine.map((o) => ({
       id: o.id, ref: o.ref, reason: o.reason, status: o.status, openedOn: iso(o.openedDaysAgo),
       lastUpdateOn: o.lastUpdateDaysAgo === null ? null : iso(o.lastUpdateDaysAgo), lastUpdateBy: o.lastUpdateBy,
-      log: o.log, open: OPEN(o), trying: o.trying ?? null, withVolunteer: sampleHolder(o.id),
+      log: o.log, open: OPEN(o), trying: o.trying ?? null, withVolunteer: withVolunteer.of(o.id),
       assignedToId: o.assignedToId ?? null, assignedToName: staffName(o.assignedToId), followUpOn: o.followUpOn ?? null,
       memberNote: o.memberNote ?? null,
     })),
@@ -248,6 +247,9 @@ function logLine(o: MockOutreach, what: string): void {
   const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
   o.log.unshift(`${stamp} | Sample Staff | ${what}`);
 }
+
+/** Which outreach volunteer has an inquiry, by name. outreach-sample.ts fills it in: this file is read early, so it must not need that one. */
+export const withVolunteer: { of: (outreach: string) => string | null } = { of: () => null };
 
 /** An inquiry as an outreach volunteer may see it (worker/outreach-sample.ts). program = WCF has that person in one, so it stays with staff. */
 export function mockInquiry(id: string) {

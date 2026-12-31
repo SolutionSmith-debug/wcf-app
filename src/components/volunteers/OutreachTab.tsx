@@ -47,12 +47,10 @@ function People({ rows }: { rows: OutreachPerson[] }) {
         <ul className="rows">
           {shown.map((p) => (
             <li key={p.personId}>
-              <span className="row-main">
-                {p.own ? <strong>{p.name}</strong> : <a className="link-btn" href={volunteerHref(p.personId)} onClick={onLink}>{p.name}</a>}
-                <span className="row-meta ov-facts">{facts(p)}</span>
-              </span>
+              {p.own ? <strong>{p.name}</strong> : <a className="link-btn" href={volunteerHref(p.personId)} onClick={onLink}>{p.name}</a>}
               {p.active && !p.account && <span className="tag">No account yet</span>}
               {p.late > 0 && <span className="tag-overdue">{p.late} late</span>}
+              <span className="row-meta ov-facts">{facts(p)}</span>
             </li>
           ))}
         </ul>

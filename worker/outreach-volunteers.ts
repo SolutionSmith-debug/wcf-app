@@ -19,18 +19,20 @@
 import { Hono } from "hono";
 import { accountStatus } from "./accounts";
 import { useMock } from "./data";
+import { mockName } from "./events-mock";
 import { list, obj, unreadable } from "./fitness-data";
 import { handleSfError, jsonObject, requireAppWrite, requireSession, validId, type C } from "./guard";
 import { todayEt } from "./member-data";
 import { agreedNow, line, ymd } from "./member-events";
 import { cleanTask, dueFrom, nothing, shapeEntry, shapeLists, shapeTask, shapeTotals, typed, whole } from "./outreach-data";
-import { sampleHand, sampleOne, sampleStaff, sampleStaffList } from "./outreach-sample";
+import { names, sampleHand, sampleOne, sampleStaff, sampleStaffList } from "./outreach-sample";
 import { SalesforceError, apex } from "./salesforce";
 import { sampleOnce, saveKey } from "./save-key";
 import { audit } from "./session";
 import type { Env, Vars } from "./types";
 import { OUTREACH_MAX, type HandOver, type OutreachStaffList, type OutreachVolunteer } from "../src/lib/volunteer-outreach";
 
+names.of = mockName;
 const PATH = "/outreach-volunteers";
 type Raw = Record<string, unknown>;
 const mock = (c: C) => useMock(c.env, c.req.url);

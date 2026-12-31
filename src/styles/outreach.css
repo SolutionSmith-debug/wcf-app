@@ -24,7 +24,7 @@
 .ov-done .rows { margin-top: 8px; }
 
 /* The staff side. */
-.ov-facts { display: block; margin-top: 4px; }
+.ov-facts { flex: 1 0 100%; margin-top: 2px; }
 .ov-day input { max-width: 240px; }
 .ov-hand { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); }
 .ov-hand > p { margin: 0; }
