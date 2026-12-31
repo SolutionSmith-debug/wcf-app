@@ -557,6 +557,16 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - `WCF_AppTodo` shows admins how many are new (area `feedback`).
 - Deploy order: the object, the three classes with `WCF_AppTodo`, `WCF_FeedbackTest`, `WCF_AppTodoTest` and `WCF_PersonMergeTest`, then the class access in `permissionsets/WCF_App_User` and `permissionsets/WCF_Member_Service`.
 
+## Documents for dogs and programs (Seth, Dec 31 2026)
+- **WCF_AppDocuments**: `/wcfappdocs/v1/*`. GET `list?place=` (dogs, resiliency, k9 or community), `dog?place=`, `file?place=&doc=&version=`; POST `add` and `newer` (the file is the body), `save`, `off`, `back`. Every answer to a
+  change is the whole list. A dog's documents need what `WCF_Handler_Uploads` gives; a program's need its track, or no track and that program's records (`WCF_AppTracks.opens`). Checked on every call; then files are read
+  and written in system mode, because a File follows its record and not whoever added it.
+- The document is the Salesforce File. On a dog it is linked to the `Dog__c` record, so it is the same one as in that record's Files. **WCF_Document__c** has one record for each document staff added or changed in the app
+  (`File_Id__c`), with its kind, dates and note, and who took it off. It is private and no permission set opens it, so it is reached only through the class. A Salesforce administrator can still read it.
+- Taking a document off removes its link to the dog; the File stays on `WCF_Document__c`. A File deleted in Salesforce is gone from the app too. `Save_Key__c` keeps a press that was sent twice from being saved twice.
+- `WCF_Handler_Uploads` now reads vaccinations and vet visits (dates, what and why only), for "Shots and vet visits on record".
+- Deploy order: the object, `WCF_AppDocuments` with `WCF_AppDocumentsTest` and `WCF_BoardShare` with `WCF_AppBoardTest`, then `WCF_Handler_Uploads` and the class access in `permissionsets/WCF_App_User`. No records to load.
+
 ## State registrations (Seth and A.J., Dec 28 2026)
 - **WCF_AppRegistrations**: `/wcfapp/v1/registrations/*`. GET `list`, `one?id=`; POST `save`, `filed`, `unfile`. Super admins only (`WCF_Admins.SUPER_PERM`), checked on every call.
   `waiting()` gives `WCF_AppTodo` the area `registrations`, and is null for everyone else.

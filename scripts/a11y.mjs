@@ -893,6 +893,8 @@ const memberSteps = (t) => [
     await t.page.getByRole("button", { name: /^Earlier versions/ }).last().click();
     await t.page.$$eval("details.fold", (ds) => ds.forEach((x) => { x.open = true; }));
     await t.page.waitForSelector(".doc-old");
+    // Else the bar at the top covers half of a button.
+    await t.page.evaluate(() => scrollTo(0, 0));
   }],
   ["/service-dog/dogs?tab=family (two dogs picked)", async () => {
     await t.go("/service-dog/dogs?tab=family");
