@@ -99,7 +99,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
           unsure={dogDown || reads.some((r) => r.problem === "down")}
           onRetry={() => { for (const r of reads) if (r.problem === "down") r.retry(); if (dogDown) onDogRetry(); }} />
       )}
-      {applyOpen && data && !data.tracks.some((t) => t.key === "k9") && (
+      {applyOpen && data && !dog?.handler && !data.tracks.some((t) => t.key === "k9") && (
         <p className="apply-line"><a className="btn-line" href="/member/apply" onClick={onLink}>Apply for a service dog</a> <span className="hint">Fill it in a little at a time. We save your answers as you go.</span></p>
       )}
       <CommunityNews n={news.data} />

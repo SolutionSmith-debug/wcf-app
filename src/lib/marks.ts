@@ -38,7 +38,7 @@ export const groupMark = (id: string): MarkName | undefined => GROUP[id];
 
 /** Every member page. */
 const MEMBER: Record<string, MarkName> = {
-  home: "home", fitness: "dumbbell", leaderboard: "bars", dog: "malinois", dogHealth: "malinois", dogFood: "malinois", dogFeeding: "malinois", labs: "page", practice: "malinois", training: "malinois", oneOnOne: "malinois", dogLessons: "malinois", dogTag: "malinois",
+  home: "home", fitness: "dumbbell", leaderboard: "bars", apply: "malinois", dog: "malinois", dogHealth: "malinois", dogFood: "malinois", dogFeeding: "malinois", labs: "page", practice: "malinois", training: "malinois", oneOnOne: "malinois", dogLessons: "malinois", dogTag: "malinois",
   class: "peak", workbook: "page", checks: "clipboard", checkin: "clipboard", certificate: "peak", community: "chat", messages: "chat", fromWcf: "chat", graduates: "people",
   events: "calendar", pass: "calendar", volunteer: "heart", giving: "heart", sponsor: "heart", impact: "bars", shop: "bag", help: "help", feedback: "chat", account: "person", photo: "camera",
 };
