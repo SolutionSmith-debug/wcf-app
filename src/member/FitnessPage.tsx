@@ -11,6 +11,7 @@ import {
   type Effort, type FitnessItem, type FitnessKind, type FitnessShare, type FitnessTab, type LoggedWorkout, type MemberFitness,
 } from "../lib/fitness";
 import { todayEt } from "../lib/format";
+import { eventNamed, sendHref, type LeaderEvent } from "../lib/leaderboard";
 import { minutesText } from "../lib/practice";
 import { navigate, onLink } from "../lib/router";
 import type { LiftPlace } from "../lib/lifting";
@@ -42,7 +43,7 @@ type Change = (f: (d: MemberFitness) => MemberFitness) => void;
  * "Fitness" (Seth and A.J., Dec 23 2026: "a workout log … branded types of workouts … challenges … recipes"). The log is
  * the member's own: nobody at WCF sees any of it unless they turn sharing on, and then only days and minutes a week.
  */
-export function FitnessPage({ tab, athlete, lift, mine, community, onEnd }: { tab: FitnessTab; athlete?: string; lift?: LiftPlace; mine?: MinePlace; community: boolean; onEnd: (why: string) => void }) {
+export function FitnessPage({ tab, athlete, send, lift, mine, community, onEnd }: { tab: FitnessTab; athlete?: string; send?: string; lift?: LiftPlace; mine?: MinePlace; community: boolean; onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.fitness, onEnd);
   const [data, setData] = useState<MemberFitness | null>(null);
   useEffect(() => { if (r.data) setData(r.data); }, [r.data]);
@@ -65,7 +66,7 @@ export function FitnessPage({ tab, athlete, lift, mine, community, onEnd }: { ta
     </>
   );
   // Programs go deep, so they have their own page, their own data, and their own title below the first page.
-  if (tab === "leaderboard") return <LeaderboardPage tabs={top} who={athlete} onEnd={onEnd} />;
+  if (tab === "leaderboard") return <LeaderboardPage tabs={top} who={athlete} send={send} onEnd={onEnd} />;
   if (tab === "stretch") return <LiftingPage place={undefined} stretch tabs={top} onDid={did} onAdded={setAdded} onEnd={onEnd} />;
   if (tab === "programs") return <LiftingPage place={lift} tabs={top} onDid={did} onAdded={setAdded} onEnd={onEnd} />;
   if (tab === "mine") return <MyWorkoutsPage place={mine ?? {}} tabs={top} community={community} fit={data} fitProblem={r.problem} fitRetry={r.retry} added={added} onPlanned={planned} onDid={did} onEnd={onEnd} />;
@@ -113,6 +114,8 @@ function LogForm({ activities, doing, onAdded, onDone }: { activities: string[];
   const [minutes, setMinutes] = useState(doing?.minutes ? String(doing.minutes) : "");
   const [effort, setEffort] = useState<Effort | null>(null);
   const [note, setNote] = useState("");
+  // What they just logged has a leaderboard: the log never goes there, so say where to send it.
+  const [ranked, setRanked] = useState<LeaderEvent | null>(null);
   const a = useAction(fitnessError);
   const id = useId(), f = (n: string) => `${id}-${n}`;
   const head = useRef<HTMLHeadingElement>(null);
@@ -121,11 +124,13 @@ function LogForm({ activities, doing, onAdded, onDone }: { activities: string[];
 
   const save = (e: FormEvent) => {
     e.preventDefault();
+    setRanked(null);
     const n = Number(minutes.trim());
     if (!activity) return a.setMsg({ ok: false, text: "Choose what you did." });
     if (!Number.isInteger(n) || n < 1 || n > MINUTES_MAX) return a.setMsg({ ok: false, text: `Type how many minutes, from 1 to ${MINUTES_MAX}.` });
     void a.run(async () => {
       const { entry } = await memberApi.logWorkout({ date, activity, minutes: n, effort, note: note.trim() || null, workout: doing?.ref || null });
+      setRanked((doing && eventNamed(doing.title)) ?? null);
       onAdded(entry);
       setActivity("");
       setMinutes("");
@@ -140,6 +145,7 @@ function LogForm({ activities, doing, onAdded, onDone }: { activities: string[];
       <div className="panel-head"><h2 id={f("h")} ref={head} tabIndex={-1}>Log a workout</h2></div>
       <form className="stack" onSubmit={save} noValidate>
         <Message msg={a.msg} />
+        {ranked && a.msg?.ok && <p>{ranked.label} has a leaderboard. Your log never goes there by itself, so send your result if you want to be on it. <a className="go" href={sendHref(ranked.key)} onClick={onLink}>Send your result</a></p>}
         {doing && !a.msg?.ok && <p className="notice-plain">You&rsquo;re logging <strong>{doing.title}</strong>. <button type="button" className="link-btn" onClick={onDone}>Log something else</button></p>}
         <div className="field">
           <label htmlFor={f("a")}>What you did</label>
@@ -241,16 +247,20 @@ function Workouts({ list, onDid, onAdded }: { list: FitnessItem[]; onDid: (i: Fi
       <p className="lede-sub">Workouts from WCF. Do one your way and log it, or add it to your workouts to do it each week.</p>
       {list.length === 0 && <p className="notice-plain">Nothing here yet. You can still log any workout of your own. <a className="go" href="/member/fitness" onClick={onLink}>Open My log</a></p>}
       <ul className="fit-list">
-        {shown.map((i) => (
+        {shown.map((i) => {
+          const e = eventNamed(i.title);
+          return (
           <li key={i.ref}>
             <FitnessCard item={i} tag={i.days ? "In your workouts" : undefined}>
               <div className="row-actions">
                 <AddPlan item={i} weeks={null} onAdded={onAdded} />
                 <button type="button" className="btn-line" onClick={() => onDid(i)}>I did this<span className="sr-only">: {i.title}</span></button>
+                {e && <a className="btn-line" href={sendHref(e.key)} onClick={onLink}>Send to the leaderboard<span className="sr-only">: {i.title}</span></a>}
               </div>
             </FitnessCard>
           </li>
-        ))}
+          );
+        })}
       </ul>
       {more}
       <Careful />

@@ -1,7 +1,7 @@
 // The page's calls for Team chat (worker/team-chat.ts).
 import { ApiError, errorText, staffSend } from "./api";
 import { saveOnce } from "./save-once";
-import type { ChatData, ChatSaved, ChatView, NewMessage, NewTask } from "./team-chat";
+import type { ChatData, ChatList, ChatSaved, ChatView, NewMessage, NewTask } from "./team-chat";
 
 /** Fired when this person has seen what was new, with how many are left, so the header's count follows. */
 export const CHAT_SEEN_EVENT = "wcf:chat-seen";
@@ -21,7 +21,7 @@ export const chatApi = {
   task: (id: string, t: NewTask) => saveOnce(`team-chat-task:${id}`, t, (key) => post<ChatSaved>(`${one(id)}/task`, t, key)),
   done: (id: string, done: boolean) => post<ChatSaved>(`${one(id)}/done`, { done }),
   remove: (id: string) => post<{ ok: true }>(`${one(id)}/remove`, {}),
-  read: (at: string, board: boolean) => post<{ news: number }>("/read", { at, board }).then((r) => sayNews(r.news)),
+  read: (at: string, list: ChatList) => post<{ news: number }>("/read", { at, list }).then((r) => sayNews(r.news)),
 };
 
 export function chatErrorText(e: unknown): string {

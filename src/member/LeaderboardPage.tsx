@@ -1,16 +1,17 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useFirst } from "../components/FirstRows";
+import { Icon } from "../components/Icon";
 import { Careful } from "../components/LiftViews";
 import { ApiError } from "../lib/api";
 import { todayEt } from "../lib/format";
 import {
-  BACK_REASONS, EVENT_GROUPS, LEADER_BACK_DAYS, LEADER_EVENTS, LEADER_LISTS, LEADER_REFUSALS, LEADER_TERMS, PROOF_VIDEO_BYTES, SHOW_FULL, TEST_NOTE, clock, eventOf, isLeaderRefusal, markOk, markText, resultsHref, resultsOf,
+  BACK_REASONS, EVENT_GROUPS, LEADER_BACK_DAYS, LEADER_EVENTS, LEADER_LISTS, LEADER_REFUSALS, LEADER_TERMS, PROOF_VIDEO_BYTES, SHOW_FULL, TEST_NOTE, clock, eventOf, isLeaderRefusal, markOk, markText, resultsHref, resultsOf, sendHref,
   type LeaderBoard, type LeaderEvent, type LeaderList, type LeaderRow, type MemberLeaders, type MyResult, type ResultInput,
 } from "../lib/leaderboard";
 import { cleanVideo } from "../lib/mp4";
-import { onLink } from "../lib/router";
+import { onLink, restate } from "../lib/router";
 import { MY_PHOTO_URL, leaderVideoUrl, memberApi, memberError, peerPhotoUrl } from "./api";
-import { Avatar, Check, Message, OutLink, fullDate, longDay, useAction, useMemberRead } from "./parts";
+import { Avatar, Check, Message, OutLink, Wrong, fullDate, longDay, useAction, useMemberRead, wrongProps } from "./parts";
 import { wholeJpeg } from "./photo-crop";
 import { guessType } from "./upload";
 
@@ -33,16 +34,49 @@ function leaderError(e: unknown): string {
   return memberError(e);
 }
 
+type Read = ReturnType<typeof useMemberRead<MemberLeaders>>;
+
 /**
  * One leaderboard for every member, in a program or not (Seth, Dec 24 2026). Nothing shows to anyone else until WCF has seen the proof and approved it. It never reads the workout log.
  * who: one person's results page instead (Seth and A.J., Dec 24 2026), with the videos they chose to show.
+ * send: the page to send a result for that event (Seth, Dec 31 2026). All three share one read, and the exercise and list last picked.
  */
-export const LeaderboardPage = ({ tabs, who, onEnd }: { tabs: ReactNode; who?: string; onEnd: (why: string) => void }) =>
-  who === undefined ? <>{tabs}<Leaders onEnd={onEnd} /></> : <Results key={who} who={who} onEnd={onEnd} />;
+export function LeaderboardPage({ tabs, who, send, onEnd }: { tabs: ReactNode; who?: string; send?: string; onEnd: (why: string) => void }) {
+  const r = useMemberRead(memberApi.leaders, onEnd);
+  const [key, setKey] = useState(eventOf(send)?.key ?? LEADER_EVENTS[0]!.key), [list, setList] = useState<LeaderList | null>(null);
+  useEffect(() => { if (eventOf(send)) setKey(send!); }, [send]);
+  if (who !== undefined) return <Results key={who} who={who} r={r} />;
+  if (send !== undefined) return <SendPage e={eventOf(send) ?? eventOf(key)!} list={list} r={r} />;
+  return <>{tabs}<Leaders e={eventOf(key)!} list={list} onEvent={setKey} onList={setList} r={r} /></>;
+}
 
-function Results({ who, onEnd }: { who: string; onEnd: (why: string) => void }) {
-  const r = useMemberRead(memberApi.leaders, onEnd), all = r.data ? resultsOf(r.data.boards, who) : [], p = all[0];
-  if (!r.data) return <><h1>Results</h1>{r.problem === "off" ? <p className="notice-plain">This page isn&rsquo;t open yet.</p> : r.problem ? <p className="error" role="alert">We can&rsquo;t show this right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p> : <p className="empty">Loading…</p>}</>;
+/** What stands in for a page that has nothing to show yet. */
+const NotYet = ({ r }: { r: Read }) => (r.problem === "off" ? <p className="notice-plain">This page isn&rsquo;t open yet.</p>
+  : r.problem ? <p className="error" role="alert">We can&rsquo;t show this right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p> : <p className="empty">Loading…</p>);
+
+/** What to be on the leaderboard for. */
+function EventPick({ label, value, onPick }: { label: string; value: string; onPick: (key: string) => void }) {
+  const id = useId();
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <select id={id} value={value} onChange={(x) => onPick(x.target.value)}>
+        {EVENT_GROUPS.map((g) => <optgroup key={g} label={g}>{LEADER_EVENTS.filter((x) => x.group === g).map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</optgroup>)}
+      </select>
+    </div>
+  );
+}
+
+/** What just happened, and the page moves to it. */
+function Said({ text }: { text: string | null }) {
+  const box = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (text) box.current?.focus(); }, [text]);
+  return text ? <p ref={box} tabIndex={-1} className="notice-ok" role="status">{text}</p> : null;
+}
+
+function Results({ who, r }: { who: string; r: Read }) {
+  const all = r.data ? resultsOf(r.data.boards, who) : [], p = all[0];
+  if (!r.data) return <><h1>Results</h1><NotYet r={r} /></>;
   if (!p) return <><h1>No results here</h1><p>This person has nothing on the leaderboard right now.</p></>;
   return (
     <>
@@ -71,45 +105,59 @@ function Shown({ x }: { x: LeaderRow & { event: string; list: LeaderList } }) {
   );
 }
 
-function Leaders({ onEnd }: { onEnd: (why: string) => void }) {
-  const r = useMemberRead(memberApi.leaders, onEnd), d = r.data;
-  const [key, setKey] = useState("squat");
-  const [list, setList] = useState<LeaderList | null>(null);
-  const [sending, setSending] = useState(false);
-  const [said, setSaid] = useState<string | null>(null);
-  const id = useId(), e = eventOf(key)!, box = useRef<HTMLParagraphElement>(null);
-  useEffect(() => { if (said) box.current?.focus(); }, [said]);
-  if (r.problem === "off") return <p className="notice-plain">This page isn&rsquo;t open yet.</p>;
-  if (!d) return r.problem ? <p className="error" role="alert">We can&rsquo;t show this right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p> : <p className="empty">Loading…</p>;
+function Leaders({ e, list, onEvent, onList, r }: { e: LeaderEvent; list: LeaderList | null; onEvent: (key: string) => void; onList: (l: LeaderList) => void; r: Read }) {
+  const d = r.data, [said, setSaid] = useState<string | null>(null);
+  if (!d) return <NotYet r={r} />;
   // The list they are on themselves comes first; before that, whichever they last picked.
   const on = list ?? d.mine[0]?.list ?? "Women";
-  const pick = (k: string) => { setKey(k); setSending(false); setSaid(null); };
-  const done = (text: string) => { setSending(false); setSaid(text); r.retry(); };
-  const mine = <Mine d={d} onDone={done} />;
-  if (!d.open) return <><p className="notice-plain">{LEADER_REFUSALS.no_board}</p>{said && <p ref={box} tabIndex={-1} className="notice-ok" role="status">{said}</p>}{d.mine.length > 0 && mine}</>;
+  const mine = <Mine d={d} onDone={(text) => { setSaid(text); r.retry(); }} />;
+  if (!d.open) return <><p className="notice-plain">{LEADER_REFUSALS.no_board}</p><Said text={said} />{d.mine.length > 0 && mine}</>;
   return (
     <>
       <p className="lede-sub">Best results from WCF members. Everyone with a WCF account can see them. WCF checks proof of every one before it goes up. Open a name to see all of that person&rsquo;s results.</p>
-      {said && <p ref={box} tabIndex={-1} className="notice-ok" role="status">{said}</p>}
+      <Said text={said} />
+      <p><a className="btn-red" href={sendHref(e.key)} onClick={onLink}><Icon name="bars" />Send your result<span className="sr-only">: {e.label}</span></a></p>
       <div className="lead-pick">
-        <div className="field">
-          <label htmlFor={id}>Leaderboard</label>
-          <select id={id} value={key} onChange={(x) => pick(x.target.value)}>
-            {EVENT_GROUPS.map((g) => <optgroup key={g} label={g}>{LEADER_EVENTS.filter((x) => x.group === g).map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</optgroup>)}
-          </select>
-        </div>
+        <EventPick label="Leaderboard" value={e.key} onPick={(k) => { onEvent(k); setSaid(null); }} />
         <div className="quick" role="group" aria-label="Which list">
-          {LEADER_LISTS.map((l) => <button key={l} type="button" className="chip" aria-pressed={l === on} onClick={() => setList(l)}>{l}</button>)}
+          {LEADER_LISTS.map((l) => <button key={l} type="button" className="chip" aria-pressed={l === on} onClick={() => onList(l)}>{l}</button>)}
         </div>
       </div>
-      <Board key={`${key}${on}`} e={e} list={on} board={d.boards.find((b) => b.event === key && b.list === on)} />
-      {sending ? <SendForm key={key} e={e} list={on} onSent={() => done(`Sent. WCF will look at your proof, and your result shows under Your results until then.`)} onCancel={() => setSending(false)} /> : (
+      <Board key={`${e.key}${on}`} e={e} list={on} board={d.boards.find((b) => b.event === e.key && b.list === on)} />
+      <Rules e={e} />
+      {mine}
+    </>
+  );
+}
+
+/** One result for one event: what counts, then the form. One that already waits for WCF stands in the form's place, because only one can. */
+function SendPage({ e, list, r }: { e: LeaderEvent; list: LeaderList | null; r: Read }) {
+  const d = r.data, [said, setSaid] = useState<string | null>(null), [sent, setSent] = useState(false);
+  const top = <><h1>Send your result</h1><p className="lede-sub">For the WCF leaderboard. WCF staff look at your proof first, and nothing goes up until they approve it.</p></>;
+  if (!d) return <>{top}<NotYet r={r} /></>;
+  if (!d.open) return <><h1>Send your result</h1><p className="notice-plain">{LEADER_REFUSALS.no_board}</p></>;
+  const own = d.mine.filter((m) => m.event === e.key), waits = own.find((m) => m.state === "waiting"), up = own.find((m) => m.state === "posted"), back = own.find((m) => m.state === "back");
+  const say = (text: string, isSent: boolean) => { setSaid(text); setSent(isSent); r.retry(); };
+  return (
+    <>
+      {top}
+      <Said text={said} />
+      <div className="lead-pick"><EventPick label="What did you do?" value={e.key} onPick={(k) => { setSaid(null); setSent(false); restate(sendHref(k)); }} /></div>
+      {waits ? (
+        <section className="panel" aria-labelledby="waits-h">
+          <div className="panel-head"><h2 id="waits-h">Waiting for WCF</h2></div>
+          <p>Only one result can wait for each of these. To send a different one now, remove this one first.</p>
+          <ul className="sent"><Own m={waits} onDone={(text) => say(text, false)} /></ul>
+          <p><a className="go" href="/member/fitness/leaderboard" onClick={onLink}>See the leaderboard</a></p>
+        </section>
+      ) : !sent && (
         <>
           <Rules e={e} />
-          <button type="button" className="btn-red" onClick={() => { setSaid(null); setSending(true); }}>Send your result</button>
+          {up && <p className="notice-plain"><strong>On the leaderboard now:</strong> {markText(e, up.mark)}, {up.list.toLowerCase()}. Send one that beats it, and it takes that one&rsquo;s place once WCF approves it.</p>}
+          {!up && back?.reason && <p className="notice-plain"><strong>About your last one:</strong> {BACK_REASONS[back.reason]}</p>}
+          <SendForm key={e.key} e={e} list={list ?? d.mine[0]?.list ?? null} onSent={() => say("Sent. WCF will look at your proof. Once they approve it, your result goes on the leaderboard.", true)} onWaiting={r.retry} />
         </>
       )}
-      {mine}
     </>
   );
 }
@@ -169,68 +217,88 @@ async function ready(f: File, e: LeaderEvent): Promise<Proof | string> {
   return video ? { kind: "video", video, type, name: f.name } : VIDEO_NO;
 }
 
-function SendForm({ e, list, onSent, onCancel }: { e: LeaderEvent; list: LeaderList; onSent: () => void; onCancel: () => void }) {
-  const [on, setOn] = useState<LeaderList>(list), [date, setDate] = useState(todayEt());
+type Part = "mark" | "list" | "date" | "proof" | "agree";
+/** list: the one to start on, when we know it. onWaiting: Salesforce has one waiting already, perhaps from a press whose answer was lost. */
+function SendForm({ e, list, onSent, onWaiting }: { e: LeaderEvent; list: LeaderList | null; onSent: () => void; onWaiting: () => void }) {
+  const [on, setOn] = useState<LeaderList | null>(list), [date, setDate] = useState(todayEt());
   const [whole, setWhole] = useState(""), [seconds, setSeconds] = useState("");
   const [proof, setProof] = useState<Proof | null>(null), [opening, setOpening] = useState(false);
   const [agree, setAgree] = useState(false), [show, setShow] = useState(false), [sent, setSent] = useState(0);
   const a = useAction(leaderError), id = useId(), f = (n: string) => `${id}-${n}`;
-  const head = useRef<HTMLHeadingElement>(null), stop = useRef<AbortController | null>(null), latest = useRef(0);
-  useEffect(() => { head.current?.focus(); return () => stop.current?.abort(); }, []);
+  const stop = useRef<AbortController | null>(null), latest = useRef(0);
+  useEffect(() => () => stop.current?.abort(), []);
+  // Everything wrong with the form shows at once, each beside its box, and the page moves to the first one.
+  const [wrong, setWrong] = useState<Partial<Record<Part, string>>>({}), form = useRef<HTMLFormElement>(null), move = useRef(false);
+  useEffect(() => {
+    if (move.current) form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
+    move.current = false;
+  }, [wrong]);
+  const fixed = (p: Part) => setWrong(({ [p]: _, ...rest }) => rest);
   const time = e.measure === "time";
   const first = new Date(Date.parse(`${todayEt()}T12:00:00Z`) - LEADER_BACK_DAYS * 86_400_000).toISOString().slice(0, 10);
 
   const choose = async (x: File | undefined) => {
     const mine = ++latest.current;
     setProof(null);
-    a.setMsg(null);
+    fixed("proof");
     if (!x) return setOpening(false);
     setOpening(true);
     const r = await ready(x, e).catch(() => "That file can't be used. Choose another one.");
     if (mine !== latest.current) return;
     setOpening(false);
-    if (typeof r === "string") a.setMsg({ ok: false, text: r });
+    if (typeof r === "string") setWrong((w) => ({ ...w, proof: r }));
     else setProof(r);
   };
   const submit = (x: FormEvent) => {
     x.preventDefault();
-    const no = (text: string) => a.setMsg({ ok: false, text });
-    const digits = (s: string) => /^\d{1,4}$/.test(s.trim());
-    if (!digits(whole) || (time && (!/^\d{1,2}$/.test(seconds.trim()) || Number(seconds) > 59))) return no(time ? "Type your minutes, and your seconds from 0 to 59." : "Type your result as a whole number.");
+    const digits = (s: string) => /^\d{1,4}$/.test(s.trim()), no: typeof wrong = {};
     const mark = time ? Number(whole) * 60 + Number(seconds) : Number(whole);
-    if (!markOk(e, mark)) return no(`Check your result. This list takes ${markText(e, e.least)} to ${markText(e, e.most)}.`);
-    if (!proof) return no(e.proof === "video" ? "Choose a video of your lift." : "Choose a photo or video as proof.");
-    if (!agree) return no("Check the box to agree before you send.");
+    if (!digits(whole) || (time && (!/^\d{1,2}$/.test(seconds.trim()) || Number(seconds) > 59))) no.mark = time ? "Type your minutes, and your seconds from 0 to 59." : "Type your result as a whole number.";
+    else if (!markOk(e, mark)) no.mark = `Check your result. This list takes ${markText(e, e.least)} to ${markText(e, e.most)}.`;
+    if (!on) no.list = "Pick the list to go on.";
+    if (!date || date < first || date > todayEt()) no.date = `Pick a day in the last ${LEADER_BACK_DAYS} days.`;
+    if (!proof) no.proof = wrong.proof ?? (opening ? "Your file is still getting ready. Wait a moment, then send." : e.proof === "video" ? "Choose a video of your lift." : "Choose a photo or video as proof.");
+    if (!agree) no.agree = "Check the box to agree before you send.";
+    a.setMsg(null);
+    move.current = true;
+    setWrong(no);
+    if (!on || !proof || Object.keys(no).length) return;
     const v: ResultInput = { event: e.key, list: on, mark, date, show: show && proof.kind === "video", version: LEADER_TERMS.version };
     setSent(0);
     stop.current = new AbortController();
     const signal = stop.current.signal;
     void a.run(async () => {
-      if (proof.kind === "photo") await memberApi.sendPhotoProof(v, proof.jpeg);
-      else await memberApi.sendVideoProof(v, proof.video, proof.type, (n, all) => setSent(Math.floor((n / all) * 100)), signal);
+      try {
+        if (proof.kind === "photo") await memberApi.sendPhotoProof(v, proof.jpeg);
+        else await memberApi.sendVideoProof(v, proof.video, proof.type, (n, all) => setSent(Math.floor((n / all) * 100)), signal);
+      } catch (x) {
+        if (x instanceof ApiError && x.code === "waiting") onWaiting();
+        throw x;
+      }
       onSent();
     });
   };
   const number = (n: string, label: string, value: string, set: (s: string) => void) => (
-    <div><label htmlFor={f(n)}>{label}</label><input id={f(n)} type="text" inputMode="numeric" autoComplete="off" className="short" maxLength={4} value={value} onChange={(x) => set(x.target.value)} /></div>
+    <div><label htmlFor={f(n)}>{label}</label><input id={f(n)} aria-invalid={wrong.mark ? true : undefined} aria-describedby={wrong.mark ? `${f("m")}-e` : undefined} type="text" inputMode="numeric" autoComplete="off" className="short" maxLength={4} value={value} onChange={(x) => { set(x.target.value); fixed("mark"); }} /></div>
   );
   return (
     <section className="panel" aria-labelledby={f("h")}>
-      <div className="panel-head"><h2 id={f("h")} ref={head} tabIndex={-1}>Send your result: {e.label}</h2></div>
-      <form className="stack" noValidate onSubmit={submit}>
-        <Message msg={a.msg} />
-        <ul className="plain-list">{e.rules.map((x) => <li key={x}>{x}</li>)}</ul>
+      <div className="panel-head"><h2 id={f("h")}>Your {e.label} result</h2></div>
+      <form ref={form} className="stack" noValidate onSubmit={submit}>
+        <Wrong id={f("m")} text={wrong.mark} />
         <div className="lead-result field">
           {time ? <>{number("w", "Minutes", whole, setWhole)}{number("s", "Seconds", seconds, setSeconds)}</> : number("w", e.measure === "pounds" ? "Pounds" : "Points", whole, setWhole)}
         </div>
         <fieldset className="field">
           <legend>List to go on</legend>
-          <div className="radios">{LEADER_LISTS.map((l) => <label key={l} className={l === on ? "on" : undefined}><input type="radio" name={f("l")} checked={l === on} onChange={() => setOn(l)} />{l}</label>)}</div>
+          <Wrong id={f("l")} text={wrong.list} />
+          <div className="radios">{LEADER_LISTS.map((l) => <label key={l} className={l === on ? "on" : undefined}><input type="radio" name={f("l")} {...wrongProps(f("l"), wrong.list)} checked={l === on} onChange={() => { setOn(l); fixed("list"); }} />{l}</label>)}</div>
         </fieldset>
         <div className="field">
           <label htmlFor={f("d")}>Day you did it</label>
           <p className="hint" id={f("dh")}>Up to {LEADER_BACK_DAYS} days back.</p>
-          <input id={f("d")} type="date" min={first} max={todayEt()} aria-describedby={f("dh")} value={date} onChange={(x) => setDate(x.target.value)} />
+          <Wrong id={f("d")} text={wrong.date} />
+          <input id={f("d")} type="date" min={first} max={todayEt()} {...wrongProps(f("d"), wrong.date, f("dh"))} value={date} onChange={(x) => { setDate(x.target.value); fixed("date"); }} />
         </div>
         <div className="field">
           <label htmlFor={f("p")}>{e.proof === "video" ? "Video of the lift" : "Photo or video"}</label>
@@ -238,7 +306,8 @@ function SendForm({ e, list, onSent, onCancel }: { e: LeaderEvent; list: LeaderL
             {e.group === "Military fitness tests" ? "Cover your ID number, date of birth and unit first. " : e.proof === "either" ? "If it's a picture of your running app, crop out the map. " : ""}
             Videos: MP4 or MOV, up to {MB} MB. The hidden details of where it was taken are left out before it&rsquo;s sent.
           </p>
-          <input id={f("p")} type="file" accept={e.proof === "video" ? "video/mp4,video/quicktime" : "image/*,video/mp4,video/quicktime"} aria-describedby={f("ph")} disabled={a.busy} onChange={(x) => void choose(x.target.files?.[0])} />
+          <Wrong id={f("p")} text={wrong.proof} alert />
+          <input id={f("p")} type="file" accept={e.proof === "video" ? "video/mp4,video/quicktime" : "image/*,video/mp4,video/quicktime"} {...wrongProps(f("p"), wrong.proof, f("ph"))} disabled={a.busy} onChange={(x) => void choose(x.target.files?.[0])} />
           {opening && <p role="status">Getting it ready…</p>}
           {proof?.kind === "photo" && <img className="lead-proof" src={proof.preview} alt="The photo you chose" />}
           {proof?.kind === "video" && <p className="hint" role="status">Ready to send.</p>}
@@ -247,13 +316,11 @@ function SendForm({ e, list, onSent, onCancel }: { e: LeaderEvent; list: LeaderL
           <p className="fit-label">Before you send</p>
           <ul className="plain-list">{LEADER_TERMS.points.map((x) => <li key={x}>{x}</li>)}</ul>
           {proof?.kind === "video" && <Check checked={show} onChange={setShow}>Show my video with my result. Everyone with a WCF account can watch it. (You choose.)</Check>}
-          <Check checked={agree} onChange={setAgree}>I agree, and this result is mine.</Check>
+          <Check checked={agree} wrong={wrong.agree} onChange={(v) => { setAgree(v); fixed("agree"); }}>I agree, and this result is mine.</Check>
         </div>
         {a.busy && proof?.kind === "video" && <p><progress max={100} value={sent} aria-label="Sending the video" /> {sent < 100 ? `${sent}% sent` : "Checking it…"} <button type="button" className="link-btn" onClick={() => stop.current?.abort()}>Stop</button></p>}
-        <div className="row-actions">
-          <button type="submit" className="btn-red" disabled={a.busy || opening}>{a.busy ? "Sending…" : "Send to WCF"}</button>
-          <button type="button" className="btn-line" disabled={a.busy} onClick={onCancel}>Cancel</button>
-        </div>
+        <Message near msg={a.msg} />
+        <button type="submit" className="btn-red" disabled={a.busy || opening}>{a.busy ? "Sending…" : "Send to WCF"}</button>
       </form>
     </section>
   );
