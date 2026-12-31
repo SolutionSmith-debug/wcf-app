@@ -190,7 +190,6 @@ function mockStore(): StaffAccessData {
     asOf: day(0), me: ME, notReady: ["WCF_Board_Responder"], tracksNotReady: [],
     people: [
       p(2, "Dana Sample", "Program manager", ["WCF_App_User", "WCF_Safety_Deputy", "WCF_Score_Viewer"]),
-      p(4, "Former Sample", null, ["WCF_App_User"], { active: false, lastLogin: day(400) }),
       p(5, "Jordan Sample", "Events", [], { lastLogin: null, ...narrow }),
       p(6, "Morgan Sample", "K9 lead", [], { ...narrow, tracks: ["WCF_Canine_Track"], roles: fromTrack("WCF_Canine_Track") }),
       p(3, "Riley Sample", "K9 trainer", ["WCF_App_User", "WCF_Training_Staff", "WCF_Handler_Uploads"], narrow),

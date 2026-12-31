@@ -779,6 +779,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Super admins (`WCF_Super_Admin` permission set) give and take away WCF's own app roles at `/staff-access`. The rules live in
   `WCF_AppAccess` (Salesforce), not only in the app: listed roles only, never your own access, a reason every time, every
   change logged in `WCF_Access_Change__c`. A new app permission set goes in both role lists (a test compares them).
+- A switched-off login is on no list or picker of staff (Seth, Dec 31 2026), the access review and hourly costs too: every new one asks for `IsActive = true`. Records keep the name of who did something.
 - Several roles can be ticked, or a group at a time, and saved with one reason (Seth, Dec 23 2026): each is still checked, made and logged on its own.
   "Tick all" is by group: one for the everyday roles, one inside each private group. It never ticks super admin, safety lead or deputy, Board
   Secretary or Chair, or a track. Safety responder and Score viewer (`alone`) are given in a save of their own, with their own reason.

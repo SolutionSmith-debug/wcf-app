@@ -319,7 +319,7 @@ global with sharing class WCF_AppAccess {
             Set<Id> holders = all.keySet(), robots = services();
             List<Object> out = new List<Object>();
             for (User u : [SELECT Id, Name, Title, IsActive, LastLoginDate, UserType, WCF_Track__c, Profile.Name, Profile.UserLicense.Name, Profile.PermissionsModifyAllData
-                    FROM User WHERE UserType = 'Standard' AND (IsActive = true OR Id IN :holders) ORDER BY Name LIMIT :USER_CAP]) {
+                    FROM User WHERE UserType = 'Standard' AND IsActive = true ORDER BY Name LIMIT :USER_CAP]) {
                 if (!ordinary(u, robots)) continue;
                 Map<String, String> mine = all.containsKey(u.Id) ? all.get(u.Id) : new Map<String, String>();
                 List<Object> rs = new List<Object>();

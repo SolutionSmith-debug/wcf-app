@@ -268,7 +268,7 @@ public without sharing class WCF_AlertSettings implements Callable {
             WCF_Alert_Setting__c s = alertSetting(k.key);
             List<Object> people = new List<Object>();
             if (s != null) for (WCF_Alert_Recipient__c r : s.Recipients__r)
-                if (r.User__c != null) people.add(new Map<String, Object>{ 'id' => r.User__c, 'name' => r.User__r == null ? null : r.User__r.Name,
+                if (r.User__c != null && r.User__r?.IsActive != false) people.add(new Map<String, Object>{ 'id' => r.User__c, 'name' => r.User__r == null ? null : r.User__r.Name,
                     'appUser' => staff.containsKey(r.User__c) });
             Boolean locked = k.key == HIGH_RISK;
             alerts.add(new Map<String, Object>{
