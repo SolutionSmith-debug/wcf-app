@@ -6,7 +6,6 @@
 //   GET  /:id/training            its evaluations, training, commands and training log (dog-training.ts)
 //   GET  /:id/feeding             its feeding tracker: WCF's own, and what each handler kept (feeding.ts)
 //   POST /:id/feeding/<plan|day|day/remove|entry|entry/remove|done|supplies>   WCF's own only, never a handler's
-//   POST /:id/feeding/review      what WCF says about a handler's plan, or its own: never about one's own dog
 //   GET  /:id/feeding/record/<file>   WCF's own plan and log as a PDF, never a handler's
 //   GET  /feedings                where each placed dog's feeding plan stands
 //   GET  /foods, POST /foods      the library of dog foods (dog-foods.ts)
@@ -29,7 +28,7 @@ import { mockDogTraining, shapeDogTraining } from "./dog-training";
 import { mockDog, mockDogChange, mockDogLabs, mockDogs, SampleDogNo } from "./dogs-sample";
 import { foodFrom, foodProblem, shapeFoods } from "./dog-foods";
 import { sampleFoodChange, sampleFoods } from "./dog-foods-sample";
-import { CHANGE_FIELDS, REVIEW_FIELDS, changeName, feedingChange, pdf, reviewFrom, shapeFeedings, shapeStaffFeeding } from "./feeding";
+import { CHANGE_FIELDS, changeName, feedingChange, pdf, shapeFeedings, shapeStaffFeeding } from "./feeding";
 import { feedingPdf } from "./feeding-pdf";
 import { sampleFeedings, sampleStaffFeeding } from "./feeding-sample";
 import { handleSfError, isSampleId, isSfId, jsonObject, requireAppWrite, requireSession, validId, type C } from "./guard";
@@ -282,7 +281,7 @@ async function feeding(c: C, id: string, path: string, body?: Record<string, unk
   if (useMock(c.env, c.req.url)) {
     const d = mockDog(id);
     if (!d) return null;
-    raw = sampleStaffFeeding(sampleDog(d), path, body ?? null, c.get("session").displayName);
+    raw = sampleStaffFeeding(sampleDog(d), path, body ?? null);
   } else raw = await apex<unknown>(c.env, c.get("session"), body ? "POST" : "GET", path, body ? undefined : { id }, body, DOGS_BASE);
   const f = shapeStaffFeeding(raw);
   same(f.id, id);
@@ -310,18 +309,11 @@ async function feedingSave(c: C, id: string, what: string, body: Record<string, 
     return trouble(c, e);
   }
 }
-// "ask" is a handler's: WCF doesn't ask itself.
-for (const what of FEEDING_CHANGES.filter((x) => x !== "ask")) dogs.post(`/:id/feeding/${what}`, requireAppWrite, async (c) => {
+for (const what of FEEDING_CHANGES) dogs.post(`/:id/feeding/${what}`, requireAppWrite, async (c) => {
   const id = c.req.param("id"), b = await jsonObject(c);
   if (!id || !validId(c, id) || !onlyKeys(b, CHANGE_FIELDS[what])) return c.json({ error: "bad_request" }, 400);
   const body = feedingChange(what, b, etToday());
   return body ? feedingSave(c, id, what, body) : c.json({ error: "bad_details" }, 400);
-});
-dogs.post("/:id/feeding/review", requireAppWrite, async (c) => {
-  const id = c.req.param("id"), b = await jsonObject(c);
-  if (!validId(c, id) || !onlyKeys(b, REVIEW_FIELDS)) return c.json({ error: "bad_request" }, 400);
-  const body = reviewFrom(b, etToday(), (x) => validId(c, x));
-  return body ? feedingSave(c, id, "review", { ...body }) : c.json({ error: "bad_details" }, 400);
 });
 /** WCF's own plan and log. A handler's is theirs to hand to a vet. */
 dogs.get("/:id/feeding/record/:file", async (c) => {

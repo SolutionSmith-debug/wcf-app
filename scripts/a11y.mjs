@@ -1059,12 +1059,6 @@ const memberSteps = (t) => [
     await t.page.click("form.feed-form button[type=submit]");
     await t.page.waitForSelector("form.feed-form .field-error");
   }],
-  ["/service-dog/dogs/<id>/feeding (marking a plan as reviewed, not filled in yet)", async () => {
-    await t.go("/service-dog/dogs/a0XSAMPLE0000101/feeding?tab=plan");
-    await t.page.click(".feed-look label:has-text('Mark as reviewed')");
-    await t.page.click(".feed-look button[type=submit]");
-    await t.page.waitForSelector(".feed-look .field-error");
-  }],
   ["/service-dog/dogs (typing a DNA report)", async () => {
     await t.go("/service-dog/dogs/a0XSAMPLE0009001");
     await t.page.click("section:has(#dna) button:has-text('a DNA report'), section:has(#dna) button:has-text('Change the report')");

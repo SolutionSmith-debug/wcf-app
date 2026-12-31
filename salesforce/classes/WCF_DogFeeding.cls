@@ -8,15 +8,15 @@
  *
  * WCF_Feeding_Plan__c: one for each day a plan started. The same start day again puts that plan right; a new day adds one, so
  * the earlier plan stays. The app works the numbers out (src/lib/feeding.ts) and sends the two that a day is held against.
- * WCF can look at the newest plan: the handler asks, and staff answer with Reviewed, Changes needed or On hold. A plan changed
- * after that isn't the one they looked at, so the answer goes, except a hold: that stays, on a new plan too, until WCF lifts it.
+ * Steps__c keeps what a plan said before each time it was put right. Nobody at WCF approves or answers a handler's plan (Seth,
+ * Dec 31 2026: "No WCF review"): it is an estimate until the handler fills in the day their own vet looked at it.
  * copy: which copy of which plan a page showed. A change names it, so nobody saves over what someone else changed since.
  * WCF_Feeding_Day__c: one for each day, with the target and the food's calories of the plan in force on it. It is logged whole, or
  * one feeding at a time (Entries__c): then the two amounts are their sums, and the day is open until someone says that's everything.
  */
 public without sharing class WCF_DogFeeding {
     static final Integer PLANS_MAX = 24, DAYS_MAX = 130, BACK_DAYS = 120, JSON_MAX = 8000, STEPS_MAX = 40, ENTRIES_MAX = 24;
-    public static final String REVIEWED = 'Reviewed', CHANGES = 'Changes needed', ON_HOLD = 'On hold';
+    static final String CHANGED = 'Changed';
     static final Map<String, SObjectField> NUMBERS = new Map<String, SObjectField>{
         'mainG' => WCF_Feeding_Day__c.Main_Food_Grams__c, 'extraKcal' => WCF_Feeding_Day__c.Extra_Calories__c, 'stool' => WCF_Feeding_Day__c.Stool__c,
         'activityMin' => WCF_Feeding_Day__c.Activity_Minutes__c, 'weightLb' => WCF_Feeding_Day__c.Weight_Lb__c, 'body' => WCF_Feeding_Day__c.Body_Condition__c };
@@ -24,8 +24,7 @@ public without sharing class WCF_DogFeeding {
         'appetite' => WCF_Feeding_Day__c.Appetite__c, 'recovery' => WCF_Feeding_Day__c.Recovery__c, 'muscle' => WCF_Feeding_Day__c.Muscle__c };
 
     // =========================== reading ===========================
-    /** staff: with who at WCF did each thing. A handler never gets that. */
-    public static Map<String, Object> book(Id dogId, Id handlerId, Boolean staff) {
+    public static Map<String, Object> book(Id dogId, Id handlerId) {
         List<Object> plans = new List<Object>(), days = new List<Object>();
         List<WCF_Feeding_Plan__c> ps = plansOf(dogId, handlerId);
         for (WCF_Feeding_Plan__c p : ps) plans.add(new Map<String, Object>{ 'startsOn' => WCF_DogHealth.ymd(p.Starts_On__c),
@@ -39,13 +38,8 @@ public without sharing class WCF_DogFeeding {
             for (String k : PICKS.keySet()) m.put(k, d.get(PICKS.get(k)));
             days.add(m);
         }
-        Map<String, Object> review;
-        if (!ps.isEmpty()) {
-            List<Object> steps = stepsOf(ps[0]);
-            if (!staff) for (Object o : steps) ((Map<String, Object>) o).remove('by');
-            review = new Map<String, Object>{ 'id' => ps[0].Id, 'state' => ps[0].Review__c, 'askedOn' => WCF_AppApi.iso(ps[0].Asked_On__c), 'steps' => steps };
-        }
-        return new Map<String, Object>{ 'plans' => plans, 'days' => days, 'supplies' => ps.isEmpty() ? null : read(ps[0].Supplies__c), 'copy' => ps.isEmpty() ? null : copyOf(ps[0]), 'review' => review };
+        return new Map<String, Object>{ 'plans' => plans, 'days' => days, 'supplies' => ps.isEmpty() ? null : read(ps[0].Supplies__c), 'copy' => ps.isEmpty() ? null : copyOf(ps[0]),
+            'changes' => ps.isEmpty() ? new List<Object>() : changesOf(ps[0]) };
     }
     /** The foods in WCF's library that the newest plan of a book names. */
     public static Set<String> foodsIn(Map<String, Object> book) {
@@ -54,7 +48,7 @@ public without sharing class WCF_DogFeeding {
         return WCF_DogFoods.named(d instanceof Map<String, Object> ? (Map<String, Object>) d : null);
     }
     static List<WCF_Feeding_Plan__c> plansOf(Id dogId, Id handlerId) {
-        return [SELECT Id, Starts_On__c, Details__c, Supplies__c, Target_Calories__c, Main_Food_Grams__c, Food_Calories_Kg__c, Review__c, Asked_On__c, Revision__c, Steps__c FROM WCF_Feeding_Plan__c
+        return [SELECT Id, Starts_On__c, Details__c, Supplies__c, Target_Calories__c, Main_Food_Grams__c, Food_Calories_Kg__c, Revision__c, Steps__c FROM WCF_Feeding_Plan__c
             WHERE Dog__c = :dogId AND Handler__c = :handlerId ORDER BY Starts_On__c DESC, CreatedDate DESC LIMIT :PLANS_MAX];
     }
     /** The handlers who kept a tracker for this dog, for staff. */
@@ -83,21 +77,8 @@ public without sharing class WCF_DogFeeding {
         WCF_DogFoods.check((Map<String, Object>) b.get('details'), before);
         Decimal kcal = aNumber(b.get('kcal')), mainG = aNumber(b.get('mainG'));
         if (p != null && details.equals(p.Details__c) && p.Target_Calories__c == kcal && p.Main_Food_Grams__c == mainG) return;
-        if (p == null) {
-            p = new WCF_Feeding_Plan__c(Dog__c = dogId, Handler__c = handlerId, Starts_On__c = starts, Supplies__c = newest?.Supplies__c);
-            if (newest != null && newest.Starts_On__c < starts) {
-                // A hold goes along to the next plan, with what WCF wrote. What was asked about the old one is over.
-                if (newest.Review__c == ON_HOLD) {
-                    p.Review__c = ON_HOLD;
-                    for (Object o : stepsOf(newest)) if (String.valueOf(((Map<String, Object>) o).get('what')) == ON_HOLD) { p.Steps__c = JSON.serialize(new List<Object>{ o }); break; }
-                }
-                if (newest.Asked_On__c != null) store(new WCF_Feeding_Plan__c(Id = newest.Id, Asked_On__c = null));
-            }
-        } else {
-            addStep(p, 'Changed', null, null, null, null);
-            p.Asked_On__c = null;
-            if (p.Review__c != ON_HOLD) p.Review__c = null;
-        }
+        if (p == null) p = new WCF_Feeding_Plan__c(Dog__c = dogId, Handler__c = handlerId, Starts_On__c = starts, Supplies__c = newest?.Supplies__c);
+        else keepWhatItSaid(p);
         p.Revision__c = (p.Revision__c == null ? 0 : p.Revision__c) + 1;
         p.Details__c = details;
         p.Target_Calories__c = kcal;
@@ -109,35 +90,6 @@ public without sharing class WCF_DogFeeding {
         List<WCF_Feeding_Day__c> days = [SELECT Id, Day__c FROM WCF_Feeding_Day__c WHERE Dog__c = :dogId AND Handler__c = :handlerId AND Day__c >= :starts LIMIT 500];
         for (WCF_Feeding_Day__c d : days) against(d, now);
         update days;
-    }
-
-    /** {copy}: the handler asks WCF to look at their plan. Asking twice is asking once. */
-    public static void ask(Id dogId, Id handlerId, Map<String, Object> b) {
-        WCF_Feeding_Plan__c p = theNewest(dogId, handlerId, b);
-        if (p.Asked_On__c != null) return;
-        p.Asked_On__c = System.now();
-        addStep(p, 'Asked', null, null, null, null);
-        store(p);
-    }
-    /**
-     * {copy, decision, note, vet, vetOn, label}: what WCF says about the plan as it is now. Reviewed: which vet agreed and the day, and
-     * that the label was looked at. The other two: words for the handler. Whoever calls it has checked that it isn't their own dog.
-     */
-    public static void review(Id dogId, Id handlerId, Map<String, Object> b, String who) {
-        WCF_Feeding_Plan__c p = theNewest(dogId, handlerId, b);
-        String decision = words(b.get('decision'), 40), note = words(b.get('note'), 500), vet = words(b.get('vet'), 300), vetOn = words(b.get('vetOn'), 10);
-        if (decision == REVIEWED) {
-            Date agreed = vetOn == null ? null : WCF_DogHealth.day(vetOn);
-            if (vet == null || agreed == null || agreed > WCF_DogHealth.todayEt() || b.get('label') != true) throw WCF_DogHealth.no('bad_request');
-            Object d = read(p.Details__c);
-            Set<String> foods = WCF_DogFoods.named(d instanceof Map<String, Object> ? (Map<String, Object>) d : null);
-            foods.retainAll(WCF_DogFoods.heldNow().keySet());
-            if (p.Main_Food_Grams__c == null || !foods.isEmpty()) throw WCF_DogHealth.no('no_amount');
-        } else if ((decision != CHANGES && decision != ON_HOLD) || note == null || vet != null || vetOn != null) throw WCF_DogHealth.no('bad_request');
-        p.Review__c = decision;
-        p.Asked_On__c = null;
-        addStep(p, decision, who, note, vet, vetOn);
-        store(p);
     }
 
     /** {day, entry}: one feeding more. The same key again, with the same words, is the same feeding. */
@@ -210,17 +162,16 @@ public without sharing class WCF_DogFeeding {
     static void sameCopy(List<WCF_Feeding_Plan__c> had, Map<String, Object> b) {
         if (b.containsKey('copy') && String.valueOf(b.get('copy')) != (had.isEmpty() ? null : copyOf(had[0]))) throw WCF_DogHealth.no('changed');
     }
-    static WCF_Feeding_Plan__c theNewest(Id dogId, Id handlerId, Map<String, Object> b) {
-        hold(dogId);
-        List<WCF_Feeding_Plan__c> had = plansOf(dogId, handlerId);
-        if (had.isEmpty()) throw WCF_DogHealth.no('no_plan');
-        if (!b.containsKey('copy')) throw WCF_DogHealth.no('bad_request');
-        sameCopy(had, b);
-        return had[0];
-    }
     static String keyOf(Object entry) { return String.valueOf(((Map<String, Object>) entry).get('key')); }
-    /** Newest first. */
-    static List<Object> stepsOf(WCF_Feeding_Plan__c p) { return listOf(p.Steps__c); }
+    /** What the plan said before each change, newest first. */
+    static List<Object> changesOf(WCF_Feeding_Plan__c p) {
+        List<Object> out = new List<Object>();
+        for (Object o : listOf(p.Steps__c)) {
+            Map<String, Object> m = (Map<String, Object>) o;
+            if (m.get('what') == CHANGED) out.add(new Map<String, Object>{ 'at' => m.get('at'), 'kcal' => m.get('kcal'), 'mainG' => m.get('mainG') });
+        }
+        return out;
+    }
     static List<Object> entriesOf(WCF_Feeding_Day__c d) { return listOf(d.Entries__c); }
     static List<Object> listOf(String s) {
         List<Object> out = new List<Object>();
@@ -228,10 +179,10 @@ public without sharing class WCF_DogFeeding {
         if (o instanceof List<Object>) for (Object x : (List<Object>) o) if (x instanceof Map<String, Object>) out.add(x);
         return out;
     }
-    /** With the amounts the plan had at that moment. */
-    static void addStep(WCF_Feeding_Plan__c p, String what, String who, String note, String vet, String vetOn) {
-        List<Object> all = stepsOf(p);
-        Map<String, Object> step = new Map<String, Object>{ 'what' => what, 'at' => WCF_AppApi.nowIso(), 'by' => who, 'note' => note, 'vet' => vet, 'vetOn' => vetOn, 'kcal' => p.Target_Calories__c, 'mainG' => p.Main_Food_Grams__c };
+    /** The amounts the plan had until this change. */
+    static void keepWhatItSaid(WCF_Feeding_Plan__c p) {
+        List<Object> all = listOf(p.Steps__c);
+        Map<String, Object> step = new Map<String, Object>{ 'what' => CHANGED, 'at' => WCF_AppApi.nowIso(), 'kcal' => p.Target_Calories__c, 'mainG' => p.Main_Food_Grams__c };
         if (all.isEmpty()) all.add(step); else all.add(0, step);
         while (all.size() > STEPS_MAX) all.remove(all.size() - 1);
         p.Steps__c = JSON.serialize(all);

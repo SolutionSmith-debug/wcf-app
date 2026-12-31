@@ -129,20 +129,15 @@ export interface Supplies { dogs: number; days: number; countedOn: string | null
 /** Earlier plans, as one line each. */
 export interface PlanLine { startsOn: string; food: string | null; kcal: number | null; mainG: number | null }
 
-/** What WCF said about a plan. A plan changed afterwards has none: it isn't the one they looked at. */
-export const REVIEWS = ["Reviewed", "Changes needed", "On hold"] as const;
-export type Review = (typeof REVIEWS)[number];
-/** What happened to a plan. by: for staff only. */
-export interface Step { what: Review | "Asked" | "Changed"; at: string; by: string | null; note: string | null; vet: string | null; vetOn: string | null; kcal: number | null; mainG: number | null }
-export interface PlanReview { state: Review | null; /** Waiting for WCF since. */ askedOn: string | null; steps: Step[] }
-export const NO_REVIEW: PlanReview = { state: null, askedOn: null, steps: [] };
+/** What the plan said before it was put right on its own start day, newest first. */
+export interface PlanChange { at: string; kcal: number | null; mainG: number | null }
 
 /** One dog's tracker, as one keeper filled it in: a handler, or WCF. days: newest first. */
 export interface FeedingBook {
   plan: FeedingPlan | null;
   /** Which copy of which plan this is. A change names it, so nobody saves over what someone else has changed since. */
   copy: string | null;
-  review: PlanReview;
+  changes: PlanChange[];
   earlier: PlanLine[];
   days: FeedingDay[];
   supplies: Supplies | null;
@@ -155,7 +150,7 @@ export interface StaffFeeding {
   wcf: FeedingBook;
   foods: FoodItem[];
   /** What each handler kept for this dog. Never what they paid. */
-  handlers: ({ personId: string; name: string; now: boolean; /** This staff member's own dog: someone else looks at that plan. */ own: boolean } & Omit<FeedingBook, "supplies">)[];
+  handlers: ({ personId: string; name: string; now: boolean } & Omit<FeedingBook, "supplies">)[];
 }
 
 // ── what may be typed ────────────────────────────────────────────────────────
@@ -192,7 +187,7 @@ export const restingKcal = (lb: number): number => 70 * (lb / LB_PER_KG) ** 0.75
 export const oz = (g: number): number => g / G_PER_OZ;
 
 /** Why there is no amount yet, or ready. In the order they are looked at: the first that is true is the one shown. */
-export type PlanState = "on_hold" | "food_recalled" | "food_hold" | "newborn" | "nursing" | "raw" | "incomplete" | "not_complete" | "extras_blank" | "treats" | "extras_over" | "rewards_over" | "extras_share" | "ready";
+export type PlanState = "food_recalled" | "food_hold" | "newborn" | "nursing" | "raw" | "incomplete" | "not_complete" | "extras_blank" | "treats" | "extras_over" | "rewards_over" | "extras_share" | "ready";
 export interface PlanSums {
   resting: number | null;
   target: number | null;
@@ -256,10 +251,10 @@ export const refOf = (r: string | null): { ref: string; version: number } | null
 /** The main food as WCF's library has it now. null = typed by hand, or no longer there. */
 export const libraryFood = (p: FeedingPlan, foods: FoodItem[]): FoodItem | null => foods.find((f) => f.ref === refOf(p.foodRef)?.ref) ?? null;
 const HELD: Partial<Record<FoodStatus, PlanState>> = { Recalled: "food_recalled", "On hold": "food_hold" };
-/** The plan that is running, as anyone may read it: nothing to feed while WCF holds the plan or its food. */
-export function bookSums(b: Pick<FeedingBook, "plan" | "review">, foods: FoodItem[]): PlanSums | null {
+/** The plan that is running, as anyone may read it: nothing to feed while its food is recalled or on hold. */
+export function bookSums(b: Pick<FeedingBook, "plan">, foods: FoodItem[]): PlanSums | null {
   if (!b.plan) return null;
-  const s = planSums(b.plan), state = HELD[libraryFood(b.plan, foods)?.status ?? "Approved"] ?? (b.review.state === "On hold" ? "on_hold" : null);
+  const s = planSums(b.plan), state = HELD[libraryFood(b.plan, foods)?.status ?? "Approved"];
   return state ? { ...s, state, mainKcal: null, mainG: null, mealsG: null, otherG: null } : s;
 }
 
@@ -274,7 +269,6 @@ const share1 = (n: number) => `${Math.round(n * 1000) / 10}%`;
 /** Why there is no amount yet and what to do about it, or that there is one. day: how a day is written. */
 export function stateWords(p: FeedingPlan, s: PlanSums, day: (d: string) => string): string {
   switch (s.state) {
-    case "on_hold": return "WCF put this plan on hold, so it shows no amount. What they wrote is below.";
     case "food_recalled": return "This food was recalled. Don\u2019t feed it. Call your vet about what to feed now, then make a new plan.";
     case "food_hold": return "WCF is checking this food, so the plan shows no amount for now. Ask your vet what to feed until then.";
     case "newborn": return "The app gives no amounts for a newborn. Go by your vet\u2019s own plan.";
@@ -291,14 +285,8 @@ export function stateWords(p: FeedingPlan, s: PlanSums, day: (d: string) => stri
   }
 }
 
-/** What WCF, or its library, tells a handler to do something about. The most pressing first. null = nothing. */
-export type FeedingTold = "recalled" | "held" | "changes";
-export function feedingTold(b: Pick<FeedingBook, "plan" | "review">, foods: FoodItem[]): FeedingTold | null {
-  if (!b.plan) return null;
-  if (libraryFood(b.plan, foods)?.status === "Recalled") return "recalled";
-  // Once they asked again it waits on WCF, not on them.
-  return b.review.askedOn !== null ? null : b.review.state === "On hold" ? "held" : b.review.state === "Changes needed" ? "changes" : null;
-}
+/** The plan's main food was recalled: a handler is told at the top of My steps. */
+export const foodRecalled = (b: Pick<FeedingBook, "plan">, foods: FoodItem[]): boolean => b.plan !== null && libraryFood(b.plan, foods)?.status === "Recalled";
 
 /** The plan's meal times, soonest first. */
 export const timesOf = (p: Pick<FeedingPlan, "times"> | null): string[] => (p?.times ? p.times.split(",") : []);
@@ -479,7 +467,8 @@ export function supplyLine(x: Product, s: Pick<Supplies, "dogs" | "days" | "coun
 }
 /** All of them together. missing = how many still lack an amount or a price, so the totals say what they leave out. */
 export function supplyTotals(lines: SupplyLine[]) {
-  const sum = (k: "dayCost" | "weekCost" | "monthCost" | "weekBuy" | "monthBuy" | "usedCost") => lines.reduce((a, l) => a + (l[k] ?? 0), 0);
+  // null when no product says it: a total nobody can work out is never a zero.
+  const sum = (k: "dayCost" | "weekCost" | "monthCost" | "weekBuy" | "monthBuy" | "usedCost") => (lines.some((l) => l[k] !== null) ? lines.reduce((a, l) => a + (l[k] ?? 0), 0) : null);
   return {
     dayCost: sum("dayCost"), weekCost: sum("weekCost"), monthCost: sum("monthCost"), weekBuy: sum("weekBuy"), monthBuy: sum("monthBuy"), usedCost: sum("usedCost"),
     missing: lines.filter((l) => l.state === "check").length, notUsed: lines.filter((l) => l.state !== "in_main" && l.usedCost === null).length,
@@ -490,9 +479,9 @@ export function supplyTotals(lines: SupplyLine[]) {
 
 /** One dog and whoever has it now, or a dog nobody has that WCF keeps a plan for. */
 export interface FeedingRow {
-  dogId: string; dog: string; handlerId: string | null; handler: string | null; own: boolean;
+  dogId: string; dog: string; handlerId: string | null; handler: string | null;
   /** The newest plan: null = none yet. amount: it says how much to feed. */
-  startsOn: string | null; state: Review | null; askedOn: string | null; amount: boolean;
+  startsOn: string | null; amount: boolean;
   /** The plan uses a food nobody should be feeding from now. */
   food: "On hold" | "Recalled" | null;
   /** In the last 90 days. null = not in that time. */
@@ -500,41 +489,29 @@ export interface FeedingRow {
 }
 /** Nothing logged for this many days, and no weight for this many, is worth a hello. */
 export const QUIET_DAYS = 14, WEIGH_DAYS = 45;
-export type Need = "recalled" | "asked" | "held" | "food_hold" | "changes" | "no_amount" | "no_plan" | "quiet" | "weigh";
+export type Need = "recalled" | "food_hold" | "no_amount" | "no_plan" | "quiet" | "weigh";
 /** What a row has to look at, the most pressing first. */
 export function needs(r: FeedingRow, today: string): Need[] {
   const ago = (d: string | null) => (d === null ? Infinity : daysApart(d, today));
   if (r.startsOn === null) return ["no_plan"];
   const old = ago(r.startsOn);
   const all: [Need, boolean][] = [
-    ["recalled", r.food === "Recalled"], ["asked", r.askedOn !== null], ["held", r.state === "On hold"], ["food_hold", r.food === "On hold"], ["changes", r.state === "Changes needed"], ["no_amount", !r.amount],
+    ["recalled", r.food === "Recalled"], ["food_hold", r.food === "On hold"], ["no_amount", !r.amount],
     ["quiet", old >= QUIET_DAYS && ago(r.loggedOn) >= QUIET_DAYS], ["weigh", old >= WEIGH_DAYS && ago(r.weighedOn) >= WEIGH_DAYS],
   ];
   return all.filter(([, on]) => on).map(([k]) => k);
 }
 export const NEED_WORDS: Record<Need, string> = {
-  recalled: "Uses a recalled food", asked: "Asked WCF to look", held: "On hold", food_hold: "Uses a food on hold", changes: "Waiting for changes", no_amount: "No amount yet", no_plan: "No plan yet",
+  recalled: "Uses a recalled food", food_hold: "Uses a food on hold", no_amount: "No amount yet", no_plan: "No plan yet",
   quiet: `Nothing logged for ${QUIET_DAYS} days`, weigh: `Not weighed for ${WEIGH_DAYS} days`,
 };
 const NEED_ORDER = Object.keys(NEED_WORDS) as Need[];
-/** The most pressing first, whoever asked longest ago at the top of theirs, then by name. */
+/** The most pressing first, then by name. */
 export const byNeed = (rows: FeedingRow[], today: string): FeedingRow[] => {
   const at = (r: FeedingRow) => { const n = needs(r, today)[0]; return n ? NEED_ORDER.indexOf(n) : 99; };
-  return [...rows].sort((a, b) => at(a) - at(b) || (a.askedOn ?? "").localeCompare(b.askedOn ?? "") || a.dog.localeCompare(b.dog));
+  return [...rows].sort((a, b) => at(a) - at(b) || a.dog.localeCompare(b.dog));
 };
 export interface StaffFeedings { rows: FeedingRow[] }
-
-/** What staff say about a plan. label: they looked at the food's own label. */
-export interface PlanAnswer { decision: Review; note: string | null; vet: string | null; vetOn: string | null; label: boolean }
-/** Why an answer can't be saved yet, box by box. */
-export function answerProblems(a: PlanAnswer, today: string): Partial<Record<keyof PlanAnswer, string>> {
-  if (a.decision !== "Reviewed") return a.note ? {} : { note: "Say what the handler has to change or do." };
-  return {
-    ...(!a.vet && { vet: "Write which vet agreed with this plan." }),
-    ...((!a.vetOn || a.vetOn > today) && { vetOn: "Pick the day the vet agreed, up to today." }),
-    ...(!a.label && { label: "Look at the food\u2019s own label first, then check this." }),
-  };
-}
 
 /** Which set of rules a plan's amounts were worked out by. Saved with it. */
 export const FEEDING_RULES = "2026-12-31";
@@ -542,16 +519,13 @@ export const FEEDING_RULES = "2026-12-31";
 export const recordFile = (span: Span): string => `WCF-feeding-${span}.pdf`;
 export const recordSpan = (file: string): Span | null => SPANS.find((n) => recordFile(n) === file) ?? null;
 
-/** ask = "Ask WCF to look at this plan": a handler's only. */
-export const FEEDING_CHANGES = ["plan", "day", "day/remove", "entry", "entry/remove", "done", "supplies", "ask"] as const;
+export const FEEDING_CHANGES = ["plan", "day", "day/remove", "entry", "entry/remove", "done", "supplies"] as const;
 export type FeedingChange = (typeof FEEDING_CHANGES)[number];
 export const FEEDING_TABS = ["log", "plan", "review", "supplies"] as const;
 export type FeedingTab = (typeof FEEDING_TABS)[number];
 
 /** What a handler is told at the top of the page. Staff can read it, so never take this away while they can. */
 export const FEEDING_READ_BY = "WCF staff who look after the dogs can read the plan, the log and the weights. They can\u2019t see what you pay.";
-/** A plan before anyone at WCF looked at it, and what a look means. Never a promise of when. */
-export const ASK_HINT = "Staff who look after the dogs read it and write back here. It isn\u2019t for anything urgent: call your vet for that.";
 /** What goes in the bowl: "379 g", or "166 g, and 168 g at the last" when it doesn't split evenly. */
 export const mealWords = (m: number[]): string => {
   const g = (n: number) => `${n.toLocaleString("en-US")} g`, last = m[m.length - 1];
@@ -567,10 +541,8 @@ export const FEEDING_NO: Record<string, string> = {
   food_changed: "WCF changed that food in its library while the page was open. Open the page again and pick it once more.",
   whole_day: "That day is already logged as a whole. Use \u201cChange it\u201d on its line.",
   day_full: `A day holds ${ENTRIES_MAX} feedings.`,
-  no_amount: "The plan shows no amount right now, so it can\u2019t be marked as reviewed.",
   food_not_ready: "An approved food needs its calories, where the label was read and the day. Raw food can\u2019t be approved.",
   food_twice: "That food is already on the list.",
   food_edited: "Someone else changed this food while the page was open. Open the page again and look at it as it is now.",
-  own_record: "This is your own dog\u2019s plan. Someone else at WCF has to look at it.",
 };
 export const isFeedingNo = (code: unknown): code is string => typeof code === "string" && Object.hasOwn(FEEDING_NO, code);

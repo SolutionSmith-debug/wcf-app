@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import type { FeedingTold } from "../lib/feeding";
 import { onLink } from "../lib/router";
 import type { Step } from "../lib/steps";
 import type { MemberClass } from "../lib/types";
@@ -45,13 +44,6 @@ function keyOf(s: Step): string {
   }
 }
 
-/** Never what WCF wrote: that is on the plan. */
-const FEEDING: Record<FeedingTold, (dog: string) => { title: string; detail: string }> = {
-  recalled: (dog) => ({ title: `${dog}’s food was recalled`, detail: "Don’t feed it. Call your vet about what to feed now." }),
-  held: (dog) => ({ title: `WCF put ${dog}’s feeding plan on hold`, detail: "It shows no amount until that is settled. Read why." }),
-  changes: (dog) => ({ title: `Change ${dog}’s feeding plan`, detail: "WCF looked at it and asked you to change something." }),
-};
-
 /** Also on a volunteer's Home (SupporterHome). */
 export const outreachWords = (s: { due: string | null; agreed: boolean; count: number; late: number }): string =>
   !s.agreed ? "Read the volunteer policies first." : s.late > 0 ? `${s.late === s.count && s.count === 1 ? "It’s" : `${s.late} ${s.late === 1 ? "is" : "are"}`} past due.` : s.due ? `${s.count === 1 ? "Due" : "The next one is due"} ${longDay(s.due)}.` : "No due date.";
@@ -79,7 +71,7 @@ function Item({ s, rate }: { s: Step; rate?: Session }) {
       </Row>
     );
     case "feeding": return (
-      <Row {...FEEDING[s.told](s.dog)}>
+      <Row title={`${s.dog}’s food was recalled`} detail="Don’t feed it. Call your vet about what to feed now.">
         <Go href="/member/dog-feeding?tab=plan" about={`${s.dog}’s feeding plan`}>Open</Go>
       </Row>
     );

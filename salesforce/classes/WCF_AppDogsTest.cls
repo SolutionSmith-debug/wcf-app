@@ -260,7 +260,6 @@ private class WCF_AppDogsTest {
             System.assertEquals(403, call('GET', 'feedings', null, null).get('_status'));
             System.assertEquals(403, call('GET', 'foods', null, null).get('_status'));
             System.assertEquals(403, call('POST', 'foods', null, new Map<String, Object>()).get('_status'));
-            System.assertEquals(403, call('POST', 'feeding/review', null, new Map<String, Object>{ 'dog' => girl }).get('_status'));
             System.assertEquals(403, call('POST', 'feeding/plan', null, new Map<String, Object>{ 'dog' => girl }).get('_status'));
             System.assertEquals(403, call('POST', 'dna', null, new Map<String, Object>{ 'dog' => girl }).get('_status'));
             System.assertEquals(403, call('POST', 'heat', null, new Map<String, Object>{ 'dog' => girl }).get('_status'));
@@ -306,7 +305,7 @@ private class WCF_AppDogsTest {
     }
 
     @IsTest
-    static void whereEachPlanStandsAndWhatStaffSay() {
+    static void whereEachPlanStandsAndNobodyAnswersIt() {
         Id girl = dogId('ZZTEST Girl'), loner = dogId('ZZTEST Loner'), a = [SELECT Id FROM Contact WHERE LastName = 'Dog Handler'].Id;
         String today = String.valueOf(WCF_DogHealth.todayEt());
         System.runAs(staff()) {
@@ -317,27 +316,16 @@ private class WCF_AppDogsTest {
         Map<String, Object> plan = new Map<String, Object>{ 'dog' => girl, 'copy' => null, 'startsOn' => today, 'details' => new Map<String, Object>{ 'weightLb' => 60 }, 'kcal' => 1300, 'mainG' => 800, 'foodKcalKg' => 1600 };
         WCF_DogFeeding.savePlan(girl, a, plan);
         WCF_DogFeeding.saveDay(girl, a, new Map<String, Object>{ 'day' => today, 'weightLb' => 60 });
-        WCF_DogFeeding.ask(girl, a, new Map<String, Object>{ 'copy' => today + '/1' });
         System.runAs(staff()) {
             plan.put('dog', loner);
             System.assertEquals(200, call('POST', 'feeding/plan', null, plan).get('_status'));
             Map<String, Object> r = call('GET', 'feedings', null, null), row = byDog(r.get('rows'), girl);
             System.assertEquals(true, row.get('amount'), r);
-            System.assertNotEquals(null, row.get('askedOn'));
             System.assertEquals(today, row.get('loggedOn'));
             System.assertEquals(today, row.get('weighedOn'));
             System.assertEquals(null, byDog(r.get('rows'), loner).get('handler'), 'WCF\'s own plan, for a dog nobody has');
 
-            Map<String, Object> said = new Map<String, Object>{ 'dog' => girl, 'handler' => a, 'copy' => today + '/1', 'decision' => 'Changes needed', 'note' => 'ZZTEST weigh her again' };
-            r = call('POST', 'feeding/review', null, said);
-            System.assertEquals(200, r.get('_status'), r);
-            Map<String, Object> review = (Map<String, Object>) first(r.get('handlers')).get('review'), step = first(review.get('steps'));
-            System.assertEquals('Changes needed', review.get('state'));
-            System.assertEquals(UserInfo.getName(), step.get('by'), 'staff see who');
-            said.put('copy', today + '/9');
-            System.assertEquals('changed', call('POST', 'feeding/review', null, said).get('error'));
-            said.put('handler', 'x');
-            System.assertEquals('bad_request', call('POST', 'feeding/review', null, said).get('error'));
+            System.assertEquals(404, call('POST', 'feeding/review', null, new Map<String, Object>{ 'dog' => girl, 'handler' => a, 'copy' => today + '/1', 'decision' => 'Reviewed' }).get('_status'), 'staff read a handler\'s plan and never answer it');
 
             Test.startTest();
             // WCF's own, one feeding at a time.

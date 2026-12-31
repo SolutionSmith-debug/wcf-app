@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { lessonGroups } from "../src/lib/dog-lessons";
 import { BLANK_LABEL } from "../src/lib/dog-foods";
-import { BLANK_PLAN, NO_REVIEW, type PlanReview } from "../src/lib/feeding";
+import { BLANK_PLAN } from "../src/lib/feeding";
 import { newRecordLabel } from "../src/lib/handler";
 import { recentSkills } from "../src/lib/practice";
 import { memberSteps, opensWithFinish, type StepsFrom } from "../src/lib/steps";
@@ -19,13 +19,11 @@ const checks = (over: Partial<NonNullable<StepsFrom["checks"]>> = {}) => ({
 const kinds = (from: StepsFrom) => memberSteps(from, TODAY).map((s) => s.kind);
 
 describe("the To do list on My steps", () => {
-  it("says at the top when WCF wrote about a feeding plan or its food was recalled, until they ask again", () => {
-    const book = (review: Partial<PlanReview>, foodRef: string | null = null) => ({ ref: "r", name: "Ranger", plan: { ...BLANK_PLAN, foodRef }, copy: null, review: { ...NO_REVIEW, ...review }, earlier: [], days: [], supplies: null });
-    const told = (b: ReturnType<typeof book>, status: "Approved" | "Recalled" = "Approved") => memberSteps({ rate: { week: 2, title: null }, feeding: { dogs: [b], foods: [{ ...BLANK_LABEL, product: "x", ref: "FOOD-00001", version: 2, status }] } }, TODAY)[0];
-    expect(told(book({ state: "Changes needed" }))).toEqual({ kind: "feeding", due: null, dog: "Ranger", told: "changes" });
-    expect(told(book({ state: "On hold" }))).toMatchObject({ told: "held" });
-    expect(told(book({ state: "Reviewed" }, "FOOD-00001/1"), "Recalled")).toMatchObject({ told: "recalled" });
-    for (const b of [book({}), book({ state: "Reviewed" }), book({ state: "Changes needed", askedOn: "2026-12-23T15:00:00.000Z" }), { ...book({}), plan: null }]) expect(told(b as ReturnType<typeof book>)).toMatchObject({ kind: "rate" });
+  it("says at the top when the food in a feeding plan was recalled, and nothing else about the plan", () => {
+    const plan = { ...BLANK_PLAN, foodRef: "FOOD-00001/1" }, book = { ref: "r", name: "Ranger", copy: null, changes: [], earlier: [], days: [], supplies: null };
+    const first = (p: typeof plan | null, status: "Approved" | "On hold" | "Recalled") => memberSteps({ rate: { week: 2, title: null }, feeding: { dogs: [{ ...book, plan: p }], foods: [{ ...BLANK_LABEL, product: "x", ref: "FOOD-00001", version: 2, status }] } }, TODAY)[0];
+    expect(first(plan, "Recalled")).toEqual({ kind: "feeding", due: null, dog: "Ranger" });
+    for (const [p, status] of [[plan, "Approved"], [plan, "On hold"], [null, "Recalled"]] as const) expect(first(p, status), status).toMatchObject({ kind: "rate" });
   });
 
   it("puts late and soon first by day, then what has no date, then what is due later, and the photo last", () => {

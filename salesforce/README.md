@@ -113,11 +113,12 @@ Sandbox (LetterFix) first; Production only after sign-off.
     dogs placed with them; `WCF_AppDogs` `feeding` gives staff WCF's own to change and each handler's to read, never what a handler pays. `WCF_Handler_Uploads` can read both objects and edits neither; the class saves.
     Deploy order: the two objects, `WCF_DogHealth`, `WCF_DogFeeding`, `WCF_MemberDogHealth`, `WCF_AppDogs`, `WCF_BoardShare`, their tests with `WCF_PersonMergeTest`, then `WCF_Handler_Uploads`. No new class
     access, no records to load.
-  - Feeding tracker, the next part (WCF's second workbook, Dec 31 2026): `WCF_Feeding_Plan__c` gets where the plan stands (`Review__c`, blank until someone at WCF looked), `Asked_On__c`, `Revision__c` (what a page
-    has to name before it can change or answer a plan) and `Steps__c` (JSON: who did what and when; a handler never gets the names). `WCF_Feeding_Day__c` gets `Entries__c` (JSON: each feeding) and `Open__c` (the day
+  - Feeding tracker, the next part (WCF's second workbook, Dec 31 2026): `WCF_Feeding_Plan__c` gets `Revision__c` (what a page has to name before it can change a plan) and `Steps__c` (JSON: what the plan
+    said before each time it was put right). `WCF_Feeding_Day__c` gets `Entries__c` (JSON: each feeding) and `Open__c` (the day
     isn't over). `objects/WCF_Dog_Food__c` is the library of foods: the label's numbers in `Details__c`, a new `Version__c` when they change, and `History__c`. `classes/WCF_DogFoods.cls` keeps it. `WCF_AppDogs` gets
-    `feedings` (where every plan stands), `foods` and `POST feeding/review`; `WCF_AppTodo` `feedingPlans` lists the plans a handler asked WCF to look at.
-    Deploy order: `WCF_Dog_Food__c`, the six fields, `WCF_DogFoods`, `WCF_DogFeeding`, `WCF_MemberDogHealth`, `WCF_AppDogs`, `WCF_AppTodo`, `WCF_BoardShare`, their tests with `WCF_AppTracksTest`, then `WCF_Handler_Uploads`. No new class
+    `feedings` (where every plan stands) and `foods`. Nobody at WCF answers a handler's plan (Seth, Dec 31 2026: "No WCF review"): the fields `Review__c` and `Asked_On__c`, which held that for a day, are still in LetterFix and
+    Production, empty of use, and can be deleted in Setup.
+    Deploy order: `WCF_Dog_Food__c`, the four fields, `WCF_DogFoods`, `WCF_DogFeeding`, `WCF_MemberDogHealth`, `WCF_AppDogs`, `WCF_BoardShare`, their tests, then `WCF_Handler_Uploads`. No new class
     access. The library starts empty: staff add foods on Dogs > Food library. Plans made before this read "Still to fill in" until someone adds the kind of food and whether it is complete.
   - Training record on a dog's page (Seth, Dec 28 2026): `WCF_AppDogs` `/training` reads `Evaluation__c` (every result), `Training_Record__c`, command
     levels, the training log and, for whoever holds `WCF_Training_Staff`, the modules its handlers passed. `WCF_Handler_Uploads` now reads the two

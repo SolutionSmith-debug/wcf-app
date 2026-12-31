@@ -10,7 +10,7 @@ import type { TrainingOverview, TrainingTryDetail } from "./training-types";
 import type { DogLessons } from "./dog-lessons";
 import type { DnaInput } from "./dog-dna";
 import type { DogLabs, DogList, DogProfile } from "./dog-health";
-import type { FeedingChange, PlanAnswer, StaffFeeding, StaffFeedings } from "./feeding";
+import type { FeedingChange, StaffFeeding, StaffFeedings } from "./feeding";
 import type { DogFoods, FoodItem, FoodLabel, FoodStatus } from "./dog-foods";
 import type { StaffDue, StaffUploads, UploadsShow } from "./handler";
 import type { DoctorCall, DoctorInput, DoctorPanelData, DoctorSent } from "./doctor";
@@ -189,8 +189,6 @@ export const api = {
   removeDogDna: (id: string) => req<DogProfile>(`/api/dogs/${encodeURIComponent(id)}/dna/remove`, { method: "POST" }),
   dogFeeding: (id: string) => req<StaffFeeding>(`/api/dogs/${encodeURIComponent(id)}/feeding`),
   changeDogFeeding: (id: string, what: FeedingChange, body: Record<string, unknown>) => req<StaffFeeding>(`/api/dogs/${encodeURIComponent(id)}/feeding/${what}`, { method: "POST", body: JSON.stringify(body) }),
-  /** What WCF says about a plan. handler null = WCF's own plan. copy: the one the page showed. */
-  reviewFeeding: (id: string, handler: string | null, copy: string | null, a: PlanAnswer) => req<StaffFeeding>(`/api/dogs/${encodeURIComponent(id)}/feeding/review`, { method: "POST", body: JSON.stringify({ handler, copy, ...a }) }),
   dogFeedings: () => req<StaffFeedings>("/api/dogs/feedings"),
   dogFoods: () => req<DogFoods>("/api/dogs/foods"),
   /** One food added (was null) or changed. The answer is the whole list. */

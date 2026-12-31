@@ -3,7 +3,6 @@
 // blank, and never has what the food costs or who at WCF did anything.
 
 import { longDate } from "./certificate-pdf";
-import { etToday } from "./handler-data";
 import { firstPage, plural } from "./dog-record-pdf";
 import { note, table } from "./giving-pdf";
 import { M, W } from "./pdf-pages";
@@ -20,10 +19,10 @@ const outOf = (s: Share) => (s.of === 0 ? "Not logged" : `${s.yes} of ${plural(s
 const short = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 /** keeper: whose log it is. */
-export interface FeedingRecord { dog: string; keeper: "handler" | "wcf"; book: Pick<FeedingBook, "plan" | "review" | "days">; foods: FoodItem[] }
+export interface FeedingRecord { dog: string; keeper: "handler" | "wcf"; book: Pick<FeedingBook, "plan" | "days">; foods: FoodItem[] }
 
 export function feedingPdf(t: FeedingRecord, span: Span, today: string): Uint8Array {
-  const { plan, review: looked, days: all } = t.book, r = review(all, today, span), s = bookSums(t.book, t.foods), days = all.filter((d) => d.day >= r.from && d.day <= r.to);
+  const { plan, days: all } = t.book, r = review(all, today, span), s = bookSums(t.book, t.foods), days = all.filter((d) => d.day >= r.from && d.day <= r.to);
   const title = `Feeding record: ${t.dog}`, p = firstPage(title);
   p.field("Dog", t.dog);
   p.field("Kept by", t.keeper === "handler" ? "Their handler" : "Warriors Choice Foundation");
@@ -42,8 +41,6 @@ export function feedingPdf(t: FeedingRecord, span: Span, today: string): Uint8Ar
     if (s.share !== null) p.field("Extras", noExtras(plan) ? "Nothing besides the main food" : `${n0(s.extras!)} calories, ${n1(s.share * 100)}% of the day`);
     for (const [k, v] of facts(plan)) p.field(k, v);
   } else note(p, "No feeding plan on record.");
-  const by = looked.steps.find((x) => x.what === looked.state);
-  if (looked.state === "Reviewed" && by) note(p, `WCF looked at this plan on ${longDate(etToday(Date.parse(by.at)))}${by.vet ? ` and was told that ${by.vet} agreed with it${by.vetOn ? ` on ${longDate(by.vetOn)}` : ""}` : ""}.`);
 
   p.heading(`The last ${span} days`, 13);
   if (!days.length) note(p, "Nothing was logged in these days.");

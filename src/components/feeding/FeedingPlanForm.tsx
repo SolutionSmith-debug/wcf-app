@@ -58,14 +58,14 @@ const CLAIM_WORDS: Record<Claim, string> = {
   "Adult dogs": "for adult dogs", Puppies: "for puppies", "All life stages": "for all life stages", "All life stages, but not large-breed puppies": "for all life stages, but not large-breed puppies", "Not complete": "not a complete food",
 };
 
-export function PlanForm({ book, foods, fix, edit, onDone }: { book: Pick<FeedingBook, "plan" | "copy" | "review">; foods: FoodItem[]; fix: boolean; edit: Edit; onDone: () => void }) {
+export function PlanForm({ book, foods, fix, edit, onDone }: { book: Pick<FeedingBook, "plan" | "copy">; foods: FoodItem[]; fix: boolean; edit: Edit; onDone: () => void }) {
   const today = todayEt(), was = book.plan, extras = !was ? "" : noExtras(was) ? "no" : EXTRA_BOXES.some((k) => was[k] !== null) ? "yes" : "";
   const f = useForm({
     ...asTyped({ ...(was ?? BLANK_PLAN), startsOn: fix ? was?.startsOn : today, vetOn: fix ? was?.vetOn : null }), extras, ...Object.fromEntries(TIMES.map((k, i) => [k, timesOf(was)[i] ?? ""])),
   });
   /** A second training food is asked about only once someone says there is one. */
   const [two, setTwo] = useState(was !== null && EXTRA_BOXES.some((k) => k.startsWith("treatTwo") && was[k] !== null));
-  const { p, wrong } = read(two ? f.v : { ...f.v, ...Object.fromEntries(EXTRA_BOXES.filter((k) => k.startsWith("treatTwo")).map((k) => [k, ""])) }, foods), s = bookSums({ plan: p, review: book.review }, foods)!;
+  const { p, wrong } = read(two ? f.v : { ...f.v, ...Object.fromEntries(EXTRA_BOXES.filter((k) => k.startsWith("treatTwo")).map((k) => [k, ""])) }, foods), s = bookSums({ plan: p }, foods)!;
   const save = (e: FormEvent) => {
     e.preventDefault();
     if (p.startsOn === null) wrong.startsOn = "Pick the day this plan starts.";
@@ -77,7 +77,7 @@ export function PlanForm({ book, foods, fix, edit, onDone }: { book: Pick<Feedin
   const lib = picked(f.v.foodRef, foods), meals = p.meals ?? 0;
   return (
     <form className="stack feed-form" noValidate onSubmit={save}>
-      {was && <p className="hint">{fix ? "This puts right the plan that is running. Days logged since it started are held against the new numbers." : "The plan until now stays under Earlier plans."}{book.review.state === "Reviewed" && " WCF looked at the plan as it was, so ask again once you’ve saved."}</p>}
+      {was && <p className="hint">{fix ? "This puts right the plan that is running. Days logged since it started are held against the new numbers." : "The plan until now stays under Earlier plans."}</p>}
       <fieldset className="feed-part">
         <legend>The dog</legend>
         <div className="feed-grid">

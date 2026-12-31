@@ -115,10 +115,6 @@ const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
     title: line(r.dog, 80) || "A dog", detail: `${line(r.who, 160) || "The handler"} ${r.changed === true ? "changed a heat they marked" : "marked the first signs of a heat"}`,
     ...(ok(r.dogId) ? { href: `/service-dog/dogs/${ok(r.dogId)}#heat` } : {}),
   }),
-  feedingPlans: (r, ok) => ({
-    title: line(r.dog, 80) || "A dog", detail: `${line(r.who, 160) || "The handler"} asked WCF to look at the feeding plan`,
-    ...(ok(r.dogId) ? { href: `/service-dog/dogs/${ok(r.dogId)}/feeding?tab=plan` } : {}),
-  }),
   // Salesforce's own words for what it refused (WCF_MemberApplication), never an answer.
   paidApps: (r, ok) => ({
     title: line(r.who, 160) || "Someone", detail: `Paid the fee, but the application hasn’t saved${line(r.why, 255) ? `. Salesforce said: ${line(r.why, 255)}` : ""}`,
@@ -312,7 +308,7 @@ todo.get("/shop", async (c) => {
 function mockTodo(track: TrackKey | null): unknown {
   const all = mockLists(track);
   if (!track) return all;
-  const open: Record<TrackKey, TodoArea[]> = { resiliency: ["missedSessions", "recordings", "weeklyChecks", "classQuestions", "classRecords", "binders"], facilitator: ["classQuestions"], k9: ["quizzes", "dogQuestions", "sessions", "uploads", "heats", "feedingPlans", "paidApps"], community: ["volunteerHours", "hoursToApprove", "volunteerOutreach"] };
+  const open: Record<TrackKey, TodoArea[]> = { resiliency: ["missedSessions", "recordings", "weeklyChecks", "classQuestions", "classRecords", "binders"], facilitator: ["classQuestions"], k9: ["quizzes", "dogQuestions", "sessions", "uploads", "heats", "paidApps"], community: ["volunteerHours", "hoursToApprove", "volunteerOutreach"] };
   for (const t of ["resiliency", "k9", "community"] as const) open[t].push("social");
   return { ...all, tracks: [track], store: track === "community", areas: Object.fromEntries(Object.entries(all.areas).filter(([a]) => ["asks", ...(track === "facilitator" ? [] : ["bookings"]), "approvals", "approved", ...open[track]].includes(a))) };
 }
@@ -344,7 +340,6 @@ function mockLists(track: TrackKey | null) {
       classRecords: sampleRecordsWaiting("Sample Staff"),
       uploads: [{ n: 4, since: d(-5) }],
       sessions: [{ id: "a0XSAMPLE0009005", who: "Marcus Bell", dog: "Scout", todo: "notes", since: d(-1) }, { id: "a0XSAMPLE0009004", who: "Tom Okafor", dog: "Atlas", todo: "time", since: d(-6) }, { id: "a0XSAMPLE0009003", who: "Dana Whitfield", dog: "Juniper", todo: "time", since: d(-2) }],
-      feedingPlans: [{ id: "a0ZSAMPLE0000001", dogId: "a0XSAMPLE0000101", dog: "Ranger (sample dog)", who: "Sample Member", since: d(-2) }],
       heats: [{ id: "a0XSAMPLE0009101", dogId: "a0XSAMPLE0009001", dog: "Luna (sample dog)", who: "Sample Handler", since: d(-1) }],
       paidApps: [{ id: "a0XSAMPLE0009201", personId: null, who: "Jordan Sample", why: "Invalid email address: Veterinarian Email", since: d(0) }],
       posts: [{ n: 2, since: d(0) }],
