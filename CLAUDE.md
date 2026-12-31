@@ -814,7 +814,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - A track works its own bookings, any admin leadership's and what can be booked; the Class facilitator track has none of it, and nobody gets their own. What someone wrote shows on Bookings only: never on the calendar, in `/work`
   (area `bookings`: today's, and ones nobody said the outcome of), an email, Google or the log. A watch phrase only shows the writer the crisis lines. "They missed it" is not a sign of how someone is and makes no follow-up.
 - Zoom links are the kind's own, pasted by an admin, and only one that joins. The app makes no Zoom meetings here.
-- Emails (booked, moved, cancelled by WCF, a reminder the day before; `worker/booking-mail.ts`) have a switch of their own, `BOOKING_MAIL`: only with Seth's yes. Never what kind of booking or a program.
+- Emails (booked, moved, cancelled by WCF, a reminder the day before; `worker/booking-mail.ts`) have a switch of their own, `BOOKING_MAIL` (on with Seth's yes, Dec 31 2026). Never what kind of booking or a program.
 - Google (Seth, same day, about a shared WCF calendar: "There isn't one yet"): the app makes one, "WCF Team Room" (`worker/google-calendar.ts`), in the WCF account an admin connects. It asks Google for `calendar.app.created` only, so
   it can't see anyone's own calendar: never ask for more. It uses the same Google app as our email, `GOOGLE_MAIL_CLIENT_ID`. What it puts there says what and when, never who, because people carry that calendar on their phones.
 - Salesforce goes to Google, never back: something on Google never opens or closes a time ("Close booking during this" is a person's press), and a line of ours changed there is put right within the hour. What staff add stays theirs.
