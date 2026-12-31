@@ -23,6 +23,7 @@ const ACTION: Record<string, string> = {
   "store.label_bought": "Bought a shipping label", "store.label_printed": "Opened a shipping label", "store.label_voided": "Voided a shipping label",
   "access.review": "Marked the access review done", "access.give": "Gave a staff role", "access.take": "Took away a staff role",
   "makeup.approve": "Approved a make-up recording", "makeup.unapprove": "Took back a make-up approval",
+  "roadmap.add": "Added a line to the executive roadmap", "roadmap.change": "Updated the executive roadmap", "roadmap.off": "Took a line off the executive roadmap", "roadmap.back": "Put a line back on the executive roadmap", "roadmap.workbook": "Brought in a newer roadmap workbook",
   "alerts.settings": "Changed alert or report settings",
   "agent.connect": "Connected an AI agent", "agent.disconnect": "Disconnected an AI agent", "agent.access": "AI agent permission check",
   "mail.connect": "Connected email sending", "mail.disconnect": "Disconnected email sending", "mail.test": "Sent test emails",

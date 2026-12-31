@@ -548,6 +548,16 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - A change needs the time the record was last changed (`seen`), so two people can't undo each other. `Save_Key__c` keeps a press that was sent twice from being saved twice.
 - Deploy order: the two objects, `WCF_AppRegistrations` with `WCF_AppTodo`, `WCF_AppRegistrationsTest` and `WCF_AppTodoTest`, then the class access in `permissionsets/WCF_Super_Admin`.
 
+## Executive roadmap (Seth, Dec 30 2026)
+- **WCF_AppRoadmap**: `/wcfapp/v1/roadmap/*`. GET `list`, `one?id=`, `lines`; POST `save`, `off`, `workbook`. Super admins (`WCF_Admins.SUPER_PERM`) and the `WCF_Executive_Roadmap` role, checked on every call.
+  `lines` and `workbook` are for super admins, and so are the kinds in `LEADERSHIP`: for anyone else a line of those kinds answers like one that doesn't exist.
+- **WCF_Roadmap_Item__c**: one for each line. `Item_Key__c` (its kind and ID) is unique whatever the case. Title, lead, status and date have columns of their own; the other fields are together in `Details__c`, by the names in
+  the app's `src/lib/roadmap.ts`. `From_Workbook__c` is what the workbook last said, so the next one can tell what changed there. **WCF_Roadmap_Change__c**: one for each change, with each field before and after. Both are private
+  with no object or field access for anyone, so they are reached only through the class. A Salesforce administrator can still read them.
+- A change needs the time the line was last changed (`seen`), so two people can't undo each other. `Save_Key__c` keeps a press that was sent twice from being saved twice. Nothing is deleted.
+- `customPermissions/WCF_Executive_Roadmap` + `permissionsets/WCF_Executive_Roadmap`: the "Executive roadmap" role in Staff access, on no track.
+- Deploy order: the two objects and the custom permission, `WCF_AppRoadmap` with `WCF_AppRoadmapTest`, `WCF_AppAccess`, `WCF_AppApi` and `WCF_BoardShare`, then the permission set and the class access in `permissionsets/WCF_Super_Admin`.
+
 ## Card statements (Seth, Dec 29 2026)
 - **WCF_AppCards**: `/wcfapp/v1/cards/*`. GET `list`; POST `save`, `paid`, `remove`. The Spending role only (`WCF_Spending_Admin`), checked on every call. Every answer is the whole list.
   `waiting()` gives `WCF_AppTodo` the area `cards` (a payment due, or a statement that should have come; never an amount), and is null for everyone else.

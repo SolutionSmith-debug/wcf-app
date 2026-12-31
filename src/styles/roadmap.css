@@ -1,0 +1,90 @@
+/* The executive roadmap (src/pages/RoadmapPage.tsx, RoadmapItemPage.tsx, RoadmapWorkbookPage.tsx). */
+.road-tiles { margin-bottom: 20px; }
+.road-tiles .tile { text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.road-tiles .tile-label { font-size: 14px; }
+.road-find { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px 16px; max-width: 860px; margin: 12px 0 18px; }
+.road-find .field { margin: 0; }
+.road-find select { width: 100%; }
+.road-book { margin: 0 0 20px; }
+
+.road-table .road-wide { min-width: 160px; }
+.road-table td { overflow-wrap: break-word; }
+.road-table :is(.road-any, .go, strong) { overflow-wrap: anywhere; }
+.road-code { white-space: nowrap; }
+.road-id, .road-do .link-btn { white-space: nowrap; overflow-wrap: normal; }
+.road-day { display: block; white-space: nowrap; }
+.road-sub { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; }
+.road-tags { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.road-table :is(.tag, .tag-overdue) { white-space: nowrap; }
+.road-words { display: block; max-width: 70ch; }
+.road-words + .go { margin-top: 8px; }
+.road-saved { display: block; margin-top: 4px; font-size: 14px; font-weight: 700; color: var(--ok); }
+.road-edit > td { padding: 4px 0 18px 16px; border-left: var(--bar) solid #DB0000; }
+.road-edit .op-form, .panel:has(> .panel-head > #update) .op-form, .panel:has(#add) .op-form { max-width: 640px; }
+.road-edit .hint { max-width: 640px; }
+
+.road-year { table-layout: fixed; }
+.road-year th[scope="row"] { width: 15%; }
+.road-year ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.road-year li { font-size: 14px; line-height: 1.4; }
+.road-year li > span { display: block; margin-top: 4px; overflow-wrap: anywhere; }
+.road-year li > :is(.tag, .tag-overdue) { display: inline-block; white-space: normal; }
+
+.road-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 10px; font-weight: 700; }
+.road-top:empty { display: none; }
+.road-facts { margin: 14px 0 18px; }
+.road-facts dd { overflow-wrap: anywhere; }
+.road-facts .road-day { white-space: normal; }
+.road-facts .road-sub { font-weight: 400; }
+.road-long { margin: 0 0 18px; }
+.road-long h3 { margin: 0 0 6px; }
+.road-long p { margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; max-width: 72ch; }
+.road-links, .road-list { list-style: none; display: flex; flex-wrap: wrap; gap: 10px 12px; margin: 8px 0 16px; padding: 0; }
+.road-list { flex-direction: column; align-items: flex-start; }
+.road-empty { max-width: 72ch; }
+.road-sure { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.road-sure p { margin: 0; flex-basis: 100%; }
+
+.road-history { list-style: none; margin: 0; padding: 0; }
+.road-history li { padding: 12px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.road-history li:first-child { border-top: 0; padding-top: 0; }
+.road-history p { margin: 0 0 6px; }
+.road-note { white-space: pre-wrap; max-width: 72ch; }
+.road-history dl { margin: 8px 0 0; display: grid; gap: 10px; }
+.road-history dt { font-size: 14px; font-weight: 700; }
+.road-history dd { margin: 2px 0 0; display: grid; gap: 2px; max-width: 72ch; }
+.road-was { color: var(--muted); }
+
+.road-diffs, .road-new { list-style: none; margin: 0; padding: 0; }
+.road-diffs li { padding: 14px 0; border-top: 1px solid var(--line); }
+.road-diffs li:first-child { border-top: 0; padding-top: 0; }
+.road-diffs h3 { margin: 0 0 8px; }
+.road-diffs .check + .check { margin-top: 10px; }
+.road-diffs .check > span { min-width: 0; overflow-wrap: anywhere; }
+.road-diffs .check .tag { margin-left: 8px; }
+.road-diffs :is(.road-was, .road-is) { display: block; margin-top: 2px; font-weight: 400; max-width: 72ch; }
+
+/* These lists have long words in many columns. Where the panel is too narrow for them (a laptop with the menu open, a tablet), each line becomes
+   a block with its labels, as every table does on a phone. */
+.road-box { container-type: inline-size; }
+@container (max-width: 900px) {
+  .road-table, .road-table :is(tbody, tr, td) { display: block; }
+  .road-table thead { display: none; }
+  .road-table tr { border-bottom: 1px solid var(--line); padding: 8px 0; }
+  .road-table td { border: 0; padding: 2px 0; max-width: 80ch; }
+  .road-table td::before { content: attr(data-label) ": "; font-size: 13px; font-weight: 700; color: var(--muted); }
+  .road-table td:not([data-label])::before { content: none; }
+  .road-table :is(.road-day, .road-sub) { display: inline; }
+  .road-table .road-day + .road-sub::before { content: ", "; }
+  .road-table tr:not(.road-edit) > td:first-child::before { content: none; }
+  .road-table strong + .road-sub, .road-table .tag + .road-sub { display: block; }
+  .road-table td.road-do { padding-top: 6px; }
+  .road-table tr.road-edit { padding: 0; }
+  .road-edit > td { padding: 6px 0 16px 12px; max-width: none; }
+}
+@media (max-width: 640px) {
+  .road-year tr { padding: 14px 0; }
+  .road-year th[scope="row"] { width: auto; font-size: 17px; }
+  .road-year td:not([data-label]) { display: none; }
+  .road-year td::before { display: block; margin: 8px 0 6px; content: attr(data-label); }
+}

@@ -19,7 +19,7 @@ export function asLeft(parent: Parent, came: CameFrom | null): CameFrom | null {
 /** What a staff page is called in plain words: its menu name, or what kind of record it is. */
 const RECORD: Partial<Record<Route["name"], string>> = {
   person: "person", classPerson: "person", classRecord: "class record", eventSignupsEvent: "event", eventPlan: "event", checkinEvent: "event", eventSignupsPerson: "sign-ups for one person", largeEvent: "large event",
-  mergePair: "the two records", merge: "record merge", dogReview: "application", trainingSession: "session", dog: "dog", personLabs: "blood work", boardCycle: "review", registration: "state registration", givingDonor: "giving history",
+  mergePair: "the two records", merge: "record merge", dogReview: "application", trainingSession: "session", dog: "dog", personLabs: "blood work", boardCycle: "review", registration: "state registration", roadmapItem: "line of the roadmap", givingDonor: "giving history",
 };
 export const staffPageLabel = (r: Route, titles: Partial<Record<Route["name"], string>>): string =>
   r.name === "work" && r.filter ? "follow-ups" : r.name === "teamChat" && r.show === "board" ? "All staff board" : RECORD[r.name] ?? titles[r.name] ?? "Home";
@@ -57,6 +57,7 @@ export function staffParent(r: Route, track: TrackKey | null = null): Parent | n
     case "eventSignupsPerson": return { href: "/volunteers", label: "Volunteers" };
     case "largeEvent": return r.view === "summary" ? { href: `/large-events/${r.id}/checklist`, label: "the checklist" } : { href: "/large-events", label: "Large events" };
     case "boardCycle": case "boardRoster": case "boardRegister": return { href: "/board", label: "Board review" };
+    case "roadmapItem": case "roadmapWorkbook": return { href: "/roadmap", label: "Executive roadmap" };
     case "registration": return { href: "/state-registrations", label: "State registrations" };
     case "teamChat": return r.show === "board" ? { href: "/team-chat", label: "Team chat" } : HOME;
     case "alertSettings": return { href: "/alerts", label: "Alerts" };

@@ -19,6 +19,8 @@ export const MARKS = {
   bars: "M3 21h18M6 21v-7M12 21V4M18 21V10",
   bag: "M4 8h16l-1 13H5zM8.5 11V6.5a3.5 3.5 0 0 1 7 0V11",
   columns: "M3 9l9-6 9 6zM5 21h14M7 12v6M12 12v6M17 12v6",
+  /** The roadmap: a road with its middle line. */
+  road: "M4.5 21 9 3M19.5 21 15 3M12 3.5v3M12 10v3.5M12 17.5V21",
   key: "M8 11.5a4.5 4.5 0 1 0 .01 0zM11.5 12.5 20 4M16.5 7.5l3 3",
   help: "M12 3a9 9 0 1 0 .01 0zM12 7.5v9M7.5 12h9",
   person: "M12 3.5a4 4 0 1 0 .01 0zM4 21c0-5 3.5-7 8-7s8 2 8 7",
@@ -51,7 +53,7 @@ const STAFF: Record<string, MarkName> = {
   forum: "chat", volunteers: "heart", largeEvents: "calendar", largeEvent: "calendar", eventSignups: "calendar", eventSignupsEvent: "calendar", eventSignupsPerson: "calendar",
   eventPlan: "calendar", checkin: "clipboard", checkinEvent: "clipboard", checkinScan: "clipboard", appEvents: "calendar", websiteEvents: "calendar", marketing: "bars",
   development: "heart", giving: "heart", givingDonor: "heart", thankYous: "heart", geography: "bars", donorPages: "heart", sponsorShare: "camera", store: "bag", finance: "bars",
-  approvals: "clipboard", board: "columns", boardCycle: "columns", boardRoster: "columns", boardRegister: "columns", systems: "columns", registrations: "page", registration: "page", staffAccess: "key", agents: "chat", connectAgent: "chat",
+  approvals: "clipboard", board: "columns", boardCycle: "columns", boardRoster: "columns", boardRegister: "columns", systems: "columns", registrations: "page", registration: "page", roadmap: "road", roadmapItem: "road", roadmapWorkbook: "road", staffAccess: "key", agents: "chat", connectAgent: "chat",
 };
 export const staffMark = (route: string): MarkName | undefined => STAFF[route];
 

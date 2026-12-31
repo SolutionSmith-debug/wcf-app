@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>One line of the executive roadmap in the WCF web app (WCF_AppRoadmap): a milestone, a decision, a number to reach, a project, a review, a post, or, for leadership only, a relationship. Never a participant record, a clinical detail or a sign-in. No permission set opens this object: staff reach it through the class only.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Roadmap Item</label>
+    <nameField>
+        <displayFormat>RDMP-{0000}</displayFormat>
+        <label>Item</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Roadmap Items</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

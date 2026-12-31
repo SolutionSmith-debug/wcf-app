@@ -673,6 +673,19 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Each place links to its state's own pages (`src/lib/reg-links.ts`, public addresses only, with the day they were read). Never a link that signs someone in, and never say what a state's law asks of WCF.
 - Never an agent tool, no export, no emails. The audit log gets the record and the step: never a number, a note or a place.
 
+## Executive roadmap (Seth, Dec 30 2026: "Make this a new tab underneath organization. Make it editable and updatable.")
+- `/roadmap` (`src/pages/RoadmapPage.tsx`, `RoadmapItemPage.tsx`, `RoadmapWorkbookPage.tsx`, `src/components/RoadmapParts.tsx`, `worker/roadmap.ts`, Apex `WCF_AppRoadmap`): WCF's milestones, decisions, scorecard, projects,
+  reviews and marketing calendar for the year, which were a workbook. Every kind and its fields are listed once, in `src/lib/roadmap.ts`: the tables, forms, checks and workbook reader all go by it, so a new field is one line there.
+- Who (Seth, same day: "Leadership, plus people I pick"): super admins and the Executive roadmap role (`WCF_Executive_Roadmap`), in no track. Relationships, signals, private leads and leadership's own rules and
+  links are super admins' alone (`LEADERSHIP`): nobody else gets them, or hears that they exist.
+- What WCF wrote there is in Salesforce only, never in this repo or a pull request (the samples are a walking club that doesn't exist). No participant's record, health detail or bank figure belongs there, and text that holds a user name or password is refused.
+- Complete counts only with the day, a link to the proof and the day someone checked it. Until then it reads "Needs proof". What needs a look stands first and is never folded away.
+- A newer workbook is read in the browser (`src/lib/roadmap-workbook.ts`) and never sent; only the rows someone ticks are. Three things are compared: what the workbook said last time, the app, and the workbook now. So an edit made in the app is
+  never undone by an older copy, and where both changed a person picks. What can't be read is named with its row, never guessed.
+- Nothing is deleted: a line is taken off and can be put back, and each keeps every change with who and when. It approves, sends and posts nothing.
+- A wide list becomes blocks where its panel is narrow (`.road-box`), because real text is long: try a change with long words at 1100 pixels too.
+- Never an agent tool, no export, no emails. The audit log gets the record and the step: never a word, a name or a number from a line.
+
 ## Feedback (Seth, Dec 29 2026: "a feedback tab where people can submit a bug report, feedback, or suggestions", "for all users")
 - One form (`src/components/FeedbackForm.tsx`, `src/lib/feedback.ts`) on `/member/feedback` (`worker/member-feedback.ts`, Apex `WCF_MemberFeedback`), for every account, volunteers and donors too, and on `/feedback` for all staff,
   whatever their track (`worker/feedback.ts`, Apex `WCF_AppFeedback`). Shared rules: `WCF_Feedback`. It has no switch. It starts with the name of the page they came from, never its address.
