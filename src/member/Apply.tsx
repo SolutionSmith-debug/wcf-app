@@ -39,7 +39,7 @@ export function Apply({ session, onEnd, beforeOut }: { session: MemberSessionInf
 
   const merge = useCallback((v: ApplicationView, text: string | null = null) => {
     setNews(text);
-    setData((d) => (d ? { ...d, status: v.status, answers: v.answers, files: v.files, savedOn: v.savedOn, rev: v.rev, sentOn: v.sentOn } : d));
+    setData((d) => (d ? { ...d, status: v.status, answers: v.answers, files: v.files, savedOn: v.savedOn, rev: v.rev, sentOn: v.sentOn, again: v.again } : d));
   }, []);
 
   // The privacy notice covers health answers and uploads, so it comes before the form. The frame shows what to agree to.
@@ -270,6 +270,9 @@ function Editor({ data, news, onChange, beforeOut, reload }: {
         {saved.kind === "failed" ? <>{saved.out ?? "Your latest answers aren’t saved yet. We’ll keep trying."} <button type="button" className="link-btn" onClick={() => void save().catch(() => undefined)}>Try now</button></>
           : saved.kind === "saving" ? "Saving…" : saved.at ? `Saved ${shortDate(saved.at)}, ${timeOfDay(saved.at)}` : "We save your answers as you go."}
       </p>}
+      {data.again && (step === 1 || step === review) && (
+        <p className="notice-plain">WCF needs a new application from you. The one you sent before came in on an older form, and some of it is missing. If we emailed you a waiver code, type it in the part about the fee and there&rsquo;s nothing to pay.</p>
+      )}
       {parts}
       {section ? (
         <Part key={section.key} form={form} section={section} answers={answers} files={files} email={data.me.email} left={left.filter((p) => p.section === section.key)} checked={checked.has(step)}

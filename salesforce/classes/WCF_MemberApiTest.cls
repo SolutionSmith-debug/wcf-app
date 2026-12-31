@@ -312,7 +312,7 @@ private class WCF_MemberApiTest {
 
     static Map<String, Boolean> dogAt(String stage) {
         WCF_TrackChecklist.Ctx c = new WCF_TrackChecklist.Ctx();
-        c.dog = new WCF_Program__c(Service_Dog_Stage__c = stage);
+        c.dog = new WCF_Program__c(Service_Dog_Stage__c = stage, Signature_Date__c = stage == 'Registration Started' ? null : System.now());
         Map<String, Boolean> out = new Map<String, Boolean>();
         for (Object s : WCF_MemberApi.dogSteps(c)) out.put((String) ((Map<String, Object>) s).get('label'), (Boolean) ((Map<String, Object>) s).get('done'));
         return out;
@@ -329,7 +329,7 @@ private class WCF_MemberApiTest {
 
     static String dogStageAt(String stage) {
         WCF_TrackChecklist.Ctx c = new WCF_TrackChecklist.Ctx();
-        c.dog = new WCF_Program__c(Service_Dog_Stage__c = stage);
+        c.dog = new WCF_Program__c(Service_Dog_Stage__c = stage, Signature_Date__c = stage == 'Registration Started' ? null : System.now());
         return WCF_MemberApi.dogStage(WCF_MemberApi.dogSteps(c));
     }
 
@@ -340,6 +340,17 @@ private class WCF_MemberApiTest {
         System.assertEquals('decision', dogStageAt('Approved/Placed'));
         System.assertEquals('review', dogStageAt('Declined'), 'reads like an application still in review');
         System.assertEquals('review', dogStageAt('Disqualified'));
+    }
+
+    @IsTest static void anOldFormWcfNeedsAgainIsNotInReview() {
+        for (String stage : new List<String>{ 'Application Submitted', 'Fee Paid' }) {
+            WCF_TrackChecklist.Ctx c = new WCF_TrackChecklist.Ctx();
+            c.dog = new WCF_Program__c(Service_Dog_Stage__c = stage, Application_Submitted_Date__c = System.now().addDays(-90));
+            c.dogOut = new WCF_Outreach__c(Status__c = 'Contacted');
+            List<Object> steps = WCF_MemberApi.dogSteps(c);
+            System.assertEquals('applying', WCF_MemberApi.dogStage(steps), stage);
+            System.assertEquals(null, ((Map<String, Object>) steps[0]).get('date'), 'no day beside a step that is still to do');
+        }
     }
 
     // =========================== "Test your Zoom" ===========================

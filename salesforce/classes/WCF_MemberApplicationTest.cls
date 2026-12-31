@@ -377,6 +377,46 @@ private class WCF_MemberApplicationTest {
         System.assertEquals(started.Id, programOf(one.Id).Id);
     }
 
+    @IsTest static void anOldUnsignedApplicationIsDoneAgainOnTheSameRecord() {
+        Contact one = who('MemberAppOne');
+        WCF_Program__c old = new WCF_Program__c(Contact__c = one.Id, Program_Type__c = WCF_ServiceDogPipeline.DOG_TYPE, Service_Dog_Stage__c = 'Application Submitted',
+            Application_Submitted_Date__c = System.now().addDays(-150), Last_Application_Report_Sent__c = System.now().addDays(-150));
+        insert old;
+        Map<String, Object> s = state(one.Id);
+        System.assertEquals('none', s.get('status'));
+        System.assertEquals(true, s.get('again'));
+        System.assertEquals(null, s.get('sentOn'));
+        ok(post('save', one.Id, new Map<String, Object>{ 'answers' => answers() }));
+        System.assertEquals(true, state(one.Id).get('again'));
+        Map<String, Object> a = answers();
+        ok(post('try', one.Id, signed(a, new List<String>())));
+        System.assertEquals('Application Submitted', programOf(one.Id).Service_Dog_Stage__c, 'trying it changes nothing');
+        a.put('waiverCode', 'ZZ-TEST-GOOD');
+        ok(post('submit', one.Id, signed(a, new List<String>())));
+        WCF_Program__c p = programOf(one.Id);
+        System.assertEquals(old.Id, p.Id);
+        System.assertEquals(true, p.Fee_Waived__c);
+        System.assertEquals(null, [SELECT Last_Application_Report_Sent__c FROM WCF_Program__c WHERE Id = :old.Id].Last_Application_Report_Sent__c, 'staff get the new one');
+        s = state(one.Id);
+        System.assertEquals('submitted', s.get('status'));
+        System.assertEquals(false, s.get('again'));
+        // It is signed now, so a second one is refused.
+        refused(409, 'already', post('save', one.Id, new Map<String, Object>{ 'answers' => answers() }));
+    }
+
+    @IsTest static void anOldApplicationThatMovedOnStands() {
+        Contact one = who('MemberAppOne');
+        WCF_Program__c p = new WCF_Program__c(Contact__c = one.Id, Program_Type__c = WCF_ServiceDogPipeline.DOG_TYPE, Service_Dog_Stage__c = 'Interview');
+        insert p;
+        for (String stage : new List<String>{ 'Interview', 'Board Review', 'Approved/Placed', 'Declined' }) {
+            p.Service_Dog_Stage__c = stage;
+            update p;
+            Map<String, Object> s = state(one.Id);
+            System.assertEquals('submitted', s.get('status'), stage);
+            System.assertEquals(false, s.get('again'), stage);
+        }
+    }
+
     @IsTest static void servesTheQuestions() {
         WCF_MemberApplication.testForm = Blob.valueOf('{"version":"test"}');
         System.assertEquals('test', send('GET', 'form', null, null).get('version'));

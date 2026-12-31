@@ -84,6 +84,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
   useEffect(() => { if (stage) memberMenu.change((m) => foldOnce(m, "resiliency", stage === "finished")); }, [stage]);
   // Which box is on top waits for what decides it, so one never swaps for the other.
   const settled = [home, mine, cert].every((r) => r.data || r.problem) && (dog !== null || dogDown);
+  const k9 = data?.tracks.find((t) => t.key === "k9");
   const finish = settled && opensWithFinish({
     finished: data?.tracks.some((t) => t.key === "resiliency" && t.stage === "finished") ?? false,
     inClass: k !== null && k.state !== "finished", handler: dog?.handler === true,
@@ -99,8 +100,8 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
           unsure={dogDown || reads.some((r) => r.problem === "down")}
           onRetry={() => { for (const r of reads) if (r.problem === "down") r.retry(); if (dogDown) onDogRetry(); }} />
       )}
-      {applyOpen && data && !dog?.handler && !data.tracks.some((t) => t.key === "k9") && (
-        <p className="apply-line"><a className="btn-line" href="/member/apply" onClick={onLink}>Apply for a service dog</a> <span className="hint">Fill it in a little at a time. We save your answers as you go.</span></p>
+      {applyOpen && data && !dog?.handler && (!k9 || k9.stage === "applying") && (
+        <p className="apply-line"><a className="btn-line" href="/member/apply" onClick={onLink}>{k9 ? "Go to your application" : "Apply for a service dog"}</a> <span className="hint">Fill it in a little at a time. We save your answers as you go.</span></p>
       )}
       <CommunityNews n={news.data} />
       {!data && !home.problem && <p className="empty">Loading…</p>}

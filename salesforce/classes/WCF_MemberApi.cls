@@ -352,11 +352,13 @@ global without sharing class WCF_MemberApi {
         DateTime sub = c.dog.Application_Submitted_Date__c != null ? c.dog.Application_Submitted_Date__c : c.dog.Signature_Date__c;
         Boolean placed = c.placed != null || st == 'Approved/Placed';
         Boolean interview = placed || st == 'Interview' || st == 'Board Review';
-        Boolean contacted = c.dogOut != null && c.dogOut.Status__c != WCF_Outreach.PENDING;
+        // WCF needs a new one from someone whose application came in on an old form: nothing is in review until it arrives.
+        Boolean again = WCF_MemberApplication.doAgain(c.dog);
+        Boolean contacted = !again && c.dogOut != null && c.dogOut.Status__c != WCF_Outreach.PENDING;
         Boolean review = interview || contacted || closed;
-        Boolean received = review || sub != null || st == 'Application Submitted' || st == 'Fee Paid';
+        Boolean received = review || (!again && (sub != null || st == 'Application Submitted' || st == 'Fee Paid'));
         return new List<Object>{
-            step('Application received', received, WCF_TrackChecklist.et(sub)),
+            step('Application received', received, again ? null : WCF_TrackChecklist.et(sub)),
             step('In review', review, null),
             step('Interview', interview, null),
             step('Decision', placed, null)
