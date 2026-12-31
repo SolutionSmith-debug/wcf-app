@@ -180,8 +180,10 @@ runClass.post("/room", requireAppWrite, async (c) => {
   const id = await cohortOf(c);
   if (!id) return c.json({ error: "bad_request" }, 400);
   return step(c, "run_class.start", { record: id, detail: "in the app" }, async () => {
-    const url = hostLink(obj(mock(c) ? sampleStart(id) : await sf(c, "POST", "/start", undefined, { cohort: id }, ZOOM_MS)).url);
-    const room = url && await roomFor(c.env, url, "host", { name: c.get("session").displayName, email: "" });
+    const said = obj(mock(c) ? sampleStart(id) : await sf(c, "POST", "/start", undefined, { cohort: id }, ZOOM_MS)), url = hostLink(said.url);
+    // Zoom's host link leaves the meeting's passcode out, and its screen asks for one even with the host's key (Dec 31 2026).
+    const pass = typeof said.pass === "string" && /^[\x21-\x7e]{1,64}$/.test(said.pass) ? said.pass : "";
+    const room = url && await roomFor(c.env, url, "host", { name: c.get("session").displayName, email: "" }, pass);
     if (!room) throw new SalesforceError("upstream", "no host link");
     return c.json(room);
   });

@@ -58,7 +58,7 @@ export function RunClassPage({ cohort }: { cohort: string | null }) {
 function Tonight({ d, id, night, now }: { d: RunClass; id: string; night: ClassNight | null; now: number }) {
   const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), [link, setLink] = useState<string | null>(null);
   if (!night) return <section className="panel run-tonight" aria-labelledby="rc-next"><h2 id="rc-next">{d.cohort!.name}</h2><p>{d.nights.some((n) => n.date) ? "All seven classes are over. What's left to do after class is below." : "This class has no dates yet. They are set on the class in Salesforce."}</p></section>;
-  const deck = d.decks[night.week - 1], open = canStart(night, now), tonight = night.date === d.today;
+  const deck = d.decks[night.week - 1], open = canStart(night, now), tonight = night.date === d.today, inApp = !!d.callOpen && open && !!d.zoom.meeting;
   const start = async () => {
     // The window has to open on the click itself, or the browser blocks it; its address comes a moment later.
     const w = window.open("", "_blank");
@@ -81,8 +81,8 @@ function Tonight({ d, id, night, now }: { d: RunClass; id: string; night: ClassN
       <h2 id="rc-next">Week {night.week}{deck.title && `: ${deck.title}`}</h2>
       <p>{[longDay(night.date), easternTime(night.at)].filter(Boolean).join(", ")}{d.cohort!.minutes && night.at ? ` (${d.cohort!.minutes} minutes)` : ""}</p>
       <p className="form-actions">
-        <button type="button" className="btn-red" disabled={!open || !d.zoom.meeting || busy} aria-describedby="rc-start-h" onClick={() => void start()}>{busy ? "Opening Zoom…" : "Start the class on Zoom"}</button>
-        {d.callOpen && open && d.zoom.meeting && <a className="btn-line" href={`/resiliency/present?week=${night.week}&call=${encodeURIComponent(id)}`} target="_blank" rel="noreferrer">Start it here, beside the slides<span className="sr-only"> (opens a new tab)</span></a>}
+        {inApp && <a className="btn-red" href={`/resiliency/present?week=${night.week}&call=${encodeURIComponent(id)}`} target="_blank" rel="noreferrer">Start the class here, beside the slides<span className="sr-only"> (opens a new tab)</span></a>}
+        <button type="button" className={inApp ? "btn-line" : "btn-red"} disabled={!open || !d.zoom.meeting || busy} aria-describedby="rc-start-h" onClick={() => void start()}>{busy ? "Opening Zoom…" : inApp ? "Start it in the Zoom app instead" : "Start the class on Zoom"}</button>
         {deck.slides > 0 ? <SlideShowButton week={night.week} label={`Present the Week ${night.week} slides`} /> : <a className="btn-line" href={slidesHref(night.week)} onClick={onLink}>Add the Week {night.week} slides</a>}
         <a className="btn-line" href={briefHref(id, night.week)} onClick={onLink}>Time the Mission Brief</a>
         <a className="btn-line" href={peopleHref(id)} onClick={onLink}>See who&rsquo;s in the class</a>
@@ -91,6 +91,7 @@ function Tonight({ d, id, night, now }: { d: RunClass; id: string; night: ClassN
       <p className="hint" id="rc-start-h">
         {!d.zoom.meeting ? "Zoom isn't set up for this class yet. See the next section."
           : !night.opens ? "This class has no start time yet."
+          : inApp ? "Both open the same meeting with you as the host. Use one of them, not both."
           : open ? "Opens the meeting with you as the host. If Zoom asks you to sign in instead, use WCF's class host account or call the office."
           : `Opens at ${easternTime(night.opens)}${tonight ? "" : ` on ${longDay(night.date)}`}, two hours before class.`}
       </p>
