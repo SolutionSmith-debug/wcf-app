@@ -107,6 +107,9 @@ describe("looking up a place and its weather", () => {
     expect((await look({ place: "the usual spot" })).body).toEqual({ error: "place_not_found" });
     census = "down";
     expect(await look({ place: "100 Example St" })).toEqual({ status: 502, body: { error: "place_down" } });
+    // With a ZIP code at the end it goes by that, and says so. A house number is never taken for one.
+    expect((await found({ place: "100 Example St, Jupiter, FL 33458-1234 " })).where).toMatchObject({ place: "ZIP code 33458", weather: { station: "KAAA Airport (KAAA)" } });
+    expect((await look({ place: "33458 Example St" })).body).toEqual({ error: "place_down" });
     expect((await look({ place: "00000" })).body).toEqual({ error: "place_not_found" });
     expect((await look({ time: "18:00" })).body).toEqual({ error: "not_yet_time" });
     for (const bad of [{ time: "25:00" }, { time: "" }, { date: "2026-12-29" }, { date: "2026-11-01" }, { place: "" }, { place: "x".repeat(151) }, { lat: 27, lng: -80 }, { place: undefined, lat: 91, lng: 0 }, { place: undefined, lat: "27", lng: -80 }])
