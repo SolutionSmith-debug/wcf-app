@@ -57,7 +57,7 @@ export function RunClassPage({ cohort }: { cohort: string | null }) {
 
 function Tonight({ d, id, night, now }: { d: RunClass; id: string; night: ClassNight | null; now: number }) {
   const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), [link, setLink] = useState<string | null>(null);
-  if (!night) return <section className="panel run-tonight" aria-labelledby="rc-next"><h2 id="rc-next">{d.cohort!.name}</h2><p>{d.nights.some((n) => n.date) ? "All seven classes are over. What's left to do after class is below." : "This class has no dates yet. They are set on the class in Salesforce."}</p></section>;
+  if (!night) return <section className="panel run-tonight" aria-labelledby="rc-next"><h2 id="rc-next">{d.cohort!.name}</h2><p>{d.nights.some((n) => n.date) ? "All seven classes are over. What's left to do after class is below." : "This class has no dates yet. Whoever plans classes adds them under Set up a class."}</p></section>;
   const deck = d.decks[night.week - 1], open = canStart(night, now), tonight = night.date === d.today, inApp = !!d.callOpen && open && !!d.zoom.meeting;
   const start = async () => {
     // The window has to open on the click itself, or the browser blocks it; its address comes a moment later.
@@ -101,8 +101,8 @@ function Tonight({ d, id, night, now }: { d: RunClass; id: string; night: ClassN
   );
 }
 
-/** Where a class's Zoom stands. Set up a class shows it too. */
-export function ZoomForClass({ d, id, reload }: { d: RunClass; id: string; reload: () => void }) {
+/** Where a class's Zoom stands. Set up a class shows it too (here), above what it needs. */
+export function ZoomForClass({ d, id, reload, here }: { d: RunClass; id: string; reload: () => void; here?: boolean }) {
   const z = d.zoom, left = Math.max(0, z.people - z.linked), finished = d.cohort!.status === "Completed";
   const [asked, setAsked] = useState(false), [waiting, setWaiting] = useState(0), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
   const done = !!z.meeting && left === 0;
@@ -128,7 +128,7 @@ export function ZoomForClass({ d, id, reload }: { d: RunClass; id: string; reloa
         <div><dt>Have their own link</dt><dd>{z.people ? `${z.linked} of ${z.people}` : "Nobody enrolled yet"}</dd></div>
       </dl>
       {done && <p className="hint">One meeting covers all seven weeks. Anyone added to the class later gets a link of their own.</p>}
-      {z.needs.length > 0 && !z.meeting && <p>Before Zoom can be set up, the class needs {z.needs.map((n) => NEEDS[n]).join(", ").replace(/, ([^,]*)$/, " and $1")}. Whoever plans classes adds them under Set up a class.</p>}
+      {z.needs.length > 0 && !z.meeting && <p>Before Zoom can be set up, the class needs {z.needs.map((n) => NEEDS[n]).join(", ").replace(/, ([^,]*)$/, " and $1")}. {here ? "" : "Whoever plans classes adds that under Set up a class."}</p>}
       {waiting > 0 && !done && <p role="status">Setting it up. This usually takes a minute or two, and this page updates by itself.</p>}
       {!done && !finished && !waiting && (z.meeting || z.needs.length === 0) && !asked && (
         <button type="button" className="btn-line" onClick={() => setAsked(true)}>{z.meeting ? `Send ${people(left)} a Zoom link` : "Set up Zoom"}</button>

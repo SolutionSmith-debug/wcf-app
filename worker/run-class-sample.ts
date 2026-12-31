@@ -12,7 +12,7 @@ export interface SampleClass { id: string; name: string; status: string; dayTime
 export const CLASSES: SampleClass[] = [
   { id: "a0YSAMPLE000007", name: "Cohort 7 (sample, starts tonight)", status: "Active", dayTime: "Weekly, this evening", first: 0, atTime: true, meeting: "91200000007", people: 9, linked: 8 },
   { id: "a0YSAMPLE000005", name: "Cohort 5 (sample, in progress)", status: "Active", dayTime: "Weekly, evenings", first: -16, atTime: true, meeting: "91200000005", people: 4, linked: 4 },
-  { id: "a0YSAMPLE000004", name: "Cohort 4 (January)", status: "Planned", dayTime: null, first: 25, atTime: true, meeting: null, people: 1, linked: 0 },
+  { id: "a0YSAMPLE000004", name: "Cohort 4 (January)", status: "Planned", dayTime: "Weekly, evenings", first: 25, atTime: true, meeting: null, people: 1, linked: 0 },
   { id: "a0YSAMPLE000006", name: "Cohort 6 (sample)", status: "Planned", dayTime: null, first: 95, atTime: false, meeting: null, people: 0, linked: 0 },
 ];
 const MINUTES = 90;

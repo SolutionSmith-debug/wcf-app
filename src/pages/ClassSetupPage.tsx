@@ -183,7 +183,7 @@ function OneClass({ id }: { id: string }) {
           <When {...p} reload={reload} />
           <About {...p} />
           <TeacherPanel {...p} />
-          {r ? <ZoomForClass d={r} id={id} reload={again} /> : <Section id="zoom" title="Zoom for this class"><p className="empty">{runErr ?? "Loading…"}</p></Section>}
+          {r ? <ZoomForClass d={r} id={id} reload={again} here /> : <Section id="zoom" title="Zoom for this class"><p className="empty">{runErr ?? "Loading…"}</p></Section>}
           <Seats {...p} />
           <Emails {...p} />
           {p.c.status === "Planned" && p.c.dates[0] && p.c.dates[0] <= p.d.today && <Start {...p} />}

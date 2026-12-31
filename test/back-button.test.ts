@@ -62,7 +62,7 @@ describe("the Back button", () => {
 
   it("goes up one level, never to the page someone happened to come from", () => {
     const person = staffParent(routeAt("/person/003SAMPLE0000002"))!;
-    expect(person).toEqual({ href: "/people", label: "People" });
+    expect(person).toEqual({ href: "/people", label: "Participants" });
     for (const from of ["/", "/work?filter=mine", "/person/003SAMPLE0000004", "/finance"]) expect(asLeft(person, { from, steps: 1 }), from).toBeNull();
     expect(asLeft(person, null)).toBeNull();
     expect(staffParent(routeAt("/work?filter=mine"))?.href).toBe("/work");
@@ -81,7 +81,7 @@ describe("the Back button", () => {
   });
 
   it("climbs from every page to a first page, through pages the person is offered", () => {
-    const staff = ["/work?filter=all", "/person/" + ID, `/merge/${ID}`, `/merge/${ID}/a0YSAMPLE000009`, `/resiliency/teams?cohort=${ID}`, "/resiliency/next", `/resiliency/notes?cohort=${ID}`, "/resiliency/people", `/resiliency/people/${ID}`, "/resiliency/time", "/resiliency/run", `/resiliency/brief?cohort=${ID}`, "/resiliency/records", `/resiliency/record?cohort=${ID}&week=2`, "/resiliency/slides", `/service-dog/application/${ID}`, `/service-dog/dogs/${ID}`, `/training/one-on-one/${ID}`, `/blood-work/${ID}`, `/check-in/${ID}/scan`, `/event-signups/${ID}`, `/event-signups/person/${ID}`, `/events/${ID}/costs`, `/large-events/${ID}/summary`, `/board/cycle/${ID}`, "/board/roster", `/state-registrations/${ID}`, `/roadmap/${ID}`, "/roadmap/workbook", `/social/${ID}`, "/team-chat/all-staff", "/alerts/settings", `/development/giving/${ID}`, "/donor-geography?state=FL", "/connect-agent"];
+    const staff = ["/work?filter=all", "/person/" + ID, `/merge/${ID}`, `/merge/${ID}/a0YSAMPLE000009`, `/resiliency/teams?cohort=${ID}`, "/resiliency/next", "/resiliency/setup", "/resiliency/setup/new", `/resiliency/setup/${ID}`, `/resiliency/notes?cohort=${ID}`, "/resiliency/people", `/resiliency/people/${ID}`, "/resiliency/time", "/resiliency/run", `/resiliency/brief?cohort=${ID}`, "/resiliency/records", `/resiliency/record?cohort=${ID}&week=2`, "/resiliency/slides", `/service-dog/application/${ID}`, `/service-dog/dogs/${ID}`, `/training/one-on-one/${ID}`, `/blood-work/${ID}`, `/check-in/${ID}/scan`, `/event-signups/${ID}`, `/event-signups/person/${ID}`, `/events/${ID}/costs`, `/large-events/${ID}/summary`, `/board/cycle/${ID}`, "/board/roster", `/state-registrations/${ID}`, `/roadmap/${ID}`, "/roadmap/workbook", `/social/${ID}`, "/team-chat/all-staff", "/alerts/settings", `/development/giving/${ID}`, "/donor-geography?state=FL", "/connect-agent"];
     const climb = (href: string, track: (typeof TRACK_KEYS)[number] | null) => {
       const seen: string[] = [];
       for (let r = routeAt(href), up = staffParent(r, track); up; r = routeAt(up.href), up = staffParent(r, track)) {
@@ -93,7 +93,7 @@ describe("the Back button", () => {
     };
     for (const href of staff) expect(climb(href, null).at(-1), href).toBe("/");
     for (const x of NAV.flatMap((g) => g.items)) if (x.href !== "/" && !x.only) expect(climb(x.href, null), x.href).toEqual(["/"]);
-    const inside = { k9: [`/service-dog/application/${ID}`, `/service-dog/dogs/${ID}`, `/training/one-on-one/${ID}`], community: [`/check-in/${ID}/scan`, `/event-signups/${ID}`, `/event-signups/person/${ID}`, `/large-events/${ID}/summary`], resiliency: ["/resiliency/slides", `/resiliency/people/${ID}`, "/resiliency/next"], facilitator: ["/resiliency/slides", `/resiliency/record?cohort=${ID}&week=2`] };
+    const inside = { k9: [`/service-dog/application/${ID}`, `/service-dog/dogs/${ID}`, `/training/one-on-one/${ID}`], community: [`/check-in/${ID}/scan`, `/event-signups/${ID}`, `/event-signups/person/${ID}`, `/large-events/${ID}/summary`], resiliency: ["/resiliency/slides", `/resiliency/people/${ID}`, "/resiliency/next", `/resiliency/setup/${ID}`], facilitator: ["/resiliency/slides", `/resiliency/record?cohort=${ID}&week=2`] };
     const last = { k9: "k9", community: "eventSignups", resiliency: "resiliency", facilitator: "runClass" };
     for (const track of TRACK_KEYS) {
       const top = inside[track].map((href) => climb(href, track).at(-2)!);

@@ -39,7 +39,8 @@
 .cp-weeks dd { margin: 0; font-weight: 700; }
 
 /* Setting up a class: its form, its seven dates and what it still needs. */
-.cs-pair { display: flex; flex-wrap: wrap; gap: 0 24px; }
+.cs-pair { display: flex; flex-wrap: wrap; gap: 18px 24px; }
+.cs-pair + .field, .field + .cs-teach { margin-top: 18px; }
 .cs-pair .field { flex: 1 1 260px; min-width: 0; max-width: 420px; }
 .cs-seats { max-width: 120px; }
 .cs-dates legend, .cs-label { font-weight: 700; }
