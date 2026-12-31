@@ -19,7 +19,7 @@ export class PageGuard extends Component<{ at: string; children: ReactNode }, { 
 
   render() {
     if (!this.state.failed) return this.props.children;
-    return <DidntOpen title="This page didn't open" text="Check your internet connection, then try again. If it keeps happening, let WCF know." onRetry={() => location.reload()} />;
+    return <DidntOpen title="This page didn't open" text="The app may have just been updated, or the internet connection dropped. Press Try again. If it keeps happening, let WCF know." onRetry={() => location.reload()} />;
   }
 }
 

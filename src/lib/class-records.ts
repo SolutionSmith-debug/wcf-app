@@ -139,6 +139,7 @@ export function missing(r: RecordInput, plannedOn: string | null, today: string)
     if (long === null) return no(isClock(r.start) ? "end" : "start", "Give the time it started and the time it ended.");
     if (long <= 0) return no("end", "The class has to end after it started.");
     if (!r.minutes || r.minutes < 1) return no("minutes", "Give the minutes of teaching.");
+    if (r.minutes > REC_MAX.minutes) return no(long > REC_MAX.minutes ? "end" : "minutes", `The teaching can't be longer than ${REC_MAX.minutes / 60} hours. Check AM and PM on the start and the end.`);
     if (r.minutes > long) return no("minutes", `There were ${long} minutes between the start and the end, so the teaching can't be longer than that.`);
     if (!r.way) return no("way", "Say where the class was held.");
     if (r.expected === null) return no("expected", "Give how many people were expected.");

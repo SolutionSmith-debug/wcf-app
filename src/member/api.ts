@@ -402,7 +402,7 @@ export function memberError(e: unknown): string {
     case "bad_phone": return "Check the phone numbers. Use digits, like (555) 010-0101.";
     case "bad_place": return "Type the time you started and where you were.";
     case "place_not_found": return "We couldn't find that address. Type the street, city and state, or just the ZIP code.";
-    case "place_down": return "The address search isn't answering right now. Type the ZIP code instead, or try again in a few minutes.";
+    case "place_down": return "The address search isn't answering right now. Add the ZIP code at the end of the address, or type just the ZIP code.";
     case "not_yet_time": return "That start time hasn't come yet where you are. Check the day and the time.";
     case "place_again": return "The place and weather were looked up too long ago. Get the weather again, then log the training.";
     case "bad_dog": case "not_your_dog": return "That dog isn't on your account. Reload the page and try again.";

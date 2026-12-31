@@ -65,6 +65,12 @@ export interface AlertFeed {
  */
 export const moreWaiting = (feed: Pick<AlertFeed, "count" | "items">): number => Math.max(0, feed.count - feed.items.length);
 
+/** Salesforce reads this many of a kind at a time, the newest first (WCF_AppAlerts.PER_KIND), and counts only those. */
+export const PER_KIND = 50;
+/** The kinds that fill their share of the list, so older ones may be waiting that no count includes. The page names them. */
+export const fullKinds = (feed: Pick<AlertFeed, "items" | "kinds">): string[] =>
+  feed.kinds.filter((k) => feed.items.filter((i) => i.kind === k.key).length >= PER_KIND).map((k) => k.label);
+
 // ── settings (super admins only) ─────────────────────────────────────────────
 
 export type ChatSpace = "urgent" | "systems";

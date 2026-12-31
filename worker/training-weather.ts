@@ -63,7 +63,12 @@ async function findAddress(typed: string): Promise<{ at: Point; label: string }>
   let r: Obj | null;
   try {
     r = await ask(`${CENSUS}?${new URLSearchParams({ address: typed, benchmark: "Public_AR_Current", format: "json" })}`);
-  } catch {
+  } catch (e) {
+    // Dec 30 2026: it answered other computers at once and the test site never. The address is never logged, only what went wrong.
+    console.error("census", e instanceof Error ? (e.message.startsWith("http_") ? e.message : e.name) : "error");
+    // The ZIP code at the end of what they typed is still a place, and the label says that is all it is.
+    const zip = /\b(\d{5})(?:-\d{4})?\s*$/.exec(typed)?.[1], z = zip ? zipPoint(zip) : null;
+    if (z) return { at: z, label: `ZIP code ${zip}` };
     throw new PlaceNo("place_down");
   }
   const found = obj(r?.result).addressMatches;
