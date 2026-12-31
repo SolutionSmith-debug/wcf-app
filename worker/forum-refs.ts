@@ -1,4 +1,5 @@
-// Handles for the community, private messages and the Fitness page (worker/forum.ts, messages.ts, fitness.ts, workouts.ts) and the workbook (workbook.ts).
+// Handles for the community, private messages and the Fitness page (worker/forum.ts, messages.ts, fitness.ts, workouts.ts), the workbook (workbook.ts)
+// and volunteer outreach (member-outreach.ts).
 //
 // The browser never gets a Salesforce id. It gets a sealed ref: what it names, the member it was made for and when it
 // runs out, encrypted by the Worker. A ref opens only for that member and only as the kind it was made as, so one
@@ -15,8 +16,8 @@ export const isId = (x: unknown): x is string => typeof x === "string" && RECORD
 /** Long enough to read, write and send; a stale page just reloads. */
 const REF_S = 12 * 3600;
 
-/** What a ref can name by one Id: a post, the photo or the video on a post, a group, a topic, a person, a conversation, a message, something on the Fitness page (fitness.ts), a leaderboard result or the video of one (leaderboard.ts), a workout they built (workouts.ts), something they wrote in a lesson's workbook or a prompt in it (workbook.ts), a blood test (labs.ts). */
-export type OneKind = "fpost" | "fpic" | "fvid" | "fgroup" | "ftopic" | "fperson" | "mtalk" | "mmsg" | "fititem" | "fitlog" | "leader" | "lvideo" | "fitmine" | "wbentry" | "wbprompt" | "lab";
+/** What a ref can name by one Id: a post, the photo or the video on a post, a group, a topic, a person, a conversation, a message, something on the Fitness page (fitness.ts), a leaderboard result or the video of one (leaderboard.ts), a workout they built (workouts.ts), something they wrote in a lesson's workbook or a prompt in it (workbook.ts), a blood test (labs.ts), an outreach volunteer's task or a record of theirs (member-outreach.ts). */
+export type OneKind = "fpost" | "fpic" | "fvid" | "fgroup" | "ftopic" | "fperson" | "mtalk" | "mmsg" | "fititem" | "fitlog" | "leader" | "lvideo" | "fitmine" | "wbentry" | "wbprompt" | "lab" | "votask" | "vorec";
 /** Place in a list: older than this moment, and this Id. */
 export interface Before { at: number; id: string }
 interface OneRef { p: OneKind; c: string; i: string; x: number }

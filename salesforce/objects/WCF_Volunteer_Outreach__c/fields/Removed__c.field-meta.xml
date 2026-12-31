@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Removed__c</fullName>
+    <description>On = the volunteer took it off. It counts nowhere.</description>
+    <label>Taken Off</label>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+</CustomField>

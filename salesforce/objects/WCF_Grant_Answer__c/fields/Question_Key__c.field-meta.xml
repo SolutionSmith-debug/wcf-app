@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Question_Key__c</fullName>
+    <description>Which question this answers. The app has the list; one that starts with own- was added by staff, and year. has the figures of one year.</description>
+    <label>Question Key</label>
+    <externalId>false</externalId>
+    <length>40</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

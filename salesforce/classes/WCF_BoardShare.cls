@@ -31,7 +31,7 @@ public without sharing class WCF_BoardShare {
         'WCF_Lab_Line__c', 'WCF_Quiz_Attempt__c', 'WCF_Module_Progress__c', 'WCF_Workbook_Entry__c', 'WCF_Workbook_Faq__c', 'WCF_Form_Time__c',
         // Dogs and the people they go to.
         'Dog__c', 'Litter__c', 'Dog_Follow_Up__c', 'Dog_Behavior_Assessment__c', 'Training_Record__c', 'WCF_Applicant_Dog__c', 'WCF_Reference__c',
-        'WCF_Reference_Contact__c', 'WCF_Dog_Heat__c', 'WCF_Feeding_Plan__c', 'WCF_Feeding_Day__c', 'WCF_Dog_Food__c', 'WCF_Dog_Test__c', 'WCF_Dog_DNA__c', 'WCF_Dog_Emergency__c', 'WCF_Handler_Upload__c',
+        'WCF_Reference_Contact__c', 'WCF_Dog_Heat__c', 'WCF_Feeding_Plan__c', 'WCF_Feeding_Day__c', 'WCF_Dog_Food__c', 'WCF_Dog_Test__c', 'WCF_Dog_DNA__c', 'WCF_Dog_Emergency__c', 'WCF_Handler_Upload__c', 'WCF_Document__c', 'Vaccination_Name__c', 'Medical_Visit__c',
         'WCF_Practice_Session__c', 'WCF_Command_Level__c', 'WCF_Training_Session__c',
         // Community and fitness.
         'WCF_Community_Post__c', 'WCF_Community_Message__c', 'WCF_Community_Conversation__c', 'WCF_Community_Member__c',
@@ -42,11 +42,11 @@ public without sharing class WCF_BoardShare {
         'WCF_Donation_Config__c', 'WCF_Stripe_Event__c', 'WCF_Donor_Thanks__c', 'WCF_Saved_Thanks__c', 'Fee_Waiver_Code__c', 'GW_Volunteers__Volunteer_Hours__c',
         'GW_Volunteers__Volunteer_Job__c', 'GW_Volunteers__Volunteer_Shift__c', 'WCF_Volunteer_Agreement__c', 'WCF_Event_Plan__c',
         'WCF_Event_Guest__c', 'WCF_Event_Table__c', 'WCF_Event_Role__c', 'WCF_Event_Note__c', 'WCF_Event_Check__c', 'WCF_Event_Cost__c',
-        'WCF_Event_Income__c',
+        'WCF_Event_Income__c', 'WCF_Outreach_Volunteer__c', 'WCF_Volunteer_Task__c', 'WCF_Volunteer_Outreach__c',
         // Staff.
         'WCF_Approval_Request__c', 'WCF_Team_Post__c', 'WCF_Team_Step__c', 'WCF_Team_Read__c', 'WCF_Time_Entry__c', 'WCF_Staff_Cost_Rate__c',
         'WCF_Access_Change__c', 'WCF_Access_Review__c', 'WCF_Alert_Inbox__c', 'WCF_Alert_Recipient__c', 'WCF_Alert_Setting__c',
-        'WCF_State_Registration__c', 'WCF_State_Filing__c', 'WCF_Card_Statement__c',
+        'WCF_State_Registration__c', 'WCF_State_Filing__c', 'WCF_Card_Statement__c', 'WCF_Grant_Answer__c',
         'WCF_Class_Invoice__c', 'WCF_Class_Invoice_Line__c', 'WCF_Class_Rate__c', 'WCF_App_Feedback__c',
         'WCF_Roadmap_Item__c', 'WCF_Roadmap_Change__c', 'WCF_Social_Chat__c', 'WCF_Social_Message__c'
     };

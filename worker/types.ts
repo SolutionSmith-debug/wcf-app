@@ -439,6 +439,8 @@ export interface WorkItem {
   email: string | null;
   /** Where they stand when staff couldn't reach them; null when they aren't in that group. */
   trying: Trying | null;
+  /** The outreach volunteer who has this inquiry now, by name (src/lib/volunteer-outreach.ts). */
+  withVolunteer: string | null;
 }
 
 export interface Tile {
@@ -499,6 +501,7 @@ export interface OutreachEntry {
   log: string[];           // newest first
   open: boolean;
   trying: Trying | null;
+  withVolunteer: string | null;
   assignedToId: string | null;
   assignedToName: string | null;
   followUpOn: string | null;

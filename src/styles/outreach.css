@@ -1,0 +1,32 @@
+/* Outreach volunteers: their own page (src/member/OutreachPage.tsx) and the staff side (src/components/volunteers/OutreachTab.tsx, src/pages/OutreachVolunteerPage.tsx). */
+.ov-tasks, .ov-entries { list-style: none; margin: 0 0 14px; padding: 0; }
+.ov-tasks > li, .ov-entries > li { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.ov-entries > li:last-child { border-bottom: 0; }
+.ov-tasks p, .ov-entries p { margin: 4px 0 0; }
+.ov-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 17px; overflow-wrap: anywhere; }
+.ov-tasks .row-actions, .ov-entries .row-actions { margin-top: 10px; }
+.ov-ask { font-weight: 700; overflow-wrap: anywhere; }
+
+/* Someone who wrote to WCF: whose words these are stays plain to see. */
+.ov-inq { margin-top: 12px; padding: 12px 14px; background: var(--chip); border-left: 4px solid var(--ink); }
+.ov-inq blockquote { margin: 8px 0; font-size: 16px; }
+.ov-who { font-size: 17px; }
+
+.ov-form { margin-top: 14px; padding: 14px 0 4px; border-top: 1px solid var(--line); display: grid; gap: 16px; }
+.ov-form > * { margin: 0; min-width: 0; }
+.ov-form textarea { width: 100%; }
+.ov-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 16px; align-items: end; }
+
+.ov-totals { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 0 0 14px; }
+.ov-totals dt { font-size: 14px; color: var(--muted); }
+.ov-totals dd { margin: 0; font-size: 18px; font-weight: 700; }
+.ov-done { margin-top: 14px; }
+.ov-done .rows { margin-top: 8px; }
+
+/* The staff side. */
+.ov-facts { display: block; flex: 1 0 100%; margin-top: 2px; }
+.ov-day input { max-width: 240px; }
+.ov-hand { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); }
+.ov-hand > p { margin: 0; }
+.ov-hand > .hint { margin-top: 8px; }
+.ov-hand .ov-form { border-top: 0; margin-top: 6px; padding-top: 6px; }

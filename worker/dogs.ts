@@ -140,7 +140,7 @@ export function shapeDog(raw: unknown, instanceUrl: string): Omit<DogProfile, "p
       const id = idOf(p.id);
       return id ? [{
         id, category: DOCUMENT_CATEGORIES.find((k) => k === p.category) ?? "Other", date: day(p.takenOn), dueOn: day(p.dueOn), dueFor: oneLine(p.dueFor, DUE_FOR_MAX), note: oneLine(p.note, NOTE_MAX),
-        handlerName: oneLine(p.handlerName, 120), fileUrl: docUrl(p.documentId, instanceUrl), tests: linesIn(p.tests),
+        handlerName: oneLine(p.handlerName, 120), docId: typeof p.documentId === "string" && /^069(?:[A-Za-z0-9]{12}|[A-Za-z0-9]{15}|SAMPLE[0-9]{7})$/.test(p.documentId) ? p.documentId : null, fileUrl: docUrl(p.documentId, instanceUrl), tests: linesIn(p.tests),
       }] : [];
     }),
     family: family(o.family),
