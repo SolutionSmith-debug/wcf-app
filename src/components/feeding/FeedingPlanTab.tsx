@@ -3,7 +3,7 @@ import { shortDate } from "../../lib/format";
 import { KIND_WORDS, type FoodItem } from "../../lib/dog-foods";
 import { clock } from "../../lib/training-weather";
 import {
-  LB_PER_KG, NOT_ADVICE, PLAN_LIMITS, SCALE_FACTORS, SCALE_WEIGHTS, batchSums, bookSums, foodRef, libraryFood, noExtras, oz, restingKcal, timesOf, type FeedingBook, type FeedingPlan, type PlanSums,
+  LB_PER_KG, PLAN_LIMITS, SCALE_FACTORS, SCALE_WEIGHTS, batchSums, bookSums, foodRef, libraryFood, noExtras, oz, restingKcal, timesOf, type FeedingBook, type FeedingPlan, type PlanSums,
 } from "../../lib/feeding";
 import { Section } from "../Section";
 import { PlanForm, Result } from "./FeedingPlanForm";
@@ -71,7 +71,7 @@ function From({ p, s }: { p: FeedingPlan; s: PlanSums }) {
     ["Meals a day", p.meals], ["Meal times", timesOf(p).map(clock).join(", ")],
     ["Besides the main food", noExtras(p) && "Nothing"], ["Supplements and toppers", p.supplement], ["Their calories", p.supplementKcal !== null && !noExtras(p) && n0(p.supplementKcal)],
     ["Training food 1", treat(p.treatOne, p.treatOneG, p.treatOneKcalKg, p.treatOneInMain)], ["Training food 2", treat(p.treatTwo, p.treatTwoG, p.treatTwoKcalKg, p.treatTwoInMain)], ["Other reward calories", p.rewardKcal !== null && !noExtras(p) && n0(p.rewardKcal)],
-    ["The other food instead", s.otherG !== null && `${n0(s.otherG)} g a day in place of the main food (${n0(p.otherKcalKg!)} calories a kilogram)`], ["Your vet looked at this plan", p.vetOn !== null && shortDate(p.vetOn)], ["What your vet said", p.vet],
+    ["The other food instead", s.otherG !== null && `${n0(s.otherG)} g a day in place of the main food (${n0(p.otherKcalKg!)} calories a kilogram)`], ["What your vet said", p.vet],
   ];
   return <dl className="dog-facts">{rows.filter(([, v]) => v !== null && v !== false && v !== "").map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{v}</dd></div>)}</dl>;
 }
@@ -82,7 +82,7 @@ function Scale({ kcalKg }: { kcalKg: number | null }) {
   const [grams, setGrams] = useState(false), g = grams && kcalKg !== null;
   return (
     <Section id="plan-scale" title="By weight" fold="Calories at each weight and energy factor.">
-      <p className="hint">To see how fast the amount changes with weight. {NOT_ADVICE}</p>
+      <p className="hint">To see how fast the amount changes with weight.</p>
       {kcalKg !== null && (
         <div className="chips feed-chips" role="group" aria-label="Show">
           <button type="button" className="chip" aria-pressed={!g} onClick={() => setGrams(false)}>Calories</button>
@@ -109,7 +109,7 @@ function Batch({ mainKcal }: { mainKcal: number | null }) {
   const f = useForm({ grams: "", kcal: "", kcalKg: "" }), { n, wrong } = numbersIn(f.v, BATCH_LIMITS), b = batchSums(n, mainKcal), bad = Object.values(wrong)[0];
   return (
     <Section id="plan-batch" title="Cooking a batch" fold="How many days a batch lasts.">
-      <p className="hint">In place of the main food, with a recipe your vet agreed to. Nothing here is saved.</p>
+      <p className="hint">In place of the main food, with a recipe that is complete for this dog&rsquo;s life stage. Nothing here is saved.</p>
       <div className="feed-grid">
         <Num f={f} k="grams" label="The whole batch, cooked (grams)" />
         <Num f={f} k="kcal" label="Calories in the whole batch" />
