@@ -93,6 +93,7 @@ private class WCF_BoardMeetingsTest {
         // Who is on the board, whose pages are open and minutes approved elsewhere are the Secretary's.
         refused(theChair(), 'account', o('id', seat('Three'), 'contactId', person('Three'), 'open', true), 403, 'forbidden');
 
+        Test.startTest();   // a fresh count: one part of a test may ask Salesforce 100 things
         System.assertEquals(false, own('Nobody', 'me').get('onBoard'));
         System.assertEquals('not_on_board', call(app(), true, 'GET', 'home?contact=' + person('Nobody'), null, 403).get('error'));
         System.assertEquals('not_on_board', call(app(), true, 'GET', 'home?contact=' + person('Three'), null, 403).get('error'), 'on the board, but the pages are not open yet');
@@ -110,6 +111,7 @@ private class WCF_BoardMeetingsTest {
         System.runAs(secretary()) { update new WCF_Board_Seat__c(Id = seat('Three'), Active__c = false); }
         System.assertEquals(false, own('Three', 'me').get('onBoard'));
         System.assertEquals(false, [SELECT App_Open__c FROM WCF_Board_Seat__c WHERE Id = :seat('Three')].App_Open__c);
+        Test.stopTest();
     }
 
     @IsTest static void aMeetingIsPlannedSharedAndAnswered() {
@@ -127,6 +129,7 @@ private class WCF_BoardMeetingsTest {
         refused(secretary(), 'status', o('id', m, 'to', 'In session'), 409, 'not_the_day');
         refused(secretary(), 'status', o('id', m, 'to', 'Ended'), 409, 'bad_change');
 
+        Test.startTest();
         System.assertEquals('plan', first(own('One', 'me'), 'mine').get('kind'));
         d = own('One', 'meeting?id=' + m);
         System.assertEquals(null, of_x(rows(d, 'agenda')[0], 'notes'), 'what is written down waits until the minutes go out');
@@ -137,6 +140,7 @@ private class WCF_BoardMeetingsTest {
         notMine('One', 'plan', o('id', m, 'plan', 'Perhaps'), 400, 'bad_details');
         notMine('One', 'here', o('id', m), 409, 'not_in_session');
         System.assertEquals('Coming', first(look(secretary(), 'meeting/' + m, 200), 'attendance').get('plan'));
+        Test.stopTest();
     }
     @IsTest static void anItemGoesOnAnAgendaAndComesBackWhenTheMeetingIsCancelled() {
         Id m = planned('First quarter', System.now().addDays(9)), i = item();
