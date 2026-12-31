@@ -172,7 +172,8 @@ global with sharing class WCF_AppGovernance {
         Map<String, Grant> byKey = new Map<String, Grant>();
         for (PermissionSetAssignment a : rows) {
             User u = users.get(a.AssigneeId);
-            if (u == null) continue;
+            // A switched-off login can't sign in: it is on no list of staff (Seth, Dec 31 2026).
+            if (u == null || u.IsActive != true) continue;
             PermissionSet ps = a.PermissionSet;
             Grant g;
             if (a.PermissionSetGroupId != null) {

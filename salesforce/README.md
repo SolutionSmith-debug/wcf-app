@@ -698,7 +698,7 @@ is not enough, because office staff and read-only profiles have it). Read-only t
   storage, background Apex runs, emails from Apex and from flows). `GET access`: every assigned permission set and
   permission set group, plus each profile that gives Modify All Data, View All Data, Manage Users or View Setup, or
   a WCF safety, score, spending or approvals custom permission; who holds each (name, profile, active, last
-  sign-in) and flags (switched off, no sign-in for 90 days, never signed in); this quarter (Eastern time) and the
+  sign-in) and flags (no sign-in for 90 days, never signed in), switched-on logins only; this quarter (Eastern time) and the
   last 8 reviews. The app shows it under Staff access, as one line for each person, with all they hold (`byPerson` in
   `src/lib/governance.ts`; Seth, Dec 28 2026). `POST access {note?, key?}`: records a review, once for each
   press (`Save_Key__c`, `WCF_SaveOnce`). Answers 403 to anyone else.
@@ -799,7 +799,8 @@ below stay in Salesforce Setup.
     `test/staff-access.test.ts` fails when the two lists differ.
   - Nobody changes their own access, super admins included. So nobody can raise their own, and the last super admin
     can't be removed here: whoever does the removing is always still one.
-  - Only switched-on staff users can be given a role; never the integration users. Every role needs `WCF_App_User`
+  - Only switched-on staff users are listed or can be given a role (a leftover role on a switched-off login does nothing, but
+    counts again if someone switches it back on, so take the roles off in Setup); never the integration users. Every role needs `WCF_App_User`
     first, and taking that away takes every other listed role with it.
   - One safety lead and one deputy at a time, never the same person. The Board Secretary and Chair are two people.
   - Service dog applications, Class teams and Form problems (`NO_TRACK`) are for people on no track, because each opens more than
