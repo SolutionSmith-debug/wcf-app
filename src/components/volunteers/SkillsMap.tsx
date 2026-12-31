@@ -6,6 +6,7 @@ import { eventErrorText, eventsApi } from "../../lib/events-api";
 import type { VolunteerArea, VolunteerMap, VolunteerOptions } from "../../lib/events-types";
 import { timeOfDay } from "../../lib/format";
 import { onLink, restate, volunteersHref, type VolunteersView } from "../../lib/router";
+import { FirstRows } from "../FirstRows";
 import { LoadError } from "../LoadError";
 import { useData } from "../../lib/useData";
 import { ABROAD, FLORIDA_AREAS, FL_UNKNOWN, NOWHERE, NO_COUNTY, areaCounties, areaShort, countyId, countyTitle, fipsOf, inArea, placeName, stateOf } from "../../lib/volunteer-areas";
@@ -145,16 +146,20 @@ function Display({ d, view }: { d: VolunteerMap; view: VolunteersView }) {
           </div>
           <div className="vm-list">
             {some.length === 0 && <p className="empty">{county ? `Nobody ${state ? `in ${STATES[state].name} ` : ""}has ${what ? "this skill and " : ""}a ZIP code on file yet.` : `Nobody ${where === "fl" ? "in Florida" : "here"} has this skill on file yet.`}</p>}
-            <ul>
-              {some.map((r) => (
-                <li key={r.id}>
-                  <button type="button" className="vm-row cut" aria-pressed={r.id === picked} onClick={() => pick(r.id)}>
-                    <span className="vm-row-name">{nameOf(r.id)}</span><b>{r.n}<span className="sr-only"> {r.n === 1 ? "person" : "people"}</span></b>
-                    <span className="meter-bar" aria-hidden="true"><i className={r.id === picked ? "peak" : undefined} style={{ width: `${(r.n / max) * 100}%` }} /></span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <FirstRows key={`${where} ${state}`} rows={some} what={county ? "counties" : "places"}>
+              {(shown) => (
+                <ul>
+                  {shown.map((r) => (
+                    <li key={r.id}>
+                      <button type="button" className="vm-row cut" aria-pressed={r.id === picked} onClick={() => pick(r.id)}>
+                        <span className="vm-row-name">{nameOf(r.id)}</span><b>{r.n}<span className="sr-only"> {r.n === 1 ? "person" : "people"}</span></b>
+                        <span className="meter-bar" aria-hidden="true"><i className={r.id === picked ? "peak" : undefined} style={{ width: `${(r.n / max) * 100}%` }} /></span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </FirstRows>
             {state && beyond > 0 && <p className="vm-more"><b>{beyond}</b> more outside {STATES[state].name}. <button type="button" className="link-btn" onClick={() => go({ state: "all", area: null })}>See the whole country</button></p>}
             {where === "fl" && beyond > 0 && <p className="vm-more"><b>{beyond}</b> more outside Florida. <button type="button" className="link-btn" onClick={() => go({ where: "us", area: null })}>See the U.S. map</button></p>}
             {!county && unknown > 0 && <p className="vm-more"><b>{unknown}</b> with no address or phone to go by. <a className="link-btn" href={find(NOWHERE)} onClick={onLink}>See who</a></p>}
