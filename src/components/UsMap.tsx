@@ -18,11 +18,13 @@ function load(level: "state" | "county") {
   return p;
 }
 
-export function useMapShapes(level: "state" | "county"): { areas: Shape[]; borders: Shape[] } | "error" | null {
+/** Null loads nothing: for a page that shows this map only sometimes. */
+export function useMapShapes(level: "state" | "county" | null): { areas: Shape[]; borders: Shape[] } | "error" | null {
   const [s, setS] = useState<{ areas: Shape[]; borders: Shape[] } | "error" | null>(null);
   useEffect(() => {
     let live = true;
     setS(null);
+    if (!level) return;
     load(level).then((x) => live && setS(x)).catch(() => live && setS("error"));
     return () => { live = false; };
   }, [level]);

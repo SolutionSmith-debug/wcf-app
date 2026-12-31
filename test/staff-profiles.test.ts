@@ -6,7 +6,7 @@ import { call, cookieFrom, makeEnv } from "./helpers";
 import { json, outside, type Seen } from "./member-helpers";
 import { pinProblem, plainName, profileWords } from "../src/lib/staff-profiles";
 import { createGrant, grantsOf } from "../worker/agent-store";
-import { ChatPeople } from "../worker/team-chat-people";
+import { ChatPeople, type ChatRead } from "../worker/team-chat-people";
 import { isProfileId, keepPerson, keepTime, timeOf } from "../worker/staff-people";
 import { findSpots, nameSpots } from "../worker/staff-names";
 import { withoutOwn } from "../worker/own-record";
@@ -355,7 +355,7 @@ describe("their own record", () => {
 
 describe("Team chat", () => {
   const said = (over: Partial<ChatThread> = {}): ChatThread => ({ id: POST, who: "Community Relations", mine: true, text: "Hello", at: new Date(Date.now() - 1000).toISOString(), to: "community", personId: null, person: null, removed: false, lastOn: "2026-12-29T15:00:00.000Z", tasks: [], answers: [], answered: 0, ...over });
-  const page = (threads: ChatThread[], over: Partial<ChatData> = {}): ChatData => ({ asOf: "", people: [], track: "community", threads, tasks: [], total: threads.length, waiting: 0, news: 0, board: { total: 0, news: 0, who: null, mine: false, at: null }, ...over });
+  const page = (threads: ChatThread[], over: Partial<ChatRead> = {}): ChatRead => ({ asOf: "", people: [], track: "community", threads, tasks: [], total: threads.length, waiting: 0, news: 0, boardNews: 0, ...over });
 
   it("keeps a message to one person between two people on the same login", async () => {
     const pat = await person(LOGIN, "Pat", "Smith"), alex = await person(LOGIN, "Alex", "Jones"), kim = await person(LOGIN, "Kim", "Brown"), lee = await person(OTHER_LOGIN, "Lee", "Green");
@@ -371,9 +371,14 @@ describe("Team chat", () => {
     expect(await seen(pat.s, "community")).toEqual([["Pat Smith", true, "person", "Alex Jones"]]);
     expect(await seen(alex.s, "community")).toEqual([["Pat Smith", false, "person", "Alex Jones"]]);
     expect([await seen(kim.s, "community"), await seen(lee.s, null, false), await seen(as(OTHER_LOGIN, "Resiliency", null), null, false)]).toEqual([[], [], []]);
-    const news = async (s: StaffSession, track: "community" | null) => (await (await ChatPeople.open(e, s)).news(track)).rest;
+    // For Salesforce it is one to the whole track. Here it is an individual message, and only on that tab.
+    const tab = async (s: StaffSession, show: "people" | "groups") => (await (await ChatPeople.open(e, s)).page(page([t]), show, 50, [])).total;
+    expect([await tab(alex.s, "people"), await tab(alex.s, "groups"), await tab(kim.s, "people"), await tab(kim.s, "groups")]).toEqual([1, 0, 0, 0]);
+    const news = async (s: StaffSession, track: "community" | null) => (await (await ChatPeople.open(e, s)).news(track)).people;
     expect([await news(pat.s, "community"), await news(alex.s, "community"), await news(kim.s, "community"), await news(lee.s, null)]).toEqual([0, 1, 0, 0]);
-    await (await ChatPeople.open(e, alex.s)).read(new Date().toISOString(), false);
+    await (await ChatPeople.open(e, alex.s)).read(new Date().toISOString(), "groups");
+    expect(await news(alex.s, "community"), "reading the other tab isn't reading this one").toBe(1);
+    await (await ChatPeople.open(e, alex.s)).read(new Date().toISOString(), "people");
     expect(await news(alex.s, "community")).toBe(0);
     for (const [who, own, ok] of [[pat, true, true], [alex, true, false], [alex, false, true], [kim, false, false]] as const) expect(await (await ChatPeople.open(e, who.s)).may(POST, own, "community")).toBe(ok);
   });
@@ -385,10 +390,10 @@ describe("Team chat", () => {
     const task = { id: POST, who: "Community Relations", mine: true, text: "Hello", at: "2026-12-29T15:00:00.000Z", due: null, doneOn: null, doneBy: null, steps: [] }, t = said({ to: "person", personId: OTHER_LOGIN, person: "Resiliency", tasks: [task] });
     await P.wrote(t, "post", "Hello", way.for);
     const theirs = { ...t, mine: false, tasks: [{ ...task, mine: false }] }, raw = page([theirs], { track: "resiliency", tasks: [POST], total: 1, waiting: 1, people: [{ id: LOGIN, name: "Community Relations", track: "community" }] });
-    const got = async (s: StaffSession) => (await ChatPeople.open(e, s)).page(raw, "me", 50);
+    const got = async (s: StaffSession) => (await ChatPeople.open(e, s)).page(raw, "me", 50, []);
     expect(await got(lee.s)).toMatchObject({ total: 1, waiting: 1, tasks: [POST], threads: [{ who: "Pat Smith" }], people: [{ id: max.p.id }, { id: pat.p.id, name: "Pat Smith", track: "community" }] });
     expect(await got(max.s)).toMatchObject({ total: 0, waiting: 0, tasks: [], threads: [] });
-    expect((await (await ChatPeople.open(e, max.s)).page({ ...raw, tasks: [] }, "all", 50)).waiting).toBe(0);
+    expect((await (await ChatPeople.open(e, max.s)).page({ ...raw, tasks: [] }, "people", 50, [])).waiting).toBe(0);
     expect(await (await ChatPeople.open(e, lee.s)).asks([{ id: POST }], "resiliency")).toEqual([{ id: POST, asker: "Pat Smith", toOne: true }]);
     expect(await (await ChatPeople.open(e, max.s)).asks([{ id: POST }], "resiliency")).toEqual([]);
     // Who checked it off, by name.
@@ -396,6 +401,13 @@ describe("Team chat", () => {
     const L = await ChatPeople.open(e, lee.s);
     await L.checked(done, POST, true);
     expect((await L.threads([done], "resiliency"))[0].tasks[0]).toMatchObject({ doneBy: "Lee Green", steps: [{ who: "Lee Green" }] });
+  });
+
+  it("goes on from the one time there was for both tabs", async () => {
+    const pat = await person(LOGIN, "Pat", "Smith"), lee = await person(OTHER_LOGIN, "Lee", "Green"), t = said({ at: "2026-12-29T15:00:00.000Z" });
+    await (await ChatPeople.open(e, lee.s)).wrote(said({ mine: true }), "post", "Hello", pat.p);
+    await env.DB.prepare("INSERT INTO staff_chat_reads (profile_id, board_at, rest_at) VALUES (?, ?, ?)").bind(pat.p.id, t.at, new Date().toISOString()).run();
+    expect(await (await ChatPeople.open(e, pat.s)).news("community")).toEqual({ board: 0, people: 0, groups: 0 });
   });
 
   it("takes a private message back when the app can't keep whom it is for", async () => {
