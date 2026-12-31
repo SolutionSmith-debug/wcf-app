@@ -119,7 +119,7 @@ function Signups() {
             <div><dt>Added by import</dt><dd>{count(s.added)}</dd><dd className="fact-sub">or by staff, last 12 months</dd></div>
             <div><dt>Unsubscribed</dt><dd>{count(s.unsubscribes)}</dd><dd className="fact-sub">last 12 months</dd></div>
           </dl>
-          <StackedColumns places={months(s.months)} parts={[{ key: "signups", name: "Signed up", tone: 1 }]} value={(_, i) => s.months[i].signups} format={count}
+          <StackedColumns whole places={months(s.months)} parts={[{ key: "signups", name: "Signed up", tone: 1 }]} value={(_, i) => s.months[i].signups} format={count}
             summary={`Newsletter sign-ups by month for the last 12 months, ${count(s.signups)} in all, not counting people added by import or by staff.`}
             tip={(i) => <><span className="tip-main">{count(s.months[i].signups)}</span><span>signed up, {count(s.months[i].unsubscribes)} unsubscribed</span></>} />
           <AsTable caption="Newsletter sign-ups by month" head={["Month", "Signed up", "Added by import", "Unsubscribed"]}

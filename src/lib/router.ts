@@ -15,6 +15,7 @@ import { WHO } from "./leaderboard";
 import { FITNESS_TABS, type FitnessKind, type FitnessTab } from "./fitness";
 import { CHECKIN_TABS, LESSON_KEY, checkinHref, type CheckinTab } from "./checkin";
 import { EVENT_KEY } from "./member-events";
+import { FEEDING_TABS, type FeedingTab } from "./feeding";
 import { stageOf, type StageKey } from "./intake";
 import { TODO_TRACKS, type TodoTrack } from "./todo";
 import type { RegKind } from "./registrations";
@@ -28,7 +29,7 @@ const POST_REF = /^[\w-]{20,600}$/;
 export const DOGS_TABS = ["list", "family", "heat", "labs", "handbook", "food"] as const;
 export type DogsTab = (typeof DOGS_TABS)[number];
 
-export type MemberPage = "home" | "class" | "workbook" | "checkin" | "checks" | "graduates" | "help" | "feedback" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "dogFood" | "labs" | "practice" | "fitness" | "leaderboard" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
+export type MemberPage = "home" | "class" | "workbook" | "checkin" | "checks" | "graduates" | "help" | "feedback" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "dogFood" | "dogFeeding" | "labs" | "practice" | "fitness" | "leaderboard" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
 
 /**
  * Signed-in member pages, in menu order. programOnly pages are for people WCF has in a program (GET /api/member/me):
@@ -140,6 +141,7 @@ export type Route =
   /** Every dog, the heat calendar, everyone's lab papers, the nutrition handbook, or the food guide; and one dog with its family. */
   | { name: "dogs"; tab: DogsTab }
   | { name: "dog"; id: string }
+  | { name: "dogFeeding"; id: string; tab: FeedingTab }
   | { name: "handlerUploads"; show: "new" | "all" | "media" }
   | { name: "handlerPractice"; weeks: PracticeSpan }
   | { name: "summary"; program: SummaryProgram; days: SummaryDays }
@@ -226,7 +228,7 @@ export type Route =
   /** How to put the icon on a phone. phone: the one picked; null = whichever they are holding. */
   | { name: "phoneIcon"; member: boolean; phone: Phone | null }
   /** n: a training module on /member/training/<n>, or a week on /member/checks/<n> or /member/class/workbook/<n>. event: one event on /member/events/<its day>. tab: one page of Fitness. lift: a program, a day, or an exercise under it. mine: one of their own workouts. checkin: a tab of the Check-in page. lesson: one short course lesson on /member/checkin/lessons/<name>. look: the food guide beside the handbook on Dog food. */
-  | { name: "member"; page: MemberPage; n?: number; /** The whole class workbook on one page. */ all?: boolean; event?: string; tab?: FitnessTab; lift?: LiftPlace; mine?: MinePlace; view?: ModuleView; command?: string; athlete?: string; post?: string; checkin?: CheckinTab; lesson?: string; look?: boolean }
+  | { name: "member"; page: MemberPage; n?: number; /** The whole class workbook on one page. */ all?: boolean; event?: string; tab?: FitnessTab; lift?: LiftPlace; mine?: MinePlace; view?: ModuleView; command?: string; athlete?: string; post?: string; checkin?: CheckinTab; lesson?: string; look?: boolean; feed?: FeedingTab }
   | { name: "notfound" };
 
 export function parse(loc: Location): Route {
@@ -271,6 +273,8 @@ export function parse(loc: Location): Route {
   const da = /^\/service-dog\/application\/([A-Za-z0-9]{15,18})$/.exec(p);
   if (da) return { name: "dogReview", id: da[1] };
   if (p === "/service-dog/dogs") return { name: "dogs", tab: DOGS_TABS.find((t) => t === q.get("tab")) ?? "list" };
+  const fd = /^\/service-dog\/dogs\/([A-Za-z0-9]{15,18})\/feeding$/.exec(p);
+  if (fd) return { name: "dogFeeding", id: fd[1], tab: FEEDING_TABS.find((t) => t === q.get("tab")) ?? "log" };
   const od = /^\/service-dog\/dogs\/([A-Za-z0-9]{15,18})$/.exec(p);
   if (od) return { name: "dog", id: od[1] };
   if (p === "/service-dog/uploads") return { name: "handlerUploads", show: q.get("show") === "all" ? "all" : q.get("show") === "media" ? "media" : "new" };
@@ -409,6 +413,8 @@ export function parse(loc: Location): Route {
   if (p === "/member/dog-health") return { name: "member", page: "dogHealth" };
   // Not in the menu: reached from My dog.
   if (p === "/member/dog-food") return { name: "member", page: "dogFood", look: q.get("tab") === "look" };
+  // Not in the menu: reached from My dog and Dog food.
+  if (p === "/member/dog-feeding") return { name: "member", page: "dogFeeding", feed: FEEDING_TABS.find((t) => t === q.get("tab")) ?? "log" };
   // Not in the menu: a tab of Training. The 3D dog's own page links back to this address.
   if (p === "/member/dog-lessons") return { name: "member", page: "dogLessons" };
   // Not in the menu: reached from My dog.

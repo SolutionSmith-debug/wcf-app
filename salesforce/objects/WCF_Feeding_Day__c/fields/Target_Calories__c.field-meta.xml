@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Target_Calories__c</fullName>
+    <description>The plan&apos;s calories a day when this day was logged.</description>
+    <label>Target Calories</label>
+    <required>false</required>
+    <precision>8</precision>
+    <scale>2</scale>
+    <type>Number</type>
+    <unique>false</unique>
+    <trackHistory>false</trackHistory>
+</CustomField>

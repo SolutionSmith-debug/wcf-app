@@ -31,7 +31,7 @@ public without sharing class WCF_BoardShare {
         'WCF_Lab_Line__c', 'WCF_Quiz_Attempt__c', 'WCF_Module_Progress__c', 'WCF_Workbook_Entry__c', 'WCF_Workbook_Faq__c', 'WCF_Form_Time__c',
         // Dogs and the people they go to.
         'Dog__c', 'Litter__c', 'Dog_Follow_Up__c', 'Dog_Behavior_Assessment__c', 'Training_Record__c', 'WCF_Applicant_Dog__c', 'WCF_Reference__c',
-        'WCF_Reference_Contact__c', 'WCF_Dog_Heat__c', 'WCF_Dog_Test__c', 'WCF_Dog_DNA__c', 'WCF_Dog_Emergency__c', 'WCF_Handler_Upload__c',
+        'WCF_Reference_Contact__c', 'WCF_Dog_Heat__c', 'WCF_Feeding_Plan__c', 'WCF_Feeding_Day__c', 'WCF_Dog_Test__c', 'WCF_Dog_DNA__c', 'WCF_Dog_Emergency__c', 'WCF_Handler_Upload__c',
         'WCF_Practice_Session__c', 'WCF_Command_Level__c', 'WCF_Training_Session__c',
         // Community and fitness.
         'WCF_Community_Post__c', 'WCF_Community_Message__c', 'WCF_Community_Conversation__c', 'WCF_Community_Member__c',

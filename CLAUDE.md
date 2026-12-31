@@ -267,6 +267,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   tab on the staff Dogs page, with the PDF and the Excel tracker to download. It has no switch: it shows once its text is in that org. Unlike the food guide it names brands and amounts, because WCF wrote and approved it. Its
   words and numbers are WCF's: in Salesforce only, never in this repo (the sample is about a hike), and changed only when WCF sends a new version. Never add a line of our own, and never say a vet approved it: nobody told us
   so. Where it is loaded, the food guide leaves out its own ages (`ages`), because the two differ on how many meals. Never an agent tool.
+- Feeding tracker (Seth, Dec 30 2026, WCF's tracker workbook; `/member/dog-feeding` from My dog and Dog food, `/service-dog/dogs/<id>/feeding` for staff; `src/lib/feeding.ts`, `worker/feeding.ts`, `src/components/feeding/`,
+  Apex `WCF_DogFeeding`): a plan, a daily log, a 30-day review, and cost and supply for each dog. The sums and limits are the workbook's and `test/feeding.test.ts` holds them against its numbers: change them only when WCF
+  sends a new one. A blank stays blank and is never counted as zero, and a day keeps the target it was logged under. It is what someone typed, never a prescription: never fill in a number, name a brand or suggest a change.
+  A handler keeps their own and the next handler never sees it. Staff read it all but what they pay (`FEEDING_READ_BY` and the privacy notice say so: change them together) and keep WCF's own for a dog in its care.
+  A day worth a look alerts nobody. Never an agent tool, no export. The log gets the step and the record: never a food, a number or a note.
 - Red here is only a main button, where you are, or late. Totals, week bars and done ticks are grey or black.
 
 ## Emergency patch (Seth and A.J., Dec 24 2026)

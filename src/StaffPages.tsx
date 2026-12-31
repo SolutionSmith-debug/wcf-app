@@ -27,6 +27,7 @@ import { PresentPage, SlideShowPage } from "./pages/PresentPage";
 import { FormTimePage } from "./pages/FormTimePage";
 import { ServiceDogPage } from "./pages/ServiceDogPage";
 import { DogsPage } from "./pages/DogsPage";
+import { DogFeedingPage } from "./pages/DogFeedingPage";
 import { DogProfilePage } from "./pages/DogProfilePage";
 import { HandlerPracticePage } from "./pages/HandlerPracticePage";
 import { HandlerUploadsPage } from "./pages/HandlerUploadsPage";
@@ -113,6 +114,7 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "k9" && <ServiceDogPage stage={route.stage} />}
       {route.name === "dogReview" && <DogReviewPage key={route.id} id={route.id} />}
       {route.name === "dogs" && <DogsPage tab={route.tab} />}
+      {route.name === "dogFeeding" && <DogFeedingPage key={route.id} id={route.id} tab={route.tab} />}
       {route.name === "dog" && <DogProfilePage key={route.id} id={route.id} />}
       {route.name === "handlerUploads" && <HandlerUploadsPage show={route.show} />}
       {route.name === "handlerPractice" && <HandlerPracticePage weeks={route.weeks} />}

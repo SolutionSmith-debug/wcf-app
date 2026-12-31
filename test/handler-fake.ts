@@ -30,7 +30,11 @@ const HEALTH = "/services/apexrest/wcfmemberdoghealth/v1/";
 export const HANDBOOK = JSON.stringify({ v: 1, steps: [{ title: "Sample part", notes: [{ k: "p", t: "Sample text." }, { k: "leak", t: "leak" }], staffNote: "leak" }] });
 export const HANDBOOK_TYPES = { pdf: "application/pdf", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
 
+/** One feeding tracker: contact and dog, its plans and days as they were sent, and what is bought. */
+export interface FakeFeeding { contact: string; dogId: string; plans: Record<string, unknown>[]; days: Record<string, unknown>[]; supplies: unknown }
+
 export const fake = {
+  feeding: [] as FakeFeeding[],
   heats: [] as FakeHeat[],
   tests: {} as Record<string, unknown>,
   /** When set, a change to a heat or lab result is refused with this. */
@@ -63,6 +67,7 @@ export const fake = {
 
 export function resetFake(): void {
   fake.dogs = { [CONTACT_A]: [{ id: DOG_A, name: "Ranger" }], [CONTACT_B]: [{ id: DOG_B, name: "Scout" }], [CONTACT_C]: [] };
+  fake.feeding = [];
   fake.heats = [];
   fake.tests = {};
   fake.healthNo = null;
@@ -101,6 +106,7 @@ export function dogHealthFake(u: URL, init?: RequestInit): Response | undefined 
   const dogs = fake.dogs[contact];
   if (!dogs) return json({ error: "not_found" }, 404);
   if (b && fake.healthNo) return json({ error: fake.healthNo }, 400);
+  if (route.startsWith("feeding")) return feeding(route, contact, dogs, b);
   if (route === "heat") fake.heats.push({ id: `a0XWK00000HEAT${++fake.seq}AAA`, contact, dogId: String(b!.dog), on: String(b!.on), signs: b!.signs as string[], note: b!.note as string | null, seen: false });
   if (route === "heat/change") fake.heats = fake.heats.map((h) => (h.id === b!.heat && h.contact === contact ? { ...h, on: String(b!.on), signs: b!.signs as string[], note: b!.note as string | null } : h));
   if (route === "heat/remove") fake.heats = fake.heats.filter((h) => h.id !== b!.heat || h.contact !== contact);
@@ -109,6 +115,26 @@ export function dogHealthFake(u: URL, init?: RequestInit): Response | undefined 
     contactId: fake.lie ?? contact, handler: dogs.length > 0, dogs: dogs.map((d) => ({ ...d, sex: "Female", microchip: "leak", dna: { testedOn: null, lab: "Made-up Lab", reportNumber: "leak", breeds: [{ name: "Belgian Malinois", percent: 100 }], markers: [], inbreeding: null, father: "Does not match", mother: "Confirmed" } })),
     heats: fake.heats.filter((h) => dogs.some((d) => d.id === h.dogId)).map((h) => ({ ...h, contact: undefined, mine: h.contact === contact, handlerName: "Name leak" })),
     papers: fake.uploads.filter((x) => x.contact === contact && x.kind === "Dog document").map((x) => ({ ...row(x), tests: fake.tests[x.id] ?? [] })),
+  });
+}
+
+/** The feeding tracker's own routes. Like WCF_DogFeeding: one plan a start day, one line a day, for this Contact and dog only. */
+function feeding(route: string, contact: string, dogs: { id: string; name: string }[], b: Record<string, unknown> | null): Response {
+  if (b) {
+    if (!dogs.some((d) => d.id === b.dog)) return json({ error: "not_your_dog" }, 400);
+    let t = fake.feeding.find((x) => x.contact === contact && x.dogId === b.dog);
+    if (!t) fake.feeding.push((t = { contact, dogId: String(b.dog), plans: [], days: [], supplies: null }));
+    if (route === "feeding/plan") t.plans = [b, ...t.plans.filter((p) => p.startsOn !== b.startsOn)];
+    if (route === "feeding/day") t.days = [b, ...t.days.filter((d) => d.day !== b.day)];
+    if (route === "feeding/day/remove") t.days = t.days.filter((d) => d.day !== b.day);
+    if (route === "feeding/supplies") t.supplies = b.supplies;
+  }
+  return json({
+    contactId: fake.lie ?? contact, handler: dogs.length > 0, note: "leak",
+    dogs: dogs.map((d) => {
+      const t = fake.feeding.find((x) => x.contact === contact && x.dogId === d.id);
+      return { ...d, microchip: "leak", plans: (t?.plans ?? []).map((p) => ({ ...p, id: "a0XWK00000LEAKPAAA" })), days: (t?.days ?? []).map((x) => ({ ...x, id: "a0XWK00000LEAKDAAA", by: "leak" })), supplies: t?.supplies ?? null };
+    }),
   });
 }
 
