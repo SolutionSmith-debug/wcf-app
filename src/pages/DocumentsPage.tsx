@@ -7,14 +7,10 @@ import { PageTabs } from "../components/PageTabs";
 import { Section } from "../components/Section";
 import { api } from "../lib/api";
 import { docApi, docErrorText } from "../lib/documents-api";
-import { DOC_TABS, DOC_TAB_NAMES, matches, runsOut, withDog, type DocList, type DocTab } from "../lib/documents";
+import { DOC_TAB_NAMES, docTabsFor, matches, runsOut, withDog, type DocList, type DocTab } from "../lib/documents";
 import { todayEt } from "../lib/format";
 import { useMyTrack } from "../lib/my-track";
-import type { TrackKey } from "../lib/tracks";
 import { useData } from "../lib/useData";
-
-/** The tabs worth offering: a track has its own program, and canine operations the dogs too. Salesforce decides what opens. */
-export const docTabsFor = (track: TrackKey | null): DocTab[] => DOC_TABS.filter((t) => !track || t === track || (t === "dogs" && track === "k9"));
 
 const HINT: Record<DocTab, string> = {
   dogs: "Every document WCF keeps on a dog: the same files as under Files on that dog in Salesforce. What handlers sent is on each dog's page.",

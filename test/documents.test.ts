@@ -3,8 +3,7 @@
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import APEX from "../salesforce/classes/WCF_AppDocuments.cls?raw";
-import { DOG_KINDS, FILE_TYPES, MAX_FILE, PROGRAM_KINDS, PROGRAM_PLACES, matches, nameFrom, opensHere, runsOut, sizeWords, typeWord, withDog, type DocList, type StaffDoc } from "../src/lib/documents";
-import { docTabsFor } from "../src/pages/DocumentsPage";
+import { DOG_KINDS, FILE_TYPES, MAX_FILE, PROGRAM_KINDS, PROGRAM_PLACES, docTabsFor, matches, nameFrom, opensHere, runsOut, sizeWords, typeWord, withDog, type DocList, type StaffDoc } from "../src/lib/documents";
 import { cleanDetails, fileKind } from "../worker/documents";
 import { samplePdf } from "../worker/documents-sample";
 import { call, cookieFrom, makeEnv } from "./helpers";
