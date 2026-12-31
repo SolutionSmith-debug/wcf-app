@@ -7,7 +7,7 @@ private class WCF_BookingsTest {
     @TestSetup
     static void data() {
         insert new List<Contact>{ new Contact(FirstName = 'Ann', LastName = 'ZZTEST One', Email = 'zz.bk.one@example.com', MobilePhone = '(555) 010-0111'),
-            new Contact(FirstName = 'Bo', LastName = 'ZZTEST Two', Email = 'zz.bk.two@example.com', Phone = '555-010-0122', Interest_Status__c = 'New'), new Contact(FirstName = 'Cy', LastName = 'ZZTEST None') };
+            new Contact(FirstName = 'Bo', LastName = 'ZZTEST Two', Email = 'zz.bk.two@example.com', Phone = '555-010-0122', Interest_Date__c = Date.today()), new Contact(FirstName = 'Cy', LastName = 'ZZTEST None') };
         insert new List<WCF_Booking_Kind__c>{ kindOf('ZZTEST Resiliency call', 'resiliency', 'program', 'phone'), kindOf('ZZTEST Volunteer call', 'community', 'everyone', 'phone'),
             kindOf('ZZTEST Dog talk', 'k9', 'everyone', 'zoom'), kindOf('ZZTEST Leadership talk', 'leadership', 'everyone', 'zoom') };
     }
