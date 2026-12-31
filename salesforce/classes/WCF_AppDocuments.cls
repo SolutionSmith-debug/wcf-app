@@ -168,6 +168,7 @@ global with sharing class WCF_AppDocuments {
         res.addHeader('Cache-Control', 'no-store');
         res.addHeader('X-WCF-Contact', doc);
         res.addHeader('X-WCF-Type', found.FileExtension == null ? '' : found.FileExtension.toLowerCase());
+        res.addHeader('X-WCF-Name', EncodingUtil.urlEncode(found.Title, 'UTF-8'));
         res.responseBody = SYS.read(found.Id);
     }
 
@@ -365,7 +366,7 @@ global with sharing class WCF_AppDocuments {
             return out;
         }
         ContentVersion latest(Id doc) {
-            List<ContentVersion> vs = [SELECT Id, FileExtension, ContentSize FROM ContentVersion WHERE ContentDocumentId = :doc AND IsLatest = true LIMIT 1];
+            List<ContentVersion> vs = [SELECT Id, Title, FileExtension, ContentSize FROM ContentVersion WHERE ContentDocumentId = :doc AND IsLatest = true LIMIT 1];
             return vs.isEmpty() ? null : vs[0];
         }
         Blob read(Id version) { return [SELECT VersionData FROM ContentVersion WHERE Id = :version].VersionData; }

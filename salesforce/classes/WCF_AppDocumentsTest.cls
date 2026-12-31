@@ -167,6 +167,7 @@ private class WCF_AppDocumentsTest {
             System.assertEquals(200, RestContext.response.statusCode);
             System.assertEquals(PDF + 'ZZTEST Opens', RestContext.response.responseBody.toString());
             System.assertEquals('pdf', RestContext.response.headers.get('X-WCF-Type'));
+            System.assertEquals('ZZTEST+Opens', RestContext.response.headers.get('X-WCF-Name'));
             send('GET', 'file', new Map<String, Object>{ 'place' => dog, 'doc' => lab }, null);
             System.assertEquals(PDF + 'ZZTEST Lab', RestContext.response.responseBody.toString(), 'a paper the handler sent');
             System.assertEquals(404, call('GET', 'file', new Map<String, Object>{ 'place' => dog, 'doc' => receipt }).get('_status'), 'never a receipt');
@@ -216,7 +217,7 @@ private class WCF_AppDocumentsTest {
 
     @IsTest
     static void everyDogsListAndBadRequests() {
-        Id dog = dogId('ZZTEST Paper'), other = dogId('ZZTEST Other'), doc = file('ZZTEST Litter', dog);
+        Id dog = dogId('ZZTEST Paper'), other = dogId('ZZTEST Other'), doc = file('ZZTEST Litter', dog), receipt = docId('ZZTEST Receipt');
         onDog(doc, other);
         System.runAs(keeper('docall')) {
             Set<Object> names = new Set<Object>();
@@ -241,7 +242,7 @@ private class WCF_AppDocumentsTest {
             System.assertEquals(400, call('GET', 'list', new Map<String, Object>{ 'place' => 'x' }).get('_status'));
             System.assertEquals(404, call('GET', 'nothing', new Map<String, Object>{ 'place' => dog }).get('_status'));
             System.assertEquals(404, call('POST', 'nothing', new Map<String, Object>{ 'place' => dog }).get('_status'));
-            System.assertEquals(404, call('POST', 'off', new Map<String, Object>{ 'place' => dog, 'doc' => docId('ZZTEST Receipt') }).get('_status'));
+            System.assertEquals(404, call('POST', 'off', new Map<String, Object>{ 'place' => dog, 'doc' => receipt }).get('_status'));
         }
     }
 }
