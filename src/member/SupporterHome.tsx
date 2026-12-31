@@ -5,18 +5,25 @@ import { memberApi } from "./api";
 import { DateTile, when } from "../components/events/EventFace";
 import { AboutYou, EventCards, EventsState, useEvents, type Events } from "./Events";
 import { GivingPanel } from "./GivingPanel";
+import type { BoardMe } from "../lib/board-meetings";
+import { memberSteps } from "../lib/steps";
+import { todayEt } from "../lib/format";
+import { Item } from "./ToDo";
 import { PhotoReminder } from "./PhotoReminder";
 import { Message, OutLink, useMemberRead } from "./parts";
 import { sayHours } from "../lib/volunteer-hours";
 
 const RESILIENCY = "https://warriorschoice.org/resiliency-program/";
 
+/** What the menu already asked: on the board or not, and what waits on them there. */
+export interface BoardRead { data: BoardMe | null; problem: "off" | "down" | null; retry: () => void }
+
 /**
  * Home for a volunteer, donor or friend of WCF who isn't in a program (Seth, Dec 23 2026: "a volunteer and donor user
  * experience that isn't necessarily resiliency program focused"): what they've said yes to, what's coming up, and ways
  * to help and give. Nothing here comes from a program or a health record.
  */
-export function SupporterHome({ firstName, onEnd, applyOpen }: { firstName: string | null; onEnd: (why: string) => void; applyOpen: boolean }) {
+export function SupporterHome({ firstName, onEnd, applyOpen, board }: { firstName: string | null; onEnd: (why: string) => void; applyOpen: boolean; /** What waits on them as a member of WCF’s board. */ board: BoardRead }) {
   const ev = useEvents(onEnd);
   const next = ev.events?.find((e) => e.going);
   // The featured ones first, then the soonest.
@@ -25,6 +32,7 @@ export function SupporterHome({ firstName, onEnd, applyOpen }: { firstName: stri
     <>
       <h1>{firstName ? `Hello, ${firstName}` : "Hello"}</h1>
       <NewMessage onEnd={onEnd} />
+      <FromBoard read={board} />
       {next && <Next e={next} page={ev.pageOf(next)} />}
       <PhotoReminder onEnd={onEnd} />
       <Promoted ev={ev} show={show} />
@@ -48,6 +56,20 @@ function NewMessage({ onEnd }: { onEnd: (why: string) => void }) {
     <section className="panel" aria-labelledby="wrote-h">
       <div className="panel-head"><h2 id="wrote-h">WCF wrote to you</h2></div>
       <p><a className="btn-red" href="/member/from-wcf" onClick={onLink}>{data.unread === 1 ? "Read your message" : `Read your ${data.unread} messages`}</a></p>
+    </section>
+  );
+}
+
+/** A board member who isn't in a program: what the board waits for from them. */
+function FromBoard({ read }: { read: BoardRead }) {
+  const mine = read.data?.mine ?? [];
+  // It may not concern them, so it doesn't say what couldn't be checked.
+  if (read.problem === "down" && !read.data) return <p className="error" role="alert">We couldn&rsquo;t check everything just now. <button type="button" className="link-btn" onClick={read.retry}>Try again</button></p>;
+  if (!mine.length) return null;
+  return (
+    <section className="panel" aria-labelledby="board-h">
+      <div className="panel-head"><h2 id="board-h">For the board</h2></div>
+      <ul className="to-do">{memberSteps({ board: mine }, todayEt()).map((s, n) => <Item key={n} s={s} />)}</ul>
     </section>
   );
 }

@@ -19,7 +19,7 @@ export function asLeft(parent: Parent, came: CameFrom | null): CameFrom | null {
 /** What a staff page is called in plain words: its menu name, or what kind of record it is. */
 const RECORD: Partial<Record<Route["name"], string>> = {
   person: "person", classPerson: "person", classRecord: "class record", eventSignupsEvent: "event", eventPlan: "event", checkinEvent: "event", eventSignupsPerson: "sign-ups for one person", largeEvent: "large event",
-  mergePair: "the two records", merge: "record merge", dogReview: "application", trainingSession: "session", dog: "dog", dogFeeding: "feeding tracker", personLabs: "blood work", boardCycle: "review", registration: "state registration", roadmapItem: "line of the roadmap", socialChat: "social message", givingDonor: "giving history",
+  mergePair: "the two records", merge: "record merge", dogReview: "application", trainingSession: "session", dog: "dog", dogFeeding: "feeding tracker", personLabs: "blood work", boardCycle: "review", boardMeeting: "board meeting", boardItem: "review item", registration: "state registration", roadmapItem: "line of the roadmap", socialChat: "social message", givingDonor: "giving history",
 };
 export const staffPageLabel = (r: Route, titles: Partial<Record<Route["name"], string>>): string =>
   r.name === "work" && r.filter ? "follow-ups" : RECORD[r.name] ?? titles[r.name] ?? "Home";
@@ -57,7 +57,9 @@ export function staffParent(r: Route, track: TrackKey | null = null): Parent | n
     case "eventSignupsEvent": case "eventPlan": return { href: "/event-signups", label: "all events" };
     case "eventSignupsPerson": return { href: "/volunteers", label: "Volunteers" };
     case "largeEvent": return r.view === "summary" ? { href: `/large-events/${r.id}/checklist`, label: "the checklist" } : { href: "/large-events", label: "Large events" };
-    case "boardCycle": case "boardRoster": case "boardRegister": return { href: "/board", label: "Board review" };
+    case "boardMeeting": case "boardReviews": return { href: "/board", label: "Board" };
+    case "boardItem": return { href: "/board?tab=items", label: "Review items" };
+    case "boardCycle": case "boardRoster": case "boardRegister": return { href: "/board/reviews", label: "Board reviews" };
     case "roadmapItem": case "roadmapWorkbook": return { href: "/roadmap", label: "Executive roadmap" };
     case "registration": return { href: "/state-registrations", label: "State registrations" };
     case "socialChat": return { href: "/social", label: "Social messages" };
@@ -92,6 +94,7 @@ export function memberRecord(r: Route): string | null {
   if (r.page === "checks" && r.n !== undefined) return `Week ${r.n}`;
   if (r.page === "workbook") return r.n !== undefined ? `the Week ${r.n} workbook` : r.all ? "the whole workbook" : null;
   if (r.lesson !== undefined) return "the lesson";
+  if (r.board && r.board.at !== "board") return r.board.at === "item" ? "the review item" : "the board meeting";
   if (r.checkin) return CHECKIN_TABS.find((t) => t.key === r.checkin)?.label ?? null;
   if (r.command !== undefined) return "the command";
   if (r.tab === "leaderboard") return r.event !== undefined ? "sending a result" : r.athlete === undefined ? "Leaderboard" : "their results";
@@ -122,6 +125,7 @@ export function memberParent(r: Route, home: string): Parent | null {
     case "photo": return { href: "/member/account", label: "Account" };
     case "community": return r.post === undefined ? { href: "/member", label: home } : { href: "/member/community", label: "Community" };
     case "messages": return { href: "/member/community", label: "Community" };
+    case "board": return !r.board || r.board.at === "board" ? { href: "/member", label: home } : r.board.at === "item" ? { href: "/member/board?tab=items", label: "Review items" } : { href: "/member/board", label: "Board" };
     case "pass": return { href: "/member/volunteer", label: "Volunteer" };
     default: return { href: "/member", label: home };
   }

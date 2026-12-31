@@ -38,7 +38,7 @@ export const groupMark = (id: string): MarkName | undefined => GROUP[id];
 
 /** Every member page. */
 const MEMBER: Record<string, MarkName> = {
-  home: "home", fitness: "dumbbell", leaderboard: "bars", dog: "malinois", dogHealth: "malinois", dogFood: "malinois", dogFeeding: "malinois", labs: "page", practice: "malinois", training: "malinois", oneOnOne: "malinois", dogLessons: "malinois", dogTag: "malinois",
+  home: "home", board: "columns", fitness: "dumbbell", leaderboard: "bars", dog: "malinois", dogHealth: "malinois", dogFood: "malinois", dogFeeding: "malinois", labs: "page", practice: "malinois", training: "malinois", oneOnOne: "malinois", dogLessons: "malinois", dogTag: "malinois",
   class: "peak", workbook: "page", checks: "clipboard", checkin: "clipboard", certificate: "peak", community: "chat", messages: "chat", fromWcf: "chat", graduates: "people",
   events: "calendar", pass: "calendar", volunteer: "heart", giving: "heart", sponsor: "heart", impact: "bars", shop: "bag", help: "help", feedback: "chat", account: "person", photo: "camera",
 };
@@ -53,7 +53,7 @@ const STAFF: Record<string, MarkName> = {
   forum: "chat", volunteers: "heart", largeEvents: "calendar", largeEvent: "calendar", eventSignups: "calendar", eventSignupsEvent: "calendar", eventSignupsPerson: "calendar",
   eventPlan: "calendar", checkin: "clipboard", checkinEvent: "clipboard", checkinScan: "clipboard", appEvents: "calendar", websiteEvents: "calendar", marketing: "bars",
   development: "heart", giving: "heart", givingDonor: "heart", thankYous: "heart", geography: "bars", donorPages: "heart", sponsorShare: "camera", store: "bag", finance: "bars",
-  approvals: "clipboard", board: "columns", boardCycle: "columns", boardRoster: "columns", boardRegister: "columns", systems: "columns", registrations: "page", registration: "page", roadmap: "road", roadmapItem: "road", roadmapWorkbook: "road", staffAccess: "key", agents: "chat", connectAgent: "chat",
+  approvals: "clipboard", board: "columns", boardMeeting: "columns", boardItem: "columns", boardReviews: "columns", boardCycle: "columns", boardRoster: "columns", boardRegister: "columns", systems: "columns", registrations: "page", registration: "page", roadmap: "road", roadmapItem: "road", roadmapWorkbook: "road", staffAccess: "key", agents: "chat", connectAgent: "chat",
 };
 export const staffMark = (route: string): MarkName | undefined => STAFF[route];
 

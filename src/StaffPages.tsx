@@ -51,6 +51,9 @@ import { WorkbookPage } from "./pages/WorkbookPage";
 import { WeeklyChecksPage } from "./pages/WeeklyChecksPage";
 import { ApprovalsPage } from "./pages/ApprovalsPage";
 import { MergePage, MergePairPage } from "./pages/MergePage";
+import { BoardHomePage } from "./pages/BoardHomePage";
+import { BoardMeetingPage } from "./pages/BoardMeetingPage";
+import { BoardItemPage } from "./pages/BoardItemPage";
 import { BoardPage } from "./pages/BoardPage";
 import { BoardCyclePage } from "./pages/BoardCyclePage";
 import { BoardRosterPage } from "./pages/BoardRosterPage";
@@ -143,7 +146,10 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "mergePair" && <MergePairPage keep={route.keep} gone={route.gone} />}
       {route.name === "merge" && <MergePage id={route.id} />}
       {route.name === "approvals" && <ApprovalsPage show={route.show} />}
-      {route.name === "board" && <BoardPage />}
+      {route.name === "board" && <BoardHomePage tab={route.tab} />}
+      {route.name === "boardMeeting" && <BoardMeetingPage key={route.id} id={route.id} tab={route.tab} />}
+      {route.name === "boardItem" && <BoardItemPage key={route.id} id={route.id} />}
+      {route.name === "boardReviews" && <BoardPage />}
       {route.name === "boardCycle" && <BoardCyclePage key={route.id} id={route.id} />}
       {route.name === "boardRoster" && <BoardRosterPage />}
       {route.name === "boardRegister" && <BoardRegisterPage />}

@@ -1,6 +1,13 @@
-import { onLink } from "../lib/router";
+import { onLink, type BoardTab } from "../lib/router";
+import { PageTabs } from "./PageTabs";
 import { etInput, fromEtInput, addDays } from "../lib/format";
 import type { BoardRoles } from "../lib/board-types";
+
+/** The board's pages, for whoever holds a board role. runs: the Secretary or the Chair. */
+export function BoardTabs({ here, runs }: { here: BoardTab | "reviews"; runs: boolean }) {
+  const tab = (key: BoardTab | "reviews", label: string) => ({ href: key === "meetings" ? "/board" : key === "reviews" ? "/board/reviews" : `/board?tab=${key}`, label, on: here === key });
+  return <PageTabs label="Board" tabs={[tab("meetings", "Meetings"), tab("items", "Review items"), ...(runs ? [tab("chat", "Chat"), tab("members", "Members")] : []), tab("reviews", "7-day reviews")]} />;
+}
 
 /** The template's rules, shown wherever directors' review happens. */
 export function BoardRules() {
@@ -26,7 +33,7 @@ export function BoardNav({ roles, here }: { roles: BoardRoles; here: "board" | "
   const privy = roles.secretary || roles.chair;
   return (
     <nav className="top-links board-nav" aria-label="Board pages">
-      {here !== "board" && <a className="go" href="/board" onClick={onLink}>All reviews</a>}
+      {here !== "board" && <a className="go" href="/board/reviews" onClick={onLink}>All reviews</a>}
       {privy && here !== "roster" && <a className="go" href="/board/roster" onClick={onLink}>Roster</a>}
       {privy && here !== "register" && <a className="go" href="/board/register" onClick={onLink}>Governance register</a>}
     </nav>

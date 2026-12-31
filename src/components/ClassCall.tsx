@@ -7,12 +7,13 @@ import { BUSY_EVENT } from "../lib/busy";
  * The class on Zoom, beside the workbook or the presenter's slides. Zoom's own web screen runs in a frame of ours (public/zoom-room/),
  * because it needs its own version of React and its own security rules. Being in the call counts as being here, so nobody is
  * signed out in the middle of a class. outside: the way into the same class in Zoom itself, always offered.
+ * what: what is on Zoom, when it isn't a class (a board meeting).
  */
-export function ClassCall({ load, errorText, outside }: { load: () => Promise<CallRoom>; errorText: (e: unknown) => string; outside: ReactNode }) {
+export function ClassCall({ load, errorText, outside, what = "class" }: { load: () => Promise<CallRoom>; errorText: (e: unknown) => string; outside: ReactNode; what?: "class" | "meeting" }) {
   const frame = useRef<HTMLIFrameElement>(null), ask = useRef({ load, errorText });
   ask.current = { load, errorText };
   const [at, setAt] = useState<"opening" | "in" | "left" | "failed">("opening"), [why, setWhy] = useState(""), [turn, setTurn] = useState(0);
-  const up = at === "opening" || at === "in";
+  const up = at === "opening" || at === "in", name = what === "class" ? "Class on Zoom" : "Meeting on Zoom";
 
   useEffect(() => {
     let live = true;
@@ -22,7 +23,7 @@ export function ClassCall({ load, errorText, outside }: { load: () => Promise<Ca
       if (!said || !room || e.origin !== location.origin || e.source !== room) return;
       if (said.kind === "joined") setAt("in");
       if (said.kind === "left") setAt("left");
-      if (said.kind === "failed") fail(`Zoom couldn't open the class here${said.code ? ` (Zoom's number for it: ${said.code})` : ""}. Try again, or join in Zoom itself.`);
+      if (said.kind === "failed") fail(`Zoom couldn't open the ${what} here${said.code ? ` (Zoom's number for it: ${said.code})` : ""}. Try again, or join in Zoom itself.`);
       if (said.kind !== "ready") return;
       try {
         const r = await ask.current.load();
@@ -31,7 +32,7 @@ export function ClassCall({ load, errorText, outside }: { load: () => Promise<Ca
     };
     window.addEventListener("message", on);
     return () => { live = false; window.removeEventListener("message", on); };
-  }, [turn]);
+  }, [turn, what]);
 
   useEffect(() => {
     if (at !== "in") return;
@@ -42,10 +43,10 @@ export function ClassCall({ load, errorText, outside }: { load: () => Promise<Ca
   }, [at]);
 
   return (
-    <section className="class-call" aria-label="Class on Zoom">
-      {up ? <iframe key={turn} ref={frame} title="Class on Zoom" src="/zoom-room/" allow="camera; microphone; display-capture; autoplay; fullscreen" /> : (
+    <section className="class-call" aria-label={name}>
+      {up ? <iframe key={turn} ref={frame} title={name} src="/zoom-room/" allow="camera; microphone; display-capture; autoplay; fullscreen" /> : (
         <div className="class-call-off">
-          <p role="status">{at === "left" ? "You left the class." : why}</p>
+          <p role="status">{at === "left" ? `You left the ${what}.` : why}</p>
           <button type="button" className="btn-red" onClick={() => { setAt("opening"); setTurn((n) => n + 1); }}>{at === "left" ? "Join again here" : "Try again here"}</button>
         </div>
       )}

@@ -157,7 +157,7 @@ export function OpForm<T>(props: {
 }
 
 /** A single button that runs one operation, with its answer or refusal beside it. */
-export function OpButton<T>(props: { label: string; run: () => Promise<T>; onDone?: (answer: T) => void; done?: string; red?: boolean; disabled?: boolean; confirm?: string }) {
+export function OpButton<T>(props: { label: string; run: () => Promise<T>; onDone?: (answer: T) => void; done?: string; red?: boolean; disabled?: boolean; confirm?: string; /** How to word a refusal (refusalText by default). */ text?: (e: unknown) => string }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [asking, setAsking] = useState(false);
@@ -175,7 +175,7 @@ export function OpButton<T>(props: { label: string; run: () => Promise<T>; onDon
       announce(props.done ?? "Done.");
       props.onDone?.(r);
     } catch (x) {
-      setMsg({ ok: false, text: refusalText(x) });
+      setMsg({ ok: false, text: (props.text ?? refusalText)(x) });
     } finally {
       setBusy(false);
     }

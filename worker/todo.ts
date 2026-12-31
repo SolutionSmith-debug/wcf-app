@@ -73,7 +73,7 @@ const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
   approvals: (r) => ({ title: REQUEST[line(r.kind, 20)] ?? "Request", detail: [line(r.ref, 40), line(r.who, 120) && `asked by ${line(r.who, 120)}`].filter(Boolean).join(" · ") }),
   approved: (r) => ({ title: REQUEST[line(r.kind, 20)] ?? "Request", detail: `${line(r.ref, 40)} · approved: carry it out, then mark it done`}),
   boardActions: (r, ok) => ({
-    title: [line(r.packet, 40), line(r.ref, 40)].filter(Boolean).join(", item ") || "Board action", detail: "Approved by the board, and yours to finish", ...(ok(r.cycleId) ? cycle(ok(r.cycleId)) : ok(r.id) ? { href: `/board/item/${ok(r.id)}` } : {}),
+    title: [line(r.packet, 40), line(r.ref, 40)].filter(Boolean).join(", item ") || "Board action", detail: "Approved by the board, and yours to finish", ...(ok(r.cycleId) ? cycle(ok(r.cycleId)) : { href: "/board/reviews#decisions" }),
   }),
   // Which meeting and what is left to do after it: never what was said or decided.
   boardMeetings: (r, ok) => {

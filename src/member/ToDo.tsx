@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { mineSays } from "../lib/board-meetings";
 import type { FeedingTold } from "../lib/feeding";
 import { onLink } from "../lib/router";
 import type { Step } from "../lib/steps";
@@ -8,6 +9,7 @@ import { memberApi, memberError } from "./api";
 import { dueText } from "./Attendance";
 import { Message, longDay, useAction } from "./parts";
 import { RateSession } from "./RateSession";
+import { todayEt } from "../lib/format";
 import { dueWhen } from "./Reminders";
 import { whenEt } from "./TrainingPage";
 
@@ -38,6 +40,7 @@ function keyOf(s: Step): string {
     case "record": return `record-${s.record.dog}-${s.record.what}-${s.due}`;
     case "makeup": return `makeup-${s.week}`;
     case "answer": return `answer-${s.side}-${s.n}`;
+    case "board": return `board-${s.n}`;
     case "checkin": return `checkin-${s.label}`;
     case "session": case "notes": return `${s.kind}-${s.dog}-${s.at}`;
     default: return s.kind;
@@ -51,7 +54,7 @@ const FEEDING: Record<FeedingTold, (dog: string) => { title: string; detail: str
   changes: (dog) => ({ title: `Change ${dog}’s feeding plan`, detail: "WCF looked at it and asked you to change something." }),
 };
 
-function Item({ s, rate }: { s: Step; rate?: Session }) {
+export function Item({ s, rate }: { s: Step; rate?: Session }) {
   switch (s.kind) {
     case "message": return (
       <Row title={s.count === 1 ? "Read your message from WCF" : `Read your ${s.count} messages from WCF`} detail="WCF wrote to you.">
@@ -97,6 +100,14 @@ function Item({ s, rate }: { s: Step; rate?: Session }) {
         <Go href="/member/class#buddy-h" about="your battle buddy">Open</Go>
       </Row>
     );
+    case "board": {
+      const b = mineSays(s.what), late = s.due !== null && s.due < todayEt() && s.what.kind !== "now";
+      return (
+        <Row title={b.title} detail={s.due ? `${b.detail} ${s.what.kind === "plan" ? "It is" : late ? "It was due" : "Due"} ${longDay(s.due)}.` : b.detail} late={late}>
+          <Go href={b.href} about={b.title}>{b.go}</Go>
+        </Row>
+      );
+    }
     case "zoom": return (
       <Row title="Test your Zoom" detail="Before your first class, on the device you’ll use. About two minutes.">
         <Go href="/member/class#zoom-h" about="the Zoom test">Start</Go>

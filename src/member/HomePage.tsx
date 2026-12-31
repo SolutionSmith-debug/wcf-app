@@ -24,6 +24,7 @@ import { needsZoomTest } from "./ZoomTest";
 import { EventsPeek } from "./Events";
 import { Finish } from "./Finish";
 import { QuickPractice } from "./QuickPractice";
+import type { BoardRead } from "./SupporterHome";
 import { ToDo } from "./ToDo";
 
 type Cohort = NonNullable<MemberClass["cohort"]>;
@@ -35,8 +36,8 @@ type Cohort = NonNullable<MemberClass["cohort"]>;
  * community: the member community is switched on here, so there may be something new in it.
  * book: the workbook in the lessons is switched on here, so WCF may have answered a question.
  */
-export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community, book }: {
-  onEnd: (why: string) => void; dog: HandlerInfo | null; dogDown: boolean; onDogRetry: () => void; applyOpen: boolean; community: boolean; book: boolean;
+export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community, book, board }: {
+  onEnd: (why: string) => void; dog: HandlerInfo | null; dogDown: boolean; onDogRetry: () => void; applyOpen: boolean; community: boolean; book: boolean; /** What waits on them as a member of WCF’s board. */ board: BoardRead;
 }) {
   const home = useMemberRead(memberApi.home, onEnd);
   const mine = useMemberRead(memberApi.myClass, onEnd);
@@ -76,9 +77,10 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
     sessions: oneOnOne.data?.sessions,
     needsZoom: mine.data ? needsZoomTest(mine.data) : false,
     rate,
+    board: board.data?.mine,
     needsPhoto: photo.data?.photo === false,
   }, todayEt());
-  const reads = [home, mine, att, checks, photo, training, oneOnOne, feeding, wrote, news, asked, dates, buddies];
+  const reads = [home, mine, att, checks, photo, training, oneOnOne, feeding, wrote, news, asked, dates, buddies, board];
   // The day someone finishes, the menu folds Resiliency for them, once (Seth, Dec 23 2026). Only when Salesforce says where they are.
   const stage = data?.tracks.find((t) => t.key === "resiliency")?.stage;
   useEffect(() => { if (stage) memberMenu.change((m) => foldOnce(m, "resiliency", stage === "finished")); }, [stage]);

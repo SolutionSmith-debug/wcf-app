@@ -53,7 +53,7 @@ const AREAS = {
   giftCheck: { track: "fundraising", label: "Payments to sort", one: "payment to sort", many: "payments to sort", page: "Giving", href: "/development/giving#giving-check" },
   approvals: { track: "leadership", label: "Approvals to decide", one: "approval to decide", many: "approvals to decide", page: "Approvals", href: "/approvals" },
   approved: { track: "leadership", label: "Your approved requests", one: "approved request to carry out", many: "approved requests to carry out", page: "Approvals", href: "/approvals?show=mine" },
-  boardActions: { track: "leadership", label: "Board actions to finish", one: "board action to finish", many: "board actions to finish", page: "Board", href: "/board?tab=items" },
+  boardActions: { track: "leadership", label: "Board actions to finish", one: "board action to finish", many: "board actions to finish", page: "Board reviews", href: "/board/reviews#decisions" },
   boardNotes: { track: "leadership", label: "Board questions to answer", one: "board question to answer", many: "board questions to answer", page: "Board reviews", href: "/board/reviews" },
   boardMeetings: { track: "leadership", label: "Board meetings to finish", one: "board meeting to finish", many: "board meetings to finish", page: "Board", href: "/board" },
   registrations: { track: "leadership", label: "State registrations due", one: "state registration due", many: "state registrations due", page: "State registrations", href: "/state-registrations" },

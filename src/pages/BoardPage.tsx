@@ -8,7 +8,7 @@ import { useData } from "../lib/useData";
 import { CYCLE_KINDS, type BoardOverview, type DecisionRow } from "../lib/board-types";
 import { Section } from "../components/Section";
 import { OpForm, type Field } from "../components/OpForm";
-import { BoardNav, BoardRules, roleWords, withCadence } from "../components/Board";
+import { BoardNav, BoardRules, BoardTabs, roleWords, withCadence } from "../components/Board";
 
 const NEW_CYCLE: Field[] = [
   { name: "packetId", label: "Packet ID", kind: "text", max: 80, required: true, hint: "Year, quarter, BR for board or a committee's letters, and a number: 2027-Q1-BR01." },
@@ -27,8 +27,8 @@ export function BoardPage() {
   const [adding, setAdding] = useState(false);
   const head = (
     <div className="page-head">
-      <h1>Board review</h1>
-      <p className="fresh">Asynchronous review by the verified roster. Times are Eastern.{d?.asOf && <> Updated {timeOfDay(d.asOf)}.</>}</p>
+      <h1>Board reviews</h1>
+      <p className="fresh">A week for the board to read and ask, before anything is voted on. Times are Eastern.{d?.asOf && <> Updated {timeOfDay(d.asOf)}.</>}</p>
     </div>
   );
   if (err) return <>{head}<LoadError err={err} retry={retry} /></>;
@@ -38,6 +38,7 @@ export function BoardPage() {
   return (
     <>
       {head}
+      {(r.secretary || r.chair || r.responder) && <BoardTabs here="reviews" runs={r.secretary || r.chair} />}
       <p className="small">You&rsquo;re here as {roleWords(r)}.</p>
       <BoardNav roles={r} here="board" />
       <BoardRules />

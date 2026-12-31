@@ -186,6 +186,19 @@ export function isJoinLink(x: unknown): x is string {
   } catch { return false; }
 }
 
+/** What a board member still has to do, in words, and where on their own pages it is done. */
+export function mineSays(x: BoardMine): { title: string; detail: string; href: string; go: string } {
+  const meeting = (tab?: string) => (x.id ? `/member/board/meeting/${x.id}${tab ? `?tab=${tab}` : ""}` : "/member/board");
+  switch (x.kind) {
+    case "now": return { title: `${x.title} is in session`, detail: "Say you\u2019re here, join and vote.", href: meeting(), go: "Open" };
+    case "plan": return { title: `Say if you\u2019re coming: ${x.title}`, detail: "A meeting of WCF\u2019s board.", href: meeting(), go: "Answer" };
+    case "minutes": return { title: `Read the minutes: ${x.title}`, detail: "Say if they look right, or what to correct.", href: meeting("minutes"), go: "Read" };
+    case "sign": return { title: `Written consent ${x.title}`, detail: "Read it, then sign it or say you won\u2019t.", href: "/member/board?tab=written", go: "Read" };
+    case "review": return { title: `Review: ${x.title}`, detail: "The board asked you to look at this.", href: x.id ? `/member/board/item/${x.id}` : "/member/board?tab=items", go: "Open" };
+    case "action": return { title: x.title, detail: "Your action item for the board.", href: x.id ? meeting("actions") : "/member/board", go: "Open" };
+  }
+}
+
 // ── what the pages say when something is refused ─────────────────────────────
 
 export const BOARD_NO: Record<string, string> = {
