@@ -3,13 +3,17 @@
 //
 // The ZIP code and the area code stop here. The browser gets the area and whether it came from an address or a phone
 // number, because people keep a number when they move: an area from a phone number is a good guess, not a fact.
+//
+// It also gets the county (Seth, Dec 31 2026), from a ZIP code only: an area code covers several, so it never names one.
 
 import { STATES } from "../src/lib/development";
 import type { VolunteerArea } from "../src/lib/events-types";
-import { ABROAD, FLORIDA_AREAS, FL_UNKNOWN, NOWHERE } from "../src/lib/volunteer-areas";
+import { ABROAD, FLORIDA_AREAS, FL_UNKNOWN, NOWHERE, NO_COUNTY, countyId, countyTitle, fipsOf } from "../src/lib/volunteer-areas";
+import { countyName } from "./county-names";
 import { countyOf } from "./zip-county";
 
-export interface Placed { area: string; by: "address" | "phone" | null }
+/** county: "county-12099", "no-county" or "abroad". oddZip: there is a ZIP code, but it says no county. */
+export interface Placed { area: string; by: "address" | "phone" | null; county: string; oddZip: boolean }
 
 /** U.S. area codes (Wikipedia, "List of North American Numbering Plan area codes", December 2026). One not here places nobody. */
 const CODES: Record<string, string> = {
@@ -39,8 +43,12 @@ const STATE_OF_NAME = new Map(Object.entries(STATES).flatMap(([code, s]) => [[co
 export function placedIn(place: unknown): Placed | null {
   if (!place || typeof place !== "object") return null;
   const p = place as Record<string, unknown>;
-  if (p.abroad === true) return { area: ABROAD, by: "address" };
+  if (p.abroad === true) return { area: ABROAD, by: "address", county: ABROAD, oddZip: false };
   const county = typeof p.zip === "string" ? countyOf(p.zip) : null;
+  return { ...areaFrom(p, county), county: county ? countyId(county) : NO_COUNTY, oddZip: !county && typeof p.zip === "string" };
+}
+
+function areaFrom(p: Record<string, unknown>, county: string | null): Pick<Placed, "area" | "by"> {
   const state = county ? STATE_OF_FIPS.get(county.slice(0, 2)) : typeof p.state === "string" ? STATE_OF_NAME.get(p.state.trim().toUpperCase()) : undefined;
   const phone = typeof p.ac === "string" ? AREA_OF_CODE.get(p.ac) : undefined;
   const part = county ? AREA_OF_COUNTY.get(county) : undefined;
@@ -52,7 +60,7 @@ export function placedIn(place: unknown): Placed | null {
 }
 
 /** Volunteers by area, most first: how many, how many of those by address, and how many have each skill and skill group. */
-export function countAreas(rows: { place: Placed | null; skills: string[]; groups: string[] }[]): VolunteerArea[] {
+export function countAreas(rows: { place: Pick<Placed, "area" | "by"> | null; skills: string[]; groups: string[] }[]): VolunteerArea[] {
   const at = new Map<string, { people: number; byAddress: number; groups: Map<string, number>; skills: Map<string, number> }>();
   const add = (m: Map<string, number>, names: string[]) => { for (const n of new Set(names)) m.set(n, (m.get(n) ?? 0) + 1); };
   for (const r of rows) {
@@ -66,4 +74,12 @@ export function countAreas(rows: { place: Placed | null; skills: string[]; group
   }
   return [...at].map(([id, a]) => ({ id, people: a.people, byAddress: a.byAddress, groups: Object.fromEntries(a.groups), skills: Object.fromEntries(a.skills) }))
     .sort((a, b) => b.people - a.people || a.id.localeCompare(b.id));
+}
+
+/** What these counties are called, by id. */
+export function namesOf(ids: Iterable<string>): Record<string, string> {
+  return Object.fromEntries([...new Set(ids)].flatMap((id) => {
+    const fips = fipsOf(id), name = fips && countyName(fips);
+    return name ? [[id, countyTitle(fips, name)]] : [];
+  }));
 }

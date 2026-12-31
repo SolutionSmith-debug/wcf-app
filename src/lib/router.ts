@@ -89,14 +89,15 @@ export type ModuleView = (typeof MODULE_VIEWS)[number];
 export const PRACTICE_SPANS = [4, 8, 13] as const;
 export type PracticeSpan = (typeof PRACTICE_SPANS)[number];
 
-export interface VolunteersView { tab: "people" | "hours" | "approve" | "map"; where: "fl" | "us"; group: string | null; skill: string | null; area: string | null }
+/** state: on the county map, the state whose counties are open, or "all" for the whole country. Null leaves it to the page. */
+export interface VolunteersView { tab: "people" | "hours" | "approve" | "map"; where: "fl" | "us" | "county"; state: string | null; group: string | null; skill: string | null; area: string | null }
 
 /** The address of a Volunteers tab with these picked. */
 export function volunteersHref(v: Partial<VolunteersView>): string {
   const q = new URLSearchParams();
   if (v.tab && v.tab !== "people") q.set("tab", v.tab);
-  if (v.where === "us") q.set("where", "us");
-  for (const k of ["group", "skill", "area"] as const) if (v[k]) q.set(k, v[k]);
+  if (v.where && v.where !== "fl") q.set("where", v.where);
+  for (const k of ["state", "group", "skill", "area"] as const) if (v[k]) q.set(k, v[k]);
   return `/volunteers${q.size ? `?${q}` : ""}`;
 }
 
@@ -355,9 +356,10 @@ export function parse(loc: Location): Route {
   const ci = /^\/check-in\/([A-Za-z0-9]{15,18})(\/scan)?$/.exec(p);
   if (ci) return ci[2] ? { name: "checkinScan", id: ci[1] } : { name: "checkinEvent", id: ci[1] };
   if (p === "/volunteers") {
-    const tab = q.get("tab"), area = q.get("area");
+    const tab = q.get("tab"), area = q.get("area"), where = q.get("where");
     return {
-      name: "volunteers", tab: tab === "hours" || tab === "map" || tab === "approve" ? tab : "people", where: q.get("where") === "us" ? "us" : "fl",
+      name: "volunteers", tab: tab === "hours" || tab === "map" || tab === "approve" ? tab : "people", where: where === "us" || where === "county" ? where : "fl",
+      state: (where === "county" && /^([A-Z]{2}|all)$/.exec(q.get("state") ?? "")?.[0]) || null,
       group: q.get("group")?.slice(0, 80) || null, skill: q.get("skill")?.slice(0, 80) || null, area: area && isAreaId(area) ? area : null,
     };
   }
@@ -374,7 +376,7 @@ export function parse(loc: Location): Route {
     return { name: "fitness", tab: t === "challenges" ? "Challenge" : t === "recipes" ? "Recipe" : t === "programs" ? "Program" : t === "exercises" ? "Exercise" : t === "shared" || t === "leaderboard" ? t : t === "workouts" ? "Workout" : "first", event: q.get("event"), list: q.get("list") };
   }
   // "By person" is the People list on Volunteers now; links to it still work.
-  if (p === "/event-signups") return q.get("tab") === "people" ? { name: "volunteers", tab: "people", where: "fl", group: null, skill: null, area: null } : { name: "eventSignups" };
+  if (p === "/event-signups") return q.get("tab") === "people" ? { name: "volunteers", tab: "people", where: "fl", state: null, group: null, skill: null, area: null } : { name: "eventSignups" };
   const es = /^\/event-signups\/(person\/)?([A-Za-z0-9]{15,18})$/.exec(p);
   if (es) return es[1] ? { name: "eventSignupsPerson", id: es[2] } : { name: "eventSignupsEvent", id: es[2] };
   if (p === "/large-events") return { name: "largeEvents" };

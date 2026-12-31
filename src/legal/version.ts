@@ -1,5 +1,5 @@
 /** The date the current notices took effect, shown on each notice page. */
-export const NOTICE_DATE = "2026-12-30";
+export const NOTICE_DATE = "2026-12-31";
 
 /**
  * What a member's account records as accepted. Change it whenever a notice in content.tsx changes: a new date, or
