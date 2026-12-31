@@ -10,7 +10,8 @@ import type { TrainingOverview, TrainingTryDetail } from "./training-types";
 import type { DogLessons } from "./dog-lessons";
 import type { DnaInput } from "./dog-dna";
 import type { DogLabs, DogList, DogProfile } from "./dog-health";
-import type { FeedingChange, StaffFeeding } from "./feeding";
+import type { FeedingChange, PlanAnswer, StaffFeeding, StaffFeedings } from "./feeding";
+import type { DogFoods, FoodItem, FoodLabel, FoodStatus } from "./dog-foods";
 import type { StaffDue, StaffUploads, UploadsShow } from "./handler";
 import type { DoctorCall, DoctorInput, DoctorPanelData, DoctorSent } from "./doctor";
 import { markFor } from "./page-mark";
@@ -180,6 +181,13 @@ export const api = {
   removeDogDna: (id: string) => req<DogProfile>(`/api/dogs/${encodeURIComponent(id)}/dna/remove`, { method: "POST" }),
   dogFeeding: (id: string) => req<StaffFeeding>(`/api/dogs/${encodeURIComponent(id)}/feeding`),
   changeDogFeeding: (id: string, what: FeedingChange, body: Record<string, unknown>) => req<StaffFeeding>(`/api/dogs/${encodeURIComponent(id)}/feeding/${what}`, { method: "POST", body: JSON.stringify(body) }),
+  /** What WCF says about a plan. handler null = WCF's own plan. copy: the one the page showed. */
+  reviewFeeding: (id: string, handler: string | null, copy: string | null, a: PlanAnswer) => req<StaffFeeding>(`/api/dogs/${encodeURIComponent(id)}/feeding/review`, { method: "POST", body: JSON.stringify({ handler, copy, ...a }) }),
+  dogFeedings: () => req<StaffFeedings>("/api/dogs/feedings"),
+  dogFoods: () => req<DogFoods>("/api/dogs/foods"),
+  /** One food added (was null) or changed. The answer is the whole list. */
+  saveDogFood: (was: FoodItem | null, status: FoodStatus, label: FoodLabel) =>
+    req<DogFoods>("/api/dogs/foods", { method: "POST", body: JSON.stringify({ ref: was?.ref ?? null, version: was?.version ?? null, was: was?.status ?? null, status, label }) }),
   addHeat: (id: string, v: { on: string; signs: string[]; note: string }) => req<DogProfile>(`/api/dogs/${encodeURIComponent(id)}/heat`, { method: "POST", body: JSON.stringify(v) }),
   heatStep: (heat: string, step: "seen" | "remove") => req<DogProfile>(`/api/dogs/heat/${encodeURIComponent(heat)}/${step}`, { method: "POST" }),
   dogParents: (id: string, v: { sire: string | null; dam: string | null }) => req<DogProfile>(`/api/dogs/${encodeURIComponent(id)}/parents`, { method: "POST", body: JSON.stringify(v) }),

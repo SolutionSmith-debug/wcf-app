@@ -5,7 +5,11 @@
 //   GET  /:id                     one dog: facts, handlers, heats, papers with lab results, family, DNA
 //   GET  /:id/training            its evaluations, training, commands and training log (dog-training.ts)
 //   GET  /:id/feeding             its feeding tracker: WCF's own, and what each handler kept (feeding.ts)
-//   POST /:id/feeding/<plan|day|day/remove|supplies>   WCF's own only, never a handler's
+//   POST /:id/feeding/<plan|day|day/remove|entry|entry/remove|done|supplies>   WCF's own only, never a handler's
+//   POST /:id/feeding/review      what WCF says about a handler's plan, or its own: never about one's own dog
+//   GET  /:id/feeding/record/<file>   WCF's own plan and log as a PDF, never a handler's
+//   GET  /feedings                where each placed dog's feeding plan stands
+//   GET  /foods, POST /foods      the library of dog foods (dog-foods.ts)
 //   POST /:id/heat                {on, signs, note}   a heat staff saw or were told about
 //   POST /:id/parents             {sire, dam}         the parents of the dog's whole litter (null = not known)
 //   POST /:id/dna                 what its DNA report says (the whole report each time)
@@ -23,8 +27,11 @@ import { heatFrom, signsIn } from "./dog-health";
 import { handbookDownload, mockHandbook, mockHandbookFile, shapeHandbook } from "./dog-handbook";
 import { mockDogTraining, shapeDogTraining } from "./dog-training";
 import { mockDog, mockDogChange, mockDogLabs, mockDogs, SampleDogNo } from "./dogs-sample";
-import { changeField, changeName, feedingChange, shapeStaffFeeding } from "./feeding";
-import { sampleStaffFeeding } from "./feeding-sample";
+import { foodFrom, foodProblem, shapeFoods } from "./dog-foods";
+import { sampleFoodChange, sampleFoods } from "./dog-foods-sample";
+import { CHANGE_FIELDS, REVIEW_FIELDS, changeName, feedingChange, pdf, reviewFrom, shapeFeedings, shapeStaffFeeding } from "./feeding";
+import { feedingPdf } from "./feeding-pdf";
+import { sampleFeedings, sampleStaffFeeding } from "./feeding-sample";
 import { handleSfError, isSampleId, isSfId, jsonObject, requireAppWrite, requireSession, validId, type C } from "./guard";
 import { etToday } from "./handler-data";
 import { docUrl, sealDog } from "./handler-staff";
@@ -36,7 +43,7 @@ import {
   HEAT_NOTE_MAX, isDogNo, type DogFacts, type DogFamily, type DogLabs, type DogList, type DogParent, type DogProfile, type Kin,
 } from "../src/lib/dog-health";
 import type { FamilyDna } from "../src/lib/dog-dna";
-import { FEEDING_CHANGES, isFeedingNo, type StaffFeeding } from "../src/lib/feeding";
+import { FEEDING_CHANGES, isFeedingNo, recordFile, recordSpan, type StaffFeeding } from "../src/lib/feeding";
 import { isHandbookFile } from "../src/lib/dog-handbook";
 import { DOCUMENT_CATEGORIES, DUE_FOR_MAX, NOTE_MAX, isDay } from "../src/lib/handler";
 
@@ -195,6 +202,39 @@ dogs.get("/handbook/:file", async (c) => {
   }
 });
 
+dogs.get("/feedings", async (c) => {
+  try {
+    const raw = useMock(c.env, c.req.url) ? sampleFeedings((mockDogs().dogs as { id: string }[]).map((d) => sampleDog(mockDog(d.id)!))) : await apex<unknown>(c.env, c.get("session"), "GET", "/feedings", {}, undefined, DOGS_BASE);
+    return c.json(shapeFeedings(raw));
+  } catch (e) {
+    return trouble(c, e);
+  }
+});
+dogs.get("/foods", async (c) => {
+  try {
+    const { ids: _ids, ...foods } = shapeFoods(useMock(c.env, c.req.url) ? sampleFoods() : await apex<unknown>(c.env, c.get("session"), "GET", "/foods", {}, undefined, DOGS_BASE));
+    return c.json(foods);
+  } catch (e) {
+    return trouble(c, e);
+  }
+});
+/** One food, added or changed. The answer is the whole list. The log gets which food and that it changed, never the label. */
+dogs.post("/foods", requireAppWrite, async (c) => {
+  const s = c.get("session"), f = foodFrom(await jsonObject(c), etToday()), no = f && foodProblem(f);
+  if (!f) return c.json({ error: "bad_details" }, 400);
+  if (no) return c.json({ error: no }, 400);
+  const log = (outcome: "ok" | "denied" | "error", recordId: string | null) => audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: f.ref ? "dog.food_changed" : "dog.food_added", recordId, outcome });
+  try {
+    const { ids, ...all } = shapeFoods(useMock(c.env, c.req.url) ? sampleFoodChange(f, s.displayName) : await apex<unknown>(c.env, s, "POST", "/foods", undefined, { ...f }, DOGS_BASE));
+    // A new one has the highest number.
+    await log("ok", ids.get(f.ref ?? [...ids.keys()].sort().at(-1) ?? "") ?? null);
+    return c.json(all);
+  } catch (e) {
+    await log(e instanceof SalesforceError && e.code === "forbidden" ? "denied" : "error", null);
+    return trouble(c, e);
+  }
+});
+
 dogs.get("/:id", async (c) => {
   const id = c.req.param("id");
   if (!validId(c, id)) return c.json({ error: "bad_request" }, 400);
@@ -232,14 +272,17 @@ dogs.get("/:id/training", async (c) => {
 
 // ── the feeding tracker ──────────────────────────────────────────────────────
 
+const sampleDog = (d: Record<string, unknown>) => {
+  const [h] = d.handlers as { personId: string; name: string }[];
+  return { id: String(d.id), name: String(d.name), handler: h ? { personId: h.personId, name: h.name } : null };
+};
 /** One dog's tracker, or a change to WCF's own. null = no such dog in the sample data. */
 async function feeding(c: C, id: string, path: string, body?: Record<string, unknown>): Promise<StaffFeeding | null> {
   let raw: unknown;
   if (useMock(c.env, c.req.url)) {
     const d = mockDog(id);
     if (!d) return null;
-    const [h] = d.handlers as { personId: string; name: string }[];
-    raw = sampleStaffFeeding({ id, name: String(d.name), handler: h ? { personId: h.personId, name: h.name } : null }, path, body ?? null);
+    raw = sampleStaffFeeding(sampleDog(d), path, body ?? null, c.get("session").displayName);
   } else raw = await apex<unknown>(c.env, c.get("session"), body ? "POST" : "GET", path, body ? undefined : { id }, body, DOGS_BASE);
   const f = shapeStaffFeeding(raw);
   same(f.id, id);
@@ -255,18 +298,42 @@ dogs.get("/:id/feeding", async (c) => {
     return trouble(c, e);
   }
 });
-for (const what of FEEDING_CHANGES) dogs.post(`/:id/feeding/${what}`, requireAppWrite, async (c) => {
-  const id = c.req.param("id"), b = await jsonObject(c), s = c.get("session");
-  if (!id || !validId(c, id) || !onlyKeys(b, [changeField(what)])) return c.json({ error: "bad_request" }, 400);
-  const body = feedingChange(what, b, etToday());
-  if (!body) return c.json({ error: "bad_details" }, 400);
-  const log = (outcome: "ok" | "denied" | "error") => audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: `dog.${changeName(what)}`, recordId: id, outcome });
+/** One change to a tracker. The answer is the tracker as it now stands. */
+async function feedingSave(c: C, id: string, what: string, body: Record<string, unknown>) {
+  const s = c.get("session"), log = (outcome: "ok" | "denied" | "error") => audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: `dog.${changeName(what)}`, recordId: id, outcome });
   try {
     const f = await feeding(c, id, `/feeding/${what}`, { dog: id, ...body });
     await log(f ? "ok" : "error");
     return f ? c.json(f) : c.json({ error: "not_found" }, 404);
   } catch (e) {
     await log(e instanceof SalesforceError && e.code === "forbidden" ? "denied" : "error");
+    return trouble(c, e);
+  }
+}
+// "ask" is a handler's: WCF doesn't ask itself.
+for (const what of FEEDING_CHANGES.filter((x) => x !== "ask")) dogs.post(`/:id/feeding/${what}`, requireAppWrite, async (c) => {
+  const id = c.req.param("id"), b = await jsonObject(c);
+  if (!id || !validId(c, id) || !onlyKeys(b, CHANGE_FIELDS[what])) return c.json({ error: "bad_request" }, 400);
+  const body = feedingChange(what, b, etToday());
+  return body ? feedingSave(c, id, what, body) : c.json({ error: "bad_details" }, 400);
+});
+dogs.post("/:id/feeding/review", requireAppWrite, async (c) => {
+  const id = c.req.param("id"), b = await jsonObject(c);
+  if (!validId(c, id) || !onlyKeys(b, REVIEW_FIELDS)) return c.json({ error: "bad_request" }, 400);
+  const body = reviewFrom(b, etToday(), (x) => validId(c, x));
+  return body ? feedingSave(c, id, "review", { ...body }) : c.json({ error: "bad_details" }, 400);
+});
+/** WCF's own plan and log. A handler's is theirs to hand to a vet. */
+dogs.get("/:id/feeding/record/:file", async (c) => {
+  const id = c.req.param("id"), span = recordSpan(c.req.param("file")), s = c.get("session");
+  if (!validId(c, id) || !span) return c.json({ error: "bad_request" }, 400);
+  try {
+    const f = await feeding(c, id, "/feeding");
+    if (!f) return c.json({ error: "not_found" }, 404);
+    const bytes = feedingPdf({ dog: f.name, keeper: "wcf", book: f.wcf, foods: f.foods }, span, etToday());
+    await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "dog.feeding_record", recordId: id, outcome: "ok" });
+    return pdf(bytes, recordFile(span));
+  } catch (e) {
     return trouble(c, e);
   }
 });
@@ -286,7 +353,7 @@ async function change(c: C, action: string, path: string, recordId: string, body
     return trouble(c, e);
   }
 }
-const onlyKeys = (b: Record<string, unknown> | null, keys: string[]): b is Record<string, unknown> => b !== null && Object.keys(b).every((k) => keys.includes(k));
+const onlyKeys = (b: Record<string, unknown> | null, keys: readonly string[]): b is Record<string, unknown> => b !== null && Object.keys(b).every((k) => keys.includes(k));
 
 dogs.post("/heat/:heatId/seen", requireAppWrite, async (c) => {
   const heat = c.req.param("heatId");

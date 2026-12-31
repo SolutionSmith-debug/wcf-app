@@ -2359,7 +2359,7 @@ describe("a dog handler's uploads are theirs alone", () => {
   it("the feeding tracker: each handler's own dog only, and an answer about anyone else is refused", async () => {
     salesforce();
     const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org"), F = "/api/member/dog-feeding";
-    interface Book { ref: string; name: string; plan: unknown; days: { day: string; note: string | null }[]; supplies: unknown }
+    interface Book { ref: string; name: string; plan: unknown; copy: string | null; days: { day: string; note: string | null }[]; supplies: unknown }
     const read = async (x: Browser) => (await (await x.go(F)).json<{ dogs: Book[] }>()).dogs;
     const [dogA] = await read(a), [dogB] = await read(b);
     expect([dogA.name, dogB.name, dogA.plan, dogA.days, dogA.supplies]).toEqual(["Ranger", "Scout", null, [], null]);
@@ -2370,8 +2370,13 @@ describe("a dog handler's uploads are theirs alone", () => {
     expect((await a.post(`${F}/supplies`, { dog: dogA.ref, supplies })).status).toBe(200);
     const [own] = await read(a);
     expect(own).toMatchObject({ plan: { startsOn: today(), weightLb: 60 }, days: [{ day: today(), mainG: 340, note: "Ann wrote this" }], supplies: { products: [{ price: 60 }] } });
+    const copy = own.copy, entry = { key: "press-0001", at: "07:05", kind: "main", grams: 180 };
+    const asked1 = await a.post(`${F}/ask`, { dog: dogA.ref, copy });
+    expect([asked1.status, JSON.stringify(asked1.body).match(/a0XWK|003WK|leak/i)]).toEqual([200, null]);
     expect(JSON.stringify(own)).not.toMatch(/a0XWK|003WK|leak/i);
-    expect((await read(b))[0]).toMatchObject({ plan: null, days: [], supplies: null });
+    const file = await a.go(`${F}/record/${own.ref}/WCF-feeding-30.pdf`);
+    expect([file.status, pdfWords(new Uint8Array(await file.arrayBuffer())).words.includes("Ann wrote this")]).toEqual([200, true]);
+    expect((await read(b))[0]).toMatchObject({ plan: null, copy: null, days: [], supplies: null });
 
     const asked = fake.asked.length;
     for (const dog of [own.ref, DOG_A, undefined, null]) {
@@ -2379,11 +2384,20 @@ describe("a dog handler's uploads are theirs alone", () => {
       expect((await b.post(`${F}/day`, { dog, day })).body, String(dog)).toEqual({ error: "bad_dog" });
       expect((await b.post(`${F}/day/remove`, { dog, day: today() })).body, String(dog)).toEqual({ error: "bad_dog" });
       expect((await b.post(`${F}/supplies`, { dog, supplies })).body, String(dog)).toEqual({ error: "bad_dog" });
+      expect((await b.post(`${F}/ask`, { dog, copy })).body, String(dog)).toEqual({ error: "bad_dog" });
+      expect((await b.post(`${F}/entry`, { dog, day: today(), entry })).body, String(dog)).toEqual({ error: "bad_dog" });
+      expect((await b.post(`${F}/entry/remove`, { dog, day: today(), key: entry.key })).body, String(dog)).toEqual({ error: "bad_dog" });
+      expect((await b.post(`${F}/done`, { dog, day: today(), done: true })).body, String(dog)).toEqual({ error: "bad_dog" });
+      expect((await b.go(`${F}/record/${encodeURIComponent(String(dog))}/WCF-feeding-30.pdf`)).status, String(dog)).toBe(404);
     }
     // A Contact in the request, or in what it carries, is refused before Salesforce is asked.
     expect((await b.post(`${F}/day/remove`, { dog: dogB.ref, day: today(), contact: CONTACT_A })).status).toBe(400);
     expect((await b.post(`${F}/day`, { dog: dogB.ref, day: { ...day, contact: CONTACT_A } })).status).toBe(400);
     expect((await b.post(`${F}/plan`, { dog: dogB.ref, plan: { ...plan, handler: CONTACT_A } })).status).toBe(400);
+    expect((await b.post(`${F}/entry`, { dog: dogB.ref, day: today(), entry: { ...entry, contact: CONTACT_A } })).status).toBe(400);
+    expect((await b.post(`${F}/ask`, { dog: dogB.ref, copy, contact: CONTACT_A })).status).toBe(400);
+    // What WCF says about a plan is a staff route: there is none here.
+    expect((await b.post(`${F}/review`, { dog: dogB.ref, copy, decision: "Reviewed" })).status).toBe(404);
     expect((await b.go(`${F}?contact=${CONTACT_A}`)).status).toBe(400);
     expect(fake.asked.length).toBe(asked);
     expect(fake.feeding).toHaveLength(1);
@@ -2392,8 +2406,10 @@ describe("a dog handler's uploads are theirs alone", () => {
     fake.lie = CONTACT_A;
     expect((await b.go(F)).status).toBe(502);
     expect((await b.post(`${F}/day`, { dog: dogB.ref, day })).status).toBe(502);
+    expect((await b.go(`${F}/record/${dogB.ref}/WCF-feeding-30.pdf`)).status).toBe(502);
     fake.lie = null;
-    for (const p of ["", "/plan", "/day", "/day/remove", "/supplies"]) expect((p ? (await new Browser(e).post(`${F}${p}`, {})).status : (await new Browser(e).go(F)).status), p).toBe(401);
+    expect((await new Browser(e).go(`${F}/record/${dogB.ref}/WCF-feeding-30.pdf`)).status).toBe(401);
+    for (const p of ["", "/plan", "/day", "/day/remove", "/supplies", "/ask", "/entry", "/entry/remove", "/done"]) expect((p ? (await new Browser(e).post(`${F}${p}`, {})).status : (await new Browser(e).go(F)).status), p).toBe(401);
   });
 
   it("an upload begun by one member can't be continued, finished or stopped by another", async () => {

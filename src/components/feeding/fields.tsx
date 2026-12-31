@@ -15,6 +15,8 @@ export function typedNumber(s: string): number | null {
   return t === "" ? null : /^(\d+\.?\d*|\.\d+)$/.test(t) ? Number(t) : NaN;
 }
 export const yesNo = (s: string): boolean | null => (s === "yes" ? true : s === "no" ? false : null);
+/** The time on this person's own clock, "16:05". */
+export const clockNow = (): string => { const d = new Date(), two = (n: number) => String(n).padStart(2, "0"); return `${two(d.getHours())}:${two(d.getMinutes())}`; };
 export const orNull = (s: string): string | null => s.trim() || null;
 
 /** Every number box of a form: what they hold (null for one that is empty or wrong) and what is wrong with each. */
@@ -81,14 +83,32 @@ export const Pick = ({ from, blank = "Not filled in", ...p }: One & { from: read
     </select>
   )}</Box>
 );
-export function YesNo({ f, k, label, yes = "Yes", no = "No" }: { f: Form; k: string; label: ReactNode; yes?: string; no?: string }) {
+/** One answer of a few, each with its circle. */
+export function OneOf<K extends string>({ f, k, label, hint, from }: { f: Form; k: string; label: ReactNode; hint?: ReactNode; from: readonly (readonly [K, ReactNode])[] }) {
+  const id = `${f.id}-${k}`, w = f.wrong[k];
   return (
-    <fieldset className="field feed-wide">
+    <fieldset className="field feed-wide" aria-describedby={[w && `${id}-e`, hint && `${id}-h`].filter(Boolean).join(" ") || undefined}>
       <legend>{label}</legend>
+      {hint && <p className="hint" id={`${id}-h`}>{hint}</p>}
+      {w && <p className="field-error" id={`${id}-e`}><span aria-hidden="true">! </span>{w}</p>}
       <div className="radios">
-        {(["yes", "no"] as const).map((x) => <label key={x}><input type="radio" name={`${f.id}-${k}`} checked={f.v[k] === x} onChange={() => f.set(k, x)} />{x === "yes" ? yes : no}</label>)}
+        {from.map(([x, words], i) => <label key={x}><input id={i ? undefined : id} type="radio" name={id} checked={f.v[k] === x} onChange={() => f.set(k, x)} />{words}</label>)}
       </div>
     </fieldset>
+  );
+}
+export const YesNo = ({ yes = "Yes", no = "No", ...p }: { f: Form; k: string; label: ReactNode; hint?: ReactNode; yes?: string; no?: string }) => <OneOf {...p} from={[["yes", yes], ["no", no]] as const} />;
+export const Time = ({ ...p }: One) => (
+  <Box {...p}>{(a) => <input {...a} type="time" value={p.f.v[p.k] ?? ""} onChange={(e) => p.f.set(p.k, e.target.value)} />}</Box>
+);
+/** One box to tick. It holds "yes" or "". */
+export function Tick({ f, k, label }: { f: Form; k: string; label: ReactNode }) {
+  const id = `${f.id}-${k}`, w = f.wrong[k];
+  return (
+    <div className="field feed-wide">
+      {w && <p className="field-error" id={`${id}-e`}><span aria-hidden="true">! </span>{w}</p>}
+      <label className="check" htmlFor={id}><input id={id} type="checkbox" aria-invalid={w ? true : undefined} aria-describedby={w ? `${id}-e` : undefined} checked={f.v[k] === "yes"} onChange={(e) => f.set(k, e.target.checked ? "yes" : "")} /> {label}</label>
+    </div>
   );
 }
 
@@ -97,6 +117,10 @@ export function YesNo({ f, k, label, yes = "Yes", no = "No" }: { f: Form; k: str
 export const n0 = (n: number): string => Math.round(n).toLocaleString("en-US");
 export const n1 = (n: number): string => (Math.round(n * 10) / 10).toLocaleString("en-US", { maximumFractionDigits: 1 });
 export const kcal = (n: number | null): string => (n === null ? "Not worked out" : `${n0(n)} calories`);
+/** An amount in its own unit: whole from 100, one place from 10, two below. */
+export const few = (n: number): string => (n >= 100 ? n0(n) : n >= 10 ? n1(n) : (Math.round(n * 100) / 100).toLocaleString("en-US"));
 export const pct = (n: number | null): string => (n === null ? "Not worked out" : `${n1(n * 100)}%`);
 
 export const Fact = ({ label, children, sub }: { label: string; children: ReactNode; sub?: ReactNode }) => <div><dt>{label}</dt><dd>{children}{sub && <span className="feed-sub">{sub}</span>}</dd></div>;
+
+export const BODY = Array.from({ length: 9 }, (_, i) => [String(i + 1), i === 0 ? "1 (very thin)" : i === 8 ? "9 (very heavy)" : String(i + 1)] as const);

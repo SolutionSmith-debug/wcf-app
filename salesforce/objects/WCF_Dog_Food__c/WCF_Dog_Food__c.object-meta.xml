@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>WCF&apos;s library of dog foods in the web app: one record for each exact product, with the numbers staff typed from its label. Handlers can pick an approved one for a feeding plan, which copies the numbers. Being listed isn&apos;t a recommendation.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Dog Food</label>
+    <nameField>
+        <displayFormat>FOOD-{00000}</displayFormat>
+        <label>Dog Food Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Dog Foods</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Revision__c</fullName>
+    <description>Goes up by one with every change to this plan, so nobody saves over what someone else changed.</description>
+    <label>Revision</label>
+    <required>false</required>
+    <precision>6</precision>
+    <scale>0</scale>
+    <type>Number</type>
+    <unique>false</unique>
+    <trackHistory>false</trackHistory>
+</CustomField>

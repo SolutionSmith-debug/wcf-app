@@ -8,6 +8,8 @@ import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { DogFood } from "../components/DogFood";
 import { DogHandbook } from "../components/DogHandbook";
+import { FeedingList } from "../components/feeding/FeedingList";
+import { FoodLibrary } from "../components/feeding/FoodLibrary";
 import { FamilyTrees } from "../components/FamilyTrees";
 import { Filter } from "../components/Filter";
 import { FirstRows } from "../components/FirstRows";
@@ -28,10 +30,12 @@ export function DogsPage({ tab }: { tab: DogsTab }) {
         { href: "/service-dog/dogs?tab=family", label: "Family tree", on: tab === "family" },
         { href: "/service-dog/dogs?tab=heat", label: "Heat calendar", on: tab === "heat" },
         { href: "/service-dog/dogs?tab=labs", label: "Lab results", on: tab === "labs" },
+        { href: "/service-dog/dogs?tab=feeding", label: "Feeding plans", on: tab === "feeding" },
+        { href: "/service-dog/dogs?tab=foods", label: "Food library", on: tab === "foods" },
         { href: "/service-dog/dogs?tab=handbook", label: "Nutrition handbook", on: tab === "handbook" },
         { href: "/service-dog/dogs?tab=food", label: "Food guide", on: tab === "food" },
       ]} />
-      {tab === "labs" ? <Labs /> : tab === "handbook" || tab === "food" ? <Feeding guide={tab === "food"} /> : <DogLists tab={tab} />}
+      {tab === "labs" ? <Labs /> : tab === "feeding" ? <FeedingList /> : tab === "foods" ? <FoodLibrary /> : tab === "handbook" || tab === "food" ? <Feeding guide={tab === "food"} /> : <DogLists tab={tab} />}
     </>
   );
 }

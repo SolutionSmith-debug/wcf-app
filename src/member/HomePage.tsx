@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import type { MemberFeeding } from "../lib/feeding";
 import { shortDate, titleClass, todayEt } from "../lib/format";
 import { dogJourney, resiliencyJourney, type DogStage, type Journey, type ResStage, type TrainingCount } from "../lib/journey";
 import { askRating } from "../lib/rating";
@@ -49,6 +50,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
   const dates = useMemberRead(memberApi.classDates, onEnd);
   const buddies = useMemberRead(memberApi.buddies, onEnd);
   const training = useMemberRead(dog?.handler ? memberApi.training : noTraining, onEnd);
+  const feeding = useMemberRead(dog?.handler ? memberApi.dogFeeding : noFeeding, onEnd);
   const oneOnOne = useMemberRead(dog?.handler ? memberApi.trainingSessions : noSessions, onEnd);
   const modules = training.data?.handler ? training.data.modules : [];
   const count = modules.length ? { done: modules.filter((m) => m.state === "done").length, total: modules.length } : null;
@@ -64,6 +66,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
     workbook: asked.data?.places,
     buddy: buddies.data?.buddy,
     reminders: dog?.reminders,
+    feeding: feeding.data ?? undefined,
     // Only make-ups for the class My class is showing, while it is still going.
     nights: k && k.state !== "finished" ? sessions.flatMap((s) => nightOf(att.data, s) ?? []) : [],
     intakeOpen: data?.tracks.some((t) => t.intakeOpen),
@@ -75,7 +78,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
     rate,
     needsPhoto: photo.data?.photo === false,
   }, todayEt());
-  const reads = [home, mine, att, checks, photo, training, oneOnOne, wrote, news, asked, dates, buddies];
+  const reads = [home, mine, att, checks, photo, training, oneOnOne, feeding, wrote, news, asked, dates, buddies];
   // The day someone finishes, the menu folds Resiliency for them, once (Seth, Dec 23 2026). Only when Salesforce says where they are.
   const stage = data?.tracks.find((t) => t.key === "resiliency")?.stage;
   useEffect(() => { if (stage) memberMenu.change((m) => foldOnce(m, "resiliency", stage === "finished")); }, [stage]);
@@ -92,7 +95,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
       {finish ? <Finish cert={cert.data} community={community} book={book} onEnd={onEnd} /> : <ComingUp k={k} book={book} binder={settled && binderNeeded(cert.data)} />}
       {dog?.handler && <QuickPractice info={dog} onEnd={onEnd} />}
       {home.problem !== "off" && (
-        <ToDo steps={steps} rate={rate} loading={reads.some((r) => !r.data && !r.problem) || (!dog && !dogDown) || (dog?.handler === true && ((training.data === NOT_A_HANDLER && !training.problem) || (oneOnOne.data === NO_SESSIONS && !oneOnOne.problem)))}
+        <ToDo steps={steps} rate={rate} loading={reads.some((r) => !r.data && !r.problem) || (!dog && !dogDown) || (dog?.handler === true && ((training.data === NOT_A_HANDLER && !training.problem) || (feeding.data === NO_FEEDING && !feeding.problem) || (oneOnOne.data === NO_SESSIONS && !oneOnOne.problem)))}
           unsure={dogDown || reads.some((r) => r.problem === "down")}
           onRetry={() => { for (const r of reads) if (r.problem === "down") r.retry(); if (dogDown) onDogRetry(); }} />
       )}
@@ -165,6 +168,8 @@ const noWorkbook = () => Promise.resolve(NO_WORKBOOK);
 const noTraining = () => Promise.resolve(NOT_A_HANDLER);
 const NO_SESSIONS: MemberTrainingSessions = { topics: [], dogs: [], sessions: [] };
 const noSessions = () => Promise.resolve(NO_SESSIONS);
+const NO_FEEDING: MemberFeeding = { dogs: [], foods: [] };
+const noFeeding = () => Promise.resolve(NO_FEEDING);
 const noNews = () => Promise.resolve({ replies: 0, messages: 0, asks: 0 });
 
 /** The one black box: class today with its Zoom button, else the next class, and the binder address when WCF needs it. */

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Entries__c</fullName>
+    <description>Each feeding of the day, as the app reads it, when the day was logged one at a time. Main Food Grams and Extra Calories are then their sums.</description>
+    <label>Feedings</label>
+    <length>10000</length>
+    <type>LongTextArea</type>
+    <visibleLines>4</visibleLines>
+    <trackHistory>false</trackHistory>
+</CustomField>
