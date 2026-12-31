@@ -137,9 +137,9 @@ private class WCF_BoardMeetingsTest {
         notMine('One', 'plan', o('id', m, 'plan', 'Perhaps'), 400, 'bad_details');
         notMine('One', 'here', o('id', m), 409, 'not_in_session');
         System.assertEquals('Coming', first(look(secretary(), 'meeting/' + m, 200), 'attendance').get('plan'));
-
-        // An item goes on its agenda, and comes back when the meeting is cancelled.
-        Id i = item();
+    }
+    @IsTest static void anItemGoesOnAnAgendaAndComesBackWhenTheMeetingIsCancelled() {
+        Id m = planned('First quarter', System.now().addDays(9)), i = item();
         System.assertEquals(0, rows(own('One', 'home'), 'items').size(), 'nobody has shared it');
         post(theChair(), 'agenda', o('id', i, 'meetingId', m), 200);
         System.assertEquals('Maps', first(own('One', 'meeting?id=' + m), 'items').get('topic'));
