@@ -27,7 +27,7 @@
 /* What was typed and isn't saved stays in reach on a long agenda. */
 .board-save { position: sticky; bottom: 0; z-index: 2; margin-top: 12px; padding: 12px 0; background: var(--paper); border-top: 1px solid var(--line); }
 .board-save p { margin: 0 0 8px; }
-.board-more { margin-top: 16px; }
+.board-more, .board-new { margin-top: 16px; }
 .board-more > :not(summary) { margin-top: 12px; }
 
 .board-forms .op-form { max-width: 640px; }

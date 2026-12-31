@@ -258,7 +258,7 @@ function PickItem({ m, onDone }: { m: MeetingFull; onDone: () => void }) {
   const items = waiting(h);
   if (!items.length) return <p className="empty">Every item is on an agenda or settled. Add a new one under Review items on the Board page.</p>;
   return (
-    <div className="row-form">
+    <div className="row-form board-new">
       <OpForm fields={[{ name: "id", label: "Which item", kind: "select", options: items.map((i) => ({ value: i.id, label: i.topic })), required: true }]} fixed={{ meetingId: m.id }} submit="Put it on the agenda" text={boardErrorText}
         run={(b) => boardApi.step("agenda", b)} onDone={onDone} />
     </div>
@@ -336,7 +336,7 @@ function NewMotion({ m, items, onDone }: { m: MeetingFull; items: { value: strin
   const top: Field[] = about === "item" ? [{ name: "itemId", label: "Which item", kind: "select", options: items, required: true, hint: "Its exact wording becomes the motion." }]
     : about === "minutes" ? [{ name: "minutesOfId", label: "Whose minutes", kind: "select", options: out, required: true, hint: "When it carries, those minutes are approved as the board read them." }, words(2)] : [words(5)];
   return (
-    <div className="row-form">
+    <div className="row-form board-new">
       <div className="chips wrap" role="group" aria-label="What the motion is about">
         {kinds.map(([k, label, n]) => n > 0 && <button key={k} type="button" className="chip" aria-pressed={about === k} onClick={() => setAbout(k)}>{label}</button>)}
       </div>
@@ -402,7 +402,7 @@ function Actions({ m, runs, reload }: { m: MeetingFull; runs: boolean; reload: R
   return (
     <Section id="actions" title="Action items" count={rows.length}>
       {runs && m.status !== "Cancelled" && <div className="row-actions"><button type="button" className="btn-line" aria-expanded={adding} onClick={() => setAdding((x) => !x)}>{adding ? "Close the form" : "Add an action item"}</button></div>}
-      {adding && <div className="row-form"><OpForm fields={taskFields(m.seats)} fixed={{ meetingId: m.id }} submit="Add it" text={boardErrorText} run={(b) => boardApi.add("task", b)} onDone={() => { setAdding(false); void reload(); }} /></div>}
+      {adding && <div className="row-form board-new"><OpForm fields={taskFields(m.seats)} fixed={{ meetingId: m.id }} submit="Add it" text={boardErrorText} run={(b) => boardApi.add("task", b)} onDone={() => { setAdding(false); void reload(); }} /></div>}
       <TaskRows tasks={rows} seats={m.seats} links={BOARD_LINKS} empty="None yet."
         act={runs ? (t) => (
           <div className="row-actions">

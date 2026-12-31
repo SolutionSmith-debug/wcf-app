@@ -3,7 +3,7 @@
 // Runs as the signed-in user through the Apex class WCF_AppBoard ("with sharing", USER_MODE). Salesforce decides who
 // holds a board role (the WCF_Board_Secretary, _Chair and _Responder permission sets, or a director whose seat has
 // verified board-only access) and enforces every rule in WCF_Board. There is no approve, vote or sign route here:
-// review is not authorization. When the Secretary issues a packet, this Worker builds the attendee PDF from exactly
+// review is not authorization, and the board votes in a meeting or by written consent (board-meetings.ts, member-board.ts). When the Secretary issues a packet, this Worker builds the attendee PDF from exactly
 // the current revisions, fingerprints it (SHA-256) and Salesforce stores both; the PDF is never changed after.
 // The activity log keeps which step happened and on what record, never the words of a note, answer or resolution.
 

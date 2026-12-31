@@ -601,8 +601,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   A Private event and its hours are left off for everyone. Someone WCF only invited reads "Invited to", never "Signed up for".
 
 ## Approvals and board review rules
-- Review is not authorization: the board area has no approve, vote or sign button. Notes and read receipts are not
-  votes; no response is not consent. Only the Secretary records an outcome, after the review closes, with a verified
+- Review is not authorization: the 7-day reviews (`/board/reviews`) have no approve, vote or sign button. Notes and read receipts are not
+  votes; no response is not consent. Voting is in "Board meetings" below and nowhere else. Only the Secretary records an outcome, after the review closes, with a verified
   meeting or written action, its record link and the current wording (Salesforce triggers enforce this).
 - Any admin approves basic things (Seth, Dec 23 2026); super admins keep only what is already theirs. `WCF_Admins` alone says who an
   admin is, and `Any_Admin__c` on a kind of request opens it to them. Nobody approves their own request. A personal-data export is
@@ -611,6 +611,21 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   in this repo. Payments are never a request type: all payments are final and never automated.
 - Directors' own sign-in stays off until `BOARD_DIRECTOR_SIGNIN` is "1" and the Secretary's access check passes per seat.
 - The audit log gets the operation and its code only: never request wording, notes, answers or disclosures.
+
+## Board meetings (Seth, Dec 31 2026: "Board meeting tab at Zoom capability add board chat review items ability to assign review items voting privileges approval status front end board user accounts meeting records minutes review")
+- Staff: `/board`, `/board/meeting/<id>`, `/board/item/<id>` (`src/pages/BoardHomePage.tsx`, `BoardMeetingPage.tsx`, `BoardItemPage.tsx`, `worker/board-meetings.ts`, Apex `WCF_AppBoardMeetings`), for the Board Secretary and Chair; the board
+  responder reads. Board members: `/member/board` (`src/member/BoardPages.tsx`, `worker/member-board.ts`, Apex `WCF_MemberBoard`). Shared: `src/lib/board-meetings.ts`, `src/components/BoardParts.tsx`. `WCF_BoardMeetings` alone says what counts.
+- Two ways the board acts, and no other (Seth, same day: "Between meetings too"). In a meeting: moved and seconded, exact words, a quorum marked present, one vote at a time, and no closing until everyone present has answered. Between
+  meetings: a written consent, in effect only when every voting director in office has signed. Chat, reviews, "Looks right" and silence are never a vote. A quorum is a majority of the directors in office unless someone types another number with its source.
+- A vote and a signature are the director's own, from their own account: a staff login is shared, so no staff route casts one. The Secretary may type in a vote said out loud, marked as that, never over the director's own and never a signature.
+  Nobody sees how anyone voted until the vote closes. Trustees and advisors read, review and chat; they never vote.
+- An item says "Approved" only once the Secretary recorded it from filed minutes or a filed signed consent (`whereItStands` has the one set of words). Minutes are put together from what was written down: a gap says so and is never filled in.
+  Sent minutes are a version; a change after that is a new one, and approved minutes are locked.
+- `BOARD_ACCOUNTS` opens board members' pages: "0" on the live app until Seth names who gets one. A seat opens only when the Secretary has verified it, picked the person's record and pressed Open. Closing it works at once.
+  `BOARD_WRITTEN_CONSENT` is "0" on the live app until counsel has checked the bylaws and `CONSENT_WORDS`. New words there are a new `CONSENT_VERSION`.
+- Zoom is made by Salesforce, with nobody invited by email: the link is on the page. The host link is asked for when someone presses Start, never logged or kept. Nothing on these pages sends an email.
+- WCF's directors, bylaws and real motions are in Salesforce only, never in this repo or a pull request (the samples are a walking club). No permission set opens the seven records. Nothing is deleted.
+- Never an agent tool. The log gets the record and the step: never a motion, how anyone voted, a name, a note or a message. A board member's answers carry sealed refs and "s1", "s2" for seats, never a Salesforce Id.
 
 ## Participant progress (Seth, Dec 23 2026)
 - `/progress` (`worker/progress.ts`, Apex `WCF_AppProgress`): average check-in scores for everyone, by cohort and with or without a dog.

@@ -25,7 +25,6 @@ const ymd = (days: number) => at(days).slice(0, 10);
 /** Never the same twice, as Salesforce's own stamp of a change. */
 const stamp = () => new Date(Date.now() + ++tick).toISOString();
 const no = (status: 400 | 403 | 404 | 409, code: string) => new SalesforceError(status === 403 ? "forbidden" : status === 404 ? "not_found" : "bad_request", `sample ${status}`, code);
-const need = (ok: boolean) => { if (!ok) throw no(403, "forbidden"); };
 
 export function resetBoardMeetings(): void {
   made = true;
@@ -408,7 +407,7 @@ export function sampleBoardAct(what: string, me: SeatRow, b: Raw): void {
     replies = [...replies.filter((r) => !(r.meetingId === m.id && r.seatId === me.id && r.version === m.minutesVersion)), { id: id(), meetingId: m.id, seatId: me.id, version: m.minutesVersion, answer: b.answer, note: b.note ?? null, settled: false, at: at(0) }];
     return;
   }
-  need(me.voting);
+  if (!me.voting) throw no(403, "not_a_voter");
   const x = find(motions, b.id);
   if (x.state !== "Open" || x.way !== (what === "sign" ? "Written" : "Meeting")) throw no(409, "vote_closed");
   if (what === "vote") {

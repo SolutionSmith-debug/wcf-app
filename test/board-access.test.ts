@@ -11,6 +11,8 @@ const classes = import.meta.glob("../salesforce/classes/*.cls", { query: "?raw",
 const NOT_PRIVATE: Record<string, string[]> = {
   "the board's own records, which its permission sets open": ["WCF_Board_Cycle__c", "WCF_Board_Disclosure__c", "WCF_Board_Item__c", "WCF_Board_Note__c", "WCF_Board_Recipient__c",
     "WCF_Board_Revision__c", "WCF_Board_Seat__c", "WCF_Governance_Doc__c", "WCF_Governance_Execution__c"],
+  "the board's own meetings, votes and chat: no permission set opens them, and WCF_BoardMeetings decides who reads what": ["WCF_Board_Attendance__c", "WCF_Board_Meeting__c", "WCF_Board_Message__c", "WCF_Board_Minutes_Reply__c",
+    "WCF_Board_Motion__c", "WCF_Board_Task__c", "WCF_Board_Vote__c"],
   "who decides what, which everyone on staff reads": ["WCF_Decision_Authority__c"],
   "Salesforce opens it with Campaign, or to every user": ["CampaignMember", "User"],
   "course material, wording and rules: nobody's details": ["WCF_Class_Deck__c", "WCF_Class_Deck_Version__c", "WCF_Class_Rule__c", "WCF_Command_Lesson__c", "WCF_Community_Group__c", "WCF_Fitness_Item__c",
