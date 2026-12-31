@@ -314,6 +314,25 @@ private class WCF_AppTimeTest {
     }
 
     @IsTest
+    static void someoneSwitchedOffHasNoHourlyCostLine() {
+        Id s = staff().Id;
+        System.runAs(admin()) { insert new WCF_Staff_Cost_Rate__c(Staff_User__c = s, Hourly_Cost__c = 30, Effective_From__c = today().addDays(-60)); }
+        System.assert(costLine(s), 'on the list while switched on');
+        System.runAs(new User(Id = UserInfo.getUserId())) { update new User(Id = s, IsActive = false); }
+        System.assert(!costLine(s));
+    }
+    static Boolean costLine(Id who) {
+        WCF_AppStaff.reset();
+        Boolean found = false;
+        System.runAs(admin()) {
+            Map<String, Object> r = call('GET', 'spending', new Map<String, String>{ 'months' => '6' }, null);
+            System.assertEquals(200, r.get('_status'), r);
+            for (Object o : (List<Object>) r.get('rates')) if (((Map<String, Object>) o).get('userId') == (String) who) found = true;
+        }
+        return found;
+    }
+
+    @IsTest
     static void groupsFollowTheForm990Columns() {
         System.assertEquals('Fundraising', WCF_TimeEntries.functionOf('Grants', 'Service Dog'));
         System.assertEquals('Management and general', WCF_TimeEntries.functionOf('Systems and technology', 'Resiliency'));

@@ -153,7 +153,6 @@ function mockAccess(): AccessData {
   const staff = u(1, "Sample Staff", "System Administrator", day(0));
   const dana = u(2, "Dana Sample", "Standard User", day(3));
   const riley = u(3, "Riley Sample", "Standard User", day(120), ["stale"]);
-  const old = u(4, "Former Sample", "Standard User", day(400), ["inactive"], false);
   const morgan = u(5, "Morgan Sample", "Minimum Access - Salesforce", day(1));
   const site = u(6, "Sample Website Guest User", "Sample Website Profile", null, ["never"], true, "Guest");
   const g = (n: number, kind: AccessGrant["kind"], name: string | null, label: string, sensitive: Reason[], holders: AccessHolder[]): AccessGrant =>
@@ -161,13 +160,13 @@ function mockAccess(): AccessData {
   const { quarter, dueBy } = etQuarter();
   const reviews = mockReviews.filter((r) => r.quarter === quarter);
   return {
-    asOf: new Date().toISOString(), quarter, dueBy, staleDays: 90, people: 5, flagged: 3,
+    asOf: new Date().toISOString(), quarter, dueBy, staleDays: 90, people: 5, flagged: 2,
     grants: [
       g(1, "profile", null, "System Administrator", ["manageUsers", "modifyAll", "viewAll", "viewSetup"], [staff]),
       g(2, "set", "WCF_Score_Viewer", "WCF Score Viewer", ["scores"], [dana]),
       g(3, "set", "WCF_Safety_Responder", "WCF Safety Responder", ["safety"], [dana, riley]),
-      g(7, "profile", null, "Standard User", ["viewSetup"], [dana, old, riley]),
-      g(4, "set", "WCF_App_User", "WCF App User", [], [dana, old, riley, staff]),
+      g(7, "profile", null, "Standard User", ["viewSetup"], [dana, riley]),
+      g(4, "set", "WCF_App_User", "WCF App User", [], [dana, riley, staff]),
       g(8, "group", "WCF_Community_Track", "WCF Community Track", [], [morgan]),
       g(5, "set", "WCF_Handler_Uploads", "WCF Handler Uploads", [], [dana]),
       g(9, "set", "WCF_Training_Staff", "WCF Training Staff", [], [dana, staff]),
