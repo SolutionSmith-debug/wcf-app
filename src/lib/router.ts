@@ -19,6 +19,7 @@ import { FEEDING_TABS, type FeedingTab } from "./feeding";
 import { stageOf, type StageKey } from "./intake";
 import { TODO_TRACKS, type TodoTrack } from "./todo";
 import type { RegKind } from "./registrations";
+import { isDocTab, type DocTab } from "./documents";
 import { chatView, type ChatView } from "./team-chat";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
@@ -141,6 +142,7 @@ export type Route =
   | { name: "k9"; stage: string | null }
   /** Every dog, the heat calendar, everyone's lab papers, the nutrition handbook, or the food guide; and one dog with its family. */
   | { name: "dogs"; tab: DogsTab }
+  | { name: "documents"; /** null: the first tab this person has. */ tab: DocTab | null }
   | { name: "dog"; id: string }
   | { name: "dogFeeding"; id: string; tab: FeedingTab }
   | { name: "handlerUploads"; show: "new" | "all" | "media" }
@@ -279,6 +281,7 @@ export function parse(loc: Location): Route {
   if (fd) return { name: "dogFeeding", id: fd[1], tab: FEEDING_TABS.find((t) => t === q.get("tab")) ?? "log" };
   const od = /^\/service-dog\/dogs\/([A-Za-z0-9]{15,18})$/.exec(p);
   if (od) return { name: "dog", id: od[1] };
+  if (p === "/documents") { const t = q.get("tab"); return { name: "documents", tab: isDocTab(t) ? t : null }; }
   if (p === "/service-dog/uploads") return { name: "handlerUploads", show: q.get("show") === "all" ? "all" : q.get("show") === "media" ? "media" : "new" };
   if (p === "/service-dog/practice") return { name: "handlerPractice", weeks: PRACTICE_SPANS.find((w) => String(w) === q.get("weeks")) ?? 8 };
   const sum = /^\/summary(?:\/(resiliency|service-dog|community))?$/.exec(p);
