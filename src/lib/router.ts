@@ -32,7 +32,7 @@ const POST_REF = /^[\w-]{20,600}$/;
 export const DOGS_TABS = ["list", "family", "heat", "labs", "feeding", "foods", "handbook", "food"] as const;
 export type DogsTab = (typeof DOGS_TABS)[number];
 
-export type MemberPage = "home" | "class" | "workbook" | "checkin" | "checks" | "graduates" | "help" | "book" | "feedback" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "dogFood" | "dogFeeding" | "labs" | "practice" | "fitness" | "leaderboard" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "outreach" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
+export type MemberPage = "home" | "class" | "workbook" | "checkin" | "checks" | "graduates" | "help" | "book" | "feedback" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "dogFood" | "dogFeeding" | "labs" | "practice" | "fitness" | "leaderboard" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "outreach" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "stopReminders" | "apply";
 
 /**
  * Signed-in member pages, in menu order. programOnly pages are for people WCF has in a program (GET /api/member/me):
@@ -429,6 +429,8 @@ export function parse(loc: Location): Route {
   if (p === "/signup") return { name: "member", page: "signup" };
   // A volunteer's own link for logging hours. Who it is for comes after the #, so it never reaches a server log.
   if (p === "/hours") return { name: "member", page: "hours" };
+  // The link in the daily reminder to create an account. Whose it is comes after the #.
+  if (p === "/stop-reminders") return { name: "member", page: "stopReminders" };
   if (p === "/member") return { name: "member", page: "home" };
   if (p === "/member/signin" || p === "/member/reset") return { name: "member", page: p === "/member/signin" ? "signin" : "reset" };
   const tm = /^\/member\/training\/(\d{1,2})$/.exec(p);
@@ -524,7 +526,7 @@ function pageKey(r: Route): string {
 const isPublic = (r: Route) => r.name === "legal" || r.name === "realWcf" || r.name === "phoneIcon";
 /** Pages that never count as the one a page was opened from: signing in, joining, a notice, and the page that allows an AI agent. */
 const noReturn = (r: Route) => r.name === "tag" || r.name === "login" || isPublic(r) || r.name === "connectAgent" || r.name === "notfound"
-  || (r.name === "member" && (r.page === "signin" || r.page === "reset" || r.page === "join" || r.page === "signup" || r.page === "hours"));
+  || (r.name === "member" && (r.page === "signin" || r.page === "reset" || r.page === "join" || r.page === "signup" || r.page === "hours" || r.page === "stopReminders"));
 
 /** What the browser remembers with this page, if it was opened from another page of the app. */
 export function readCameFrom(state: unknown = history.state): CameFrom | null {

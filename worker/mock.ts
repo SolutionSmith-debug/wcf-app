@@ -58,6 +58,18 @@ const PEOPLE: Record<string, { name: string; email: string; phone: string; city:
   "003SAMPLE0000034": { name: "Marc Bell", email: "mbell@example.com", phone: "", city: "Killeen", state: "TX" },
 };
 
+/** Who may be invited, as WCF_AppInvites says it. Dana asked not to be contacted, and the VFW post is no participant. */
+export function mockInvitees(ids: string[]): { people: unknown[] } {
+  return { people: ids.flatMap((id) => {
+    const p = PEOPLE[id];
+    return p ? [{ id, own: false, name: p.name, email: p.email, stop: id.endsWith("2") ? "do_not_contact" : null, participant: !id.endsWith("6"), sameEmail: Object.values(PEOPLE).filter((o) => o.email === p.email).length }] : [];
+  }) };
+}
+/** Who had every reminder and is to be called. */
+export function mockToCall(ids: string[]): { people: unknown[] } {
+  return { people: ids.flatMap((id) => (PEOPLE[id] ? [{ id, name: PEOPLE[id].name, phone: PEOPLE[id].phone || null, stop: false }] : [])) };
+}
+
 function seed(): MockOutreach[] {
   const s = (d: number) => new Date(Date.now() - d * DAY).toISOString().slice(0, 16).replace("T", " ");
   return [

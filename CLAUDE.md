@@ -168,10 +168,15 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Sign-in, reset and join answers never reveal whether an address has an account or invitation.
 - An account is bound to one Contact at invitation time. Anything ambiguous waits for staff.
 - Members see plain steps: never notes, scores, flags, staff names, or a decline. The exceptions are the support words after a check-in ("Safety and scores") and a person's own results letters ("Past results").
-- Emails never name a program and carry a code, not a link that signs in.
+- Emails never name a program and carry a code, not a link that signs in. One exception: the reply to the Resiliency interest form (`interest` in `worker/mail.ts`) says below its code what the
+  program is and what participants report (Seth, Dec 19 2026), never in its subject or first line.
+- The website's interest form leads to an app invitation instead of the emailed questionnaire (Seth, Dec 31 2026; `worker/interest.ts`, `worker/intake-reminders.ts`; Apex `WCF_Outreach`, `WCF_MemberApi`): the
+  intake is answered in the app after the account is made. Two switches, and the order matters (README, "Member accounts"): a person gets one email or the other, never both, never neither. Someone held for staff
+  hears only that WCF got the form. An account with the intake unanswered is reminded on days 3, 5 and 7, then never again; it is no sign of how someone is, and makes no follow-up.
 - How emails look (Seth, Dec 29 2026: "branded emails with branded buttons" and "a short description of the app"): one layout, `layout` in `worker/mail.ts`, for members and staff. The header and buttons are pictures
   (`npm run email-pictures`), because Gmail's dark mode turns CSS red pink: never red in an email's own styles. A page to open is a button, never an address in a sentence; its words are in `worker/email-buttons.json`.
-  An email whose code belongs to the page that asked (sign-up, new device, new password) says so and has no main button. The invitation says what the app is and names no program.
+  An email whose code belongs to the page that asked (sign-up, new device, new password) says so and has no main button. The invitation says what the app is and names no program,
+  and carries the emergency numbers in a box (`crisis`; Seth, Dec 31 2026): never take that off an email that brings someone to WCF for the first time.
 - Who an email is from (Seth, Dec 24 2026, "Yes, as listed"; `src/lib/mail-setup.ts`, `worker/google-mail.ts`): Resiliency, service dog and community relations
   follow-ups go out from their own addresses, so the address can show the program. The sender's name is always Warriors Choice Foundation and the words still never name
   one. Accounts, codes, notices and high-risk or check-in follow-ups stay on the info address. The app can only send, never read a mailbox.
@@ -212,6 +217,15 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   says nothing about the writer. A new page that shows members' or outsiders' words needs it too.
 - An email with a code says the one address to type it at, and a new-device one the rough device that asked. `/is-it-wcf` (`src/pages/RealWcfPage.tsx`, in every footer) must stay true of our
   emails and of how staff sign in: change it with them. No email asks for a password, a code or a card number, or carries a link that signs in.
+
+## Inviting everyone, and the daily reminder (Seth, Dec 31 2026: "We will send out all invites at the same time", "reminder emails that go out once a day ... until they make the account")
+- Several at once (Participants with "Not invited" picked; `src/components/InviteMany.tsx`, `worker/invite-many.ts`, Apex `WCF_AppInvites`): participants without an account or an invitation, 5 in a request, each checked again just before their email. Nobody gets two,
+  however often it is pressed or by whom, and nobody is invited at an address the app can't email yet. Nobody invites themselves.
+- An invitation's code stays the same for its whole life (`inviteCode` in `member-store.ts`), so an older email still works. Asking for it again gives no more guesses.
+- The reminder (`worker/invite-reminders.ts`; off unless `INVITE_REMINDERS` is "1" or a day that has come): one email with a code a day at most, from 10 AM Eastern, 14 in all, then the person is on the staff list to call
+  (Seth: "Yes, 14 days, then staff call"; area `toCall`). An account, the button in the email, staff, do not contact, an opt-out or a changed address ends it. A person's own no holds for a later invitation from staff, and
+  staff can't undo it. Its page (`/stop-reminders#…`) changes nothing until the button is pressed, and never says whose it is.
+- Its words are Seth's yes of Dec 31 2026: a change to them, to how often it goes or to the 14 needs a new one. Never an agent tool. The log gets whose record and the step.
 
 ## My steps (Seth, Dec 23 2026)
 - One order: what's coming up (a graduate's page opens with the finish, `Finish.tsx`; a dog handler's doesn't), practice for a dog handler (`QuickPractice.tsx`), one To do list, then where they are. Anything a member has to do is

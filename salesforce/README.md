@@ -16,11 +16,15 @@ Sandbox (LetterFix) first; Production only after sign-off.
   side: one member's plain steps (`home`), their own class (`class`: dates, meeting time, their own Zoom link,
   their team and team chat, check-in due dates), the course (`course`: week titles and workbook), the rest of
   their class (`classmates`) and, once they have finished, every other graduate (`graduates`), both as first name
-  and last initial only (plus the File Id of their profile photo, see below), and new interest forms. Reads `npsp__Deceased__c` and `Contact.Interest_Status__c`. Uses `WCF_AppApi`, `WCF_TrackChecklist`, `WCF_Outreach`, and the week titles and workbook
+  and last initial only (plus the File Id of their profile photo, see below), new interest forms marked for the app (`interest`, with the results page's numbers
+  from `WCF_PublicResults` for the reply), and whether someone still has the first questions to answer and may be emailed (`intake`). Reads `npsp__Deceased__c` and `Contact.Interest_Status__c`. Uses `WCF_AppApi`, `WCF_TrackChecklist`, `WCF_Outreach`, and the week titles and workbook
   link from `WCF_SessionReminderJob` and `WCF_ParticipantEmail`, so the app says what the emails say.
   Its only writes: `POST call` (a "Call Request" outreach, one waiting per person, with an optional note), `POST phone` (their own
   number, on `Contact.MobilePhone`; a different one that was there moves to Other Phone when that is empty, and a yes to texts ends),
   `POST zoom-tested` and `POST rate` (an anonymous session rating in `Session_Feedback__c`).
+- `WCF_Outreach__c.App_Invite_On__c` is when `WCF_Outreach` (not in this repo) handed an interest form to the app, in place of its own questionnaire email. It does so
+  only while the custom label `WCF_Intake_In_App` is exactly `on`, never for someone the service dog process added, who opted out of email or has no address.
+  The label, that class and the flow `WCF_Intake_Reminders` (which reads the same label) must be in the org before this class is useful.
 - The note on a call request is `WCF_Outreach__c.Member_Note__c`, never `Details__c` or `Log__c`: those go into staff emails and to agents.
   `WCF_AppApi` reads it as the signed-in user, so the field, its read access in `WCF_App_User`, and the classes `WCF_AppApi` and
   `WCF_MemberApi` go in one deploy. Without the access, staff Home and Participants fail.
@@ -588,6 +592,13 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - Taking a document off removes its link to the dog; the File stays on `WCF_Document__c`. A File deleted in Salesforce is gone from the app too. `Save_Key__c` keeps a press that was sent twice from being saved twice.
 - `WCF_Handler_Uploads` now reads vaccinations and vet visits (dates, what and why only), for "Shots and vet visits on record".
 - Deploy order: the object, `WCF_AppDocuments` with `WCF_AppDocumentsTest` and `WCF_BoardShare` with `WCF_AppBoardTest`, then `WCF_Handler_Uploads` and the class access in `permissionsets/WCF_App_User`. No records to load.
+
+## App invitations and the daily reminder (Seth, Dec 31 2026)
+- `WCF_AppInvites` (`/wcfapp/v1/invites/*`, in `WCF_App_User`), for admins (`WCF_Admins`) and the Resiliency track: `check` {ids}, up to 5, says who may be
+  invited just before several invitations go out (a participant by `WCF_MemberEvents.inProgram`, do not contact, deceased, an email opt-out, another Contact
+  with the same address); `who` {ids}, up to 50, gives the name and phone number of whoever still has no account after the last reminder. It changes nothing.
+- `WCF_MemberApi` POST `invited` {contacts}, up to 50, for the app's service user: each person's address today, or that there must be no email. Never a name.
+- Order: `WCF_AppInvites` with `WCF_MemberApi`, then the `WCF_App_User` permission set. No new fields or objects. Test: `WCF_AppInvitesTest`.
 
 ## State registrations (Seth and A.J., Dec 28 2026)
 - **WCF_AppRegistrations**: `/wcfapp/v1/registrations/*`. GET `list`, `one?id=`; POST `save`, `filed`, `unfile`. Super admins only (`WCF_Admins.SUPER_PERM`), checked on every call.
@@ -1443,7 +1454,8 @@ Members have no Salesforce login, so the app reads their steps as one integratio
    callback address is required but not used.
 3. Cloudflare: `SF_MEMBER_URL` (the org's My Domain address, in `wrangler.local.jsonc`) and the secrets
    `SF_MEMBER_CLIENT_ID` and `SF_MEMBER_CLIENT_SECRET`. Then `INTEREST_INVITES="1"` when form
-   invitations should start; earlier forms are never emailed.
+   invitations should start; earlier forms are never emailed. Nothing is invited until the custom label
+   `WCF_Intake_In_App` says `on` too: turn the app on first, then the label.
 Until then members can sign in and see "Your program steps will show here soon."
 
 ## External Client App ("Log in with Salesforce")

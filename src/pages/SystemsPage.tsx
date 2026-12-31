@@ -13,7 +13,7 @@ import type { FeedState } from "../lib/types";
 const ACTION: Record<string, string> = {
   login: "Signed in", logout: "Signed out", "outreach.update": "Recorded outreach",
   "outreach.assign": "Changed owner", "outreach.followup": "Changed follow-up date",
-  "account.invite": "Invited to create an account", "account.review": "Account check", "member.join": "Member created an account",
+  "account.invite": "Invited to create an account", "account.review": "Account check", "account.reminder": "Sent a reminder to create an account", "account.reminders": "Reminders to create an account", "account.intake": "Reminded about the first questions", "member.join": "Member created an account",
   "member.signin": "Member signed in", "member.signout": "Member signed out", "member.reset": "Member changed password", "member.notices": "Member accepted new notices",
   "progress.view": "Looked at participant progress (averages)",
   "shop.add": "Added a shop product", "shop.change": "Changed a shop product", "shop.picture": "Put a new picture on a shop product",

@@ -28,6 +28,7 @@ const AREAS = {
   followups: { track: "resiliency", label: "Follow-ups", one: "follow-up", many: "follow-ups", page: "All follow-ups", href: "/work?filter=all" },
   unreached: { track: "resiliency", label: "Couldn’t reach them", one: "person we couldn’t reach", many: "people we couldn’t reach", page: "everyone we couldn’t reach", href: "/work?filter=unreached" },
   accounts: { track: "resiliency", label: "App accounts to approve", one: "app account to approve", many: "app accounts to approve", page: "Participants", href: "/people#accounts" },
+  toCall: { track: "resiliency", label: "No app account after the reminders", one: "person to call about their app account", many: "people to call about their app account", page: "Participants", href: "/people#to-call" },
   missedSessions: { track: "resiliency", label: "Missed classes to review", one: "person who missed classes to review", many: "people who missed classes to review", page: "Next class", href: "/resiliency/next#nc-missed" },
   recordings: { track: "resiliency", label: "Make-up recordings to approve", one: "make-up recording to approve", many: "make-up recordings to approve", page: "Resiliency", href: "/resiliency" },
   weeklyChecks: { track: "resiliency", label: "Weekly checks to approve", one: "weekly check to approve", many: "weekly checks to approve", page: "Weekly checks", href: "/weekly-checks" },

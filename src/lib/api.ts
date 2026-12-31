@@ -28,6 +28,7 @@ import type { CallResult, ReachSent, ReachWay, ReachWays } from "./reach";
 import type { TodoData, TodoShop } from "./todo";
 import type { ParticipantsData } from "./participants";
 import type { PathData } from "./path";
+import type { InviteResult, ReminderStep, ToCallData } from "./invites";
 import type { ProgressData } from "./progress";
 import type { DogHealth, DogReview, NewContact } from "./dog-review";
 import type { MyTime, Spending, SpendingMonths, TimeEntry } from "./time";
@@ -142,6 +143,11 @@ export const api = {
   systems: () => req<SystemsData>("/api/systems"),
   invite: (personId: string, confirm: boolean) =>
     req<{ account: AccountStatus; held: boolean }>(`/api/accounts/invite/${encodeURIComponent(personId)}`, { method: "POST", body: JSON.stringify({ confirm }) }),
+  /** Several at once, INVITE_BATCH in a request (components/InviteMany.tsx). */
+  inviteMany: (people: string[]) => req<{ results: InviteResult[] }>("/api/accounts/invite-many", { method: "POST", body: JSON.stringify({ people }) }),
+  /** One person's daily reminders to create an account, and whom to call once they have had them all. */
+  reminders: (personId: string, step: ReminderStep) => req<{ account: AccountStatus }>(`/api/accounts/reminders/${encodeURIComponent(personId)}`, { method: "POST", body: JSON.stringify({ do: step }) }),
+  toCall: () => req<ToCallData>("/api/accounts/to-call"),
   accountReview: () => req<{ count: number; signups: number; rows: ReviewRow[] }>("/api/accounts/review"),
   closeReview: (id: string) => req<{ ok: true }>(`/api/accounts/review/${encodeURIComponent(id)}/close`, { method: "POST" }),
   logout: () => req<{ ok: true }>("/api/logout", { method: "POST" }),

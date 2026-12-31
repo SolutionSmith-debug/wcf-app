@@ -20,6 +20,7 @@
     "MEMBER_PROGRESS": "1",
     "MEMBER_SHOP": "0",
     "INTEREST_INVITES": "1",
+    "INVITE_REMINDERS": "1",
     "BOARD_DIRECTOR_SIGNIN": "0",
     "BOOKS_WRITE": "0",
     "MAIL_MODE": "admin",

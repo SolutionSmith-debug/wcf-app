@@ -19,12 +19,17 @@ import { GoogleMailError, adminBox, googleMail, mailState, sendByGoogle, senderA
 import { now } from "./session";
 import type { Env, OutboxMail } from "./types";
 
-export type MailKind = "invite" | "signup" | "exists" | "device" | "reset" | "changed" | "passkey" | "reminder" | "news" | "message";
+export type MailKind = "invite" | "waiting" | "interest" | "held" | "intake" | "signup" | "exists" | "device" | "reset" | "changed" | "passkey" | "reminder" | "news" | "message";
 
 /** A new-device code's one fact: the rough name of the device asking ("Chrome on Windows"), so someone who isn't asking can tell. */
 export interface DeviceFacts { device: string }
 /** A reminder email's one fact: the day something is due, and whether that day has passed. Never what it is. */
 export interface ReminderFacts { dueOn: string; past: boolean }
+/** What participants report so far, as the public results page has it: whole percents for a group, or null when it is too small to show. */
+export interface ProgramFacts { followUps: number | null; asOf: string | null; improved: { ptsd: number | null; regulation: number | null; wellbeing: number | null } }
+/** The daily reminder's one fact: the page that stops it (worker/invite-reminders.ts). */
+export interface StopFacts { stop: string }
+type Facts = ReminderFacts | DeviceFacts | ProgramFacts | StopFacts;
 
 const longDate = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 
@@ -37,8 +42,34 @@ export interface MailButton { text: ButtonText; url: string }
 /**
  * title: the heading; left out = the subject. button: one page to open; under: the small line below it. about: the few words on what the app is.
  * code: the code, and beside it where to type it. last: a page only some people need, as a quiet button after everything else.
+ * crisis: the emergency box, for an email that brings someone to WCF for the first time. program: what the program is and what participants report.
  */
-interface Copy { subject: string; title?: string; hello?: string; lead: string; steps?: string[]; code?: string; only?: string; button?: MailButton; under?: string; about?: string; after: string[]; last?: MailButton }
+interface Copy { subject: string; title?: string; hello?: string; lead: string; steps?: string[]; code?: string; only?: string; button?: MailButton; under?: string; crisis?: boolean; program?: ProgramFacts; about?: string; after: string[]; last?: MailButton }
+
+/**
+ * Who to call in an emergency (Seth, Dec 31 2026: the invitations "will contain the emergency wording directing them to the applicable numbers if they
+ * are in immediate crisis"). It never says WCF is watching or will answer. A word in [ ] is what someone presses to call or text.
+ */
+const CRISIS = { title: "In crisis right now?", words: "[Call 988](tel:988) and press 1, or [text 838255](sms:838255), for the Veterans Crisis Line, day or night. If anyone is in immediate danger, [call 911](tel:911)." };
+const PRESS = /\[([^\]]+)\]\(([a-z]+:\d+)\)/g;
+/** The same words as plain text. */
+export const CRISIS_TEXT = `${CRISIS.title} ${CRISIS.words.replace(PRESS, "$1")}`;
+
+/**
+ * The reply to the Resiliency interest form alone (Seth, Dec 19 2026: every one carries a short program summary, the improvement numbers and the results
+ * page). They have just asked about the program by name, so this one email may name it, but never in its subject or the line a phone shows first.
+ */
+const PROGRAM = {
+  title: "About the Resiliency Program",
+  words: "The WCF Resiliency Program is seven weekly live sessions on Zoom: education and peer support for combat veterans and first responders. Participants answer the same short questionnaires at the start and again as they go, so we can see what changes.",
+  rows: [["ptsd", "improved on PTSD symptoms"], ["regulation", "improved on managing strong emotions"], ["wellbeing", "improved on overall well-being"]] as const,
+  button: { text: "See the program results" as const, url: "https://warriorschoice.org/resiliency-program-results/" },
+};
+const programRows = (f: ProgramFacts): { pct: number; label: string }[] => PROGRAM.rows.flatMap(([k, label]) => { const pct = f.improved[k]; return pct === null ? [] : [{ pct, label }]; });
+const programSays = (f: ProgramFacts): string => {
+  const some = [f.followUps === null ? "" : `${f.followUps} with a follow-up`, f.asOf ? `as of ${f.asOf}` : ""].filter(Boolean).join(", ");
+  return `What participants report so far${some && ` (${some})`}:`;
+};
 
 /** What the app is, for someone who has never seen it. True for everyone with an account, and it names no program. */
 const ABOUT = "It's your own place with Warriors Choice Foundation. See what's next for you, read messages from WCF, and find events and ways to help. It opens in the web browser on your phone, tablet or computer, and it's free.";
@@ -48,7 +79,7 @@ export const signInButton = (origin: string): { button: MailButton; under: strin
   button: { text: "Sign in to WCF", url: `${origin}/member/signin` }, under: `Before you type your password, check that the page is at ${new URL(origin).host}.`,
 });
 
-function copy(kind: MailKind, origin: string, code: string, given?: ReminderFacts | DeviceFacts): Copy {
+function copy(kind: MailKind, origin: string, code: string, given?: Facts): Copy {
   const facts = given && "dueOn" in given ? given : undefined, device = given && "device" in given ? given.device : null;
   // Where the code goes: a fake page asks for it too, and the real one is easiest to check against the email.
   const host = new URL(origin).host;
@@ -56,19 +87,68 @@ function copy(kind: MailKind, origin: string, code: string, given?: ReminderFact
   const ignore = "If you weren't expecting this, you can ignore it. WCF will never ask you to tell anyone this code.";
   const signIn = signInButton(origin);
   const newPassword = { text: "Choose a new password" as const, url: `${origin}/member/reset` };
+  const create = {
+    steps: ["Open the page to create your account", "Enter this email address and your code", "Choose a password and add a photo of yourself"],
+    code,
+    only: `Type the code only at ${host}. Any other page asking for it is fake.`,
+    button: { text: "Create your account" as const, url: `${origin}/join` },
+    under: `You can also type the address yourself: ${host}/join`,
+    crisis: true,
+  };
   switch (kind) {
     case "invite":
       return {
-        subject: "You have something waiting from WCF",
+        subject: "Set up your Warriors Choice Foundation account",
         title: "Create your WCF account",
-        lead: "Create your WCF account to continue. It takes about two minutes.",
-        steps: ["Open the page to create your account", "Enter this email address and your code", "Choose a password and add a photo of yourself"],
-        code,
-        only: `Type the code only at ${host}. Any other page asking for it is fake.`,
-        button: { text: "Create your account", url: `${origin}/join` },
-        under: `You can also type the address yourself: ${host}/join`,
+        // For someone new and for someone WCF has known for years (Seth, Dec 31 2026: "invite all Warrior's Choice participants").
+        lead: "Warriors Choice Foundation has a new app, and your account is ready to set up. It takes about two minutes.",
+        ...create,
         about: ABOUT,
         after: ["The code works for 7 days. If it runs out, use \"Send the code again\" on that page.", ignore],
+      };
+    case "interest":
+      // The reply to the website's interest form (worker/interest.ts): the invitation, in place of the emailed questionnaire (Seth, Dec 31 2026).
+      return {
+        subject: "Your next step with Warriors Choice Foundation",
+        title: "We're glad you reached out",
+        lead: "Thank you for getting in touch with Warriors Choice Foundation. Taking this first step matters. Your next step is to create your WCF account and answer a short set of questions in it. It takes about 15 minutes, and it helps us see how best to support you.",
+        ...create,
+        steps: [...create.steps, "Answer the questions waiting for you under To do"],
+        program: given && "improved" in given ? given : { followUps: null, asOf: null, improved: { ptsd: null, regulation: null, wellbeing: null } },
+        after: ["Someone from our team will also reach out to you to talk about the program and answer any questions you have.",
+          "The code works for 7 days. If it runs out, use \"Send the code again\" on that page.", ignore],
+      };
+    case "held":
+      // They sent the interest form, and staff have to check whose record it is before an invitation goes out.
+      return {
+        subject: "We got your form",
+        title: "Thank you for reaching out",
+        lead: "Thank you for getting in touch with Warriors Choice Foundation. We got your form. Someone at WCF checks your details first, and then gets in touch about your next step. You don't need to do anything right now.",
+        crisis: true,
+        after: ["Questions? Email info@warriorschoice.org.", "If you weren't expecting this, you can ignore it."],
+      };
+    case "intake":
+      // An account, but the first questions aren't answered yet (worker/intake-reminders.ts).
+      return {
+        subject: "Your next step is waiting in your WCF account",
+        lead: "A short set of questions is waiting for you in your WCF account. It takes about 15 minutes, and your answers help us see how best to support you.",
+        steps: ["Sign in with this email address and your password", "Open the questions under To do on your first page"],
+        ...signIn,
+        crisis: true,
+        after: ["If you've already answered them, you can ignore this email.", "Questions? Email info@warriorschoice.org."],
+      };
+    case "waiting":
+      // Once a day to someone invited who has no account yet (Seth, Dec 31 2026: "reminder emails that go out once a day ... until they make the account").
+      return {
+        subject: "Reminder: set up your Warriors Choice Foundation account",
+        title: "Your WCF account is waiting for you",
+        lead: "You haven't set up your account in the Warriors Choice Foundation app yet. It takes about two minutes.",
+        ...create,
+        after: [
+          "The code works for 7 days. If it runs out, use \"Send the code again\" on that page.", ignore,
+          "We send this once a day until your account is set up. If you'd rather not get it, you can stop these reminders. Your invitation stays open.",
+        ],
+        last: given && "stop" in given ? { text: "Stop these reminders", url: given.stop } : undefined,
       };
     case "signup":
       return {
@@ -154,7 +234,7 @@ function copy(kind: MailKind, origin: string, code: string, given?: ReminderFact
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-export function render(kind: MailKind, origin: string, code = "", facts?: ReminderFacts | DeviceFacts): { subject: string; text: string; html: string } {
+export function render(kind: MailKind, origin: string, code = "", facts?: Facts): { subject: string; text: string; html: string } {
   return layout(copy(kind, origin, code, facts), origin);
 }
 
@@ -173,6 +253,8 @@ function layout(m: Copy, origin: string): { subject: string; text: string; html:
   const text = [
     hello, m.lead, ...(m.steps ? [m.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")] : []),
     ...(m.code ? [`Your code: ${m.code}`] : []), ...(m.only ? [m.only] : []), ...(m.button ? [link(m.button)] : []), ...(m.under ? [m.under] : []),
+    ...(m.crisis ? [CRISIS_TEXT] : []),
+    ...(m.program ? [`${PROGRAM.title}: ${PROGRAM.words}`, ...(programRows(m.program).length ? [[programSays(m.program), ...programRows(m.program).map((r) => `${r.pct}% ${r.label}`)].join("\n")] : []), link(PROGRAM.button)] : []),
     ...(m.about ? [`About the WCF app: ${m.about}`] : []), ...m.after, ...(m.last ? [link(m.last)] : []), "Warriors Choice Foundation", `${REAL_WCF.label} ${real}`,
   ].join("\n\n");
 
@@ -184,6 +266,11 @@ function layout(m: Copy, origin: string): { subject: string; text: string; html:
   // With pictures switched off, a button shows its words, bold and underlined, and still works.
   const button = (b: MailButton) => `<p class="ink" style="margin:8px 0 14px;color:#0D0D0D"><a class="ink" href="${esc(b.url)}" style="display:inline-block;color:#0D0D0D;font-size:18px;font-weight:bold;line-height:1.4;text-decoration:underline"><img src="${origin}${PICTURES}/${BUTTONS[b.text].file}.png" width="${BUTTONS[b.text].w}" alt="${esc(b.text)}" style="display:block;width:${BUTTONS[b.text].w}px;max-width:100%;height:auto;border:0"></a></p>`;
   const box = (inside: string) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px"><tr><td class="box ink" style="padding:16px 18px;background:#F4F4F4;border:1px solid #D0D0D0;color:#0D0D0D">${inside}</td></tr></table>`;
+  const program = (f: ProgramFacts) => {
+    const rows = programRows(f), line = (s: string, more = "") => `<p style="margin:0 0 10px;font-size:16px;line-height:1.5${more}">${esc(s)}</p>`;
+    return `<p style="margin:0 0 6px;font-size:17px;font-weight:bold">${esc(PROGRAM.title)}</p>${line(PROGRAM.words)}${rows.length ? `${line(programSays(f), ";font-weight:bold")}<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 10px">${rows.map((r) =>
+      `<tr><td class="ink" style="padding:3px 12px 3px 0;font-size:22px;font-weight:bold;white-space:nowrap;color:#0D0D0D">${r.pct}%</td><td class="ink" style="padding:3px 0;font-size:16px;line-height:1.5;color:#0D0D0D">${esc(r.label)}</td></tr>`).join("")}</table>` : ""}${button(PROGRAM.button)}`;
+  };
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${esc(m.subject)}</title><style>${STYLE}</style></head>
 <body class="page" style="margin:0;padding:0;background:#EDEDED;${FONT}">
 <div style="display:none;max-height:0;overflow:hidden">${esc(m.lead.replace(/\s+/g, " ").slice(0, 140))}${"&#8199;&#847; ".repeat(60)}</div>
@@ -196,6 +283,8 @@ ${p(hello)}${p(m.lead)}
 ${m.steps ? `<ol class="ink" style="margin:0 0 18px;padding-left:26px;font-size:17px;line-height:1.6;color:#0D0D0D">${m.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}
 ${m.code ? box(`<p style="margin:0 0 4px;font-size:15px">Your code</p><p style="margin:0;font-size:36px;line-height:1.2;font-weight:bold;letter-spacing:6px">${m.code}</p>${m.only ? `<p style="margin:8px 0 0;font-size:15px;line-height:1.5">${words(m.only)}</p>` : ""}`) : ""}
 ${m.button ? button(m.button) : ""}${m.under ? small(m.under) : ""}
+${m.crisis ? box(`<p style="margin:0 0 6px;font-size:17px;font-weight:bold">${esc(CRISIS.title)}</p><p style="margin:0;font-size:17px;line-height:1.5">${esc(CRISIS.words).replace(PRESS, '<a class="ink" href="$2" style="color:#0D0D0D;font-weight:bold;text-decoration:underline">$1</a>')}</p>`) : ""}
+${m.program ? box(program(m.program)) : ""}
 ${m.about ? box(`<p style="margin:0 0 6px;font-size:17px;font-weight:bold">About the WCF app</p><p style="margin:0;font-size:16px;line-height:1.5">${esc(m.about)}</p>`) : ""}
 ${m.after.map(p).join("")}${m.last ? button(m.last) : ""}
 </td></tr>
@@ -213,10 +302,21 @@ function mayReceive(env: Env, to: string): boolean {
   return list.includes("*") || list.includes(to);
 }
 
-/** Addresses never reach the logs. */
-export async function sendMail(env: Env, origin: string, kind: MailKind, to: string, code = "", facts?: ReminderFacts | DeviceFacts, from: SenderKey = "info"): Promise<"sent" | "outbox" | "failed"> {
-  return send(env, kind, to, render(kind, origin, code, facts), from).catch(notSure);
+/**
+ * Would an email to this address really go out? Several people are invited at once only where it would: someone whose email is held here has
+ * been "invited" for everyone looking, and never hears from WCF.
+ */
+export async function canReach(env: Env, to: string): Promise<boolean> {
+  return mayReceive(env, to) && (googleMail(env) ? (await mailState(env)) !== "ready" : Boolean(env.EMAIL && env.MAIL_FROM));
 }
+
+/** Addresses never reach the logs. */
+export async function sendMail(env: Env, origin: string, kind: MailKind, to: string, code = "", facts?: Facts, from: SenderKey = "info"): Promise<"sent" | "outbox" | "failed"> {
+  return mailOnce(env, origin, kind, to, code, facts, from).catch(notSure);
+}
+/** The same, but throws MailUnsure when the email may have gone: its code has to keep working then. */
+export const mailOnce = (env: Env, origin: string, kind: MailKind, to: string, code = "", facts?: Facts, from: SenderKey = "info"): Promise<"sent" | "outbox" | "failed"> =>
+  send(env, kind, to, render(kind, origin, code, facts), from);
 
 /** from: whose address it goes out from (src/lib/mail-setup.ts). Left out = WCF's info address. */
 export interface Note { subject: string; hello?: string; lead: string; button?: MailButton; under?: string; after: string[]; from?: SenderKey; replyTo?: string }
@@ -241,8 +341,8 @@ const BUSY_WAITS_MS = [400, 900, 1800, 3000];
 
 async function send(env: Env, kind: string, to: string, m: { subject: string; text: string; html: string }, sender: SenderKey, replyTo?: string): Promise<"sent" | "outbox" | "failed"> {
   // Google's keys are in but nobody has connected it yet: held like everything else, not lost.
-  const google = googleMail(env), ready = google ? (await mailState(env)) !== "ready" : Boolean(env.EMAIL && env.MAIL_FROM);
-  if (mayReceive(env, to) && ready) {
+  if (await canReach(env, to)) {
+    const google = googleMail(env);
     for (let tries = 0; ; tries++) {
       try {
         if (google) await sendByGoogle(env, { from: senderAddress(env, sender), to, subject: m.subject, text: m.text, html: m.html });

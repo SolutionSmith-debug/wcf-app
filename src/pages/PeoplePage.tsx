@@ -1,7 +1,9 @@
 import "../styles/person.css";
 import { useMemo, useState } from "react";
 import { ApiError, api, errorText } from "../lib/api";
+import { telHref } from "../lib/dog-tag";
 import { shortDate, timeOfDay, todayEt } from "../lib/format";
+import { REMINDERS_MOST } from "../lib/invites";
 import { useMyTrack } from "../lib/my-track";
 import {
   ACCOUNTS, ACCOUNT_WORDS, CLOSED, RECENT_DAYS, STAGES, peoplePath, pick, recentList, rowWords, seats, withSteps, type Narrowed, type ParticipantsData,
@@ -14,6 +16,7 @@ import { useKeepPlace } from "../lib/useKeepPlace";
 import { REVIEW_REASON } from "../components/AppAccount";
 import { Filter } from "../components/Filter";
 import { FirstRows } from "../components/FirstRows";
+import { InviteMany, type Invitable } from "../components/InviteMany";
 import { Hit, PersonFind, PhoneHit } from "../components/PersonFind";
 import { PersonLink, Section } from "../components/Section";
 
@@ -51,16 +54,17 @@ export function PeoplePage(by: Narrowed) {
       </PersonFind>
 
       <AccountsToApprove signupsOnly={!listToo} />
+      {listToo && <ToCallList />}
       {list.err && <LoadError err={list.err} retry={list.retry} />}
       {listToo && !d && !list.err && <p className="empty">Loading…</p>}
-      {d && <Everyone d={d} {...by} />}
+      {d && <Everyone d={d} reload={list.reload} {...by} />}
       {d && <Recent d={d} />}
     </>
   );
 }
 
 /** Everyone in a program, each once. What it is narrowed to is in the address, so a link can open the people of one step, one class or without an account. */
-function Everyone({ d, stage, account, cohort }: { d: ParticipantsData } & Narrowed) {
+function Everyone({ d, reload, stage, account, cohort }: { d: ParticipantsData; reload: () => void } & Narrowed) {
   const today = todayEt();
   const all = useMemo(() => withSteps(d.people, today), [d, today]);
   const by = { stage, account: d.accounts ? account : null, cohort };
@@ -70,6 +74,13 @@ function Everyone({ d, stage, account, cohort }: { d: ParticipantsData } & Narro
   const accounts = ACCOUNTS.map((a) => ({ ...a, n: pick(all, { ...by, account: a.key }).length })).filter((a) => a.n > 0 || a.key === account);
   const go = (to: Partial<Narrowed>) => () => restate(peoplePath({ ...by, ...to }));
   const waits = STAGES.some((s) => s.key === stage && s.wait);
+  // Who the invitation is for, as the list stood when it was opened. The filters and the list step aside until it's done.
+  const [inviting, setInviting] = useState<Invitable[] | null>(null);
+  if (inviting) return (
+    <Section id="everyone" title="Invite to the app">
+      <InviteMany list={inviting} onDone={(some) => { setInviting(null); if (some) reload(); }} />
+    </Section>
+  );
   return (
     <Section id="everyone" title="All participants" count={all.length}
       hint="Each person once: anyone who has or had an interest form, a class, a check-in, a service dog application or a placed dog. Volunteers and donors are found with the search above.">
@@ -83,6 +94,9 @@ function Everyone({ d, stage, account, cohort }: { d: ParticipantsData } & Narro
           <button type="button" className="chip" aria-pressed={!account} onClick={go({ account: null })}>Any ({pick(all, { ...by, account: null }).length})</button>
           {accounts.map((a) => <button key={a.key} type="button" className="chip" aria-pressed={account === a.key} onClick={go({ account: a.key })}>{a.label} ({a.n})</button>)}
         </Filter>
+      )}
+      {account === "none" && by.account && shown.length > 0 && (
+        <p><button type="button" className="btn-red" onClick={() => setInviting(shown.map((r) => ({ id: r.personId, name: r.name, note: STAGES.find((s) => s.key === r.stage)!.label })))}>Invite {shown.length === 1 ? "this person" : `these ${shown.length} people`} to the app</button></p>
       )}
       <p className="hint">{waits ? "Longest wait first, counted from the interest form." : "In order of first name."}</p>
       {shown.length === 0 ? <p className="empty">No one right now.</p> : (
@@ -134,6 +148,44 @@ function Recent({ d }: { d: ParticipantsData }) {
         </FirstRows>
       </details>
     </section>
+  );
+}
+
+/**
+ * Whoever had every daily reminder and still has no account (Seth, Dec 31 2026: "14 days, then staff call"). Everyone shows, because someone has
+ * to act on each. Hidden when there is nobody.
+ */
+function ToCallList() {
+  const { data, err: unread, reload } = useData(() => api.toCall(), "to-call", { keep: true, text: unreadText });
+  const { list, used } = useKeepPlace<HTMLUListElement>(data);
+  const [err, setErr] = useState<string | null>(null);
+  if (!data && unread) return <p className="error" role="alert">Couldn&rsquo;t check who to call about their app account. {unread} <button type="button" className="link-btn" onClick={reload}>Try again</button></p>;
+  if (!data || data.total === 0) return null;
+  const called = (id: string, i: number) => {
+    setErr(null);
+    api.reminders(id, "called").then(() => { used(i); reload(); }).catch((e) => setErr(errorText(e)));
+  };
+  return (
+    <Section id="to-call" title="Call them about their app account" count={data.total}
+      hint={`These people were invited, got ${REMINDERS_MOST} reminders and still have no account. Call them, and send a new code from their page if they want one.`}>
+      {err && <p className="error" role="alert">{err}</p>}
+      <ul ref={list} className="rows">
+        {data.rows.map((r, i) => (
+          <li key={r.personId}>
+            <PersonLink id={r.name ? r.personId : null} name={r.name ?? "A record you can't open"} />
+            <span className="row-meta">Invited {shortDate(r.invited)}{r.name && !r.phone && !r.doNotContact && " · No phone number on file"}</span>
+            {r.doNotContact && <span className="row-note">Marked do not contact in Salesforce. Don&rsquo;t call them.</span>}
+            {r.name && (
+              <div className="row-actions">
+                {r.phone && <a className="link-btn" href={telHref(r.phone)}><span className="sr-only">Call {r.name}, </span>{r.phone}</a>}
+                <button type="button" className="btn-line rec" onClick={() => called(r.personId, i)}>{r.doNotContact ? "Take off the list" : "Called"}<span className="sr-only">: {r.name}</span></button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      {data.total > data.rows.length && <p className="hint">Showing the {data.rows.length} who have waited longest. The other {data.total - data.rows.length} show as these are done.</p>}
+    </Section>
   );
 }
 

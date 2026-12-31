@@ -103,7 +103,7 @@ Cloudflare absorbs large network attacks for every site on it. The app adds its 
 | Count | Limit | What it is for |
 |---|---|---|
 | `NET_LIMIT` | 3,000 | One network, pages and data counted apart. A class of 60 opening My steps together is about 1,100. |
-| `DOOR_LIMIT` | 600 | One network, not signed in, for each area (sign-in, emergency page, hours links, agents) |
+| `DOOR_LIMIT` | 600 | One network, not signed in, for each area (sign-in, emergency page, hours links, stopping reminders, agents) |
 | `DOOR_ALL_LIMIT` | 9,000 | Everyone not signed in, for each area. Over it that area closes for a minute; people signed in carry on. |
 | `PERSON_LIMIT` | 600 | One signed-in person. After 10,000 requests in a day a member's account slows to a few a minute. |
 
@@ -117,7 +117,17 @@ Cloudflare absorbs large network attacks for every site on it. The app adds its 
 ## Member accounts
 1. **Invitation.** Staff send one from the person's page, or a new Resiliency interest form does it
    (`INTEREST_INVITES="1"`, checked every minute). It is bound to the exact Contact. Forms that match
-   more than one Contact, or a Contact that already has program records, wait under Participants.
+   more than one Contact, or a Contact that already has program records, wait under Participants, and that person is told only
+   that WCF got the form. Staff can also invite everyone on the Participants list who has no account at once (pick
+   "Not invited" there): each person is checked again just before their email, so nobody gets two (`worker/invite-many.ts`).
+   Until they have an account they get one reminder a day from 10 AM Eastern, 14 at most, with a button that stops them
+   (`worker/invite-reminders.ts`). After the last one they are on "Call them about their app account" on Participants. Off unless
+   `INVITE_REMINDERS` is `"1"`, or a day such as `"2027-01-05"` that has come. Migration 0023 has to run before the Worker that has this.
+   - Two switches, turned on in this order: `INTEREST_INVITES` here, then the Salesforce label `WCF_Intake_In_App` (`on` or `off`). While the label is on,
+     Salesforce hands each form to the app (`WCF_Outreach__c.App_Invite_On__c`) instead of emailing the old questionnaire, and its day 3, 5 and 7
+     reminders stop. To go back, switch the label off first.
+   - The form sent again gets a new code. Whoever makes an account and leaves the first questions unanswered is reminded 3, 5 and 7 days later, from
+     9 AM Eastern (`worker/intake-reminders.ts`).
 2. **Create the account** at `/join`: email address, 6-digit code (7 days, can be sent again),
    password typed twice (8+ characters with a number and a capital letter, no spaces, checked against known data leaks), photo, terms. Every problem
    shows beside its box. Then a passkey is offered, with "Not now" beside it; not on a shared device.
