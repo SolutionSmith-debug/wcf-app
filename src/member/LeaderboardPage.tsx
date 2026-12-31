@@ -5,7 +5,7 @@ import { Careful } from "../components/LiftViews";
 import { ApiError } from "../lib/api";
 import { todayEt } from "../lib/format";
 import {
-  BACK_REASONS, EVENT_GROUPS, LEADER_BACK_DAYS, LEADER_EVENTS, LEADER_LISTS, LEADER_REFUSALS, LEADER_TERMS, PROOF_VIDEO_BYTES, SHOW_FULL, TEST_NOTE, clock, eventOf, isLeaderRefusal, markOk, markText, resultsHref, resultsOf, sendHref,
+  BACK_REASONS, EVENT_GROUPS, LEADER_BACK_DAYS, LEADER_EVENTS, LEADER_LISTS, LEADER_REFUSALS, LEADER_TERMS, PROOF_VIDEO_BYTES, SHOW_FULL, TEST_NOTE, backReason, clock, eventOf, isLeaderRefusal, markOk, markText, resultsHref, resultsOf, sendHref,
   type LeaderBoard, type LeaderEvent, type LeaderList, type LeaderRow, type MemberLeaders, type MyResult, type ResultInput,
 } from "../lib/leaderboard";
 import { cleanVideo } from "../lib/mp4";
@@ -45,6 +45,12 @@ export function LeaderboardPage({ tabs, who, send, onEnd }: { tabs: ReactNode; w
   const r = useMemberRead(memberApi.leaders, onEnd);
   const [key, setKey] = useState(eventOf(send)?.key ?? LEADER_EVENTS[0]!.key), [list, setList] = useState<LeaderList | null>(null);
   useEffect(() => { if (eventOf(send)) setKey(send!); }, [send]);
+  // WCF may have approved a result since the last page here opened, so the board and the send page read again. Not a results page: a video may be playing there.
+  const page = who !== undefined ? "results" : send !== undefined ? "send" : "board", before = useRef(page), again = r.retry;
+  useEffect(() => {
+    if (before.current !== page && page !== "results") again();
+    before.current = page;
+  }, [page]);
   if (who !== undefined) return <Results key={who} who={who} r={r} />;
   if (send !== undefined) return <SendPage e={eventOf(send) ?? eventOf(key)!} list={list} r={r} />;
   return <>{tabs}<Leaders e={eventOf(key)!} list={list} onEvent={setKey} onList={setList} r={r} /></>;
@@ -136,7 +142,7 @@ function SendPage({ e, list, r }: { e: LeaderEvent; list: LeaderList | null; r: 
   const top = <><h1>Send your result</h1><p className="lede-sub">For the WCF leaderboard. WCF staff look at your proof first, and nothing goes up until they approve it.</p></>;
   if (!d) return <>{top}<NotYet r={r} /></>;
   if (!d.open) return <><h1>Send your result</h1><p className="notice-plain">{LEADER_REFUSALS.no_board}</p></>;
-  const own = d.mine.filter((m) => m.event === e.key), waits = own.find((m) => m.state === "waiting"), up = own.find((m) => m.state === "posted"), back = own.find((m) => m.state === "back");
+  const own = d.mine.filter((m) => m.event === e.key), waits = own.find((m) => m.state === "waiting"), up = own.find((m) => m.state === "posted"), back = backReason(own);
   const say = (text: string, isSent: boolean) => { setSaid(text); setSent(isSent); r.retry(); };
   return (
     <>
@@ -154,7 +160,7 @@ function SendPage({ e, list, r }: { e: LeaderEvent; list: LeaderList | null; r: 
         <>
           <Rules e={e} />
           {up && <p className="notice-plain"><strong>On the leaderboard now:</strong> {markText(e, up.mark)}, {up.list.toLowerCase()}. Send one that beats it, and it takes that one&rsquo;s place once WCF approves it.</p>}
-          {!up && back?.reason && <p className="notice-plain"><strong>About your last one:</strong> {BACK_REASONS[back.reason]}</p>}
+          {back && <p className="notice-plain"><strong>About your last one:</strong> {BACK_REASONS[back]}</p>}
           <SendForm key={e.key} e={e} list={list ?? d.mine[0]?.list ?? null} onSent={() => say("Sent. WCF will look at your proof. Once they approve it, your result goes on the leaderboard.", true)} onWaiting={r.retry} />
         </>
       )}

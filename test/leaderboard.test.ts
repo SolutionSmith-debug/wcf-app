@@ -9,7 +9,7 @@ import { call, cookieFrom, makeEnv } from "./helpers";
 import { LEADER_BASE, leaderFake, lf, resetLeaders } from "./leader-fake";
 import { json, outside, type Seen } from "./member-helpers";
 import { itemProblems } from "../src/lib/fitness";
-import { BACK_REASONS, LEADER_BACK_DAYS, LEADER_EVENTS, LEADER_LISTS, clock, eventNamed, eventOf, markOk, markText, placed, staffBoardHref, staffBoardOf, type MemberLeaders, type StaffLeaders } from "../src/lib/leaderboard";
+import { BACK_REASONS, LEADER_BACK_DAYS, LEADER_EVENTS, LEADER_LISTS, backReason, clock, eventNamed, eventOf, markOk, markText, placed, staffBoardHref, staffBoardOf, type MemberLeaders, type MyResult, type StaffLeaders } from "../src/lib/leaderboard";
 import { TOOLS } from "../worker/agent-tools";
 import { sweepProofs } from "../worker/proof-store";
 import { SERVICE_WORKOUTS } from "../worker/service-workouts";
@@ -70,6 +70,15 @@ describe("the rules", () => {
   });
 
   it("no agent has a tool for it", () => expect(JSON.stringify(TOOLS)).not.toMatch(/leader ?board/i));
+
+  it("says why the last one came back, also while an earlier one is up", () => {
+    const one = (state: MyResult["state"], reason: MyResult["reason"] = null): MyResult => ({ ref: "r", event: "run3", list: "Men", mark: 1769, date: "2026-12-31", state, shows: false, reason });
+    expect(backReason([one("back", "number"), one("posted")])).toBe("number");
+    expect(backReason([one("back", "unclear"), one("back", "rules")])).toBe("unclear");
+    for (const own of [[], [one("posted"), one("back", "number")], [one("waiting"), one("back", "number")]]) expect(backReason(own)).toBeNull();
+    // Salesforce gives them newest first, which is what this goes by.
+    expect(MEMBER_APEX).toMatch(/ORDER BY Sent_At__c DESC/);
+  });
 });
 
 describe("staff check the proof before anything is posted", () => {
