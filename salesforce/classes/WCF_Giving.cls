@@ -235,7 +235,7 @@ public inherited sharing class WCF_Giving {
 
         List<Found> out = new List<Found>();
         Set<Id> seen = new Set<Id>();
-        for (Opportunity o : Database.queryWithBinds('SELECT ' + fields + ' FROM Opportunity WHERE (' + String.join(fits, ' OR ') + ')' + ALWAYS
+        for (Opportunity o : (List<Opportunity>) Database.queryWithBinds('SELECT ' + fields + ' FROM Opportunity WHERE (' + String.join(fits, ' OR ') + ')' + ALWAYS
                 + 'AND RecordTypeId NOT IN :fees ORDER BY CloseDate DESC, Id DESC LIMIT ' + MAX_RECORDS, binds, mode)) {
             Found f = new Found();
             f.org = gaveAsOrg(o);
