@@ -10,13 +10,14 @@ import { Filter } from "./Filter";
 const percent = (s: string): number | null => plainNumber(s.replace("%", ""));
 const Out = ({ href, children }: { href: string; children: string }) => <a className="go" href={href} target="_blank" rel="noopener noreferrer">{children}<span className="sr-only"> (opens in a new tab)</span></a>;
 
-/** The dog food guide: by age, what a bag's numbers mean, a food by its barcode, and foods that are never safe. For handlers and staff. */
-export function DogFood({ lookUp, staff = false }: { lookUp: (code: string) => Promise<DogFoodAnswer>; staff?: boolean }) {
+/** The dog food guide: by age, what a bag's numbers mean, a food by its barcode, and foods that are never safe. For handlers and staff.
+ * ages: false once WCF's own handbook is there: it says how often to feed at each age, and only one page should. */
+export function DogFood({ lookUp, staff = false, ages = true }: { lookUp: (code: string) => Promise<DogFoodAnswer>; staff?: boolean; ages?: boolean }) {
   const [label, setLabel] = useState({ protein: "", fat: "", moisture: "" });
   return (
     <>
       <p className="notice-plain">{staff ? "This is what dog handlers see. It comes from the sources at the bottom, and a vet hasn’t reviewed it for WCF yet." : "This is general guidance from the sources at the bottom. Your vet knows your dog: ask them before you change food or add a supplement."}</p>
-      <Ages />
+      {ages && <Ages />}
       <Barcode lookUp={lookUp} onUse={(f) => setLabel({ protein: String(f.protein ?? ""), fat: String(f.fat ?? ""), moisture: String(f.moisture ?? "") })} />
       <Label v={label} onChange={setLabel} />
       <section className="panel" aria-labelledby="supp-h">

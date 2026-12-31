@@ -1,6 +1,7 @@
 // Staff: every dog, one dog's page and its family. /api/dogs/*.
 //   GET  /                        the list, who has each dog now, its litter and parents, and the days of each female's heats
 //   GET  /labs                    every lab paper with its lines typed in, newest first
+//   GET  /handbook, /handbook/<pdf|xlsx>   WCF's nutrition handbook and its files (dog-handbook.ts)
 //   GET  /:id                     one dog: facts, handlers, heats, papers with lab results, family, DNA
 //   GET  /:id/training            its evaluations, training, commands and training log (dog-training.ts)
 //   POST /:id/heat                {on, signs, note}   a heat staff saw or were told about
@@ -17,19 +18,21 @@
 import { Hono } from "hono";
 import { useMock } from "./data";
 import { heatFrom, signsIn } from "./dog-health";
+import { handbookDownload, mockHandbook, mockHandbookFile, shapeHandbook } from "./dog-handbook";
 import { mockDogTraining, shapeDogTraining } from "./dog-training";
 import { mockDog, mockDogChange, mockDogLabs, mockDogs, SampleDogNo } from "./dogs-sample";
 import { handleSfError, isSampleId, isSfId, jsonObject, requireAppWrite, requireSession, validId, type C } from "./guard";
 import { etToday } from "./handler-data";
 import { docUrl, sealDog } from "./handler-staff";
 import { dnaFrom, dnaIn, linesIn, markersIn, oneLine } from "./labs-in";
-import { SalesforceError, apex } from "./salesforce";
+import { SalesforceError, apex, apexFile } from "./salesforce";
 import { audit } from "./session";
 import type { Env, Vars } from "./types";
 import {
   HEAT_NOTE_MAX, isDogNo, type DogFacts, type DogFamily, type DogLabs, type DogList, type DogParent, type DogProfile, type Kin,
 } from "../src/lib/dog-health";
 import type { FamilyDna } from "../src/lib/dog-dna";
+import { isHandbookFile } from "../src/lib/dog-handbook";
 import { DOCUMENT_CATEGORIES, DUE_FOR_MAX, NOTE_MAX, isDay } from "../src/lib/handler";
 
 export const DOGS_BASE = "/services/apexrest/wcfappdogs/v1";
@@ -164,6 +167,24 @@ dogs.get("/", async (c) => {
 dogs.get("/labs", async (c) => {
   try {
     return c.json(shapeDogLabs(useMock(c.env, c.req.url) ? mockDogLabs() : await apex<unknown>(c.env, c.get("session"), "GET", "/labs", undefined, undefined, DOGS_BASE)));
+  } catch (e) {
+    return trouble(c, e);
+  }
+});
+
+dogs.get("/handbook", async (c) => {
+  try {
+    return c.json(shapeHandbook(useMock(c.env, c.req.url) ? mockHandbook() : await apex<unknown>(c.env, c.get("session"), "GET", "/handbook", undefined, undefined, DOGS_BASE)));
+  } catch (e) {
+    return trouble(c, e);
+  }
+});
+
+dogs.get("/handbook/:file", async (c) => {
+  const f = c.req.param("file");
+  if (!isHandbookFile(f)) return c.json({ error: "not_found" }, 404);
+  try {
+    return handbookDownload(useMock(c.env, c.req.url) ? mockHandbookFile(f) : await apexFile(c.env, c.get("session"), "GET", "/handbook/file", { file: f }, DOGS_BASE), f);
   } catch (e) {
     return trouble(c, e);
   }

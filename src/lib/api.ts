@@ -1,5 +1,6 @@
 import type { DogTraining } from "./dog-training";
 import type { DogFoodAnswer } from "./dog-food";
+import type { DogHandbook } from "./dog-handbook";
 import type { LabPeople, PersonLabs } from "./labs";
 import type { AppEvent, AppEventInput, AppEventsData } from "./member-events";
 import type {
@@ -169,6 +170,7 @@ export const api = {
   dogTraining: (id: string) => req<DogTraining>(`/api/dogs/${encodeURIComponent(id)}/training`),
   /** One dog food by its barcode, from Open Pet Food Facts. */
   dogFood: (code: string) => req<DogFoodAnswer>("/api/dog-food", { method: "POST", body: JSON.stringify({ code }) }),
+  dogHandbook: () => req<DogHandbook>("/api/dogs/handbook"),
   /** Members' blood work, for the Blood work role: the list, and one person's results. */
   labPeople: () => req<LabPeople>("/api/labs"),
   personLabs: (id: string) => req<PersonLabs>(`/api/labs/${encodeURIComponent(id)}`),

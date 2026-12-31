@@ -98,6 +98,11 @@ Sandbox (LetterFix) first; Production only after sign-off.
     health markers as lines of text, the inbreeding number, and whether it confirms the parents on record. `WCF_DogHealth` holds the rules, `WCF_AppDogs`
     saves and removes it, `WCF_MemberDogHealth` gives the handler the breeds, markers and inbreeding number. New `Category__c` value: DNA report.
     Deploy order: the object, the fields on `WCF_Dog_Test__c` and the Category value, `WCF_Labs`, then the dog classes, tests and `WCF_Handler_Uploads`.
+  - Nutrition handbook (Seth, Dec 30 2026): `classes/WCF_DogHandbook.cls` reads three static resources: `WCF_DogHandbook` (JSON, the text in the lesson format: `v`, and `steps` with `kicker`, `title` and
+    `notes`), `WCF_DogHandbookPdf` (PDF) and `WCF_DogFeedingWorkbook` (Excel). They are WCF's own, so they are in Salesforce and the project files, never in this repository. Added by hand in each org (Setup, Static
+    Resources, private cache); a new version replaces the file under the same name. `WCF_MemberHandler` `GET handbook` and `handbook/file` answer for someone with a dog placed with them, `WCF_AppDogs` the same for
+    whoever can see dogs. No fields and no permission set: the class runs without its own access rule because the two routes check who asks. Without the text the app shows no handbook.
+    Deploy order: `WCF_DogHandbook`, then `WCF_MemberHandler`, `WCF_AppDogs` and their tests; the three resources before or after, in any order.
   - Training record on a dog's page (Seth, Dec 28 2026): `WCF_AppDogs` `/training` reads `Evaluation__c` (every result), `Training_Record__c`, command
     levels, the training log and, for whoever holds `WCF_Training_Staff`, the modules its handlers passed. `WCF_Handler_Uploads` now reads the two
     older objects, without scores or notes. Deploy: `WCF_AppDogs`, its test and `WCF_Handler_Uploads` together. No new objects or class access.
