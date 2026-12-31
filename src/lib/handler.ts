@@ -57,7 +57,7 @@ export interface HandlerDog { ref: string; name: string; /** Whether the dog has
  * GET /api/member/handler. handler is false for anyone without a pending or active placement.
  * mediaOpen is false while photos and videos can't be taken (storage full or not set up): the page says so up front.
  */
-export interface HandlerInfo { handler: boolean; dogs: HandlerDog[]; mediaOpen?: boolean; reminders?: DueReminder[] }
+export interface HandlerInfo { handler: boolean; dogs: HandlerDog[]; mediaOpen?: boolean; reminders?: DueReminder[]; /** WCF has loaded its nutrition handbook (dog-handbook.ts). */ handbook?: boolean }
 
 /** A dog record that is due again soon (days 0 to 30) or already past due (days below 0). */
 export interface DueReminder {

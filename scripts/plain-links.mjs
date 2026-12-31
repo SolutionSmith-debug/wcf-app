@@ -21,7 +21,7 @@ const SKIP = new Set(["src/legal/content.tsx", "src/components/CrisisLine.tsx"])
 const MAY_BE_WORDS = /^["{`]*(tel|mailto|sms)[:(]|^"\/(member\/)?(terms|privacy|cookies|accessibility)"/;
 const outside = (n) => tagOf(n) === "OutLink" || attr(n, "target")?.getText() === '"_blank"' || MAY_BE_WORDS.test(attr(n, "href")?.getText() ?? "");
 /** Links made from text staff or members wrote, the list of blanks on a form, and WCF's email address as a part of its own: always inside someone's sentence. */
-const IN_TEXT = new Set(["src/member/fields.tsx", "src/member/Lesson.tsx", "src/member/Apply.tsx", "src/member/GivingPage.tsx", "src/member/Hours.tsx", "src/pages/RealWcfPage.tsx"]);
+const IN_TEXT = new Set(["src/member/fields.tsx", "src/components/LessonNotes.tsx", "src/member/Apply.tsx", "src/member/GivingPage.tsx", "src/member/Hours.tsx", "src/pages/RealWcfPage.tsx"]);
 /** Buttons that are a picture (a video, with the cut red play mark) or a tab, styled by their own list. A new file here needs a look on the page. */
 const PICKS = new Set(["src/components/SponsorGallery.tsx", "src/member/ForumPage.tsx"]);
 const INLINE = new Set(["strong", "b", "em", "i", "span", "small"]);

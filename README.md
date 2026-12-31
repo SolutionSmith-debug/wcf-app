@@ -338,6 +338,46 @@ WCF does every step with a sign-in or a key.
 `GOOGLE_ADS_ACCOUNT` is money WCF pays; the Ad Grant is free advertising and is never added to it. Google and Meta each retire
 a version of their API about once a year: the versions are in `reports` in `worker/marketing.ts`.
 
+## Social messages
+Messages people send to WCF's Facebook Page and Instagram account land in Salesforce and wait for the right track at `/social`, where staff answer them. An automated menu says hello, asks what the message is about, links to the
+right page of the website and takes down how to reach someone who asks for a person. Words on the community's watch list skip the menu: the crisis lines go back at once and the safety responders have it. LinkedIn has no
+connection open to WCF, so staff add those messages by hand on the same page and answer them in LinkedIn.
+
+It is off unless `SOCIAL_INBOX` is "1" and Meta's keys are set. The page itself works without them, for LinkedIn messages, once `WCF_AppSocial`, its two objects and the class access in `WCF_App_User` are in the org.
+
+**Before it is switched on for everyone**
+- The website's privacy page says that messages on Facebook, Instagram and LinkedIn are kept in WCF's records for a year, and how to ask for them to be deleted. Meta asks for the address of that page.
+- Meta's own automatic replies are off (Meta Business Suite > Inbox > Automations), or people get two hellos.
+- The words in `worker/social-menu.ts` and the pages it links to are approved. "Our goal is to respond within one business day" stays out until `COVERAGE_VERIFIED` in `src/legal/coverage.ts` is true.
+- Someone holds safety lead or deputy, and `CHAT_URGENT_WEBHOOK` is set, so a message that can't wait reaches a person.
+
+**Connecting Meta** (free; steps read on developers.facebook.com on Dec 30 2026, and Meta renames its buttons)
+1. Someone with full control of WCF's Meta business portfolio signs in at developers.facebook.com and makes an app in that portfolio with the use case **Engage with customers on Messenger from
+   Meta**, and Instagram messages added to it.
+2. In the Instagram app, WCF's account is a professional one connected to the Page, and **Settings > Messages and story replies > Message controls > Connected tools > Allow access to messages** is on.
+3. Copy the app's secret (App settings > Basic) and make up a long random word for Meta's check. Set both, then the account numbers: `wrangler secret put META_APP_SECRET`, `META_VERIFY_TOKEN`, `META_PAGE_ID`, `META_IG_ID`.
+4. Connect the Page under **Generate access tokens** with the permissions `pages_messaging`, `pages_manage_metadata`, `pages_show_list`, `business_management`, `instagram_basic` and `instagram_manage_messages`. Set the Page token it
+   gives with `wrangler secret put META_PAGE_TOKEN`. One made from a long-lived sign-in doesn't end by itself, but it stops when that person's password or access changes.
+5. Under **Configure webhooks**, type `https://<the app's address>/hooks/meta` and the same random word. Subscribe the Page to `messages`, `messaging_postbacks`, `message_echoes` and `messaging_referrals`, and Instagram to `messages`,
+   `messaging_postbacks` and `messaging_referral`.
+6. Publish the app. While it isn't published, Meta sends only messages from people who have a role on it. That is the safe way to try it: connect the dev site first, with staff writing to the Page, then change the address to the live app's.
+7. Meta's pages disagree about what comes next. The Messenger and Instagram overviews say an organization's own accounts need no review. The webhooks page says messages from people without a role on the app need Advanced Access, which
+   means App Review and a verified business. Write to the Page from an account with no role on the app: if nothing arrives, ask for the review.
+8. An answer can go out for 24 hours after someone's last message. If Meta also allows the Human Agent feature, set `META_HUMAN_AGENT` to "1" and a person's own answer can go out for 7 days.
+
+| Setting | What it is |
+| --- | --- |
+| `SOCIAL_INBOX` | "1" takes messages in from Meta |
+| `META_HUMAN_AGENT` | "1" once Meta has allowed the Human Agent feature |
+| `META_APP_SECRET` (secret) | the Meta app's secret: every call from Meta is checked with it |
+| `META_VERIFY_TOKEN` (secret) | the random word for Meta's check of the address |
+| `META_PAGE_TOKEN` (secret) | the Page access token the app answers with |
+| `META_PAGE_ID`, `META_IG_ID` (secrets) | the numbers of the Page and of the Instagram account; without the second, only Facebook comes in |
+
+**When something is down.** Meta stops sending WCF's messages after an hour of failed calls. So when Salesforce can't take one, the Worker keeps it, encrypted, in D1 and tries again every minute; it is deleted there the moment Salesforce
+has it, and after 7 days at the latest. The crisis lines go out even then. **Systems > Feeds** has a line for Social messages: Meta stopped sending (subscribe the Page again, step 5), messages held for more than 15 minutes, one that was
+left out, or a key Meta refused (make a new one, step 4).
+
 ## Spending from QuickBooks
 Super admins for spending (`WCF_Spending_Admin`) see what WCF spent on **Finances > Spending**: by month and by account,
 from the Profit and Loss report in QuickBooks Online. The app reads the report when the page opens and saves none of it.

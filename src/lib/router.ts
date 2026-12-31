@@ -25,6 +25,9 @@ export type EventView = "door" | "costs";
 export type LargeView = "plan" | "checklist" | "summary" | "tables" | "costs";
 /** A sealed handle for one community post (worker/forum-refs.ts): the Worker decides what it opens. */
 const POST_REF = /^[\w-]{20,600}$/;
+export const DOGS_TABS = ["list", "family", "heat", "labs", "handbook", "food"] as const;
+export type DogsTab = (typeof DOGS_TABS)[number];
+
 export type MemberPage = "home" | "class" | "workbook" | "checkin" | "checks" | "graduates" | "help" | "feedback" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "dogFood" | "labs" | "practice" | "fitness" | "leaderboard" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
 
 /**
@@ -104,6 +107,9 @@ export type Route =
   | { name: "teamChat"; show: ChatView }
   /** Sending feedback, or what everyone sent (admins). */
   | { name: "feedback"; tab: "send" | "all" }
+  /** What people write to WCF on Facebook, Instagram and LinkedIn, or how many each week (leadership); and one person's messages. */
+  | { name: "social"; tab: "list" | "numbers" }
+  | { name: "socialChat"; id: string }
   | { name: "person"; id: string }
   /** Two records of one person side by side (keep stays), and one merge from the request to undoing it. */
   | { name: "mergePair"; keep: string; gone: string }
@@ -131,8 +137,8 @@ export type Route =
   /** Group averages of the check-in scores. group: null = everyone, or a cohort. */
   | { name: "progress"; group: string | null; area: AreaKey | null; point: PointKey }
   | { name: "k9"; stage: string | null }
-  /** Every dog, the heat calendar, everyone's lab papers, or the food guide; and one dog with its family. */
-  | { name: "dogs"; tab: "list" | "family" | "heat" | "labs" | "food" }
+  /** Every dog, the heat calendar, everyone's lab papers, the nutrition handbook, or the food guide; and one dog with its family. */
+  | { name: "dogs"; tab: DogsTab }
   | { name: "dog"; id: string }
   | { name: "handlerUploads"; show: "new" | "all" | "media" }
   | { name: "handlerPractice"; weeks: PracticeSpan }
@@ -219,8 +225,8 @@ export type Route =
   | { name: "realWcf" }
   /** How to put the icon on a phone. phone: the one picked; null = whichever they are holding. */
   | { name: "phoneIcon"; member: boolean; phone: Phone | null }
-  /** n: a training module on /member/training/<n>, or a week on /member/checks/<n> or /member/class/workbook/<n>. event: one event on /member/events/<its day>. tab: one page of Fitness. lift: a program, a day, or an exercise under it. mine: one of their own workouts. checkin: a tab of the Check-in page. lesson: one short course lesson on /member/checkin/lessons/<name>. */
-  | { name: "member"; page: MemberPage; n?: number; /** The whole class workbook on one page. */ all?: boolean; event?: string; tab?: FitnessTab; lift?: LiftPlace; mine?: MinePlace; view?: ModuleView; command?: string; athlete?: string; post?: string; checkin?: CheckinTab; lesson?: string }
+  /** n: a training module on /member/training/<n>, or a week on /member/checks/<n> or /member/class/workbook/<n>. event: one event on /member/events/<its day>. tab: one page of Fitness. lift: a program, a day, or an exercise under it. mine: one of their own workouts. checkin: a tab of the Check-in page. lesson: one short course lesson on /member/checkin/lessons/<name>. look: the food guide beside the handbook on Dog food. */
+  | { name: "member"; page: MemberPage; n?: number; /** The whole class workbook on one page. */ all?: boolean; event?: string; tab?: FitnessTab; lift?: LiftPlace; mine?: MinePlace; view?: ModuleView; command?: string; athlete?: string; post?: string; checkin?: CheckinTab; lesson?: string; look?: boolean }
   | { name: "notfound" };
 
 export function parse(loc: Location): Route {
@@ -231,6 +237,9 @@ export function parse(loc: Location): Route {
   if (p === "/team-chat/all-staff") return { name: "teamChat", show: "board" };
   if (p === "/team-chat") return { name: "teamChat", show: chatView(q.get("show")) };
   if (p === "/feedback") return { name: "feedback", tab: q.get("tab") === "all" ? "all" : "send" };
+  if (p === "/social") return { name: "social", tab: q.get("tab") === "numbers" ? "numbers" : "list" };
+  const sm = /^\/social\/([A-Za-z0-9]{15,18})$/.exec(p);
+  if (sm) return { name: "socialChat", id: sm[1] };
   if (p === "/people") return { name: "people", stage: stageOf(q.get("stage")) };
   const mg = /^\/merge\/([A-Za-z0-9]{15,18})(?:\/([A-Za-z0-9]{15,18}))?$/.exec(p);
   if (mg) return mg[2] ? { name: "mergePair", keep: mg[1], gone: mg[2] } : { name: "merge", id: mg[1] };
@@ -261,7 +270,7 @@ export function parse(loc: Location): Route {
   if (p === "/service-dog") return { name: "k9", stage: q.get("stage") };
   const da = /^\/service-dog\/application\/([A-Za-z0-9]{15,18})$/.exec(p);
   if (da) return { name: "dogReview", id: da[1] };
-  if (p === "/service-dog/dogs") return { name: "dogs", tab: (["family", "heat", "labs", "food"] as const).find((t) => t === q.get("tab")) ?? "list" };
+  if (p === "/service-dog/dogs") return { name: "dogs", tab: DOGS_TABS.find((t) => t === q.get("tab")) ?? "list" };
   const od = /^\/service-dog\/dogs\/([A-Za-z0-9]{15,18})$/.exec(p);
   if (od) return { name: "dog", id: od[1] };
   if (p === "/service-dog/uploads") return { name: "handlerUploads", show: q.get("show") === "all" ? "all" : q.get("show") === "media" ? "media" : "new" };
@@ -399,7 +408,7 @@ export function parse(loc: Location): Route {
   // Not in the menu: reached from My dog.
   if (p === "/member/dog-health") return { name: "member", page: "dogHealth" };
   // Not in the menu: reached from My dog.
-  if (p === "/member/dog-food") return { name: "member", page: "dogFood" };
+  if (p === "/member/dog-food") return { name: "member", page: "dogFood", look: q.get("tab") === "look" };
   // Not in the menu: a tab of Training. The 3D dog's own page links back to this address.
   if (p === "/member/dog-lessons") return { name: "member", page: "dogLessons" };
   // Not in the menu: reached from My dog.

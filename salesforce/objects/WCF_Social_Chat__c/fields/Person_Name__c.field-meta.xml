@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Person_Name__c</fullName>
+    <description>The name the platform gave, or staff typed. It never matches anyone to a record by itself.</description>
+    <label>Name There</label>
+    <externalId>false</externalId>
+    <length>120</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

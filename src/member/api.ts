@@ -7,6 +7,7 @@ import type { CheckinSave, CheckinSaved, MemberCheckin, PastCheckins } from "../
 import type { DogLessons } from "../lib/dog-lessons";
 import type { MemberDogHealth } from "../lib/dog-health";
 import type { DogFoodAnswer } from "../lib/dog-food";
+import type { DogHandbook } from "../lib/dog-handbook";
 import type { LabLine, MemberLabs } from "../lib/labs";
 import { DOG_NAME_MAX, type HandlerInfo, type HandlerUpload, type HandlerUploads } from "../lib/handler";
 import type { OwnAnswers } from "../lib/about-you";
@@ -114,6 +115,7 @@ export const memberApi = {
   removeLab: (report: string) => post<MemberLabs>("/labs/remove", { report }),
   /** One dog food by its barcode, from Open Pet Food Facts. */
   dogFood: (code: string) => post<DogFoodAnswer>("/dog-food", { code }),
+  handbook: () => send<DogHandbook>("/api/member/handler/handbook"),
   /** A bug report, feedback or a suggestion, and what they sent before. */
   feedback: () => send<MemberFeedback>("/api/member/feedback"),
   sendFeedback: (f: FeedbackSend) => postOnce<MemberFeedback>("/feedback", { ...f }),

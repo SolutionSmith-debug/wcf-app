@@ -13,7 +13,7 @@ import { todayEt } from "../worker/member-data";
 import { pollInterest } from "../worker/interest";
 import { mails } from "./member-helpers";
 import { checkinFake, ck, resetCheckins } from "./checkin-fake";
-import { DOG_A, JPEG, MP4, PDF, cookie, dogHealthFake, fake, handlerFake, putPart, receiptFields, resetFake, sendForm, today, placeToken } from "./handler-fake";
+import { DOG_A, HANDBOOK_TYPES, JPEG, MP4, PDF, cookie, dogHealthFake, fake, handlerFake, putPart, receiptFields, resetFake, sendForm, today, placeToken } from "./handler-fake";
 import { PHOTO_PATH, pf, photoDoc, photoFake, resetPhotos, testJpeg } from "./photo-fake";
 import { CLASS_A, CLASS_B, FORUM_PATH, choicesOf, ff, fileId, forumFake, group, resetForum, seed } from "./forum-fake";
 import { FITNESS_BASE, shapeLifting } from "../worker/fitness";
@@ -2505,6 +2505,32 @@ describe("a dog handler's uploads are theirs alone", () => {
     expect((await send(a, dogA, testJpeg(480, 480))).status).toBe(502);
   });
 
+  it("the nutrition handbook: for someone with a dog placed with them only, asked for as the session's Contact", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    const r = await a.go("/api/member/handler/handbook"), text = await r.text();
+    expect(r.status).toBe(200);
+    expect(JSON.parse(text)).toEqual({ book: { steps: [{ kicker: null, title: "Sample part", slide: null, lines: [], notes: [{ kind: "p", text: "Sample text." }] }] }, files: ["pdf", "xlsx"] });
+    for (const [f, type] of Object.entries(HANDBOOK_TYPES)) {
+      const file = await a.go(`/api/member/handler/handbook/${f}`);
+      expect([file.status, file.headers.get("Content-Type"), file.headers.get("Content-Disposition")]).toEqual([200, type, expect.stringMatching(new RegExp(`^attachment; filename="WCF-[\\w-]+\\.${f}"`))]);
+    }
+    const asked = fake.asked.length;
+    for (const f of ["docx", "PDF", "../me", "pdf%2F..%2Fme"]) expect((await a.go(`/api/member/handler/handbook/${f}`)).status, f).toBe(404);
+    expect(fake.asked.length).toBe(asked);
+    // Answers about someone else are refused.
+    fake.fileLie = CONTACT_B;
+    expect((await a.go("/api/member/handler/handbook/pdf")).status).toBe(502);
+    fake.lie = CONTACT_B;
+    expect((await a.go("/api/member/handler/handbook")).status).toBe(502);
+    fake.lie = fake.fileLie = null;
+    // Nobody without a dog, though the menu check still answers them.
+    fake.dogs[CONTACT_A] = [];
+    expect((await a.go("/api/member/handler/handbook")).status).toBe(400);
+    expect((await a.go("/api/member/handler/handbook/pdf")).status).toBe(400);
+    expect(await (await a.go("/api/member/handler")).json()).toEqual({ handler: false, dogs: [] });
+  });
+
   it("handler routes take no query string, and need a member sign-in", async () => {
     salesforce();
     const a = await join(CONTACT_A, "ann@example.org");
@@ -2516,7 +2542,8 @@ describe("a dog handler's uploads are theirs alone", () => {
       ["POST", "/media/abort"], ["GET", `/uploads/${up.ref}/file`], ["POST", `/uploads/${up.ref}/amend`], ["POST", `/uploads/${up.ref}/remove`],
       ["GET", "/practice"], ["POST", "/practice"], ["POST", `/practice/${pr.ref}/remove`],
       ["POST", "/practice/weather"], ["GET", `/practice/history/${dog}/2026-01-01_2026-06-30.pdf`],
-      ["POST", "/practice/level"], ["GET", "/practice/lesson/Sit"], ["GET", `/dog/${dog}/photo`], ["POST", `/dog/${dog}/photo`]];
+      ["POST", "/practice/level"], ["GET", "/practice/lesson/Sit"], ["GET", `/dog/${dog}/photo`], ["POST", `/dog/${dog}/photo`],
+      ["GET", "/handbook"], ["GET", "/handbook/pdf"], ["GET", "/handbook/xlsx"]];
     const asked = fake.asked.length;
     for (const [method, p] of routes) {
       expect((await a.go(`/api/member/handler${p}?contact=${CONTACT_B}`, { method, body: method === "GET" ? undefined : {} })).status, `${method} ${p}`).toBe(400);

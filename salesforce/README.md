@@ -98,6 +98,11 @@ Sandbox (LetterFix) first; Production only after sign-off.
     health markers as lines of text, the inbreeding number, and whether it confirms the parents on record. `WCF_DogHealth` holds the rules, `WCF_AppDogs`
     saves and removes it, `WCF_MemberDogHealth` gives the handler the breeds, markers and inbreeding number. New `Category__c` value: DNA report.
     Deploy order: the object, the fields on `WCF_Dog_Test__c` and the Category value, `WCF_Labs`, then the dog classes, tests and `WCF_Handler_Uploads`.
+  - Nutrition handbook (Seth, Dec 30 2026): `classes/WCF_DogHandbook.cls` reads three static resources: `WCF_DogHandbook` (JSON, the text in the lesson format: `v`, and `steps` with `kicker`, `title` and
+    `notes`), `WCF_DogHandbookPdf` (PDF) and `WCF_DogFeedingWorkbook` (Excel). They are WCF's own, so they are in Salesforce and the project files, never in this repository. Added by hand in each org (Setup, Static
+    Resources, private cache); a new version replaces the file under the same name. `WCF_MemberHandler` `GET handbook` and `handbook/file` answer for someone with a dog placed with them, `WCF_AppDogs` the same for
+    whoever can see dogs. No fields and no permission set: the class runs without its own access rule because the two routes check who asks. Without the text the app shows no handbook.
+    Deploy order: `WCF_DogHandbook`, then `WCF_MemberHandler`, `WCF_AppDogs` and their tests; the three resources before or after, in any order.
   - Training record on a dog's page (Seth, Dec 28 2026): `WCF_AppDogs` `/training` reads `Evaluation__c` (every result), `Training_Record__c`, command
     levels, the training log and, for whoever holds `WCF_Training_Staff`, the modules its handlers passed. `WCF_Handler_Uploads` now reads the two
     older objects, without scores or notes. Deploy: `WCF_AppDogs`, its test and `WCF_Handler_Uploads` together. No new objects or class access.
@@ -557,6 +562,20 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - A change needs the time the line was last changed (`seen`), so two people can't undo each other. `Save_Key__c` keeps a press that was sent twice from being saved twice. Nothing is deleted.
 - `customPermissions/WCF_Executive_Roadmap` + `permissionsets/WCF_Executive_Roadmap`: the "Executive roadmap" role in Staff access, on no track.
 - Deploy order: the two objects and the custom permission, `WCF_AppRoadmap` with `WCF_AppRoadmapTest`, `WCF_AppAccess`, `WCF_AppApi` and `WCF_BoardShare`, then the permission set and the class access in `permissionsets/WCF_Super_Admin`.
+
+## Social messages (A.J.'s plan, approved; Seth, Dec 30 2026)
+- **WCF_SocialService**: `/wcfsocial/v1/*`, the member service user only. POST `in` saves a message once and says where the chat stands and whether it matched the watch list; `after` keeps what the menu did with it; `echo` keeps what WCF
+  answered in Meta's own inbox; `gone` blanks a message its writer took back; `tidy` (daily) blanks words older than a year. No answer has a person's words in it, only the address they
+  gave, which the menu reads back to them.
+- **WCF_AppSocial**: `/wcfapp/v1/social/*`. GET `list?show=waiting|open|closed`, `chat?id=`, `numbers`; POST `start`, `done`, `topic`, `link`, `close`, `again`, `clear`, `add`, `log`. A track sees its own topics, leadership all of them, a
+  class facilitator none. One whose words matched the watch list is the safety responders' alone until one of them clears it. Nobody opens one linked to their own record. `waiting()` gives `WCF_AppTodo` the area `social`.
+- **WCF_Social** holds what both share: platforms, topics and whose each is, outcomes, and how long words are kept. The same lists are in the app's `src/lib/social.ts`; a test compares them.
+- **WCF_Social_Chat__c**: one person on one platform (`Key__c` is unique), and the inquiry with it. **WCF_Social_Message__c**: each message (`Key__c` is unique, so a second delivery adds nothing). Both are private with no object
+  or field access for anyone, so they are reached only through the classes. A Salesforce administrator can still read them. `Contact__c` is set by a person, never by a match, and follows a record merge and its undo.
+- `WCF_ChatAlerts` adds `social` to `urgent`: messages from the last 8 days that wait for a safety responder (Id, kind, time, space). The words, the platform and who wrote aren't in it.
+- The watch list is the community's (`WCF_Community_Setting__c`). With none saved, `WCF_Forum.STARTER_PHRASES` is used.
+- Deploy order: the two objects, the three classes with `WCF_ChatAlerts`, `WCF_AppTodo` and `WCF_BoardShare`, then `WCF_SocialTest`, `WCF_ChatAlertsTest`, `WCF_AppTodoTest`, `WCF_AppTracksTest` and `WCF_PersonMergeTest`, then the class
+  access in `permissionsets/WCF_App_User` and `permissionsets/WCF_Member_Service`.
 
 ## Card statements (Seth, Dec 29 2026)
 - **WCF_AppCards**: `/wcfapp/v1/cards/*`. GET `list`; POST `save`, `paid`, `remove`. The Spending role only (`WCF_Spending_Admin`), checked on every call. Every answer is the whole list.

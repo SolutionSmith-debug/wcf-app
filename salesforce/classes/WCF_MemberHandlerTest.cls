@@ -548,6 +548,38 @@ private class WCF_MemberHandlerTest {
     }
 
     @IsTest
+    static void theHandbookIsForHandlers() {
+        Contact a = person('Handler A'), n = person('Not Handler');
+        Map<String, String> q = new Map<String, String>{ 'contact' => a.Id, 'file' => 'pdf' };
+        WCF_DogHandbook.testFiles = new Map<String, Blob>();
+        System.assertEquals(false, call('GET', 'me', q, null).get('handbook'), 'no page before WCF has loaded the text');
+        Map<String, Object> none = call('GET', 'handbook', q, null);
+        System.assertEquals(200, none.get('_status'), none);
+        System.assertEquals(null, none.get('handbook'));
+        System.assertEquals(404, call('GET', 'handbook/file', q, null).get('_status'));
+
+        WCF_DogHandbook.testFiles = new Map<String, Blob>{ 'WCF_DogHandbook' => Blob.valueOf('{"v":1,"steps":[]}'), 'WCF_DogHandbookPdf' => Blob.valueOf('%PDF-1.4') };
+        System.assertEquals(true, call('GET', 'me', q, null).get('handbook'));
+        Map<String, Object> r = call('GET', 'handbook', q, null);
+        System.assertEquals('{"v":1,"steps":[]}', r.get('handbook'));
+        System.assertEquals(new List<Object>{ 'pdf' }, (List<Object>) r.get('files'));
+        System.assertEquals(String.valueOf(a.Id), r.get('contactId'));
+        System.assertEquals(200, call('GET', 'handbook/file', q, null).get('_status'));
+        System.assertEquals('application/pdf', RestContext.response.headers.get('Content-Type'));
+        System.assertEquals(String.valueOf(a.Id), RestContext.response.headers.get('X-WCF-Contact'));
+        q.put('file', 'xlsx');
+        System.assertEquals(404, call('GET', 'handbook/file', q, null).get('_status'));
+        q.put('file', 'WCF_DogHandbook');
+        System.assertEquals(404, call('GET', 'handbook/file', q, null).get('_status'), 'only the two files, by their short names');
+
+        q.put('contact', n.Id);
+        q.put('file', 'pdf');
+        System.assertEquals(false, call('GET', 'me', q, null).get('handbook'));
+        System.assertEquals('not_handler', call('GET', 'handbook', q, null).get('error'));
+        System.assertEquals('not_handler', call('GET', 'handbook/file', q, null).get('error'));
+    }
+
+    @IsTest
     static void unknownRoutesAndBadBodies() {
         System.assertEquals(404, call('GET', 'nothing', new Map<String, String>{ 'contact' => person('Handler A').Id }, null).get('_status'));
         System.assertEquals(400, call('POST', 'amend', null, Blob.valueOf('not json')).get('_status'));

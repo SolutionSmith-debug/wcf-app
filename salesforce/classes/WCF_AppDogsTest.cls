@@ -221,6 +221,30 @@ private class WCF_AppDogsTest {
         }
     }
 
+    static Integer handbookFile(String f) {
+        RestRequest req = new RestRequest();
+        req.requestURI = '/services/apexrest/wcfappdogs/v1/handbook/file';
+        req.httpMethod = 'GET';
+        req.params.put('file', f);
+        RestContext.request = req;
+        RestContext.response = new RestResponse();
+        WCF_AppDogs.doGet();
+        return RestContext.response.statusCode;
+    }
+
+    @IsTest
+    static void theHandbookIsForWhoeverSeesTheDogs() {
+        WCF_DogHandbook.testFiles = new Map<String, Blob>{ 'WCF_DogHandbook' => Blob.valueOf('{"v":1,"steps":[]}'), 'WCF_DogFeedingWorkbook' => Blob.valueOf('PK') };
+        System.runAs(staff()) {
+            Map<String, Object> r = call('GET', 'handbook', null, null);
+            System.assertEquals(200, r.get('_status'), r);
+            System.assertEquals('{"v":1,"steps":[]}', r.get('handbook'));
+            System.assertEquals(new List<Object>{ 'xlsx' }, (List<Object>) r.get('files'));
+            System.assertEquals(200, handbookFile('xlsx'));
+            System.assertEquals(404, handbookFile('pdf'));
+        }
+    }
+
     @IsTest
     static void withoutTheRoleNothing() {
         User u = WCF_AppTestRoles.account('dogsno', WCF_AppTestRoles.minimumAccess(), new List<String>{ WCF_AppTestRoles.APP });
@@ -229,6 +253,8 @@ private class WCF_AppDogsTest {
             System.assertEquals(403, call('GET', 'dogs', null, null).get('_status'));
             System.assertEquals(403, call('GET', 'dog', girl, null).get('_status'));
             System.assertEquals(403, call('GET', 'labs', null, null).get('_status'));
+            System.assertEquals(403, call('GET', 'handbook', null, null).get('_status'));
+            System.assertEquals(403, handbookFile('pdf'));
             System.assertEquals(403, call('GET', 'training', girl, null).get('_status'));
             System.assertEquals(403, call('POST', 'dna', null, new Map<String, Object>{ 'dog' => girl }).get('_status'));
             System.assertEquals(403, call('POST', 'heat', null, new Map<String, Object>{ 'dog' => girl }).get('_status'));

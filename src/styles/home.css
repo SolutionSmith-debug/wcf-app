@@ -8,6 +8,7 @@
 .today-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; align-items: center; min-height: 60px; padding: 10px 8px 10px 14px; border-left: var(--bar) solid var(--line); margin: 8px 0; }
 .today-row.risk { border-left-color: #DB0000; }
 .today-row .work-name { justify-self: start; font-size: 18px; overflow-wrap: anywhere; }
+.today-row .now-go { justify-self: start; }
 .today-row .work-meta { grid-column: 1; }
 .today-row .tag-overdue { grid-column: 2; grid-row: 1 / 3; }
 
