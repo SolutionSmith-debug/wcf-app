@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
-import { HandlerLook } from "../components/feeding/FeedingLook";
 import { FeedingTracker, type Edit } from "../components/feeding/FeedingTracker";
 import { feedingError } from "../components/feeding/fields";
 import { Filter } from "../components/Filter";
 import { CONTACT_EMAIL } from "../legal/links";
-import { FEEDING_READ_BY, feedingTold, type FeedingTab, type MemberFeeding } from "../lib/feeding";
+import { FEEDING_READ_BY, foodRecalled, type FeedingTab, type MemberFeeding } from "../lib/feeding";
 import type { HandlerInfo } from "../lib/handler";
 import { onLink } from "../lib/router";
 import { memberApi, memberError } from "./api";
@@ -29,8 +28,8 @@ function Loaded({ tab, book, onEnd }: { tab: FeedingTab; book: boolean; onEnd: (
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   useEffect(() => { if (r.data) setD(r.data); }, [r.data]);
   useEffect(() => setMsg(null), [tab]);
-  // Opens on a dog WCF wrote something about, if there is one.
-  const at = picked ?? Math.max(0, d?.dogs.findIndex((x) => feedingTold(x, d.foods)) ?? 0), dog = d?.dogs[at];
+  // Opens on a dog whose food was recalled, if there is one.
+  const at = picked ?? Math.max(0, d?.dogs.findIndex((x) => foodRecalled(x, d.foods)) ?? 0), dog = d?.dogs[at];
   const said = <Message msg={msg} near />;
   const edit: Edit = {
     busy, said: msg && !msg.ok ? said : null,
@@ -65,7 +64,7 @@ function Loaded({ tab, book, onEnd }: { tab: FeedingTab; book: boolean; onEnd: (
         </Filter>
       )}
       {msg?.ok && said}
-      {d && dog && <FeedingTracker key={at} name={dog.name} book={dog} foods={d.foods} tab={tab} base={HREF} edit={edit} look={<HandlerLook book={dog} edit={edit} />} record={`/api/member/dog-feeding/record/${encodeURIComponent(dog.ref)}`} />}
+      {d && dog && <FeedingTracker key={at} name={dog.name} book={dog} foods={d.foods} tab={tab} base={HREF} edit={edit} record={`/api/member/dog-feeding/record/${encodeURIComponent(dog.ref)}`} />}
     </>
   );
 }

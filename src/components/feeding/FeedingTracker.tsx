@@ -16,17 +16,17 @@ export const feedingHref = (base: string, t: FeedingTab): string => (t === "log"
 
 /**
  * One dog's feeding tracker, for its handler and for staff. edit null = read only. book without supplies = what a handler pays, which
- * only they see. base: the page's own address. look: what WCF said about the plan. record: where the PDF comes from; null = not from here.
+ * only they see. base: the page's own address. record: where the PDF comes from; null = not from here.
  */
-export function FeedingTracker({ name, book, foods, edit, tab, base, look, record, staff = false }: {
-  name: string; book: Omit<FeedingBook, "supplies"> & { supplies?: FeedingBook["supplies"] }; foods: FoodItem[]; edit: Edit | null; tab: FeedingTab; base: string; look: ReactNode; record: string | null; staff?: boolean;
+export function FeedingTracker({ name, book, foods, edit, tab, base, record, staff = false }: {
+  name: string; book: Omit<FeedingBook, "supplies"> & { supplies?: FeedingBook["supplies"] }; foods: FoodItem[]; edit: Edit | null; tab: FeedingTab; base: string; record: string | null; staff?: boolean;
 }) {
   const buys = book.supplies !== undefined && edit !== null, on = tab === "supplies" && !buys ? "log" : tab, tabs: FeedingTab[] = buys ? ["log", "plan", "review", "supplies"] : ["log", "plan", "review"];
   return (
     <>
       <PageTabs label="Feeding tracker" tabs={tabs.map((t) => ({ href: feedingHref(base, t), label: WORDS[t], on: t === on }))} />
       {on === "log" && <FeedingLog name={name} book={book} foods={foods} edit={edit} />}
-      {on === "plan" && <FeedingPlanTab name={name} book={book} foods={foods} edit={edit} look={look} />}
+      {on === "plan" && <FeedingPlanTab name={name} book={book} foods={foods} edit={edit} />}
       {on === "review" && <FeedingReviewTab name={name} book={book} record={record} />}
       {on === "supplies" && edit && <FeedingSupplies name={name} book={{ ...book, supplies: book.supplies ?? null }} foods={foods} edit={edit} staff={staff} />}
     </>

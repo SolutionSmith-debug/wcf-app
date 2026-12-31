@@ -2376,8 +2376,6 @@ describe("a dog handler's uploads are theirs alone", () => {
     const [own] = await read(a);
     expect(own).toMatchObject({ plan: { startsOn: today(), weightLb: 60 }, days: [{ day: today(), mainG: 340, note: "Ann wrote this" }], supplies: { products: [{ price: 60 }] } });
     const copy = own.copy, entry = { key: "press-0001", at: "07:05", kind: "main", grams: 180 };
-    const asked1 = await a.post(`${F}/ask`, { dog: dogA.ref, copy });
-    expect([asked1.status, JSON.stringify(asked1.body).match(/a0XWK|003WK|leak/i)]).toEqual([200, null]);
     expect(JSON.stringify(own)).not.toMatch(/a0XWK|003WK|leak/i);
     const file = await a.go(`${F}/record/${own.ref}/WCF-feeding-30.pdf`);
     expect([file.status, pdfWords(new Uint8Array(await file.arrayBuffer())).words.includes("Ann wrote this")]).toEqual([200, true]);
@@ -2389,7 +2387,6 @@ describe("a dog handler's uploads are theirs alone", () => {
       expect((await b.post(`${F}/day`, { dog, day })).body, String(dog)).toEqual({ error: "bad_dog" });
       expect((await b.post(`${F}/day/remove`, { dog, day: today() })).body, String(dog)).toEqual({ error: "bad_dog" });
       expect((await b.post(`${F}/supplies`, { dog, supplies })).body, String(dog)).toEqual({ error: "bad_dog" });
-      expect((await b.post(`${F}/ask`, { dog, copy })).body, String(dog)).toEqual({ error: "bad_dog" });
       expect((await b.post(`${F}/entry`, { dog, day: today(), entry })).body, String(dog)).toEqual({ error: "bad_dog" });
       expect((await b.post(`${F}/entry/remove`, { dog, day: today(), key: entry.key })).body, String(dog)).toEqual({ error: "bad_dog" });
       expect((await b.post(`${F}/done`, { dog, day: today(), done: true })).body, String(dog)).toEqual({ error: "bad_dog" });
@@ -2400,9 +2397,8 @@ describe("a dog handler's uploads are theirs alone", () => {
     expect((await b.post(`${F}/day`, { dog: dogB.ref, day: { ...day, contact: CONTACT_A } })).status).toBe(400);
     expect((await b.post(`${F}/plan`, { dog: dogB.ref, plan: { ...plan, handler: CONTACT_A } })).status).toBe(400);
     expect((await b.post(`${F}/entry`, { dog: dogB.ref, day: today(), entry: { ...entry, contact: CONTACT_A } })).status).toBe(400);
-    expect((await b.post(`${F}/ask`, { dog: dogB.ref, copy, contact: CONTACT_A })).status).toBe(400);
-    // What WCF says about a plan is a staff route: there is none here.
-    expect((await b.post(`${F}/review`, { dog: dogB.ref, copy, decision: "Reviewed" })).status).toBe(404);
+    // Nobody at WCF is asked about a plan, or answers one.
+    for (const p of ["ask", "review"]) expect((await b.post(`${F}/${p}`, { dog: dogB.ref, copy })).status, p).toBe(404);
     expect((await b.go(`${F}?contact=${CONTACT_A}`)).status).toBe(400);
     expect(fake.asked.length).toBe(asked);
     expect(fake.feeding).toHaveLength(1);
@@ -2414,7 +2410,7 @@ describe("a dog handler's uploads are theirs alone", () => {
     expect((await b.go(`${F}/record/${dogB.ref}/WCF-feeding-30.pdf`)).status).toBe(502);
     fake.lie = null;
     expect((await new Browser(e).go(`${F}/record/${dogB.ref}/WCF-feeding-30.pdf`)).status).toBe(401);
-    for (const p of ["", "/plan", "/day", "/day/remove", "/supplies", "/ask", "/entry", "/entry/remove", "/done"]) expect((p ? (await new Browser(e).post(`${F}${p}`, {})).status : (await new Browser(e).go(F)).status), p).toBe(401);
+    for (const p of ["", "/plan", "/day", "/day/remove", "/supplies", "/entry", "/entry/remove", "/done"]) expect((p ? (await new Browser(e).post(`${F}${p}`, {})).status : (await new Browser(e).go(F)).status), p).toBe(401);
   });
 
   it("an upload begun by one member can't be continued, finished or stopped by another", async () => {

@@ -1,21 +1,20 @@
 // The feeding tracker, for a dog handler (/api/member/dog-feeding) and for staff (/api/dogs/:id/feeding, in dogs.ts). Data from the
 // Apex classes WCF_MemberDogHealth and WCF_AppDogs, which share WCF_DogFeeding:
-//   GET  /             each of their dogs: the plan, what WCF said about it, earlier plans, the daily log, what is bought, and the
+//   GET  /             each of their dogs: the plan, what it said before, earlier plans, the daily log, what is bought, and the
 //                      foods to pick from (dog-foods.ts)
 //   GET  /record/<dog>/<file>            the plan and the log of the last 7, 30 or 90 days as a PDF, for a vet visit (feeding-pdf.ts)
 //   POST /plan         {dog, copy, plan} the same start day puts that plan right; a new day adds one
-//   POST /ask          {dog, copy}       a handler asks WCF to look at the plan
 //   POST /day          {dog, day}        one day of the log, whole each time
 //   POST /day/remove   {dog, day}        that day, taken off for good
 //   POST /entry        {dog, day, entry} one feeding more on that day; the same key again is the same feeding
 //   POST /entry/remove {dog, day, key}
 //   POST /done         {dog, day, done}  that's everything they ate that day, or it isn't
 //   POST /supplies     {dog, supplies}   the whole list each time
-// Staff also POST /review {handler, copy, decision, ...}: what WCF says about a handler's plan. copy is which copy of the plan the
-// page showed, so nobody saves over, or approves, a plan that changed since.
+// copy is which copy of the plan the page showed, so nobody saves over a plan that changed since. Nobody at WCF approves or answers
+// a handler's plan (Seth, Dec 31 2026: "No WCF review"): staff only read it.
 //
 // A tracker is one dog's, as one keeper filled it in. A handler gets their own only; staff also read each handler's, without what
-// the handler pays; a handler gets what staff said about a plan, never who. The two amounts a day is held against are worked out here (src/lib/feeding.ts), never taken from the page.
+// the handler pays. The two amounts a day is held against are worked out here (src/lib/feeding.ts), never taken from the page.
 // The rules of handler.ts hold, as in dog-health.ts. The activity log gets the step and the record: never a food, a number or a
 // note. Nothing is told to anyone from what is typed here, and no AI agent tool reads it.
 
@@ -39,9 +38,8 @@ import { plusDays } from "../src/lib/dog-health";
 import { MAIN_KINDS } from "../src/lib/dog-foods";
 import {
   APPETITES, BLANK_DAY, BLANK_ENTRY, BLANK_PLAN, BLANK_PRODUCT, DAY_LIMITS, DOGS_MAX, ENTRIES_MAX, ENTRY_LIMITS, FEEDING_CHANGES, FEEDING_RULES, FOOD_MAX, LOG_BACK_DAYS, MEALS_MAX, MUSCLES, NOTE_MAX, PLAN_LIMITS, PRODUCTS_MAX,
-  PRODUCT_LIMITS, RECOVERIES, REVIEWS, REVIEW_MAX, SOURCES, STAGES, SUPPLEMENT_MAX, UNITS, VET_MAX, WORKLOADS, answerProblems, isFeedingNo, isTime, planSums, recordFile, recordSpan, refOf, timesOf,
-  type Entry, type FeedingBook, type FeedingChange, type FeedingDay, type FeedingPlan, type FeedingRow, type MemberFeeding, type PlanAnswer, type PlanReview, type Product, type Review, type StaffFeeding, type StaffFeedings, type Step,
-  type Supplies,
+  PRODUCT_LIMITS, RECOVERIES, REVIEW_MAX, SOURCES, STAGES, SUPPLEMENT_MAX, UNITS, VET_MAX, WORKLOADS, isFeedingNo, isTime, planSums, recordFile, recordSpan, refOf, timesOf,
+  type Entry, type FeedingBook, type FeedingChange, type FeedingDay, type FeedingPlan, type FeedingRow, type MemberFeeding, type PlanChange, type Product, type StaffFeeding, type StaffFeedings, type Supplies,
 } from "../src/lib/feeding";
 
 /** Made by the page for each feeding. */
@@ -97,22 +95,11 @@ function suppliesIn(x: unknown): Supplies | null {
   return Array.isArray(o.products) ? { dogs: whole(o.dogs, DOGS_MAX) ? o.dogs : 1, days: whole(o.days, REVIEW_MAX) ? o.days : 30, countedOn: isDay(o.countedOn) ? o.countedOn : null, products: list(o.products, PRODUCTS_MAX).map((p) => lenient(p, PRODUCT, BLANK_PRODUCT)) } : null;
 }
 const COPY = /^\d{4}-\d{2}-\d{2}\/\d{1,6}$/;
-const REVIEW_STATES = pick(REVIEWS), DID = pick([...REVIEWS, "Asked", "Changed"]), NOTE = words(NOTE_MAX);
-/** staff: with who at WCF did it. */
-function reviewIn(x: unknown, staff: boolean): PlanReview {
-  const o = obj(x);
-  return {
-    state: (REVIEW_STATES(o.state) as Review | undefined) ?? null, askedOn: moment(o.askedOn),
-    steps: list(o.steps, 40).flatMap((s): Step[] => {
-      const what = DID(s.what) as Step["what"] | undefined, at = moment(s.at);
-      return what && at ? [{ what, at, by: staff ? oneLine(s.by, 120) : null, note: (NOTE(s.note) as string | undefined) ?? null, vet: oneLine(s.vet, VET_MAX), vetOn: isDay(s.vetOn) ? s.vetOn : null, kcal: amount(s.kcal), mainG: amount(s.mainG) }] : [];
-    }),
-  };
-}
-export function shapeBook(raw: unknown, staff = false): FeedingBook {
+export function shapeBook(raw: unknown): FeedingBook {
   const o = obj(raw), plans = list(o.plans, 24).flatMap((p) => (isDay(p.startsOn) ? [{ raw: p, on: p.startsOn, plan: { ...lenient(p.details, PLAN, BLANK_PLAN), startsOn: p.startsOn } }] : []));
   return {
-    plan: plans[0]?.plan ?? null, copy: typeof o.copy === "string" && COPY.test(o.copy) ? o.copy : null, review: reviewIn(o.review, staff),
+    plan: plans[0]?.plan ?? null, copy: typeof o.copy === "string" && COPY.test(o.copy) ? o.copy : null,
+    changes: list(o.changes, 40).flatMap((c): PlanChange[] => { const at = moment(c.at); return at ? [{ at, kcal: amount(c.kcal), mainG: amount(c.mainG) }] : []; }),
     earlier: plans.slice(1).map((p) => ({ startsOn: p.on, food: p.plan.food, kcal: amount(p.raw.kcal), mainG: amount(p.raw.mainG) })),
     days: list(o.days, 130).flatMap((d) => (isDay(d.day) ? [{
       day: d.day, ...lenient(d, DAY, BLANK_DAY), targetKcal: amount(d.targetKcal), foodKcalKg: amount(d.foodKcalKg),
@@ -126,10 +113,10 @@ export function shapeStaffFeeding(raw: unknown): StaffFeeding {
   const o = obj(raw), id = idOf(o.id);
   if (!id) throw new SalesforceError("upstream", "no dog in the answer");
   return {
-    id, name: oneLine(o.name, 80) ?? "Dog", mayChange: o.mayChange === true, wcf: shapeBook(o.wcf, true), foods: foodsIn(o.foods),
+    id, name: oneLine(o.name, 80) ?? "Dog", mayChange: o.mayChange === true, wcf: shapeBook(o.wcf), foods: foodsIn(o.foods),
     handlers: list(o.handlers, 20).flatMap((h) => {
-      const personId = idOf(h.personId), { supplies: _s, ...book } = shapeBook(h, true);
-      return personId ? [{ personId, name: oneLine(h.name, 120) ?? "Handler", now: h.now === true, own: h.own === true, ...book }] : [];
+      const personId = idOf(h.personId), { supplies: _s, ...book } = shapeBook(h);
+      return personId ? [{ personId, name: oneLine(h.name, 120) ?? "Handler", now: h.now === true, ...book }] : [];
     }),
   };
 }
@@ -139,8 +126,8 @@ export function shapeFeedings(raw: unknown): StaffFeedings {
     rows: list(obj(raw).rows, 1200).flatMap((r): FeedingRow[] => {
       const dogId = idOf(r.dogId), day = (x: unknown) => (isDay(x) ? x : null);
       return dogId ? [{
-        dogId, dog: oneLine(r.dog, 80) ?? "Dog", handlerId: idOf(r.handlerId), handler: oneLine(r.handler, 120), own: r.own === true, startsOn: day(r.startsOn), state: (REVIEW_STATES(r.state) as Review | undefined) ?? null,
-        askedOn: moment(r.askedOn), amount: r.amount === true, food: r.food === "Recalled" || r.food === "On hold" ? r.food : null, loggedOn: day(r.loggedOn), weighedOn: day(r.weighedOn),
+        dogId, dog: oneLine(r.dog, 80) ?? "Dog", handlerId: idOf(r.handlerId), handler: oneLine(r.handler, 120), startsOn: day(r.startsOn),
+        amount: r.amount === true, food: r.food === "Recalled" || r.food === "On hold" ? r.food : null, loggedOn: day(r.loggedOn), weighedOn: day(r.weighedOn),
       }] : [];
     }),
   };
@@ -158,7 +145,6 @@ export function feedingChange(what: FeedingChange, b: Record<string, unknown>, t
     const { startsOn, ...details } = p, s = planSums(p), two = (n: number | null) => (n === null ? null : Math.round(n * 100) / 100);
     return { ...(b.copy !== undefined && { copy: b.copy }), startsOn, details: { ...details, rules: FEEDING_RULES }, kcal: two(s.target), mainG: two(s.mainG), foodKcalKg: p.foodKcalKg };
   }
-  if (what === "ask") return typeof b.copy === "string" && isCopy(b.copy) ? { copy: b.copy } : null;
   if (what === "day") return dayFrom(b.day, today);
   if (what === "supplies") {
     const supplies = suppliesFrom(b.supplies, today);
@@ -175,17 +161,8 @@ export function feedingChange(what: FeedingChange, b: Record<string, unknown>, t
 }
 /** The fields besides the dog that each change takes. */
 export const CHANGE_FIELDS: Record<FeedingChange, readonly string[]> = {
-  plan: ["copy", "plan"], ask: ["copy"], day: ["day"], "day/remove": ["day"], entry: ["day", "entry"], "entry/remove": ["day", "key"], done: ["day", "done"], supplies: ["supplies"],
+  plan: ["copy", "plan"], day: ["day"], "day/remove": ["day"], entry: ["day", "entry"], "entry/remove": ["day", "key"], done: ["day", "done"], supplies: ["supplies"],
 };
-export const REVIEW_FIELDS = ["handler", "copy", "decision", "note", "vet", "vetOn", "label"];
-/** What staff say about a plan. handler: whose plan it is; null = WCF's own. */
-export function reviewFrom(b: Record<string, unknown>, today: string, okId: (x: string) => boolean): (PlanAnswer & { handler: string | null; copy: string }) | null {
-  const { handler, copy, ...rest } = b, decision = REVIEW_STATES(rest.decision) as Review | undefined, text = (x: unknown, max: number) => (x === null || x === undefined ? null : (words(max)(x) as string | null | undefined));
-  const note = text(rest.note, NOTE_MAX), vet = text(rest.vet, VET_MAX), vetOn = rest.vetOn ?? null;
-  if (!decision || !(handler === null || (typeof handler === "string" && okId(handler))) || typeof copy !== "string" || !isCopy(copy) || note === undefined || vet === undefined || !(vetOn === null || isDay(vetOn)) || typeof rest.label !== "boolean") return null;
-  const a: PlanAnswer = decision === "Reviewed" ? { decision, note, vet, vetOn, label: rest.label } : { decision, note, vet: null, vetOn: null, label: false };
-  return Object.keys(answerProblems(a, today)).length ? null : { ...a, handler, copy };
-}
 export const changeName = (what: string): string => `feeding_${what.replace("/", "_")}`;
 
 // ── a handler's own ──────────────────────────────────────────────────────────

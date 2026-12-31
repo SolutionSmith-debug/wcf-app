@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api } from "../../lib/api";
-import { NEED_WORDS, byNeed, needs, type FeedingRow } from "../../lib/feeding";
+import { NEED_WORDS, byNeed, needs } from "../../lib/feeding";
 import { shortDate, todayEt } from "../../lib/format";
 import { onLink } from "../../lib/router";
 import { useData } from "../../lib/useData";
@@ -30,7 +30,7 @@ export function FeedingList() {
               <tr key={`${r.dogId}-${r.handlerId}`}>
                 <td data-label="Dog"><a className="go feed-dog" href={`/service-dog/dogs/${r.dogId}/feeding?tab=plan`} onClick={onLink}>{r.dog}</a></td>
                 <td data-label="Handler">{r.handler ? <PersonLink id={r.handlerId} name={r.handler} /> : "WCF’s care"}</td>
-                <td data-label="Where it stands"><Stands r={r} need={need} /></td>
+                <td data-label="Where it stands"><Stands need={need} /></td>
                 <td data-label="Plan since">{r.startsOn ? shortDate(r.startsOn) : "None"}</td>
                 <td data-label="Last logged">{r.loggedOn ? shortDate(r.loggedOn) : r.startsOn ? "Not in 90 days" : "None"}</td>
                 <td data-label="Last weighed">{r.weighedOn ? shortDate(r.weighedOn) : r.startsOn ? "Not in 90 days" : "None"}</td>
@@ -42,7 +42,7 @@ export function FeedingList() {
     </Section>
   );
 }
-function Stands({ r, need }: { r: FeedingRow; need: ReturnType<typeof needs> }) {
-  if (!need.length) return <>{r.state === "Reviewed" ? "Looked at by WCF" : "Nobody at WCF has looked at it"}</>;
-  return <><strong>{NEED_WORDS[need[0]]}</strong>{need[0] === "asked" && r.askedOn && <> on {shortDate(r.askedOn)}</>}{need.length > 1 && <span className="feed-sub">{need.slice(1).map((n) => NEED_WORDS[n]).join(", ")}</span>}{r.own && <span className="feed-sub">Your own dog: someone else looks at it</span>}</>;
+function Stands({ need }: { need: ReturnType<typeof needs> }) {
+  if (!need.length) return <>Nothing needs a look</>;
+  return <><strong>{NEED_WORDS[need[0]]}</strong>{need.length > 1 && <span className="feed-sub">{need.slice(1).map((n) => NEED_WORDS[n]).join(", ")}</span>}</>;
 }

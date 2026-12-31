@@ -25,7 +25,7 @@
 global with sharing class WCF_AppTodo {
     /** Every area this class can answer for, in no special order: the app sorts them. */
     public static final List<String> AREAS = new List<String>{
-        'asks', 'approvals', 'approved', 'boardActions', 'boardNotes', 'formErrors', 'binders', 'missedSessions', 'recordings', 'weeklyChecks', 'classQuestions', 'classRecords', 'quizzes', 'dogQuestions', 'uploads', 'sessions', 'heats', 'feedingPlans', 'paidApps',
+        'asks', 'approvals', 'approved', 'boardActions', 'boardNotes', 'formErrors', 'binders', 'missedSessions', 'recordings', 'weeklyChecks', 'classQuestions', 'classRecords', 'quizzes', 'dogQuestions', 'uploads', 'sessions', 'heats', 'paidApps',
         'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck', 'registrations', 'cards', 'invoices', 'feedback', 'social', 'volunteerOutreach'
     };
     /** The app's name for a track, and the custom permission of whoever manages it. */
@@ -99,7 +99,6 @@ global with sharing class WCF_AppTodo {
         if (k == 'uploads') return uploads();
         if (k == 'sessions') return sessions();
         if (k == 'heats') return heats();
-        if (k == 'feedingPlans') return feedingPlans();
         if (k == 'paidApps') return WCF_AppTracks.opens(WCF_AppTracks.K9) ? SYS.paidApps() : null;
         if (k == 'posts') return FeatureManagement.checkPermission(WCF_Forum.PERM) ? SYS.posts() : null;
         if (k == 'volunteerHours') return volunteerHours();
@@ -285,24 +284,6 @@ global with sharing class WCF_AppTodo {
             if (WCF_AppSafety.isOwn(h.Handler__c)) continue;
             rows.add(new Map<String, Object>{ 'id' => h.Id, 'dogId' => h.Dog__c, 'dog' => h.Dog__r.Name, 'who' => h.Handler__r == null ? null : h.Handler__r.Name, 'changed' => h.Seen_On__c != null,
                 'since' => ymd(h.First_Signs_On__c) });
-        }
-        return rows;
-    }
-
-    /** Feeding plans a handler asked WCF to look at, for a dog they still have. Who and since when, never what the plan says. */
-    static List<Object> feedingPlans() {
-        if (!WCF_AppDogs.mayChange() || !Schema.sObjectType.WCF_Feeding_Plan__c.isAccessible()) return null;
-        List<Object> rows = new List<Object>();
-        List<WCF_Feeding_Plan__c> asked = [SELECT Id, Dog__c, Dog__r.Name, Handler__c, Handler__r.Name, Asked_On__c FROM WCF_Feeding_Plan__c WHERE Asked_On__c != null AND Dog__c != null AND Handler__c != null
-            WITH USER_MODE ORDER BY Asked_On__c ASC LIMIT :MAX_ROWS];
-        if (asked.isEmpty()) return rows;
-        Set<Id> dogs = new Set<Id>();
-        for (WCF_Feeding_Plan__c p : asked) dogs.add(p.Dog__c);
-        Set<String> has = new Set<String>();
-        for (Placement__c p : [SELECT Dog__c, Recipient__c FROM Placement__c WHERE Dog__c IN :dogs AND Placement_Status__c IN :WCF_AppDogs.HAS_IT WITH USER_MODE LIMIT 1000]) has.add(p.Dog__c + '|' + p.Recipient__c);
-        for (WCF_Feeding_Plan__c p : asked) {
-            if (WCF_AppSafety.isOwn(p.Handler__c) || !has.contains(p.Dog__c + '|' + p.Handler__c)) continue;
-            rows.add(new Map<String, Object>{ 'id' => p.Id, 'dogId' => p.Dog__c, 'dog' => p.Dog__r.Name, 'who' => p.Handler__r.Name, 'since' => day(p.Asked_On__c) });
         }
         return rows;
     }

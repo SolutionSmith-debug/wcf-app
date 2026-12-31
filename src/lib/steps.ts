@@ -4,7 +4,7 @@
 
 import { buddyNames, sundayOf, type MemberBuddies } from "./buddies";
 import type { ClassDates } from "./class-dates";
-import { feedingTold, type FeedingTold, type MemberFeeding } from "./feeding";
+import { foodRecalled, type MemberFeeding } from "./feeding";
 import type { DueReminder } from "./handler";
 import { newNotes, sessionOver, type MemberTrainingSession } from "./training-sessions";
 import { canDoNow, nextModule, signLeft } from "./training-next";
@@ -21,8 +21,8 @@ export type Step =
   | { kind: "about"; due: null; count: number }
   /** WCF answered something they asked in a lesson. */
   | { kind: "answer"; due: null; side: Side; n: number; count: number }
-  /** WCF wrote about a dog's feeding plan, or its food was recalled. */
-  | { kind: "feeding"; due: null; dog: string; told: FeedingTold }
+  /** The food in a dog's feeding plan was recalled. */
+  | { kind: "feeding"; due: null; dog: string }
   /** place: which reminder it is on My dog, from 1, so its button opens the form for that one. */
   | { kind: "record"; due: string; record: DueReminder; place: number }
   | { kind: "makeup"; due: string | null; week: number; until: string | null; required: boolean; watchedEnough: boolean }
@@ -86,7 +86,7 @@ export function memberSteps(from: StepsFrom, today: string): Step[] {
   if (from.unread) steps.push({ kind: "message", due: null, count: from.unread });
   if (from.dates?.state === "offered" && from.dates.start) steps.push({ kind: "place", due: null, start: from.dates.start, dayTime: from.dates.dayTime });
   for (const p of from.workbook ?? []) if (p.news) steps.push({ kind: "answer", due: null, side: p.side, n: p.n, count: p.news });
-  for (const d of from.feeding?.dogs ?? []) { const told = feedingTold(d, from.feeding!.foods); if (told) steps.push({ kind: "feeding", due: null, dog: d.name, told }); }
+  for (const d of from.feeding?.dogs ?? []) if (foodRecalled(d, from.feeding!.foods)) steps.push({ kind: "feeding", due: null, dog: d.name });
   for (const [i, record] of (from.reminders ?? []).entries()) steps.push({ kind: "record", due: record.dueOn, record, place: i + 1 });
   for (const { week, makeup: m } of from.nights ?? []) {
     if (m?.state === "open") steps.push({ kind: "makeup", due: dayEt(m.due), week, until: m.due, required: m.required, watchedEnough: m.watchedEnough });
