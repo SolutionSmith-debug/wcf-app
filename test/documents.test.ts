@@ -108,13 +108,14 @@ describe("opening a file", () => {
     expect(r.headers.get("x-content-type-options")).toBe("nosniff");
     expect(r.headers.get("cache-control")).toContain("no-store");
   });
-  it("goes by the bytes: a web page named .pdf isn't opened here, and neither is another document's file", async () => {
+  it("goes by the bytes: a web page named .pdf opens in Salesforce instead, like one too big, and another document's file never opens", async () => {
     file = { ...file, bytes: bytes("<html><script>alert(1)</script></html>") };
-    expect((await get(`${DOG}/file/${DOC}`)).status).toBe(415);
+    const there = [302, `${SFHOST}/lightning/r/ContentDocument/${DOC}/view`], went = async () => { const r = await get(`${DOG}/file/${DOC}`); return [r.status, r.headers.get("location")]; };
+    expect(await went()).toEqual(there);
     file = { ...file, bytes: PDF, doc: "069WK00000DOCS9AAA" };
     expect((await get(`${DOG}/file/${DOC}`)).status).toBe(502);
     refuse = [409, "too_big"];
-    expect((await get(`${DOG}/file/${DOC}`)).status).toBe(415);
+    expect(await went()).toEqual(there);
   });
 });
 

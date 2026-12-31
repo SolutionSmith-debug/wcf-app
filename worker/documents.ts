@@ -152,6 +152,8 @@ documents.get("/:place", async (c) => {
 documents.get("/:place/file/:doc/:version?", async (c) => {
   const place = placeOf(c), doc = docId(c, c.req.param("doc")), v = c.req.param("version"), which = v === undefined ? undefined : versionId(c, v);
   if (!place || place === "dogs" || !doc || which === null || c.req.url.includes("?")) return bad(c);
+  // Something the app doesn't open, or too big to pass through: on to the same file in Salesforce.
+  const there = () => { const url = docUrl(doc, c.get("session").instanceUrl); return url ? c.redirect(url, 302) : c.json({ error: "opens_in_salesforce" }, 415); };
   try {
     let bytes: Uint8Array, name: string, end: string;
     if (mock(c)) ({ bytes, name, type: end } = sampleDocumentFile(place, doc, which));
@@ -166,9 +168,9 @@ documents.get("/:place/file/:doc/:version?", async (c) => {
       end = res.headers.get("X-WCF-Type") ?? "";
     }
     const type = fileKind(bytes, `x.${end}`);
-    return type ? new Response(new Uint8Array(bytes), { headers: fileHeaders(FILE_TYPES[type].mime, name) }) : c.json({ error: "opens_in_salesforce" }, 415);
+    return type ? new Response(new Uint8Array(bytes), { headers: fileHeaders(FILE_TYPES[type].mime, name) }) : there();
   } catch (e) {
-    if (e instanceof SalesforceError && e.apexCode === "too_big") return c.json({ error: "opens_in_salesforce" }, 415);
+    if (e instanceof SalesforceError && e.apexCode === "too_big") return there();
     return handleSfError(c, e);
   }
 });
