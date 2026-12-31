@@ -603,6 +603,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - The page names only the class emails that really go out. Nobody hears about a class earlier than 7 days before it (Seth, Dec 31 2026: "we are only going to invite everyone 7 days before the first
   meeting"). The notices 7 days before and that morning (`WCF_CohortStartNotices`) show only while their daily job runs in Salesforce (`firstNotices`): scheduling it emails real people, so it needs Seth's yes. The reminder
   goes out at 5 PM on a class day whatever time the class is (`REMINDER_AT`), so one at 5 PM or earlier says it comes too late.
+- No class email says a missed Week 1 loses someone their seat, because nobody is moved by itself: it says to reply. The workbook in them is the one in the app, never the old PDF (Seth, Dec 31 2026). The welcome
+  email is a Salesforce flow (`WCF_Enrollment_Welcome_And_Zoom`), not in this repo; the notices are `WCF_CohortStartNotices`.
 - Taken away for good only by whoever made it, while nobody has ever had a place in it. Never an agent tool, no export. The log gets the class and the step: never a name, a teacher or a date.
 
 ## Class records (Seth and A.J., Dec 29 2026: "an after class for each session")
