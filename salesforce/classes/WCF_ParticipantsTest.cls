@@ -99,7 +99,16 @@ private class WCF_ParticipantsTest {
         Map<String, Object> r = read(res);
         System.assertEquals(200, r.get('_status'));
         System.assertEquals(new List<Object>{ 'dogs' }, r.get('closed'));
-        System.assertEquals(new Set<String>{ 'PWaiting', 'PFinished', 'PQuiet', 'PDeclined', 'PClassOnly', 'PLeftClass', 'PCheckinOnly' }, byName(r).keySet());
+        // Everyone with an interest form, a class or a check-in. An org's own automation may start one of those for a dog applicant, so it is read, not assumed.
+        Set<String> expected = new Set<String>();
+        for (Contact c : [SELECT LastName FROM Contact WHERE FirstName = 'Zz' AND LastName LIKE 'P%'
+            AND (Interest_Status__c != null OR Interest_Date__c != null OR Intake_Invited_On__c != null)]) expected.add(c.LastName);
+        for (Program_Enrollment__c e : [SELECT Contact__r.LastName FROM Program_Enrollment__c WHERE Contact__r.FirstName = 'Zz']) expected.add(e.Contact__r.LastName);
+        for (Assessment_Result__c a : [SELECT Contact__r.LastName FROM Assessment_Result__c WHERE Contact__r.FirstName = 'Zz']) expected.add(a.Contact__r.LastName);
+        System.assert(expected.containsAll(new List<String>{ 'PWaiting', 'PFinished', 'PQuiet', 'PDeclined', 'PClassOnly', 'PLeftClass', 'PCheckinOnly' }), String.valueOf(expected));
+        System.assert(!expected.contains('PPlaced') && !expected.contains('PResRecord'), String.valueOf(expected));
+        System.assertEquals(expected, byName(r).keySet());
+        for (Map<String, Object> m : byName(r).values()) System.assertEquals(new List<Object>{ false, null, false }, new List<Object>{ m.get('dogProgram'), m.get('dogStage'), m.get('hasDog') });
         for (String g : new List<String>{ 'WCF_Canine_Track', 'WCF_Community_Track', 'WCF_Facilitator_Track' }) {
             r = read(WCF_AppTestRoles.onTrack('partno', g));
             System.assertEquals(403, r.get('_status'), g);
