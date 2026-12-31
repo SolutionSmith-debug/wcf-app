@@ -134,6 +134,28 @@ private class WCF_ChatAlertsTest {
         System.assertEquals(0, ((List<Object>) still.get('community')).size());
     }
 
+    /** A Facebook or Instagram message that may need help: that there is one, once for each time, never who or what. */
+    @IsTest
+    static void aSocialMessageThatMayNeedHelpIsAnnounced() {
+        Datetime first = System.now().addMinutes(-3);
+        WCF_Social_Chat__c c = new WCF_Social_Chat__c(Key__c = 'instagram|111|222', Platform__c = 'instagram', Sender__c = '222', Person_Name__c = 'ZZTEST Writer', Urgent__c = true, Urgent_On__c = first);
+        insert new List<WCF_Social_Chat__c>{ c, new WCF_Social_Chat__c(Key__c = 'facebook|111|333', Platform__c = 'facebook', Sender__c = '333'),
+            new WCF_Social_Chat__c(Key__c = 'facebook|111|444', Platform__c = 'facebook', Sender__c = '444', Urgent__c = true, Urgent_On__c = first, Cleared_On__c = System.now()) };
+        List<Object> got = WCF_ChatAlerts.social(System.now());
+        System.assertEquals(1, got.size(), 'an ordinary one and one that was looked after are left out');
+        Map<String, Object> i = (Map<String, Object>) got[0];
+        System.assertEquals(new Set<String>{ 'key', 'kind', 'openedOn', 'space' }, i.keySet());
+        System.assertEquals(new List<Object>{ 'social_urgent', 'urgent' }, new List<Object>{ i.get('kind'), i.get('space') });
+        String raw = (String) call('urgent', new Map<String, String>{ 'since' => WCF_AppApi.iso(System.now()) }).get('_raw');
+        System.assert(raw.contains((String) i.get('key')));
+        for (String leak : new List<String>{ 'ZZTEST', 'instagram', '222' }) System.assert(!raw.contains('"' + leak), 'leaked ' + leak);
+
+        update new WCF_Social_Chat__c(Id = c.Id, Urgent_On__c = System.now());
+        System.assertNotEquals(i.get('key'), ((Map<String, Object>) WCF_ChatAlerts.social(System.now())[0]).get('key'), 'the next time is said again');
+        WCF_ChatAlerts.breakCommunity = true;
+        System.assertEquals(0, WCF_ChatAlerts.social(System.now()).size());
+    }
+
     /** An import can open more follow-ups in one second than fit a page: the next page starts after the last one read. */
     @IsTest
     static void carriesOnAfterTheLastOneRead() {

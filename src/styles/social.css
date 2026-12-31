@@ -1,0 +1,25 @@
+/* Social messages (src/pages/SocialPage.tsx, SocialChatPage.tsx). The talk itself has the look of private messages (forum.css). */
+.soc-rows { list-style: none; margin: 0; padding: 0; }
+.soc-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; padding: 10px 0 10px 14px; border-left: var(--bar) solid var(--line); margin: 8px 0; }
+.soc-row.risk { border-left-color: #DB0000; }
+.soc-row .work-name { justify-self: start; overflow-wrap: anywhere; }
+.soc-row .work-meta { grid-column: 1; }
+.soc-when { grid-column: 2; grid-row: 1 / 3; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.soc-where { display: inline-block; font-weight: 700; color: var(--ink); }
+.soc-auto { font-weight: 400; }
+.msg-thread .msg.is-auto { border-right-color: var(--edge); }
+.msg-thread .msg .soc-state { font-weight: 700; color: var(--ink); }
+.soc-write textarea { width: 100%; }
+.soc-write .row-actions { align-items: center; margin-top: 10px; }
+.soc-facts { margin-bottom: 4px; }
+.soc-facts dd { overflow-wrap: anywhere; }
+.soc-same { list-style: none; margin: 8px 0; padding: 0; }
+.soc-same li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0; }
+.soc-part + .soc-part { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 18px; }
+.soc-part > h3 { margin-top: 0; }
+.soc-part .op-form { max-width: 460px; }
+.soc-part .radios + *, .soc-part fieldset + .hint { margin-top: 12px; }
+@media (max-width: 560px) {
+  .soc-row { grid-template-columns: 1fr; }
+  .soc-when { grid-column: 1; grid-row: auto; flex-direction: row; align-items: center; }
+}

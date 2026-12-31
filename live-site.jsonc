@@ -25,6 +25,10 @@
     // On since the web address works (Dec 29 2026): a printed vest patch keeps the address it was made with.
     "DOG_EMERGENCY": "1",
     "MEMBER_SHOP": "0",
+    // Facebook and Instagram messages (README "Social messages"): off until Meta is connected, tried on the dev site, and Seth says yes.
+    "SOCIAL_INBOX": "0",
+    // Only once Meta has allowed the app's Human Agent feature.
+    "META_HUMAN_AGENT": "0",
     // The service dog application and its fee (README "The application fee"). Real cards need STRIPE_LIVE "1" and WCF's live key.
     // MEMBER_APPLY goes to "1" with Seth's yes, once Production Salesforce has the form and that key is saved.
     "STRIPE_LIVE": "1",

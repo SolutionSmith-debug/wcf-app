@@ -4,7 +4,7 @@ import { api, errorText } from "../lib/api";
 import { reasonWords, statusWords } from "../lib/followups";
 import { ago, timeOfDay, titleClass } from "../lib/format";
 import { onLink } from "../lib/router";
-import { TODO_AREAS, firstRows, foldedWith, moreText, needsToday, peopleIn, restByTrack, staysFolded, stillTrying, todaySaid, type TodoData, type TodoShop } from "../lib/todo";
+import { TODO_AREAS, firstRows, foldedWith, moreText, needsNow, needsToday, peopleIn, restByTrack, staysFolded, stillTrying, todaySaid, type TodoData, type TodoItem, type TodoShop } from "../lib/todo";
 import type { HomeData, SafetyInfo, WorkItem } from "../lib/types";
 import { UNREACHED } from "../lib/trying";
 import { useTodo } from "../lib/useTodo";
@@ -40,14 +40,14 @@ export function HomePage({ name, org }: { name: string; org: string }) {
 
   const tiles = data ? TILES.flatMap((t) => { const got = data.tiles.find((x) => x.key === t.key); return got ? [{ ...t, ...{ count: got.count, hint: got.hint, filter: got.filter } }] : []; }) : [];
   const missing = d?.failed.includes("followups") ?? false;
-  const today = d ? needsToday(d) : [];
+  const today = d ? needsToday(d) : [], now = d ? needsNow(d) : [];
   const first = name.split(" ")[0];
 
   return (
     <>
       <div className="page-head home-head">
         <h1 className={titleClass(first)}>{greeting()}, {first}</h1>
-        {d && !missing && <p className="home-count">{headline(today)}</p>}
+        {d && !missing && <p className="home-count">{headline(today, now.length)}</p>}
         <p className="fresh">
           {data ? <>Live from Salesforce ({org}), updated {timeOfDay(data.asOf)}. </> : err ? "" : "Loading… "}
           <button type="button" className="link-btn" onClick={() => { load(); todo.reload(); }}>Refresh</button>
@@ -68,6 +68,7 @@ export function HomePage({ name, org }: { name: string; org: string }) {
           </div>
         </section>
       )}
+      {now.length > 0 && <Now items={now} />}
       <Today d={d} missing={missing} items={today} waiting={!todo.err} safety={data?.safety ?? null} />
       {d && <StillTrying items={stillTrying(d)} today={peopleIn(today.filter((w) => w.trying !== null))} />}
       {d && <Rest d={d} shop={todo.shop} shopWait={todo.shopWait} />}
@@ -76,12 +77,30 @@ export function HomePage({ name, org }: { name: string; org: string }) {
   );
 }
 
-function headline(items: WorkItem[]): string {
+function headline(items: WorkItem[], now: number): string {
   const n = peopleIn(items);
+  if (n === 0 && now > 0) return `${now} ${now === 1 ? "message needs" : "messages need"} you now`;
   if (n === 0) return "Nobody is waiting on you today";
   // An inquiry is answered however the person asked, so it isn't always a call.
   const what = items.every((i) => i.track !== "community") ? "a call" : "a call or a reply";
   return `${n} ${n === 1 ? "person needs" : "people need"} ${what} today`;
+}
+
+/** What can't wait for the rest of the page: a message on Facebook or Instagram from someone who may need help. Safety responders only. */
+function Now({ items }: { items: TodoItem[] }) {
+  return (
+    <section className="panel" aria-labelledby="now-h">
+      <h2 id="now-h">May need help now</h2>
+      <ul className="today" aria-label="Messages to open now">
+        {items.map((i) => (
+          <li key={i.id} className="today-row risk">
+            <a className="go now-go" href={i.href} onClick={onLink}>{i.title}</a>
+            {i.detail && <span className="work-meta">{i.detail}</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 /**

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Way__c</fullName>
+    <description>in (from them), auto (the menu), staff (from the app), meta (WCF answered in Meta's own inbox).</description>
+    <label>Way</label>
+    <externalId>false</externalId>
+    <length>8</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

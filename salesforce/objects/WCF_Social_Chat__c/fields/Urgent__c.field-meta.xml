@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Urgent__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Something they wrote matched WCF's watch list. Safety responders only, until one of them has looked after it.</description>
+    <label>May Need Help</label>
+    <type>Checkbox</type>
+</CustomField>

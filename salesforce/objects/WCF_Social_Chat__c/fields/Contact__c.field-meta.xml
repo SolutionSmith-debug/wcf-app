@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Contact__c</fullName>
+    <description>The WCF record this is, once a staff member has said so. Never set by itself.</description>
+    <label>Person</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>Contact</referenceTo>
+    <relationshipLabel>Social Chats</relationshipLabel>
+    <relationshipName>WCF_Social_Chats</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

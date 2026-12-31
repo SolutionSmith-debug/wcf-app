@@ -167,7 +167,7 @@ function email(firstName: string | null, words: string) {
 
 type Went = "sent" | "outbox" | "failed";
 /** Takes this message's one turn to send its email. Null = it is this request's turn; else what became of the earlier turn. */
-async function claim(env: Env, message: string): Promise<"sending" | "sent" | "outbox" | null> {
+export async function claim(env: Env, message: string): Promise<"sending" | "sent" | "outbox" | null> {
   const key = SENT_ONCE + message;
   const mine = await env.DB.prepare("INSERT OR IGNORE INTO app_state (key, value, updated_at) VALUES (?, 'sending', ?) RETURNING key").bind(key, now()).first();
   if (mine) return null;
@@ -175,7 +175,7 @@ async function claim(env: Env, message: string): Promise<"sending" | "sent" | "o
   return had?.value === "sent" || had?.value === "outbox" ? had.value : "sending";
 }
 /** Trouble here leaves the turn taken: the email is never sent again, and the person is told to look. */
-async function settle(env: Env, message: string, went: Went): Promise<void> {
+export async function settle(env: Env, message: string, went: Went): Promise<void> {
   const key = SENT_ONCE + message;
   await (went === "failed" ? env.DB.prepare("DELETE FROM app_state WHERE key = ?").bind(key) : env.DB.prepare("UPDATE app_state SET value = ? WHERE key = ?").bind(went, key))
     .run().catch(() => console.error("reach_settle_failed"));

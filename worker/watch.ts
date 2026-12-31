@@ -12,6 +12,7 @@ import { deliver } from "./mail";
 import { FLOOD_SEEN } from "./counter";
 import { ALERTS_BASE, SF_USED, serviceFetch, serviceReady } from "./member-data";
 import { SF_HELD } from "./sf-room";
+import { META_REFUSED, SKIPPED, heldNow, socialOn, stillSent } from "./social-meta";
 import { audit, now } from "./session";
 import { FEED_STATES, type Env, type FeedState, type WatchData, type WatchFeed } from "./types";
 
@@ -39,7 +40,7 @@ export const LABELS: Record<string, string> = {
   zoom: "Zoom attendance", interest: "Resiliency interest form", checkins: "Check-ins", checkins_waiting: "Check-ins not saved yet", dog_apps: "Service dog applications",
   form_errors: "Form errors", jobs: "Scheduled jobs", failed_jobs: "Background jobs",
   salesforce: "Salesforce link", app_chat: "Google Chat notices", app_interest: "Account invitations from interest forms", app_daily: "App daily clean-up",
-  app_flood: "Unusual traffic", app_sf_room: "Salesforce calls for today",
+  app_social: "Facebook and Instagram messages", app_flood: "Unusual traffic", app_sf_room: "Salesforce calls for today",
 };
 
 interface SfFeed { key: SfKey; state: FeedState; last: string | null; date: string | null; count: number | null; names: string[] }
@@ -132,6 +133,19 @@ async function ownFeeds(env: Env, t: number): Promise<WatchFeed[]> {
     const c = await getState(env, INTEREST_CURSOR);
     if (!c || t - c.at > MINUTE_TIMER_GRACE_S) out.push(feed("app_interest", "problem", `No finished look for new forms since ${c ? etTime(isoOf(c.at)) : "it was switched on"}.`, c ? isoOf(c.at) : null));
     else out.push(feed("app_interest", "ok", "Looking every minute.", isoOf(c.at)));
+  }
+  // Facebook and Instagram messages (worker/social-hook.ts). A quiet day is normal, so it is asked, not guessed, whether they still come.
+  if (socialOn(env)) {
+    const comes = await stillSent(env), [refused, held, skipped] = await Promise.all([getState(env, META_REFUSED), heldNow(env), getState(env, SKIPPED)]);
+    out.push(comes === false
+      ? feed("app_social", "problem", "Meta has stopped sending the Page's messages here. Subscribe the Page again in the Meta app, under Messenger > webhooks, and read what came in since then in Meta Business Suite.")
+      : held && t - held.since > MINUTE_TIMER_GRACE_S
+      ? feed("app_social", "problem", `Salesforce hasn't taken ${held.n === 1 ? "a message" : `${held.n} messages`} since ${etTime(isoOf(held.since))}. The app tries again every minute. Until then, read them in Meta Business Suite.`, isoOf(held.since))
+      : skipped && t - skipped.at < 86_400
+      ? feed("app_social", "problem", `A message couldn't be saved in Salesforce, last ${etTime(isoOf(skipped.at))}, and the app won't try it again. Look for it in Meta Business Suite.`, isoOf(skipped.at))
+      : refused
+      ? feed("app_social", "problem", `Meta has refused the app's answers since ${etTime(isoOf(refused.at))}. The key may have ended or a permission may be gone: make a new key in Meta and save it in Cloudflare. Staff can still answer in Meta Business Suite.`, isoOf(refused.at))
+      : feed("app_social", "ok", "Messages are saved, and Meta hasn't refused an answer."));
   }
   // The daily clean-up (sessions, codes, storage count).
   const d = await getState(env, DAILY_RAN);

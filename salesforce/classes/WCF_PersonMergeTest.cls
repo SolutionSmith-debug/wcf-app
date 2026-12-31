@@ -293,16 +293,21 @@ private class WCF_PersonMergeTest {
         Id k = keep().Id, g = gone().Id;
         WCF_App_Feedback__c f = new WCF_App_Feedback__c(Member__c = g, From_Member__c = true, Kind__c = 'bug', Body__c = 'The page jumps', State__c = 'new');
         insert f;
+        // And a Facebook chat staff had linked to the record that goes.
+        WCF_Social_Chat__c s = new WCF_Social_Chat__c(Key__c = 'facebook|111|222', Platform__c = 'facebook', Sender__c = '222', Contact__c = g);
+        insert s;
         Id mid = (Id) ask(k, g, new Map<String, Object>()).get('id');
         approve(mid);
         Test.startTest();
         Map<String, Object> r = post('Asker', 'run', new Map<String, Object>{ 'id' => mid });
         System.assertEquals(200, r.get('_status'), String.valueOf(r));
         System.assertEquals(k, [SELECT Member__c FROM WCF_App_Feedback__c WHERE Id = :f.Id].Member__c);
+        System.assertEquals(k, [SELECT Contact__c FROM WCF_Social_Chat__c WHERE Id = :s.Id].Contact__c);
         r = post('Asker', 'undo', new Map<String, Object>{ 'id' => mid, 'reason' => 'They are two people after all' });
         Test.stopTest();
         System.assertEquals(200, r.get('_status'), String.valueOf(r));
         System.assertEquals(g, [SELECT Member__c FROM WCF_App_Feedback__c WHERE Id = :f.Id].Member__c);
+        System.assertEquals(g, [SELECT Contact__c FROM WCF_Social_Chat__c WHERE Id = :s.Id].Contact__c);
     }
 
     @IsTest
