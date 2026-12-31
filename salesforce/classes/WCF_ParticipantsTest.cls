@@ -70,20 +70,20 @@ private class WCF_ParticipantsTest {
 
     @IsTest static void aRowSaysWhereSomeoneStandsAndNothingElse() {
         Map<String, Object> r = read(WCF_AppTestRoles.runnerAsResponder());
-        Map<String, Map<String, Object>> by = byName(r);
-        System.assertEquals('Awaiting Cohort', by.get('PWaiting').get('status'));
-        System.assertEquals(String.valueOf(WCF_AppApi.todayEt().addDays(-30)), by.get('PWaiting').get('formOn'));
-        System.assertEquals('Declined', by.get('PDeclined').get('status'));
-        List<Object> classes = (List<Object>) by.get('PClassOnly').get('classes');
+        Map<String, Map<String, Object>> rowOf = byName(r);
+        System.assertEquals('Awaiting Cohort', rowOf.get('PWaiting').get('status'));
+        System.assertEquals(String.valueOf(WCF_AppApi.todayEt().addDays(-30)), rowOf.get('PWaiting').get('formOn'));
+        System.assertEquals('Declined', rowOf.get('PDeclined').get('status'));
+        List<Object> classes = (List<Object>) rowOf.get('PClassOnly').get('classes');
         System.assertEquals(2, classes.size());
         System.assertEquals('Participants Now', ((Map<String, Object>) classes[0]).get('name'), 'newest class first');
         System.assertEquals('Active', ((Map<String, Object>) classes[0]).get('status'));
-        System.assertEquals(String.valueOf(WCF_AppApi.todayEt()), by.get('PCheckinOnly').get('intakeOn'));
-        System.assertEquals('Application Submitted', by.get('PApplied').get('dogStage'));
-        System.assertEquals(new List<Object>{ true, false }, new List<Object>{ by.get('PApplied').get('dogProgram'), by.get('PApplied').get('hasDog') });
-        System.assertEquals(false, by.get('PResRecord').get('dogProgram'), 'a Resiliency record is not a dog application');
-        System.assertEquals(true, by.get('PPlaced').get('hasDog'));
-        System.assertEquals(new Set<String>{ 'personId', 'name', 'status', 'formOn', 'intakeOn', 'possibleDuplicate', 'classes', 'dogProgram', 'dogStage', 'hasDog' }, by.get('PWaiting').keySet());
+        System.assertEquals(String.valueOf(WCF_AppApi.todayEt()), rowOf.get('PCheckinOnly').get('intakeOn'));
+        System.assertEquals('Application Submitted', rowOf.get('PApplied').get('dogStage'));
+        System.assertEquals(new List<Object>{ true, false }, new List<Object>{ rowOf.get('PApplied').get('dogProgram'), rowOf.get('PApplied').get('hasDog') });
+        System.assertEquals(false, rowOf.get('PResRecord').get('dogProgram'), 'a Resiliency record is not a dog application');
+        System.assertEquals(true, rowOf.get('PPlaced').get('hasDog'));
+        System.assertEquals(new Set<String>{ 'personId', 'name', 'status', 'formOn', 'intakeOn', 'possibleDuplicate', 'classes', 'dogProgram', 'dogStage', 'hasDog' }, rowOf.get('PWaiting').keySet());
     }
 
     @IsTest static void aListThatIsCutShortSaysSo() {

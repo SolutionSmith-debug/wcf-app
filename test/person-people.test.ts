@@ -101,7 +101,7 @@ describe("the Participants list", () => {
   });
   it("says where someone stands in one line", () => {
     const say = (x: Partial<Participant>) => rowWords(withSteps([person("a", x)], TODAY)[0]);
-    expect(say({ status: "Enrolled", classes: [seat("Active")] })).toBe("In a class (Class 5).");
+    expect(say({ status: "Enrolled", classes: [seat("Active")] })).toBe("In a class: Class 5.");
     expect(say({ status: "Completed", dogProgram: true, dogStage: "Approved/Placed", hasDog: true })).toBe("Finished the course. Has a WCF dog.");
     expect(say({ dogProgram: true, dogStage: "Interview" })).toBe("Service dog program only. Service dog: Interview.");
     expect(say({ status: "Declined" })).toBe("Declined.");

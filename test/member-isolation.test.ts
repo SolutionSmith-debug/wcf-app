@@ -961,7 +961,7 @@ describe("a member sees their own record and nothing else", () => {
   it("a member's cookie opens nothing on the staff side, and a staff cookie nothing on the member side", async () => {
     const seen = salesforce();
     const a = await join(CONTACT_A, "ann@example.org");
-    const paths: [string, string][] = [["GET", "session"], ["GET", "home"], ["GET", "work"], ["GET", `person/${CONTACT_A}`], ["GET", `person/${CONTACT_B}`], ["POST", "people"], ["GET", "intake"],
+    const paths: [string, string][] = [["GET", "session"], ["GET", "home"], ["GET", "work"], ["GET", `person/${CONTACT_A}`], ["GET", `person/${CONTACT_B}`], ["POST", "people"], ["GET", "participants"],
       ["GET", "resiliency"], ["GET", "k9"], ["GET", "summary/resiliency"], ["GET", "systems"], ["GET", "staff"], ["POST", `outreach/${CONTACT_A}`], ["POST", `assign/${CONTACT_A}`],
       ["POST", `followup/${CONTACT_A}`], ["GET", "accounts/review"], ["POST", `accounts/invite/${CONTACT_B}`], ["POST", `accounts/review/${"x".repeat(43)}/close`],
       ["GET", "after-course/binders"], ["POST", "after-course/binders/a1PWK0000000AAAAAA"], ["GET", `after-course/person/${CONTACT_B}`]];

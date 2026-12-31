@@ -106,7 +106,7 @@ export function rowWords(p: ParticipantRow): string {
   // A step that takes in several statuses says which one it is, and a status the app doesn't know is read as Salesforce has it.
   const now = p.stage === "left" ? (p.status ? standingWords(p.status) : "Left their class") : p.stage === "other" && p.status ? standingWords(p.status) : s.now;
   const dog = p.hasDog ? "Has a WCF dog" : p.dogProgram && p.dogStage ? `Service dog: ${classWords(p.dogStage)}` : p.dogProgram && p.stage !== "dog" ? "Service dog program" : null;
-  return [mine?.name ? `${now} (${mine.name})` : now, dog].filter(Boolean).join(". ") + ".";
+  return [mine?.name ? `${now}: ${mine.name}` : now, dog].filter(Boolean).join(". ") + ".";
 }
 
 export const RECENT_DAYS = 14;
