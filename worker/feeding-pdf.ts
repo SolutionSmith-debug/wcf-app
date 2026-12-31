@@ -8,7 +8,7 @@ import { note, table } from "./giving-pdf";
 import { M, W } from "./pdf-pages";
 import { KIND_WORDS, type FoodItem } from "../src/lib/dog-foods";
 import { clock } from "../src/lib/training-weather";
-import { LB_PER_KG, NOT_ADVICE, bookSums, dayKcal, dayShare, mealWords, noExtras, oz, review, stateWords, timesOf, type FeedingBook, type FeedingDay, type FeedingPlan, type Share, type Span } from "../src/lib/feeding";
+import { HOW_WORKED_OUT, LB_PER_KG, bookSums, dayKcal, dayShare, mealWords, noExtras, oz, review, stateWords, timesOf, type FeedingBook, type FeedingDay, type FeedingPlan, type Share, type Span } from "../src/lib/feeding";
 
 const GREY = "#555555", RIGHT = W - M;
 const n0 = (n: number) => Math.round(n).toLocaleString("en-US"), n1 = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-US");
@@ -30,11 +30,11 @@ export function feedingPdf(t: FeedingRecord, span: Span, today: string): Uint8Ar
   p.field("Days logged", `${days.length} of ${span}`);
   p.field("Made on", longDate(today));
   p.y -= 6;
-  note(p, `For a visit to the vet. It is what was typed in the Warriors Choice Foundation app, and nobody has checked it against the dog or the food. ${NOT_ADVICE}`, 9.5, GREY);
+  note(p, `For a visit to the vet. It is what was typed in the Warriors Choice Foundation app, and nobody has checked it against the dog or the food. The plan is ${HOW_WORKED_OUT.charAt(0).toLowerCase()}${HOW_WORKED_OUT.slice(1)}`, 9.5, GREY);
 
   p.heading(plan ? `The plan since ${longDate(plan.startsOn)}` : "The plan", 13);
   if (plan && s) {
-    note(p, stateWords(plan, s, longDate));
+    note(p, stateWords(plan, s));
     p.field("Calories a day", s.target === null ? "Not worked out" : `${n0(s.target)}${plan.vetKcal !== null ? ", from their vet" : plan.factor !== null && s.resting !== null ? ` (${n0(s.resting)} at rest, times ${plan.factor})` : ""}`);
     p.field("Main food a day", s.mainG === null ? "No amount" : `${n0(s.mainG)} g (${n1(oz(s.mainG))} oz)`);
     if (s.mealsG) p.field("Each meal", `${mealWords(s.mealsG)}, ${plural(s.mealsG.length, "meal")} a day${s.rewardsG > 0 ? `, with ${n0(s.rewardsG)} g kept back for rewards` : ""}`);

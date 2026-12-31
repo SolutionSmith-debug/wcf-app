@@ -104,7 +104,7 @@ const Records = ({ rows, title, first, on, due }: { rows: DogRecord[]; title: st
         <table className="dtable">
           <caption className="sr-only">{title}</caption>
           <thead><tr><th scope="col">{first}</th><th scope="col">{on}</th><th scope="col">{due}</th></tr></thead>
-          <tbody>{shown.map((r) => <tr key={r.id}><td data-label={first}>{r.what ?? "Not recorded"}</td><td data-label={on}>{r.on ? shortDate(r.on) : "Not recorded"}</td><td data-label={due}>{r.due ? shortDate(r.due) : "None"}</td></tr>)}</tbody>
+          <tbody>{shown.map((r) => <tr key={r.id}><td data-label={first}>{r.what ?? "Not recorded"}</td><td data-label={on}>{r.on ? shortDate(r.on) : "Not recorded"}</td><td data-label={due}>{r.due ? shortDate(r.due) : "Not recorded"}</td></tr>)}</tbody>
         </table>
       )}
     </FirstRows>

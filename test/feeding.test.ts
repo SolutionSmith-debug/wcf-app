@@ -70,24 +70,24 @@ describe("a feeding plan", () => {
     for (const rewardKcal of [1000, 1200]) expect(planSums({ ...PLAN, treatOneG: null, vetKcal: 1000, rewardKcal })).toMatchObject({ ...HELD, state: "extras_over" });
   });
 
-  it("from a tenth of the day on, extras wait for a vet's look (T06)", () => {
+  it("from a tenth of the day on the amount still shows, and says what the handbook says (T06, changed by Seth)", () => {
     const p = { ...PLAN, treatOneG: null, vetKcal: 1000, rewardKcal: 120 };
-    expect(planSums(p)).toMatchObject({ ...HELD, state: "extras_share", share: 0.12 });
-    expect(planSums({ ...p, rewardKcal: 100 }).state).toBe("extras_share");
-    expect(planSums({ ...p, rewardKcal: 99 }).state).toBe("ready");
-    expect(planSums({ ...p, vetOn: "2026-12-20" })).toMatchObject({ state: "ready", mainKcal: 880 });
+    expect(planSums(p)).toMatchObject({ state: "ready", share: 0.12, mainKcal: 880 });
+    const says = (rewardKcal: number) => stateWords(p, planSums({ ...p, rewardKcal }));
+    expect([says(120), says(100)]).toEqual(["12%", "10%"].map((x) => `Extras are ${x} of the day\u2019s calories. WCF\u2019s handbook says to keep them under 10%.`));
+    expect(says(99)).toBe("Everything needed is filled in.");
   });
 
   it("a newborn never gets an amount, and a nursing dog only from a vet's own number (T07)", () => {
     expect(planSums({ ...PLAN, stage: "Neonate" })).toMatchObject({ ...HELD, resting: null, target: null, state: "newborn" });
-    expect(planSums({ ...PLAN, stage: "Neonate", vetKcal: 300, vetOn: "2026-12-20" })).toMatchObject({ ...HELD, state: "newborn" });
+    expect(planSums({ ...PLAN, stage: "Neonate", vetKcal: 300 })).toMatchObject({ ...HELD, state: "newborn" });
     expect(planSums({ ...PLAN, stage: "Breeding or nursing" })).toMatchObject({ ...HELD, target: null, state: "nursing" });
     expect(planSums({ ...PLAN, stage: "Breeding or nursing", vetKcal: 2600 })).toMatchObject({ state: "ready", target: 2600 });
   });
 
   it("raw food and a food that isn't complete for the stage never get an amount (T16)", () => {
-    for (const foodKind of ["Raw", "Freeze-dried raw"] as const) expect(planSums({ ...PLAN, foodKind, vetKcal: 1400, vetOn: "2026-12-20" }), foodKind).toMatchObject({ ...HELD, state: "raw" });
-    expect(planSums({ ...PLAN, complete: false, vetOn: "2026-12-20" })).toMatchObject({ ...HELD, state: "not_complete" });
+    for (const foodKind of ["Raw", "Freeze-dried raw"] as const) expect(planSums({ ...PLAN, foodKind, vetKcal: 1400 }), foodKind).toMatchObject({ ...HELD, state: "raw" });
+    expect(planSums({ ...PLAN, complete: false })).toMatchObject({ ...HELD, state: "not_complete" });
   });
 
   it("how much a dog works is written down and never changes a number", () => {
@@ -95,11 +95,13 @@ describe("a feeding plan", () => {
   });
 
   it("every reason for no amount has its own words, and none of them is an amount", () => {
-    const all: PlanState[] = ["food_recalled", "food_hold", "newborn", "nursing", "raw", "incomplete", "not_complete", "extras_blank", "treats", "extras_over", "rewards_over", "extras_share", "ready"];
-    const words = all.map((state) => stateWords(BLANK_PLAN, { ...planSums(PLAN), state }, (d) => d));
+    const all: PlanState[] = ["food_recalled", "food_hold", "newborn", "nursing", "raw", "incomplete", "not_complete", "extras_blank", "treats", "extras_over", "rewards_over", "ready"];
+    const words = all.map((state) => stateWords(BLANK_PLAN, { ...planSums(PLAN), state }));
     expect(new Set(words).size).toBe(all.length);
     expect(words.join(" ")).not.toMatch(/\d+ ?g\b|undefined|null/);
-    expect(stateWords(BLANK_PLAN, planSums(BLANK_PLAN), (d) => d)).toMatch(/life stage, weight, energy factor/);
+    expect(stateWords(BLANK_PLAN, planSums(BLANK_PLAN))).toMatch(/life stage, weight, energy factor/);
+    // Nobody is asked to check a plan with a vet (Seth, Dec 31 2026). A nursing dog's number is a vet's own, and a newborn that isn't nursing is urgent.
+    all.forEach((state, i) => { if (state !== "nursing" && state !== "newborn") expect(words[i], state).not.toMatch(/\bvet/i); });
   });
 
   it("the next meal comes from the plan's own times", () => {

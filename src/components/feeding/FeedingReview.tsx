@@ -36,7 +36,7 @@ export function FeedingReviewTab({ name, book, record }: { name: string; book: P
             <p>
               {r.today + r.trend === 0 ? "No day stood out." : <><strong>{r.today > 0 && `${days(r.today)} to look into`}{r.today > 0 && r.trend > 0 && ", "}{r.trend > 0 && `${days(r.trend)} to keep an eye on`}.</strong> The daily log says why, day by day.</>}
             </p>
-            <p className="hint">Averages of what was logged. They don&rsquo;t say how {name} is doing: take them to your vet.</p>
+            <p className="hint">Averages of what was logged. They don&rsquo;t say how {name} is doing.</p>
           </>
         )}
       </Section>
