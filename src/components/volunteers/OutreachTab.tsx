@@ -23,7 +23,7 @@ export function OutreachTab() {
   const now = d.people.filter((p) => p.active), before = d.people.filter((p) => !p.active);
   return (
     <>
-      <p className="fresh">Volunteers with their own page in the app, where they record outreach and check off tasks. They have no Salesforce sign-in and see nothing about anyone in a program.</p>
+      <p className="fresh">Volunteers with their own page in the app, where they record outreach and check off tasks. They have no Salesforce sign-in and see no program records.</p>
       {(d.asks.length > 0 || now.length > 0) && <Asks d={d} onChanged={reload} />}
       <Section id="ov-people" title="Outreach volunteers" count={now.length}>
         {(d.totals.year.records > 0 || now.length > 0) && <Totals t={d.totals} />}

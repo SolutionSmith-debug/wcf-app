@@ -94,7 +94,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             member reported (never the message or who wrote it), post there as WCF (not your words), add, change or close a
             topic or group (never its name), change
             the community's settings (which switches are on, never the watch phrases), add or remove a note about someone&rsquo;s
-            volunteering (whose record, never the note), connect or disconnect an AI
+            volunteering (whose record, never the note), name or stop an outreach volunteer, give them a task or an inquiry, take one back or say WCF followed up (whose record, never the words), connect or disconnect an AI
             agent, or an agent you connected does something as you, with the record's ID and whether it worked. The log
             never holds notes, assessment
             scores, minutes, money or other content of a record. Entries are deleted after 12 months. WCF's Salesforce
@@ -165,6 +165,18 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             A volunteer&rsquo;s link opens that person&rsquo;s hours and certificate without a sign-in for 90 days, and can&rsquo;t be switched
             off sooner. Send it only to them. The activity log records that you made or emailed a link, made a certificate or decided on
             hours, and for whom, never the hours or what was done. AI agents get none of it.
+          </li>
+        </ul>
+        <h2>Outreach volunteers</h2>
+        <ul>
+          <li>
+            Super admins and community relations staff can name a volunteer who does outreach for WCF. That volunteer gets one more page in
+            their own app account, where they record who they reached and finish tasks. Staff read what they write there, with their
+            name. Outreach volunteers have no Salesforce sign-in and get no program records.
+          </li>
+          <li>
+            Those staff can hand a website, partner or volunteer inquiry to an outreach volunteer. The volunteer sees that person&rsquo;s name,
+            phone number, email address and message until they finish, give it back or staff take it back. Salesforce keeps who handed it over and when.
           </li>
         </ul>
         <h2>A participant&rsquo;s primary care doctor</h2>
@@ -527,7 +539,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Dates</strong>: when you created the account, last signed in and last changed your password, and which version of this notice you accepted.</li>
           <li><strong>Devices you signed in on</strong>, as random codes, for 90 days after you last used them, each with a rough name such as &ldquo;Safari on iPhone&rdquo; so you can tell them apart on your Account page. We don&rsquo;t keep the device&rsquo;s full details, its internet address or where it was.</li>
           <li><strong>Passkeys, if you add one</strong>: the public half of the key, when it was added and last used, and the rough name of the device it was added on. The private half, and your face or fingerprint, never leave your device. The passkey knows your account by a random code, not your name, email address or record ID. A new password, or signing out on every device, removes them all.</li>
-          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you sent or deleted an application, when you asked for a call, picked class dates or answered for a place in a class (not the dates), rated a session (not the rating), said you talked with your battle buddy or showed them your number (not who, or the number), saved a mailing address (not the address), added or changed your photo or your dog&rsquo;s (not the photo), changed, put up or took down your dog&rsquo;s emergency page, saved your dog&rsquo;s insurance or downloaded your dog&rsquo;s training record (never what any of them says), said Zoom works, signed up for or cancelled an event (not which one), said how you heard about WCF or your state (not the answer), saved your card for an event table (not the words), offered to volunteer (not your skills), sent or took back volunteer hours (not the hours or what you did), added, removed or signed in with a passkey or signed out one of your devices, when you saved or handed in a check-in and which one (never your answers), when you logged or took back a training session (not what you logged, or where) or set how a command is going (not which one, or the number), when you downloaded your training history (not what it says), when you asked for a one-on-one training session, asked for another time or called one off (not what about, or when), when you logged or took back a workout or your sets, saved or deleted a workout you built, added a WCF workout or program to yours, changed its days or took it off (not which one, or the days), started a lifting program over, joined or left a challenge, turned sharing your workout log on or off, or saved or took off a blood test (never what you did, for how long, how much you lifted, which challenge or program, or anything on the blood test), when you sent a result to the leaderboard, took one off or stopped showing its video (not which event, or the result), when you posted, replied, reported a post or took one back in the community (never the words), joined or left a group (not which one), turned private messages or the community email on or off, sent, reported or took back a private message, or blocked or unblocked someone (never the words, or who), and when we sent you a reminder or told you something is new (not what it was about), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
+          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you sent or deleted an application, when you asked for a call, picked class dates or answered for a place in a class (not the dates), rated a session (not the rating), said you talked with your battle buddy or showed them your number (not who, or the number), saved a mailing address (not the address), added or changed your photo or your dog&rsquo;s (not the photo), changed, put up or took down your dog&rsquo;s emergency page, saved your dog&rsquo;s insurance or downloaded your dog&rsquo;s training record (never what any of them says), said Zoom works, signed up for or cancelled an event (not which one), said how you heard about WCF or your state (not the answer), saved your card for an event table (not the words), offered to volunteer (not your skills), sent or took back volunteer hours (not the hours or what you did), recorded outreach, changed it or finished a task as an outreach volunteer (not what you wrote, or who you reached), added, removed or signed in with a passkey or signed out one of your devices, when you saved or handed in a check-in and which one (never your answers), when you logged or took back a training session (not what you logged, or where) or set how a command is going (not which one, or the number), when you downloaded your training history (not what it says), when you asked for a one-on-one training session, asked for another time or called one off (not what about, or when), when you logged or took back a workout or your sets, saved or deleted a workout you built, added a WCF workout or program to yours, changed its days or took it off (not which one, or the days), started a lifting program over, joined or left a challenge, turned sharing your workout log on or off, or saved or took off a blood test (never what you did, for how long, how much you lifted, which challenge or program, or anything on the blood test), when you sent a result to the leaderboard, took one off or stopped showing its video (not which event, or the result), when you posted, replied, reported a post or took one back in the community (never the words), joined or left a group (not which one), turned private messages or the community email on or off, sent, reported or took back a private message, or blocked or unblocked someone (never the words, or who), and when we sent you a reminder or told you something is new (not what it was about), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
           <li><strong>Counts of recent tries</strong>, so someone guessing passwords is slowed down, and so a stuck button can't send the same request over and over. These use your email address, internet address or account, scrambled one way, and are deleted within two days.</li>
         </ul>
         <h2>If you create an account without an invitation</h2>
@@ -681,6 +693,15 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             WCF hours for work outside an event: the day, how long, the kind of work, where, and what you did. WCF staff who look
             after volunteers approve them, change them or leave them out. Only you and WCF staff see them. Your certificate of service hours is
             made when you download it, and goes to nobody else unless you or WCF, for you, pass it on.
+          </li>
+          <li>
+            <strong>Outreach for WCF</strong>: if WCF asks you to do outreach, you get an Outreach page. What you write there (who you
+            reached, when, how it went, your notes, and your tasks) is saved in WCF&rsquo;s Salesforce with your name, and WCF staff who look after volunteers read it.
+            What you take off leaves the app, and Salesforce keeps it, marked as removed. If WCF hands you an inquiry, use that person&rsquo;s details only to answer them.
+          </li>
+          <li>
+            <strong>If you write to WCF about volunteering or a partnership</strong>, or with a question, WCF staff may ask a volunteer who does outreach for WCF
+            to answer you. That volunteer sees your name, phone number, email address and message until it&rsquo;s answered. If WCF knows you&rsquo;re in a program, only staff answer you.
           </li>
           <li>
             <strong>Your own link for volunteer hours</strong>: WCF can send you a link that opens your hours and certificate without an

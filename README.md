@@ -310,6 +310,11 @@ Staff with `WCF_Volunteer_Staff` see on **Event sign-ups** who signed up for whi
 policies, and add notes on how each person did and what kinds of event to ask them to first. The kinds are the `Prioritize_For__c` values in
 Salesforce. When WCF changes its volunteer policies page, change `VOLUNTEER_TERMS.version` in `src/lib/member-events.ts`.
 
+## Outreach volunteers
+Staff who look after volunteers (super admins and the community relations track) name a volunteer on **Volunteers > Outreach**. That person gets an **Outreach** page in their own app account, with no Salesforce sign-in: they record who they
+reached, finish tasks, and ask WCF to follow up. From an open website, partner or volunteer inquiry, staff press **Hand to a volunteer** to give it to one of them. There is no setting to turn on: the page exists for whoever is named.
+Someone without an account is invited from their outreach page. Nothing here sends an email except that invitation.
+
 ## Ads and website results
 Super admins and the community relations track see what WCF's ads cost and brought in, and visits to the website, at
 **Community > Ads and website results** (`/ads`, `worker/marketing.ts`). It only reads and saves nothing. Each source fills in
