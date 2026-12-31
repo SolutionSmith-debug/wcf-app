@@ -7,14 +7,15 @@ import { OutLink, useMemberRead } from "./parts";
  * and what the seven weeks cover. Open for someone still waiting for a class, folded for everyone else. The wording
  * follows WCF's approved program overview; the week titles and workbook come from Salesforce, the same ones the
  * reminder emails use. scheduled = their class dates are on the page above, with the week titles and the workbook.
+ * book: the workbook is the one in the app (Seth, Dec 31 2026), so the July 2026 PDF is offered only where that is switched off.
  */
-export function AboutCourse({ open, scheduled, onEnd }: { open: boolean; scheduled: boolean; onEnd: (why: string) => void }) {
+export function AboutCourse({ open, scheduled, book, onEnd }: { open: boolean; scheduled: boolean; book: boolean; onEnd: (why: string) => void }) {
   return (
     <section className="panel" aria-labelledby="about-h">
       <details open={open}>
         <summary><h2 id="about-h">About the course</h2></summary>
         <p>The Resiliency Program is a seven-week course for combat veterans and first responders, developed by Warriors Choice Foundation. Small groups meet live on Zoom, led by people who have served. It&rsquo;s peer support and education. It&rsquo;s free, and it isn&rsquo;t medical treatment or crisis care.</p>
-        {!scheduled && <Weeks onEnd={onEnd} />}
+        {!scheduled && <Weeks book={book} onEnd={onEnd} />}
         <h3>How it works</h3>
         <ul className="plain-list">
           <li>One live session a week for seven weeks, on Zoom. This page shows your dates and time once you&rsquo;re in a class.</li>
@@ -29,7 +30,7 @@ export function AboutCourse({ open, scheduled, onEnd }: { open: boolean; schedul
 }
 
 /** The week titles and the workbook, for someone whose dates aren't on the page yet. */
-function Weeks({ onEnd }: { onEnd: (why: string) => void }) {
+function Weeks({ book, onEnd }: { book: boolean; onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.course, onEnd);
   const c = r.data;
   return (
@@ -49,7 +50,8 @@ function Weeks({ onEnd }: { onEnd: (why: string) => void }) {
           ))}
         </ol>
       )}
-      {c?.workbookUrl && <p>The workbook goes with each week&rsquo;s session. <OutLink className="go" href={c.workbookUrl} what="PDF, opens in a new tab">Download the workbook</OutLink></p>}
+      {book && <p>Each week has a workbook, here in the app. It opens once you&rsquo;re in a class.</p>}
+      {!book && c?.workbookUrl && <p>The workbook goes with each week&rsquo;s session. <OutLink className="go" href={c.workbookUrl} what="PDF, opens in a new tab">Download the workbook</OutLink></p>}
     </>
   );
 }

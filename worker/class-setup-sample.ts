@@ -57,7 +57,7 @@ export function sampleWaiting(id: string) {
   const r = ROWS.find((x) => x.id === id);
   if (!r) throw new SalesforceError("not_found", "no such sample");
   const line = r.status === "Planned" && r.time ? lineFor(r) : [], open = Math.max(0, r.capacity - out(r).held);
-  return { cohort: id, people: line.slice(0, open).map((p) => ({ id: p.id, name: p.name, since: p.since() })), others: Math.max(0, line.length - open) };
+  return { cohort: id, people: line.slice(0, open).map((p) => ({ id: p.id, name: p.name, since: p.since() })), others: Math.max(0, line.length - open), noEmail: 1 };
 }
 export function samplePlace(b: { cohort: string; stamp: string; person: string }) {
   const r = ROWS.find((x) => x.id === b.cohort), z = r && run(r.id);
