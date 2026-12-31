@@ -132,7 +132,7 @@ export function nameFor(first: string, taken: string[]): string {
 
 export const datesSet = (c: SetupRow): boolean => c.dates.every((d) => d !== null) && !!c.time && !!c.minutes;
 export const classOver = (c: SetupRow, today: string): boolean => c.status !== "Planned" && c.status !== "Active" || (c.dates[6] !== null && c.dates[6] < today);
-/** When the reminder for a class day goes out, and a class starts by itself: one flow in Salesforce (WCF_Session_Reminder), at this time for every class. */
+/** When the reminder for a class day goes out, and a class starts by itself: one flow in Salesforce (WCF_Session_Reminder), at this time for every class. My class says the hour in words too (ClassPage.tsx). */
 export const REMINDER_AT = "17:00";
 /** A class at 5 PM or earlier has begun by the time its reminder goes out. */
 export const reminderLate = (c: SetupRow): boolean => c.time !== null && c.time <= REMINDER_AT;

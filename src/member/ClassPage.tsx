@@ -100,7 +100,7 @@ function CohortParts({ k, here, workbook, book, buddy, onEnd }: { k: Cohort; her
               {bookLink && <p>{bookLink}</p>}
             </>
           )}
-          <p className="hint after">WCF also emails you a reminder two hours before each session.</p>
+          <p className="hint after">WCF also emails you a reminder at 5 PM Eastern on the day of each session.</p>
         </section>
       )}
 

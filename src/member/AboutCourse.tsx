@@ -19,7 +19,7 @@ export function AboutCourse({ open, scheduled, book, onEnd }: { open: boolean; s
         <h3>How it works</h3>
         <ul className="plain-list">
           <li>One live session a week for seven weeks, on Zoom. This page shows your dates and time once you&rsquo;re in a class.</li>
-          <li>Zoom emails you a personal link to join, and WCF emails you a reminder two hours before each session.</li>
+          <li>Zoom emails you a personal link to join, and WCF emails you a reminder on the day of each session.</li>
           <li>After the first week, you&rsquo;ll be placed on a small team.</li>
           <li>Short check-ins at the end of the course, 30 and 60 days later, and at 3, 6, 12, 18 and 24 months show how you&rsquo;re doing over time. WCF emails you when each one opens, and you fill it in here on your Check-in page.</li>
           <li>Can&rsquo;t make a session? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> ahead of time.</li>
