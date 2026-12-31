@@ -1088,6 +1088,21 @@ const memberSteps = (t) => [
     await t.page.locator("form label.check").first().click();
     await t.page.waitForSelector("form textarea");
   }],
+  ["/member (someone new: the intake still to do)", async () => {
+    await t.go("/api/member/sample/new");
+    await t.go("/member");
+    await t.page.waitForSelector("text=Next: your intake check-in.");
+  }],
+  ["/member/class (someone new: no class yet)", async () => {
+    await t.go("/api/member/sample/new");
+    await t.go("/member/class");
+    await t.page.waitForSelector("text=Go to your intake check-in");
+  }],
+  ["/member/class/workbook/3 (someone new: opens with a class)", async () => {
+    await t.go("/api/member/sample/new");
+    await t.go("/member/class/workbook/3");
+    await t.page.waitForSelector("text=See what the course covers");
+  }],
   ["/member/class (a place held for someone waiting)", async () => {
     await t.go("/api/member/sample/waiting");
     await t.go("/member/class");

@@ -12,6 +12,9 @@ describe("the Resiliency journey", () => {
     expect(bar(resiliencyJourney("interest", []))).toBe("Interest:done Intake:now Class:ahead Graduate:ahead 30 & 60 days:ahead");
     expect(resiliencyJourney("interest", [])!.link).toBeNull();
     expect(resiliencyJourney("invited", [])).toMatchObject({ now: "Next: your intake check-in.", link: { href: "/member/checkin" } });
+    // An account from the interest form: the intake is open already, so nobody is told to wait for an invitation to it.
+    expect(resiliencyJourney("interest", [], true)).toEqual(resiliencyJourney("invited", []));
+    expect(resiliencyJourney("waiting", [], true)).toEqual(resiliencyJourney("waiting", []));
     expect(nowAt(resiliencyJourney("waiting", []))).toEqual(["Class"]);
     expect(resiliencyJourney("waiting", [])!.now).toContain("a place in a class");
     expect(resiliencyJourney("class", [])).toMatchObject({ now: "Now: your class.", link: { href: "/member/class" } });

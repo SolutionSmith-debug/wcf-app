@@ -213,6 +213,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 ## My steps (Seth, Dec 23 2026)
 - One order: what's coming up (a graduate's page opens with the finish, `Finish.tsx`; a dog handler's doesn't), practice for a dog handler (`QuickPractice.tsx`), one To do list, then where they are. Anything a member has to do is
   a line in `src/lib/steps.ts`, soonest first, never a block of its own. If a read fails the list says so, never "nothing to do".
+- Someone with no class yet (Seth, Dec 31 2026: "the resiliency tabs display properly for someone who is not yet a part of a cohort"): their account is the invitation to the intake, so it is on To do as soon as it can be
+  filled in (`WCF_MemberApi.intakeOpen`), also before anyone sends it. It has one name everywhere, "Intake check-in". A page that needs a class says when it opens, never that it can't be shown
+  (`none` from `useMemberRead`). Look at a change to these pages as `/api/member/sample/new` as well.
 - "Email me my link" (`POST /api/member/makeup-link`, Apex `WCF_MemberMakeupLink`) sends a member's own open make-up email again. The link is
   never in the app or its answers; the route takes the week only.
 
@@ -431,7 +434,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Choice Foundation", never a staff name.
 - A Google Chat notice (Seth, Dec 29 2026: "Let's add the Google Chat alert"; `worker/chat.ts`, `WCF_ChatAlerts.community`) goes to the safety space, and pings it, when a post matches a watch phrase or is
   reported, or a private message is reported: how many of each and a link, once for each. Never the words, the phrase, the reason, the space or who. It doesn't change what members are told: nobody watches the community.
-  On a sandbox it says "Test site:", pings nobody and leaves out what was waiting at its first look.
+  On a sandbox every notice, high-risk results and call requests too, says "Test site:" and pings nobody, because it lands in the same real space. This one also leaves out what was waiting at its first look.
 - A moderator never decides on a post they wrote as a participant. Agents never get community posts. The audit log gets
   post, reply, report, show, hide and its picked reason: never the words, the watch phrases or who wrote to whom. It keeps who sent a report (Seth, Dec 27 2026:
   "let's keep it, but only visible to the appropriate staff"): Systems leaves that off unless the person looking is a community moderator.

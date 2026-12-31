@@ -15,7 +15,7 @@ import { draftsOf, type Drafts } from "./book-drafts";
 import { Sure, SupportNote, useActs, whichDay } from "./forum-parts";
 import { Message, OutLink, useMemberRead } from "./parts";
 import { BranchCues, CarriedForward, WeekCheck, callHere, useSession } from "./WeekParts";
-import { BookFrontPage, WholeBookPage, useOpened } from "./WorkbookGuide";
+import { BookFrontPage, NoClass, WholeBookPage, useOpened } from "./WorkbookGuide";
 
 type Slide = { n: number; title: string };
 /** Once at the top, never under a box (Seth, Dec 24 2026). */
@@ -37,7 +37,7 @@ function bookError(e: unknown): string {
 
 /** One lesson's workbook: what WCF asks, what this member wrote, and the words in every box they haven't saved yet. */
 export interface Book {
-  side: Side; n: number; page: WorkbookPage | null; problem: "off" | "down" | null; retry: () => void; entries: WorkbookEntry[];
+  side: Side; n: number; page: WorkbookPage | null; problem: "off" | "down" | null; none: boolean; retry: () => void; entries: WorkbookEntry[];
   /** The entries, and the one just removed still in its place, so "Removed." shows where it was. */
   rows: WorkbookEntry[]; gone: string | null;
   busy: boolean; msg: { ok: boolean; text: string } | null; support: number;
@@ -81,7 +81,7 @@ export function useBook(side: Side, n: number, onEnd: (why: string) => void): Bo
       return "Removed.";
     });
   };
-  return { side, n, page: r.data, problem: r.problem, retry: r.retry, entries, rows, gone, busy, msg, support, at, save, remove, drafts: useMemo(() => draftsOf(`${side}-${n}`), [side, n]) };
+  return { side, n, page: r.data, problem: r.problem, none: r.none, retry: r.retry, entries, rows, gone, busy, msg, support, at, save, remove, drafts: useMemo(() => draftsOf(`${side}-${n}`), [side, n]) };
 }
 
 function Down({ book }: { book: Book }) {
@@ -320,12 +320,12 @@ function WeekBookPage({ week, onEnd }: { week: number; onEnd: (why: string) => v
       )}
       <h1>Week {week} workbook</h1>
       {page?.title && <p className="lede">{page.title}</p>}
-      {!call && <nav className="book-weeks" aria-label="Weeks">
+      {!call && !book.none && <nav className="book-weeks" aria-label="Weeks">
         {lessonsOf("class").map((w) => <a key={w} href={lessonHref("class", w)} onClick={onLink} className="chip" aria-current={w === week ? "page" : undefined}><span className="sr-only">Week </span>{w}</a>)}
       </nav>}
       {!page && !book.problem && <p className="empty">Loading…</p>}
       {book.problem === "off" && <p className="notice-plain">Your workbook will open here soon.</p>}
-      <Down book={book} />
+      {book.none ? <NoClass /> : <Down book={book} />}
       {page && (
         <>
           {session.line}

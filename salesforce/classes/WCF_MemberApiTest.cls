@@ -67,9 +67,13 @@ private class WCF_MemberApiTest {
 
     static Object intakeOpen(Id cid) { return track(home(cid), 'resiliency').get('intakeOpen'); }
 
-    @IsTest static void anOpenIntakeWaitsOnlyForSomeoneInvitedWhoHasNotHandedItIn() {
+    @IsTest static void anOpenIntakeWaitsForSomeoneComingInWhoHasNotHandedItIn() {
         Contact one = who('MemberApiOne'), two = who('MemberApiTwo');
-        System.assertEquals(false, intakeOpen(one.Id), 'nobody has invited them yet');
+        System.assertEquals(false, intakeOpen(one.Id), 'no interest in Resiliency on their record');
+        // The website's interest form came in and they made their account: nobody has to send the intake as well.
+        update new Contact(Id = one.Id, Interest_Status__c = 'Interested', Interest_Date__c = Date.today());
+        System.assertEquals(true, intakeOpen(one.Id));
+        System.assertEquals('interest', track(home(one.Id), 'resiliency').get('stage'));
         update new List<Contact>{
             new Contact(Id = one.Id, Interest_Status__c = 'Intake Invited', Intake_Invited_On__c = Date.today()),
             new Contact(Id = two.Id, Interest_Status__c = 'Intake Invited', Intake_Invited_On__c = Date.today())

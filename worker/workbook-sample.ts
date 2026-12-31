@@ -174,6 +174,8 @@ export function sampleMemberWorkbook(path: string, contactId: string, b: Record<
     const e = mine.find((x) => x.prompt === p.id);
     return e || p.shown ? [{ n: p.n, asked: p.text, text: e?.text ?? null }] : [];
   });
+  // As in Salesforce: the class side is for someone in a class, or who finished one. Sample Ids ending in 2 are in none.
+  if (contactId.endsWith("2") && (path === "/book" || b.side === "class")) throw new SampleStop(404, "not_found");
   if (path === "/book") {
     return out({
       weeks: [1, 2, 3, 4, 5, 6, 7].map((w) => ({ n: w, title: titleOf("class", w) })), reading: everythingToRead(false), carried: mineAgain(), missing: 0,

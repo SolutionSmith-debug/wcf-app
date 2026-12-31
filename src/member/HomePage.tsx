@@ -122,7 +122,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
 
 type Track = MemberHome["tracks"][number];
 const journeyOf = (t: Track, training: TrainingCount | null): Journey | null =>
-  t.key === "resiliency" ? resiliencyJourney(t.stage as ResStage | null, t.followUps) : dogJourney(t.stage as DogStage | null, training);
+  t.key === "resiliency" ? resiliencyJourney(t.stage as ResStage | null, t.followUps, t.intakeOpen) : dogJourney(t.stage as DogStage | null, training);
 
 /** A bar for each program, one line for a program that's finished, and every step with its date one press away. */
 function WhereYouAre({ tracks, training }: { tracks: Track[]; training: TrainingCount | null }) {
