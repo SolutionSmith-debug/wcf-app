@@ -10,7 +10,7 @@ import type { WorkItem } from "./types";
  * are assigned to, or by role.
  */
 export const TODO_TRACKS = [
-  /** What another staff member asked for in Team chat: of them, or of what they look after. Always first. */
+  /** What another staff member asked for in Team chat, and the times members booked: with them, or with what they look after. Always first. */
   { key: "team", label: "Asked of you" },
   { key: "resiliency", label: "Resiliency" },
   { key: "k9", label: "Service dog" },
@@ -24,6 +24,7 @@ interface AreaInfo { track: TodoTrack; label: string; one: string; many: string;
 /** Each kind of work: its track, what it is called (as a heading, and after a number), and the page where it is done. In the order shown when nothing is late. */
 const AREAS = {
   asks: { track: "team", label: "Asks in Team chat", one: "ask in Team chat", many: "asks in Team chat", page: "Team chat", href: "/team-chat?show=me" },
+  bookings: { track: "team", label: "Bookings", one: "booking today or to finish", many: "bookings today or to finish", page: "Bookings", href: "/calendar?tab=bookings" },
   followups: { track: "resiliency", label: "Follow-ups", one: "follow-up", many: "follow-ups", page: "All follow-ups", href: "/work?filter=all" },
   unreached: { track: "resiliency", label: "Couldn’t reach them", one: "person we couldn’t reach", many: "people we couldn’t reach", page: "everyone we couldn’t reach", href: "/work?filter=unreached" },
   accounts: { track: "resiliency", label: "App accounts to approve", one: "app account to approve", many: "app accounts to approve", page: "Participants", href: "/people#accounts" },

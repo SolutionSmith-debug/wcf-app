@@ -41,7 +41,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   AES-GCM encrypted), staff profiles (name, login, linked record) with scrambled PINs, who wrote which Team chat message and whose a time entry is (never the words or a note), one-time OAuth state, member accounts (hashed password, hashed email
   address, Salesforce Contact Id, passkey public keys), member sessions, known devices, short-lived codes,
   invitations (and, for a sign-up staff have to check, the name typed, encrypted until it's settled), slow-down counts, held emails (encrypted), Facebook and Instagram messages Salesforce can't take yet (encrypted, a week at most), photo and video storage counts, staff
-  last-visit times ("since you were last here"), the QuickBooks and Google mail connections' encrypted keys and an audit log. No copies of people's records. Drafts of member forms go to Salesforce, not D1.
+  last-visit times ("since you were last here"), the QuickBooks, Google mail and Google Calendar connections' encrypted keys and an audit log. No copies of people's records. Drafts of member forms go to Salesforce, not D1.
 - R2 (`MEDIA`) holds dog handlers' training photos and videos, the videos on sponsorships and on community posts from WCF, and proof
   for the leaderboard until someone decides on it (or while its member shows the video), only (too big for Salesforce). Each has a
   `WCF_Handler_Upload__c` or `WCF_Sponsor_Media__c` record in Salesforce that decides who sees it; receipts and dog records are
@@ -770,6 +770,21 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - With every column a list scrolls in its own frame (`.road-sheet`), its headings and first column staying put, and shows all its rows. The shorter table becomes blocks where its panel is narrow (`.road-box`). Real text is long: try a
   change with long words at 1100 pixels too.
 - Never an agent tool, no export, no emails. The audit log gets the record and the step: never a word, a name or a number from a line.
+
+## Booking a time, and WCF's calendar (Seth, Dec 31 2026: "Add scheduler function for users and Google calendar for back office")
+- Members: `/member/book` (`worker/member-booking.ts`, `src/member/BookPage.tsx`, Apex `WCF_MemberBookings`), for every account, volunteers and donors too. Off unless `MEMBER_BOOKING` is "1". Staff: `/calendar`
+  (`src/pages/CalendarPage.tsx`, `src/components/calendar/`, `worker/bookings.ts`, Apex `WCF_AppBookings`), with tabs Calendar, Bookings, What can be booked and Google Calendar. Shared rules: `WCF_Bookings`, `src/lib/booking.ts`.
+- `WCF_Bookings` alone says which times are open: a kind's weekly hours (Eastern), the notice it needs, closed times, and one booking at a time for each team. It works a time out again as somebody books it. Every member hears the
+  same "taken": never who else booked, who at WCF will call, or why nothing is open. One of each kind and three in all. A phone booking needs a phone number on file.
+- A track works its own bookings, any admin leadership's and what can be booked; the Class facilitator track has none of it, and nobody gets their own. What someone wrote shows on Bookings only: never on the calendar, in `/work`
+  (area `bookings`: today's, and ones nobody said the outcome of), an email, Google or the log. A watch phrase only shows the writer the crisis lines. "They missed it" is not a sign of how someone is and makes no follow-up.
+- Zoom links are the kind's own, pasted by an admin, and only one that joins. The app makes no Zoom meetings here.
+- Emails (booked, moved, cancelled by WCF, a reminder the day before; `worker/booking-mail.ts`) have a switch of their own, `BOOKING_MAIL`: only with Seth's yes. Never what kind of booking or a program.
+- Google (Seth, same day, about a shared WCF calendar: "There isn't one yet"): the app makes one, "WCF Team Room" (`worker/google-calendar.ts`), in the WCF account an admin connects. It asks Google for `calendar.app.created` only, so
+  it can't see anyone's own calendar: never ask for more. It uses the same Google app as our email, `GOOGLE_MAIL_CLIENT_ID`. What it puts there says what and when, never who, because people carry that calendar on their phones.
+- Salesforce goes to Google, never back: something on Google never opens or closes a time ("Close booking during this" is a person's press), and a line of ours changed there is put right within the hour. What staff add stays theirs.
+  It emails nobody. A Private event never goes on either calendar.
+- Never an agent tool, no export. The log gets the record and the step: never a day, a note or a title.
 
 ## Feedback (Seth, Dec 29 2026: "a feedback tab where people can submit a bug report, feedback, or suggestions", "for all users")
 - One form (`src/components/FeedbackForm.tsx`, `src/lib/feedback.ts`) on `/member/feedback` (`worker/member-feedback.ts`, Apex `WCF_MemberFeedback`), for every account, volunteers and donors too, and on `/feedback` for all staff,

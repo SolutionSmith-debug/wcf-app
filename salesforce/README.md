@@ -563,6 +563,18 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - `WCF_AppTodo` shows admins how many are new (area `feedback`).
 - Deploy order: the object, the three classes with `WCF_AppTodo`, `WCF_FeedbackTest`, `WCF_AppTodoTest` and `WCF_PersonMergeTest`, then the class access in `permissionsets/WCF_App_User` and `permissionsets/WCF_Member_Service`.
 
+## Booking a time, and the Calendar page (Seth, Dec 31 2026)
+- **WCF_MemberBookings**: `/wcfmemberbookings/v1/*`, the member service user only. GET `mine`, `times?kind=[&moving=]`; POST `book`, `move`, `cancel`. For the app itself: GET `google` (what goes on WCF's Google calendar, naming
+  nobody) and POST `remind` (the day-before reminders, each given out once).
+- **WCF_AppBookings**: `/wcfapp/v1/bookings/*`. GET `calendar?from=&to=`, `list`, `setup`; POST `settle`, `cancel`, `move`, `kind`, `close`, `reopen`. A track gets its own bookings, any admin (`WCF_Admins`) leadership's and `kind`, a class
+  facilitator none, and nobody their own. `waiting()` gives `WCF_AppTodo` the area `bookings`.
+- **WCF_Bookings** holds what both share. It alone says which times are open. Booking and moving lock that team's kinds first, so two people can't get one time.
+- **WCF_Booking_Kind__c**: something to book, with its weekly hours. **WCF_Booking__c**: one booking (`Contact__c` follows a record merge and its undo). **WCF_Booking_Closed__c**: a time nothing can be booked. All are private with no object or
+  field access for anyone, so they are reached only through the classes. A Salesforce administrator can still read them.
+- A change says what the page last saw, so two people can't undo each other. `Save_Key__c` keeps a press that was sent twice from booking twice.
+- Deploy order: the three objects, the three classes with `WCF_AppTodo`, then `WCF_BookingsTest`, `WCF_AppTodoTest`, `WCF_AppTracksTest` and `WCF_PersonMergeTest`, then the class access in `permissionsets/WCF_App_User` and
+  `permissionsets/WCF_Member_Service`.
+
 ## Documents for dogs and programs (Seth, Dec 31 2026)
 - **WCF_AppDocuments**: `/wcfappdocs/v1/*`. GET `list?place=` (dogs, resiliency, k9 or community), `dog?place=`, `file?place=&doc=&version=`; POST `add` and `newer` (the file is the body), `save`, `off`, `back`. Every answer to a
   change is the whole list. A dog's documents need what `WCF_Handler_Uploads` gives; a program's need its track, or no track and that program's records (`WCF_AppTracks.opens`). Checked on every call; then files are read

@@ -117,6 +117,10 @@ export interface Env {
   PUBMED_CONTACT?: string;
   /** Secret, optional: WCF's free PubMed key. Without one PubMed counts requests by network address, which a Worker shares with others. */
   PUBMED_KEY?: string;
+  /** "1" = members can book a call with WCF (worker/member-booking.ts). Only once WCF_Bookings, WCF_MemberBookings, WCF_AppBookings and their three objects are in that org. */
+  MEMBER_BOOKING?: string;
+  /** "1" = the emails about a booked time go out (worker/booking-mail.ts). They reach real people: only with Seth's yes. */
+  BOOKING_MAIL?: string;
   /** "1" = the member's Fitness page is in the app (worker/fitness.ts). Only once WCF_MemberFitness, WCF_MemberWorkouts, WCF_AppFitness and their objects are in that org. */
   MEMBER_FITNESS?: string;
   /** "1" = members can keep their blood work in the app (worker/labs.ts). Only once WCF_Labs, WCF_MemberLabs, WCF_AppLabs and their two objects are in that org. */

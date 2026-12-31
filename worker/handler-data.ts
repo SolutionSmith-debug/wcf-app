@@ -39,7 +39,7 @@ const SF_ID = /^[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?$/;
 const SAMPLE = /^a0XSAMPLE[0-9]{7}$/;
 const KEY = /^handler\/[0-9a-f-]{36}$/;
 
-interface Ref { p: "dog" | "up" | "pr" | "os" | "ht"; c: string; i: string; k?: string; t?: string; x: number }
+interface Ref { p: "dog" | "up" | "pr" | "os" | "ht" | "bk" | "bd"; c: string; i: string; k?: string; t?: string; x: number }
 export interface DogRef { id: string }
 export interface UploadRef { id: string; storageKey: string | null; type: string | null }
 
@@ -90,6 +90,18 @@ export async function openSessionRef(env: Env, contactId: string, ref: unknown):
 export async function openHeatRef(env: Env, contactId: string, ref: unknown): Promise<{ id: string } | null> {
   const r = await readRef(env, "ht", contactId, ref);
   return r ? { id: r.i } : null;
+}
+
+/** Booking a time with WCF (member-booking.ts): something they can book, and one of their own bookings with what kind it is. */
+export const bookingKindRef = (env: Env, contactId: string, id: string): Promise<string> => makeRef(env, { p: "bk", c: contactId, i: id });
+export const bookingRef = (env: Env, contactId: string, id: string, kindId: string): Promise<string> => makeRef(env, { p: "bd", c: contactId, i: id, t: kindId });
+export async function openBookingKindRef(env: Env, contactId: string, ref: unknown): Promise<{ id: string } | null> {
+  const r = await readRef(env, "bk", contactId, ref);
+  return r ? { id: r.i } : null;
+}
+export async function openBookingRef(env: Env, contactId: string, ref: unknown): Promise<{ id: string; kindId: string } | null> {
+  const r = await readRef(env, "bd", contactId, ref);
+  return r && typeof r.t === "string" && (SF_ID.test(r.t) || SAMPLE.test(r.t)) ? { id: r.i, kindId: r.t } : null;
 }
 
 /** A new key for a photo or video in app storage. It says nothing about who sent it. */

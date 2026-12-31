@@ -33,7 +33,7 @@ export const mayTake = (track: TrackKey | null, reason: string): boolean => !tra
 /** Someone who only runs classes (Seth and A.J., Dec 28 2026) does none of the work before one: no follow-ups, people, alerts or approvals. Team chat and Feedback are for all staff. */
 const FACILITATORS = ["home", "teamChat", "time", "feedback"];
 /** Pages everyone has, and the ones each track adds. By route name; a page left out here is simply not offered. */
-const EVERYONE = ["home", "teamChat", "social", "work", "alerts", "summary", "people", "time", "feedback", "approvals", "agents"];
+const EVERYONE = ["home", "teamChat", "calendar", "social", "work", "alerts", "summary", "people", "time", "feedback", "approvals", "agents"];
 const PAGES: Record<TrackKey, string[]> = {
   resiliency: ["resiliency", "dropoff", "weeklyChecks", "workbook", "documents"],
   facilitator: ["runClass", "workbook"],

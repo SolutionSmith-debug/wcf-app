@@ -27,7 +27,8 @@
   //   SHOP_PRODUCTS_KEY                a second key from the website, for products and the members' shop. WCF's admin makes
   //                                    it on the website: WooCommerce > WCF App Shop. Not a WooCommerce key.
   //   GOOGLE_MAIL_CLIENT_ID, GOOGLE_MAIL_CLIENT_SECRET   WCF's own Google app, for sending email as the info address
-  //                                    (README "Email"). MAIL_SENDERS: the program addresses, as JSON.
+  //                                    (README "Email") and for WCF's Google calendar (README "Booking a time").
+  //                                    MAIL_SENDERS: the program addresses, as JSON.
   //   QBO_CLIENT_ID, QBO_CLIENT_SECRET WCF's own Intuit app, for WCF's real books (README "Spending from
   //                                    QuickBooks"). Without them the page says it isn't connected.
   //   QBO_TEST_CLIENT_ID, QBO_TEST_CLIENT_SECRET   the same Intuit app's development keys, for the practice company
@@ -112,6 +113,11 @@
     // "1" = the member's Fitness page (workout log, workouts, challenges, recipes, lifting programs). Set it only once WCF_Fitness,
     // WCF_MemberFitness, WCF_AppFitness, the three leaderboard classes and their objects are in that org.
     "MEMBER_FITNESS": "0",
+    // "1" = members can book a phone or Zoom call with WCF. Set it only once WCF_Bookings, WCF_MemberBookings, WCF_AppBookings and
+    // their three objects are in that org. Nothing can be booked before an admin adds a kind of booking on the Calendar page.
+    "MEMBER_BOOKING": "0",
+    // "1" = the emails about a booked time go out: booked, moved or called off by WCF, and a reminder the day before. Needs Seth's yes.
+    "BOOKING_MAIL": "0",
     // "1" = people in a program can keep their blood work here, and staff with the Blood work role see all of it. Set it only once
     // WCF_Labs, WCF_MemberLabs, WCF_AppLabs, WCF_Lab_Report__c and WCF_Lab_Line__c are in that org.
     "MEMBER_LABS": "0",

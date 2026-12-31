@@ -40,6 +40,7 @@ function keyOf(s: Step): string {
     case "answer": return `answer-${s.side}-${s.n}`;
     case "checkin": return `checkin-${s.label}`;
     case "session": case "notes": return `${s.kind}-${s.dog}-${s.at}`;
+    case "booked": return `booked-${s.name}-${s.at}`;
     default: return s.kind;
   }
 }
@@ -131,6 +132,11 @@ function Item({ s, rate }: { s: Step; rate?: Session }) {
     case "session": return (
       <Row title={`One-on-one training with ${s.dog}`} detail={`${whenEt(s.at)}, on Zoom. Have ${s.dog} with you.`}>
         <Go href="/member/one-on-one" about={`one-on-one training with ${s.dog}`}>Open</Go>
+      </Row>
+    );
+    case "booked": return (
+      <Row title={s.off ? `WCF called off: ${s.name}` : s.name} detail={s.off ? `It was set for ${whenEt(s.at)}. Pick another time.` : `${whenEt(s.at)}. ${s.how === "phone" ? "WCF will call you." : "It’s on Zoom."}`}>
+        <Go href="/member/book" about={s.name}>{s.off ? "Pick a time" : "Open"}</Go>
       </Row>
     );
     case "notes": return (

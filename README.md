@@ -278,6 +278,27 @@ and what they do is saved under their name (`worker/staff-profiles.ts`, Staff ac
 - Forgotten PIN: a super admin makes a new start code. If every super admin's PIN is lost, delete their login's rows in `staff_pins`: the next super admin to log in types the name on their profile and sets a new PIN.
 - Turned off or given a new start code: that person's open pages go back to the PIN screen and their AI agents end at once.
 
+## Booking a time, and WCF's Google calendar
+Members pick an open time to talk with WCF at `/member/book`, and staff work the bookings on `/calendar`, beside class nights, training sessions, WCF's events and WCF's own Google calendar.
+
+| Setting | What it is |
+| --- | --- |
+| `MEMBER_BOOKING` | "1" opens "Book a time" to members. The Calendar page works without it |
+| `BOOKING_MAIL` | "1" emails people when a booking is made, moved or cancelled by WCF, and the day before. They reach real people: ask Seth first |
+
+It needs `WCF_Bookings`, `WCF_MemberBookings`, `WCF_AppBookings`, their three objects and the class access in `WCF_App_User` and `WCF_Member_Service`. It starts with nothing to book: an admin adds each kind of call, with its weekly
+hours, on Calendar > What can be booked. Until then the member page says there is nothing to book right now, and My steps doesn't mention it.
+
+**Connecting Google Calendar** (free). It uses the Google app that already sends WCF's email, so its two keys are in the Worker already ("Email" above).
+1. In that Google Cloud project, turn on the **Google Calendar API** (APIs & Services > Library).
+2. In the same Web application client, add the redirect address `<the app's address>/auth/google-calendar`, once for each site.
+3. A Salesforce admin presses Connect on Calendar > Google Calendar and signs in with the WCF account that will own it. Google asks for one thing: calendars this app makes. The app makes "WCF Team Room" there (on a sandbox,
+   "WCF Team Room (test site)") and fills it.
+4. In Google Calendar, that account shares it: the calendar's Settings and sharing > Share with specific people. "Make changes to events" lets someone add to it from their phone.
+
+Hourly, and after each booking, `worker/google-calendar.ts` brings it in step with Salesforce. Deleted in Google by mistake: the page says the connection ended, and connecting again makes a new one. Disconnecting leaves the
+calendar where it is in Google.
+
 ## Feedback
 Everyone can report a bug, give feedback or make a suggestion: members at `/member/feedback`, staff at `/feedback`. Admins read all of it there and say whether it is being worked on or closed. It has no switch: it
 works once `WCF_App_Feedback__c`, `WCF_Feedback`, `WCF_AppFeedback`, `WCF_MemberFeedback` and the class access in `WCF_App_User` and `WCF_Member_Service` are in that org. Until then the page says it can't be reached.

@@ -2,6 +2,7 @@
 // What is on the list is worked out here; the page says it in words and gives each its button.
 // No browser or Worker globals here.
 
+import { momentOver, type MemberBooking } from "./booking";
 import { buddyNames, sundayOf, type MemberBuddies } from "./buddies";
 import type { ClassDates } from "./class-dates";
 import { feedingTold, type FeedingTold, type MemberFeeding } from "./feeding";
@@ -37,6 +38,8 @@ export type Step =
   /** A one-on-one training session that is set, and a trainer's notes they haven't read. */
   | { kind: "session"; due: string; at: string; dog: string }
   | { kind: "notes"; due: null; dog: string; at: string | null }
+  /** A call with WCF they booked, or one WCF had to call off. */
+  | { kind: "booked"; due: string; at: string; name: string; how: "phone" | "zoom"; off: boolean }
   /** An outreach volunteer's open tasks, due with the first of them. agreed false = the volunteer policies come first. */
   | { kind: "outreach"; due: string | null; agreed: boolean; count: number; late: number }
   | { kind: "photo"; due: null };
@@ -63,6 +66,7 @@ export interface StepsFrom {
   checks?: { inClass: boolean; finished: boolean; required: boolean; weeks: { week: number; open: boolean; done: boolean }[] } | null;
   modules?: TrainingCard[];
   sessions?: MemberTrainingSession[];
+  bookings?: MemberBooking[];
   needsZoom?: boolean;
   rate?: { week: number; title: string | null };
   /** What they do as an outreach volunteer. */
@@ -96,6 +100,7 @@ export function memberSteps(from: StepsFrom, today: string): Step[] {
   if (from.buddy?.due && !from.buddy.talked) steps.push({ kind: "buddy", due: sundayOf(from.buddy.week), who: buddyNames(from.buddy.people) });
   for (const s of from.sessions ?? []) if (s.state === "set" && s.startsAt && !sessionOver(s)) steps.push({ kind: "session", due: dayEt(s.startsAt)!, at: s.startsAt, dog: s.dog });
   for (const s of newNotes(from.sessions ?? [])) steps.push({ kind: "notes", due: null, dog: s.dog, at: s.startsAt });
+  for (const b of from.bookings ?? []) if (!momentOver(b)) steps.push({ kind: "booked", due: dayEt(b.startsAt)!, at: b.startsAt, name: b.name, how: b.how, off: b.off });
   if (from.needsZoom) steps.push({ kind: "zoom", due: null });
   if (from.checks?.inClass) {
     const ready = from.checks.weeks.filter((w) => w.open && !w.done);
