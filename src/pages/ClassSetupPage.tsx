@@ -434,7 +434,7 @@ function People({ d, c, busy, run, reload }: Panel & { reload: () => void }) {
       {c.people > 0 && !ask && (
         <>
           <p>Being in the class doesn&rsquo;t make an app account. Each person gets an invitation for that, from Participants.</p>
-          <p className="row-actions"><a className="go" href="/people" onClick={onLink}>Invite them to the app</a></p>
+          <p className="row-actions"><a className="go" href={`/people?account=none&class=${encodeURIComponent(c.id)}`} onClick={onLink}>Invite them to the app</a></p>
         </>
       )}
     </Section>
