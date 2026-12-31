@@ -464,9 +464,14 @@ first; Production only with Seth's go. Needs NPSP, `WCF_AppDevelopment`, `WCF_Ap
   It never promises an item: a promised item lowers what the donor can deduct.
 - Staff's own words (Seth, Dec 28 2026: "can we create our own unique thank yous?"): anyone with `WCF_Development` can write one email to one
   donor (`note`; the subject and words stay on the `WCF_Donor_Thanks__c`) and keep thank-yous to use again (`objects/WCF_Saved_Thanks__c`).
-  A note is their words only: no amount and no tax wording, so it is never a second receipt. It never goes to someone who opted out of email, is
+  A note has no tax wording, so it is never a second receipt. It never goes to someone who opted out of email, is
   marked do not contact, has died, came with the October 2026 import or has no gift WCF is sure of (`WCF_Thanks.cantEmail`). Picking a saved one for a
   rule copies its words, so only a super admin ever changes what goes out by itself.
+- Naming the gift (Seth, Dec 31 2026: "Connect donation amounts and auto search to thank you feature"): `find` answers for what someone has typed of a
+  donor's name, email or phone, looking among payments on record and not the Contacts, so people who never gave don't come up. A note can name one of that
+  donor's gifts, never one marked Do Not Acknowledge. `WCF_Thanks.says` writes the sentence and `NOT_A_RECEIPT` closes the email. The app shows the sentence and sends it
+  back as it was shown; if Salesforce would say something else by then, nothing goes (`gift_changed`). The gift gets its acknowledgment date, and a line on the
+  list about that same gift is settled by it. Donated goods are named without a value.
 - `Save_Key__c` on `WCF_Donor_Thanks__c` keeps a press of "Add to the list" or Send that was sent twice from adding or emailing twice. `Thanks_Key__c` is the rules' own. `Save_Key__c` on `WCF_Thanks_Rule__c` does the same for a new rule; only Apex reads it, so no permission set names it.
 - The tax paragraph and the Florida statement are the ones on `WCF_DonationReceipt`. They are also in the app
   (`src/lib/giving.ts`, on the yearly PDF); a test compares all three. The tax paragraph came from WCF's attorney.

@@ -5,7 +5,8 @@
 //   GET  /api/member/giving/2026.pdf      one year as a PDF (giving-pdf.ts)
 // Staff side (/api/giving/*, data from WCF_AppGiving as the signed-in staff user; WCF Development permission set only):
 //   GET  /donors?year=2026       who gave that year, and every payment to sort, whatever its year
-//   GET  /donor/:id              one donor's gifts, every year
+//   POST /find                   {q}: donors for what someone has typed so far, each with their latest gift
+//   GET  /donor/:id              one donor's gifts, every year, and the ones an email can name
 //   GET  /donor/:id/2026.pdf     the same PDF the donor can make
 //   POST /answer                 {id, what, value}: what a payment was
 //   GET  /thanks                 thank-yous to do, and the ones settled lately
@@ -15,18 +16,21 @@
 //   POST /rules                  one rule (super admins only)
 //   GET  /saved                  the thank-yous staff wrote and saved to use again
 //   POST /saved                  {id?, name, subject, message}, or {id, removed} to take one off or put it back
-//   POST /note                   {donor, thanks, subject, message}: one email to one donor, sent now, in a staff member's own words
-//   POST /sample                 {when, subject, message}: a sample of an email, to the signed-in person only
+//   POST /note                   {donor, thanks, subject, message, gift, says}: one email to one donor, sent now, in a staff member's own words
+//   POST /sample                 {when, subject, message} or {donor, gift, says, subject, message}: a sample of an email, to the signed-in person only
+//
+// An email can name one gift (Seth, Dec 31 2026: "Connect donation amounts"). Salesforce writes that sentence from the record. The page sends
+// it back as it was shown, and Salesforce refuses (gift_changed) when it would say something else by now.
 //
 // Salesforce decides what a gift is (WCF_Giving), makes the thank-yous and sends the emails (WCF_Thanks, once a day).
 // The donor sees only what WCF is sure is a gift, never a record Id, a campaign or a question staff still have to answer.
-// The activity log gets the step and the record, never a donor's name, an amount or a message.
+// The activity log gets the step and the record, never a donor's name, an amount, a message or what was searched for.
 
 import { Hono } from "hono";
 import {
-  ANSWERS, CANT_EMAIL, PROBLEMS, RULE_MAX, SKIP_REASONS, THANKS_KINDS, THANKS_WHENS, givingYears, historyFile,
-  type DonorData, type DonorsData, type GiftRecord, type GivingGift, type GivingHistory, type Note, type RuleInput, type RulesData, type SavedData, type SavedThanks, type ThanksData,
-  type ThanksKind, type ThanksRule, type ThanksWhen,
+  ANSWERS, CANT_EMAIL, FOUND_BY, PROBLEMS, RULE_MAX, SAYS_MAX, SKIP_REASONS, THANKS_KINDS, THANKS_WHENS, givingYears, historyFile,
+  type DonorData, type DonorsData, type FoundDonors, type GiftNamed, type GiftRecord, type GivingGift, type GivingHistory, type Note, type RuleInput, type RulesData, type SavedData, type SavedThanks, type ThanksData,
+  type ThankableGift, type ThanksKind, type ThanksRule, type ThanksWhen,
 } from "../src/lib/giving";
 import { useMock } from "./data";
 import { todayEt } from "./development";
@@ -118,6 +122,22 @@ export function cleanDonors(x: unknown, year: number, sf: string): DonorsData {
   };
 }
 
+/** The donors one search found. */
+export const cleanFound = (x: unknown): FoundDonors => ({
+  people: list(obj(x).people).flatMap((p) => {
+    const id = idOf(p.id), last = obj(p.last), on = ymd(last.on), goods = last.goods === true, given = goods ? 0 : money(last.amount);
+    return id ? [{
+      id, name: line(p.name, 160) || "Unknown donor", org: p.org === true, place: lineOrNull(p.place, 80), by: oneOf(p.by, FOUND_BY) ?? "name",
+      last: on && (goods || given > 0) ? { on, amount: given, goods } : null, waiting: count(p.waiting), cantEmail: oneOf(p.cantEmail, CANT_EMAIL),
+    }] : [];
+  }).slice(0, 25),
+});
+
+const thankable = (x: unknown): ThankableGift[] => list(x).flatMap((g) => {
+  const id = idOf(g.id), on = ymd(g.on), says = line(g.says, SAYS_MAX), goods = g.goods === true, given = goods ? 0 : money(g.amount);
+  return id && on && says && (goods || given > 0) ? [{ id, on, amount: given, goods, says, thankedOn: ymd(g.thankedOn) }] : [];
+}).slice(0, 500);
+
 /** null when Salesforce answered for someone else. */
 export function cleanDonor(x: unknown, id: string, sf: string): DonorData | null {
   const o = obj(x);
@@ -127,6 +147,7 @@ export function cleanDonor(x: unknown, id: string, sf: string): DonorData | null
   return {
     ...shapeHistory(o, ymd(o.today) ?? todayEt()), id: got, org: o.org === true, asOf: iso(o.asOf) ?? new Date().toISOString(), url: link(sf, got),
     records: rows, truncated: o.truncated === true, missing: left(o.recordCount, rows), firstName: lineOrNull(o.firstName, 80), cantEmail: oneOf(o.cantEmail, CANT_EMAIL),
+    thankable: thankable(o.thankable),
   };
 }
 
@@ -141,7 +162,7 @@ export function cleanThanks(x: unknown): ThanksData {
   };
   const toDo = list(o.toDo).flatMap((t) => {
     const b = base(t);
-    return b ? [{ ...b, failed: t.status === "Could not send", address: lines(t.address), firstName: lineOrNull(t.firstName, 80), cantEmail: oneOf(t.cantEmail, CANT_EMAIL), giftOn: ymd(t.giftOn), warning: t.warning === true }] : [];
+    return b ? [{ ...b, failed: t.status === "Could not send", address: lines(t.address), firstName: lineOrNull(t.firstName, 80), cantEmail: oneOf(t.cantEmail, CANT_EMAIL), giftOn: ymd(t.giftOn), giftId: idOf(t.giftId), warning: t.warning === true }] : [];
   }).slice(0, 500);
   const settled = list(o.settled).flatMap((t) => {
     const b = base(t);
@@ -257,22 +278,39 @@ function letter(b: Record<string, unknown>): { subject: string; message: string 
   return message.length > RULE_MAX.message ? { error: "too_long" } : { subject, message };
 }
 
-/** Without a subject it is a rule's usual one; without a "when" it is an email written by hand, so no gift is in it. */
-export function checkSample(b: Record<string, unknown> | null): { when?: ThanksWhen; subject: string; message: string } | Bad {
-  if (!b || !only(b, ["when", "subject", "message"])) return { error: "bad_request" };
+/** The gift an email names and the sentence the page showed for it: both, or neither (null). */
+function named(b: Record<string, unknown>): GiftNamed | null | Bad {
+  if (b.gift === undefined && b.says === undefined) return null;
+  const gift = idOf(b.gift), says = words(b.says, SAYS_MAX);
+  return !gift || isBad(says) || !says ? { error: "bad_request" } : { gift, says };
+}
+
+/** Without a subject it is a rule's usual one. A "when" is a rule's email; an email written by hand has the donor and the gift it names, if any. */
+export function checkSample(b: Record<string, unknown> | null): { when?: ThanksWhen; donor?: string; subject: string; message: string } & Partial<GiftNamed> | Bad {
+  if (!b || !only(b, ["when", "subject", "message", "donor", "gift", "says"])) return { error: "bad_request" };
+  const about = named(b), donor = b.donor === undefined ? null : idOf(b.donor);
+  if (isBad(about)) return about;
+  if (about ? !donor || b.when !== undefined : b.donor !== undefined) return { error: "bad_request" };
   const when = b.when === undefined ? undefined : oneOf(b.when, THANKS_WHENS), subject = words(b.subject, RULE_MAX.subject), message = text(b.message, 10_000);
   if (isBad(subject)) return subject;
   if (when === null) return { error: "bad_request" };
   if (!message) return { error: "message_missing" };
-  return message.length > RULE_MAX.message ? { error: "too_long" } : { ...(when ? { when } : {}), subject, message };
+  return message.length > RULE_MAX.message ? { error: "too_long" } : { ...(when ? { when } : {}), ...(about && donor ? { donor, ...about } : {}), subject, message };
 }
 
 export function checkNote(b: Record<string, unknown> | null): Note | Bad {
-  if (!b || !only(b, ["donor", "thanks", "subject", "message"])) return { error: "bad_request" };
+  if (!b || !only(b, ["donor", "thanks", "subject", "message", "gift", "says"])) return { error: "bad_request" };
   const donor = idOf(b.donor), thanks = b.thanks === undefined || b.thanks === null ? null : idOf(b.thanks);
   if (!donor || (b.thanks && !thanks)) return { error: "bad_request" };
-  const l = letter(b);
-  return isBad(l) ? l : { donor, thanks, ...l };
+  const l = letter(b), about = named(b);
+  if (isBad(l)) return l;
+  return isBad(about) ? about : { donor, thanks, ...l, ...about };
+}
+
+/** What someone typed to find a donor; null when there is nothing in it to look for. */
+export function checkFind(b: Record<string, unknown> | null): { q: string } | null {
+  const q = b && only(b, ["q"]) && typeof b.q === "string" ? line(b.q, 200) : "";
+  return q.length <= 80 && /[\p{L}\p{N}]/u.test(q) ? { q } : null;
 }
 
 export function checkSaved(b: Record<string, unknown> | null): (Omit<SavedThanks, "id"> & { id?: string }) | { id: string; removed: boolean } | Bad {
@@ -294,7 +332,7 @@ export const giving = new Hono<{ Bindings: Env; Variables: Vars }>();
 giving.use("*", requireSession);
 
 /** What WCF_AppGiving may answer with that the pages have words for. */
-const KNOWN = ["bad_value", "value_too_big", "bad_reason", "bad_state", "bad_amount", "item_missing", "name_missing", "message_missing", "minimum_missing", "too_long", "not_sent", "subject_missing", ...CANT_EMAIL];
+const KNOWN = ["bad_value", "value_too_big", "bad_reason", "bad_state", "bad_amount", "item_missing", "name_missing", "message_missing", "minimum_missing", "too_long", "not_sent", "subject_missing", "gift_changed", ...CANT_EMAIL];
 
 function fail(c: C, e: unknown) {
   if (e instanceof MockNo) return c.json({ error: e.code }, e.status);
@@ -341,6 +379,17 @@ giving.get("/donors", async (c) => {
   if (q.size !== 1 || !/^20\d{2}$/.test(year)) return bad(c);
   try {
     return c.json(cleanDonors(await ask(c, "GET", "donors", { year }), Number(year), org(c)));
+  } catch (e) {
+    return fail(c, e);
+  }
+});
+
+/** Search as you type. Nothing is logged: the donor's own page and an email are, when someone opens or sends one. */
+giving.post("/find", requireAppWrite, async (c) => {
+  const a = checkFind(await jsonObject(c));
+  if (!a) return bad(c);
+  try {
+    return c.json(cleanFound(await ask(c, "POST", "find", undefined, a)));
   } catch (e) {
     return fail(c, e);
   }

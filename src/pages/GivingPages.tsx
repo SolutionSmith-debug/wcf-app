@@ -7,13 +7,14 @@ import { money, plural } from "../lib/development-api";
 import { fullDay, shortDate, timeOfDay, typedAmount } from "../lib/format";
 import {
   CANT_EMAIL_TEXT, RULE_MAX, SKIP_REASONS, THANKS_KINDS, THANKS_KIND_TEXT, THANKS_SUBJECT, THANKS_WHENS, TOKEN_ITEM, exact, givingYear, givingYears, historyFile, ruleWhen, yearOf,
-  type DonorData, type DonorsData, type GiftAnswer, type GiftRecord, type RuleInput, type RulesData, type SkipReason, type ThanksData, type ThanksKind,
+  type DonorData, type DonorsData, type FoundDonor, type GiftAnswer, type GiftRecord, type RuleInput, type RulesData, type SkipReason, type ThanksData, type ThanksKind,
   type ThanksRule, type ThanksSettled, type ThanksToDo, type ThanksWhen,
 } from "../lib/giving";
 import { donorPdf, givingApi, givingErrorText } from "../lib/giving-api";
 import { onLink, restate } from "../lib/router";
 import { LoadError } from "../components/LoadError";
-import { SavedThankYous, StartFrom, ThanksEmail } from "../components/ThanksWords";
+import { LiveFind, whyFound } from "../components/PersonFind";
+import { SavedThankYous, StartFrom, ThanksEmail, WriteTo } from "../components/ThanksWords";
 import { useData } from "../lib/useData";
 import { useKeepPlace } from "../lib/useKeepPlace";
 
@@ -237,7 +238,7 @@ export function GivingDonorPage({ id }: { id: string }) {
           </Section>
           <Section id="donor-write" title="Write a thank-you email">
             {d.cantEmail ? <p className="empty">{CANT_EMAIL_TEXT[d.cantEmail]}</p>
-              : <ThanksEmail key={writes} donor={d.id} name={d.name} firstName={d.firstName} onSent={() => { setWrites((n) => n + 1); saved(`Your email to ${d.name} is on its way.`); }} />}
+              : <ThanksEmail key={writes} donor={d.id} name={d.name} firstName={d.firstName} gifts={d.thankable} onChanged={reload} onSent={() => { setWrites((n) => n + 1); saved(`Your email to ${d.name} is on its way.`); }} />}
           </Section>
           <AddThanks donor={d.id} name={d.name} onAdded={saved} />
         </>
@@ -346,6 +347,7 @@ export function ThankYousPage() {
       {!d && !err && <p className="empty">Loading…</p>}
       {d && (
         <>
+          <ThankDonor toDo={d.toDo} sent={sent} />
           <Section id="thanks-mail" title="Thank-you items to mail" count={mail.length + d.missing.mail}>
             {mail.length === 0 ? <Nobody missing={d.missing.mail} text="Nothing to mail." /> : (
               <>
@@ -377,6 +379,48 @@ export function ThankYousPage() {
     </>
   );
 }
+
+/** Find anyone who gave and write to them. The gift they are thanked for, its amount and its date come from their record. */
+function ThankDonor({ toDo, sent }: { toDo: ThanksToDo[]; sent: Sent }) {
+  const [who, setWho] = useState<FoundDonor | null>(null);
+  /** Each email sent starts a fresh search. */
+  const [done, setDone] = useState(0);
+  const id = useId();
+  const head = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (who) head.current?.focus(); }, [who]);
+  const back = () => { setWho(null); setTimeout(() => document.getElementById(`${id}-q`)?.focus()); };
+  return (
+    <Section id="thanks-find" title="Thank a donor" hint="Find someone who gave and write to them. The gift, its amount and its date are filled in from their record.">
+      {who && (
+        <>
+          <h3 ref={head} tabIndex={-1} className="note-look">Write to {who.name}</h3>
+          <WriteTo key={who.id} donor={who.id} name={who.name} onCancel={back} onSent={(now) => { setWho(null); setDone((n) => n + 1); sent(now, `Your email to ${who.name} is on its way.`); }} />
+        </>
+      )}
+      {/* What was found stays while someone writes, for when they cancel. */}
+      <div hidden={who !== null}>
+        <LiveFind key={done} id={`${id}-q`} label="Find a donor" named="Find a donor to thank" none="Only people and organizations with a payment in Salesforce are here." rowClass="donor-found"
+          ask={givingApi.find} who={["donor", "donors"]}>
+          {(p, name) => (
+            <>
+              <div>
+                <p className="donor-name"><a className="link-btn plink" href={`/development/giving/${p.id}`} onClick={onLink}>{name}</a>{p.org && <span className="muted small">organization</span>}</p>
+                <p className="row-meta">{[lastGift(p), whyFound(p), p.place].filter(Boolean).join(" · ")}</p>
+                {p.cantEmail && p.cantEmail !== "no_gift" && <p className="row-meta">{p.org ? "Organizations aren\u2019t emailed from here. Open it to add a personal thank-you." : CANT_EMAIL_TEXT[p.cantEmail]}</p>}
+                {toDo.some((t) => t.donorId === p.id) && <p className="row-meta">Waiting to be thanked, in the lists below.</p>}
+              </div>
+              {!p.cantEmail && <button type="button" className="btn-line" onClick={() => setWho(p)}>Write a thank-you<span className="sr-only"> to {p.name}</span></button>}
+            </>
+          )}
+        </LiveFind>
+      </div>
+    </Section>
+  );
+}
+
+/** "Last gift $250.00, January 1, 2026", or why there is none to name. */
+const lastGift = (p: FoundDonor): string => (p.last ? `Last gift: ${p.last.goods ? "donated goods" : exact(p.last.amount)}, ${fullDay(p.last.on)}`
+  : p.waiting > 0 ? `No gift yet: ${plural(p.waiting, "payment")} to sort first` : "No gift on record");
 
 /** An empty list. Both lists share one answer, so older thank-yous in the other can leave no room for these. */
 const Nobody = ({ missing: n, text }: { missing: number; text: string }) => (
@@ -423,7 +467,8 @@ function ToDo({ t, busy, step, sent }: { t: ThanksToDo; busy: boolean; step: Ste
       )}
       {!mail && t.cantEmail && !t.problem && <p className="row-meta">{CANT_EMAIL_TEXT[t.cantEmail]}</p>}
       {writing && t.donorId && (
-        <ThanksEmail donor={t.donorId} thanks={t.id} name={t.org && t.attention ? t.attention : t.donor} firstName={t.firstName} onCancel={() => setWriting(false)}
+        <WriteTo donor={t.donorId} thanks={t.id} name={t.org && t.attention ? t.attention : t.donor} known={t} onCancel={() => setWriting(false)}
+          first={(gifts) => (t.giftId ? Math.max(gifts.findIndex((g) => g.id === t.giftId && g.on === t.giftOn), gifts.findIndex((g) => g.id === t.giftId)) : t.byHand ? 0 : -1)}
           onSent={(now) => sent(now, `Your email to ${t.org && t.attention ? t.attention : t.donor} is on its way.`)} />
       )}
       {!skipping && !writing && !fix && (

@@ -447,6 +447,106 @@ private class WCF_GivingTest {
         System.assertEquals(TODAY, [SELECT npsp__Acknowledgment_Date__c FROM Opportunity WHERE Id = :o.Id].npsp__Acknowledgment_Date__c);
     }
 
+    @IsTest static void staffFindADonorAsTheyType() {
+        update new Contact(Id = who('Giver').Id, Phone = '(561) 555-0142');
+        Id fund = [SELECT Id FROM Account WHERE Name = 'Helping Company'].Id;
+        Opportunity company = gift('Quiet', 'Helping Company Donation', 900, dayOf(6, 1));
+        company.AccountId = fund;
+        insert new List<Opportunity>{ gift('Giver', 'Ann Giver Donation', 100, dayOf(3, 1)), gift('Giver', 'Ann Giver Donation', 250, dayOf(5, 1)),
+            gift('Other', 'Bea Other Gala Ticket', 50, dayOf(4, 1)), company };
+        Test.startTest();
+        Map<String, Object> ann = m(l(found('giv'))[0]);
+        System.assertEquals(new List<Object>{ (String) who('Giver').Id, 'Ann Giver', false, 'Jupiter, FL', 'name', null }, some(ann, 'id,name,org,place,by,cantEmail'));
+        System.assertEquals(250, Decimal.valueOf(String.valueOf(m(ann.get('last')).get('amount'))), 'the newest');
+        System.assertEquals(String.valueOf(dayOf(5, 1)), m(ann.get('last')).get('on'));
+        System.assertEquals(new List<Object>{ 'Ann Giver' }, pluck(found('g ann'), 'name'), 'words in any order');
+        System.assertEquals(new List<Object>{ 'email' }, pluck(found('ann.g'), 'by'));
+        Map<String, Object> bea = m(l(found('b'))[0]);
+        System.assertEquals(new List<Object>{ 'Bea Other', null, 1, 'no_gift' }, some(bea, 'name,last,waiting,cantEmail'), 'a ticket nobody has sorted');
+        // A company's gift is the company's, never the person's who sent it.
+        System.assertEquals(new List<Object>{ 'Helping Company', true, 'Stuart, FL', 'no_contact' }, some(m(l(found('comp'))[0]), 'name,org,place,cantEmail'));
+        for (String none : new List<String>{ 'eli', 'iver', 'household', 'dot', 'nobody' }) System.assertEquals(0, l(found(none)).size(), none);
+        for (String no : new List<String>{ '', ' .-', '%' }) System.assertEquals('bad_request', call(dev(), 'POST', 'find', null, new Map<String, Object>{ 'q' => no }).get('error'), no);
+        Boolean phones;
+        System.runAs(dev()) { phones = Schema.SObjectType.Contact.fields.Phone.isAccessible(); }
+        for (String n : new List<String>{ '561', '555-01', '0142', '+1 561' }) System.assertEquals(phones ? 1 : 0, l(found(n)).size(), n);
+        System.assertEquals(0, l(found('42')).size(), 'never the middle of a number');
+        Test.stopTest();
+    }
+    static Object found(String q) {
+        Map<String, Object> b = call(dev(), 'POST', 'find', null, new Map<String, Object>{ 'q' => q });
+        System.assertEquals(200, b.get('_status'), q);
+        return b.get('people');
+    }
+    static List<Object> some(Map<String, Object> row, String keys) {
+        List<Object> out = new List<Object>();
+        for (String k : keys.split(',')) out.add(row.get(k));
+        return out;
+    }
+
+    @IsTest static void anEmailNamesTheGiftAsSalesforceHasIt() {
+        Opportunity dinner = gift('Giver', 'Ann Giver Dinner', 500, dayOf(4, 1)), gone = gift('Giver', 'Ann Giver Donation', 70, dayOf(2, 1)), hers = gift('Other', 'Bea Other Donation', 80, dayOf(2, 1));
+        dinner.Giving_History__c = 'Part gift';
+        dinner.Value_In_Return__c = 120.5;
+        gone.npsp__Acknowledgment_Status__c = 'Do Not Acknowledge';
+        insert new List<Opportunity>{ dinner, gift('Giver', 'Ann Giver Donation', 100, dayOf(3, 1)), gone, hers };
+        Test.startTest();
+        Map<String, String> ann = new Map<String, String>{ 'id' => who('Giver').Id };
+        List<Object> gifts = l(call(dev(), 'GET', 'donor', ann, null).get('thankable'));
+        System.assertEquals(new List<Decimal>{ 379.50, 100.00 }, amounts(gifts), 'newest first, and never one marked Do Not Acknowledge');
+        System.assertEquals('Thank you for your payment of $500.00, which included a gift of $379.50, on April 1, ' + (Y - 1) + '.', m(gifts[0]).get('says'));
+        String says = (String) m(gifts[1]).get('says');
+        System.assertEquals('Thank you for your gift of $100.00 on March 1, ' + (Y - 1) + '.', says);
+        Map<String, Object> w = letter(who('Giver').Id, null, 'aaaaaaaa-bbbb-cccc-dddd-111111111111');
+        w.put('gift', m(gifts[1]).get('id'));
+        System.assertEquals('bad_request', call(dev(), 'POST', 'note', null, w).get('error'), 'a gift without its sentence');
+        w.put('says', says.replace('$100.00', '$900.00'));
+        System.assertEquals('gift_changed', call(dev(), 'POST', 'note', null, w).get('error'), 'an amount Salesforce wouldn\'t say');
+        Map<String, Object> other = w.clone();
+        other.putAll(new Map<String, Object>{ 'gift' => hers.Id, 'says' => 'Thank you for your gift of $80.00 on February 1, ' + (Y - 1) + '.' });
+        Map<String, Object> no = call(dev(), 'POST', 'note', null, other);
+        System.assertEquals(new List<Object>{ 409, 'gift_changed' }, some(no, '_status,error'), 'someone else\'s gift');
+        System.assertEquals(0, made().size());
+        w.put('says', says);
+        System.assertEquals(200, call(dev(), 'POST', 'note', null, w).get('_status'));
+        System.assertEquals(200, call(dev(), 'POST', 'note', null, w).get('_status'));
+        System.assertEquals(1, WCF_Thanks.testSent.size(), 'the same press never sends twice');
+        // The sample is the same email, to the person asking.
+        System.assertEquals(200, call(dev(), 'POST', 'sample', null, new Map<String, Object>{ 'donor' => who('Giver').Id, 'gift' => w.get('gift'), 'says' => says, 'subject' => 'Hi', 'message' => 'Hi.' }).get('_status'));
+        gifts = l(call(dev(), 'GET', 'donor', ann, null).get('thankable'));
+        Test.stopTest();
+        System.assertEquals(new List<Object>{ null, String.valueOf(TODAY) }, pluck(gifts, 'thankedOn'));
+        for (Messaging.SingleEmailMessage mail : WCF_Thanks.testSent) for (String body : new List<String>{ mail.getHtmlBody(), mail.getPlainTextBody() }) {
+            System.assert(body.contains(says) && body.contains(WCF_Thanks.NOT_A_RECEIPT), body);
+            System.assert(!body.contains('81-4094917'), 'never a second receipt');
+        }
+        System.assertEquals(dev().Email, WCF_Thanks.testSent[1].getToAddresses()[0]);
+        WCF_Donor_Thanks__c row = [SELECT Opportunity__c, Reason__c, Message__c FROM WCF_Donor_Thanks__c];
+        System.assertEquals((String) w.get('gift'), (String) row.Opportunity__c);
+        System.assertEquals('Gift of $100.00, March 1, ' + (Y - 1), row.Reason__c);
+        System.assertEquals(w.get('message'), row.Message__c, 'their own words only');
+    }
+
+    @IsTest static void anEmailAboutAGiftSettlesTheLineThatWaitsForIt() {
+        insert gift('Giver', 'Ann Giver Donation', 600, TODAY);
+        insert rule('Personal thank-you', 'One gift', 500, null);
+        insert rule('Personal thank-you', 'Year total', 500, null);
+        WCF_Thanks.run();
+        System.assertEquals(2, made().size());
+        Test.startTest();
+        Map<String, Object> g = m(l(call(dev(), 'GET', 'donor', new Map<String, String>{ 'id' => who('Giver').Id }, null).get('thankable'))[0]);
+        Set<Object> about = new Set<Object>(pluck(call(dev(), 'GET', 'thanks', null, null).get('toDo'), 'giftId'));
+        System.assertEquals(new Set<Object>{ null, g.get('id') }, about, 'a year\'s total isn\'t about one gift');
+        Map<String, Object> w = letter(who('Giver').Id, null, null);
+        w.putAll(new Map<String, Object>{ 'gift' => g.get('id'), 'says' => g.get('says') });
+        Map<String, Object> b = call(dev(), 'POST', 'note', null, w);
+        Test.stopTest();
+        System.assertEquals(200, b.get('_status'));
+        System.assertEquals(new List<Object>{ null }, pluck(b.get('toDo'), 'giftId'), 'the year\'s total still waits');
+        System.assertEquals(1, l(b.get('settled')).size());
+        System.assertEquals(2, made().size(), 'the line is settled, not added to');
+    }
+
     @IsTest static void staffKeepTheirOwnThankYous() {
         Map<String, Object> w = new Map<String, Object>{ 'name' => 'Dog gear', 'subject' => 'Your gift', 'message' => 'It fits.', 'key' => 'aaaaaaaa-bbbb-cccc-dddd-ffffffffffff' };
         Test.startTest();

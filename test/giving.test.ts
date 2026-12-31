@@ -4,12 +4,12 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv, pdfWords } from "./helpers";
 import { json, outside } from "./member-helpers";
-import { FLORIDA, NO_GOODS, TAX, THANKS_SUBJECT, TOKEN_ITEM, givingYear, givingYears, ruleWhen } from "../src/lib/giving";
-import { checkAdd, checkAnswer, checkNote, checkRule, checkSample, checkSaved, checkStep, cleanDonor, cleanDonors, cleanRules, cleanSaved, cleanThanks, givingFile, pdfYear, shapeHistory } from "../worker/giving";
+import { FLORIDA, NOT_A_RECEIPT, NO_GOODS, TAX, THANKS_SUBJECT, TOKEN_ITEM, givingYear, givingYears, ruleWhen } from "../src/lib/giving";
+import { checkAdd, checkAnswer, checkFind, checkNote, checkRule, checkSample, checkSaved, checkStep, cleanDonor, cleanDonors, cleanFound, cleanRules, cleanSaved, cleanThanks, givingFile, pdfYear, shapeHistory } from "../worker/giving";
 import { givingPdf } from "../worker/giving-pdf";
 import { resetGivingMock } from "../worker/giving-mock";
 import type { DevelopmentOverview } from "../src/lib/development";
-import type { DonorData, DonorsData, RulesData, SavedData, ThanksData } from "../src/lib/giving";
+import type { DonorData, DonorsData, FoundDonors, RulesData, SavedData, ThanksData } from "../src/lib/giving";
 
 const APP = "https://app.warriorschoice.org";
 const LOCAL = "http://localhost:5173";
@@ -122,6 +122,25 @@ describe("Salesforce's answers for staff, field by field", () => {
     expect(cleanDonor({ ...sfHistory, id: DONOR, records: [rec] }, DONOR.slice(0, 15), SF)).toMatchObject({ id: DONOR, name: "Ann Donor", url: `${SF}/${DONOR}` });
   });
 
+  it("keeps a donor search to who they are, their latest gift and why they can't be emailed", () => {
+    const row = { id: DONOR, name: "Ann Donor", org: false, place: "Jupiter, FL", by: "email", last: { on: "2026-03-05", amount: 100, goods: false, record: "Private" }, waiting: 2, cantEmail: "opted_out", email: "leak@example.org", phone: "555" };
+    const d = cleanFound({ people: [row, { ...row, id: OTHER, by: "guess", last: { on: "2026-03-05", amount: 900, goods: true }, cantEmail: "because", waiting: "2" }, { ...row, last: { on: "2026-03-05", amount: 0 } }, { ...row, id: "x" }, null] });
+    expect(d.people).toEqual([
+      { id: DONOR, name: "Ann Donor", org: false, place: "Jupiter, FL", by: "email", last: { on: "2026-03-05", amount: 100, goods: false }, waiting: 2, cantEmail: "opted_out" },
+      { id: OTHER, name: "Ann Donor", org: false, place: "Jupiter, FL", by: "name", last: { on: "2026-03-05", amount: 0, goods: true }, waiting: 0, cantEmail: null },
+      { id: DONOR, name: "Ann Donor", org: false, place: "Jupiter, FL", by: "email", last: null, waiting: 2, cantEmail: "opted_out" },
+    ]);
+    expect(cleanFound(null)).toEqual({ people: [] });
+  });
+
+  it("keeps the gifts an email can name, each with Salesforce's own sentence", () => {
+    const g = { id: GIFT, on: "2026-03-05", amount: 100, goods: false, says: "Thank you for your gift of $100.00 on March 5, 2026.", thankedOn: null };
+    const d = cleanDonor({ ...sfHistory, id: DONOR, records: [], thankable: [{ ...g, campaign: "Private" }, { ...g, says: "" }, { ...g, amount: 0 }, { ...g, id: "x" }, { ...g, amount: 900, goods: true, thankedOn: "2026-03-06" }] }, DONOR, SF)!;
+    expect(d.thankable).toEqual([g, { ...g, amount: 0, goods: true, thankedOn: "2026-03-06" }]);
+    const row = { id: THANK, kind: "Personal thank-you", status: "To do", donorId: DONOR, donor: "Ann", on: "2026-12-20" };
+    expect(cleanThanks({ toDo: [{ ...row, giftId: GIFT }, { ...row, giftId: "x" }], settled: [] }).toDo.map((x) => x.giftId)).toEqual([GIFT, null]);
+  });
+
   it("keeps thank-yous and rules to the kinds the app knows", () => {
     const row = { id: THANK, kind: "Gift to mail", status: "Could not send", donorId: DONOR, donor: "Ann", item: "Coin", reason: "One gift of $250.00", on: "2026-12-20", address: ["1 Ann St"], giftOn: "2026-12-19", warning: true, email: "leak@example.org" };
     const t = cleanThanks({ toDo: [row, { ...row, kind: "Cash" }], settled: [{ ...row, status: "Skipped", skipReason: "Because", doneBy: "Pat" }] });
@@ -185,6 +204,20 @@ describe("what staff may send", () => {
     ] as const) expect([over, checkNote({ ...n, ...over })]).toEqual([over, { error }]);
   });
 
+  it("a gift named in an email: the record and the sentence shown for it, both or neither", () => {
+    const n = { donor: DONOR, thanks: null, subject: "Hi", message: "Thank you." }, about = { gift: GIFT, says: "Thank you for your gift of $100.00 on March 5, 2026." };
+    expect(checkNote({ ...n, ...about })).toEqual({ ...n, ...about });
+    expect(checkSample({ donor: DONOR, ...about, subject: "Hi", message: "Thank you." })).toEqual({ donor: DONOR, ...about, subject: "Hi", message: "Thank you." });
+    for (const over of [{ gift: GIFT }, { says: about.says }, { ...about, gift: "x" }, { ...about, says: " " }, { ...about, says: "x".repeat(251) }, { ...about, amount: 5000 }]) expect([over, checkNote({ ...n, ...over })]).toEqual([over, { error: "bad_request" }]);
+    // A sample names a gift only with its donor, and never in a rule's email.
+    for (const over of [about, { donor: DONOR }, { donor: "x", ...about }, { donor: DONOR, ...about, when: "First gift" }]) expect([over, checkSample({ subject: "Hi", message: "Hi", ...over })]).toEqual([over, { error: "bad_request" }]);
+  });
+
+  it("a search: something to look for, and nothing else", () => {
+    expect(checkFind({ q: " ann  g " })).toEqual({ q: "ann g" });
+    for (const b of [null, {}, { q: 5 }, { q: " .- " }, { q: "x".repeat(81) }, { q: "ann", all: true }]) expect([b, checkFind(b)]).toEqual([b, null]);
+  });
+
   it("a saved thank-you: written, changed, taken off or put back", () => {
     const s = { name: "Dog gear", subject: "Your gift", message: "It fits." };
     expect(checkSaved(s)).toEqual(s);
@@ -197,9 +230,10 @@ describe("what staff may send", () => {
     expect(cleanSaved({ saved: [{ id: RULE, ...s, by: "Pat" }, { id: "x", ...s }, { id: RULE, name: "Empty" }] })).toEqual({ saved: [{ id: RULE, ...s }] });
   });
 
-  it("says the same subject and greeting as Salesforce", async () => {
+  it("says the same subject, greeting and last line as Salesforce", async () => {
     const { default: apex } = await import("../salesforce/classes/WCF_Thanks.cls?raw");
     expect(apex).toContain(`SUBJECT = '${THANKS_SUBJECT}'`);
+    expect(apex).toContain(`NOT_A_RECEIPT = '${NOT_A_RECEIPT}'`);
     expect(apex).toContain("? 'Hello,' : 'Dear ' + firstName.trim() + ','");
   });
 
@@ -316,6 +350,22 @@ describe("staff routes", () => {
     ]);
   });
 
+  it("finds a donor from the words in the request only, and keeps them and the gift named out of the log", async () => {
+    salesforce();
+    const cookie = await staff(), about = { gift: GIFT, says: "Thank you for your gift of $100.00 on March 5, 2026." };
+    expect((await post(cookie, "find", { q: "private name" })).status).toBe(200);
+    expect(sent.at(-1)).toEqual({ path: "find", body: { q: "private name" }, query: "" });
+    expect((await post(cookie, "find", { q: "--" })).status).toBe(400);
+    expect((await call(e, `${APP}/api/giving/find?q=ann`, { cookie })).status).toBe(404);
+    expect((await post(cookie, "note", { donor: DONOR, thanks: null, subject: "Hi", message: "Hi", ...about })).status).toBe(200);
+    expect(sent.at(-1)!.body).toMatchObject(about);
+    refuse = { status: 409, error: "gift_changed" };
+    const no = await post(cookie, "sample", { donor: DONOR, subject: "Hi", message: "Hi", ...about });
+    expect([no.status, await no.json()]).toEqual([409, { error: "gift_changed" }]);
+    const rows = await log();
+    expect(rows).toEqual([{ action: "thanks.note", record_id: DONOR, outcome: "ok", detail: null }, { action: "thanks.sample", record_id: null, outcome: "error", detail: "gift_changed" }]);
+  });
+
   it("sends the key of one press with a thank-you added by hand, so a second press can't add a second", async () => {
     salesforce();
     const cookie = await staff(), key = "11111111-2222-4333-8444-555555555555";
@@ -417,6 +467,24 @@ describe("sample data on localhost", () => {
     expect((await post("thanks", { id: line.id, step: "undo" })).status).toBe(409);
     const no = await post("note", { ...note, donor: "003SAMPLE0000012", thanks: null });
     expect([no.status, await no.json()]).toEqual([400, { error: "no_email" }]);
+  });
+
+  it("a donor is found by the start of a name, email or phone, and an email names the gift as it stands", async () => {
+    const find = async (q: string) => (await (await post("find", { q })).json<FoundDonors>()).people;
+    expect((await find("e")).map((p) => p.name)).toEqual(["Jesse Example", "Example Family Foundation"]);
+    expect(await find("jes")).toMatchObject([{ name: "Jesse Example", by: "name", cantEmail: null, last: { amount: 379.5 } }]);
+    expect([(await find("813")).map((p) => p.by), await find("xam"), (await find("Robin"))[0]]).toMatchObject([["phone"], [], { last: null, waiting: 1, cantEmail: "no_gift" }]);
+    const jesse = await get<DonorData>("donor/003SAMPLE0000011"), g = jesse.thankable[0];
+    expect(g).toMatchObject({ amount: 379.5, says: expect.stringMatching(/^Thank you for your payment of \$500\.00, which included a gift of \$379\.50, on January 3, 20\d\d\.$/), thankedOn: null });
+    const note = { donor: jesse.id, thanks: null, subject: "Thank you", message: "Truly." };
+    const no = await post("note", { ...note, gift: g.id, says: g.says.replace("379.50", "500.00") });
+    expect([no.status, await no.json()]).toEqual([409, { error: "gift_changed" }]);
+    // Someone was already waiting to be thanked for this same gift: that line is done, and no second one is added.
+    const before = await get<ThanksData>("thanks"), line = before.toDo.find((x) => x.giftId === g.id)!;
+    const now = await (await post("note", { ...note, gift: g.id, says: g.says })).json<ThanksData>();
+    expect([now.toDo.length, now.settled.length]).toEqual([before.toDo.length - 1, before.settled.length + 1]);
+    expect(now.settled.find((x) => x.id === line.id)).toMatchObject({ kind: "Email", doneBy: "Sample Staff" });
+    expect((await get<DonorData>("donor/003SAMPLE0000011")).thankable[0].thankedOn).toMatch(/^20/);
   });
 
   it("a saved thank-you can be written, changed, taken off and put back", async () => {

@@ -773,6 +773,21 @@ const memberSteps = (t) => [
     await t.page.locator(".rule-form select").nth(1).selectOption("Email");
     await t.page.waitForSelector(".rule-form textarea");
   }],
+  ["/development/thank-yous (donors found)", async () => {
+    await t.go("/development/thank-yous");
+    await t.page.fill("input[type=search]", "e");
+    await t.page.waitForSelector(".donor-found");
+  }],
+  ["/development/thank-yous (writing to one, their gift filled in)", async () => {
+    await t.page.locator(".donor-found button", { hasText: "Write a thank-you" }).first().click();
+    await t.page.waitForSelector(".rule-form textarea");
+    // The gift fills itself in, and the email says it word for word.
+    await t.page.locator(".rule-form input:not([type=search])").first().fill("Thank you");
+    await t.page.locator(".rule-form textarea").first().fill("It helped.");
+    await t.page.click("text=Look it over");
+    await t.page.waitForSelector(".note-preview");
+    if (!/which included a gift of \$379\.50/.test(await t.page.locator(".note-preview").innerText())) fail("thank-yous: the email doesn't name the donor's gift");
+  }],
   ["/training (marking form, staff)", async () => {
     await t.go("/training");
     await t.page.click(".rows .btn-line.rec");
