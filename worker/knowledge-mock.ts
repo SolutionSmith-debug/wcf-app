@@ -85,7 +85,8 @@ const START: Q[][] = [
 ];
 
 const DAY = 86_400_000;
-const SAMPLE_TWO = "003SAMPLE0000002";
+/** Sample Ids ending in 2 are in no class (mock.ts). */
+const noClass = (cid: string): boolean => cid.endsWith("2");
 const people = new Map<string, Map<number, Try[]>>();
 
 export const sampleWeeks: SampleWeek[] = START.map((qs, w) => ({
@@ -150,13 +151,13 @@ export function tryView(t: Try) {
 const cards = (cid: string) => sampleWeeks.map((_, i) => i + 1).filter(offered).map((w) => card(cid, w));
 
 export function mockChecks(cid: string): Record<string, unknown> {
-  if (cid === SAMPLE_TWO) return { contactId: cid, inClass: false, finished: false, required: false, done: 0, total: 0, weeks: [] };
+  if (noClass(cid)) return { contactId: cid, inClass: false, finished: false, required: false, done: 0, total: 0, weeks: [] };
   const weeks = cards(cid);
   return { contactId: cid, inClass: true, finished: false, required: true, done: weeks.filter((w) => w.done).length, total: weeks.length, weeks };
 }
 
 export function mockCheck(cid: string, week: number): Record<string, unknown> | null {
-  if (cid === SAMPLE_TWO || !offered(week)) return null;
+  if (noClass(cid) || !offered(week)) return null;
   const c = card(cid, week);
   const last = tries(cid).get(week)?.[0];
   return {
@@ -167,7 +168,7 @@ export function mockCheck(cid: string, week: number): Record<string, unknown> | 
 }
 
 export function mockSendCheck(cid: string, week: number, version: string, answers: CheckAnswers): Record<string, unknown> | "not_found" | "not_open" | "changed" | "incomplete" | "bad_answer" {
-  if (cid === SAMPLE_TWO || !offered(week)) return "not_found";
+  if (noClass(cid) || !offered(week)) return "not_found";
   if (opensOn(week) > todayEt()) return "not_open";
   const qs = live(week);
   if (version !== sampleVersion(qs) || Object.keys(answers).some((k) => !qs.some((q) => String(q.n) === k))) return "changed";

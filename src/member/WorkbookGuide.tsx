@@ -50,13 +50,15 @@ export function ReadPanel({ id, title, items }: { id: string; title: string; ite
   );
 }
 
-/** Off, or it can't be read. */
-function Missing({ r }: { r: { problem: "off" | "down" | null; retry: () => void } }) {
+/** Off, not theirs yet, or it can't be read. */
+function Missing({ r }: { r: { problem: "off" | "down" | null; none: boolean; retry: () => void } }) {
+  if (r.none) return <NoClass />;
   if (r.problem === "off") return <p className="notice-plain">Your workbook will open here soon.</p>;
   if (r.problem === "down") return <p className="error" role="alert">We can&rsquo;t show your workbook right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>;
   return <p className="empty">Loading…</p>;
 }
-const NoClass = () => (
+/** For someone in no class yet, whichever page of the workbook they opened. */
+export const NoClass = () => (
   <>
     <p className="notice-plain">Your workbook opens once you&rsquo;re in a class. It stays yours after you finish.</p>
     <p><a className="go" href="/member/class" onClick={onLink}>See what the course covers</a></p>

@@ -17,6 +17,7 @@ import { log, noInput, requireMember, wait } from "./member";
 import { MemberServiceOff, mustBeFor, serviceFetch, todayEt } from "./member-data";
 import { line, list, sampleDay, ymd } from "./member-events";
 import { programOnly } from "./member-me";
+import { SAMPLE_NEW } from "./mock";
 import { slowDown, type Limit, type MC } from "./member-store";
 import { sampleTime } from "./next-class";
 import { SalesforceError } from "./salesforce";
@@ -103,6 +104,7 @@ const samples = new Map<string, ClassDates>();
 /** The sample member is in a class now. The one still waiting (their Id ends in 2) has a place held for them. */
 function sampleDates(id: string): ClassDates {
   const classes = [sampleStart(25), sampleStart(95)];
+  if (id === SAMPLE_NEW) return samples.get(id) ?? { state: "early", from: null, to: null, start: null, dayTime: null, classes };
   return samples.get(id) ?? (id.endsWith("2")
     ? { state: "offered", from: sampleDay(10), to: sampleDay(60), ...classes[0], classes }
     : { state: "running", from: null, to: null, start: null, dayTime: null, classes: [] });

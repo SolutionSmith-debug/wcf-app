@@ -24,7 +24,7 @@ export const TOTAL_QUESTIONS = SCALES.reduce((n, s) => n + s.items, 0);
 export const BASELINE = "Baseline";
 /** What members call each check-in. A wave Salesforce adds later still works, as "Your check-in". */
 export const WAVE_LABEL: Record<string, string> = {
-  Baseline: "Starting check-in",
+  Baseline: "Intake check-in",
   "Course Completion": "End-of-course check-in", "30-Day": "30-day check-in", "60-Day": "60-day check-in",
   "3-Month": "3-month check-in", "6-Month": "6-month check-in", "12-Month": "12-month check-in",
   "18-Month": "18-month check-in", "24-Month": "24-month check-in",

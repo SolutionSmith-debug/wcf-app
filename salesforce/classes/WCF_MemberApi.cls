@@ -403,11 +403,12 @@ global without sharing class WCF_MemberApi {
     }
 
     /**
-     * Someone WCF invited to the intake who hasn't handed it in: the same answer as the check-in page, which also opens for
-     * people nobody has invited yet, so the invitation is asked for here.
+     * Someone coming into Resiliency (their interest form is in, or WCF invited them) whose intake can be filled in now: the same answer
+     * as the check-in page. An invitation to the intake itself isn't asked for: the account is the invitation (Seth, Dec 31 2026: "trigger an
+     * app invite instead of the initial mental health questionnaire"). Never for someone WCF knows only from another program.
      */
     static Boolean intakeOpen(Id cid, WCF_TrackChecklist.Res r) {
-        return r.invitedOn != null && !r.completed() && WCF_MemberCheckin.intakeOpen(cid);
+        return r.state() != WCF_TrackChecklist.RES_NONE && !r.completed() && WCF_MemberCheckin.intakeOpen(cid);
     }
 
     static Map<String, Object> step(String label, Boolean done, Date onDate) {

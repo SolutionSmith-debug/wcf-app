@@ -240,7 +240,8 @@ Sandbox (LetterFix) first; Production only after sign-off.
   - `WCF_MemberApi`'s `home` carries a `stage` per program for the journey bar on My steps (Resiliency from
     `WCF_TrackChecklist`'s state: interest, invited, waiting, class, finished; service dog from the four plain steps:
     applying, review, interview, decision, where a decline reads as review, like the steps) and, for Resiliency, the
-    30-Day and 60-Day check-ins (`followUps`: wave and done/open/later/closed only).
+    30-Day and 60-Day check-ins (`followUps`: wave and done/open/later/closed only). `intakeOpen` is true for anyone coming into
+    Resiliency whose intake can be filled in now, also before `Intake_Invited_On__c` is set: To do and the bar go by it.
   - `POST zoom-tested` on `WCF_MemberApi`: the member says Zoom's test meeting worked. Stamps the new field
     `Program_Enrollment__c.Zoom_Tested_On__c` (Date) on their current, unfinished enrollment, first day only.
     `WCF_AppViews` shows it on the Resiliency roster (its own query, so staff without the field still get the roster).
