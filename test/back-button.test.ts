@@ -83,7 +83,7 @@ describe("the Back button", () => {
   });
 
   it("climbs from every page to a first page, through pages the person is offered", () => {
-    const staff = ["/work?filter=all", "/person/" + ID, `/merge/${ID}`, `/merge/${ID}/a0YSAMPLE000009`, `/resiliency/teams?cohort=${ID}`, "/resiliency/next", `/resiliency/notes?cohort=${ID}`, "/resiliency/people", `/resiliency/people/${ID}`, "/resiliency/time", "/resiliency/run", `/resiliency/brief?cohort=${ID}`, "/resiliency/records", `/resiliency/record?cohort=${ID}&week=2`, "/resiliency/slides", `/service-dog/application/${ID}`, `/service-dog/dogs/${ID}`, `/training/one-on-one/${ID}`, `/blood-work/${ID}`, `/check-in/${ID}/scan`, `/event-signups/${ID}`, `/event-signups/person/${ID}`, `/events/${ID}/costs`, `/large-events/${ID}/summary`, `/board/cycle/${ID}`, "/board/roster", `/state-registrations/${ID}`, `/roadmap/${ID}`, "/roadmap/workbook", `/social/${ID}`, "/alerts/settings", `/development/giving/${ID}`, "/development/grants/asks", "/donor-geography?state=FL", "/connect-agent"];
+    const staff = ["/work?filter=all", "/person/" + ID, `/merge/${ID}`, `/merge/${ID}/a0YSAMPLE000009`, `/resiliency/teams?cohort=${ID}`, "/resiliency/next", "/resiliency/setup", "/resiliency/setup/new", `/resiliency/setup/${ID}`, `/resiliency/notes?cohort=${ID}`, "/resiliency/people", `/resiliency/people/${ID}`, "/resiliency/time", "/resiliency/run", `/resiliency/brief?cohort=${ID}`, "/resiliency/records", `/resiliency/record?cohort=${ID}&week=2`, "/resiliency/slides", `/service-dog/application/${ID}`, `/service-dog/dogs/${ID}`, `/training/one-on-one/${ID}`, `/blood-work/${ID}`, `/check-in/${ID}/scan`, `/event-signups/${ID}`, `/event-signups/person/${ID}`, `/events/${ID}/costs`, `/large-events/${ID}/summary`, `/board/cycle/${ID}`, "/board/roster", `/state-registrations/${ID}`, `/roadmap/${ID}`, "/roadmap/workbook", `/social/${ID}`, "/alerts/settings", `/development/giving/${ID}`, "/development/grants/asks", "/donor-geography?state=FL", "/connect-agent"];
     const climb = (href: string, track: (typeof TRACK_KEYS)[number] | null) => {
       const seen: string[] = [];
       for (let r = routeAt(href), up = staffParent(r, track); up; r = routeAt(up.href), up = staffParent(r, track)) {
@@ -95,7 +95,7 @@ describe("the Back button", () => {
     };
     for (const href of staff) expect(climb(href, null).at(-1), href).toBe("/");
     for (const x of NAV.flatMap((g) => g.items)) if (x.href !== "/" && !x.only) expect(climb(x.href, null), x.href).toEqual(["/"]);
-    const inside = { k9: [`/service-dog/application/${ID}`, `/service-dog/dogs/${ID}`, `/training/one-on-one/${ID}`], community: [`/check-in/${ID}/scan`, `/event-signups/${ID}`, `/event-signups/person/${ID}`, `/large-events/${ID}/summary`], resiliency: ["/resiliency/slides", `/resiliency/people/${ID}`, "/resiliency/next"], facilitator: ["/resiliency/slides", `/resiliency/record?cohort=${ID}&week=2`] };
+    const inside = { k9: [`/service-dog/application/${ID}`, `/service-dog/dogs/${ID}`, `/training/one-on-one/${ID}`], community: [`/check-in/${ID}/scan`, `/event-signups/${ID}`, `/event-signups/person/${ID}`, `/large-events/${ID}/summary`], resiliency: ["/resiliency/slides", `/resiliency/people/${ID}`, "/resiliency/next", `/resiliency/setup/${ID}`], facilitator: ["/resiliency/slides", `/resiliency/record?cohort=${ID}&week=2`] };
     const last = { k9: "k9", community: "eventSignups", resiliency: "resiliency", facilitator: "runClass" };
     for (const track of TRACK_KEYS) {
       const top = inside[track].map((href) => climb(href, track).at(-2)!);
@@ -224,6 +224,15 @@ describe("My time's address", () => {
   it("takes only a real day for its week: one that doesn't exist shows this week instead of breaking the page", () => {
     expect(routeAt("/time?week=2026-12-23")).toEqual({ name: "time", week: "2026-12-23" });
     for (const w of ["2026-13-45", "2026-02-30", "2026-00-10", "next"]) expect(routeAt(`/time?week=${w}`), w).toEqual({ name: "time", week: null });
+  });
+});
+
+describe("setting up a class", () => {
+  const K = "a0YWK0000000001AAA";
+  it("has an address for the list, a new one and each class", () => {
+    expect([routeAt("/resiliency/setup"), routeAt("/resiliency/setup/new"), routeAt(`/resiliency/setup/${K}`)]).toEqual([{ name: "classSetup", cohort: null, fresh: false }, { name: "classSetup", cohort: null, fresh: true }, { name: "classSetup", cohort: K, fresh: false }]);
+    expect(routeAt("/resiliency/setup/x").name).toBe("notfound");
+    expect([staffParent(routeAt(`/resiliency/setup/${K}`))?.href, staffParent(routeAt("/resiliency/setup"))?.href]).toEqual(["/resiliency/setup", "/resiliency"]);
   });
 });
 

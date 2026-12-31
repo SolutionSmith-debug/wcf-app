@@ -35,6 +35,7 @@ export function ResiliencyPage({ cohort }: { cohort: string | null }) {
       {d.rosters && (
         <p className="row-actions">
           <a className="btn-line" href="/resiliency/next" onClick={onLink}>Plan the next class</a>
+          <a className="btn-line" href="/resiliency/setup" onClick={onLink}>Set up a class</a>
           <FormTimeLink />
         </p>
       )}

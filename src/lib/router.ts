@@ -128,6 +128,8 @@ export type Route =
   | { name: "resiliency"; cohort: string | null }
   | { name: "teams"; cohort: string }
   | { name: "nextClass"; cohort: string | null }
+  /** Setting up a class: the list, a new one (fresh), or one class. */
+  | { name: "classSetup"; cohort: string | null; fresh: boolean }
   | { name: "classNotes"; cohort: string }
   /** The people in a class, for whoever runs it; and one of them, by their place in the class. */
   | { name: "classPeople"; cohort: string | null }
@@ -260,6 +262,9 @@ export function parse(loc: Location): Route {
   if (p === "/resiliency") return { name: "resiliency", cohort: q.get("cohort") };
   const tc = q.get("cohort");
   if (p === "/resiliency/teams" && tc && /^[A-Za-z0-9]{15,18}$/.test(tc)) return { name: "teams", cohort: tc };
+  if (p === "/resiliency/setup" || p === "/resiliency/setup/new") return { name: "classSetup", cohort: null, fresh: p.endsWith("/new") };
+  const su = p.match(/^\/resiliency\/setup\/([A-Za-z0-9]{15,18})$/);
+  if (su) return { name: "classSetup", cohort: su[1], fresh: false };
   if (p === "/resiliency/next") return { name: "nextClass", cohort: tc && /^[A-Za-z0-9]{15,18}$/.test(tc) ? tc : null };
   if (p === "/resiliency/notes" && tc && /^[A-Za-z0-9]{15,18}$/.test(tc)) return { name: "classNotes", cohort: tc };
   if (p === "/resiliency/people") return { name: "classPeople", cohort: tc && /^[A-Za-z0-9]{15,18}$/.test(tc) ? tc : null };

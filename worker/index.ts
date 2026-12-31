@@ -92,6 +92,7 @@ import { board } from "./board";
 import { teams } from "./teams";
 import { donorMedia } from "./donor-media";
 import { nextClass } from "./next-class";
+import { classSetup } from "./class-setup";
 import { buddies } from "./buddies";
 import { memberBuddies } from "./member-buddies";
 import { runClass } from "./run-class";
@@ -658,6 +659,8 @@ app.route("/api/teams", teams);
 // The next class: who is expected, swaps, missed sessions (next-class.ts), facilitators' notes (class-notes.ts), time on forms (form-time.ts).
 app.route("/api/next-class", nextClass);
 app.route("/api/run-class", runClass);
+// Setting up a class: its dates, teacher, seats and emails (class-setup.ts).
+app.route("/api/class-setup", classSetup);
 // What happened at each class: filed by whoever taught it, checked by two others (class-records.ts).
 app.route("/api/class-records", classRecords);
 // Battle buddies: who in a class calls whom once a week (buddies.ts).

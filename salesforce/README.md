@@ -1229,7 +1229,7 @@ load it as records, never in this repo.
 Built on the seat offers for Resiliency classes. Nothing is scheduled, and nobody is moved for missed sessions by itself.
 - **Seats:** `classes/WCF_CohortSeats.cls` offers an open seat to the person who has waited longest **and whose dates fit**
   (`Contact.Class_Start_From__c` / `Class_Start_To__c`; empty or past dates mean any time works). `WCF_Seat_Offer__c` keeps each offer.
-  A class offers seats only while its `Seat_Assignment__c` says so, which staff still set in Salesforce.
+  A class offers seats only while its `Seat_Assignment__c` says so, which staff set under Set up a class.
 - **Next class page:** `WCF_AppNextClass` (`/wcfapp/v1/next-class/*`): who said yes, who is being held a place, who is waiting, and who
   has missed sessions. Hold a place, record a yes, take someone out, swap, move to the next class, keep in this class. A
   reason is needed when someone goes ahead of a longer wait. Taking someone out sends them no email. Nobody acts on their own record.
@@ -1275,6 +1275,21 @@ Whoever taught a night files its record; two other people check it. It approves 
 - `WCF_AppTodo` lists what waits under `classRecords`.
 - Deploy order: the two objects; `WCF_AppClassRecords` and `WCF_AppTodo` together; the permission sets `WCF_Class_Staff` and `WCF_Track_Facilitator`; then `WCF_AppClassRecordsTest`,
   `WCF_AppTodoTest` and `WCF_AppTracksTest`. No records to load.
+
+## Setting up a class (Seth, Dec 31 2026)
+A whole Resiliency class from the app: its name, seven dates, time, teacher and seats, when it offers seats and when its emails go out.
+- `classes/WCF_AppClassSetup.cls` (`/wcfapp/v1/class-setup/*`): `board`, `create`, `details`, `schedule`, `quiet`, `waiting`, `place`, `seats`, `emails`, `start`, `remove`. Same role as class planning
+  (`WCF_AppNextClass.allowed()`), and `permissionsets/WCF_Class_Staff` opens the class. No new fields or objects.
+- Every change names the class as the page showed it (`stamp`); when someone changed it since, it is refused (`changed`).
+- "Put everyone in the class" (`waiting`, then `place` for one person at a time; `WCF_CohortSeats.everyoneFor` and `place`): whoever holds a place, then the longest waits whose dates fit, while there are seats. Each gets the welcome email.
+  The offer is accepted for them with `Class_Time_Confirmed__c` left off, because nobody asked them. Someone already in the class stays and gets nothing twice. `place` and `seats` answer `too_early` until 7 days before the first class.
+- What the org does by itself after a step, in flows and classes that are not in this repo: a new class gets a Mailchimp list; an enrollment sends the welcome email and, once there is a Zoom meeting, the person's own Zoom link;
+  `Automation_Enabled__c` makes the Zoom meeting and sends the reminders (flow `WCF_Session_Reminder`, 5 PM Eastern on a class day, which also starts a Planned class) and feedback emails; new dates or a new time send everyone the new schedule 30 minutes later (`Schedule_Notice_Due__c`, which `quiet` clears).
+- `classes/WCF_CohortStartNotices.cls`: one email 7 days before the first class to everyone placed in it before that day (whoever is placed later has just had the welcome email), and one that morning. Only classes with `Automation_Enabled__c`.
+  It sends only where someone ran `WCF_CohortStartNotices.schedule()` (8 AM Eastern, every day), which `board` says in `firstNotices`. That emails real people: only with Seth's yes.
+- **In the sandbox** a class made in the app gets a Mailchimp number no list has (`TEST_LIST`), because one without a number would make a real list in WCF's Mailchimp. Turning class emails on, or "Set up Zoom", makes a real Zoom meeting:
+  test with a class whose name starts with ZZTEST and nobody real in it, then delete the meeting.
+- Deploy order: `WCF_CohortStartNotices`, `WCF_CohortSeats`, `WCF_AppClassSetup`, the permission set, then the tests.
 
 ## Running a class (Seth, Dec 23 2026)
 One place for whoever holds the weekly Resiliency class: start it on Zoom, set its Zoom up, change each week's slides.

@@ -578,7 +578,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - `/resiliency/run` (`worker/run-class.ts`, Apex `WCF_AppRunClass`, the `WCF_Class_Staff` role): tonight's class, its Zoom, the seven weeks and what's left after
   each. `/resiliency/slides?week=N` edits a week's slides, `/resiliency/present` shows them. One set a week, used by every class.
 - Only Salesforce calls Zoom. "Set up Zoom" makes the meeting and Zoom emails each person their link: always say so first. The host link lets its holder run
-  the meeting: asked for only on a class night, sent straight to Zoom, never logged or kept. Changing class dates stays in Salesforce, because it emails everyone.
+  the meeting: asked for only on a class night, sent straight to Zoom, never logged or kept. A class's dates are changed under Set up a class (below).
 - Slides are WCF's course material: in Salesforce only (`WCF_Class_Deck__c`), never in this repo (the samples are about a hike). A save adds a version, never changes one.
 - Slides are read in the browser and the file is never uploaded. A PDF keeps its look (`src/lib/pdf-slides.ts`): each page is saved as one picture that is the whole slide (`whole`), its words kept for
   screen readers. A PowerPoint (`src/lib/pptx.ts`) brings only words, notes and one picture a slide. The window shared on Zoom never gets the speaker notes.
@@ -589,6 +589,21 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   check-in's totals, the intake's answers, and where a high-risk follow-up stands (never its notes; working it and its notices stay with the safety lead and deputy). The score viewer gets the
   totals; Class planning alone gets none of it. Scores and answers load one person at a time on a button, never their own, not printed. None of these fields goes in the track's permission set:
   `WCF_AppClassPeople` alone reads them after its checks. Each look is logged, never what it showed. The staff and member privacy notices say so: change them together.
+
+## Setting up a class (Seth, Dec 31 2026: "Full cohort set up in app")
+- `/resiliency/setup`, `/new` and `/<class>` (`src/pages/ClassSetupPage.tsx`, `src/components/class-setup/`, `src/lib/class-setup.ts`, `worker/class-setup.ts`, Apex `WCF_AppClassSetup`, the `WCF_Class_Staff` role): name, seven dates, time,
+  teacher, seats, Zoom, class emails and starting it, without opening Salesforce. `WCF_AppClassSetup` holds every rule and works out what is left each time; Zoom still goes through Run a class, and who sits in it through Next class.
+- Making a class offers no seat and emails nobody. Each step that emails real people or makes a Zoom meeting is its own button, and says who gets what before the last press: keep that true. Saying yes to a seat sends the
+  welcome email even while class emails are off.
+- "Put everyone in the class" (Seth, same day, for January 4): from 7 days before the first class, the people waiting whose dates fit go in without being asked first, one after another, after the page names them. `WCF_CohortSeats.place` alone
+  decides who may, and pressing it again never puts anyone in or emails them twice. Before that day nobody is placed or offered a seat here (`too_early`, `FIRST_WORD_DAYS` in both places). App invitations are not part of it: they are sent from Participants.
+- New dates or a new time with people in the class: Zoom changes at once and everyone is emailed 30 minutes later. The page says so first and can stop that email until it goes out. A night that is over never changes.
+- A holiday is named, never skipped by itself: WCF often meets on one all the same (A.J., Dec 29 2026). All seven are on one weekday, because Zoom makes one weekly meeting; after that one night can move.
+- A class made in the app starts closed to seats. "Automatic" is the old way, which enrolls people unasked: the app never sets it, and says so where it finds it. A class with emails off never starts by itself, so the page has a button from its first day on.
+- The page names only the class emails that really go out. Nobody hears about a class earlier than 7 days before it (Seth, Dec 31 2026: "we are only going to invite everyone 7 days before the first
+  meeting"). The notices 7 days before and that morning (`WCF_CohortStartNotices`) show only while their daily job runs in Salesforce (`firstNotices`): scheduling it emails real people, so it needs Seth's yes. The reminder
+  goes out at 5 PM on a class day whatever time the class is (`REMINDER_AT`), so one at 5 PM or earlier says it comes too late.
+- Taken away for good only by whoever made it, while nobody has ever had a place in it. Never an agent tool, no export. The log gets the class and the step: never a name, a teacher or a date.
 
 ## Class records (Seth and A.J., Dec 29 2026: "an after class for each session")
 - `/resiliency/records` and `/resiliency/record` (`worker/class-records.ts`, `src/lib/class-records.ts`, `src/pages/ClassRecordsPage.tsx`, `ClassRecordPage.tsx`, Apex `WCF_AppClassRecords`): whoever taught a
