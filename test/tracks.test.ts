@@ -24,7 +24,7 @@ describe("what the menu offers", () => {
 
   it("offers each track its own pages and not the others'", () => {
     const own: Record<TrackKey, string[]> = {
-      resiliency: ["resiliency", "weeklyChecks"], facilitator: ["runClass"], k9: ["k9", "dogs", "handlerUploads", "handlerPractice", "training", "trainingSessions", "dogLessons"], community: ["largeEvents", "checkin", "eventSignups", "volunteers", "websiteEvents", "appEvents", "store"],
+      resiliency: ["resiliency", "weeklyChecks", "documents", "dropoff"], facilitator: ["runClass"], k9: ["k9", "dogs", "dogDropoff", "dogQuestions", "dogDocuments", "handlerUploads", "handlerPractice", "training", "trainingSessions", "dogLessons"], community: ["largeEvents", "checkin", "eventSignups", "volunteers", "websiteEvents", "appEvents", "store", "communityDocuments"],
     };
     for (const t of TRACK_KEYS) {
       for (const page of ["home", "teamChat", "calendar", "social", "work", "alerts", "time", "feedback", "summary", "people"]) expect([t, page, offered(on(t), page)]).toEqual([t, page, t !== "facilitator" || ["home", "teamChat", "time", "feedback"].includes(page)]);
@@ -47,7 +47,7 @@ describe("what the menu offers", () => {
 
   it("knows whose every page in the menu is, so a new one isn't silently left out", async () => {
     const shell = (await import("../src/components/Shell.tsx?raw")).default;
-    const routes = [...shell.matchAll(/href: "[^"]+", label: "[^"]+", route: "(\w+)"/g)].map((m) => m[1]);
+    const routes = [...shell.matchAll(/href: "[^"]+", label: [^,]+, route: "(\w+)"(?:, part: "(\w+)")?/g)].map((m) => m[2] ?? m[1]);
     expect(routes.length).toBeGreaterThan(20);
     expect(routes.filter((r) => !placed(r))).toEqual([]);
     // The donor map is a tab of Development, not a line of its own (Seth, Dec 28 2026).

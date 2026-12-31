@@ -41,6 +41,15 @@ describe("a menu laid out by one person", () => {
     expect(seen(laidOut(MENU, own({ order: { a: ["a2", "old", "a1"] }, groups: ["b"] })))).toEqual(["top home time", "b b1", "a a2 a1 a3"]);
   });
 
+  it("puts a new group right after the one it follows in WCF's order, wherever that was moved to", () => {
+    const split: MenuGroup[] = [MENU[0]!, MENU[1]!, { id: "a-too", label: "A too", items: [link("a4")] }, MENU[2]!];
+    expect(seen(laidOut(split, own({ groups: ["b", "a"] })))).toEqual(["top home time", "b b1", "a a1 a2 a3", "a-too a4"]);
+    expect(seen(laidOut(split, own({ groups: ["a", "b"] })))).toEqual(["top home time", "a a1 a2 a3", "a-too a4", "b b1"]);
+    // Moving one afterwards keeps the rest as they were seen.
+    expect(withOrder(own({ groups: ["a", "b"] }), split, "groups", ["b", "a", "a-too"]).groups).toEqual(["b", "a", "a-too"]);
+    expect(withOrder(own({ groups: ["b", "a"] }), split, "groups", ["a", "b"]).groups).toEqual(["a", "b", "a-too"]);
+  });
+
   it("holds the place of a page that isn't offered right now", () => {
     // a2 is still loading while a3 and a1 change places. The group B isn't offered while groups move.
     const m = withOrder(WCF_ORDER, MENU, "a", ["a3", "a1"]);

@@ -28,6 +28,8 @@ const browser = await chromium.launch();
 let failures = 0;
 const fail = (msg) => { failures++; console.error(msg); };
 
+/** The service dog part of the pages both programs use (src/lib/menu-parts.ts). */
+const DOG_PARTS = ["/workbook?tab=faq&side=dogs", "/workbook?tab=prompts&side=dogs", "/drop-off?program=dogs"];
 /** Presses a tab on the staff Member community page, as a person would, so what was opened on another tab is still there. */
 const communityTab = (t, name) => t.page.locator(".sys-tabs a", { hasText: name }).click();
 
@@ -297,7 +299,7 @@ const memberSteps = (t) => [
     // On a phone this is the More page. On a computer the menu beside the page does the same.
     const small = t.page.viewportSize().width < 1000;
     await t.go(small ? "/menu" : "/resiliency");
-    await arrangeMenu(t.page, small ? ".menu-page" : ".side", "Programs", "Service Dog");
+    await arrangeMenu(t.page, small ? ".menu-page" : ".side", "Service dog program", "Service Dog");
   }],
   ["/ (menu as left: pinned, a group open)", async () => {
     await t.go(t.page.viewportSize().width < 1000 ? "/menu" : "/service-dog");
@@ -2446,7 +2448,7 @@ const MEMBER_FROM = "/member";
 
 /** Runs one part of the list, or all of it. Every entry is in exactly one part. */
 async function checkAll(t, check) {
-  const pages = [...PUBLIC, ...await signIn(t, !PART || PART === "pages" ? check : async () => {})], steps = memberSteps(t);
+  const pages = [...PUBLIC, ...await signIn(t, !PART || PART === "pages" ? check : async () => {}), ...DOG_PARTS], steps = memberSteps(t);
   const cut = steps.findIndex(([name]) => name === MEMBER_FROM);
   if (cut < 1) throw new Error(`No step is called ${MEMBER_FROM}`);
   if (!PART || PART === "pages") for (const p of pages) await check(p);

@@ -31,7 +31,7 @@ export type MarkName = keyof typeof MARKS;
 
 /** The groups of both menus. */
 const GROUP: Record<string, MarkName> = {
-  programs: "peak", community: "chat", money: "bars", org: "columns",
+  programs: "people", dogs: "malinois", community: "chat", money: "bars", org: "columns",
   dog: "malinois", resiliency: "peak", events: "calendar", giving: "heart", help: "help",
 };
 export const groupMark = (id: string): MarkName | undefined => GROUP[id];
@@ -44,12 +44,13 @@ const MEMBER: Record<string, MarkName> = {
 };
 export const memberMark = (page: string): MarkName | undefined => MEMBER[page];
 
-/** Every staff page inside the app's frame. A new one needs its mark here: a test checks the menu. */
+/** Every staff page inside the app's frame, and each program's part of a shared one. A new one needs its mark here: a test checks the menu. */
 const STAFF: Record<string, MarkName> = {
   home: "home", teamChat: "chat", social: "chat", socialChat: "chat", calendar: "calendar", feedback: "chat", work: "clipboard", alerts: "bell", alertSettings: "bell", summary: "page", time: "clock",
   people: "people", person: "person", mergePair: "people", merge: "people",
   resiliency: "peak", teams: "peak", nextClass: "peak", classSetup: "peak", classNotes: "peak", classPeople: "people", classPerson: "person", formTime: "clock", runClass: "peak", missionBrief: "clock", classSlides: "peak", classRecords: "clipboard", classRecord: "clipboard", dropoff: "bars", progress: "bars", weeklyChecks: "clipboard", workbook: "chat",
   fitness: "dumbbell", labs: "page", personLabs: "page", k9: "malinois", dogReview: "malinois", handlerUploads: "malinois", handlerPractice: "malinois", training: "malinois", trainingSessions: "malinois", trainingSession: "malinois", dogLessons: "malinois", dogs: "malinois", dog: "malinois", dogFeeding: "malinois", documents: "page",
+  dogDropoff: "bars", dogQuestions: "chat", dogDocuments: "page", communityDocuments: "page",
   forum: "chat", volunteers: "heart", outreachVolunteer: "heart", largeEvents: "calendar", largeEvent: "calendar", eventSignups: "calendar", eventSignupsEvent: "calendar", eventSignupsPerson: "calendar",
   eventPlan: "calendar", checkin: "clipboard", checkinEvent: "clipboard", checkinScan: "clipboard", appEvents: "calendar", websiteEvents: "calendar", marketing: "bars",
   development: "heart", giving: "heart", givingDonor: "heart", thankYous: "heart", geography: "bars", donorPages: "heart", sponsorShare: "camera", store: "bag", finance: "bars",

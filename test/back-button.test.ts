@@ -136,6 +136,9 @@ describe("the Back button", () => {
   });
 
   it("opens Workbook questions on the questions, and a week's workbook leads back to the workbook's front page", () => {
+    expect(routeAt("/drop-off")).toEqual({ name: "dropoff", since: "all", program: null });
+    expect(routeAt("/drop-off?program=dogs&since=d90")).toEqual({ name: "dropoff", since: "d90", program: "dogs" });
+    expect(routeAt("/drop-off?program=x")).toMatchObject({ program: null });
     expect(routeAt("/workbook")).toEqual({ name: "workbook", tab: "questions", side: null, n: null });
     expect(routeAt("/workbook?tab=faq&side=dogs")).toEqual({ name: "workbook", tab: "faq", side: "dogs", n: null });
     expect(routeAt("/workbook?tab=x&side=x&n=3")).toEqual({ name: "workbook", tab: "questions", side: null, n: null });
