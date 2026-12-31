@@ -105,7 +105,35 @@ export interface GiftRecord {
 export interface DonorRow { id: string; name: string; org: boolean; gifts: number; total: number; waiting: number }
 /** missing: how many more there are than one answer holds. */
 export interface DonorsData { asOf: string; today: string; year: number; donors: DonorRow[]; toCheck: GiftRecord[]; truncated: boolean; missing: { toCheck: number; donors: number } }
-export interface DonorData extends GivingHistory { id: string; org: boolean; asOf: string; url: string | null; records: GiftRecord[]; truncated: boolean; missing: number; firstName: string | null; cantEmail: CantEmail | null }
+export interface DonorData extends GivingHistory { id: string; org: boolean; asOf: string; url: string | null; records: GiftRecord[]; truncated: boolean; missing: number; firstName: string | null; cantEmail: CantEmail | null; /** Newest first. */ thankable: ThankableGift[] }
+
+/** A gift that a thank-you email can name. One paid in parts is here once for each part. */
+export interface ThankableGift {
+  id: string;
+  on: string;
+  /** The part that was a gift. 0 for goods. */
+  amount: number;
+  goods: boolean;
+  /** The sentence the email opens with. Salesforce writes it (WCF_Thanks.says) and nobody types it. */
+  says: string;
+  /** The day someone was last thanked for it. */
+  thankedOn: string | null;
+}
+export interface GiftNamed { gift: string; says: string }
+export const SAYS_MAX = 250;
+/** Closes an email that names a gift: the same as WCF_Thanks.NOT_A_RECEIPT. */
+export const NOT_A_RECEIPT = "This is a thank-you note, not a tax receipt.";
+
+/** A donor that matches what someone typed, with the latest gift to thank them for. by: what matched. */
+export interface FoundDonor {
+  id: string; name: string; org: boolean; place: string | null; by: (typeof FOUND_BY)[number];
+  last: { on: string; amount: number; goods: boolean } | null;
+  /** Payments nobody has sorted yet. */
+  waiting: number;
+  cantEmail: CantEmail | null;
+}
+export const FOUND_BY = ["name", "email", "phone"] as const;
+export interface FoundDonors { people: FoundDonor[] }
 
 /** Why a donor can't be written to from the app. Salesforce decides (WCF_Thanks.cantEmail) and says it again when Send is pressed. */
 export const CANT_EMAIL = ["no_contact", "do_not_contact", "imported", "no_email", "opted_out", "no_gift"] as const;
@@ -152,6 +180,8 @@ export interface ThanksToDo extends ThanksBase {
   firstName: string | null;
   cantEmail: CantEmail | null;
   giftOn: string | null;
+  /** The gift it is about. null for a year's total, which is about several. */
+  giftId: string | null;
   /** The gift was given back, or turned out not to be one. */
   warning: boolean;
 }
@@ -179,7 +209,7 @@ export type RuleInput = Pick<ThanksRule, "name" | "kind" | "when" | "minimum" | 
 /** An email staff wrote and saved to use again. Using one copies its words, so changing it later never changes a rule. */
 export interface SavedThanks { id: string; name: string; subject: string; message: string }
 export interface SavedData { saved: SavedThanks[] }
-export interface Note { donor: string; thanks: string | null; subject: string; message: string }
+export interface Note extends Partial<GiftNamed> { donor: string; thanks: string | null; subject: string; message: string }
 /** The subject when a rule has none of its own (WCF_Thanks.SUBJECT). */
 export const THANKS_SUBJECT = "Thank you from Warriors Choice Foundation";
 /** How the emails open: the same as WCF_Thanks.greeting. */
