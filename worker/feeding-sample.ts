@@ -24,11 +24,11 @@ function filled(): Book {
   const today = etToday();
   const of = { stage: "Adult working dog" as const, weightLb: 62, goalLb: 60, body: 6, muscle: "Normal" as const, food: "Sample Kitchen Working Dog", foodKind: "Dry" as const, complete: true, foodKcalKg: 3600, meals: 2 };
   const now = plan(plusDays(today, -41), {
-    ...of, foodRef: "FOOD-00001/1", workload: "Working", factor: 1.6, times: "07:00,17:30", supplementKcal: 40, supplement: "Sample fish oil, one pump", treatOne: "Sample Kitchen Working Dog", treatOneG: 30, treatOneKcalKg: 3600, treatOneInMain: true, rewardKcal: 45,
+    ...of, foodRef: "FOOD-00001/1", workload: "Working", adult: "Spayed or neutered", factor: 1.6, times: "07:00,17:30", supplementKcal: 40, supplement: "Sample fish oil, one pump", treatOne: "Sample Kitchen Working Dog", treatOneG: 30, treatOneKcalKg: 3600, treatOneInMain: true, rewardKcal: 45,
     vet: "Weigh again in four weeks.",
   }, { revision: 2, changes: [{ at: `${plusDays(today, -3)}T14:05:00.000Z`, kcal: 1702, mainG: 449 }] });
   const b: Book = {
-    plans: [now, plan(plusDays(today, -96), { ...of, weightLb: 64, body: 7, factor: 1.4, supplementKcal: 0, rewardKcal: 0 })],
+    plans: [now, plan(plusDays(today, -96), { ...of, weightLb: 64, body: 7, adult: "Gains weight easily", factor: 1.4, supplementKcal: 0, rewardKcal: 0 })],
     days: [], supplies: {
       dogs: 1, days: 30, countedOn: plusDays(today, -1),
       products: [{ ...BLANK_PRODUCT, source: "main", name: "Sample Kitchen Working Dog", unit: "lb wt", pack: 30, price: 62.5, openDays: 42, sealed: 0, left: 11, openedOn: plusDays(today, -20) }, { ...BLANK_PRODUCT, name: "Sample fish oil", unit: "mL", pack: 240, price: 18, daily: 5, openDays: 30 }],
