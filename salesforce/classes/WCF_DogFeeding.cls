@@ -108,7 +108,7 @@ public without sharing class WCF_DogFeeding {
     /** One save at a time for a dog, so two presses never make two of the same day. */
     static void hold(Id dogId) { List<Dog__c> d = [SELECT Id FROM Dog__c WHERE Id = :dogId FOR UPDATE]; }
     static void store(SObject s) {
-        try { upsert s; } catch (DmlException e) {
+        try { if (s.Id == null) insert s; else update s; } catch (DmlException e) {
             // A word that isn't on a list, or a number too long for its field.
             if (e.getDmlType(0) == StatusCode.INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST || e.getDmlType(0) == StatusCode.NUMBER_OUTSIDE_VALID_RANGE) throw WCF_DogHealth.no('bad_request');
             throw e;
