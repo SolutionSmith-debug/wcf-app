@@ -2,7 +2,7 @@ import "../styles/classes.css";
 import "../styles/run-class.css";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { FIRST_WORD_DAYS, ONE_PERSON, REMINDER_AT, SETUP_PROBLEM, TYPE_LABEL, classOver, clockWords, datesSet, holiday, inviteDay, nameFor, openSeats, reminderLate, setupSteps, tidyName, isDay, type ClassSetup, type ClassWaiting, type SetupClass, type SetupRow } from "../lib/class-setup";
-import { setupApi, setupErrorText } from "../lib/class-setup-api";
+import { lostAnswer, setupApi, setupErrorText } from "../lib/class-setup-api";
 import { ApiError } from "../lib/api";
 import { longDay, shortDate, timeOfDay } from "../lib/format";
 import { navigate, onLink } from "../lib/router";
@@ -234,6 +234,7 @@ function When({ d, c, busy, run, reload }: Panel & { reload: () => void }) {
   // Salesforce sets the time of that email in the background, so look again a few times.
   const [wait, setWait] = useState(0);
   useEffect(() => {
+    if (c.notice) setWait(0);
     if (!wait || c.notice) return;
     const timer = window.setTimeout(() => { reload(); setWait((n) => (n >= 8 ? 0 : n + 1)); }, 6_000);
     return () => window.clearTimeout(timer);
@@ -352,7 +353,7 @@ function TeacherPanel({ d, c, busy, run }: Panel) {
 }
 
 /** What came of putting people in: how many went in, who didn't and why, and what stopped it early. */
-interface Placed { done: number; not: { name: string; why: string }[]; stopped: string | null }
+interface Placed { done: number; not: { name: string; why: string }[]; stopped: string | null; /** Nobody knows yet whether this one went in. */ unsure: string | null }
 
 /** Who is in it, and the two ways in: everyone at once (Seth, Dec 31 2026: "Put everyone in the class"), or offering seats. */
 function People({ d, c, busy, run, reload }: Panel & { reload: () => void }) {
@@ -361,23 +362,26 @@ function People({ d, c, busy, run, reload }: Panel & { reload: () => void }) {
   const open = openSeats(c), n = Math.min(open, c.waiting), from = inviteDay(c), early = !!from && d.today < from, held = c.held - c.people;
   const ready = c.status === "Planned" && datesSet(c), busyHere = busy || looking || going !== null;
   const go = async (offer: boolean, done: string) => { if (await run(() => setupApi.seats(c, offer), done)) setAsk(null); };
+  const noEmail = !!who && who.noEmail > 0 && <p>{people(who.noEmail)} waiting {who.noEmail === 1 ? "has" : "have"} no email address on their record, so they can&rsquo;t be put in a class. Add one in Salesforce, then press the button again.</p>;
   /** Always a fresh list, so pressing it again after trouble only has the people who aren't in yet. */
   const look = async () => {
     setLooking(true);
     setWrong(null);
     setCame(null);
+    // The counts above are read again with it, so the two never disagree.
+    reload();
     try { setWho(await setupApi.waiting(c.id)); setAsk("all"); } catch (e) { setWrong(setupErrorText(e)); } finally { setLooking(false); }
   };
   /** One after another, so one person's trouble never holds back the rest. */
   const placeAll = async (list: ClassWaiting["people"]) => {
-    const out: Placed = { done: 0, not: [], stopped: null };
+    const out: Placed = { done: 0, not: [], stopped: null, unsure: null };
     for (const [i, p] of list.entries()) {
       setGoing(i + 1);
       try {
         await setupApi.place(c, p.id);
         out.done++;
       } catch (e) {
-        if (!(e instanceof ApiError) || !ONE_PERSON.includes(e.code)) { out.stopped = setupErrorText(e); break; }
+        if (!(e instanceof ApiError) || !ONE_PERSON.includes(e.code)) { out.stopped = setupErrorText(e); out.unsure = lostAnswer(e) ? p.name : null; break; }
         out.not.push({ name: p.name, why: setupErrorText(e) });
       }
     }
@@ -402,18 +406,19 @@ function People({ d, c, busy, run, reload }: Panel & { reload: () => void }) {
       {c.status === "Planned" && c.seats === "auto" && <p><strong>This class fills itself the old way:</strong> people who finish their intake are put in it by themselves, whatever the day.</p>}
       {came && (
         <div className="notice-plain" role="status">
-          <p>{came.done > 0 ? <><strong>{people(came.done)} {came.done === 1 ? "is" : "are"} in the class now.</strong> Their welcome email is on its way{c.zoom ? ", and Zoom sends each of them their own link" : ""}.</> : "Nobody new was put in the class."}</p>
+          <p>{came.done > 0 ? <><strong>{people(came.done)} {came.done === 1 ? "is" : "are"} in the class now.</strong> Their welcome email is on its way{c.zoom ? ", and Zoom sends each of them their own link" : ""}.</> : came.unsure ? "Nobody else was put in the class." : "Nobody new was put in the class."}</p>
           {came.not.length > 0 && <><p>Not in it yet:</p><ul className="cs-what">{came.not.map((x, i) => <li key={i}><strong>{x.name}:</strong> {x.why}</li>)}</ul></>}
-          {came.stopped && <p>It stopped there. {came.stopped} You can press the button again: whoever is in already stays in and gets nothing twice.</p>}
+          {came.stopped && <p>It stopped {came.unsure ? <>at {came.unsure}, who <strong>may be in the class already</strong></> : "there"}. {came.stopped} You can press the button again: whoever is in already stays in and gets nothing twice.</p>}
         </div>
       )}
       {wrong && <p className="error" role="alert">{wrong}</p>}
-      {ask === "all" && who && (who.people.length === 0 ? <p>Nobody who is waiting fits this class right now.</p> : (
+      {ask === "all" && who && (who.people.length === 0 ? <><p>Nobody {c.people > 0 ? "else " : ""}who is waiting fits this class right now.</p>{noEmail}</> : (
         <Ask label="Before you put everyone in the class" yes={`Put ${people(who.people.length)} in the class`} busy={going !== null} onYes={() => void placeAll(who.people)} onNo={() => setAsk(null)}>
           <p>{who.people.length === 1 ? "This person goes" : `These ${who.people.length} people go`} in now, without being asked first:</p>
           <ul className="cs-what cs-who">{who.people.map((p) => <li key={p.id}>{p.name}{p.since && <span className="muted">, waiting since {shortDate(p.since)}</span>}</li>)}</ul>
           <p><strong>WCF emails each of them a welcome</strong> with the dates right away, even while class emails are off. {c.zoom ? <><strong>Zoom emails each of them</strong> their own link.</> : "Zoom isn’t set up for this class yet. Set it up first, and they get their link at the same time."}</p>
           {who.others > 0 && <p>{who.others} more {who.others === 1 ? "person is" : "people are"} waiting and not on this list, because the seats run out or their dates don&rsquo;t fit. Next class shows them.</p>}
+          {noEmail}
           {going !== null && <p role="status">Putting people in the class: {going} of {who.people.length}. Keep this page open until it&rsquo;s done.</p>}
         </Ask>
       ))}

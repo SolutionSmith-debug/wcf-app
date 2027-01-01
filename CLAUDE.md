@@ -170,7 +170,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   account) goes on their Contact, the app shows its last four digits only, and the log says only that one was saved.
 - Sign-in, reset and join answers never reveal whether an address has an account or invitation.
 - An account is bound to one Contact at invitation time. Anything ambiguous waits for staff.
-- Members see plain steps: never notes, scores, flags, staff names, or a decline. The exceptions are the support words after a check-in ("Safety and scores") and a person's own results letters ("Past results").
+- Members see plain steps: never notes, scores, flags, staff names, or a decline. The exceptions are the support words after a check-in ("Safety and scores"), a person's own results letters ("Past results") and the first name of whoever takes a call once it is set ("Booking a time").
 - Emails never name a program and carry a code, not a link that signs in. One exception: the reply to the Resiliency interest form (`interest` in `worker/mail.ts`) says below its code what the
   program is and what participants report (Seth, Dec 19 2026), never in its subject or first line.
 - The website's interest form leads to an app invitation instead of the emailed questionnaire (Seth, Dec 31 2026; `worker/interest.ts`, `worker/intake-reminders.ts`; Apex `WCF_Outreach`, `WCF_MemberApi`): the
@@ -296,7 +296,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Feeding tracker (Seth, Dec 30 2026, WCF's tracker workbook; `/member/dog-feeding` from My dog and Dog food, `/service-dog/dogs/<id>/feeding` for staff; `src/lib/feeding.ts`, `worker/feeding.ts`, `src/components/feeding/`,
   Apex `WCF_DogFeeding`): a plan, a daily log, how it went over 7, 30 or 90 days, and cost and supply for each dog. The sums and limits are the workbook's and `test/feeding.test.ts` holds them against its numbers: change them only when WCF
   sends a new one. WCF's second workbook (Seth, Dec 31 2026) is stricter and wins: an amount is held back, never shown with a warning, for a newborn, for a nursing dog without a vet's own number, until someone says what else is
-  fed, for raw food, and for a food whose label isn't complete for that life stage. From 10% extras on the amount shows, with what the handbook says about extras. Rewards out of the main food come off the meals. A blank stays blank and is never counted as zero, and a day keeps the target it was logged under. It is what someone typed, never a prescription: never fill in a number, name a brand or suggest a change.
+  fed, for raw food, and for a food whose label isn't complete for that life stage. From 10% extras on the amount shows, with what the handbook says about extras. Rewards out of the main food come off the meals. A blank stays blank and is never counted as zero, and a day keeps the target it was logged under. It is what someone typed, never a prescription. The app fills in one number: the energy factor WCF's handbook gives for the life stage and, for an adult, spayed or neutered, not, or gains weight easily (Seth, Dec 31 2026, on a card: "Yes, fill it in"; `handbookFactor`). It says where the number came from, and the person can type another. The handbook has none for weaning or for how much a dog works, so neither has the app. Never fill in any other number, name a brand or suggest a change.
   A handler keeps their own and the next handler never sees it. Staff read it all but what they pay (`FEEDING_READ_BY` and the privacy notice say so: change them together) and keep WCF's own for a dog in its care.
   A day worth a look alerts nobody. Never an agent tool. The one file is the dog's record as a PDF for a vet, for whoever keeps the tracker: never prices or a staff name. The log gets the step and the record: never a food, a number or a note.
 - Nobody at WCF reviews, approves or answers a handler's feeding plan (Seth, Dec 31 2026, on a card: "No WCF review"): don't add that back without Seth. Nor does the app ask them to confirm a plan with a vet (Seth, same day: "We will just auto-calculate. Also drop the verbiage, asking them to confirm with a veterinarian. This has been reviewed and is the official position of WCF."): no vet's date, no "estimate", no "your vet's word comes first". Kept: calling a vet for a sick dog or a newborn that isn't nursing, and a nursing dog's number from a vet, because WCF's handbook has no formula for one (Seth, on a card). The handbook's own text and PDF stay as written (Seth, on a card). Staff only
@@ -612,14 +612,14 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Making a class offers no seat and emails nobody. Each step that emails real people or makes a Zoom meeting is its own button, and says who gets what before the last press: keep that true. Saying yes to a seat sends the
   welcome email even while class emails are off.
 - "Put everyone in the class" (Seth, same day, for January 4): from 7 days before the first class, the people waiting whose dates fit go in without being asked first, one after another, after the page names them. `WCF_CohortSeats.place` alone
-  decides who may, and pressing it again never puts anyone in or emails them twice. Before that day nobody is placed or offered a seat here (`too_early`, `FIRST_WORD_DAYS` in both places). App invitations are not part of it: they are sent from Participants.
+  decides who may, and pressing it again never puts anyone in or emails them twice. The first person after a save to Salesforce took it 17 seconds, so these steps wait a minute and the page asks once more when no answer came (`lostAnswer`). Before that day nobody is placed or offered a seat here (`too_early`, `FIRST_WORD_DAYS` in both places). App invitations are not part of it: they are sent from Participants.
 - New dates or a new time with people in the class: Zoom changes at once and everyone is emailed 30 minutes later. The page says so first and can stop that email until it goes out. A night that is over never changes.
 - A holiday is named, never skipped by itself: WCF often meets on one all the same (A.J., Dec 29 2026). All seven are on one weekday, because Zoom makes one weekly meeting; after that one night can move.
 - A class made in the app starts closed to seats. "Automatic" is the old way, which enrolls people unasked: the app never sets it, and says so where it finds it. A class with emails off never starts by itself, so the page has a button from its first day on.
 - The page names only the class emails that really go out. Nobody hears about a class earlier than 7 days before it (Seth, Dec 31 2026: "we are only going to invite everyone 7 days before the first
   meeting"). The notices 7 days before and that morning (`WCF_CohortStartNotices`) show only while their daily job runs in Salesforce (`firstNotices`): scheduling it emails real people, so it needs Seth's yes. The reminder
   goes out at 5 PM on a class day whatever time the class is (`REMINDER_AT`), so one at 5 PM or earlier says it comes too late.
-- No class email says a missed Week 1 loses someone their seat, because nobody is moved by itself: it says to reply. The workbook in them is the one in the app, never the old PDF (Seth, Dec 31 2026). The welcome
+- No class email says a missed Week 1 loses someone their seat, because nobody is moved by itself: it says to reply. The workbook in them is the one in the app, never the old PDF (Seth, Dec 31 2026), and My class offers that PDF only where the app's workbook is off. The welcome
   email is a Salesforce flow (`WCF_Enrollment_Welcome_And_Zoom`), not in this repo; the notices are `WCF_CohortStartNotices`.
 - Taken away for good only by whoever made it, while nobody has ever had a place in it. Never an agent tool, no export. The log gets the class and the step: never a name, a teacher or a date.
 
@@ -651,7 +651,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 
 ## One person, one record (Seth, Dec 23 2026)
 - Merging duplicates (`/merge/*`, `worker/merge.ts`, Apex `WCF_AppMerge` → `WCF_PersonMerge`): one pair at a time, never in bulk,
-  only with a "Record merge" request another admin approved (any admin; Seth, Dec 23 2026), never one's own record. A shared name alone is never enough when either record
+  only with an approved "Record merge" request (any admin, their own request included; Seth, Dec 31 2026), never one's own record. A shared name alone is never enough when either record
   came from the October 2026 import. The rules live in Salesforce; the Worker adds only who has an app account.
 - A copy from before every merge is kept in `WCF_Merge__c`, which nobody can read in Salesforce, and undo works from it. Any new
   kind of record that can hang on a Contact must survive a merge and an undo: `WCF_PersonMergeTest` has one of each.
@@ -665,8 +665,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   votes; no response is not consent. Voting is in "Board meetings" below and nowhere else. Only the Secretary records an outcome, after the review closes, with a verified
   meeting or written action, its record link and the current wording (Salesforce triggers enforce this).
 - Any admin approves basic things (Seth, Dec 23 2026); super admins keep only what is already theirs. `WCF_Admins` alone says who an
-  admin is, and `Any_Admin__c` on a kind of request opens it to them. Nobody approves their own request. A personal-data export is
-  never opened that way: one named person (Seth, Dec 23 2026). The full list is in `salesforce/README.md`, "Who approves what".
+  admin is, and `Any_Admin__c` on a kind of request opens it to them. An admin approves their own request of every kind alone (Seth, Dec 31 2026: "We should not need a second approver
+  for admin accounts", "It should cover all requests"); nobody else approves their own. Someone else's personal-data export still waits for one named person (Seth, Dec 23 2026). A cost over its limit, and the board's votes, stay the board's. The full list is in `salesforce/README.md`, "Who approves what".
 - Named approvers and board members are in Salesforce only (`WCF_Decision_Authority__c`, `WCF_Board_Seat__c`), never
   in this repo. Payments are never a request type: all payments are final and never automated.
 - Directors' own sign-in stays off until `BOARD_DIRECTOR_SIGNIN` is "1" and the Secretary's access check passes per seat.
@@ -806,20 +806,31 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   change with long words at 1100 pixels too.
 - Never an agent tool, no export, no emails. The audit log gets the record and the step: never a word, a name or a number from a line.
 
-## Booking a time, and WCF's calendar (Seth, Dec 31 2026: "Add scheduler function for users and Google calendar for back office")
-- Members: `/member/book` (`worker/member-booking.ts`, `src/member/BookPage.tsx`, Apex `WCF_MemberBookings`), for every account, volunteers and donors too. Off unless `MEMBER_BOOKING` is "1". Staff: `/calendar`
-  (`src/pages/CalendarPage.tsx`, `src/components/calendar/`, `worker/bookings.ts`, Apex `WCF_AppBookings`), with tabs Calendar, Bookings, What can be booked and Google Calendar. Shared rules: `WCF_Bookings`, `src/lib/booking.ts`.
-- `WCF_Bookings` alone says which times are open: a kind's weekly hours (Eastern), the notice it needs, closed times, and one booking at a time for each team. It works a time out again as somebody books it. Every member hears the
-  same "taken": never who else booked, who at WCF will call, or why nothing is open. One of each kind and three in all. A phone booking needs a phone number on file.
-- A track works its own bookings, any admin leadership's and what can be booked; the Class facilitator track has none of it, and nobody gets their own. What someone wrote shows on Bookings only: never on the calendar, in `/work`
-  (area `bookings`: today's, and ones nobody said the outcome of), an email, Google or the log. A watch phrase only shows the writer the crisis lines. "They missed it" is not a sign of how someone is and makes no follow-up.
-- Zoom links are the kind's own, pasted by an admin, and only one that joins. The app makes no Zoom meetings here.
-- Emails (booked, moved, cancelled by WCF, a reminder the day before; `worker/booking-mail.ts`) have a switch of their own, `BOOKING_MAIL` (on with Seth's yes, Dec 31 2026). Never what kind of booking or a program.
+## Booking a time, staff hours and WCF's calendar (Seth, Dec 31 2026: "Add scheduler function for users and Google calendar for back office")
+- Members ask, staff set the time (Seth, same day: "Members should be able to request a booking with general times that work best for them, and then back office personnel can select if/when they're going to meet, and at that point the
+  member will then see who they're booked with by the first name"). `/member/book` (`worker/member-booking.ts`, `src/member/BookPage.tsx`, Apex `WCF_MemberBookings`), for every account, volunteers and donors too. Off unless
+  `MEMBER_BOOKING` is "1". They pick parts of the week (morning, afternoon, evening: `PARTS` in `src/lib/booking.ts`), never an open time.
+- A member never sees anyone's hours, who else asked, why no time worked, or a promise of when WCF will answer: only which parts of the week usually have someone, and a first name once a time is set. That first name is the one exception
+  to "never a staff name". One of each kind and three in all. A phone call needs a phone number on file.
+- Staff: `/calendar` (`src/pages/CalendarPage.tsx`, `src/components/calendar/`), with tabs Calendar, Bookings, Meetings, My hours, Team hours, What can be booked and Google Calendar. Bookings: `worker/bookings.ts`, Apex `WCF_AppBookings`, shared rules
+  `WCF_Bookings`. Who takes a call is picked there; the times offered (`freeTimes` in `src/lib/schedule.ts`) fit both, and are a suggestion, never a rule. A Zoom call needs a link that joins. The app makes no Zoom meetings here.
+- A track works its own bookings, any admin leadership's and what can be booked; the Class facilitator track has Calendar, Meetings and the two hours tabs only, and nobody gets their own booking. What someone wrote shows on Bookings only:
+  never on the calendar, in `/work` (area `bookings`: waiting for a time, today's, and ones nobody said the outcome of), an email, Google or the log. A watch phrase only shows the writer the crisis lines. "They missed it" is not a
+  sign of how someone is and makes no follow-up.
+- Staff hours and meetings (Seth, same day: "the ability for team room individuals to set their availability for front-end users And also set their work availability only visible to other backend users, and set their time for meetings, and
+  set recurring meetings"; `worker/schedules.ts`, `src/lib/schedule.ts`, Apex `WCF_AppSchedules`, `WCF_Schedules`): each person's work week, when they take calls and whose, time away, and meetings that can repeat. Everyone in the Team Room sees
+  hours and time away. A meeting of picked people is theirs: anyone else, an admin too, sees only that they are busy. Hours are for planning and never compared with the time someone logs.
+- Whose it is (`worker/schedule-people.ts`): Salesforce gets the login and a code that names nobody, never a profile or its name, and the Worker puts the name back. Never send that code to the browser, and never change how it is made: everyone's
+  hours hang on it. Whose something is comes from who signed in, never from the page.
+- A meeting of picked people waits on Home and `/work` (area `meetings`) until they say yes or no; one for everyone asks nobody. Moving one asks again. Meetings email nobody.
+- Emails (a time set, moved, cancelled by WCF, no time found, a reminder the day before; `worker/booking-mail.ts`) have a switch of their own, `BOOKING_MAIL` (on with Seth's yes, Dec 31 2026: "Yes, with emails"). Never what kind of call, a
+  program or who it is with. Nothing is sent for what the member did themselves.
 - Google (Seth, same day, about a shared WCF calendar: "There isn't one yet"): the app makes one, "WCF Team Room" (`worker/google-calendar.ts`), in the WCF account an admin connects. It asks Google for `calendar.app.created` only, so
-  it can't see anyone's own calendar: never ask for more. It uses the same Google app as our email, `GOOGLE_MAIL_CLIENT_ID`. What it puts there says what and when, never who, because people carry that calendar on their phones.
+  it can't see anyone's own calendar: never ask for more. It uses the same Google app as our email, `GOOGLE_MAIL_CLIENT_ID`. What it puts there says what and when, never who, because people carry that calendar on their phones. Of staff
+  meetings only the ones for everyone go there; hours and time away never do.
 - Salesforce goes to Google, never back: something on Google never opens or closes a time ("Close booking during this" is a person's press), and a line of ours changed there is put right within the hour. What staff add stays theirs.
   It emails nobody. A Private event never goes on either calendar.
-- Never an agent tool, no export. The log gets the record and the step: never a day, a note or a title.
+- Never an agent tool, no export. The log gets the record and the step: never a day, an hour, a note, a title or who is asked. The staff and member privacy notices say who sees what: change them together.
 
 ## Feedback (Seth, Dec 29 2026: "a feedback tab where people can submit a bug report, feedback, or suggestions", "for all users")
 - One form (`src/components/FeedbackForm.tsx`, `src/lib/feedback.ts`) on `/member/feedback` (`worker/member-feedback.ts`, Apex `WCF_MemberFeedback`), for every account, volunteers and donors too, and on `/feedback` for all staff,
@@ -894,7 +905,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   the boxes (Seth, Dec 23 2026). A track and single roles save together; taking a track or app sign-in away stays a step of its own. A new
   role is `everyday` only if it opens nothing private. Roles marked `noTrack` are for staff on no track.
 - Never an agent tool, never a way to change profiles, Salesforce admin powers or users. The reason stays out of the audit log.
-- The Class facilitator track (Seth and A.J., Dec 28 2026) is for someone who runs classes and does no onboarding: the class dashboard is their Home, with Run a class, Workbook questions, Team chat and My time. What is asked of them there shows at the top of that Home. No
+- The Class facilitator track (Seth and A.J., Dec 28 2026) is for someone who runs classes and does no onboarding: the class dashboard is their Home, with Run a class, Workbook questions, Team chat, Calendar (their own hours and meetings) and My time. What is asked of them there shows at the top of that Home. No
   follow-up work, alerts, search or person page (`WCF_AppTracks.classesOnly`). They review missed sessions there (Seth, Dec 29 2026). Who may run a class is `WCF_AppNextClass.runs`; planning one stays `allowed`.
 - Tracks (Seth, Dec 23 2026: management by track, not by named person): Resiliency, class facilitator, canine operations, community relations. Each is
   one permission set group, given or taken in one step, one per person, only on a Minimum Access profile. Leadership holds none.
@@ -909,7 +920,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Salesforce knows nothing of profiles (Seth, same day: "every account permission set should behave the same. Salesforce does not need to record the different login pins in the app. That is just for the app"):
   never send it a profile or build an Apex part for one. The app puts the names back: `team-chat-people.ts` (who wrote it, whom it is for), `staff-people.ts` (`timeOf`), and `staff-names.ts`, which reads the
   activity log for any `by` or `…By` in a staff answer. So a new change needs its `audit` line with the record's Id, and an answer needs that Id and a time beside the name. It never guesses: unsure keeps the login's name.
-- A profile opens nothing: the login's permission sets do. Approvals, who a follow-up is assigned to and hourly cost go by login, so two people under one login can't approve each other's request.
+- A profile opens nothing: the login's permission sets do. Approvals, who a follow-up is assigned to and hourly cost go by login, so two people under one login count as one: they can't approve each other's request, unless it is an admin login.
 - Nothing but `/api/session` and `/api/profile` answers before the PIN (`requireSession`; those two take `requireLogin`). A staff call carries the page's mark, so a page one person left open can't save as the next.
 - A wrong name and a wrong PIN get the same answer, wrong tries slow down and never lock out, and the names under a login never reach the browser at the PIN screen. A PIN or start code is never logged, emailed or shown again.
 - A person's own participant record is closed to them when a super admin links it on their profile (`worker/own-record.ts`, on every Salesforce call). Nobody relinks or turns off their own. Never an agent tool.

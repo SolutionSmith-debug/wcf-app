@@ -3,7 +3,7 @@ import { shortDate, todayEt } from "../../lib/format";
 import { plusDays } from "../../lib/dog-health";
 import { KIND_WORDS, LIBRARY_HINT, MAIN_KINDS, covers, forMain, forTraining, fullName, type Claim, type FoodItem } from "../../lib/dog-foods";
 import {
-  BLANK_PLAN, EXTRAS_SHARE, FOOD_MAX, HOW_WORKED_OUT, LOG_BACK_DAYS, MEALS_MAX, MUSCLES, PLAN_LIMITS, STAGES, SUPPLEMENT_MAX, VET_MAX, WORKLOADS, bookSums, foodRef, mealWords, noExtras, oz, stateWords, timesOf,
+  ADULTS, BLANK_PLAN, EXTRAS_SHARE, FOOD_MAX, HOW_WORKED_OUT, LOG_BACK_DAYS, MEALS_MAX, MUSCLES, PLAN_LIMITS, STAGES, SUPPLEMENT_MAX, VET_MAX, WORKLOADS, bookSums, factorWords, foodRef, handbookFactor, isAdult, mealWords, noExtras, oz, stateWords, timesOf,
   type FeedingBook, type FeedingPlan, type PlanSums,
 } from "../../lib/feeding";
 import type { Edit } from "./FeedingTracker";
@@ -14,7 +14,7 @@ export function Result({ p, s }: { p: FeedingPlan; s: PlanSums }) {
   return (
     <div className="feed-result">
       <dl className="facts">
-        <Fact label="Calories a day">{s.target === null ? "Not yet" : n0(s.target)}</Fact>
+        <Fact label="Calories a day" sub={s.target !== null && (p.vetKcal === null ? `Energy factor ${p.factor}` : "From a vet")}>{s.target === null ? "Not yet" : n0(s.target)}</Fact>
         <Fact label="Main food a day" sub={s.mainG !== null && `${n1(oz(s.mainG))} oz`}>{s.mainG === null ? "Not yet" : `${n0(s.mainG)} g`}</Fact>
         <Fact label="Each meal" sub={s.mealsG !== null && `${n1(oz(s.mealsG[0]))} oz, ${s.mealsG.length} a day${s.rewardsG > 0 ? `, with ${n0(s.rewardsG)} g kept back for rewards` : ""}`}>{s.mealsG === null ? "Not yet" : mealWords(s.mealsG)}</Fact>
         <Fact label="Extras" sub={s.share !== null && s.extras! > 0 && `${pct(s.share)} of the day`}>{s.extras === null ? "Not yet" : s.extras === 0 ? "None" : `${n0(s.extras)} cal`}</Fact>
@@ -35,14 +35,15 @@ const picked = (ref: string | undefined, foods: FoodItem[]) => foods.find((x) =>
 /** The plan in the boxes, and what is wrong with it. */
 function read(typed: Typed, foods: FoodItem[]): { p: FeedingPlan; wrong: Typed } {
   const v = typed.extras === "yes" ? typed : { ...typed, ...Object.fromEntries(EXTRA_BOXES.map((k) => [k, typed.extras === "no" && (k === "supplementKcal" || k === "rewardKcal") ? "0" : ""])) };
-  const { n, wrong } = numbersIn(v, PLAN_LIMITS), stage = orNull(v.stage) as FeedingPlan["stage"], lib = picked(v.foodRef, foods);
+  const { n, wrong } = numbersIn(v, PLAN_LIMITS), stage = orNull(v.stage) as FeedingPlan["stage"], adult = isAdult(stage) ? (orNull(v.adult) as FeedingPlan["adult"]) : null, lib = picked(v.foodRef, foods);
   const at = TIMES.slice(0, n.meals ?? 0).map((k) => v[k] ?? ""), empty = at.indexOf(""), sorted = [...at].sort();
   if (at.some((t) => t) && empty >= 0) wrong[TIMES[empty]] = "Fill in a time for every meal, or leave them all blank.";
   else if (at.some((t) => t) && new Set(at).size < at.length) wrong[TIMES[at.findIndex((t, i) => at.indexOf(t) < i)]] = "Two meals have the same time.";
   const times = at.length && at.every((t) => t) && new Set(at).size === at.length ? sorted.join(",") : null;
   return {
     p: {
-      ...n, times, stage, startsOn: orNull(v.startsOn), muscle: orNull(v.muscle) as FeedingPlan["muscle"], workload: orNull(v.workload) as FeedingPlan["workload"], supplement: orNull(v.supplement), vet: orNull(v.vet),
+      // An empty box means the handbook's own factor. A dog whose number comes from a vet has none.
+      ...n, factor: byVet(stage) ? null : n.factor ?? handbookFactor({ stage, adult }), adult, times, stage, startsOn: orNull(v.startsOn), muscle: orNull(v.muscle) as FeedingPlan["muscle"], workload: orNull(v.workload) as FeedingPlan["workload"], supplement: orNull(v.supplement), vet: orNull(v.vet),
       food: orNull(v.food), foodRef: orNull(v.foodRef), foodKind: orNull(v.foodKind) as FeedingPlan["foodKind"],
       // A checked label says who the food is for. Where that depends on the dog's size, the person says.
       complete: (lib && covers(lib.claim, stage)) ?? yesNo(v.complete),
@@ -51,6 +52,8 @@ function read(typed: Typed, foods: FoodItem[]): { p: FeedingPlan; wrong: Typed }
     wrong,
   };
 }
+/** A newborn, or a dog that is breeding or nursing: no factor and no amount worked out from a weight. */
+const byVet = (stage: FeedingPlan["stage"]) => stage === "Neonate" || stage === "Breeding or nursing";
 const CLAIM_WORDS: Record<Claim, string> = {
   "Adult dogs": "for adult dogs", Puppies: "for puppies", "All life stages": "for all life stages", "All life stages, but not large-breed puppies": "for all life stages, but not large-breed puppies", "Not complete": "not a complete food",
 };
@@ -58,7 +61,7 @@ const CLAIM_WORDS: Record<Claim, string> = {
 export function PlanForm({ book, foods, fix, edit, onDone }: { book: Pick<FeedingBook, "plan" | "copy">; foods: FoodItem[]; fix: boolean; edit: Edit; onDone: () => void }) {
   const today = todayEt(), was = book.plan, extras = !was ? "" : noExtras(was) ? "no" : EXTRA_BOXES.some((k) => was[k] !== null) ? "yes" : "";
   const f = useForm({
-    ...asTyped({ ...(was ?? BLANK_PLAN), startsOn: fix ? was?.startsOn : today }), extras, ...Object.fromEntries(TIMES.map((k, i) => [k, timesOf(was)[i] ?? ""])),
+    ...asTyped({ ...(was ?? BLANK_PLAN), startsOn: fix ? was?.startsOn : today, factor: was && was.factor !== handbookFactor(was) ? was.factor : null }), extras, ...Object.fromEntries(TIMES.map((k, i) => [k, timesOf(was)[i] ?? ""])),
   });
   /** A second training food is asked about only once someone says there is one. */
   const [two, setTwo] = useState(was !== null && EXTRA_BOXES.some((k) => k.startsWith("treatTwo") && was[k] !== null));
@@ -87,10 +90,16 @@ export function PlanForm({ book, foods, fix, edit, onDone }: { book: Pick<Feedin
       </fieldset>
       <fieldset className="feed-part">
         <legend>Energy</legend>
-        <p className="hint">Calories at rest times the energy factor makes the day&rsquo;s calories.</p>
-        <div className="feed-grid">
-          <Num f={f} k="factor" label="Energy factor" hint="WCF’s handbook lists them." />
-        </div>
+        {p.stage === null ? <p className="hint">Pick the life stage first. The energy factor goes by it.</p> : !byVet(p.stage) && (
+          <>
+            <p className="hint">Calories at rest times the energy factor makes the day&rsquo;s calories.</p>
+            <div className="feed-grid">
+              {isAdult(p.stage) && <Pick f={f} k="adult" label="Which one is the dog?" hint="If it gains weight easily, pick that one, even when another fits too." from={ADULTS} />}
+              {!isAdult(p.stage) && handbookFactor(p) === null ? <Num f={f} k="factor" label="Energy factor" hint="WCF’s handbook has none for this life stage." /> : <Num f={f} k="factor" label="Use another factor (optional)" hint="Blank uses the one from WCF’s handbook." />}
+            </div>
+            {factorWords(p) && <p className="feed-picked">Energy factor: <strong>{p.factor}</strong>{factorWords(p)!.slice(String(p.factor).length)}.</p>}
+          </>
+        )}
         <details className="more" open={nursing || (was !== null && (was.vetKcal ?? was.vetWeightLb ?? was.vet) !== null) || undefined}>
           <summary>If a vet gave you numbers</summary>
           <div className="feed-grid">

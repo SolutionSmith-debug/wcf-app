@@ -3,7 +3,7 @@ import { shortDate } from "../../lib/format";
 import { KIND_WORDS, type FoodItem } from "../../lib/dog-foods";
 import { clock } from "../../lib/training-weather";
 import {
-  LB_PER_KG, PLAN_LIMITS, SCALE_FACTORS, SCALE_WEIGHTS, batchSums, bookSums, foodRef, libraryFood, noExtras, oz, restingKcal, timesOf, type FeedingBook, type FeedingPlan, type PlanSums,
+  LB_PER_KG, PLAN_LIMITS, SCALE_FACTORS, SCALE_WEIGHTS, batchSums, bookSums, factorWords, foodRef, libraryFood, noExtras, oz, restingKcal, timesOf, type FeedingBook, type FeedingPlan, type PlanSums,
 } from "../../lib/feeding";
 import { Section } from "../Section";
 import { PlanForm, Result } from "./FeedingPlanForm";
@@ -66,7 +66,7 @@ function From({ p, s }: { p: FeedingPlan; s: PlanSums }) {
   const rows: [string, ReactNode][] = [
     ["Life stage", p.stage], ["Weight", p.weightLb !== null && lb(p.weightLb)], ["Goal weight", p.goalLb !== null && lb(p.goalLb)], ["Weight your vet said to use", p.vetWeightLb !== null && lb(p.vetWeightLb)],
     ["Body condition", p.body !== null && `${p.body} of 9`], ["Muscle", p.muscle], ["Work", p.workload], ["Calories at rest", s.resting !== null && n0(s.resting)],
-    ["Energy factor", p.factor !== null && (p.vetKcal === null ? p.factor : `${p.factor} (not used: your vet gave a number)`)], ["Calories a day from your vet", p.vetKcal !== null && n0(p.vetKcal)],
+    ["Energy factor", p.vetKcal === null ? factorWords(p) : p.factor !== null && `${p.factor} (not used: your vet gave a number)`], ["Calories a day from your vet", p.vetKcal !== null && n0(p.vetKcal)],
     ["Main food", p.food], ["Kind of food", p.foodKind && KIND_WORDS[p.foodKind]], ["Its calories in a kilogram", p.foodKcalKg !== null && n0(p.foodKcalKg)], ["Complete for this life stage", yes(p.complete, "Yes, by its label", "No")],
     ["Meals a day", p.meals], ["Meal times", timesOf(p).map(clock).join(", ")],
     ["Besides the main food", noExtras(p) && "Nothing"], ["Supplements and toppers", p.supplement], ["Their calories", p.supplementKcal !== null && !noExtras(p) && n0(p.supplementKcal)],

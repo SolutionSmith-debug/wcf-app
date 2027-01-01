@@ -19,7 +19,7 @@ const BLOCKED_LABEL: Record<Blocked, string> = {
   type_not_open: "This kind of request isn't turned on yet.",
   approver_not_named: "Waiting: nobody is named to approve this kind of request yet.",
   alternate_not_named: "Waiting: the approver asked for this, and no alternate is named yet.",
-  no_other_admin: "Waiting: the one asking is the only admin in the app, so another admin is needed.",
+  no_other_admin: "Waiting: nobody in the app is an admin yet.",
   second_not_named: "Waiting: it needs a second approver, and none is named yet.",
   second_is_requester: "Waiting: the second approver is the one asking, so someone else must be named.",
 };
@@ -50,7 +50,7 @@ export function ApprovalsPage({ show }: { show: "waiting" | "mine" | "all" }) {
   const head = (
     <div className="page-head">
       <h1>Approvals</h1>
-      <p className="fresh">Ask for one exact action to be approved before anyone takes it. The table below says who decides. Nobody approves their own request.{d?.asOf && <> Updated {timeOfDay(d.asOf)}.</>}</p>
+      <p className="fresh">Ask for one exact action to be approved before anyone takes it. The table below says who decides. An admin can approve their own request; nobody else can.{d?.asOf && <> Updated {timeOfDay(d.asOf)}.</>}</p>
     </div>
   );
   if (err) return <>{head}<LoadError err={err} retry={retry} /></>;
@@ -114,7 +114,7 @@ function RequestDetail({ r, onChanged }: { r: ApprovalRequest; onChanged: (text:
     const v = r[k];
     if (v !== null && v !== undefined && v !== "") facts.push([labels[k] ?? k, k === "amount" ? money(v as number) : String(v)]);
   }
-  if (r.type === "export") facts.push(["Clinical data", r.clinical ? "Yes: a second person reviews it" : "No"]);
+  if (r.type === "export") facts.push(["Clinical data", r.clinical ? (r.needsSecond ? "Yes: a second person reviews it" : "Yes") : "No"]);
   return (
     <div className="detail">
       <dl className="kv">
@@ -147,12 +147,12 @@ function DecideForm({ r, onChanged }: { r: ApprovalRequest; onChanged: (text: st
   const go = async (e: FormEvent) => {
     e.preventDefault();
     if (!decision) return setMsg({ ok: false, text: "Pick a decision." });
-    if (decision !== "approve" && !note.trim()) return setMsg({ ok: false, text: "Say why in the note. The person who asked will see it." });
+    if (decision !== "approve" && !note.trim()) return setMsg({ ok: false, text: "Say why in the note. It stays with the request." });
     setBusy(true);
     setMsg(null);
     try {
       const x = await api.decideApproval(r.id, decision, note.trim() || null);
-      onChanged(`${r.title}: ${x.status === "Approved" ? "approved. The person who asked can go ahead." : x.status === "Awaiting board" ? "sent to the board." : x.status === "Not approved" ? "not approved. They'll see your reason." : "saved. It still needs a second approval."}`);
+      onChanged(`${r.title}: ${x.status === "Approved" ? `approved. ${r.mine ? "You" : "The person who asked"} can go ahead.` : x.status === "Awaiting board" ? "sent to the board." : x.status === "Not approved" ? "not approved. They'll see your reason." : "saved. It still needs a second approval."}`);
     } catch (z) {
       setMsg({ ok: false, text: refusalText(z) });
     } finally {
@@ -169,14 +169,14 @@ function DecideForm({ r, onChanged }: { r: ApprovalRequest; onChanged: (text: st
     <form className="stack" onSubmit={go} noValidate>
       <fieldset className="choices">
         <legend className="sub-h">Your decision{r.part === "second" ? " (second approval)" : ""}</legend>
-        {!r.needsYes && <p className="hint">This part is already approved. You can still stop it{r.canRefer ? " or send it to the board" : ""}.</p>}
+        {!r.needsYes && <p className="hint">This part is already approved. You can still {r.mine ? "send it to the board, or withdraw it below" : `stop it${r.canRefer ? " or send it to the board" : ""}`}.</p>}
         {r.needsYes && opt("approve", r.part === "second" ? "Approve as the second person" : "Approve exactly this", r.overLimit)}
-        {opt("decline", "Don't approve")}
+        {!r.mine && opt("decline", "Don't approve")}
         {r.canRefer && opt("board", "Send it to the board")}
       </fieldset>
       <div className="field">
         <label htmlFor={`${id}-n`}>Note{decision === "approve" || !decision ? <span className="opt"> (optional when approving)</span> : ""}</label>
-        <p className="hint" id={`${id}-h`}>The person who asked sees this. Don&rsquo;t put anyone&rsquo;s private details here.</p>
+        <p className="hint" id={`${id}-h`}>{r.mine ? "This stays with the request." : "The person who asked sees this."} Don&rsquo;t put anyone&rsquo;s private details here.</p>
         <textarea id={`${id}-n`} rows={3} maxLength={ASK_LIMITS.note} value={note} onChange={(e) => setNote(e.target.value)} aria-describedby={`${id}-h`} />
       </div>
       {msg && <p className={msg.ok ? "ok" : "error"} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
@@ -272,7 +272,7 @@ function AskForm({ rules, onSent }: { rules: ApprovalRule[]; onSent: (text: stri
     setMsg(null);
     try {
       const r = await api.askApproval(ask);
-      onSent(r.blocked ? `Sent. ${BLOCKED_LABEL[r.blocked]}` : r.overLimit ? "Sent. It's over the staff limit, so it can only go to the board." : "Sent. Whoever can approve it sees it now under Waiting for me.");
+      onSent(r.blocked ? `Sent. ${BLOCKED_LABEL[r.blocked]}` : r.overLimit ? "Sent. It's over the staff limit, so it can only go to the board." : r.needsYes ? "Sent. You can approve it yourself: it's under Waiting for me." : "Sent. Whoever can approve it sees it now under Waiting for me.");
     } catch (z) {
       setMsg({ ok: false, text: refusalText(z) });
     } finally {
@@ -291,7 +291,7 @@ function AskForm({ rules, onSent }: { rules: ApprovalRule[]; onSent: (text: stri
           {rules.map((r) => <option key={r.key} value={r.key} disabled={!r.open}>{r.label}{r.open ? "" : " (not turned on yet)"}</option>)}
         </select>
       </div>
-      {rule && <p className="small">{rule.anyAdmin ? "Any admin can approve this, except the one who asks." : rule.approver ? <>Decided by {rule.approver}{rule.alternate ? <>, or {rule.alternate} when {rule.approver} is the one asking</> : null}.</> : "Nobody is named to approve this yet, so it will wait until someone is."}{rule.maxAmount !== null && <> Staff can approve up to {money(rule.maxAmount)}; above that it goes to the board.</>}{rule.requirements && <> {rule.requirements}</>}</p>}
+      {rule && <p className="small">{rule.anyAdmin ? "Any admin can approve this." : rule.approver ? <>Decided by {rule.approver}{rule.alternate ? <>, or {rule.alternate} when {rule.approver} is the one asking</> : null}.</> : "Nobody is named to approve this yet, so it will wait until someone is."}{rule.maxAmount !== null && <> Staff can approve up to {money(rule.maxAmount)}; above that it goes to the board.</>} An admin can approve their own.{rule.requirements && <> {rule.requirements}</>}</p>}
       {type === "merge" && <p className="notice-plain">Two records of one person? Start from their page instead: find the person and press Compare under Possible duplicates. The app then does the merge once it&rsquo;s approved, and can undo it. <a className="go" href="/people" onClick={onLink}>Find the person</a></p>}
       {type && (
         <>
@@ -304,7 +304,7 @@ function AskForm({ rules, onSent }: { rules: ApprovalRule[]; onSent: (text: stri
           {type === "export" && (
             <label className="check" htmlFor={`${id}-clin`}>
               <input id={`${id}-clin`} type="checkbox" checked={clinical} onChange={(e) => setClinical(e.target.checked)} />
-              <span>It includes clinical data (scores, check-in answers, health details). A second person reviews it.</span>
+              <span>It includes clinical data (scores, check-in answers, health details). A second person reviews it, unless an admin is the one asking.</span>
             </label>
           )}
         </>
@@ -343,7 +343,7 @@ function Rules({ d }: { d: ApprovalQueue }) {
           ))}
         </tbody>
       </table>
-      {d.rules.some((r) => r.anyAdmin) && <p className="small">An admin is anyone in this app who is a Salesforce admin or a super admin, and isn&rsquo;t on a track.</p>}
+      <p className="small">An admin can approve their own request of any kind, without the approver or second person named here. A cost over its limit still goes to the board. An admin is anyone in this app who is a Salesforce admin or a super admin, and isn&rsquo;t on a track.</p>
       <p className="notice small">Payments aren&rsquo;t approved here. All payments are final: the app never releases, refunds or automates a payment, and Finance review stays separate.</p>
     </Section>
   );

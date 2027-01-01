@@ -1,6 +1,6 @@
 // Staff approvals: /api/approvals/*. Ask for an approval, decide one, take one back, record that the approved
 // action was done. Runs as the signed-in staff user through the Apex class WCF_AppApprovals ("with sharing",
-// USER_MODE); every rule (the asker can't approve, the alternate, a second person, the amount limit, sending to the
+// USER_MODE); every rule (an admin decides their own request alone, nobody else their own, the alternate, a second person, the amount limit, sending to the
 // board, expiry) is enforced in Salesforce by WCF_Approvals whichever way a record changes. The activity log keeps
 // what happened (asked, approved, refused) but never the words of a request or a decision note.
 

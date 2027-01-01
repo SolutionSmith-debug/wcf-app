@@ -2,7 +2,7 @@
 // T numbers are the second one's test cases.
 import { describe, expect, it } from "vitest";
 import {
-  BLANK_DAY, BLANK_PLAN, BLANK_PRODUCT, batchSums, bookSums, byNeed, dayFlag, dayKcal, dayShare, dayWhy, foodRecalled, foodRef, gramsIn, libraryFood, mealWords, needs, nextMeal, noExtras, oz, planSums, recordFile, recordSpan,
+  ADULTS, BLANK_DAY, BLANK_PLAN, BLANK_PRODUCT, batchSums, bookSums, byNeed, dayFlag, dayKcal, dayShare, dayWhy, factorWords, foodRecalled, foodRef, gramsIn, handbookFactor, isAdult, libraryFood, mealWords, needs, nextMeal, noExtras, oz, planSums, recordFile, recordSpan,
   refOf, review, stateWords, stock, supplyLine, supplyTotals, trend, type FeedingDay, type FeedingPlan, type FeedingRow, type PlanState,
 } from "../src/lib/feeding";
 import { BLANK_LABEL, CLAIMS, covers, forMain, forTraining, fullName, notReady, type FoodItem } from "../src/lib/dog-foods";
@@ -94,12 +94,32 @@ describe("a feeding plan", () => {
     for (const workload of ["Rest", "Heavy"] as const) expect(planSums({ ...PLAN, workload })).toEqual(planSums(PLAN));
   });
 
+  it("the energy factor comes from WCF's handbook where it gives one, and says so (Seth, Dec 31 2026: Yes, fill it in)", () => {
+    const of = (stage: FeedingPlan["stage"], adult: FeedingPlan["adult"] = null) => handbookFactor({ stage, adult });
+    expect([of("Puppy under 4 months"), of("Puppy 4 months or older"), of("Adolescent")]).toEqual([3, 2, 2]);
+    for (const stage of ["Adult working dog", "Mature adult", "Senior"] as const) {
+      expect(ADULTS.map((a) => of(stage, a)), stage).toEqual([1.6, 1.8, 1.4]);
+      expect(of(stage), "nobody said which kind").toBeNull();
+      expect(isAdult(stage)).toBe(true);
+    }
+    // The handbook gives none for these: the app never makes one up, whatever else was picked.
+    for (const stage of [null, "Neonate", "Weaning", "Breeding or nursing"] as const) { expect(of(stage, "Spayed or neutered"), String(stage)).toBeNull(); expect(isAdult(stage)).toBe(false); }
+    const dog = { stage: "Senior", adult: "Gains weight easily" } as const;
+    expect(factorWords({ ...dog, factor: 1.4 })).toBe("1.4, from WCF\u2019s handbook for an adult that gains weight easily");
+    expect(factorWords({ ...dog, factor: 1.5 })).toBe("1.5, typed in place of the handbook\u2019s 1.4 for an adult that gains weight easily");
+    expect([factorWords({ ...dog, factor: null }), factorWords({ stage: "Weaning", adult: null, factor: 2.5 }), factorWords({ stage: "Senior", adult: null, factor: 1.6 })]).toEqual([null, "2.5", "1.6"]);
+    // What is asked for is what is missing: the kind of adult dog, or a number where the handbook has none.
+    const asks = (p: Partial<FeedingPlan>) => stateWords({ ...PLAN, factor: null, ...p }, planSums({ ...PLAN, factor: null, ...p }));
+    expect(asks({})).toBe("Still to fill in: whether the dog is spayed or neutered.");
+    expect(asks({ stage: "Weaning" })).toBe("Still to fill in: energy factor.");
+  });
+
   it("every reason for no amount has its own words, and none of them is an amount", () => {
     const all: PlanState[] = ["food_recalled", "food_hold", "newborn", "nursing", "raw", "incomplete", "not_complete", "extras_blank", "treats", "extras_over", "rewards_over", "ready"];
     const words = all.map((state) => stateWords(BLANK_PLAN, { ...planSums(PLAN), state }));
     expect(new Set(words).size).toBe(all.length);
     expect(words.join(" ")).not.toMatch(/\d+ ?g\b|undefined|null/);
-    expect(stateWords(BLANK_PLAN, planSums(BLANK_PLAN))).toMatch(/life stage, weight, energy factor/);
+    expect(stateWords(BLANK_PLAN, planSums(BLANK_PLAN))).toMatch(/life stage, weight, what kind of food/);
     // Nobody is asked to check a plan with a vet (Seth, Dec 31 2026). A nursing dog's number is a vet's own, and a newborn that isn't nursing is urgent.
     all.forEach((state, i) => { if (state !== "nursing" && state !== "newborn") expect(words[i], state).not.toMatch(/\bvet/i); });
   });

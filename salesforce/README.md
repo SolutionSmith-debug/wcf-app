@@ -572,16 +572,20 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - `WCF_AppTodo` shows admins how many are new (area `feedback`).
 - Deploy order: the object, the three classes with `WCF_AppTodo`, `WCF_FeedbackTest`, `WCF_AppTodoTest` and `WCF_PersonMergeTest`, then the class access in `permissionsets/WCF_App_User` and `permissionsets/WCF_Member_Service`.
 
-## Booking a time, and the Calendar page (Seth, Dec 31 2026)
-- **WCF_MemberBookings**: `/wcfmemberbookings/v1/*`, the member service user only. GET `mine`, `times?kind=[&moving=]`; POST `book`, `move`, `cancel`. For the app itself: GET `google` (what goes on WCF's Google calendar, naming
-  nobody) and POST `remind` (the day-before reminders, each given out once).
-- **WCF_AppBookings**: `/wcfapp/v1/bookings/*`. GET `calendar?from=&to=`, `list`, `setup`; POST `settle`, `cancel`, `move`, `kind`, `close`, `reopen`. A track gets its own bookings, any admin (`WCF_Admins`) leadership's and `kind`, a class
-  facilitator none, and nobody their own. `waiting()` gives `WCF_AppTodo` the area `bookings`.
-- **WCF_Bookings** holds what both share. It alone says which times are open. Booking and moving lock that team's kinds first, so two people can't get one time.
-- **WCF_Booking_Kind__c**: something to book, with its weekly hours. **WCF_Booking__c**: one booking (`Contact__c` follows a record merge and its undo). **WCF_Booking_Closed__c**: a time nothing can be booked. All are private with no object or
-  field access for anyone, so they are reached only through the classes. A Salesforce administrator can still read them.
-- A change says what the page last saw, so two people can't undo each other. `Save_Key__c` keeps a press that was sent twice from booking twice.
-- Deploy order: the three objects, the three classes with `WCF_AppTodo`, then `WCF_BookingsTest`, `WCF_AppTodoTest`, `WCF_AppTracksTest` and `WCF_PersonMergeTest`, then the class access in `permissionsets/WCF_App_User` and
+## Booking a time, staff hours and the Calendar page (Seth, Dec 31 2026)
+- **WCF_MemberBookings**: `/wcfmemberbookings/v1/*`, the member service user only. GET `mine` (with when calls are usually taken, for the Worker to sum up); POST `ask`, `again`, `cancel`. For the app itself: GET `google` (what goes on
+  WCF's Google calendar, naming nobody) and POST `remind` (the day-before reminders, each given out once).
+- **WCF_AppBookings**: `/wcfapp/v1/bookings/*`. GET `calendar?from=&to=`, `list`, `setup`; POST `set`, `settle`, `cancel`, `kind`, `close`, `reopen`. A track gets its own bookings, any admin (`WCF_Admins`) leadership's and `kind`, a class
+  facilitator the calendar alone, and nobody their own. `waiting()` gives `WCF_AppTodo` the area `bookings`. `tell` in an answer says which email the change calls for; the Worker sends it.
+- **WCF_AppSchedules**: `/wcfapp/v1/schedules/*`, for everyone with the app. GET `all?from=&to=`; POST `hours`, `away`, `back`, `meeting`, `skip`, `drop`, `answer`. Only whoever set a meeting up, or an admin, changes it. It gives `WCF_AppTodo` the area
+  `meetings`. Its answer holds every meeting: the Worker keeps one from whoever isn't in it, because Salesforce can't tell apart the people under one login.
+- **WCF_Bookings** and **WCF_Schedules** hold what the classes share.
+- **WCF_Booking_Kind__c**: something to ask for. **WCF_Booking__c**: one booking, with the parts of the week that suit the person and, once it is set, its time and host (`Contact__c` follows a record merge and its undo). **WCF_Booking_Closed__c**: a time
+  closed to calls. **WCF_Staff_Schedule__c**: one person's hours. **WCF_Staff_Away__c**: time away. **WCF_Staff_Meeting__c**: a meeting, once however often it repeats. All are private with no object or field access for anyone, so they are reached only
+  through the classes. A Salesforce administrator can still read them.
+- Whose hours or meeting something is: `Key__c` and `Host_Key__c` hold a code the Worker makes from who signed in, next to the login. Salesforce never learns which person under a shared login it is.
+- A change says what the page last saw, so two people can't undo each other. `Save_Key__c` keeps a press that was sent twice from saving twice.
+- Deploy order: the objects, the classes with `WCF_AppTodo`, then `WCF_BookingsTest`, `WCF_SchedulesTest`, `WCF_AppTodoTest`, `WCF_AppTracksTest` and `WCF_PersonMergeTest`, then the class access in `permissionsets/WCF_App_User` and
   `permissionsets/WCF_Member_Service`.
 
 ## Documents for dogs and programs (Seth, Dec 31 2026)
@@ -1258,7 +1262,7 @@ Built on the seat offers for Resiliency classes. Nothing is scheduled, and nobod
 - **Seats:** `classes/WCF_CohortSeats.cls` offers an open seat to the person who has waited longest **and whose dates fit**
   (`Contact.Class_Start_From__c` / `Class_Start_To__c`; empty or past dates mean any time works). `WCF_Seat_Offer__c` keeps each offer.
   A class offers seats only while its `Seat_Assignment__c` says so, which staff set under Set up a class.
-- **Next class page:** `WCF_AppNextClass` (`/wcfapp/v1/next-class/*`): who said yes, who is being held a place, who is waiting, and who
+- **Next class page:** `WCF_AppNextClass` (`/wcfapp/v1/next-class/*`): who is in the class, who is being held a place, who is waiting, and who
   has missed sessions. Hold a place, record a yes, take someone out, swap, move to the next class, keep in this class. A
   reason is needed when someone goes ahead of a longer wait. Taking someone out sends them no email. Nobody acts on their own record.
 - **Missed sessions:** `WCF_ClassRules`. A miss is a night with attendance recorded for the class that the person was not at, at
@@ -1309,7 +1313,8 @@ A whole Resiliency class from the app: its name, seven dates, time, teacher and 
 - `classes/WCF_AppClassSetup.cls` (`/wcfapp/v1/class-setup/*`): `board`, `create`, `details`, `schedule`, `quiet`, `waiting`, `place`, `seats`, `emails`, `start`, `remove`. Same role as class planning
   (`WCF_AppNextClass.allowed()`), and `permissionsets/WCF_Class_Staff` opens the class. No new fields or objects.
 - Every change names the class as the page showed it (`stamp`); when someone changed it since, it is refused (`changed`).
-- "Put everyone in the class" (`waiting`, then `place` for one person at a time; `WCF_CohortSeats.everyoneFor` and `place`): whoever holds a place, then the longest waits whose dates fit, while there are seats. Each gets the welcome email.
+- "Put everyone in the class" (`waiting`, then `place` for one person at a time; `WCF_CohortSeats.everyoneFor` and `place`): whoever holds a place, then the longest waits whose dates fit, while there are seats. Each gets the welcome email. `waiting` also counts
+  who is waiting with no email address (`noEmail`): they can't be put in a class until staff add one.
   The offer is accepted for them with `Class_Time_Confirmed__c` left off, because nobody asked them. Someone already in the class stays and gets nothing twice. `place` and `seats` answer `too_early` until 7 days before the first class.
 - What the org does by itself after a step, in flows and classes that are not in this repo: a new class gets a Mailchimp list; an enrollment sends the welcome email and, once there is a Zoom meeting, the person's own Zoom link;
   `Automation_Enabled__c` makes the Zoom meeting and sends the reminders (flow `WCF_Session_Reminder`, 5 PM Eastern on a class day, which also starts a Planned class) and feedback emails; new dates or a new time send everyone the new schedule 30 minutes later (`Schedule_Notice_Due__c`, which `quiet` clears).
@@ -1317,6 +1322,7 @@ A whole Resiliency class from the app: its name, seven dates, time, teacher and 
   It sends only where someone ran `WCF_CohortStartNotices.schedule()` (8 AM Eastern, every day), which `board` says in `firstNotices`. That emails real people: only with Seth's yes.
 - **In the sandbox** a class made in the app gets a Mailchimp number no list has (`TEST_LIST`), because one without a number would make a real list in WCF's Mailchimp. Turning class emails on, or "Set up Zoom", makes a real Zoom meeting:
   test with a class whose name starts with ZZTEST and nobody real in it, then delete the meeting.
+- The first person put in a class after a save to Salesforce took 17 seconds (Dec 31 2026, later ones half a second), so the Worker waits a minute for these steps, and the page asks once more about someone when no answer came.
 - Deploy order: `WCF_CohortStartNotices`, `WCF_CohortSeats`, `WCF_AppClassSetup`, the permission set, then the tests.
 
 ## Running a class (Seth, Dec 23 2026)
@@ -1471,7 +1477,7 @@ Setup > External Client App Manager > New:
   Never in this repo.
 
 ## One person, one record: merging duplicates (Seth, Dec 23 2026)
-Finds records that may be the same person, asks for the merge, carries it out once someone else approved it, and undoes it.
+Finds records that may be the same person, asks for the merge, carries it out once it is approved, and undoes it.
 - `classes/WCF_PersonMerge.cls` holds the rules; `WCF_AppMerge.cls` (`/services/apexrest/wcfmerge/v1/*`, called as the
   signed-in staff user) is the app's door to them; `WCF_PersonMergeTest.cls` merges and undoes made-up people for real.
   Small hooks: `WCF_Approvals` (a merge the app owns can't be marked done by hand), `WCF_AppApprovals` (`mergeId`),
@@ -1485,7 +1491,7 @@ Finds records that may be the same person, asks for the merge, carries it out on
   the app (those carry the Contact Id in a key), and the one the app account belongs to (checked in the Worker, since
   accounts live in D1). When each record has one of these, the app refuses.
 - Approval: a "Record merge" request (`WCF_Decision_Authority__c` row, off until it is turned on). Any admin may decide it
-  (Seth, Dec 23 2026: "Any admin should be able to approve"; `Any_Admin__c` on the row). The asker can't approve it, and nobody
+  (Seth, Dec 23 2026: "Any admin should be able to approve"; `Any_Admin__c` on the row). An admin who asks can approve it alone (Seth, Dec 31 2026), another asker can't, and nobody
   decides on a merge of their own participant record. The asker or an admin carries it out before it runs out. If either person's
   name, contact details, consents or status changed since the request, it stops and has to be asked for again.
 - What the kept record gets: the picked name and contact details; anything it had empty; the stricter answer on contact
@@ -1525,7 +1531,7 @@ anyone editing records in Salesforce.
     are final and the app never releases or refunds one. The second person can't be the approver or the alternate
     (`second_same_person`), and their yes is always the second part, even when they are an admin.
   - `objects/WCF_Approval_Request__c` — one exact action asked for. What was asked can't change once sent; the
-    asker can't approve it; over the limit it can only go to the board ("Awaiting board" makes a draft board item).
+    asker can't approve it unless they are an admin; over the limit it can only go to the board ("Awaiting board" makes a draft board item).
     The asker can withdraw it while it waits, or an approved merge the app hasn't carried out yet. A board item recorded as
     Withdrawn or Information only withdraws the request behind it, so it can be asked again.
   - `classes/WCF_Admins.cls` — the one place that says who an admin of the app is: an active user with the app sign-in, on
@@ -1538,7 +1544,8 @@ anyone editing records in Salesforce.
   - `permissionsets/WCF_App_User` now also grants the two classes, asking for approvals and reading the authority
     table. `WCF_Approvals_Admin` edits the authority table (leadership or an admin).
 - Who approves what (Seth, Dec 23 2026: "Any admin should be able to approve basic things. The only powers reserved for super
-  admin currently are what we have already described."). Nobody approves their own request.
+  admin currently are what we have already described."). An admin approves their own request of every kind alone, without the approver or second person in
+  the table (Seth, Dec 31 2026: "We should not need a second approver for admin accounts", "It should cover all requests"). Nobody else approves their own.
 
   | What | Who approves |
   | --- | --- |
@@ -1547,7 +1554,7 @@ anyone editing records in Salesforce.
   | Make-up recordings | Any Salesforce admin, or the Resiliency track |
   | A service dog application's stage | Any Salesforce admin, or the canine track |
   | A volunteer or donor account that waits | Anyone in the staff app |
-  | Personal-data export | One named person, and a second named person when it holds health details |
+  | Personal-data export | An admin for their own. Anyone else's: one named person, and a second named person when it holds health details |
   | Money figures donors read | A super admin or the Donor pages role |
   | Staff access, the approvals table, alert and thank-you rules, community settings | Super admins, or a role only they give |
   | Member community posts | The moderator role |

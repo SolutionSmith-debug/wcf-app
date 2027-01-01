@@ -150,7 +150,7 @@ global with sharing class WCF_AppClassSetup {
             others.remove(k.Id);
             people.add(new Map<String, Object>{ 'id' => k.Id, 'name' => names.get(k.Id).Name, 'since' => names.get(k.Id).Cohort_Wait_Since__c == null ? null : String.valueOf(names.get(k.Id).Cohort_Wait_Since__c) });
         }
-        return new Map<String, Object>{ 'cohort' => c.Id, 'people' => people, 'others' => others.size() };
+        return new Map<String, Object>{ 'cohort' => c.Id, 'people' => people, 'others' => others.size(), 'noEmail' => WCF_CohortSeats.waitingWithoutEmail() };
     }
 
     // =========================== the steps ===========================
