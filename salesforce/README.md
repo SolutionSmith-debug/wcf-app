@@ -1603,10 +1603,16 @@ anyone editing records in Salesforce.
 ## Board meetings, votes and minutes (Seth, Dec 31 2026)
 - Objects: `WCF_Board_Meeting__c` (one meeting: its agenda with the notes of each part, notice, quorum, Zoom, where its minutes stand), `WCF_Board_Attendance__c` (the roll call), `WCF_Board_Motion__c` (exact words, who moved and seconded, the
   count), `WCF_Board_Vote__c` (one answer or signature for each seat, with earlier answers kept), `WCF_Board_Task__c` (a review someone was asked for, or an action item), `WCF_Board_Message__c` (the chat), `WCF_Board_Minutes_Reply__c`. New fields:
-  `WCF_Board_Item__c.Meeting__c` and `Save_Key__c`; `WCF_Board_Seat__c.Contact__c`, `App_Open__c` and `Chat_Seen_At__c`. No permission set opens any of them.
+  `WCF_Board_Item__c.Meeting__c` and `Save_Key__c`; `WCF_Board_Seat__c.Contact__c`, `App_Open__c`, `Chat_Seen_At__c`, `Title__c` (what WCF calls them) and `Bio__c`. No permission set opens any of them.
 - `classes/WCF_BoardMeetings.cls` has the rules and runs in system mode; its triggers refuse a change that doesn't come through it. `WCF_AppBoardMeetings` (`/wcfapp/v1/board-meetings/*`, class access in `WCF_Board_Secretary`,
   `WCF_Board_Chair` and `WCF_Board_Responder`) checks the role first. `WCF_MemberBoard` (`/wcfmemberboard/v1/*`, class access in `WCF_Member_Service`) finds the seat from the Contact each time. `WCF_BoardMeetingsTest` covers all three.
-- `WCF_AppTodo` has a new area, `boardMeetings`, for the Secretary and the Chair: minutes to send, corrections to settle, signed minutes to file, outcomes to record.
+- The Chair and the Secretary can run meetings from their own pages, without a Salesforce login (Seth, Dec 31 2026). Their seat's `Office__c` decides, read on every call: "Chair" or "Secretary", nothing else. They go through
+  `/wcfmemberboard/v1/run/*`, the same steps as staff but opening someone's account. Nobody types in their own vote. Zoom is the exception: those pages run as the member service user, and Salesforce lets
+  that kind of user reach no named credential (its licence refuses "Read UserExternalCredential", and a callout with the principal access alone failed, Dec 31 2026). So `run/zoom` asks staff (`Zoom_Asked__c`, and a line under
+  Everything waiting), the host link stays in the Team Room, and a board meeting in Zoom opens for the first person who joins. Only the two board sets open Zoom's named credential. `/owners` gives the Secretary the names of active staff, to say who carries out a decision: the one place a member's account sees staff names.
+- After this is deployed, check once as a Chair that "Ask staff to set up Zoom" shows under Everything waiting, and that staff can set it up: a test can't call Zoom.
+- A board member's photo is their profile photo in the app (`WCF_MemberPhoto`, a File on their Contact titled "Profile photo (WCF app)"). Two people see each other's only while both have an open seat (`WCF_BoardMeetings.together`, asked by `WCF_MemberApi.canSee`).
+- `WCF_AppTodo` has a new area, `boardMeetings`, for the Secretary and the Chair: Zoom that was asked for, minutes to send, corrections to settle, signed minutes to file, outcomes to record.
 - Zoom goes through `WCF_ZoomApi`. The meeting has no registration, so Zoom emails nobody.
 - Deploy order: the seven objects and the new fields, `WCF_Board`, `WCF_BoardMeetings`, `WCF_AppBoardMeetings`, `WCF_MemberBoard`, `WCF_AppTodo`, the seven triggers, their tests with `WCF_AppBoardTest`, `WCF_AppTodoTest`, `WCF_AppTracksTest`
   and `WCF_PersonMergeTest`, then class access in the four permission sets. No records to load. In Salesforce or on Board, then Members: the person behind each seat.

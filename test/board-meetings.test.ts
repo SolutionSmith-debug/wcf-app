@@ -4,16 +4,17 @@
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  BOARD_NO, CONSENT_VERSION, CONSENT_WORDS, MAX, agendaTimes, isJoinLink, mineSays, motionSays, newAgenda, rollWords, stillToAnswer, whereItStands,
-  type BoardChat, type BoardHome, type BoardMe, type ItemFull, type ItemHead, type MeetingFull, type Motion, type Seat,
+  BOARD_NO, CONSENT_VERSION, CONSENT_WORDS, MAX, agendaTimes, firstName, isJoinLink, mineSays, motionSays, newAgenda, rollWords, stillToAnswer, whereItStands,
+  type BoardChat, type BoardHome, type BoardMe, type BoardPeople, type BoardYours, type ItemFull, type ItemHead, type MeetingFull, type Motion, type Seat,
 } from "../src/lib/board-meetings";
 import { agendaPdf, minutesPdf } from "../worker/board-meeting-pdf";
-import { agendaOf, clean, dayOf, readRef, conceal, shapeMeeting, shapeMotion, timeOf } from "../worker/board-meetings-data";
+import { agendaOf, clean, dayOf, readRef, reveal, conceal, shapeMeeting, shapeMotion, timeOf } from "../worker/board-meetings-data";
 import { resetBoardMeetings } from "../worker/board-meetings-sample";
 import { boardAccountsOpen, boardWrittenOpen } from "../worker/board-open";
 import { guestRoom } from "../worker/class-call";
+import { todayEt } from "../worker/time";
 import { call, cookieFrom, makeEnv, pdfWords } from "./helpers";
-import { Browser, json } from "./member-helpers";
+import { Browser, json, mails } from "./member-helpers";
 
 const BASE = "https://app.warriorschoice.org", LOCAL = "http://localhost:5173", ORG = "00DWK000000TEST1AA", USER = "005WK000000TBOARDA";
 const SFHOST = "https://example--sandbox.sandbox.my.salesforce.com", SF = `${SFHOST}/services/apexrest/wcfapp/v1/board-meetings`;
@@ -90,6 +91,12 @@ describe("the words both sides share", () => {
   });
 });
 
+describe("what to call someone", () => {
+  it("goes by the short name WCF gives, and else by the first", () => {
+    expect(["Sample Walker", "Christopher (Chris) Walker", "Samuel \u201cSam\u201d Walker", "Dr. Pat Walker", "Walker"].map(firstName)).toEqual(["Sample", "Chris", "Sam", "Pat", "Walker"]);
+  });
+});
+
 describe("what may be sent", () => {
   it("refuses a box that is too long, a day that isn't one, and anything it doesn't know", () => {
     expect(dayOf("2027-02-28")).toBe("2027-02-28");
@@ -109,7 +116,7 @@ describe("what may be sent", () => {
     expect(() => shapeMeeting(meeting({ id: "a5AWK000001OTHERAA" }), MEET, false)).toThrow();
   });
   it("gives a board member sealed refs of their own and seats by number, never whose record a seat is", async () => {
-    const e = makeEnv(), d = await conceal(e, "003WK0000000AAAAAA", full()), text = JSON.stringify(d);
+    const e = makeEnv(), d = await conceal(e, "003WK0000000AAAAAA", full({ roles: { ...WHO, secretary: false } })), text = JSON.stringify(d);
     expect(text).not.toMatch(/a5[A-E]WK|003WK|Leak Person|verified|personId/);
     expect(d.seats.map((s) => s.id)).toEqual(["s1", "s2", "s3"]);
     expect(d.attendance.map((a) => a.seatId)).toEqual(["s1", "s2", "s3"]);
@@ -117,6 +124,18 @@ describe("what may be sent", () => {
     expect(await readRef(e, "003WK0000000AAAAAA", d.id)).toBe(MEET);
     expect(await readRef(e, "003WK0000000BBBBBB", d.id)).toBeNull();
     for (const x of [MEET, "s1", "", null, `${d.id.slice(0, -4)}AAAA`]) expect(await readRef(e, "003WK0000000AAAAAA", x), String(x)).toBeNull();
+  });
+  it("gives the Chair and the Secretary a ref for each seat, the same one on every read, and reads back only their own", async () => {
+    const e = makeEnv(), A = "003WK0000000AAAAAA", d = await conceal(e, A, full()), again = await conceal(e, A, full()), text = JSON.stringify(d);
+    expect(text).not.toMatch(/a5[A-E]WK|003WK|Leak Person|verified|personId/);
+    expect(again).toEqual(d); // a box that is open on the page still names the same seat after the page reads again
+    expect(new Set([...d.seats.map((s) => s.id), d.id, d.motions[0].id]).size).toBe(5);
+    expect([d.presidingId, d.motions[0].answered[1]]).toEqual([d.seats[0].id, d.seats[1].id]);
+    const other = await conceal(e, "003WK0000000BBBBBB", full());
+    expect(other.seats[0].id).not.toBe(d.seats[0].id);
+    const sent = { id: d.motions[0].id, seatId: d.seats[1].id, seatIds: [d.seats[0].id], itemId: null, vote: "For" };
+    expect(await reveal(e, A, sent)).toEqual({ id: MOT, seatId: S2, seatIds: [S1], itemId: null, vote: "For" });
+    for (const bad of [{ id: MOT }, { seatId: S2 }, { seatIds: [S1] }, { ownerId: S1 }, { id: other.id }, { seatIds: [d.seats[0].id, other.seats[0].id] }, { movedById: "s1" }, { id: 7 }]) expect(await reveal(e, A, bad), JSON.stringify(bad)).toBeNull();
   });
 });
 
@@ -288,7 +307,8 @@ describe("one made-up meeting, from its first draft to approved minutes", () => 
     const [one, two, three, trustee] = [await director(1), await director(2), await director(3), await director(4)];
     const h = await staffGet<BoardHome>(""), [s1, s2, s3, s4] = h.seats.map((s) => s.id), last = h.meetings.find((m) => m.minutesStatus === "With the board")!;
     const id = await staff("meeting", { title: "Test meeting", kind: "Special", startsAt: new Date(Date.now() + 600_000).toISOString(), minutes: 30, agenda: newAgenda() });
-    expect(await refOf(one, "Test meeting")).toBeUndefined(); // a draft is the Secretary's own
+    expect(await refOf(two, "Test meeting")).toBeUndefined(); // a draft is for whoever runs the board
+    expect(await refOf(one, "Test meeting")).toBeTruthy();
     expect(await staff("status", { id, to: "Planned" })).toBe(id);
     expect(await act(one, "plan", { ref: await refOf(one, "Test meeting"), plan: "Coming" })).toBe("ok");
     expect(await staff("zoom", { id })).toBe(id);
@@ -318,10 +338,119 @@ describe("one made-up meeting, from its first draft to approved minutes", () => 
     expect((await staffGet<MeetingFull>(`/meeting/${last.id}`)).minutesStatus).toBe("Approved");
     // Its own minutes stay the Secretary's draft until they are sent.
     expect(await staff("status", { id, to: "Ended" })).toBe(id);
-    expect((await (await one.go(`${B}/meeting/${await refOf(one, "Test meeting")}/minutes.pdf`)).json<{ error: string }>()).error).toBe("minutes_not_out");
+    expect((await one.go(`${B}/meeting/${await refOf(one, "Test meeting")}/minutes.pdf`)).status).toBe(200);
+    expect((await (await two.go(`${B}/meeting/${await refOf(two, "Test meeting")}/minutes.pdf`)).json<{ error: string }>()).error).toBe("minutes_not_out");
     expect(await staff("minutes", { id, out: true })).toBe(id);
     expect(await act(one, "reply", { ref: await refOf(one, "Test meeting"), version: 1, answer: "Looks right", note: null })).toBe("ok");
     expect((await staffGet<MeetingFull>(`/meeting/${id}`)).minutesStatus).toBe("With the board"); // looking right is no approval
+  });
+
+  const step = async (b: Browser, what: string, body: unknown) => {
+    const r = await b.go(`${B}/run/${what}`, { body, headers: { "X-WCF-Save": `press-${String(++n).padStart(16, "0")}` } }), d = await r.json<{ id?: string; url?: string; error?: string }>();
+    return r.status === 200 ? d.url ?? d.id! : `${r.status} ${d.error}`;
+  };
+  it("is run by the Chair and the Secretary from their own pages, each within their office, and by nobody else", async () => {
+    const [chair, two, sec, trustee] = [await director(1), await director(2), await director(3), await director(4)];
+    const f = { title: "Their meeting", kind: "Special", startsAt: new Date(Date.now() + 600_000).toISOString(), minutes: 30, agenda: newAgenda() };
+    for (const b of [two, trustee]) expect(await step(b, "meeting", f)).toBe("403 forbidden");
+    const id = await step(chair, "meeting", f);
+    expect(id).toBe(await refOf(chair, "Their meeting"));
+    expect(await step(chair, "status", { id, to: "Planned" })).toBe(id);
+    // A ref is its own member's: another's, a seat's short key and a Salesforce id are all refused before anything is asked.
+    for (const bad of [id, "s1", "a0XSAMPLE8800001"]) expect(await step(sec, "status", { id: bad, to: "Cancelled" })).toBe("409 changed");
+    expect(await step(chair, "status", { id, to: "In session" })).toBe(id);
+    const m = async (b: Browser) => read<MeetingFull>(b, `/meeting/${await refOf(b, "Their meeting")}`);
+    const c = await m(chair), s = await m(sec), t = await m(two);
+    expect([t.seats[0].id, JSON.stringify([c, s, t]).includes("personId")]).toEqual(["s1", false]);
+    for (const k of [0, 1, 2]) expect(await step(chair, "attend", { id, seatId: c.seats[k].id, state: "Present", how: null })).toBe(id);
+    expect(await step(two, "attend", { id: t.id, seatId: t.seats[1].id, state: "Present", how: null })).toBe("409 changed");
+    expect(await step(two, "status", { id: t.id, to: "Ended" })).toBe("403 forbidden");
+    const mo = await step(sec, "motion", { way: "Meeting", meetingId: s.id, wording: "RESOLVED, that the club walks on Sundays.", movedById: s.seats[0].id, secondedById: s.seats[1].id });
+    expect(await step(sec, "open", { id: mo })).toBe(mo);
+    const open = async (b: Browser) => (await m(b)).motions.find((x) => x.state === "Open")!.id;
+    expect(await act(chair, "vote", { ref: await open(chair), vote: "For" })).toBe("ok");
+    expect(await step(sec, "vote", { id: mo, seatId: s.seats[2].id, vote: "For" })).toBe("409 own_vote");
+    expect(await step(chair, "vote", { id: await open(chair), seatId: c.seats[1].id, vote: "For" })).toBe("403 forbidden");
+    expect(await step(sec, "vote", { id: mo, seatId: s.seats[1].id, vote: "For" })).toBe(mo);
+    expect(await step(chair, "close", { id: await open(chair) })).toBe("409 votes_missing");
+    expect(await act(sec, "vote", { ref: mo, vote: "Against" })).toBe("ok");
+    expect(await step(chair, "close", { id: await open(chair) })).toMatch(/^[\w-]{60,}$/);
+    expect(await step(chair, "status", { id, to: "Ended" })).toBe(id);
+    const waits = async (b: Browser) => (await read<BoardMe>(b, "/me")).mine.filter((x) => x.title === "Their meeting").map((x) => x.kind);
+    expect([await waits(chair), await waits(sec), await waits(two)]).toEqual([["write"], ["write"], []]);
+    expect(await step(chair, "minutes", { id, out: true })).toBe(id);
+    expect(await act(two, "reply", { ref: t.id, version: 1, answer: "Correction", note: "It was a Sunday." })).toBe("ok");
+    expect([await waits(chair), (await m(chair)).replies.length, (await m(trustee)).replies.length]).toEqual([["minutes", "correct"], 1, 0]);
+    // Approving elsewhere, filing and the outcome are the Secretary's.
+    const ok = { on: todayEt(), basis: "The next meeting, on paper" };
+    expect(await step(chair, "approved", { id, ...ok })).toBe("403 forbidden");
+    expect(await step(sec, "approved", { id: s.id, ...ok })).toBe(s.id);
+    expect([await waits(chair), await waits(sec)]).toEqual([[], ["file"]]);
+    expect(await step(chair, "file", { id, url: "https://example.org/minutes" })).toBe("403 forbidden");
+    expect(await step(sec, "file", { id: s.id, url: "https://example.org/minutes" })).toBe(s.id);
+  });
+
+  it("lets the Chair ask staff for Zoom, which waits on staff until it is set up", async () => {
+    const chair = await director(1), two = await director(2);
+    const id = await step(chair, "meeting", { title: "Their meeting", kind: "Special", startsAt: new Date(Date.now() + 600_000).toISOString(), minutes: 30, agenda: newAgenda() });
+    expect(await step(chair, "status", { id, to: "Planned" })).toBe(id);
+    const m = () => read<MeetingFull>(chair, `/meeting/${id}`);
+    const waits = async () => (await (await call(e, `${LOCAL}/api/todo`, { cookie })).json<{ items: { area: string; title: string; detail: string | null; href: string }[] }>()).items.filter((x) => x.area === "boardMeetings" && x.title === "Their meeting");
+    expect([(await m()).zoomAsked, await waits()]).toEqual([false, []]);
+    expect(await step(two, "zoom", { id: await refOf(two, "Their meeting") })).toBe("403 forbidden");
+    expect(await step(chair, "zoom", { id })).toBe(id);
+    expect([(await m()).zoomAsked, (await m()).zoom]).toEqual([true, false]);
+    const [w] = await waits(), raw = (await staffGet<BoardHome>("")).meetings.find((x) => x.title === "Their meeting")!.id;
+    expect(w).toMatchObject({ detail: "The Chair or the Secretary asked for Zoom to be set up, or given a new time", href: `/board/meeting/${raw}` });
+    expect(await staff("zoom", { id: raw })).toBe(raw);
+    expect([(await m()).zoomAsked, (await m()).zoom, await waits()]).toEqual([false, true, []]);
+    expect(await step(chair, "zoom", { id })).toBe("409 bad_change");
+    for (const what of ["host", "room"]) expect(await step(chair, what, { id })).toBe("404 not_found");
+  });
+
+  it("keeps each director's own record, and lets them write their own bio", async () => {
+    const one = await director(1), two = await director(2), home = await read<BoardHome>(one, "");
+    expect([home.me?.name, home.me?.title, home.me?.mine, home.me?.bio]).toEqual(["Sample Director One", "President & Founder", true, null]);
+    const mine = await read<BoardYours>(two, "/yours");
+    expect(mine.votes.every((v) => v.wording && v.vote)).toBe(true);
+    expect(await act(two, "bio", { bio: "Counts the laces twice." })).toBe("ok");
+    const folk = (await read<BoardPeople>(one, "/people")).people;
+    expect(folk.find((p) => p.name === "Sample Director Two")).toMatchObject({ bio: "Counts the laces twice.", title: "Treasurer", mine: false });
+    // The Chair changes anyone's from the same page.
+    expect(await act(one, "run/about", { id: folk[1].id, title: "Keeper of the accounts", bio: null })).toBe("ok");
+    expect((await read<BoardHome>(two, "")).me).toMatchObject({ title: "Keeper of the accounts" });
+    expect((await staffGet<BoardPeople>("/people")).people.map((p) => [p.title, p.photo])).toEqual([["President & Founder", null], ["Keeper of the accounts", null], [null, null], [null, null]]);
+  });
+
+  it("invites someone to their account only after showing where the email goes, in words written for the board", async () => {
+    for (const t of ["members", "member_invites", "outbox"]) await env.DB.exec(`DELETE FROM ${t}`);
+    const anyone = "003SAMPLE0000004"; // someone made up who has an email address on file
+    await staff("account", { id: (await staffGet<BoardHome>("")).seats[1].id, contactId: anyone, open: true });
+    const d = await staffGet<BoardHome>(""), s = d.seats[1], invite = async (body: unknown) => { const r = await call(e, `${LOCAL}/api/board-meetings/invite`, { method: "POST", cookie, write: true, body: JSON.stringify(body) }); return { status: r.status, body: await r.json<Record<string, unknown>>() }; };
+    expect(s.account).toEqual({ state: "none", since: null });
+    expect((await invite({ id: d.seats[3].id, confirm: true, title: "x" })).status).toBe(400);
+    const look = await invite({ id: s.id, confirm: false }), to = String(look.body.to);
+    expect([look.status, to.includes("@"), (await mails(e)).filter((m) => m.to === to)]).toEqual([200, true, []]);
+    const sent = await invite({ id: s.id, confirm: true });
+    expect([sent.status, (sent.body.account as { state: string }).state, (sent.body.account as { reminders: { end: string } }).reminders.end]).toEqual([200, "invited", "staff"]);
+    const [m] = (await mails(e)).filter((x) => x.to === to);
+    expect(m.subject).toBe("Your Warriors Choice Foundation board account");
+    expect(m.text).toMatch(/Hello Sample,[\s\S]*set up for you as Treasurer[\s\S]*Open Board in the menu[\s\S]*Your code: \d{6}/);
+    expect(m.text).toContain("988");
+    expect(m.text).not.toMatch(/Resiliency|service dog/i);
+    expect((await staffGet<BoardHome>("")).seats[1].account?.state).toBe("invited");
+    // Not before their pages are open.
+    await staff("account", { id: s.id, contactId: s.personId, open: false });
+    expect(await invite({ id: s.id, confirm: false })).toEqual({ status: 409, body: { error: "pages_closed" } });
+  });
+
+  it("never opens an account from a board member's own pages, and names staff to the Secretary alone", async () => {
+    const [chair, two, sec] = [await director(1), await director(2), await director(3)], seats = (await read<BoardHome>(sec, "")).seats;
+    for (const b of [chair, two, sec]) for (const what of ["account", "say", "nothing", "toString"]) expect(await step(b, what, { id: seats[1].id, contactId: null, open: false }), what).toBe("404 not_found");
+    const owners = (await read<{ owners: { id: string; name: string }[] }>(sec, "/owners")).owners;
+    expect(owners.length).toBeGreaterThan(1);
+    expect(owners.every((o) => Object.keys(o).sort().join() === "id,name" && !o.id.startsWith("005"))).toBe(true);
+    for (const b of [chair, two]) expect(await read(b, "/owners")).toBe("forbidden");
   });
 
   it("puts a written consent in effect only with every director's own signature", async () => {

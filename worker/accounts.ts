@@ -5,7 +5,7 @@
 import { Hono } from "hono";
 import { useMock } from "./data";
 import { handleSfError, jsonObject, requireAppWrite, requireSession, source, validId, type C } from "./guard";
-import { sendMail } from "./mail";
+import { sendMail, type BoardFacts } from "./mail";
 import { open } from "./crypto";
 import { inviteMany } from "./invite-many";
 import { remindersOn } from "./invite-reminders";
@@ -48,7 +48,10 @@ export async function accountStatus(env: Env, contactId: string): Promise<Accoun
 accounts.post("/invite/:id", requireAppWrite, async (c) => {
   const id = c.req.param("id");
   if (!validId(c, id)) return c.json({ error: "bad_request" }, 400);
-  const confirmed = (await jsonObject(c))?.confirm === true;
+  return invitePerson(c, id, (await jsonObject(c))?.confirm === true);
+});
+/** board: the invitation to a seat on the board (board-meetings.ts), in its own words and without the daily reminders. Unconfirmed, it says where the email would go. */
+export async function invitePerson(c: C, id: string, confirmed: boolean, board?: BoardFacts): Promise<Response> {
   const s = c.get("session");
   try {
     const { person } = await source(c).person(id);
@@ -59,20 +62,23 @@ accounts.post("/invite/:id", requireAppWrite, async (c) => {
     if (!confirmed) {
       // The account opens this record and no other, so show look-alikes before anything is sent.
       const others = (await source(c).search(email)).people.filter((p) => p.id !== person.id && cleanEmail(p.email) === email);
+      // For the board nothing goes before the address has been looked at.
+      if (board) return c.json({ to: email, same: others.slice(0, 5).map((p) => p.name) });
       if (others.length > 0) return c.json({ error: "same_email", others: others.slice(0, 5).map((p) => ({ id: p.id, name: p.name })) }, 409);
     }
     const approves = (await accountStatus(c.env, person.id)).state === "review";
     const code = await createInvite(c.env, { contactId: person.id, email, source: "staff" });
     if (!code) return c.json({ error: "email_in_use" }, 409);
     const origin = useMock(c.env, c.req.url) || !c.env.APP_ORIGIN ? new URL(c.req.url).origin : c.env.APP_ORIGIN;
-    const sent = await sendMail(c.env, origin, "invite", email, code);
-    await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "account.invite", recordId: person.id, outcome: sent === "failed" ? "error" : "ok", detail: sent === "failed" ? "email not sent" : [approves && "approved", confirmed && "confirmed"].filter(Boolean).join(", ") || null });
+    if (board) await setReminders(c.env, person.id, "stop");
+    const sent = await sendMail(c.env, origin, board ? "board" : "invite", email, code, board);
+    await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "account.invite", recordId: person.id, outcome: sent === "failed" ? "error" : "ok", detail: sent === "failed" ? "email not sent" : [board && "to the board", approves && "approved", confirmed && "confirmed"].filter(Boolean).join(", ") || null });
     if (sent === "failed") return c.json({ error: "email_failed" }, 502);
     return c.json({ account: await accountStatus(c.env, person.id), held: sent === "outbox" });
   } catch (e) {
     return handleSfError(c, e);
   }
-});
+}
 
 // Several people at once (invite-many.ts).
 accounts.post("/invite-many", requireAppWrite, inviteMany);

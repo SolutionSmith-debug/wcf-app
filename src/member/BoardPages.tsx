@@ -2,22 +2,27 @@ import "../styles/member-home.css";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   AgendaView, ChatBox, ItemFacts, ItemList, MeetingRows, MinutesView, MotionCard, PdfLink, TaskRows, VoteRules, useLooking, useNewest, whenWhere,
-  type BoardLinks,
 } from "../components/BoardParts";
 import { ClassCall } from "../components/ClassCall";
 import { LoadError } from "../components/LoadError";
 import { OpButton } from "../components/OpForm";
 import { PageTabs } from "../components/PageTabs";
 import { Section } from "../components/Section";
+import { Asked, Consents, ItemAbout, ItemVotes, NewItem, OnAgenda, PlanMeeting } from "../components/board/RunBoard";
+import { Actions, Agenda, Details, MeetingNow, Minutes as RunMinutes, RollCall, Votes } from "../components/board/RunMeeting";
+import { BoardDoorContext } from "../components/board/door";
 import { ApiError } from "../lib/api";
 import {
   BOARD_NO, CONSENT_VERSION, CONSENT_WORDS, MAX, VOTES, isJoinLink, minutesWords, statusWords, whereItStands,
   type BoardHome, type BoardTask, type ItemFull, type MeetingFull, type Motion, type Plan, type Vote,
 } from "../lib/board-meetings";
 import { etTime, shortDate, todayEt } from "../lib/format";
-import type { BoardPlace } from "../lib/router";
+import { onLink, type BoardPlace } from "../lib/router";
 import { memberSteps } from "../lib/steps";
-import { memberApi, memberError, myBoardPdf } from "./api";
+import { useData } from "../lib/useData";
+import { memberApi, myBoardPdf } from "./api";
+import { BoardFolk, MyCard, MyRecord } from "./BoardMine";
+import { MY_BOARD, boardSays as says } from "./board-door";
 import { Message, OutLink, useAction } from "./parts";
 import { Item } from "./ToDo";
 
@@ -29,14 +34,17 @@ import { Item } from "./ToDo";
  */
 type End = (why: string) => void;
 type Load = () => Promise<void>;
-const LINKS: BoardLinks = { meeting: (ref) => `/member/board/meeting/${ref}`, item: (ref) => `/member/board/item/${ref}` };
-const says = (e: unknown): string => (e instanceof ApiError && Object.hasOwn(BOARD_NO, e.code) ? BOARD_NO[e.code] : memberError(e));
+const LINKS = MY_BOARD.links;
+/** The Chair and the Secretary run the board from these same pages (Seth, Dec 31 2026: "Chair and Secretary run them"). */
+const runsIt = (r: BoardHome["roles"]): boolean => r.chair || r.secretary;
 
 export default function BoardPages({ at, open, onEnd }: { at: BoardPlace; open: boolean; onEnd: End }) {
   if (!open) return <><h1>Board</h1><p className="notice-plain">{BOARD_NO.accounts_off}</p></>;
-  if (at.at === "meeting") return <OneMeeting key={at.ref} at={at} onEnd={onEnd} />;
-  if (at.at === "item") return <OneItem key={at.ref} at={at} onEnd={onEnd} />;
-  return <Front tab={at.tab} onEnd={onEnd} />;
+  return (
+    <BoardDoorContext.Provider value={MY_BOARD}>
+      {at.at === "meeting" ? <OneMeeting key={at.ref} at={at} onEnd={onEnd} /> : at.at === "item" ? <OneItem key={at.ref} at={at} onEnd={onEnd} /> : <Front tab={at.tab} onEnd={onEnd} />}
+    </BoardDoorContext.Provider>
+  );
 }
 
 /** Loads one page, and again after each step without emptying it. Looking again by itself never moves anyone to the sign-in page. */
@@ -65,30 +73,37 @@ function Front({ tab, onEnd }: { tab: Extract<BoardPlace, { at: "board" }>["tab"
   const { d: h, err, load, first } = useBoard(memberApi.board, onEnd);
   if (!h) return <Waiting title="Board" err={err} retry={first} />;
   const at = tab === "written" && !h.writtenOpen ? "meetings" : tab, toSign = h.mine.filter((x) => x.kind === "sign").length;
+  const runs = runsIt(h.roles), office = h.roles.chair && h.roles.secretary ? "Chair and Secretary" : h.roles.chair ? "Chair" : "Secretary", again = () => void load().catch(() => undefined);
   const link = (key: typeof tab, label: string, n = 0) => ({ href: key === "meetings" ? "/member/board" : `/member/board?tab=${key}`, label: n ? `${label} (${n})` : label, on: at === key });
-  const ahead = h.meetings.filter((m) => m.status === "Planned" || m.status === "In session"), over = h.meetings.filter((m) => m.status === "Ended" || m.status === "Cancelled");
+  const late = (m: { startsAt: string | null }) => m.startsAt ?? "9", ahead = h.meetings.filter((m) => m.status === "Planning" || m.status === "Planned" || m.status === "In session").sort((x, y) => late(x).localeCompare(late(y)));
+  const over = h.meetings.filter((m) => m.status === "Ended" || m.status === "Cancelled");
   return (
     <>
       <h1>Board</h1>
-      <p className="lede">Meetings, votes and minutes of WCF&rsquo;s board{h.roles.votes ? "" : ". Your seat reads and takes part, and doesn’t vote"}.</p>
-      <PageTabs label="Board pages" tabs={[link("meetings", "Meetings"), link("items", "Review items"), ...(h.writtenOpen ? [link("written", "Written consents", toSign)] : []), link("chat", "Chat", at === "chat" ? 0 : h.chat?.news)]} />
+      <p className="lede">Meetings, votes and minutes of WCF&rsquo;s board.</p>
+      {h.me && <MyCard me={h.me} runs={runs ? office : null} />}
+      <PageTabs label="Board pages" tabs={[link("meetings", "Meetings"), link("items", "Review items"), ...(h.writtenOpen ? [link("written", "Written consents", toSign)] : []), link("chat", "Chat", at === "chat" ? 0 : h.chat?.news), link("yours", "My record"), link("people", "People")]} />
       {at === "meetings" && (
         <>
           <section className="panel" aria-labelledby="mine-h">
             <div className="panel-head"><h2 id="mine-h">Waiting for you</h2></div>
             {h.mine.length === 0 ? <p className="empty">Nothing right now.</p> : <ul className="to-do">{memberSteps({ board: h.mine }, todayEt()).map((s, n) => <Item key={n} s={s} />)}</ul>}
           </section>
+          {runs && <PlanMeeting reload={again} />}
           <Section id="ahead" title="Coming up"><MeetingRows meetings={ahead} links={LINKS} empty="No meeting is planned right now." /></Section>
           <Section id="over" title="Past meetings" count={over.length}><MeetingRows meetings={over} links={LINKS} empty="None yet." /></Section>
-          <Section id="todo" title="Action items" hint="What the board asked someone to do."><Tasks tasks={h.tasks.filter((t) => t.kind === "Action")} seats={h.seats} load={load} /></Section>
+          <Section id="todo" title="Action items" hint="What the board asked someone to do."><Tasks tasks={h.tasks.filter((t) => t.kind === "Action")} seats={h.seats} runs={runs} load={load} /></Section>
         </>
       )}
+      {at === "items" && runs && <NewItem reload={again} />}
       {at === "items" && (
         <Section id="items" title="Review items" hint="What the board is asked to look at or decide. Each opens with its background, its exact wording and where it stands.">
           <ItemList items={h.items} links={LINKS} meetings={h.meetings} empty="Nothing to review right now." />
         </Section>
       )}
-      {at === "written" && <Written h={h} load={load} />}
+      {at === "written" && (runs ? <Consents d={h} runs own={(x) => x.state === "Open" && h.roles.votes && <Sign x={x} load={load} />} reload={again} /> : <Written h={h} load={load} />)}
+      {at === "yours" && <MyRecord me={h.me} tasks={<Tasks tasks={h.tasks.filter((t) => t.mine)} seats={h.seats} load={load} />} />}
+      {at === "people" && <BoardFolk roles={h.roles} reload={again} />}
       {at === "chat" && (
         <Section id="chat" title="Board chat" hint="For the board and whoever runs its meetings.">
           <ChatBox about="all" links={LINKS} does={{ load: (n) => memberApi.boardChat(n), say: (text) => memberApi.boardSay(text, "all"), errorText: says, seen: (when) => void memberApi.boardStep("seen", { at: when }).catch(() => undefined) }} />
@@ -140,11 +155,12 @@ function Sign({ x, load }: { x: Motion; load: Load }) {
   );
 }
 
-/** Action items, theirs with a button. */
-function Tasks({ tasks, seats, load }: { tasks: BoardTask[]; seats: BoardHome["seats"]; load: Load }) {
+/** Action items, theirs with a button. Whoever runs the board has one on each. */
+function Tasks({ tasks, seats, runs = false, load }: { tasks: BoardTask[]; seats: BoardHome["seats"]; runs?: boolean; load: Load }) {
   return (
     <TaskRows tasks={tasks} seats={seats} links={LINKS} empty="None right now."
-      act={(t) => t.mine && <OpButton label={t.doneOn ? "It isn’t done yet" : "Mark it done"} text={says} run={() => memberApi.boardStep("done", { ref: t.id, done: !t.doneOn, answer: null })} onDone={() => void load()} />} />
+      act={(t) => (t.mine || runs) && <OpButton label={t.doneOn ? "It isn’t done yet" : "Mark it done"} text={says} onDone={() => void load()}
+        run={() => (t.mine ? memberApi.boardStep("done", { ref: t.id, done: !t.doneOn, answer: null }) : memberApi.boardRun("done", { id: t.id, done: !t.doneOn }))} />} />
   );
 }
 
@@ -154,9 +170,10 @@ function OneMeeting({ at, onEnd }: { at: Extract<BoardPlace, { at: "meeting" }>;
   const { d: m, err, load, first } = useBoard(() => memberApi.boardMeeting(at.ref), onEnd), [call, setCall] = useState(false);
   useLooking(() => void load().catch(() => undefined), m?.status === "In session");
   if (!m) return <Waiting title="Board meeting" err={err} retry={first} />;
-  const voting = m.motions.filter((x) => x.state === "Open"), out = m.minutesStatus !== "Draft", tab = at.tab === "minutes" && !out ? "agenda" : at.tab;
+  const voting = m.motions.filter((x) => x.state === "Open"), runs = runsIt(m.roles), out = m.minutesStatus !== "Draft";
+  const tab = !runs && (at.tab === "roll" || at.tab === "details" || (at.tab === "minutes" && !out)) ? "agenda" : at.tab;
   const join = m.zoomLink && isJoinLink(m.zoomLink) ? m.zoomLink : null;
-  const link = (key: typeof tab, label: string) => ({ href: `/member/board/meeting/${at.ref}${key === "agenda" ? "" : `?tab=${key}`}`, label, on: tab === key });
+  const link = (key: typeof tab, label: string, n = 0) => ({ href: `/member/board/meeting/${at.ref}${key === "agenda" ? "" : `?tab=${key}`}`, label: n ? `${label} (${n})` : label, on: tab === key });
   return (
     <>
       {call && (
@@ -165,34 +182,62 @@ function OneMeeting({ at, onEnd }: { at: Extract<BoardPlace, { at: "meeting" }>;
       )}
       <h1>{m.title}</h1>
       <p className="lede">{m.kind} meeting of WCF&rsquo;s board · {whenWhere(m)}</p>
-      <Now m={m} join={join} load={load} call={call} onCall={() => setCall(true)} />
-      {voting.map((x) => <Section key={x.ref} id={`now-${x.ref}`} title="The board is voting now"><VoteBox x={x} m={m} load={load} /></Section>)}
-      <PageTabs here label="This meeting" tabs={[link("agenda", "Agenda"), link("votes", "Votes"), link("actions", "Action items"), ...(out ? [link("minutes", "Minutes")] : []), link("chat", "Chat")]} />
-      <div hidden={tab !== "agenda"}>
-        <Section id="agenda" title="Agenda"><p><PdfLink href={myBoardPdf(m.id, "agenda")}>Agenda (PDF)</PdfLink></p><AgendaView m={m} as="plan" /></Section>
-        {m.items.length > 0 && <Section id="for" title="To review for this meeting" count={m.items.length}><ItemList items={m.items} links={LINKS} meetings={[]} empty="" /></Section>}
-      </div>
-      <div hidden={tab !== "votes"}>
-        <Section id="votes" title="Votes">
-          <VoteRules written={false} />
-          {m.motions.length === 0 && <p className="empty">No motions yet.</p>}
-          {m.motions.map((x) => <MotionCard key={x.ref} x={x} seats={m.seats} topic={aboutItem(m, x)} />)}
-        </Section>
-      </div>
-      <div hidden={tab !== "actions"}><Section id="actions" title="Action items"><Tasks tasks={m.tasks.filter((t) => t.kind === "Action")} seats={m.seats} load={load} /></Section></div>
-      {out && <div hidden={tab !== "minutes"}><Minutes m={m} load={load} /></div>}
+      {runs && <MeetingNow m={m} runs reload={load} inCall={call} />}
+      <Now m={m} runs={runs} join={join} load={load} call={call} onCall={() => setCall(true)} />
+      {runs ? (
+        <>
+          {voting.length > 0 && tab !== "votes" && <p className="notice">The board is voting now. <a className="go" href={link("votes", "").href} onClick={onLink}>Vote, and close the vote</a></p>}
+          <RunTabs m={m} tab={tab} link={link} load={load} />
+        </>
+      ) : (
+        <>
+          {voting.map((x) => <Section key={x.ref} id={`now-${x.ref}`} title="The board is voting now"><MotionCard x={x} seats={m.seats} topic={aboutItem(m, x)}><VoteForm x={x} m={m} load={load} /></MotionCard></Section>)}
+          <PageTabs here label="This meeting" tabs={[link("agenda", "Agenda"), link("votes", "Votes"), link("actions", "Action items"), ...(out ? [link("minutes", "Minutes")] : []), link("chat", "Chat")]} />
+          <div hidden={tab !== "agenda"}>
+            <Section id="agenda" title="Agenda"><p><PdfLink href={myBoardPdf(m.id, "agenda")}>Agenda (PDF)</PdfLink></p><AgendaView m={m} as="plan" /></Section>
+            {m.items.length > 0 && <Section id="for" title="To review for this meeting" count={m.items.length}><ItemList items={m.items} links={LINKS} meetings={[]} empty="" /></Section>}
+          </div>
+          <div hidden={tab !== "votes"}>
+            <Section id="votes" title="Votes">
+              <VoteRules written={false} />
+              {m.motions.length === 0 && <p className="empty">No motions yet.</p>}
+              {m.motions.map((x) => <MotionCard key={x.ref} x={x} seats={m.seats} topic={aboutItem(m, x)} />)}
+            </Section>
+          </div>
+          <div hidden={tab !== "actions"}><Section id="actions" title="Action items"><Tasks tasks={m.tasks.filter((t) => t.kind === "Action")} seats={m.seats} load={load} /></Section></div>
+          {out && <div hidden={tab !== "minutes"}><Minutes m={m} load={load} /></div>}
+        </>
+      )}
       <div hidden={tab !== "chat"}><Talk on={tab === "chat"} what="meeting" refNow={m.id} place={m.ref} /></div>
+    </>
+  );
+}
+
+/** The same tools the Team Room has for a meeting, with this person's own vote and their own answer to the minutes where those belong. */
+function RunTabs({ m, tab, link, load }: { m: MeetingFull; tab: string; link: (key: "agenda" | "roll" | "votes" | "actions" | "minutes" | "chat" | "details", label: string, n?: number) => { href: string; label: string; on: boolean }; load: Load }) {
+  const open = m.motions.filter((x) => x.state === "Open").length, todo = m.tasks.filter((t) => t.kind === "Action" && !t.doneOn).length, asked = m.replies.filter((r) => r.answer === "Correction" && !r.settled).length;
+  return (
+    <>
+      <PageTabs here label="This meeting" tabs={[link("agenda", "Agenda"), link("roll", "Roll call"), link("votes", "Votes", open), link("actions", "Action items", todo), link("minutes", "Minutes", asked), link("chat", "Chat"), link("details", "Details")]} />
+      <div hidden={tab !== "agenda"}><Agenda m={m} reload={load} /></div>
+      <div hidden={tab !== "roll"}><RollCall m={m} runs reload={load} /></div>
+      <div hidden={tab !== "votes"}><Votes m={m} runs own={(x) => x.state === "Open" && <VoteForm x={x} m={m} load={load} />} reload={load} /></div>
+      <div hidden={tab !== "actions"}><Actions m={m} runs reload={load} /></div>
+      <div hidden={tab !== "minutes"}><RunMinutes m={m} runs own={<MyAnswer m={m} load={load} />} reload={load} /></div>
+      <div hidden={tab !== "details"}><Details key={m.status === "Cancelled" ? "off" : "on"} m={m} reload={load} /></div>
     </>
   );
 }
 const aboutItem = (m: MeetingFull, x: Motion): ReactNode => { const i = m.items.find((y) => y.id === x.itemId); return i && `About ${i.topic}`; };
 
-function Now({ m, join, load, call, onCall }: { m: MeetingFull; join: string | null; load: Load; call: boolean; onCall: () => void }) {
+/** Their own part: coming, here, and joining. For whoever runs the meeting this stands under the tools, and only while there is something in it. */
+function Now({ m, runs, join, load, call, onCall }: { m: MeetingFull; runs: boolean; join: string | null; load: Load; call: boolean; onCall: () => void }) {
   const a = useAction(says), me = m.attendance.find((x) => x.seatId === m.roles.seatId), here = m.status === "In session", soon = m.status === "Planned";
   const plan = (p: Plan) => void a.run(async () => { await memberApi.boardStep("plan", { ref: m.id, plan: p }); await load(); });
+  if (runs && !here && !soon) return null;
   return (
     <section className="panel" aria-labelledby="mb-now">
-      <h2 id="mb-now">{m.status === "Ended" ? minutesWords(m.minutesStatus) : statusWords(m.status)}</h2>
+      <h2 id="mb-now">{runs ? "You at this meeting" : m.status === "Ended" ? minutesWords(m.minutesStatus) : statusWords(m.status)}</h2>
       {m.status === "Ended" && <p>It ended {etTime(m.adjournedAt)}.</p>}
       {m.status === "Cancelled" && <p>This meeting isn&rsquo;t taking place.</p>}
       {soon && (
@@ -203,7 +248,8 @@ function Now({ m, join, load, call, onCall }: { m: MeetingFull; join: string | n
           </div>
         </div>
       )}
-      {here && (me?.state ? <p>You are marked {me.state === "Left" ? "as having left" : me.state.toLowerCase()}{me.state === "Present" ? ", so your vote counts" : ""}. Tell whoever runs the meeting if that isn&rsquo;t right.</p>
+      {here && (me?.state ? <p>You are marked {me.state === "Left" ? "as having left" : me.state.toLowerCase()}{me.state === "Present" ? ", so your vote counts" : ""}.{runs ? "" : " Tell whoever runs the meeting if that isn’t right."}</p>
+        : runs ? <p>Mark yourself on the roll call too: only someone marked present can vote. <a className="go" href={`${LINKS.meeting(m.id)}?tab=roll`} onClick={onLink}>Roll call</a></p>
         : me?.hereAt ? <p>You said you&rsquo;re here. Whoever runs the meeting marks you present, and then you can vote.</p>
           : <p><button type="button" className="btn-red" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.boardStep("here", { ref: m.id }); await load(); })}>I&rsquo;m here</button></p>)}
       <Message msg={a.msg} near />
@@ -219,57 +265,60 @@ function Now({ m, join, load, call, onCall }: { m: MeetingFull; join: string | n
 }
 
 /** Their own vote. Nobody sees how anyone voted until the vote closes. */
-function VoteBox({ x, m, load }: { x: Motion; m: MeetingFull; load: Load }) {
+function VoteForm({ x, m, load }: { x: Motion; m: MeetingFull; load: Load }) {
   const a = useAction(says), name = useId(), [pick, setPick] = useState<Vote | null>(null), present = m.attendance.some((y) => y.seatId === m.roles.seatId && y.state === "Present");
   const mine = VOTES.find((v) => v === x.mine) ?? null, on = pick ?? mine;
   const send = (e: FormEvent) => { e.preventDefault(); if (on) void a.run(async () => { await memberApi.boardStep("vote", { ref: x.id, vote: on }); await load(); setPick(null); }, `Your vote is saved: ${on.toLowerCase()}.`); };
+  if (!m.roles.votes) return <p>Your seat doesn&rsquo;t vote.</p>;
+  if (!present) return <p>You can vote once {runsIt(m.roles) ? "you are marked present on the roll call" : "whoever runs the meeting marks you present"}.</p>;
   return (
-    <MotionCard x={x} seats={m.seats} topic={aboutItem(m, x)}>
-      {!m.roles.votes ? <p>Your seat doesn&rsquo;t vote.</p> : !present ? <p>You can vote once whoever runs the meeting marks you present.</p> : (
-        <form className="board-own" onSubmit={send}>
-          <fieldset className="radios">
-            <legend>Your vote</legend>
-            {VOTES.map((v) => <label key={v}><input type="radio" name={name} checked={on === v} onChange={() => { setPick(v); a.setMsg(null); }} /><span>{SAY[v]}</span></label>)}
-          </fieldset>
-          <Message msg={a.msg} near />
-          <button type="submit" className="btn-red" disabled={a.busy || !on || on === mine}>{a.busy ? "Saving…" : mine ? "Change my vote" : "Save my vote"}</button>
-          <p className="hint">{mine ? `Saved: ${mine.toLowerCase()}. ` : ""}You can change it until the vote closes. Then everyone sees how each director voted, and it goes in the minutes.</p>
-        </form>
-      )}
-    </MotionCard>
+    <form className="board-own" onSubmit={send}>
+      <fieldset className="radios">
+        <legend>Your vote</legend>
+        {VOTES.map((v) => <label key={v}><input type="radio" name={name} checked={on === v} onChange={() => { setPick(v); a.setMsg(null); }} /><span>{SAY[v]}</span></label>)}
+      </fieldset>
+      <Message msg={a.msg} near />
+      <button type="submit" className="btn-red" disabled={a.busy || !on || on === mine}>{a.busy ? "Saving…" : mine ? "Change my vote" : "Save my vote"}</button>
+      <p className="hint">{mine ? `Saved: ${mine.toLowerCase()}. ` : ""}You can change it until the vote closes. Then everyone sees how each director voted, and it goes in the minutes.</p>
+    </form>
   );
 }
 const SAY: Record<Vote, string> = { For: "For", Against: "Against", Abstain: "Abstain: I’m here and don’t vote either way", Recused: "Recused: I have a conflict of interest" };
 
 function Minutes({ m, load }: { m: MeetingFull; load: Load }) {
-  const id = useId(), a = useAction(says), mine = m.replies.find((r) => r.seatId === m.roles.seatId && r.version === m.minutesVersion), asked = m.minutesStatus === "With the board";
-  const [fix, setFix] = useState(false), [note, setNote] = useState("");
-  const send = (answer: "Looks right" | "Correction") => a.run(async () => { await memberApi.boardStep("reply", { ref: m.id, version: m.minutesVersion, answer, note: answer === "Correction" ? note.trim() : null }); setFix(false); setNote(""); await load(); }, answer === "Correction" ? "Your correction was sent." : "Saved. Thank you for reading them.");
   return (
     <Section id="minutes" title="Minutes"
-      hint={asked ? "A draft until the board approves them with a vote. Saying they look right isn’t that vote." : undefined}>
+      hint={m.minutesStatus === "With the board" ? "A draft until the board approves them with a vote. Saying they look right isn’t that vote." : undefined}>
       <p><strong>{minutesWords(m.minutesStatus)}.</strong> Version {m.minutesVersion}{m.minutesSentOn && `, sent ${shortDate(m.minutesSentOn)}`}.{m.minutesApprovedOn && ` Approved ${shortDate(m.minutesApprovedOn)}.`}</p>
       <p className="row-actions"><PdfLink href={myBoardPdf(m.id, "minutes")}>Minutes (PDF)</PdfLink>{m.minutesRecord && <OutLink className="go" href={m.minutesRecord}>Signed minutes</OutLink>}</p>
       <MinutesView m={m} />
-      {asked && (
-        <div className="board-own">
-          <h3>Do they look right?</h3>
-          {mine && <p>You answered: {mine.answer === "Correction" ? `a correction${mine.settled ? ", which is settled" : ""}` : "they look right"}.{mine.note && ` “${mine.note}”`}</p>}
-          <Message msg={a.msg} near />
-          {fix ? (
-            <form onSubmit={(e) => { e.preventDefault(); if (note.trim()) void send("Correction"); }}>
-              <div className="field"><label htmlFor={id}>What should be corrected?</label><textarea id={id} rows={4} maxLength={MAX.correction} value={note} onChange={(e) => setNote(e.target.value)} /></div>
-              <div className="row-actions"><button type="submit" className="btn-red" disabled={a.busy || !note.trim()}>{a.busy ? "Sending…" : "Send my correction"}</button><button type="button" className="btn-line" onClick={() => setFix(false)}>Close</button></div>
-            </form>
-          ) : (
-            <div className="row-actions">
-              {mine?.answer !== "Looks right" && <button type="button" className="btn-red" disabled={a.busy} onClick={() => void send("Looks right")}>They look right</button>}
-              <button type="button" className="btn-line" onClick={() => { setFix(true); a.setMsg(null); }}>Something needs correcting</button>
-            </div>
-          )}
+      <MyAnswer m={m} load={load} />
+    </Section>
+  );
+}
+
+/** Whether the minutes that are out look right to them. */
+function MyAnswer({ m, load }: { m: MeetingFull; load: Load }) {
+  const id = useId(), a = useAction(says), mine = m.replies.find((r) => r.seatId === m.roles.seatId && r.version === m.minutesVersion), [fix, setFix] = useState(false), [note, setNote] = useState("");
+  const send = (answer: "Looks right" | "Correction") => a.run(async () => { await memberApi.boardStep("reply", { ref: m.id, version: m.minutesVersion, answer, note: answer === "Correction" ? note.trim() : null }); setFix(false); setNote(""); await load(); }, answer === "Correction" ? "Your correction was sent." : "Saved. Thank you for reading them.");
+  if (m.minutesStatus !== "With the board") return null;
+  return (
+    <div className="board-own">
+      <h3>Do they look right?</h3>
+      {mine && <p>You answered: {mine.answer === "Correction" ? `a correction${mine.settled ? ", which is settled" : ""}` : "they look right"}.{mine.note && ` “${mine.note}”`}</p>}
+      <Message msg={a.msg} near />
+      {fix ? (
+        <form onSubmit={(e) => { e.preventDefault(); if (note.trim()) void send("Correction"); }}>
+          <div className="field"><label htmlFor={id}>What should be corrected?</label><textarea id={id} rows={4} maxLength={MAX.correction} value={note} onChange={(e) => setNote(e.target.value)} /></div>
+          <div className="row-actions"><button type="submit" className="btn-red" disabled={a.busy || !note.trim()}>{a.busy ? "Sending…" : "Send my correction"}</button><button type="button" className="btn-line" onClick={() => setFix(false)}>Close</button></div>
+        </form>
+      ) : (
+        <div className="row-actions">
+          {mine?.answer !== "Looks right" && <button type="button" className="btn-red" disabled={a.busy} onClick={() => void send("Looks right")}>They look right</button>}
+          <button type="button" className="btn-line" onClick={() => { setFix(true); a.setMsg(null); }}>Something needs correcting</button>
         </div>
       )}
-    </Section>
+    </div>
   );
 }
 
@@ -291,26 +340,49 @@ function OneItem({ at, onEnd }: { at: Extract<BoardPlace, { at: "item" }>; onEnd
   const { d: i, err, load, first } = useBoard(() => memberApi.boardItem(at.ref), onEnd);
   if (!i) return <Waiting title="Review item" err={err} retry={first} />;
   const reviews = i.tasks.filter((t) => t.kind === "Review"), mine = reviews.find((t) => t.mine), meeting = i.meetings.find((m) => m.id === i.meetingId);
+  const runs = runsIt(i.roles), sign = (x: Motion): ReactNode => x.way === "Written" && x.state === "Open" && i.roles.votes && <Sign x={x} load={load} />;
   return (
     <>
       <h1>{i.topic}</h1>
       <p className="lede">{[i.lane && `For ${i.lane.toLowerCase()}`, i.sponsor && `brought by ${i.sponsor}`, i.neededBy && `needed by ${shortDate(i.neededBy)}`].filter(Boolean).join(" · ")}</p>
-      <section className="panel" aria-labelledby="mi-now">
-        <h2 id="mi-now">Where it stands</h2>
-        <p>{whereItStands(i).words}.</p>
-        {meeting && <MeetingRows meetings={[meeting]} links={LINKS} empty="" />}
-      </section>
-      <Section id="about" title="The item"><ItemFacts i={i} /></Section>
-      {mine && <MyReview t={mine} load={load} />}
-      {reviews.some((t) => !t.mine) && <Section id="asked" title="Others reviewing it"><TaskRows onItem tasks={reviews.filter((t) => !t.mine)} seats={i.seats} links={LINKS} empty="" /></Section>}
-      {i.motions.length > 0 && <Section id="votes" title="Votes on it"><ItemVotes i={i} load={load} /></Section>}
+      {runs ? <RunItem i={i} mine={mine} sign={sign} load={load} /> : (
+        <>
+          <section className="panel" aria-labelledby="mi-now">
+            <h2 id="mi-now">Where it stands</h2>
+            <p>{whereItStands(i).words}.</p>
+            {meeting && <MeetingRows meetings={[meeting]} links={LINKS} empty="" />}
+          </section>
+          <Section id="about" title="The item"><ItemFacts i={i} /></Section>
+          {mine && <MyReview t={mine} load={load} />}
+          {reviews.some((t) => !t.mine) && <Section id="asked" title="Others reviewing it"><TaskRows onItem tasks={reviews.filter((t) => !t.mine)} seats={i.seats} links={LINKS} empty="" /></Section>}
+          {i.motions.length > 0 && <Section id="votes" title="Votes on it">{i.motions.map((x) => <MotionCard key={x.ref} x={x} seats={i.seats}>{sign(x)}</MotionCard>)}</Section>}
+        </>
+      )}
       <Talk on what="item" refNow={i.id} place={i.code ?? i.topic} />
     </>
   );
 }
-const ItemVotes = ({ i, load }: { i: ItemFull; load: Load }) => (
-  <>{i.motions.map((x) => <MotionCard key={x.ref} x={x} seats={i.seats}>{x.way === "Written" && x.state === "Open" && i.roles.votes && <Sign x={x} load={load} />}</MotionCard>)}</>
-);
+
+/** The same tools the Team Room has for an item, with this person's own review and signature where those belong. */
+function RunItem({ i, mine, sign, load }: { i: ItemFull; mine?: BoardTask; sign: (x: Motion) => ReactNode; load: Load }) {
+  const home = useData(() => MY_BOARD.api.home(), "home", { keep: true, text: says }), at = whereItStands(i), change = at.stage !== "decided";
+  const again = () => { void load().catch(() => undefined); home.reload(); };
+  return (
+    <>
+      <section className="panel" aria-labelledby="mi-now">
+        <h2 id="mi-now">Where it stands</h2>
+        <p><strong>{at.words}.</strong>{i.decidedOn && ` Recorded ${shortDate(i.decidedOn)}.`}</p>
+        {i.recordUrl && <p className="row-actions"><OutLink className="go" href={i.recordUrl}>Formal record</OutLink></p>}
+        {home.err && <LoadError err={home.err} retry={home.retry} />}
+        {change && <OnAgenda i={i} meetings={home.data?.meetings ?? []} reload={again} />}
+      </section>
+      <ItemAbout i={i} runs={change} reload={again} />
+      {mine && <MyReview t={mine} load={load} />}
+      <Asked i={i} runs={change} reload={again} />
+      <ItemVotes i={i} runs={change} written={home.data?.writtenOpen === true} own={sign} reload={again} />
+    </>
+  );
+}
 
 function MyReview({ t, load }: { t: BoardTask; load: Load }) {
   const id = useId(), a = useAction(says), [text, setText] = useState(t.answer ?? "");

@@ -58,3 +58,27 @@
   .board-two { grid-template-columns: minmax(0, 1fr); }
   .board-motion.is-open { padding: 14px 12px; }
 }
+
+/* What makes a board member's pages theirs (src/member/BoardMine.tsx). */
+.board-me { display: flex; align-items: center; gap: 18px; }
+.board-me > div, .board-folk > li > div { min-width: 0; }
+.board-me h2, .board-me p { margin: 0; overflow-wrap: anywhere; }
+.board-me h2 { font-size: 24px; line-height: 1.25; font-weight: 700; letter-spacing: 0; text-transform: none; }
+.board-me h2 + p, .board-me p + p { margin-top: 4px; }
+.board-me .avatar { width: 88px; height: 88px; font-size: 28px; }
+.board-folk { list-style: none; margin: 0; padding: 0; }
+.board-folk > li { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 18px; padding: 20px 0; border-top: 1px solid var(--line); }
+.board-folk > li:first-child { border-top: 0; }
+.board-folk .avatar { width: 88px; height: 88px; font-size: 28px; }
+.board-folk h3 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+.board-folk p { margin: 4px 0; }
+.board-folk .row-actions, .board-folk .op-form, .board-account > .row-actions { margin-top: 12px; }
+.board-mine > li > .board-words { flex-basis: 100%; margin: 6px 0; }
+.board-account { margin-top: 12px; }
+.board-account > p { margin: 0; }
+@media (max-width: 560px) {
+  .board-me, .board-folk > li { gap: 14px; }
+  .board-me { align-items: flex-start; }
+  .board-folk > li { grid-template-columns: 56px minmax(0, 1fr); }
+  .board-me .avatar, .board-folk .avatar { width: 56px; height: 56px; font-size: 19px; }
+}

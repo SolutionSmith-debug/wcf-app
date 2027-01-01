@@ -14,10 +14,11 @@
 
 import { Hono } from "hono";
 import {
-  ATTENDANCE, BOARD_NO, HOWS, ITEM_LANES, MAX, MEETING_KINDS, MEETING_STATUSES, VOTES, WAYS, type MeetingFull,
+  ATTENDANCE, BOARD_NO, HOWS, ITEM_LANES, MAX, MEETING_KINDS, MEETING_STATUSES, VOTES, WAYS, firstName, seatTitle, type BoardHome, type MeetingFull, type Seat,
 } from "../src/lib/board-meetings";
+import { accountStatus, invitePerson } from "./accounts";
 import { agendaPdf, minutesPdf, pdfFile } from "./board-meeting-pdf";
-import { agendaOf, clean, dayOf, linkOf, maybe, obj, oneOf, rid, several, shapeChat, shapeHome, shapeItem, shapeMeeting, theId, timeOf, whole, words, yes } from "./board-meetings-data";
+import { agendaOf, clean, dayOf, linkOf, maybe, obj, oneOf, rid, several, shapeChat, shapeHome, shapeItem, shapeMeeting, shapePeople, theId, timeOf, whole, words, yes } from "./board-meetings-data";
 import { sampleBoardRead, sampleBoardSave } from "./board-meetings-sample";
 import { boardAccountsOpen, boardWrittenOpen } from "./board-open";
 import { callOpen, roomFor } from "./class-call";
@@ -35,7 +36,7 @@ boardMeetings.use("*", requireSession);
 const mock = (c: C) => useMock(c.env, c.req.url);
 const PATH = "/board-meetings";
 /** Salesforce waits for Zoom before it answers these two. */
-const ZOOM_MS = 40_000;
+export const ZOOM_MS = 40_000;
 const read = (c: C, path: string, query?: Record<string, string>) => apex<unknown>(c.env, c.get("session"), "GET", `${PATH}${path}`, query);
 
 /** The words for what Salesforce refused, or null when it isn't one of its own reasons. */
@@ -54,7 +55,7 @@ const plain = (c: C) => !c.req.url.includes("?");
 
 boardMeetings.get("/", async (c) => {
   if (!plain(c)) return c.json({ error: "bad_request" }, 400);
-  return answer(c, async () => c.json(shapeHome(mock(c) ? sampleBoardRead("home", null) : await read(c, ""), { written: boardWrittenOpen(c.env, c.req.url), accounts: boardAccountsOpen(c.env, c.req.url) })));
+  return answer(c, async () => c.json(await withAccounts(c, shapeHome(mock(c) ? sampleBoardRead("home", null) : await read(c, ""), { written: boardWrittenOpen(c.env, c.req.url), accounts: boardAccountsOpen(c.env, c.req.url) }))));
 });
 const oneMeeting = async (c: C, id: string): Promise<MeetingFull> => shapeMeeting(mock(c) ? sampleBoardRead("meeting", null, { id }) : await read(c, `/meeting/${id}`), id, callOpen(c.env));
 boardMeetings.get("/meeting/:id", async (c) => {
@@ -101,8 +102,8 @@ const ITEM: Specs = {
 const MOTION: Specs = {
   itemId: maybe(theId), minutesOfId: maybe(theId), wording: words(MAX.wording, true), movedById: maybe(theId), secondedById: maybe(theId), setNeeded: maybe(whole(1, 200)), neededWhy: words(MAX.why), dueOn: maybe(dayOf),
 };
-/** What each step takes: must be there, may be there. key: it can add a record, so it needs this press's own key. */
-const STEPS: Record<string, { must: Specs; may?: Specs; key?: true }> = {
+/** What each step takes: must be there, may be there. key: it can add a record, so it needs this press's own key. The Chair's and Secretary's own pages go by the same list (member-board.ts). */
+export const STEPS: Record<string, { must: Specs; may?: Specs; key?: true }> = {
   meeting: { must: {}, may: { ...id, seen: words(40), ...MEETING }, key: true },
   status: { must: { ...id, to: oneOf(MEETING_STATUSES) } },
   attend: { must: { ...id, seatId: theId, state: oneOf(ATTENDANCE), how: maybe(oneOf(HOWS)) } },
@@ -126,10 +127,11 @@ const STEPS: Record<string, { must: Specs; may?: Specs; key?: true }> = {
   drop: { must: id },
   outcome: { must: { ...id, ownerId: maybe(theId), dueOn: maybe(dayOf) } },
   account: { must: { ...id, contactId: maybe(theId), open: yes } },
+  about: { must: { ...id, title: words(MAX.seatTitle), bio: words(MAX.bio, true) } },
   say: { must: { text: words(MAX.says, true) }, may: { itemId: maybe(theId), meetingId: maybe(theId) }, key: true },
 };
 /** The page told why, before anything goes to Salesforce: a box that was too long, or a link that isn't one. */
-function why(b: Record<string, unknown> | null): string {
+export function why(b: Record<string, unknown> | null): string {
   if (b && ["noticeRecord", "evidenceUrl", "url"].some((k) => typeof b[k] === "string" && linkOf(b[k]) !== b[k])) return "bad_link";
   if (b && Object.values(b).some((v) => typeof v === "string" && v.length > 255)) return "too_long";
   return "bad_details";
@@ -150,8 +152,39 @@ async function run(c: C, what: string, body: Record<string, unknown>, detail?: s
     throw e;
   }
 }
+/** A seat's own account: whether they have one, or an invitation is out. For whoever runs the board, where accounts are set up. */
+async function withAccounts(c: C, h: BoardHome): Promise<BoardHome> {
+  if (!c.env.MEMBER_KEY || !(h.roles.secretary || h.roles.chair)) return h;
+  const seats = await Promise.all(h.seats.map(async (s): Promise<Seat> => {
+    if (!s.active || !s.personId) return s;
+    const { state, since } = await accountStatus(c.env, s.personId);
+    return { ...s, account: { state, since } };
+  }));
+  return { ...h, seats };
+}
+/**
+ * The invitation to an account for someone on the board, once their pages are open (Seth, Dec 31 2026: "personalized"). One person, one press, by
+ * the Secretary: it goes to the email address on their own record, and the daily reminders never follow it.
+ */
+boardMeetings.post("/invite", requireAppWrite, async (c) => {
+  const b = clean(await jsonObject(c), id, { confirm: yes });
+  if (!b || !plain(c)) return c.json({ error: "bad_details" }, 400);
+  if (!c.env.MEMBER_KEY) return c.json({ error: "not_set_up" }, 503);
+  if (!boardAccountsOpen(c.env, c.req.url)) return c.json({ error: "accounts_off" }, 409);
+  return answer(c, async () => {
+    const h = shapeHome(mock(c) ? sampleBoardRead("home", null) : await read(c, ""), { written: false, accounts: true }), s = h.seats.find((x) => x.id === b.id);
+    if (!h.roles.secretary) return c.json({ error: "forbidden" }, 403);
+    if (!s?.active || !s.open || !s.personId) return c.json({ error: "pages_closed" }, 409);
+    return invitePerson(c, s.personId, b.confirm === true, { person: firstName(s.name), title: s.title ?? seatTitle(s), runs: s.office === "Chair" || s.office === "Secretary" ? s.office : null });
+  });
+});
+boardMeetings.get("/people", async (c) => {
+  if (!plain(c)) return c.json({ error: "bad_request" }, 400);
+  return answer(c, async () => { const raw = mock(c) ? sampleBoardRead("people", null) : await read(c, "/people"); return c.json({ people: shapePeople(raw) }); });
+});
+
 /** A step's own small print in the log: which way, never what about. */
-const small = (what: string, b: Record<string, unknown>): string | undefined =>
+export const small = (what: string, b: Record<string, unknown>): string | undefined =>
   what === "status" ? String(b.to) : what === "attend" ? String(b.state) : what === "minutes" ? (b.out ? "sent to the board" : "taken back") : what === "settle" ? (b.settled ? "settled" : "open again") : what === "done" ? (b.done ? "done" : "open again") : what === "account" ? (b.open ? "opened" : "closed") : undefined;
 
 /** The meeting's Zoom inside the page, as its host (class-call.ts). The key goes to this browser for this call only. */

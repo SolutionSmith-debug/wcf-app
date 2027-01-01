@@ -164,6 +164,18 @@ const memberSteps = (t) => [
     await t.page.click("button:has-text('Write a consent')");
     await t.page.waitForSelector(".panel form");
   }],
+  ["/board?tab=members (a title and bio open, and an invitation about to go)", async () => {
+    // Once someone made up has signed in, their seat has an account: this one doesn't yet.
+    await t.page.route("**/api/board-meetings", async (r) => { const a = await r.fetch(), j = await a.json(); j.seats[0].account = { state: "none", since: null }; await r.fulfill({ json: j }); });
+    await t.page.route("**/api/board-meetings/invite", (r) => r.fulfill({ json: { to: "sample@example.org", same: ["Sample Person"] } }));
+    await t.go("/board?tab=members");
+    await t.page.click("main button:has-text('Invite them to their account')");
+    await t.page.waitForSelector("main button:has-text('Send the invitation')");
+    await t.page.locator("main button:has-text('Change title or bio')").nth(1).click();
+    await t.page.waitForSelector("main .op-form textarea");
+    await t.page.unroute("**/api/board-meetings");
+    await t.page.unroute("**/api/board-meetings/invite");
+  }],
   ["/board/meeting (changing the agenda)", async () => {
     await t.go("/board/meeting/a0XSAMPLE8800007");
     await t.page.click("button:has-text('Change the agenda')");
@@ -1287,7 +1299,7 @@ const memberSteps = (t) => [
     await t.go("/api/member/sample/board/1");
     await t.page.waitForSelector("h2:has-text('For the board')");
   }],
-  ...["meetings", "items", "written", "chat"].map((tab) => [`/member/board?tab=${tab}`, async () => {
+  ...["meetings", "items", "written", "chat", "yours", "people"].map((tab) => [`/member/board?tab=${tab}`, async () => {
     await t.go(`/member/board?tab=${tab}`);
     await t.page.waitForFunction(() => !document.querySelector("main").textContent.includes("Loading"));
   }]),
@@ -1303,6 +1315,32 @@ const memberSteps = (t) => [
     await t.page.click("main .board-own button >> nth=1");
     await t.page.waitForSelector("main .board-own textarea");
   }],
+  ["/member/board?tab=people (a bio open to change)", async () => {
+    await t.go("/member/board?tab=people");
+    await t.page.click("main button:has-text('Change my title or bio')");
+    await t.page.waitForSelector("main .op-form textarea");
+  }],
+  // The Chair runs the board from these pages too: each tool open once.
+  ["/member/board (the Chair planning a meeting)", async () => {
+    await t.go("/member/board");
+    await t.page.click("main button:has-text('Plan a meeting')");
+    await t.page.waitForSelector("main form");
+  }],
+  ["/member/board/meeting (the Chair changing the agenda)", async () => {
+    await t.go("/member/board");
+    await t.page.locator("main a[href^='/member/board/meeting/']", { hasText: "First quarter" }).first().click();
+    await t.page.click("main button:has-text('Change the agenda')");
+    await t.page.waitForSelector("main .board-part");
+  }],
+  ["/member/board/meeting (the Chair writing a motion)", async () => {
+    await t.page.locator("nav[aria-label='This meeting'] a", { hasText: "Votes" }).click();
+    await t.page.click("main button:has-text('Write a motion')");
+    await t.page.waitForSelector("main .board-new form");
+  }],
+  ...["Roll call", "Action items", "Details"].map((tab) => [`/member/board/meeting (the Chair's ${tab})`, async () => {
+    await t.page.locator("nav[aria-label='This meeting'] a", { hasText: tab }).click();
+    await t.page.waitForSelector(`nav[aria-label='This meeting'] a[aria-current]:has-text("${tab}")`);
+  }]),
   ["/member/board/item", async () => {
     await t.go("/member/board?tab=items");
     await t.page.locator("main a[href^='/member/board/item/']").first().click();
