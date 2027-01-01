@@ -814,7 +814,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   to "never a staff name". One of each kind and three in all. A phone call needs a phone number on file.
 - Staff: `/calendar` (`src/pages/CalendarPage.tsx`, `src/components/calendar/`), with tabs Calendar, Bookings, Meetings, My hours, Team hours, What can be booked and Google Calendar. Bookings: `worker/bookings.ts`, Apex `WCF_AppBookings`, shared rules
   `WCF_Bookings`. Who takes a call is picked there; the times offered (`freeTimes` in `src/lib/schedule.ts`) fit both, and are a suggestion, never a rule. A Zoom call needs a link that joins. The app makes no Zoom meetings here.
-- A track works its own bookings, any admin leadership's and what can be booked; the Class facilitator track has Calendar, Meetings and the two hours tabs only, and nobody gets their own booking. What someone wrote shows on Bookings only:
+- A track works its own bookings, any admin leadership's and what can be booked; the Class facilitator track has Meetings and the two hours tabs only, and nobody gets their own booking. What someone wrote shows on Bookings only:
   never on the calendar, in `/work` (area `bookings`: waiting for a time, today's, and ones nobody said the outcome of), an email, Google or the log. A watch phrase only shows the writer the crisis lines. "They missed it" is not a
   sign of how someone is and makes no follow-up.
 - Staff hours and meetings (Seth, same day: "the ability for team room individuals to set their availability for front-end users And also set their work availability only visible to other backend users, and set their time for meetings, and

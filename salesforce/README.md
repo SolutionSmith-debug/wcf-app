@@ -576,7 +576,7 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - **WCF_MemberBookings**: `/wcfmemberbookings/v1/*`, the member service user only. GET `mine` (with when calls are usually taken, for the Worker to sum up); POST `ask`, `again`, `cancel`. For the app itself: GET `google` (what goes on
   WCF's Google calendar, naming nobody) and POST `remind` (the day-before reminders, each given out once).
 - **WCF_AppBookings**: `/wcfapp/v1/bookings/*`. GET `calendar?from=&to=`, `list`, `setup`; POST `set`, `settle`, `cancel`, `kind`, `close`, `reopen`. A track gets its own bookings, any admin (`WCF_Admins`) leadership's and `kind`, a class
-  facilitator the calendar alone, and nobody their own. `waiting()` gives `WCF_AppTodo` the area `bookings`. `tell` in an answer says which email the change calls for; the Worker sends it.
+  facilitator none, and nobody their own. `waiting()` gives `WCF_AppTodo` the area `bookings`. `tell` in an answer says which email the change calls for; the Worker sends it.
 - **WCF_AppSchedules**: `/wcfapp/v1/schedules/*`, for everyone with the app. GET `all?from=&to=`; POST `hours`, `away`, `back`, `meeting`, `skip`, `drop`, `answer`. Only whoever set a meeting up, or an admin, changes it. It gives `WCF_AppTodo` the area
   `meetings`. Its answer holds every meeting: the Worker keeps one from whoever isn't in it, because Salesforce can't tell apart the people under one login.
 - **WCF_Bookings** and **WCF_Schedules** hold what the classes share.
