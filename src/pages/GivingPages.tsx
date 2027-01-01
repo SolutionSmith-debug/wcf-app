@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { GivingYearView } from "../components/GivingYearView";
 import { FirstRows } from "../components/FirstRows";
 import { DevelopmentHead } from "./DevelopmentPage";
-import { Section } from "../components/Section";
+import { PersonLink, Section } from "../components/Section";
 import { money, plural } from "../lib/development-api";
 import { fullDay, shortDate, timeOfDay, typedAmount } from "../lib/format";
 import {
@@ -227,7 +227,7 @@ export function GivingDonorPage({ id }: { id: string }) {
       {d && (
         <>
           <section className="panel" aria-label="Who they are">
-            <p className="row-meta">{d.org ? "Organization" : "Person"}{d.url && <> · <Sf href={d.url}>Open in Salesforce</Sf></>}</p>
+            <p className="row-meta">{d.org ? "Organization" : <PersonLink id={d.id} name="Their page in the app" />}{d.url && <> · <Sf href={d.url}>Open in Salesforce</Sf></>}</p>
             {d.address.length > 0 ? <address className="addr">{d.address.map((l, i) => <span key={i}>{l}<br /></span>)}</address> : <p className="hint">No mailing address in Salesforce.</p>}
           </section>
           <Result msg={msg} />

@@ -4,11 +4,12 @@
 
 import {
   ANSWERS, ATTENDANCE, HOWS, MAX, MEETING_KINDS, MEETING_STATUSES, MINUTES_STATUSES, MOTION_STATES, PART_KEY, PLANS, REPLIES, WAYS, isJoinLink,
-  type AgendaPart, type BoardChat, type BoardHome, type BoardMine, type BoardTask, type BoardWho, type ItemFull, type ItemHead, type MeetingFull, type MeetingHead, type MineKind, type Motion, type Seat,
+  type AgendaPart, type BoardChat, type BoardHome, type BoardMine, type BoardPerson, type BoardTask, type BoardWho, type BoardYours, type ItemFull, type ItemHead, type MeetingFull, type MeetingHead, type MineKind, type Motion, type Seat,
 } from "../src/lib/board-meetings";
-import { open, seal } from "./crypto";
+import { open, sealSame } from "./crypto";
 import { isSampleId, isSfId } from "./guard";
 import { details, line, list, ymd } from "./member-events";
+import { isPhotoId } from "./photo-data";
 import { SalesforceError } from "./salesforce";
 import { now } from "./session";
 import type { Env } from "./types";
@@ -36,10 +37,36 @@ const shapeSeats = (x: unknown): Seat[] => list(x).slice(0, 200).flatMap((s): Se
   const id = rid(s.id), name = line(s.name, 80);
   if (!id || !name) return [];
   return [{
-    id, name, office: s.office === "None" ? null : say(s.office, 40), type: say(s.type, 40), voting: s.voting === true, active: s.active === true,
+    id, name, title: say(s.title, MAX.seatTitle), office: s.office === "None" ? null : say(s.office, 40), type: say(s.type, 40), voting: s.voting === true, active: s.active === true,
     ...("verified" in s ? { verified: s.verified === true, open: s.open === true, personId: rid(s.personId), person: say(s.person, 121) } : {}),
   }];
 });
+/** One person on the board. photo is Salesforce's own id here: the member's routes swap it for a ref, and staff never get one. */
+function shapePerson(x: unknown): BoardPerson | null {
+  const s = obj(x), id = rid(s.id), name = line(s.name, 80);
+  return id && name ? {
+    id, name, title: say(s.title, MAX.seatTitle), office: s.office === "None" ? null : say(s.office, 40), type: say(s.type, 40), voting: s.voting === true, termStart: ymd(s.termStart), termEnd: ymd(s.termEnd),
+    bio: details(s.bio, MAX.bio) || null, photo: isPhotoId(s.photo) ? s.photo : null, mine: s.mine === true,
+  } : null;
+}
+export function shapePeople(raw: unknown): BoardPerson[] {
+  const o = obj(raw);
+  if (!Array.isArray(o.people)) throw missing("board people");
+  return list(o.people).slice(0, 200).flatMap((p) => shapePerson(p) ?? []);
+}
+export function shapeYours(raw: unknown): BoardYours {
+  const o = obj(raw);
+  if (!Array.isArray(o.votes) || !Array.isArray(o.meetings)) throw missing("board record");
+  return {
+    roles: shapeWho(o.roles),
+    votes: list(o.votes).slice(0, 100).flatMap((v) => {
+      const id = rid(v.id), way = pick(v.way, WAYS), state = pick(v.state, MOTION_STATES), vote = pick(v.vote, ANSWERS), wording = details(v.wording, MAX.wording);
+      return id && way && state && vote && wording ? [{ id, way, wording, state, result: pick(v.result, ["Carried", "Not carried"] as const), vote, bySecretary: v.bySecretary === true, at: iso(v.at),
+        meetingId: rid(v.meetingId), meeting: say(v.meeting, MAX.title), itemId: rid(v.itemId), item: say(v.item, MAX.topic) }] : [];
+    }),
+    meetings: list(o.meetings).slice(0, 100).flatMap((m) => { const id = rid(m.id); return id ? [{ id, title: line(m.title, MAX.title), startsAt: iso(m.startsAt), state: pick(m.state, ATTENDANCE), how: pick(m.how, HOWS) }] : []; }),
+  };
+}
 export function shapeHead(x: unknown): MeetingHead | null {
   const o = obj(x), id = rid(o.id), kind = pick(o.kind, MEETING_KINDS), status = pick(o.status, MEETING_STATUSES);
   if (!id || !kind || !status) return null;
@@ -82,7 +109,7 @@ export function shapeItemHead(x: unknown): ItemHead | null {
   };
 }
 const items = (x: unknown): ItemHead[] => list(x).slice(0, 200).flatMap((i) => shapeItemHead(i) ?? []);
-const KINDS: readonly MineKind[] = ["now", "plan", "minutes", "sign", "review", "action"];
+const KINDS: readonly MineKind[] = ["now", "plan", "minutes", "sign", "review", "action", "write", "correct", "file", "record"];
 export const shapeMine = (x: unknown): BoardMine[] => list(x).slice(0, 200).flatMap((m): BoardMine[] => {
   const kind = pick(m.kind, KINDS);
   return kind ? [{ kind, id: rid(m.id), title: line(m.title, MAX.topic), due: ymd(m.due) }] : [];
@@ -94,7 +121,7 @@ export function shapeHome(raw: unknown, on: { written: boolean; accounts: boolea
   return {
     roles: shapeWho(o.roles), seats: shapeSeats(o.seats), meetings: heads(o.meetings), written: motions(o.written), items: items(o.items), tasks: shapeTasks(o.tasks),
     replied: list(o.replied).slice(0, 500).flatMap((r) => { const meetingId = rid(r.meetingId); return meetingId ? [{ meetingId, version: n(r.version) }] : []; }),
-    chat: o.chat ? { total: n(chat.total), news: n(chat.news), lastAt: iso(chat.lastAt) } : null, mine: shapeMine(o.mine), writtenOpen: on.written, accountsOpen: on.accounts,
+    chat: o.chat ? { total: n(chat.total), news: n(chat.news), lastAt: iso(chat.lastAt) } : null, mine: shapeMine(o.mine), writtenOpen: on.written, accountsOpen: on.accounts, me: o.me ? shapePerson(o.me) : null,
   };
 }
 const shapePart = (p: Raw): AgendaPart | null => (typeof p.key === "string" && PART_KEY.test(p.key) && line(p.title, MAX.partTitle)
@@ -103,7 +130,7 @@ export function shapeMeeting(raw: unknown, id: string, callHere: boolean): Meeti
   const o = obj(raw), head = shapeHead(o);
   if (!head || head.id.slice(0, 15) !== id.slice(0, 15) || !iso(o.seen)) throw missing("meeting");
   return {
-    ...head, presidingId: rid(o.presidingId), recorder: say(o.recorder, MAX.name), zoomLink: isJoinLink(o.zoomLink) ? o.zoomLink : null, zoomPass: typeof o.zoomPass === "string" && /^[\x21-\x7e]{1,20}$/.test(o.zoomPass) ? o.zoomPass : null, zoomOld: o.zoomOld === true,
+    ...head, presidingId: rid(o.presidingId), recorder: say(o.recorder, MAX.name), zoomLink: isJoinLink(o.zoomLink) ? o.zoomLink : null, zoomPass: typeof o.zoomPass === "string" && /^[\x21-\x7e]{1,20}$/.test(o.zoomPass) ? o.zoomPass : null, zoomOld: o.zoomOld === true, zoomAsked: o.zoomAsked === true,
     noticeOn: ymd(o.noticeOn), noticeHow: say(o.noticeHow, MAX.noticeHow), noticeRecord: webLink(o.noticeRecord), inOffice: n(o.inOffice), quorumNeeded: n(o.quorumNeeded), quorumSet: o.quorumSet === true, quorumBasis: say(o.quorumBasis, MAX.basis),
     openedAt: iso(o.openedAt), adjournedAt: iso(o.adjournedAt), guests: say(o.guests, MAX.guests), agenda: list(o.agenda).slice(0, MAX.parts).flatMap((p) => shapePart(p) ?? []), nextAt: iso(o.nextAt),
     minutesBy: say(o.minutesBy, MAX.name), minutesSentOn: iso(o.minutesSentOn), minutesApprovedOn: ymd(o.minutesApprovedOn), minutesBasis: say(o.minutesBasis, MAX.basis), minutesRecord: webLink(o.minutesRecord), seen: iso(o.seen)!,
@@ -182,13 +209,15 @@ export function clean(b: Raw | null, must: Record<string, Check>, may: Record<st
 
 // ── a board member's own view: no Salesforce id leaves ───────────────────────
 
-const REF_S = 12 * 3600;
+/** A ref is good for one to two days, and stays the same from 4 or 5 AM Eastern to the next: whoever runs a meeting has boxes open on a page that keeps reading again. */
+const REF_DAY = 86_400, REF_FROM = 9 * 3600;
 const SEATS = new Set(["seatId", "presidingId", "movedById", "secondedById"]), SEAT_LISTS = new Set(["asked", "answered"]), RECORDS = new Set(["id", "meetingId", "itemId", "minutesOfId"]);
 /** Left out altogether: these belong to staff pages. */
-const DROPPED = new Set(["cycleId", "personId"]), SEAT_STAFF = new Set(["verified", "open", "personId", "person"]);
+const DROPPED = new Set(["cycleId", "personId"]), SEAT_STAFF = new Set(["verified", "open", "personId", "person", "account"]);
 const KEY = "board";
 
-const makeRef = (env: Env, contactId: string, id: string) => seal(env.TOKEN_ENC_KEY, JSON.stringify({ p: KEY, c: contactId, i: id, x: now() + REF_S }));
+export const makeRef = (env: Env, contactId: string, id: string) =>
+  sealSame(env.TOKEN_ENC_KEY, KEY, JSON.stringify({ p: KEY, c: contactId, i: id, x: (Math.floor((now() - REF_FROM) / REF_DAY) + 2) * REF_DAY + REF_FROM }));
 /** The record behind a ref, or null when it isn't this member's, is too old or was never one. */
 export async function readRef(env: Env, contactId: string, ref: unknown): Promise<string | null> {
   if (typeof ref !== "string" || ref.length < 20 || ref.length > 600 || !/^[A-Za-z0-9_-]+$/.test(ref)) return null;
@@ -197,13 +226,33 @@ export async function readRef(env: Env, contactId: string, ref: unknown): Promis
     return r.p === KEY && r.c === contactId && typeof r.x === "number" && r.x >= now() ? rid(r.i) : null;
   } catch { return null; }
 }
-/** One answer for one member: the same record is the same ref all through it, and a seat is "s1", "s2" and so on. */
+/** What a Chair's or a Secretary's own page sent, with every ref turned back into its record. null: one isn't theirs, is too old or was never one. */
+const SENT = new Set([...SEATS, ...RECORDS, "ownerId"]);
+export async function reveal(env: Env, contactId: string, b: Raw): Promise<Raw | null> {
+  const out: Raw = {};
+  for (const [k, v] of Object.entries(b)) {
+    if (k === "seatIds" && Array.isArray(v)) {
+      const all = await Promise.all(v.slice(0, 51).map((x) => readRef(env, contactId, x)));
+      if (all.includes(null)) return null;
+      out[k] = all;
+    } else if (SENT.has(k) && v !== null) {
+      const id = await readRef(env, contactId, v);
+      if (!id) return null;
+      out[k] = id;
+    } else out[k] = v;
+  }
+  return out;
+}
+/**
+ * One answer for one member: the same record is the same ref all through it, and a seat is "s1", "s2" and so on, good for nothing but that
+ * answer. The Chair and the Secretary name seats in what they do (who is here, who moved it), so for them a seat is a ref too.
+ */
 export async function conceal<T>(env: Env, contactId: string, data: T): Promise<T> {
-  const refs = new Map<string, Promise<string>>(), seats = new Map<string, string>();
-  const seat = (id: string) => { if (!seats.has(id)) seats.set(id, `s${seats.size + 1}`); return seats.get(id)!; };
+  const refs = new Map<string, Promise<string>>(), seats = new Map<string, string>(), who = obj(obj(data).roles), runs = who.secretary === true || who.chair === true;
+  const seat = (id: string): string | Promise<string> => { if (runs) return ref(id); if (!seats.has(id)) seats.set(id, `s${seats.size + 1}`); return seats.get(id)!; };
   const ref = (id: string) => { if (!refs.has(id)) refs.set(id, makeRef(env, contactId, id)); return refs.get(id)!; };
   // The board's own list gives the seats their numbers, in the order it shows them.
-  for (const s of list(obj(data).seats)) if (typeof s.id === "string") seat(s.id);
+  if (!runs) for (const s of list(obj(data).seats)) if (typeof s.id === "string") seat(s.id);
   const walk = async (x: unknown, inSeats: boolean): Promise<unknown> => {
     if (Array.isArray(x)) return Promise.all(x.map((v) => walk(v, inSeats)));
     if (!x || typeof x !== "object") return x;
@@ -211,10 +260,10 @@ export async function conceal<T>(env: Env, contactId: string, data: T): Promise<
     for (const [k, v] of Object.entries(x)) {
       if (inSeats && SEAT_STAFF.has(k)) continue;
       if (DROPPED.has(k)) out[k] = null;
-      else if (SEAT_LISTS.has(k) && Array.isArray(v)) out[k] = v.map((s) => seat(String(s)));
-      else if (typeof v === "string" && (SEATS.has(k) || (k === "id" && inSeats))) out[k] = seat(v);
+      else if (SEAT_LISTS.has(k) && Array.isArray(v)) out[k] = await Promise.all(v.map((s) => seat(String(s))));
+      else if (typeof v === "string" && (SEATS.has(k) || (k === "id" && inSeats))) out[k] = await seat(v);
       else if (typeof v === "string" && RECORDS.has(k)) out[k] = await ref(v);
-      else out[k] = await walk(v, k === "seats");
+      else out[k] = await walk(v, k === "seats" || k === "people" || k === "me");
     }
     return out;
   };

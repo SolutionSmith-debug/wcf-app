@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Title__c</fullName>
+    <description>The title the board reads beside their name in the app, such as the one on WCF's website. The Officer Role decides what they may do; this doesn't.</description>
+    <label>Title</label>
+    <externalId>false</externalId>
+    <length>80</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

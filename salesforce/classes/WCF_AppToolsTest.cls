@@ -170,10 +170,48 @@ private class WCF_AppToolsTest {
         // Opening is one line, with why, though the log says it too.
         System.assert(((String) eventTitled(t, 'Follow-up opened: Service Dog Application').get('detail')).endsWith(': Fee paid online'));
         System.assertEquals(null, eventTitled(t, 'Opened: Service Dog Application (Fee paid online)'));
-        System.assertNotEquals(null, eventTitled(t, 'Matched with ZZTEST Toolsdog'));
-        System.assertNotEquals(null, eventTitled(t, 'Service dog application submitted'));
+        Map<String, Object> matched = eventTitled(t, 'Matched with ZZTEST Toolsdog');
+        System.assertEquals('dog', matched.get('page'));
+        System.assertEquals([SELECT Id FROM Dog__c WHERE Name = 'ZZTEST Toolsdog'].Id, (Id) matched.get('pageId'));
+        System.assertEquals(programOf('ToolsDan'), (Id) eventTitled(t, 'Service dog application submitted').get('pageId'));
         Map<String, Object> fact = (Map<String, Object>) ((List<Object>) t.get('current'))[0];
         System.assertEquals('Fee Paid', fact.get('value'));
+    }
+
+    /** A one-on-one session shows to whoever runs them, and to nobody else. */
+    @IsTest static void timelineShowsOneOnOneSessions() {
+        Id cid = contactOf('ToolsDan');
+        insert new WCF_Training_Session__c(Handler__c = cid, Dog__c = [SELECT Id FROM Dog__c WHERE Name = 'ZZTEST Toolsdog'].Id,
+            Status__c = 'Scheduled', Starts_At__c = System.now().addDays(3), Minutes__c = 30, Ask__c = 'Zz private ask');
+        User trainer = WCF_AppTestRoles.staff('trainer', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Track_K9', 'WCF_Training_Staff' });
+        User plain = WCF_AppTestRoles.staff('plain', new List<String>{ WCF_AppTestRoles.APP });
+        Map<String, Object> t = call(trainer, 'GET', 'timeline', new Map<String, String>{ 'id' => cid }, null);
+        Map<String, Object> s = eventTitled(t, 'One-on-one session');
+        System.assertNotEquals(null, s, JSON.serialize(t));
+        System.assertEquals(true, s.get('upcoming'));
+        System.assertEquals('session', s.get('page'));
+        System.assert(!JSON.serialize(t).contains('private ask'), 'never the words');
+        Map<String, Object> p = call(plain, 'GET', 'timeline', new Map<String, String>{ 'id' => cid }, null);
+        System.assertEquals(null, eventTitled(p, 'One-on-one session'));
+        System.assert(!JSON.serialize(p.get('hidden')).contains('sessions'));
+    }
+
+    /** Quick search finds events for whoever has the sign-ups page, and never a Private one. */
+    @IsTest static void findsEvents() {
+        Id rt = Schema.SObjectType.Campaign.getRecordTypeInfosByDeveloperName().get('Volunteers_Campaign').getRecordTypeId();
+        Date day = WCF_AppApi.todayEt().addDays(9);
+        insert new List<Campaign>{
+            new Campaign(Name = 'ZZTEST Findme open', RecordTypeId = rt, StartDate = day, IsActive = true),
+            new Campaign(Name = 'ZZTEST Findme quiet', RecordTypeId = rt, StartDate = day, IsActive = true, App_Listing__c = 'Private') };
+        User crew = WCF_AppTestRoles.staff('crew', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Volunteer_Staff' });
+        User plain = WCF_AppTestRoles.staff('plain', new List<String>{ WCF_AppTestRoles.APP });
+        Map<String, Object> ask = new Map<String, Object>{ 'q' => 'Findme' };
+        List<Object> found = (List<Object>) call(crew, 'POST', 'find', null, ask).get('events');
+        System.assertEquals(1, found.size(), JSON.serialize(found));
+        System.assertEquals('ZZTEST Findme open', ((Map<String, Object>) found[0]).get('name'));
+        Boolean byProfile;   // Production's admin profile opens the notes by itself
+        System.runAs(plain) { byProfile = Schema.sObjectType.WCF_Event_Note__c.isAccessible(); }
+        System.assertEquals(byProfile ? 1 : 0, ((List<Object>) call(plain, 'POST', 'find', null, ask).get('events')).size());
     }
 
     @IsTest static void timelineForAVolunteerWhoGives() {
@@ -211,6 +249,7 @@ private class WCF_AppToolsTest {
         System.assertEquals(200, t.get('_status'));
         System.assertNotEquals(null, eventTitled(t, 'Signed up for ZZTEST Pantry'), JSON.serialize(t));
         System.assertEquals(true, eventTitled(t, 'ZZTEST Pantry').get('upcoming'));
+        System.assertEquals(soon.Id, (Id) eventTitled(t, 'ZZTEST Pantry').get('pageId'));
         System.assertEquals('ZZTEST Pantry', eventTitled(t, 'Volunteered 2.5 hours').get('detail'));
         System.assertNotEquals(null, eventTitled(t, 'Gave $1,250'), JSON.serialize(t));
         // A payment nobody has sorted yet is never called a gift, and never added to what they gave.

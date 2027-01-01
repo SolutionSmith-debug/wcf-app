@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
     <deploymentStatus>Deployed</deploymentStatus>
-    <description>A kind of time members can book with WCF in the WCF web app, with its weekly open hours (WCF_Bookings). Admins look after these in the app. No permission set opens this object: everyone reaches it through the classes.</description>
+    <description>A kind of call members can ask WCF for in the WCF web app (WCF_Bookings). Admins look after these in the app. No permission set opens this object: everyone reaches it through the classes.</description>
     <enableActivities>false</enableActivities>
     <enableHistory>false</enableHistory>
     <enableReports>false</enableReports>

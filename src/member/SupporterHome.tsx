@@ -1,5 +1,5 @@
 import { CONTACT_EMAIL } from "../legal/links";
-import { momentOver, momentText } from "../lib/booking";
+import { bookingStands, momentText } from "../lib/booking";
 import type { MemberEvent, MemberMe } from "../lib/member-events";
 import { onLink } from "../lib/router";
 import { memberApi } from "./api";
@@ -89,16 +89,19 @@ function FromBoard({ read }: { read: BoardRead }) {
   );
 }
 
-/** A call they booked, or the way to book one. Nothing when WCF has nothing to book. */
+/** Their calls with WCF, or the way to ask for one. Nothing when WCF has nothing to book. */
 function Calls({ onEnd }: { onEnd: (why: string) => void }) {
   const { data } = useMemberRead(memberApi.booking, onEnd);
-  const b = (data?.bookings ?? []).filter((x) => !momentOver(x)).sort((x, y) => x.startsAt.localeCompare(y.startsAt));
+  const b = (data?.bookings ?? []).filter((x) => bookingStands(x));
   if (!data || (b.length === 0 && data.kinds.length === 0)) return null;
   return (
     <section className="panel" aria-labelledby="calls-h">
       <div className="panel-head"><h2 id="calls-h">Talk with WCF</h2></div>
-      {b.map((x) => <p key={x.ref}>{x.off ? <>WCF called off {x.name}, which was on {momentText(x.startsAt)}.</> : <><strong>{x.name}</strong>: {momentText(x.startsAt)}.</>}</p>)}
-      <p><a className="go" href="/member/book" onClick={onLink}>{b.length ? "See or change your bookings" : "Book a time with WCF"}</a></p>
+      {b.map((x) => (
+        <p key={x.ref}><strong>{x.name}</strong>: {x.state === "asked" ? "waiting for WCF to set a day and time." : !x.startsAt ? "WCF couldn’t set a time. Ask again with other times."
+          : x.state === "off" ? `WCF called this off. It was on ${momentText(x.startsAt)}.` : `${momentText(x.startsAt)}${x.who ? `, with ${x.who} from WCF` : ""}.`}</p>
+      ))}
+      <p><a className="go" href="/member/book" onClick={onLink}>{b.length ? "See or change your calls" : "Book a time with WCF"}</a></p>
     </section>
   );
 }

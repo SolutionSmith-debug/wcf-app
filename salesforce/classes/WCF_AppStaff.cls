@@ -33,6 +33,13 @@ public without sharing class WCF_AppStaff {
         return t.isEmpty() || t.contains(WCF_AppTracks.ofReason(reason));
     }
 
+    /** Someone with the app who works with this track's people: on that track, or on none. Leadership's are for whoever is on no track. */
+    public static Boolean mayTake(Id uid, String track) {
+        if (nameOf(uid) == null) return false;
+        Set<String> t = tracksOf(uid);
+        return t.isEmpty() || t.contains(track);
+    }
+
     /** Everyone assigned this permission set, by itself or through a permission set group. User Ids. */
     public static Set<Id> assigned(String permSet) {
         Set<Id> groups = new Set<Id>(), out = new Set<Id>();
@@ -56,7 +63,7 @@ public without sharing class WCF_AppStaff {
         return tracks.containsKey(uid) ? tracks.get(uid) : new Set<String>();
     }
 
-    static List<User> users() {
+    public static List<User> users() {
         if (cache != null) return cache;
         Set<Id> ids = assigned(APP_PERMSET);
         cache = [SELECT Id, Name FROM User WHERE Id IN :ids AND IsActive = true ORDER BY Name LIMIT 500];

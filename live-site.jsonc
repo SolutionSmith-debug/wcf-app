@@ -16,8 +16,9 @@
     // Off until WCF's attorney has read its disclaimer.
     "HEALTH_STUDIES": "0",
     "MEMBER_FITNESS": "1",
-    // Booking a call with WCF: on once its Salesforce parts are in Production and an admin has set the hours.
-    "MEMBER_BOOKING": "0",
+    // Booking a call with WCF (Seth, Dec 31 2026: "Yes, with emails"). Send this only after its Salesforce parts are in Production. The
+    // page says there is nothing to book until an admin adds a kind of call.
+    "MEMBER_BOOKING": "1",
     "MEMBER_LABS": "1",
     "MEMBER_WORKBOOK": "1",
     // The Zoom class inside the app: being tried on the dev site. Off until Seth says yes and the member notices describe it.
@@ -38,15 +39,17 @@
     "STRIPE_LIVE": "1",
     "MEMBER_APPLY": "0",
     "BOARD_DIRECTOR_SIGNIN": "0",
-    // Board members' own pages: off until Seth says who gets an account.
-    "BOARD_ACCOUNTS": "0",
+    // Board members' own pages. Seth said yes to setting up the six directors on Dec 31 2026 (a card: "Set them up, email later"). This opens
+    // nothing by itself: each seat is linked to a person and opened by hand, and nobody is invited by email before Seth says so.
+    "BOARD_ACCOUNTS": "1",
     // Acting without a meeting by every director's signature: off until counsel has checked the bylaws and Seth says yes.
     "BOARD_WRITTEN_CONSENT": "0",
     // These reach real people or WCF's real books, so each is changed only with Seth's yes. So is who gets real email: MAIL_MODE and
     // MAIL_ALLOW are in wrangler.live-local.jsonc, because the list holds addresses, and "mail_everyone" below opens it to everyone.
     // BOOKS_WRITE is on here and off in dev-site.jsonc: two copies would enter every payment twice.
     "INTEREST_INVITES": "0",
-    "BOOKING_MAIL": "0",
+    // A call set, moved or cancelled by WCF, no time found, and the day before (Seth, Dec 31 2026: "Yes, with emails").
+    "BOOKING_MAIL": "1",
     // The daily reminder to people who were invited and have no account yet: from January 6, 2027, because the invitations go out the night
     // of January 4 to 5, with the website's links (Seth, Dec 31 2026: "all at the same time"). "0" stops it for everyone.
     "INVITE_REMINDERS": "2027-01-06",

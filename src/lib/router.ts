@@ -98,8 +98,9 @@ export const MEETING_TABS = ["agenda", "roll", "votes", "actions", "minutes", "c
 export type MeetingTab = (typeof MEETING_TABS)[number];
 
 /** A board member's own pages: the board's tabs, one meeting and its tabs, or one review item. Records are sealed refs. */
-export const MY_BOARD_TABS = ["meetings", "items", "written", "chat"] as const;
-export const MY_MEETING_TABS = ["agenda", "votes", "actions", "minutes", "chat"] as const;
+export const MY_BOARD_TABS = ["meetings", "items", "written", "chat", "yours", "people"] as const;
+/** The roll call and the details are for whoever runs the meeting. */
+export const MY_MEETING_TABS = ["agenda", "roll", "votes", "actions", "minutes", "chat", "details"] as const;
 export type BoardPlace = { at: "board"; tab: (typeof MY_BOARD_TABS)[number] } | { at: "meeting"; ref: string; tab: (typeof MY_MEETING_TABS)[number] } | { at: "item"; ref: string };
 
 /** Member community for staff, one block to a tab (Seth, Dec 28 2026): the first three are Posts, the rest Setup. */
@@ -132,7 +133,7 @@ export type Route =
   | { name: "work"; filter: string | null; track: TodoTrack | null }
   /** Staff writing to each other. show: the messages to everyone, to one person or to a group, or the asks that are theirs to do, theirs to wait for, or done. */
   | { name: "teamChat"; show: ChatView }
-  /** What is coming up: bookings, classes, events and WCF's Google calendar. bookings: the ones to work with. setup: what members can book, and when. google: its connection (admins). */
+  /** What is coming up: calls, classes, events, meetings and WCF's Google calendar. bookings: what members asked for. meetings: staff with each other. hours: one's own week. team: everyone's. setup: what members can ask for. google: its connection (admins). */
   | { name: "calendar"; tab: CalendarTab; view: CalendarView; /** The day shown, YYYY-MM-DD; null = today. */ day: string | null }
   /** Sending feedback, or what everyone sent (admins). */
   | { name: "feedback"; tab: "send" | "all" }

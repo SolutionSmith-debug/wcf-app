@@ -2,7 +2,7 @@
 // What is on the list is worked out here; the page says it in words and gives each its button.
 // No browser or Worker globals here.
 
-import { momentOver, type MemberBooking } from "./booking";
+import { bookingStands, type MemberBooking } from "./booking";
 import { buddyNames, sundayOf, type MemberBuddies } from "./buddies";
 import type { BoardMine } from "./board-meetings";
 import type { ClassDates } from "./class-dates";
@@ -41,8 +41,8 @@ export type Step =
   | { kind: "notes"; due: null; dog: string; at: string | null }
   /** Something WCF’s board waits for from them: they sit on it. */
   | { kind: "board"; due: string | null; what: BoardMine; n: number }
-  /** A call with WCF they booked, or one WCF had to call off. */
-  | { kind: "booked"; due: string; at: string; name: string; how: "phone" | "zoom"; off: boolean }
+  /** A call with WCF that has a day and time, or one WCF had to call off. at null: WCF couldn't set a time. */
+  | { kind: "booked"; due: string | null; at: string | null; name: string; how: "phone" | "zoom"; who: string | null; off: boolean }
   /** An outreach volunteer's open tasks, due with the first of them. agreed false = the volunteer policies come first. */
   | { kind: "outreach"; due: string | null; agreed: boolean; count: number; late: number }
   | { kind: "photo"; due: null };
@@ -105,7 +105,7 @@ export function memberSteps(from: StepsFrom, today: string): Step[] {
   if (from.buddy?.due && !from.buddy.talked) steps.push({ kind: "buddy", due: sundayOf(from.buddy.week), who: buddyNames(from.buddy.people) });
   for (const s of from.sessions ?? []) if (s.state === "set" && s.startsAt && !sessionOver(s)) steps.push({ kind: "session", due: dayEt(s.startsAt)!, at: s.startsAt, dog: s.dog });
   for (const s of newNotes(from.sessions ?? [])) steps.push({ kind: "notes", due: null, dog: s.dog, at: s.startsAt });
-  for (const b of from.bookings ?? []) if (!momentOver(b)) steps.push({ kind: "booked", due: dayEt(b.startsAt)!, at: b.startsAt, name: b.name, how: b.how, off: b.off });
+  for (const b of from.bookings ?? []) if (b.state !== "asked" && bookingStands(b)) steps.push({ kind: "booked", due: dayEt(b.startsAt), at: b.startsAt, name: b.name, how: b.how, who: b.who, off: b.state === "off" });
   if (from.needsZoom) steps.push({ kind: "zoom", due: null });
   if (from.checks?.inClass) {
     const ready = from.checks.weeks.filter((w) => w.open && !w.done);

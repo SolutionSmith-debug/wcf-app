@@ -66,7 +66,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           </li>
           <li>
             <strong>Board meetings</strong>: if you run them, what you write in the board&rsquo;s chat shows to every board member as from the
-            Secretary or the Chair, without your name, and is kept in WCF&rsquo;s Salesforce with the meeting&rsquo;s records.
+            Secretary or the Chair, without your name, and is kept in WCF&rsquo;s Salesforce with the meeting&rsquo;s records. The board&rsquo;s
+            Secretary can see staff names, to say who carries out what the board decided.
           </li>
           <li>
             <strong>Feedback</strong>: a bug report, feedback or a suggestion you send is kept in WCF&rsquo;s Salesforce with your name and the day, and
@@ -80,7 +81,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             permission, and is then deleted.
           </li>
           <li>
-            <strong>An activity log</strong>, under your own name: when you sign in or out, give your PIN or a wrong one, set a new PIN, hand the login to someone else, add or change a colleague&rsquo;s profile, save an update, message someone or log a call from a follow-up (which follow-up, how, and whether it went, never the words), log or change your time, write, answer or take back a message in Team chat, or add a task to one or check it off (which one, never the words), change what members can book or when, close a time to bookings or open it again, move, cancel or finish a booking (which one, never the time or what the person wrote), add, change or take off something on WCF&rsquo;s Google calendar or connect it (never what it says), send feedback or change where a piece of it stands (which one, never the words), invite someone to
+            <strong>An activity log</strong>, under your own name: when you sign in or out, give your PIN or a wrong one, set a new PIN, hand the login to someone else, add or change a colleague&rsquo;s profile, save an update, message someone or log a call from a follow-up (which follow-up, how, and whether it went, never the words), log or change your time, write, answer or take back a message in Team chat, or add a task to one or check it off (which one, never the words), change what members can ask to talk about, close a time to calls or open it again, set, move, cancel or finish a booking (which one, never the time or what the person wrote), change your hours or time away, set up, change, answer or cancel a meeting (that you did, never the hours, its name or who is asked), add, change or take off something on WCF&rsquo;s Google calendar or connect it (never what it says), send feedback or change where a piece of it stands (which one, never the words), invite someone to
             create an account, open or mark seen a dog handler's upload, open a person's assessment scores, open a person's page, scores or intake answers in the class dashboard, open the Participant progress page, open a class's
             weekly check scores or a person's weekly check answers, change, approve or hide weekly check questions (which week,
             never the words, answers or scores), move a service
@@ -214,14 +215,23 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>The Calendar page and WCF&rsquo;s Google calendar</h2>
         <ul>
           <li>
-            Members can book a time to talk with WCF. Staff see the bookings of the program they work with: who, when, by phone or on
-            Zoom, and what the person wrote. Leadership sees all of them. Salesforce keeps whether each one happened. You can&rsquo;t see your own
+            Members can ask for a time to talk with WCF, with the parts of the week that suit them. Staff see what members of the program they
+            work with asked for and set the day and time: who, when, by phone or on
+            Zoom, and what the person wrote. Leadership sees all of them. Once a time is set, the member sees the first name of whoever takes the call, never a last name. Salesforce keeps whether each one happened. You can&rsquo;t see your own
             booking as a member there, and AI agents get none of it.
           </li>
           <li>
+            <strong>Your hours, time away and meetings</strong>: what you fill in under My hours and Meetings is kept in WCF&rsquo;s Salesforce, under a code
+            that doesn&rsquo;t say who you are, and the app puts your name to it. Everyone in the Team Room sees when you work, when you take calls
+            with members, your own Zoom link if you add one, and when you&rsquo;re away with the note you add. Only the people asked to a meeting see what it is and who is asked; everyone else sees
+            that you&rsquo;re busy then. A meeting for everyone shows to all staff. A Salesforce administrator could read any of it in Salesforce. Members
+            never see your hours: only which parts of the week WCF usually has someone for a call, without a name. These pages are for planning, and the
+            app doesn&rsquo;t compare your hours with the time you log.
+          </li>
+          <li>
             The app keeps one calendar in Google, made by the app and owned by the WCF account an admin connected. The app can&rsquo;t open anyone&rsquo;s
-            own calendar. Bookings, class nights, training sessions, closed times and WCF&rsquo;s events go onto it with the time and a plain title: no
-            names, notes or links. Everyone WCF shares that calendar with can see it, also on their phones.
+            own calendar. Calls that are set, class nights, training sessions, closed times and WCF&rsquo;s events go onto it with the time and a plain title: no
+            names, notes or links. A meeting for everyone goes onto it with its name, time and place. Your hours, your time away and other meetings never do. Everyone WCF shares that calendar with can see it, also on their phones.
           </li>
           <li>
             What you add there, from the app or from Google, is kept by Google and shown to all staff on the Calendar page, so leave out the
@@ -541,7 +551,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>If you create an account without an invitation, WCF adds you to its Salesforce with your name and email address, or matches you to the record it already has.</li>
           <li>Your program records stay in WCF's Salesforce, including the answers you send here. This website shows you your steps, your class and your certificate, and does not keep a copy. A mailing address you give for your binder is saved straight to Salesforce.</li>
           <li>When you ask WCF to call you, rate a session, say Zoom works, sign up for a WCF event, offer to volunteer or log volunteer hours, that goes to WCF's Salesforce. So does a note you add when you ask for a call, and a phone number you add or change here. Session ratings don't carry your name.</li>
-          <li>If you book a time to talk with WCF, the time and what you write go to WCF&rsquo;s Salesforce, and the staff you booked with see them with your name.</li>
+          <li>If you ask for a time to talk with WCF, the times that suit you and what you write go to WCF&rsquo;s Salesforce, and the staff who take that kind of call see them with your name. Once WCF sets a time, you see the first name of the person you&rsquo;ll talk with.</li>
           <li>Your Resiliency check-in results are summarized and sent, with your name, to appropriate WCF personnel. You get a letter about them by email.</li>
           <li>When you send feedback here, it is saved with your record in WCF&rsquo;s Salesforce, and WCF&rsquo;s admins read it with your name.</li>
           <li>WCF staff can write to you here. Their messages are kept with your record in WCF&rsquo;s Salesforce, and no other member sees them.</li>
@@ -617,10 +627,10 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             business hours. They read a note before they call, not right away. This is not crisis care.
           </li>
           <li>
-            <strong>&ldquo;Book a time&rdquo;</strong> saves the time you pick, what kind of call it is and what you write about it to your record in
-            Salesforce. The WCF staff who take that kind of call see it with your name and phone number, and note whether it happened. They
+            <strong>&ldquo;Book a time&rdquo;</strong> saves which times of the week suit you, what kind of call it is and what you write about it to your record in
+            Salesforce. The WCF staff who take that kind of call see it with your name and phone number, set the day and time, and note whether it happened. They
             read what you wrote before the call, not right away. If the words match a phrase WCF looks for, the page shows you the crisis lines, and
-            nothing is kept about that. The time also goes on WCF&rsquo;s own Google calendar for staff, as the kind of call only: never your name, your number or
+            nothing is kept about that. Once a time is set, it also goes on WCF&rsquo;s own Google calendar for staff, as the kind of call only: never your name, your number or
             what you wrote. &ldquo;Add to my calendar&rdquo; downloads a file that says &ldquo;Call with WCF&rdquo; and the time. This is not crisis care.
           </li>
           <li>
@@ -856,7 +866,9 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <p>Once WCF has opened the board&rsquo;s pages for you, what you do there becomes part of WCF&rsquo;s board records.</p>
         <ul>
           <li><strong>What is kept</strong>: whether you said you&rsquo;re coming, whether you were there, your votes, your signature on a written consent with the words you signed, what you say about minutes, your reviews, your action items and what you write in the board&rsquo;s chat, with your name and the time. It goes into WCF&rsquo;s Salesforce. This website doesn&rsquo;t keep a copy.</li>
-          <li><strong>Who sees it</strong>: the other board members, WCF&rsquo;s Board Secretary, the Chair and the staff member who answers for the board, with your full name. How you voted shows once the vote has closed. What you say about minutes goes to staff only, and the chat to the board, the Secretary and the Chair only.</li>
+          <li><strong>Who sees it</strong>: the other board members, WCF&rsquo;s Board Secretary, the Chair and the staff member who answers for the board, with your full name. How you voted shows once the vote has closed. “My record” puts your own votes, meetings and tasks together, and only you open it. What you say about minutes goes to the Secretary, the Chair and that staff member only, and the chat to the board, the Secretary and the Chair only.</li>
+          <li><strong>Who you are to the board</strong>: your full name, your photo, your title, when your term ends and a short bio show to the other board members. The Board Secretary, the Chair and the staff member who answers for the board see the same, without the photo. WCF may start your bio from its website. You can change it or empty it on your board pages, and change your photo under Account. Your email address and phone number never show there.</li>
+          <li><strong>If you&rsquo;re the Chair or the Secretary</strong>: you can run the board&rsquo;s meetings from your own pages. Each step you take there is noted in WCF&rsquo;s activity log as yours, with the time, never the words.</li>
           <li><strong>Changing it</strong>: you can change a vote until it closes. A closed vote, a signature on a consent that took effect and a chat message stay.</li>
           <li><strong>Salesforce administrators</strong> run the system these records are kept in, so they could reach them there, for example if the law requires it.</li>
         </ul>
@@ -942,8 +954,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           that something in your account is due, without saying what. If you use the community, WCF may email you that something
           new is in your account when someone answers you or sends you a message: at most one until you&rsquo;ve been back, and you
           can switch it off on the Community page. If WCF staff write to you in your account, we email you that there is a
-          message, without saying what it&rsquo;s about. Staff can also write to your email address directly. If you book a time to talk with WCF, we may email you that it&rsquo;s booked, moved or
-          cancelled, and a reminder the day before, without saying what it&rsquo;s about. These emails don't name a program, your
+          message, without saying what it&rsquo;s about. Staff can also write to your email address directly. If you ask for a time to talk with WCF, we may email you when WCF sets it, moves it,
+          cancels it or can&rsquo;t find one that works, and a reminder the day before, without saying what it&rsquo;s about. These emails don't name a program, your
           dog or your records, in case someone else sees your phone. One does: if you send our Resiliency interest form, the
           reply says what that program is. If you send
           an application, WCF's Salesforce emails you that it arrived and about your next steps, and
@@ -966,7 +978,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             isn&rsquo;t saved anywhere, not even in the activity log.
           </li>
           <li><strong>Zoom</strong> (your class and Zoom&rsquo;s test meeting), <strong>Google Chat</strong> (your team), and <strong>Google Maps</strong> and <strong>VA.gov</strong> (directions and details on Help near you, and directions to a WCF event) open in their own pages when you choose those links, under their own privacy notices. This website sends them nothing about you.</li>
-          <li><strong>Google Calendar</strong> holds WCF&rsquo;s own staff calendar. A time you book shows there as the kind of call and when it is, with nothing about who booked it.</li>
+          <li><strong>Google Calendar</strong> holds WCF&rsquo;s own staff calendar. A call WCF set with you shows there as the kind of call and when it is, with nothing about who it&rsquo;s with.</li>
           <li>
             <strong>YouTube</strong> shows the exercise videos on the Fitness page, only once you press play. Your browser then loads the
             video from YouTube, a Google service, which receives your internet address, details about your browser, which video you
@@ -1016,8 +1028,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <p>
           No one watches this website around the clock. If you or someone else is in danger, call 911.
           In a crisis, <a href="tel:988">call 988</a> and press 1, or <a href="sms:838255">text 838255</a>,
-          for the Veterans Crisis Line, day or night. This website doesn't give medical advice. Asking WCF to call you, or booking a time to talk, isn't crisis care:
-          WCF calls during business hours or at the time you booked. Workouts, lifting programs and recipes here are general ideas, not medical advice: talk with your doctor before you start something new.
+          for the Veterans Crisis Line, day or night. This website doesn't give medical advice. Asking WCF to call you, or for a time to talk, isn't crisis care:
+          WCF calls during business hours or at the time it set with you. Workouts, lifting programs and recipes here are general ideas, not medical advice: talk with your doctor before you start something new.
           The leaderboard is for fitness and fun. It isn&rsquo;t an official score or record from any military service, and WCF can turn down a result or take one off.
         </p>
         <h2>Your account</h2>

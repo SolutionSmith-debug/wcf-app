@@ -336,6 +336,206 @@ private class WCF_BoardMeetingsTest {
         look(secretary(), 'chat?n=0', 400);
     }
 
+    // =========================== the Chair and the Secretary, from their own pages ===========================
+    static void office(String who, String what) { System.runAs(secretary()) { update new WCF_Board_Seat__c(Id = seat(who), Office__c = what); } }
+    static Set<String> waits(String who) {
+        Set<String> out = new Set<String>();
+        for (Object r : rows(own(who, 'me'), 'mine')) out.add((String) of_x(r, 'kind'));
+        return out;
+    }
+    @IsTest static void theirOfficeSaysWhatTheyMayRun() {
+        office('One', 'Chair');
+        office('Two', 'Secretary');
+        Map<String, Object> f = new Map<String, Object>{ 'title' => 'Second quarter', 'kind' => 'Quarterly', 'startsAt' => iso(System.now().addMinutes(10)), 'saveKey' => key() };
+        notMine('Advisor', 'run/meeting', f, 403, 'forbidden');
+        notMine('Nobody', 'run/meeting', f, 403, 'not_on_board');
+        Id m = (Id) mine('One', 'run/meeting', f, 200).get('id');
+        System.assertEquals(m, mine('One', 'run/meeting', f, 200).get('id'), 'one press, one meeting');
+        // Still being planned: theirs to see, and nobody else's on the board.
+        System.assertEquals('Planning', own('Two', 'meeting?id=' + m).get('status'));
+        call(app(), true, 'GET', 'meeting?contact=' + person('Advisor') + '&id=' + m, null, 404);
+        Map<String, Object> roles = (Map<String, Object>) own('One', 'home').get('roles');
+        System.assertEquals(new List<Object>{ true, false, seat('One') }, new List<Object>{ roles.get('chair'), roles.get('secretary'), roles.get('seatId') });
+        System.assert(!JSON.serialize(own('Two', 'home').get('seats')).contains('personId'), 'whose record a seat is stays with staff');
+
+        Test.startTest();
+        // Whose account opens is for staff, whatever office someone holds. So is nothing else that has a door of its own.
+        notMine('Two', 'run/account', o('id', seat('Three'), 'contactId', person('Three'), 'open', true), 404, 'not_found');
+        notMine('Two', 'run/say', o('text', 'Hello'), 404, 'not_found');
+        notMine('Two', 'run/nothing', o('id', m), 404, 'not_found');
+        System.assertEquals(false, [SELECT App_Open__c FROM WCF_Board_Seat__c WHERE Id = :seat('Three')].App_Open__c);
+        WCF_BoardMeetings.Who own = WCF_BoardMeetings.member(person('Two'));
+        try { WCF_BoardMeetings.seatAccount(own, seat('Three'), person('Three'), true); System.assert(false, 'staff only'); } catch (WCF_Fitness.StopException e) { System.assertEquals('forbidden', e.code); }
+        // The list of who at WCF can be given a job is the Secretary's alone.
+        System.assert(!rows(own('Two', 'owners'), 'owners').isEmpty());
+        call(app(), true, 'GET', 'owners?contact=' + person('One'), null, 403);
+        call(app(), true, 'GET', 'owners?contact=' + person('Advisor'), null, 403);
+        // Any other office runs nothing, and an office that ends takes the tools with it.
+        office('One', 'Vice Chair');
+        notMine('One', 'run/status', o('id', m, 'to', 'Planned'), 403, 'forbidden');
+        call(app(), true, 'GET', 'meeting?contact=' + person('One') + '&id=' + m, null, 404);
+        office('Two', 'Treasurer');
+        notMine('Two', 'run/status', o('id', m, 'to', 'Planned'), 403, 'forbidden');
+        Test.stopTest();
+    }
+
+    @IsTest static void theyRunAMeetingFromTheirOwnPages() {
+        office('One', 'Chair');
+        office('Two', 'Secretary');
+        Id i = (Id) mine('One', 'run/item', new Map<String, Object>{ 'topic' => 'Maps', 'wording' => WORDS, 'saveKey' => key() }, 200).get('id');
+        call(app(), true, 'GET', 'item?contact=' + person('Advisor') + '&id=' + i, null, 404);
+        notMine('One', 'run/item', o('id', i, 'topic', 'Charts'), 403, 'forbidden');   // the Chair adds one; changing it is the Secretary's
+        mine('Two', 'run/item', new Map<String, Object>{ 'id' => i, 'topic' => 'Two maps', 'wording' => WORDS + ' This month.' }, 200);
+        System.assertEquals('Two maps', [SELECT Topic__c FROM WCF_Board_Item__c WHERE Id = :i].Topic__c);
+        System.assertEquals(false, WCF_Board.ownSecretary, 'on for one save only');
+        Id m = planned('First quarter', System.now().addMinutes(10));
+        mine('One', 'run/status', o('id', m, 'to', 'In session'), 200);
+
+        Test.startTest();
+        for (String n : new List<String>{ 'One', 'Two' }) mine('One', 'run/attend', new Map<String, Object>{ 'id' => m, 'seatId' => seat(n), 'state' => 'Present', 'how' => 'Zoom' }, 200);
+        mine('One', 'run/agenda', o('id', i, 'meetingId', m), 200);
+        Map<String, Object> f = moved(m);
+        f.put('itemId', i);
+        Id x = (Id) mine('Two', 'run/motion', f, 200).get('id');
+        notMine('Advisor', 'run/open', o('id', x), 403, 'forbidden');
+        mine('One', 'run/open', o('id', x), 200);
+        // Nobody votes for the Secretary but the Secretary, and the Chair types in nobody's.
+        notMine('Two', 'run/vote', o('id', x, 'seatId', seat('Two'), 'vote', 'For'), 409, 'own_vote');
+        notMine('One', 'run/vote', o('id', x, 'seatId', seat('Two'), 'vote', 'For'), 403, 'forbidden');
+        mine('Two', 'run/vote', o('id', x, 'seatId', seat('One'), 'vote', 'For'), 200);
+        notMine('One', 'run/close', o('id', x), 409, 'votes_missing');
+        mine('Two', 'vote', o('id', x, 'vote', 'For'), 200);
+        mine('One', 'run/close', o('id', x), 200);
+        mine('One', 'run/status', o('id', m, 'to', 'Ended'), 200);
+        WCF_Board_Motion__c done = [SELECT Result__c, For__c FROM WCF_Board_Motion__c WHERE Id = :x];
+        System.assertEquals(new List<Object>{ 'Carried', 2 }, new List<Object>{ done.Result__c, done.For__c.intValue() });
+        Test.stopTest();
+    }
+
+    /** A carried motion on an item, both offices held, and the vote ready to close. In two tests, because Salesforce lets one ask it only 100 things. */
+    static Map<String, Id> voted() {
+        office('One', 'Chair');
+        office('Two', 'Secretary');
+        Id i = item(), m = sitting(new List<String>{ 'One', 'Two' });
+        Map<String, Object> f = moved(m);
+        f.put('itemId', i);
+        Id x = (Id) post(secretary(), 'motion', f, 200).get('id');
+        post(secretary(), 'open', o('id', x), 200);
+        for (String n : new List<String>{ 'One', 'Two' }) mine(n, 'vote', o('id', x, 'vote', 'For'), 200);
+        return new Map<String, Id>{ 'item' => i, 'meeting' => m, 'motion' => x };
+    }
+    static Map<String, Object> approvedNow(Id m) { return new Map<String, Object>{ 'id' => m, 'on' => String.valueOf(WCF_Fitness.today()), 'basis' => 'The next meeting, on paper' }; }
+
+    @IsTest static void filingIsTheSecretarysOwn() {
+        Map<String, Id> at = voted();
+        Id m = at.get('meeting');
+
+        Test.startTest();
+        post(secretary(), 'close', o('id', at.get('motion')), 200);
+        post(secretary(), 'status', o('id', m, 'to', 'Ended'), 200);
+        System.assertEquals(new List<Boolean>{ true, false }, new List<Boolean>{ waits('One').contains('write'), waits('Advisor').contains('write') });
+        mine('One', 'run/minutes', o('id', m, 'out', true), 200);
+        mine('Advisor', 'reply', new Map<String, Object>{ 'id' => m, 'version' => 1, 'answer' => 'Correction', 'note' => 'It was three maps.' }, 200);
+        System.assertEquals(new List<Boolean>{ true, false }, new List<Boolean>{ waits('One').contains('correct'), waits('Advisor').contains('correct') });
+        System.assertEquals(1, rows(own('One', 'meeting?id=' + m), 'replies').size(), 'whoever keeps the minutes reads what should be corrected');
+        mine('One', 'run/settle', o('id', [SELECT Id FROM WCF_Board_Minutes_Reply__c LIMIT 1].Id, 'settled', true), 200);
+        notMine('One', 'run/approved', approvedNow(m), 403, 'forbidden');
+        mine('Two', 'run/approved', approvedNow(m), 200);
+        notMine('One', 'run/file', o('id', m, 'url', 'https://example.com/minutes.pdf'), 403, 'forbidden');
+        Test.stopTest();
+    }
+    @IsTest static void outcomesAreTheSecretarysOwn() {
+        Map<String, Id> at = voted();
+        Id m = at.get('meeting');
+
+        Test.startTest();
+        post(secretary(), 'close', o('id', at.get('motion')), 200);
+        post(secretary(), 'status', o('id', m, 'to', 'Ended'), 200);
+        mine('One', 'run/minutes', o('id', m, 'out', true), 200);
+        mine('Two', 'run/approved', approvedNow(m), 200);
+        System.assertEquals(new List<Boolean>{ false, true }, new List<Boolean>{ waits('One').contains('file'), waits('Two').contains('file') });
+        mine('Two', 'run/file', o('id', m, 'url', 'https://example.com/minutes.pdf'), 200);
+        System.assertEquals(new List<Boolean>{ false, true }, new List<Boolean>{ waits('One').contains('record'), waits('Two').contains('record') });
+        Map<String, Object> given = o('id', at.get('motion'), 'ownerId', of_x(rows(own('Two', 'owners'), 'owners')[0], 'id'), 'dueOn', String.valueOf(Date.today().addDays(30)));
+        notMine('One', 'run/outcome', given, 403, 'forbidden');
+        mine('Two', 'run/outcome', given, 200);
+        WCF_Board_Item__c now = [SELECT Disposition__c, Verified_By_Name__c FROM WCF_Board_Item__c WHERE Id = :at.get('item')];
+        System.assertEquals(new List<Object>{ 'Approved', 'ZZTEST Bm Two' }, new List<Object>{ now.Disposition__c, now.Verified_By_Name__c }, 'the person, not the app\'s own login');
+        System.assertEquals(false, WCF_Board.ownSecretary);
+        Test.stopTest();
+    }
+
+    /** Seth, Dec 31 2026: "We should make each of the board members' accounts personalized." */
+    @IsTest static void theirPagesArePersonal() {
+        // The Secretary writes what the board reads about someone. Staff without that office, and a member about somebody else, don't.
+        post(secretary(), 'about', o('id', seat('One'), 'title', 'President and walker', 'bio', 'Walks every day.'), 200);
+        refused(responder(), 'about', o('id', seat('One'), 'title', 'x', 'bio', null), 403, 'forbidden');
+        notMine('Two', 'run/about', o('id', seat('One'), 'title', 'x', 'bio', null), 403, 'forbidden');
+        Map<String, Object> me = (Map<String, Object>) own('One', 'home').get('me');
+        System.assertEquals('President and walker', me.get('title'));
+        System.assertEquals(true, me.get('mine'));
+        System.assertEquals(null, look(secretary(), '', 200).get('me'));
+        Test.startTest();
+        // Everyone on the board reads everyone's, and nothing that reaches them outside it.
+        Map<String, Object> all = own('Advisor', 'people');
+        System.assertEquals(4, rows(all, 'people').size());
+        String said = JSON.serialize(all);
+        System.assert(said.contains('Walks every day.') && !said.contains('@example.com') && !said.contains(person('One')));
+        System.assertEquals(4, rows(look(responder(), 'people', 200), 'people').size());
+        call(app(), true, 'GET', 'people?contact=' + person('Nobody'), null, 403);
+        // Their own bio, and only that: the title and the seat stay as they were.
+        mine('One', 'bio', o('bio', 'Walks most days.'), 200);
+        WCF_Board_Seat__c s = [SELECT Title__c, Bio__c, Office__c, Verified_On__c, App_Open__c FROM WCF_Board_Seat__c WHERE Id = :seat('One')];
+        System.assertEquals('Walks most days.', s.Bio__c);
+        System.assertEquals('President and walker', s.Title__c);
+        System.assert(s.Verified_On__c != null && s.App_Open__c);
+        Test.stopTest();
+    }
+
+    @IsTest static void theirOwnRecordIsTheirs() {
+        Id m = sitting(new List<String>{ 'One', 'Two' });
+        Id x = (Id) post(secretary(), 'motion', moved(m), 200).get('id');
+        post(secretary(), 'open', o('id', x), 200);
+        mine('One', 'vote', o('id', x, 'vote', 'For'), 200);
+        mine('Two', 'vote', o('id', x, 'vote', 'Against'), 200);
+        Test.startTest();
+        Map<String, Object> one = own('One', 'yours'), two = own('Two', 'yours');
+        System.assertEquals('For', first(one, 'votes').get('vote'));
+        System.assertEquals('Against', first(two, 'votes').get('vote'));
+        System.assertEquals(1, rows(one, 'votes').size());
+        System.assertEquals(0, rows(one, 'meetings').size(), 'not over yet');
+        System.assertEquals(0, rows(own('Advisor', 'yours'), 'votes').size());
+        call(app(), true, 'GET', 'yours?contact=' + person('Nobody'), null, 403);
+        Test.stopTest();
+    }
+
+    @IsTest static void theBoardSeesEachOthersPhotos() {
+        System.assert(WCF_MemberApi.canSee(person('One'), person('Advisor')));
+        System.assert(!WCF_MemberApi.canSee(person('Nobody'), person('One')), 'not on the board');
+        System.assert(!WCF_MemberApi.canSee(person('One'), person('Nobody')));
+        System.assert(!WCF_MemberApi.canSee(person('Three'), person('One')), 'their pages are not open');
+    }
+
+    /** The app's service user can't reach Zoom, so the Chair asks and staff do it. */
+    @IsTest static void theChairAsksStaffForZoom() {
+        office('One', 'Chair');
+        Id m = planned('First quarter', System.now().addHours(1));
+        notMine('Two', 'run/zoom', o('id', m), 403, 'forbidden');
+        notMine('One', 'run/host', o('id', m), 404, 'not_found');
+        mine('One', 'run/zoom', o('id', m), 200);
+        Map<String, Object> was = own('One', 'meeting?id=' + m);
+        System.assertEquals(new List<Object>{ true, false }, new List<Object>{ was.get('zoomAsked'), was.get('zoom') });
+        System.runAs(secretary()) { Object row = WCF_BoardMeetings.staffWaiting()[0]; System.assertEquals(new List<Object>{ 'zoom', m }, new List<Object>{ of_x(row, 'what'), of_x(row, 'id') }); }
+        Test.startTest();
+        Test.setMock(HttpCalloutMock.class, new Zoom('POST', 201, '{"id":91234567890,"join_url":"https://us02web.zoom.us/j/91234567890?pwd=x","password":"445566"}'));
+        post(secretary(), 'zoom', o('id', m), 200);
+        Test.stopTest();
+        System.runAs(secretary()) { System.assertEquals(0, WCF_BoardMeetings.staffWaiting().size()); }
+        Map<String, Object> d = own('One', 'meeting?id=' + m);
+        System.assertEquals(new List<Object>{ false, true }, new List<Object>{ d.get('zoomAsked'), d.get('zoom') });
+        notMine('One', 'run/zoom', o('id', m), 409, 'bad_change');   // Zoom has its time already
+    }
+
     class Zoom implements HttpCalloutMock {
         Integer status; String body; String want;
         Zoom(String want, Integer status, String body) { this.want = want; this.status = status; this.body = body; }

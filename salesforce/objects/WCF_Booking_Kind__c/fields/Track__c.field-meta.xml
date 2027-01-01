@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Track__c</fullName>
-    <description>resiliency, k9, community or leadership: who at WCF holds these. One booking at a time for each. Never changed once made.</description>
+    <description>resiliency, k9, community or leadership: who at WCF takes these. Never changed once made.</description>
     <label>Whose</label>
     <externalId>false</externalId>
     <length>12</length>

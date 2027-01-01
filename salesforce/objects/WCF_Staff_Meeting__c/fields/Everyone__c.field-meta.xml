@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Everyone__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Everyone in the Team Room is asked. Otherwise the people in People.</description>
+    <label>Everyone</label>
+    <externalId>false</externalId>
+    <type>Checkbox</type>
+</CustomField>
