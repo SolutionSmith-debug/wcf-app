@@ -6,7 +6,7 @@ import {
   type AnswerRow, type AnswerSection, type ContactMethod, type ContactOutcome, type DogHealth, type DogReview, type ReviewFile, type ReviewReference,
 } from "../lib/dog-review";
 import { addDays, shortDate, timeOfDay, todayEt } from "../lib/format";
-import type { StageRules } from "../lib/tools-types";
+import { APPROVED, type StageRules } from "../lib/tools-types";
 import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import { PersonLink, Section } from "../components/Section";
@@ -20,7 +20,7 @@ export function DogReviewPage({ id }: { id: string }) {
   useEffect(() => { setFresh(null); }, [loaded]);
   const d = fresh ?? loaded;
   const [rules, setRules] = useState<StageRules | null>(null);
-  const [moving, setMoving] = useState(false);
+  const [moving, setMoving] = useState<"step" | "approve" | null>(null);
   const [said, setSaid] = useState("");
   // Counts the contacts saved. A second "Saved for" the same reference is the same words as the first, and it still has
   // to be moved to and read out: the form it came from is gone, so otherwise the keyboard is left on nothing.
@@ -33,7 +33,9 @@ export function DogReviewPage({ id }: { id: string }) {
   if (!d) return <><h1>Application review</h1><p className="empty">Loading…</p></>;
 
   const counts = d.referencesAvailable && d.logAvailable ? countReferences(d.references) : null;
-  const to = rules?.canMove && rules.from.includes(d.stage) ? rules.to.filter((t) => t !== d.stage) : [];
+  const open = rules?.canMove && rules.from.includes(d.stage) ? rules.to.filter((t) => t !== d.stage) : [];
+  // Approving has a button of its own (Seth, Dec 31 2026): it opens the dog pages for them in the app.
+  const to = open.filter((t) => t !== APPROVED), mayApprove = open.includes(APPROVED);
   return (
     <>
       <div className="page-head">
@@ -50,11 +52,17 @@ export function DogReviewPage({ id }: { id: string }) {
           <div><dt>References</dt><dd>{referenceText(counts)}</dd></div>
         </dl>
         {counts !== null && counts.concern > 0 && <p><span className="tag tag-miss">Concern</span> {counts.concern === 1 ? "One reference has" : `${counts.concern} references have`} a concern to discuss.</p>}
-        {to.length > 0 && !moving && <p className="dr-move"><button type="button" className="btn-line" onClick={() => { setSaid(""); setMoving(true); }}>Move stage</button></p>}
+        {d.stage === APPROVED && <p className="muted">The training lessons are open to them in the app. My dog and the Training log start once a dog is placed with them.</p>}
+        {open.length > 0 && !moving && (
+          <p className="dr-move">
+            {mayApprove && <button type="button" className="btn-red" onClick={() => { setSaid(""); setMoving("approve"); }}>Approve</button>}
+            {to.length > 0 && <button type="button" className="btn-line" onClick={() => { setSaid(""); setMoving("step"); }}>Move stage</button>}
+          </p>
+        )}
         {moving && (
-          <MoveForm a={d} to={to} onCancel={() => setMoving(false)}
-            onMoved={(_, msg) => { setMoving(false); setSaid(msg); reload(); }}
-            onStale={(msg) => { setMoving(false); setSaid(msg); reload(); }} />
+          <MoveForm key={moving} a={d} to={moving === "approve" ? [APPROVED] : to} onCancel={() => setMoving(null)}
+            onMoved={(_, msg) => { setMoving(null); setSaid(msg); reload(); }}
+            onStale={(msg) => { setMoving(null); setSaid(msg); reload(); }} />
         )}
       </Section>
 

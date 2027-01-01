@@ -47,7 +47,9 @@ export interface TimelineData {
 }
 
 /** Where an applicant can be moved from the Service Dog board, and from which stages. */
-export const STAGE_TO = ["Interview", "Board Review"] as const;
+export const STAGE_TO = ["Interview", "Board Review", "Approved/Placed"] as const;
+/** The stage that says yes. It has its own button on the application, never a choice in a list of moves. */
+export const APPROVED = "Approved/Placed";
 export const STAGE_FROM = ["Application Submitted", "Fee Paid", "Interview", "Board Review"] as const;
 export interface StageRules { canMove: boolean; from: string[]; to: string[] }
 

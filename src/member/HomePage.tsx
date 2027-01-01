@@ -55,7 +55,8 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, started, 
   const asked = useMemberRead(book ? memberApi.workbook : noWorkbook, onEnd);
   const dates = useMemberRead(memberApi.classDates, onEnd);
   const buddies = useMemberRead(memberApi.buddies, onEnd);
-  const training = useMemberRead(dog?.handler ? memberApi.training : noTraining, onEnd);
+  const lessons = dog?.handler === true || dog?.approved === true;
+  const training = useMemberRead(lessons ? memberApi.training : noTraining, onEnd);
   const feeding = useMemberRead(dog?.handler ? memberApi.dogFeeding : noFeeding, onEnd);
   const oneOnOne = useMemberRead(dog?.handler ? memberApi.trainingSessions : noSessions, onEnd);
   const calls = useMemberRead(times ? memberApi.booking : noBookings, onEnd);
@@ -107,7 +108,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, started, 
       {finish ? <Finish cert={cert.data} community={community} book={book} onEnd={onEnd} /> : <ComingUp k={k} book={book} binder={settled && binderNeeded(cert.data)} />}
       {dog?.handler && <QuickPractice info={dog} onEnd={onEnd} />}
       {home.problem !== "off" && (
-        <ToDo steps={steps} rate={rate} loading={reads.some((r) => !r.data && !r.problem) || (!dog && !dogDown) || (dog?.handler === true && ((training.data === NOT_A_HANDLER && !training.problem) || (feeding.data === NO_FEEDING && !feeding.problem) || (oneOnOne.data === NO_SESSIONS && !oneOnOne.problem)))}
+        <ToDo steps={steps} rate={rate} loading={reads.some((r) => !r.data && !r.problem) || (!dog && !dogDown) || (lessons && training.data === NOT_A_HANDLER && !training.problem) || (dog?.handler === true && ((feeding.data === NO_FEEDING && !feeding.problem) || (oneOnOne.data === NO_SESSIONS && !oneOnOne.problem)))}
           unsure={dogDown || reads.some((r) => r.problem === "down")}
           onRetry={() => { for (const r of reads) if (r.problem === "down") r.retry(); if (dogDown) onDogRetry(); }} />
       )}

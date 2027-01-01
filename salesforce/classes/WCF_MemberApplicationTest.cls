@@ -244,9 +244,6 @@ private class WCF_MemberApplicationTest {
             String all = String.join(new List<String>(t.getDescribe().fields.getMap().keySet()), ',');
             System.assert(!JSON.serialize(Database.query('SELECT ' + all + ' FROM ' + t + ' WHERE Id = :rid')).contains(HEALTH), String.valueOf(t));
         }
-        Messaging.SingleEmailMessage m = WCF_MemberApplication.noticeFor(p.Id, 'zz.staff@example.com');
-        String mail = m.getSubject() + m.getHtmlBody() + m.getPlainTextBody();
-        System.assert(!mail.contains(HEALTH) && !mail.contains('Zoe') && !mail.contains('MemberAppOne'), 'the staff notice names no one');
     }
 
     @IsTest static void aBadWaiverCodeSendsNothing() {
@@ -428,7 +425,7 @@ private class WCF_MemberApplicationTest {
     @IsTest static void anOldUnsignedApplicationIsDoneAgainOnTheSameRecord() {
         Contact one = who('MemberAppOne');
         WCF_Program__c old = new WCF_Program__c(Contact__c = one.Id, Program_Type__c = WCF_ServiceDogPipeline.DOG_TYPE, Service_Dog_Stage__c = 'Application Submitted',
-            Application_Submitted_Date__c = System.now().addDays(-150), Last_Application_Report_Sent__c = System.now().addDays(-150));
+            Application_Submitted_Date__c = System.now().addDays(-150));
         insert old;
         Map<String, Object> s = state(one.Id);
         System.assertEquals('none', s.get('status'));
@@ -444,7 +441,6 @@ private class WCF_MemberApplicationTest {
         WCF_Program__c p = programOf(one.Id);
         System.assertEquals(old.Id, p.Id);
         System.assertEquals(true, p.Fee_Waived__c);
-        System.assertEquals(null, [SELECT Last_Application_Report_Sent__c FROM WCF_Program__c WHERE Id = :old.Id].Last_Application_Report_Sent__c, 'staff get the new one');
         s = state(one.Id);
         System.assertEquals('submitted', s.get('status'));
         System.assertEquals(false, s.get('again'));
@@ -470,22 +466,16 @@ private class WCF_MemberApplicationTest {
         System.assertEquals('test', send('GET', 'form', null, null).get('version'));
     }
 
-    @IsTest static void reportsAreHandedOverOnce() {
+    /** Seth, Dec 31 2026: "won't need an email. They will just need to be reviewed in the team room." */
+    @IsTest static void nobodyIsEmailedACopy() {
         Contact one = who('MemberAppOne');
         ok(post('save', one.Id, new Map<String, Object>{ 'answers' => answers() }));
         Map<String, Object> a = answers();
         a.put('waiverCode', 'ZZ-TEST-GOOD');
         ok(post('submit', one.Id, signed(a, new List<String>())));
         WCF_Program__c p = programOf(one.Id);
-        System.assertEquals(new List<Id>{ p.Id }, WCF_MemberApplicationReports.run());
-        p.Last_Application_Report_Sent__c = System.now();
-        update p;
-        System.assertEquals(0, WCF_MemberApplicationReports.run().size());
-    }
-
-    @IsTest static void theReportJobRunsEveryQuarterHour() {
-        new WCF_ApplicationReportSchedule().execute(null);
-        WCF_ApplicationReportSchedule.start();
-        System.assertEquals(4, [SELECT COUNT() FROM CronTrigger WHERE CronJobDetail.Name LIKE 'WCF app: application reports :% (test)']);
+        // A file added to it in Salesforce would set off the website form's report, with every answer and file in it.
+        insert new ContentVersion(Title = 'ZZ added by staff', PathOnClient = 'zz.txt', VersionData = Blob.valueOf('ZZ'), FirstPublishLocationId = p.Id);
+        System.assertEquals(null, [SELECT Last_Application_Report_Sent__c FROM WCF_Program__c WHERE Id = :p.Id].Last_Application_Report_Sent__c);
     }
 }

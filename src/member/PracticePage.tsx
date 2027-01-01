@@ -1,6 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { useFirst } from "../components/FirstRows";
-import { CONTACT_EMAIL } from "../legal/links";
 import { Icon } from "../components/Icon";
 import { ApiError } from "../lib/api";
 import { monthDay, todayEt } from "../lib/format";
@@ -16,6 +15,7 @@ import { CommandPage } from "./CommandPage";
 import { CommandRow } from "./CommandRow";
 import { Conditions, NO_WHERE, WhereFields, type WhereForm } from "./PracticeWhere";
 import { EarlierNotes, NoteField } from "./PracticeNotes";
+import { NoDog } from "./NoDog";
 import { Message, longDay, useAction, useMemberRead } from "./parts";
 
 const daysAgo = (n: number) => new Date(Date.parse(`${todayEt()}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -40,7 +40,7 @@ export function PracticePage({ info, command, onEnd }: { info: HandlerInfo | nul
     return (
       <>
         <h1>Training log</h1>
-        <p className="notice-plain">This page is for service dog handlers. It opens once your dog is placed with you. Questions? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
+        <NoDog info={info} />
       </>
     );
   }

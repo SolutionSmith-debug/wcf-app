@@ -261,11 +261,15 @@ global with sharing class WCF_AppDogReview {
                 out.add(new Map<String, Object>{ 'id' => l.ContentDocumentId, 'title' => l.ContentDocument.Title, 'type' => l.ContentDocument.FileExtension, 'size' => l.ContentDocument.ContentSize });
         return out;
     }
-    /** A copy with something after the title ("Provider's Letter 2"), or a curly apostrophe, is still that letter. */
+    /**
+     * A copy with something after the title ("Provider's Letter 2"), or a curly apostrophe, is still that letter. So is one from the website form, which
+     * puts the person's name first ("... - Provider Letter", "... - VA Letter").
+     */
+    static final Pattern HEALTH_TITLE = Pattern.compile('.*\\b(provider(\'?s)? (letter|form)|va (letter|benefits)).*');
     @TestVisible static Boolean isHealthFile(String title) {
         String t = title == null ? '' : title.replace('\u2019', '\'').normalizeSpace().toLowerCase();
         for (String h : HEALTH_FILES) if (t.startsWith(h)) return true;
-        return false;
+        return HEALTH_TITLE.matcher(t).matches();
     }
 
     // =========================== helpers ===========================

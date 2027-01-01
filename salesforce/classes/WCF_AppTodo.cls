@@ -25,7 +25,7 @@
 global with sharing class WCF_AppTodo {
     /** Every area this class can answer for, in no special order: the app sorts them. */
     public static final List<String> AREAS = new List<String>{
-        'asks', 'approvals', 'approved', 'boardActions', 'boardNotes', 'boardMeetings', 'formErrors', 'binders', 'missedSessions', 'recordings', 'weeklyChecks', 'classQuestions', 'classRecords', 'quizzes', 'dogQuestions', 'uploads', 'sessions', 'heats', 'paidApps',
+        'asks', 'approvals', 'approved', 'boardActions', 'boardNotes', 'boardMeetings', 'formErrors', 'binders', 'missedSessions', 'recordings', 'weeklyChecks', 'classQuestions', 'classRecords', 'quizzes', 'dogQuestions', 'uploads', 'sessions', 'heats', 'dogReviews', 'paidApps',
         'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck', 'registrations', 'cards', 'invoices', 'feedback', 'social', 'bookings', 'volunteerOutreach'
     };
     /** The app's name for a track, and the custom permission of whoever manages it. */
@@ -100,6 +100,7 @@ global with sharing class WCF_AppTodo {
         if (k == 'uploads') return uploads();
         if (k == 'sessions') return sessions();
         if (k == 'heats') return heats();
+        if (k == 'dogReviews') return dogReviews();
         if (k == 'paidApps') return WCF_AppTracks.opens(WCF_AppTracks.K9) ? SYS.paidApps() : null;
         if (k == 'posts') return FeatureManagement.checkPermission(WCF_Forum.PERM) ? SYS.posts() : null;
         if (k == 'volunteerHours') return volunteerHours();
@@ -286,6 +287,23 @@ global with sharing class WCF_AppTodo {
             if (WCF_AppSafety.isOwn(h.Handler__c)) continue;
             rows.add(new Map<String, Object>{ 'id' => h.Id, 'dogId' => h.Dog__c, 'dog' => h.Dog__r.Name, 'who' => h.Handler__r == null ? null : h.Handler__r.Name, 'changed' => h.Seen_On__c != null,
                 'since' => ymd(h.First_Signs_On__c) });
+        }
+        return rows;
+    }
+
+    /**
+     * Applications sent and signed that nobody has moved along yet: one to a row, oldest first, until someone reads it in the app and moves its stage. Nobody
+     * is emailed about a new one (Seth, Dec 31 2026), so this list is how staff know. An older one without a signature is done again first, so it isn't here.
+     */
+    static List<Object> dogReviews() {
+        if (!WCF_AppTracks.opens(WCF_AppTracks.K9) || !Schema.sObjectType.WCF_Program__c.fields.Service_Dog_Stage__c.isAccessible()
+            || !Schema.sObjectType.WCF_Program__c.fields.Signature_Date__c.isAccessible()) return null;
+        String dogType = WCF_ServiceDogPipeline.DOG_TYPE;
+        List<Object> rows = new List<Object>();
+        for (WCF_Program__c p : [SELECT Id, Contact__c, Contact__r.Name, Signature_Date__c FROM WCF_Program__c WHERE Program_Type__c INCLUDES (:dogType) AND Contact__c != null
+                AND Service_Dog_Stage__c IN :WCF_ServiceDogPipeline.SUBMITTED_STAGES AND Signature_Date__c != null WITH USER_MODE ORDER BY Signature_Date__c ASC LIMIT :MAX_ROWS]) {
+            if (WCF_AppSafety.isOwn(p.Contact__c)) continue;
+            rows.add(new Map<String, Object>{ 'id' => p.Id, 'who' => p.Contact__r.Name, 'since' => day(p.Signature_Date__c) });
         }
         return rows;
     }

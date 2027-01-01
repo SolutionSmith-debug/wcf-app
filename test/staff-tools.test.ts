@@ -244,16 +244,16 @@ describe("one timeline per person", () => {
 describe("service dog stage moves from the board", () => {
   const k9 = { asOf: "x", available: true, outreachAvailable: true, total: 1, stages: [{ stage: "Interview", count: 1, closed: false }], open: [{ id: PROGRAM, ref: "PROG-1", personId: PERSON, name: "Ann Example", stage: "Interview", Notes__c: "x" }] };
   const answer = (status = 200): Answer => (u, init) => {
-    if (u.pathname.endsWith("/tools/stage") && (init?.method ?? "GET") === "GET") return json({ canMove: true, from: ["Fee Paid", "Interview", "Approved/Placed"], to: ["Interview", "Board Review", "Declined"] });
+    if (u.pathname.endsWith("/tools/stage") && (init?.method ?? "GET") === "GET") return json({ canMove: true, from: ["Fee Paid", "Interview", "Approved/Placed"], to: ["Interview", "Board Review", "Approved/Placed", "Declined"] });
     if (u.pathname.endsWith("/tools/stage")) return status === 200 ? json(k9) : json({ error: status === 403 ? "own_record" : "bad_state" }, status);
     return null;
   };
 
-  it("passes on only the review stages", async () => {
+  it("passes on only the review stages and the yes", async () => {
     fake(answer());
     const ck = await signIn();
     const r = await (await call(e, `${BASE}/api/tools/k9-stage`, { cookie: ck })).json();
-    expect(r).toEqual({ canMove: true, from: ["Fee Paid", "Interview"], to: ["Interview", "Board Review"] });
+    expect(r).toEqual({ canMove: true, from: ["Fee Paid", "Interview"], to: ["Interview", "Board Review", "Approved/Placed"] });
   });
 
   it("moves with a reason, logs the stage but never the reason", async () => {
@@ -271,11 +271,22 @@ describe("service dog stage moves from the board", () => {
     expect(await wholeLog()).not.toContain("Tuesday");
   });
 
+  // Seth, Dec 31 2026, on a card: "Service dog staff and admins" may approve. Salesforce says who that is (canMove).
+  it("approves with a reason, and logs the step only", async () => {
+    const seen = fake(answer());
+    const ck = await signIn();
+    const r = await call(e, `${BASE}/api/tools/k9-stage/${PROGRAM}`, { cookie: ck, write: true, method: "POST", body: JSON.stringify({ stage: "Approved/Placed", reason: "The board said yes" }) });
+    expect(r.status).toBe(200);
+    expect(JSON.parse(seen.find((s) => s.url.endsWith("/tools/stage") && s.method === "POST")!.body!)).toEqual({ id: PROGRAM, stage: "Approved/Placed", reason: "The board said yes" });
+    expect(await logFor("k9.stage")).toEqual([{ action: "k9.stage", record_id: PROGRAM, outcome: "ok", detail: "Approved/Placed" }]);
+    expect(await wholeLog()).not.toContain("board said");
+  });
+
   it("refuses other stages, a missing reason and extra fields", async () => {
     const seen = fake(answer());
     const ck = await signIn();
     const post = (b: unknown, write = true) => call(e, `${BASE}/api/tools/k9-stage/${PROGRAM}`, { cookie: ck, write, method: "POST", body: JSON.stringify(b) });
-    expect((await post({ stage: "Approved/Placed", reason: "Approved" })).status).toBe(400);
+    expect((await post({ stage: "Declined", reason: "Declined" })).status).toBe(400);
     expect((await post({ stage: "Application Submitted", reason: "Back" })).status).toBe(400);
     const short = await post({ stage: "Interview", reason: " a " });
     expect(short.status).toBe(400);

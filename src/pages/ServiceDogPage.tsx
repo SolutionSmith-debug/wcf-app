@@ -6,7 +6,7 @@ import { navigate, onLink } from "../lib/router";
 import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
 import type { DogApp, K9Data } from "../lib/types";
-import type { StageRules } from "../lib/tools-types";
+import { APPROVED, type StageRules } from "../lib/tools-types";
 import { PersonLink, Section } from "../components/Section";
 import { Filter } from "../components/Filter";
 
@@ -69,7 +69,7 @@ export function ServiceDogPage({ stage }: { stage: string | null }) {
       {said && <p className="ok" aria-hidden="true">{said}</p>}
 
       <Section id="open" title={stage ? stage : "Open applications"} count={shown.length}
-        hint={anyMove ? "Move a submitted application to Interview or Board Review here. The reason you give is kept on their record in Salesforce. Final decisions and removals stay in Salesforce." : undefined}>
+        hint={anyMove ? "Move a submitted application to Interview or Board Review here. To approve one, press Review. The reason you give is kept on their record in Salesforce. Declining and removals stay in Salesforce." : undefined}>
         {shown.length === 0 ? <p className="empty">None at this stage.</p> : (
           <table className="dtable">
             <thead>
@@ -85,7 +85,7 @@ export function ServiceDogPage({ stage }: { stage: string | null }) {
                   {moving === a.id && rules && (
                     <tr className="move-row">
                       <td colSpan={anyMove ? 9 : 8}>
-                        <MoveForm a={a} to={rules.to.filter((t) => t !== a.stage)}
+                        <MoveForm a={a} to={rules.to.filter((t) => t !== a.stage && t !== APPROVED)}
                           onCancel={() => setMoving(null)}
                           onMoved={(next, msg) => { setMoving(null); setFresh(next); setSaid(msg); }}
                           onStale={(msg) => { setMoving(null); setSaid(msg); reload(); }} />
@@ -123,15 +123,16 @@ function AppRow({ a, outreach, move, open }: { a: DogApp; outreach: boolean; mov
   );
 }
 
+/** Moving an application to its next step, with a reason. With APPROVED alone it is the yes: what that opens is said before the button. */
 export function MoveForm(props: { a: Pick<DogApp, "id" | "name" | "stage">; to: string[]; onCancel: () => void; onMoved: (d: K9Data, msg: string) => void; onStale: (msg: string) => void }) {
   const { a, to } = props;
   const [target, setTarget] = useState(to[0] ?? "");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const first = useRef<HTMLInputElement>(null);
-  const id = useId();
-  useEffect(() => { first.current?.focus(); }, []);
+  const first = useRef<HTMLInputElement>(null), why = useRef<HTMLTextAreaElement>(null);
+  const id = useId(), yes = target === APPROVED;
+  useEffect(() => { (first.current ?? why.current)?.focus(); }, []);
 
   const r = reason.trim();
   const save = async (e: FormEvent) => {
@@ -141,7 +142,8 @@ export function MoveForm(props: { a: Pick<DogApp, "id" | "name" | "stage">; to: 
     setErr(null);
     try {
       const next = await api.moveStage(a.id, target, r);
-      props.onMoved(next, `Moved ${a.name} to ${target}. The reason is on their record in Salesforce.`);
+      props.onMoved(next, yes ? `Approved ${a.name}’s application. The training lessons are open to them in the app now. Nobody was emailed, so let them know.`
+        : `Moved ${a.name} to ${target}. The reason is on their record in Salesforce.`);
     } catch (x) {
       if (x instanceof ApiError && x.code === "bad_state") {
         props.onStale(`${a.name} was moved by someone else just now, or is no longer in review. The list is up to date.`);
@@ -155,24 +157,24 @@ export function MoveForm(props: { a: Pick<DogApp, "id" | "name" | "stage">; to: 
   return (
     <form className="move-form" onSubmit={save} aria-labelledby={`${id}-l`}>
       <fieldset>
-        <legend id={`${id}-l`}>Move {a.name} from {a.stage} to</legend>
-        <div className="radios">
+        <legend id={`${id}-l`}>{yes ? `Approve ${a.name}’s application` : `Move ${a.name} from ${a.stage} to`}</legend>
+        {yes ? <p>This opens the rest of their Service dog menu in the app: the training lessons right away, and My dog and the Training log once a dog is placed with them. Nobody is emailed. Taking it back is done in Salesforce.</p> : <div className="radios">
           {to.map((t, k) => (
             <label key={t} className={target === t ? "on" : ""}>
               <input ref={k === 0 ? first : undefined} type="radio" name={`${id}-to`} value={t} checked={target === t} onChange={() => setTarget(t)} />
               {t}
             </label>
           ))}
-        </div>
+        </div>}
         <label className="note" htmlFor={`${id}-r`}>
           Reason (required, kept on their record in Salesforce)
-          <textarea id={`${id}-r`} rows={3} maxLength={REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)}
+          <textarea ref={why} id={`${id}-r`} rows={3} maxLength={REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)}
             aria-describedby={`${id}-n`} required minLength={REASON_MIN} />
         </label>
-        <p id={`${id}-n`} className="hint">{reason.length} of {REASON_MAX} characters. The applicant isn&rsquo;t emailed about this move.</p>
+        <p id={`${id}-n`} className="hint">{reason.length} of {REASON_MAX} characters.{yes ? "" : " The applicant isn’t emailed about this move."}</p>
         {err && <p className="error" role="alert">{err}</p>}
         <div className="inline-form">
-          <button type="submit" className="btn-red" disabled={busy}>{busy ? "Saving…" : `Move to ${target}`}</button>
+          <button type="submit" className="btn-red" disabled={busy}>{busy ? "Saving…" : yes ? "Approve" : `Move to ${target}`}</button>
           <button type="button" className="btn-line" onClick={props.onCancel} disabled={busy}>Cancel</button>
         </div>
       </fieldset>

@@ -25,6 +25,7 @@ import { TODO_AREAS, byUrgency, type TodoArea, type TodoData, type TodoItem, typ
 import { useMock } from "./data";
 import { handleSfError, isSfId, requireSession, sfAnswer, source, type C } from "./guard";
 import { staffDue } from "./handler-staff";
+import { mockK9 } from "./mock";
 import { mockMyTrack, myTrack } from "./my-track";
 import { countToCall } from "./member-store";
 import { ChatPeople } from "./team-chat-people";
@@ -124,6 +125,8 @@ const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
     title: line(r.dog, 80) || "A dog", detail: `${line(r.who, 160) || "The handler"} ${r.changed === true ? "changed a heat they marked" : "marked the first signs of a heat"}`,
     ...(ok(r.dogId) ? { href: `/service-dog/dogs/${ok(r.dogId)}#heat` } : {}),
   }),
+  // Nobody is emailed about a new application (Seth, Dec 31 2026). It waits here until someone moves its stage.
+  dogReviews: (r, ok) => (ok(r.id) ? { title: line(r.who, 160) || "An applicant", detail: "Read the application, then move it to its next stage", href: `/service-dog/application/${ok(r.id)}` } : null),
   // Salesforce's own words for what it refused (WCF_MemberApplication), never an answer.
   paidApps: (r, ok) => ({
     title: line(r.who, 160) || "Someone", detail: `${r.paid === false ? "Pressed Send, but the application wouldn’t go in. No fee was taken" : "Paid the fee, but the application hasn’t saved"}${line(r.why, 255) ? `. Salesforce said: ${line(r.why, 255)}` : ""}`,
@@ -317,7 +320,7 @@ todo.get("/shop", async (c) => {
 function mockTodo(track: TrackKey | null): unknown {
   const all = mockLists(track);
   if (!track) return all;
-  const open: Record<TrackKey, TodoArea[]> = { resiliency: ["missedSessions", "recordings", "weeklyChecks", "classQuestions", "classRecords", "binders"], facilitator: ["classQuestions"], k9: ["quizzes", "dogQuestions", "sessions", "uploads", "heats", "paidApps"], community: ["volunteerHours", "hoursToApprove", "volunteerOutreach"] };
+  const open: Record<TrackKey, TodoArea[]> = { resiliency: ["missedSessions", "recordings", "weeklyChecks", "classQuestions", "classRecords", "binders"], facilitator: ["classQuestions"], k9: ["quizzes", "dogQuestions", "sessions", "uploads", "heats", "dogReviews", "paidApps"], community: ["volunteerHours", "hoursToApprove", "volunteerOutreach"] };
   for (const t of ["resiliency", "k9", "community"] as const) open[t].push("social");
   return { ...all, tracks: [track], store: track === "community", areas: Object.fromEntries(Object.entries(all.areas).filter(([a]) => ["asks", ...(track === "facilitator" ? [] : ["bookings"]), "approvals", "approved", ...open[track]].includes(a))) };
 }
@@ -351,6 +354,7 @@ function mockLists(track: TrackKey | null) {
       uploads: [{ n: 4, since: d(-5) }],
       sessions: [{ id: "a0XSAMPLE0009005", who: "Marcus Bell", dog: "Scout", todo: "notes", since: d(-1) }, { id: "a0XSAMPLE0009004", who: "Tom Okafor", dog: "Atlas", todo: "time", since: d(-6) }, { id: "a0XSAMPLE0009003", who: "Dana Whitfield", dog: "Juniper", todo: "time", since: d(-2) }],
       heats: [{ id: "a0XSAMPLE0009101", dogId: "a0XSAMPLE0009001", dog: "Luna (sample dog)", who: "Sample Handler", since: d(-1) }],
+      dogReviews: mockK9().open.filter((a) => a.stage === "Application Submitted" || a.stage === "Fee Paid").map((a) => ({ id: a.id, who: a.name, since: a.submittedOn })),
       paidApps: [{ id: "a0XSAMPLE0009201", personId: null, who: "Jordan Sample", why: "Invalid email address: Veterinarian Email", since: d(0) }],
       posts: [{ n: 2, since: d(0) }],
       volunteerHours: [{ id: "701SAMPLE000006AAA", event: "Sample pantry day", n: 3, since: d(-4) }],

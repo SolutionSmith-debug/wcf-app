@@ -52,6 +52,11 @@ private class WCF_MemberHandlerTest {
         System.assertEquals(1, ((List<Object>) a.get('dogs')).size());
         Map<String, Object> n = call('GET', 'me', new Map<String, String>{ 'contact' => person('Not Handler').Id }, null);
         System.assertEquals(false, n.get('handler'), 'an ended placement is not a handler');
+        System.assertEquals(false, n.get('approved'));
+        insert new WCF_Program__c(Contact__c = person('Not Handler').Id, Program_Type__c = WCF_ServiceDogPipeline.DOG_TYPE, Service_Dog_Stage__c = WCF_Training.APPROVED);
+        n = call('GET', 'me', new Map<String, String>{ 'contact' => person('Not Handler').Id }, null);
+        System.assertEquals(true, n.get('approved'), 'their application is approved');
+        System.assertEquals(false, n.get('handler'), 'and there is no dog yet');
         System.assertEquals(400, call('GET', 'me', new Map<String, String>{ 'contact' => 'nope' }, null).get('_status'));
     }
 

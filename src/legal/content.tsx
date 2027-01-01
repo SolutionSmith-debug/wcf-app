@@ -832,8 +832,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>AI agents</strong> used by WCF staff never get private messages.</li>
         </ul>
         <p>
-          When you send an application, WCF's service dog staff get an email with a copy of it and your
-          files. Your answers in the "Your Health and Disability" part are not in that email.
+          When you send an application, WCF's service dog staff read it and your files in WCF's own staff
+          pages and in Salesforce. No copy of it is emailed to anyone.
         </p>
         <h2>Your workbook</h2>
         <p>

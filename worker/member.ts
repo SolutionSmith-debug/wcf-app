@@ -31,7 +31,7 @@ import { MAKEUP_WEEKS, emailMakeupLink, memberAttendance } from "./member-attend
 import { SAMPLE_APPLICANT, programOnly } from "./member-me";
 import { certificatePdf } from "./certificate-pdf";
 import { givingFile, memberGiving, pdfYear } from "./giving";
-import { SAMPLE_GRADUATE, SAMPLE_NEW } from "./mock";
+import { SAMPLE_APPROVED, SAMPLE_GRADUATE, SAMPLE_NEW } from "./mock";
 import { cleanAddress, memberCertificate, memberProgress, saveBinderAddress } from "./postclass";
 import { MAX_MODULE, TrainingNo, cleanAnswers, cleanName, cleanVersion, memberModule, memberTraining, memberTrainingFile, signAck, submitQuiz } from "./training";
 import { CheckNo, cleanLetters, isVersion, memberCheck, memberChecks, sendCheck, weekNumber } from "./knowledge";
@@ -366,6 +366,8 @@ member.get("/sample", sampleSignIn("sample", "003SAMPLE0000001", "sample.member@
 member.get("/sample/waiting", sampleSignIn("sample-waiting", "003SAMPLE0000002", "sample.waiting@example.org"));
 /** Someone new: an account, the intake still to do, no class yet. */
 member.get("/sample/new", sampleSignIn("sample-new", SAMPLE_NEW, "sample.new@example.org"));
+/** Someone whose service dog application is approved, with no dog yet. */
+member.get("/sample/approved", sampleSignIn("sample-approved", SAMPLE_APPROVED, "sample.approved@example.org"));
 /** Someone who has finished the course. */
 member.get("/sample/graduate", sampleSignIn("sample-graduate", SAMPLE_GRADUATE, "sample.graduate@example.org"));
 /** A volunteer or donor who isn't in a program (member-me.ts). */

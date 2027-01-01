@@ -91,7 +91,8 @@ async function handlerHere(c: MC): Promise<"yes" | "no" | "out" | "down"> {
   if (!handlersMayLook(c.env, c.req.url)) return "no";
   if ((handlers.get(m.idHash) ?? 0) > now()) return "yes";
   try {
-    if (!(await handlerInfo(c.env, m.contactId, useMock(c.env, c.req.url))).handler) return "no";
+    const who = await handlerInfo(c.env, m.contactId, useMock(c.env, c.req.url));
+    if (!who.handler && !who.approved) return "no";
   } catch {
     return "down";
   }

@@ -270,7 +270,7 @@ describe("who may ask", () => {
   });
 
   it("sample mode can show a track's own list", async () => {
-    const want = { resiliency: ["accounts", "binders", "classQuestions", "classRecords", "missedSessions", "recordings", "signups", "social", "toCall", "weeklyChecks"], k9: ["dogQuestions", "dogRecords", "heats", "paidApps", "quizzes", "sessions", "signups", "social", "uploads"], community: ["hoursToApprove", "signups", "social", "volunteerHours", "volunteerOutreach"] };
+    const want = { resiliency: ["accounts", "binders", "classQuestions", "classRecords", "missedSessions", "recordings", "signups", "social", "toCall", "weeklyChecks"], k9: ["dogQuestions", "dogRecords", "dogReviews", "heats", "paidApps", "quizzes", "sessions", "signups", "social", "uploads"], community: ["hoursToApprove", "signups", "social", "volunteerHours", "volunteerOutreach"] };
     for (const [track, own] of Object.entries(want)) {
       const mock = makeEnv({ DEV_MOCK: "1", DEV_MOCK_TRACK: track });
       const d = await (await call(mock, `${LOCAL}/api/todo`, { cookie: cookieFrom(await call(mock, `${LOCAL}/auth/login?return=/work`)) })).json<TodoData>();
@@ -278,6 +278,17 @@ describe("who may ask", () => {
       expect([d.tracks, d.work.every((w) => w.track === track), d.shop], track).toEqual([[track], true, track === "community"]);
     }
   });
+});
+
+// Seth, Dec 31 2026: no email for a new application. "They will just need to be reviewed in the team room."
+describe("an application nobody has reviewed", () => {
+  it("opens the application itself, and says only who and since when", () => {
+    const [row] = cleanTodo({ areas: { dogReviews: [{ id: id(31), who: "Ann Example", since: etDay(-2), stage: "SECRET", answers: "SECRET" }] } }).items;
+    expect(row).toMatchObject({ area: "dogReviews", title: "Ann Example", href: `/service-dog/application/${id(31)}`, since: etDay(-2) });
+    expect(JSON.stringify(row)).not.toContain("SECRET");
+    expect(TODO_AREAS.dogReviews.track).toBe("k9");
+  });
+  it("is left out without a real id", () => expect(cleanTodo({ areas: { dogReviews: [{ id: "x", who: "Ann Example" }] } }).items).toEqual([]));
 });
 
 describe("an application that hasn't saved", () => {

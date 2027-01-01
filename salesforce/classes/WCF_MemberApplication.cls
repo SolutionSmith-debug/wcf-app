@@ -451,7 +451,7 @@ global without sharing class WCF_MemberApplication {
         d.Stuck_Since__c = null;
         d.Stuck_Why__c = null;
         update d;
-        if (!Test.isRunningTest() || noticeInTests) System.enqueueJob(new Notice(p.Id));
+        // Nobody at WCF is emailed (Seth, Dec 31 2026: "won't need an email. They will just need to be reviewed in the team room"): it waits there (WCF_AppTodo dogReviews).
     }
 
     /** Links the files that belong to what was signed to the application. Gives back the slots that don't. */
@@ -471,7 +471,7 @@ global without sharing class WCF_MemberApplication {
 
     /**
      * Would this application go in? Asked before the card page. The caller rolls everything back.
-     * The trial keeps the stage "Registration Started": the confirmation email, outreach and staff notices start only at
+     * The trial keeps the stage "Registration Started": the confirmation email, outreach and the line for staff to review it start only at
      * "Application Submitted", so none of them can go out. A rule that looks at that stage alone is the one thing it can't catch.
      */
     static void tryOut(Contact c, Map<String, Object> b) {
@@ -517,8 +517,6 @@ global without sharing class WCF_MemberApplication {
         p.ESignature_Completed_Date__c = signedOn;
         p.Start_Date__c = WCF_TrackChecklist.et(signedOn);
         p.Signature_IP__c = sign.get('ip') == null ? null : String.valueOf(sign.get('ip')).left(45);
-        // One done again needs its own report for staff.
-        p.Last_Application_Report_Sent__c = null;
         p.Provider_Letter_Provided__c = sign.get('files') instanceof List<Object> && ((List<Object>) sign.get('files')).contains('providerForm');
         if (payment != null) {
             p.Application_Fee_Paid__c = Decimal.valueOf(String.valueOf(payment.get('cents'))) / 100;
@@ -618,24 +616,6 @@ global without sharing class WCF_MemberApplication {
             } else o.put(f, ((String) v).left(d.getLength()));
         }
         return filled;
-    }
-
-    // =========================== telling staff ===========================
-    @TestVisible static Boolean noticeInTests = false;
-    /** The email the web form sends staff for each application: that one arrived, and a button to it. No name, no answers. */
-    public class Notice implements Queueable {
-        Id programId;
-        public Notice(Id programId) { this.programId = programId; }
-        public void execute(QueueableContext qc) {
-            List<Messaging.SingleEmailMessage> msgs = new List<Messaging.SingleEmailMessage>();
-            for (String to : System.Label.WCF_ServiceDog_Report_Emails.split('[,;\\s]+')) if (to.contains('@')) msgs.add(noticeFor(programId, to));
-            WCF_Outreach.send(msgs, 'WCF service dog application notice did not send');
-        }
-    }
-    @TestVisible static Messaging.SingleEmailMessage noticeFor(Id programId, String to) {
-        return WCF_Outreach.staffMessage(to, 'New service dog application', WCF_Outreach.staffShell('New service dog application',
-            '<p>A service dog application just came in through the WCF app. The full application, with its files, follows in a separate email.</p><p>'
-            + WCF_Outreach.staffButton(WCF_Outreach.recordUrl(programId), 'Open the application') + '</p>'));
     }
 
     // =========================== helpers ===========================

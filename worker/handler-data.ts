@@ -8,7 +8,7 @@
 import { open, seal } from "./crypto";
 import { MemberServiceOff, isRecordId, serviceCall } from "./member-data";
 import { isSampleSupporter } from "./member-me";
-import { SAMPLE_NEW } from "./mock";
+import { SAMPLE_APPROVED, SAMPLE_NEW } from "./mock";
 import { SalesforceError } from "./salesforce";
 import { sampleOnce } from "./save-key";
 import { now } from "./session";
@@ -151,7 +151,7 @@ export class Refused extends Error {
 /** Today's day in Eastern time (WCF's day), YYYY-MM-DD. */
 export const etToday = (at = Date.now()): string => new Date(at).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 
-interface Me { handler: boolean; dogs: { id: string; name: string; photo: boolean }[]; reminders: DueReminder[]; handbook: boolean }
+interface Me { handler: boolean; approved: boolean; dogs: { id: string; name: string; photo: boolean }[]; reminders: DueReminder[]; handbook: boolean }
 
 /** Salesforce's "me" answer, re-shaped: their dogs (with Salesforce ids, never sent to the browser) and their reminders today. */
 async function me(env: Env, contactId: string, mock: boolean, today = etToday()): Promise<Me> {
@@ -174,7 +174,7 @@ async function me(env: Env, contactId: string, mock: boolean, today = etToday())
     records.push({ dogKey: r.dogId, category: cat, date: isDay(r.takenOn) ? r.takenOn : null, dueOn: isDay(r.dueOn) ? r.dueOn : null, dueFor: str(r.dueFor, DUE_FOR_MAX), sentAt });
   }
   const reminders = handler ? dueReminders(records, today).map((r) => ({ dog: names.get(r.dogKey)!, what: dueWhat(r), category: r.category!, dueFor: r.dueFor, dueOn: r.dueOn, days: r.days })) : [];
-  return { handler, dogs, reminders, handbook: raw.handbook === true };
+  return { handler, approved: raw.approved === true, dogs, reminders, handbook: raw.handbook === true };
 }
 
 /** A handler is a member who is the recipient on a pending or active placement. Their dogs come from those placements. */
@@ -182,7 +182,7 @@ export async function handlerInfo(env: Env, contactId: string, mock: boolean): P
   const m = await me(env, contactId, mock);
   const dogs: HandlerDog[] = [];
   for (const d of m.dogs) dogs.push({ ref: await makeRef(env, { p: "dog", c: contactId, i: d.id }), name: d.name, photo: d.photo });
-  return m.handler ? { handler: true, dogs, reminders: m.reminders, handbook: m.handbook } : { handler: false, dogs };
+  return m.handler ? { handler: true, dogs, reminders: m.reminders, handbook: m.handbook } : { handler: false, ...(m.approved ? { approved: true } : {}), dogs };
 }
 
 /** For the daily reminder run: this handler's reminders on that day (nothing for someone who isn't a handler now). */
@@ -559,7 +559,7 @@ const mockFiles = new Map<string, Uint8Array>();
 let mockSeq = 200;
 
 function mockMe(contactId: string): Record<string, unknown> {
-  if (isSampleSupporter(contactId) || contactId === SAMPLE_NEW) return { contactId, handler: false, dogs: [], records: [] };
+  if (isSampleSupporter(contactId) || contactId === SAMPLE_NEW || contactId === SAMPLE_APPROVED) return { contactId, handler: false, approved: contactId === SAMPLE_APPROVED, dogs: [], records: [] };
   const records = mockRows(contactId).filter((r) => r.kind === "Dog document")
     .map((r) => ({ dogId: r.dogId, category: r.category, takenOn: r.takenOn, dueOn: r.dueOn ?? null, dueFor: r.dueFor ?? null, createdDate: r.createdDate }));
   return { contactId, handler: true, dogs: [SAMPLE_DOG], records, handbook: true };

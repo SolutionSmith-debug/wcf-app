@@ -3,6 +3,7 @@
 
 import type { Answers, FormDef } from "../src/lib/form";
 import { Refused, newestIn, type Applications, type AppState, type AppWindow, type Signed } from "./application-data";
+import { SAMPLE_APPROVED } from "./mock";
 import type { Checkout, Payments } from "./stripe";
 
 const yesNo = [{ v: "Yes", l: "Yes" }, { v: "No", l: "No" }];
@@ -53,7 +54,7 @@ const drafts = new Map<string, Kept>();
 export const sampleStarted = (contactId: string): boolean => ["draft", "paying"].includes(drafts.get(contactId)?.status ?? "");
 
 export function mockApplications(contactId: string): Applications {
-  const get = (): Kept => drafts.get(contactId) ?? { status: "none", answers: {}, files: [], ref: null, stuck: null, rev: null, at: new Date().toISOString() };
+  const get = (): Kept => drafts.get(contactId) ?? { status: contactId === SAMPLE_APPROVED ? "submitted" : "none", answers: {}, files: [], ref: null, stuck: null, rev: null, at: new Date().toISOString() };
   const put = (change: Partial<Kept>): AppState => {
     drafts.set(contactId, { ...get(), at: new Date().toISOString(), ...change });
     return read();

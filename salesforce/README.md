@@ -142,7 +142,7 @@ Sandbox (LetterFix) first; Production only after sign-off.
   counts and a few names; the app keeps the time), one person's timeline (`timeline?id=`: forms, check-ins handed in
   and due, class, certificate, service dog, follow-up log lines, emails sent, and through `WCF_PersonActivity` event
   sign-ups, volunteer hours and, for `WCF_Development` holders only, gifts as `WCF_Giving` sorts them; never scores,
-  answers or removal reasons), service dog stage moves from the board (`GET`/`POST stage`: only into Interview or Board Review, only
+  answers or removal reasons), service dog stage moves from the board (`GET`/`POST stage`: only into Interview, Board Review or Approved/Placed, only
   from a submitted application in review, reason required and kept on a completed Task on the Contact; needs edit on
   the program's stage and create on Task) and a ready-to-mail binder's address for the app's USPS check
   (`address?id=`, read only). Same safety rules as `WCF_AppApi` (flags for responders only, never one's own record).
@@ -267,9 +267,12 @@ Sandbox (LetterFix) first; Production only after sign-off.
   the org's `WCF_ProgramTrigger`, which isn't in this repo). It runs in system mode, written out: at API version 67 and later Apex works as the signed-in user
   unless told otherwise, and the app's service user can open no record, so every application sent from the app with a code was refused (found Dec 31 2026).
   Check any class or trigger on `WCF_Program__c` that is saved at 67 or later the same way. Deploy it with or before `WCF_MemberApplication`, whose test sends one as that user.
-- `classes/WCF_MemberApplicationReports.cls` — sends the full PDF report for those applications every 15 minutes.
-  An administrator starts it once: `WCF_ApplicationReportSchedule.start();` That schedule class names no other class on
-  purpose: Salesforce refuses to deploy any class a scheduled job depends on.
+- No report is emailed to staff for those applications (Seth, Dec 31 2026: "They will just need to be reviewed in the team room"): `WCF_AppTodo` lists each
+  one until someone moves its stage (`dogReviews`). `WCF_MemberApplicationReports` and `WCF_ApplicationReportSchedule` were taken out of this repo then. A deploy
+  never deletes a class, so they can still be in an org: never start that job, and stop it where it runs ("WCF app: application reports …").
+- `triggers/WCF_ContentVersionTrigger.trigger` — the website form's emailed report starts when a file lands on an application. This trigger leaves out an
+  application sent from the app, so a file staff add to one in Salesforce emails nobody. It calls the org's `WCF_ServiceDogApplicationReportService`, which isn't
+  in this repo, so it deploys only where that class is.
 - `classes/WCF_AppDogReview.cls` + `WCF_AppDogReviewTest.cls` — `/wcfapp/v1/dog-review/*`, the app's application review
   page (Seth, Dec 23 2026). `one` gives the answers without health, the references with their contact log, and the files;
   `health` gives the health answers to people who can read those fields, with the provider's letter and the VA letter
@@ -1558,7 +1561,7 @@ anyone editing records in Salesforce.
   | Group message, program or marketing claim, K9 operating cost, record merge, system change, what the Fitness page shows | Any admin. Over a cost limit, if the row has one: the board |
   | A week of Resiliency check questions | Any admin, or the Weekly checks role (Resiliency track) |
   | Make-up recordings | Any Salesforce admin, or the Resiliency track |
-  | A service dog application's stage | Any Salesforce admin, or the canine track |
+  | A service dog application's stage, and approving it (Seth, Dec 31 2026: "Service dog staff and admins") | Any Salesforce admin, or the canine track |
   | A volunteer or donor account that waits | Anyone in the staff app |
   | Personal-data export | An admin for their own. Anyone else's: one named person, and a second named person when it holds health details |
   | Money figures donors read | A super admin or the Donor pages role |
