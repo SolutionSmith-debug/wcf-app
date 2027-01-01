@@ -5,8 +5,9 @@
  *
  *   GET  /services/apexrest/wcfmemberboard/v1/me?contact=      on the board or not, and what waits on them
  *   GET  .../home?contact= | meeting?contact=&id= | item?contact=&id= | chat?contact=&n=&item=&meeting=
+ *   GET  .../people?contact=       who is on the board: name, title, photo and bio      .../yours?contact=   their own votes, meetings and tasks
  *   GET  .../owners?contact=       for the Secretary: who at WCF can be given something the board approved
- *   POST .../plan | here | vote | sign | reply | done | say | seen      {"contact", ...}
+ *   POST .../plan | here | vote | sign | reply | done | say | bio | seen      {"contact", ...}
  *
  *   POST .../run/<what>     for the Chair and the Secretary: everything staff can do in WCF_AppBoardMeetings but open someone's account
  *
@@ -37,6 +38,8 @@ global without sharing class WCF_MemberBoard {
             else if (what == 'meeting') out = WCF_BoardMeetings.meeting(WCF_BoardMeetings.given(q.get('id'), WCF_Board_Meeting__c.SObjectType), w);
             else if (what == 'item') out = WCF_BoardMeetings.item(WCF_BoardMeetings.given(q.get('id'), WCF_Board_Item__c.SObjectType), w);
             else if (what == 'chat') out = WCF_BoardMeetings.chat(w, WCF_BoardMeetings.howMany(q.get('n')), WCF_BoardMeetings.opt(q.get('item'), WCF_Board_Item__c.SObjectType), WCF_BoardMeetings.opt(q.get('meeting'), WCF_Board_Meeting__c.SObjectType));
+            else if (what == 'people') out = new Map<String, Object>{ 'people' => WCF_BoardMeetings.people(w), 'roles' => WCF_BoardMeetings.roles(w) };
+            else if (what == 'yours') out = WCF_BoardMeetings.yours(w);
             else if (what == 'owners') out = new Map<String, Object>{ 'owners' => WCF_BoardMeetings.owners(w) };
             else throw WCF_Fitness.stop(404, 'not_found');
             out.put('contactId', cid);
@@ -69,6 +72,7 @@ global without sharing class WCF_MemberBoard {
             else if (what == 'reply') WCF_BoardMeetings.reply(w, of_x(b, WCF_Board_Meeting__c.SObjectType), b.get('version'), b.get('answer'), b.get('note'));
             else if (what == 'done') WCF_BoardMeetings.taskDone(w, of_x(b, WCF_Board_Task__c.SObjectType), b.get('done'), b.get('answer'));
             else if (what == 'say') made = WCF_BoardMeetings.say(w, b, WCF_SaveOnce.key(b.get('saveKey'), cid));
+            else if (what == 'bio') WCF_BoardMeetings.ownBio(w, b.get('bio'));
             else if (what == 'seen') WCF_BoardMeetings.seen(w, WCF_BoardMeetings.timeOf(b.get('at')));
             else if (what.startsWith('run/')) {
                 String step = what.removeStart('run/');

@@ -8,7 +8,7 @@ import { SalesforceError } from "./salesforce";
 import { todayEt } from "./time";
 
 type Raw = Record<string, unknown>;
-interface SeatRow { id: string; name: string; office: string | null; type: string; voting: boolean; active: boolean; verified: boolean; open: boolean; personId: string | null; person: string | null; seenAt: string | null }
+interface SeatRow { id: string; name: string; title: string | null; bio: string | null; termEnd: string | null; office: string | null; type: string; voting: boolean; active: boolean; verified: boolean; open: boolean; personId: string | null; person: string | null; seenAt: string | null }
 interface MeetingRow extends Raw { id: string; ref: string; title: string; kind: string; status: string; startsAt: string | null; minutes: number | null; agenda: AgendaPart[]; minutesStatus: string; minutesVersion: number; seen: string; zoomId: string | null }
 interface MotionRow extends Raw { id: string; ref: string; way: string; meetingId: string | null; itemId: string | null; minutesOfId: string | null; wording: string; movedById: string | null; secondedById: string | null; state: string; setNeeded: number | null; votes: { seatId: string; vote: string; bySecretary: boolean; at: string; signature: string | null }[]; for: number; needed: number; result: string | null; recordUrl: string | null; minutesVersion: number }
 interface ItemRow extends Raw { id: string; code: string | null; topic: string; lane: string; wording: string | null; revision: number; meetingId: string | null; disposition: string | null; cycleStatus: string | null }
@@ -33,8 +33,12 @@ export function resetBoardMeetings(): void {
   seq = 0;
   keys.clear();
   motions = []; tasks = []; places = []; replies = []; chat = [];
-  const seat = (name: string, office: string | null, k: number, more: Partial<SeatRow> = {}): SeatRow => ({ id: id(), name, office, type: "Director", voting: true, active: true, verified: true, open: true, personId: SAMPLE_BOARD[k] ?? null, person: SAMPLE_BOARD[k] ? name : null, seenAt: null, ...more });
-  seats = [seat("Sample Director One", "Chair", 0), seat("Sample Director Two", "Treasurer", 1), seat("Sample Director Three", "Secretary", 2), seat("Sample Trustee", null, 3, { type: "Non-voting trustee", voting: false })];
+  const seat = (name: string, office: string | null, k: number, more: Partial<SeatRow> = {}): SeatRow => ({ id: id(), name, title: null, bio: null, termEnd: null, office, type: "Director", voting: true, active: true, verified: true, open: true, personId: SAMPLE_BOARD[k] ?? null, person: SAMPLE_BOARD[k] ? name : null, seenAt: null, ...more });
+  seats = [
+    seat("Sample Director One", "Chair", 0, { title: "President & Founder", termEnd: ymd(400), bio: "Started the walking club with four friends and one map. Leads the Saturday hill walk and still gets lost about once a year.\n\nBefore the club, Sample ran a small bakery. (Sample text.)" }),
+    seat("Sample Director Two", "Treasurer", 1, { title: "Treasurer", termEnd: ymd(220), bio: "Keeps the club\u2019s accounts and the box of spare laces. Joined as a volunteer on the spring walk. (Sample text.)" }),
+    seat("Sample Director Three", "Secretary", 2, { bio: "Writes down who walked where, and brings the tea. (Sample text.)" }),
+    seat("Sample Trustee", null, 3, { type: "Non-voting trustee", voting: false })];
   const [one, two, three, trustee] = seats;
   const meeting = (title: string, status: string, startsAt: string | null, more: Raw = {}): MeetingRow => ({
     id: id(), ref: `BM-${String(1000 + seq)}`, title, kind: "Quarterly", status, startsAt, minutes: 60, place: "Zoom", presidingId: one.id, recorder: "Sample Secretary", zoomId: null, zoomLink: null, zoomPass: null, zoomAt: null,
@@ -86,7 +90,7 @@ export function sampleSeat(contactId: string): SeatRow | null {
 /** The Chair and the Secretary run the board from their own pages too, each within their office (WCF_BoardMeetings.member). */
 const secretary = (me: Me) => !me || me.office === "Secretary", sees = (me: Me) => secretary(me) || me?.office === "Chair";
 const roles = (me: Me) => ({ secretary: secretary(me), chair: !me || me.office === "Chair", responder: !me, seatId: me?.id ?? null, votes: !!me?.voting });
-const seatsFor = (me: Me) => seats.map(({ seenAt: _s, verified, open, personId, person, ...s }) => (me ? s : { ...s, verified, open, personId, person }));
+const seatsFor = (me: Me) => seats.map(({ seenAt: _s, bio: _b, termEnd: _t, verified, open, personId, person, ...s }) => (me ? s : { ...s, verified, open, personId, person }));
 const find = <T extends { id: string }>(all: T[], x: unknown): T => { const r = all.find((v) => v.id === x); if (!r) throw no(404, "not_found"); return r; };
 const meetingOf = (x: unknown, me: Me): MeetingRow => { const m = find(meetings, x); if (!sees(me) && m.status === "Planning") throw no(404, "not_found"); return m; };
 const head = (m: MeetingRow) => ({ id: m.id, ref: m.ref, title: m.title, kind: m.kind, status: m.status, startsAt: m.startsAt, minutes: m.minutes, place: m.place, zoom: !!m.zoomId, minutesStatus: m.minutesStatus, minutesVersion: m.minutesVersion });
@@ -136,7 +140,9 @@ export function sampleBoardMeetingsWaiting(): Raw[] {
   });
 }
 
-export function sampleBoardRead(what: "home" | "meeting" | "item" | "chat", me: Me, q: { id?: string; n?: number; item?: string; meeting?: string } = {}): Raw {
+const personFor = (s: SeatRow, me: Me, bio: boolean): Raw => ({ id: s.id, name: s.name, title: s.title, office: s.office, type: s.type, voting: s.voting, termStart: null, termEnd: s.termEnd, photo: me && seats.indexOf(s) % 3 === 0 ? "069SAMPLE000100" : null, mine: s.id === me?.id, ...(bio ? { bio: s.bio } : {}) });
+
+export function sampleBoardRead(what: "home" | "meeting" | "item" | "chat" | "people" | "yours", me: Me, q: { id?: string; n?: number; item?: string; meeting?: string } = {}): Raw {
   start();
   if (what === "home") {
     const seen = me?.seenAt ?? "2000";
@@ -144,7 +150,16 @@ export function sampleBoardRead(what: "home" | "meeting" | "item" | "chat", me: 
       roles: roles(me), seats: seatsFor(me), meetings: meetings.filter((m) => sees(me) || m.status !== "Planning").sort((a, b) => (b.startsAt ?? "9999").localeCompare(a.startsAt ?? "9999")).map(head),
       written: motions.filter((x) => x.way === "Written" && (sees(me) || x.state !== "Draft")).map((x) => motionFor(x, me)), items: items.filter((i) => sees(me) || shared(i)).map(itemHead), tasks: [...tasks].sort(bySoon).map((t) => taskFor(t, me)),
       replied: me ? replies.filter((r) => r.seatId === me.id).map((r) => ({ meetingId: r.meetingId, version: r.version })) : [],
-      chat: { total: chat.length, news: me ? chat.filter((m) => m.seatId !== me.id && String(m.at) > seen).length : 0, lastAt: chat.length ? chat[chat.length - 1].at : null }, ...(me ? { mine: sampleMine(me) } : {}),
+      chat: { total: chat.length, news: me ? chat.filter((m) => m.seatId !== me.id && String(m.at) > seen).length : 0, lastAt: chat.length ? chat[chat.length - 1].at : null }, ...(me ? { mine: sampleMine(me), me: personFor(me, me, false) } : {}),
+    };
+  }
+  if (what === "people") return { roles: roles(me), people: seats.filter((s) => s.active).map((s) => personFor(s, me, true)) };
+  if (what === "yours") {
+    return {
+      roles: roles(me),
+      votes: [...motions].reverse().flatMap((x) => { const v = x.votes.find((o) => o.seatId === me?.id); return v ? [{ ...x, votes: undefined, vote: v.vote, bySecretary: v.bySecretary, at: v.at, meeting: x.meetingId ? find(meetings, x.meetingId).title : null, item: x.itemId ? find(items, x.itemId).topic : null }] : []; }),
+      meetings: places.filter((p) => p.seatId === me?.id && find(meetings, p.meetingId).status === "Ended").map((p) => ({ id: p.meetingId, title: find(meetings, p.meetingId).title, startsAt: find(meetings, p.meetingId).startsAt, state: p.state, how: p.how }))
+        .sort((a, b) => String(b.startsAt).localeCompare(String(a.startsAt))),
     };
   }
   if (what === "meeting") {
@@ -389,6 +404,7 @@ export function sampleBoardSave(what: string, b: Raw, me: Me = null): Raw {
     Object.assign(i, { disposition: x.result === "Carried" ? "Approved" : "Not approved", decidedOn: ymd(0), recordUrl: m ? m.minutesRecord : x.recordUrl });
     return { id: i.id };
   }
+  if (what === "about") { const s = find(seats, b.id); Object.assign(s, { title: b.title ?? null, bio: b.bio ?? null }); return { id: s.id }; }
   if (what === "account") {
     const s = find(seats, b.id);
     if (b.open && !b.contactId) throw no(400, "person_required");
@@ -418,6 +434,7 @@ export function sampleBoardAct(what: string, me: SeatRow, b: Raw): void {
   if (what === "say") { once(b.saveKey, () => { const m = { id: id(), text: b.text, seatId: me.id, role: null, itemId: b.itemId ?? null, meetingId: b.meetingId ?? null, at: at(0) }; chat.push(m); return m.id; }); return; }
   if (what === "seen") { if (!me.seenAt || String(b.at) > me.seenAt) me.seenAt = String(b.at); return; }
   if (what === "done") { done(me, b); return; }
+  if (what === "bio") { me.bio = (b.bio as string | null) ?? null; return; }
   if (what === "plan" || what === "here" || what === "reply") {
     const m = meetingOf(b.id, me);
     if (what === "plan") { if (m.status !== "Planned") throw no(409, "changed"); place(m.id, me.id).plan = String(b.plan); return; }

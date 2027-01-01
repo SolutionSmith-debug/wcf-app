@@ -338,6 +338,8 @@ The page opens on the year as a timeline, where each line can be updated, and ha
   Secretary has verified their seat, picked their record on it and opened it (Board, then Members). Two people can't hold one seat, and one person can't hold two.
 - **In a meeting.** Plan it, share it with the board, set up Zoom, call it to order, take the roll, open one vote at a time, end it. A vote needs a quorum marked present, a mover and a second, and an answer from everyone present.
 - **Between meetings.** A written consent is in effect only when every voting director in office has signed it from their own account.
+- **Their accounts.** Under Board, then Members: each seat's title and bio, whether that person has an account yet, and "Invite them to their account", which shows the address before the one email goes out. On their side, a card with their
+  name, photo and title opens the page, "My record" has their own votes, meetings and tasks, and "People" has everyone on the board.
 - **After.** Send the minutes to the board, settle corrections, approve them by a motion at a later meeting (or type in how they were approved), file the signed copy, then record the outcome of each item.
 - **Switches.** `BOARD_ACCOUNTS` ("1" opens board members' pages) and `BOARD_WRITTEN_CONSENT` ("1" allows written consents). Both are "0" in `live-site.jsonc`: the first waits for WCF to name who gets an account, the second for
   counsel to check the bylaws and the words above the signature. With both off, the staff side works with votes typed in by the Secretary.

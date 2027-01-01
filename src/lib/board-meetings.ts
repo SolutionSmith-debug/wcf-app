@@ -28,7 +28,7 @@ export type Way = (typeof WAYS)[number];
 /** How much each box holds. The Worker refuses more, and Salesforce's fields are at least this long. */
 export const MAX = {
   title: 120, place: 255, name: 80, noticeHow: 255, link: 255, guests: 255, basis: 255, why: 255, wording: 20000, says: 4000, correction: 2000, what: 255, topic: 255, sponsor: 120,
-  outcome: 2000, long: 4000, signature: 120, parts: 30, partTitle: 120, partWho: 80, partAbout: 2000, partNotes: 6000, agenda: 110000,
+  outcome: 2000, long: 4000, seatTitle: 80, bio: 5000, signature: 120, parts: 30, partTitle: 120, partWho: 80, partAbout: 2000, partNotes: 6000, agenda: 110000,
 } as const;
 
 /** One part of the agenda. notes: what was said and done, written during the meeting: the body of the minutes. */
@@ -36,7 +36,28 @@ export interface AgendaPart { key: string; title: string; minutes: number | null
 
 export interface BoardWho { secretary: boolean; chair: boolean; responder: boolean; /** The board member, on their own pages. */ seatId: string | null; votes: boolean }
 /** verified, open, personId and person only reach whoever runs the board. */
-export interface Seat { id: string; name: string; office: string | null; type: string | null; voting: boolean; active: boolean; verified?: boolean; open?: boolean; personId?: string | null; person?: string | null }
+export interface Seat { id: string; name: string; /** What WCF calls them, in its own words: the office decides what they may do. */ title?: string | null; office: string | null; type: string | null; voting: boolean; active: boolean; verified?: boolean; open?: boolean; personId?: string | null; person?: string | null; /** Their ordinary WCF account. Staff only. */ account?: SeatAccount }
+
+/** Who is on the board, as the board reads it: never an email address or a phone number. photo: a ref good for the member who asked. */
+export interface BoardPerson {
+  id: string; name: string; title: string | null; office: string | null; type: string | null; voting: boolean; termStart: string | null; termEnd: string | null; bio: string | null; photo: string | null; mine: boolean;
+}
+export interface BoardPeople { people: BoardPerson[]; roles: BoardWho }
+/** Where someone stands with the ordinary WCF account their board pages open in. Staff only. */
+export type SeatAccount = { state: "none" | "invited" | "review" | "active"; since: string | null };
+/** One board member's own record (My record). Nobody else's is ever in it. */
+export interface YourVote { id: string; way: Way; wording: string; state: MotionState; result: "Carried" | "Not carried" | null; vote: Answer; bySecretary: boolean; at: string | null; meetingId: string | null; meeting: string | null; itemId: string | null; item: string | null }
+export interface BoardYours { roles: BoardWho; votes: YourVote[]; meetings: { id: string; title: string; startsAt: string | null; state: Attendance | null; how: How | null }[] }
+/** What to call someone: the short name WCF gives in brackets or quotes, or else their first name. */
+export function firstName(name: string): string {
+  const short = /[(\u201c"]([^)\u201d"]{2,30})[)\u201d"]/.exec(name);
+  return short ? short[1].trim() : name.split(/\s+/).find((w) => !/^(dr|mr|mrs|ms|prof)\.?$/i.test(w))?.replace(/,$/, "") ?? "";
+}
+/** "President & Founder, Chair": their title, and the office when the title doesn't say it. */
+export function seatTitle(s: { title?: string | null; office: string | null; type: string | null }): string {
+  const t = s.title?.trim(), has = !!t && !!s.office && t.toLowerCase().includes(s.office.toLowerCase());
+  return [t, has ? null : s.office].filter(Boolean).join(", ") || s.type || "Board member";
+}
 
 export interface MeetingHead {
   id: string; ref: string; title: string; kind: MeetingKind; status: MeetingStatus; startsAt: string | null; minutes: number | null; place: string | null; zoom: boolean;
@@ -77,7 +98,7 @@ export type MineKind = "now" | "plan" | "minutes" | "sign" | "review" | "action"
 export interface BoardMine { kind: MineKind; id: string | null; title: string; due: string | null }
 export interface BoardHome {
   roles: BoardWho; seats: Seat[]; meetings: MeetingHead[]; written: Motion[]; items: ItemHead[]; tasks: BoardTask[]; replied: { meetingId: string; version: number }[];
-  chat: { total: number; news: number; lastAt: string | null } | null; mine: BoardMine[];
+  chat: { total: number; news: number; lastAt: string | null } | null; mine: BoardMine[]; /** Whose pages these are. null for staff. */ me: BoardPerson | null;
   /** Written consents are switched on here (BOARD_WRITTEN_CONSENT), and board members' own pages (BOARD_ACCOUNTS). */
   writtenOpen: boolean; accountsOpen: boolean;
 }
@@ -222,6 +243,7 @@ export const BOARD_NO: Record<string, string> = {
   no_board_role: "These pages are for the Board Secretary, the Chair and the staff contact for the board.",
   not_on_board: "Your board pages aren\u2019t open. If they should be, ask WCF\u2019s Board Secretary.",
   changed: "Someone else changed this since you opened it. What you typed is still here: copy it, load the page again and put it back in.",
+  pages_closed: "Open their board pages first. Then they can be invited.",
   time_required: "Set the day and time first.",
   meeting_cancelled: "This meeting was cancelled.",
   minutes_locked: "The board has approved these minutes, so nothing in them can change.",

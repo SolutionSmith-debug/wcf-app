@@ -25,6 +25,7 @@ global with sharing class WCF_AppBoardMeetings {
             if (at[0] == '' && at.size() == 1) WCF_Fitness.send(200, WCF_BoardMeetings.home(w));
             else if (at[0] == 'meeting' && at.size() == 2) WCF_Fitness.send(200, WCF_BoardMeetings.meeting(WCF_BoardMeetings.given(at[1], WCF_Board_Meeting__c.SObjectType), w));
             else if (at[0] == 'item' && at.size() == 2) WCF_Fitness.send(200, WCF_BoardMeetings.item(WCF_BoardMeetings.given(at[1], WCF_Board_Item__c.SObjectType), w));
+            else if (at[0] == 'people' && at.size() == 1) WCF_Fitness.send(200, new Map<String, Object>{ 'people' => WCF_BoardMeetings.people(w) });
             else if (at[0] == 'chat' && at.size() == 1) WCF_Fitness.send(200, WCF_BoardMeetings.chat(w, WCF_BoardMeetings.howMany(q.get('n')), WCF_BoardMeetings.opt(q.get('item'), WCF_Board_Item__c.SObjectType), WCF_BoardMeetings.opt(q.get('meeting'), WCF_Board_Meeting__c.SObjectType)));
             else throw WCF_Fitness.stop(404, 'not_found');
         } catch (Exception e) { WCF_Fitness.failed('WCF_AppBoardMeetings', e); }
@@ -75,6 +76,7 @@ global with sharing class WCF_AppBoardMeetings {
         if (what == 'done') return WCF_BoardMeetings.taskDone(w, task(b), b.get('done'), b.get('answer'));
         if (what == 'drop') { WCF_BoardMeetings.dropTask(w, task(b)); return task(b); }
         if (what == 'outcome') return WCF_BoardMeetings.outcome(w, motion(b), b.get('ownerId'), b.get('dueOn'));
+        if (what == 'about') return WCF_BoardMeetings.about(w, b.get('id'), b.get('title'), b.get('bio'));
         if (what == 'account') { WCF_BoardMeetings.seatAccount(w, b.get('id'), b.get('contactId'), b.get('open')); return WCF_BoardMeetings.given(b.get('id'), WCF_Board_Seat__c.SObjectType); }
         if (what == 'say') return WCF_BoardMeetings.say(w, b, key);
         throw WCF_Fitness.stop(404, 'not_found');

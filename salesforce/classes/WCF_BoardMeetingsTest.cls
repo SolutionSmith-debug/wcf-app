@@ -447,6 +447,53 @@ private class WCF_BoardMeetingsTest {
         Test.stopTest();
     }
 
+    /** Seth, Dec 31 2026: "We should make each of the board members' accounts personalized." */
+    @IsTest static void theirPagesArePersonal() {
+        // The Secretary writes what the board reads about someone. Staff without that office, and a member about somebody else, don't.
+        post(secretary(), 'about', o('id', seat('One'), 'title', 'President and walker', 'bio', 'Walks every day.'), 200);
+        refused(responder(), 'about', o('id', seat('One'), 'title', 'x', 'bio', null), 403, 'forbidden');
+        notMine('Two', 'run/about', o('id', seat('One'), 'title', 'x', 'bio', null), 403, 'forbidden');
+        Map<String, Object> me = (Map<String, Object>) own('One', 'home').get('me');
+        System.assertEquals('President and walker', me.get('title'));
+        System.assertEquals(true, me.get('mine'));
+        System.assertEquals(null, look(secretary(), '', 200).get('me'));
+        // Everyone on the board reads everyone's, and nothing that reaches them outside it.
+        Map<String, Object> all = own('Advisor', 'people');
+        System.assertEquals(4, rows(all, 'people').size());
+        String said = JSON.serialize(all);
+        System.assert(said.contains('Walks every day.') && !said.contains('@example.com') && !said.contains(person('One')));
+        System.assertEquals(4, rows(look(responder(), 'people', 200), 'people').size());
+        call(app(), true, 'GET', 'people?contact=' + person('Nobody'), null, 403);
+        // Their own bio, and only that: the title and the seat stay as they were.
+        mine('One', 'bio', o('bio', 'Walks most days.'), 200);
+        WCF_Board_Seat__c s = [SELECT Title__c, Bio__c, Office__c, Verified_On__c, App_Open__c FROM WCF_Board_Seat__c WHERE Id = :seat('One')];
+        System.assertEquals('Walks most days.', s.Bio__c);
+        System.assertEquals('President and walker', s.Title__c);
+        System.assert(s.Verified_On__c != null && s.App_Open__c);
+    }
+
+    @IsTest static void theirOwnRecordIsTheirs() {
+        Id m = sitting(new List<String>{ 'One', 'Two' });
+        Id x = (Id) post(secretary(), 'motion', moved(m), 200).get('id');
+        post(secretary(), 'open', o('id', x), 200);
+        mine('One', 'vote', o('id', x, 'vote', 'For'), 200);
+        mine('Two', 'vote', o('id', x, 'vote', 'Against'), 200);
+        Map<String, Object> one = own('One', 'yours'), two = own('Two', 'yours');
+        System.assertEquals('For', first(one, 'votes').get('vote'));
+        System.assertEquals('Against', first(two, 'votes').get('vote'));
+        System.assertEquals(1, rows(one, 'votes').size());
+        System.assertEquals(0, rows(one, 'meetings').size(), 'not over yet');
+        System.assertEquals(0, rows(own('Advisor', 'yours'), 'votes').size());
+        call(app(), true, 'GET', 'yours?contact=' + person('Nobody'), null, 403);
+    }
+
+    @IsTest static void theBoardSeesEachOthersPhotos() {
+        System.assert(WCF_MemberApi.canSee(person('One'), person('Advisor')));
+        System.assert(!WCF_MemberApi.canSee(person('Nobody'), person('One')), 'not on the board');
+        System.assert(!WCF_MemberApi.canSee(person('One'), person('Nobody')));
+        System.assert(!WCF_MemberApi.canSee(person('Three'), person('One')), 'their pages are not open');
+    }
+
     @IsTest static void zoomWorksFromTheirOwnPagesToo() {
         office('One', 'Chair');
         Id m = planned('First quarter', System.now().addHours(1));

@@ -58,7 +58,7 @@ public without sharing class WCF_BoardMeetings {
     }
     /** The board member this person record belongs to: an active seat the Secretary has verified, with its pages opened. Anyone else gets nothing. The office on that seat says whether they run the board too. */
     public static Who member(Id contactId) {
-        List<WCF_Board_Seat__c> s = [SELECT Id, Name, Office__c, Seat_Type__c, Voting__c, Chat_Seen_At__c FROM WCF_Board_Seat__c
+        List<WCF_Board_Seat__c> s = [SELECT Id, Name, Title__c, Office__c, Seat_Type__c, Voting__c, Term_Start__c, Term_End__c, Contact__c, Chat_Seen_At__c FROM WCF_Board_Seat__c
             WHERE Contact__c = :contactId AND Contact__c != null AND Active__c = true AND App_Open__c = true AND Verified_On__c != null ORDER BY CreatedDate LIMIT 1];
         if (s.isEmpty()) return null;
         Who w = new Who();
@@ -79,25 +79,82 @@ public without sharing class WCF_BoardMeetings {
         for (WCF_Board_Motion__c x : motionsWhere(null, null)) if (w.sees() || x.State__c != DRAFT) writtenOnes.add(motion(x, w));
         Map<String, Object> out = new Map<String, Object>{ 'roles' => roles(w), 'seats' => seats(w), 'meetings' => meetings, 'written' => writtenOnes, 'items' => items(w), 'tasks' => tasks(null, null, w) };
         out.put('replied', w.staff() ? new List<Object>() : repliedTo(w.me.Id));
+        if (!w.staff()) out.put('me', person(w.me, WCF_MemberPhoto.photosFor(new Set<Id>{ w.me.Contact__c }), w));
         Datetime seen = w.staff() ? null : w.me.Chat_Seen_At__c;
         if (w.staff() ? w.runs() : true) out.put('chat', chatHead(w, seen));
         if (!w.staff()) out.put('mine', mine(w));
         return out;
     }
 
-    static Map<String, Object> roles(Who w) {
+    public static Map<String, Object> roles(Who w) {
         return new Map<String, Object>{ 'secretary' => w.secretary, 'chair' => w.chair, 'responder' => w.responder, 'seatId' => w.staff() ? null : w.me.Id, 'votes' => !w.staff() && w.me.Voting__c };
     }
 
     /** The board as it stands. Whether someone's own pages are open is for the people who run it. */
     static List<Object> seats(Who w) {
         List<Object> out = new List<Object>();
-        for (WCF_Board_Seat__c s : [SELECT Id, Name, Office__c, Seat_Type__c, Voting__c, Active__c, Verified_On__c, App_Open__c, Contact__c, Contact__r.Name FROM WCF_Board_Seat__c ORDER BY Active__c DESC, Name LIMIT 200]) {
-            Map<String, Object> one = new Map<String, Object>{ 'id' => s.Id, 'name' => s.Name, 'office' => s.Office__c == 'None' ? null : s.Office__c, 'type' => s.Seat_Type__c, 'voting' => s.Voting__c, 'active' => s.Active__c };
+        for (WCF_Board_Seat__c s : [SELECT Id, Name, Title__c, Office__c, Seat_Type__c, Voting__c, Active__c, Verified_On__c, App_Open__c, Contact__c, Contact__r.Name FROM WCF_Board_Seat__c ORDER BY Active__c DESC, Name LIMIT 200]) {
+            Map<String, Object> one = new Map<String, Object>{ 'id' => s.Id, 'name' => s.Name, 'title' => s.Title__c, 'office' => s.Office__c == 'None' ? null : s.Office__c, 'type' => s.Seat_Type__c, 'voting' => s.Voting__c, 'active' => s.Active__c };
             if (w.staff() && w.runs()) one.putAll(new Map<String, Object>{ 'verified' => s.Verified_On__c != null, 'open' => s.App_Open__c, 'personId' => s.Contact__c, 'person' => s.Contact__c == null ? null : s.Contact__r.Name });
             out.add(one);
         }
         return out;
+    }
+
+    // =========================== who is on the board, and one member's own record ===========================
+    /** One seat as the board reads it. Never an email address, a phone number or whose record it is: the photo is the one on that person's account. */
+    static Map<String, Object> person(WCF_Board_Seat__c s, Map<Id, Id> photos, Who w) {
+        return new Map<String, Object>{ 'id' => s.Id, 'name' => s.Name, 'title' => s.Title__c, 'office' => s.Office__c == 'None' ? null : s.Office__c, 'type' => s.Seat_Type__c, 'voting' => s.Voting__c,
+            'termStart' => day(s.Term_Start__c), 'termEnd' => day(s.Term_End__c), 'photo' => w.staff() ? null : photos.get(s.Contact__c), 'mine' => !w.staff() && s.Id == w.me.Id };
+    }
+    /** Everyone on an active seat, with what WCF says about them (Seth, Dec 31 2026: "We should make each of the board members' accounts personalized."). */
+    public static List<Object> people(Who w) {
+        List<Object> out = new List<Object>();
+        Set<Id> cids = new Set<Id>();
+        List<WCF_Board_Seat__c> all = [SELECT Id, Name, Title__c, Bio__c, Office__c, Seat_Type__c, Voting__c, Term_Start__c, Term_End__c, Contact__c FROM WCF_Board_Seat__c WHERE Active__c = true ORDER BY Voting__c DESC, Name LIMIT 200];
+        for (WCF_Board_Seat__c s : all) if (s.Contact__c != null) cids.add(s.Contact__c);
+        Map<Id, Id> photos = w.staff() ? new Map<Id, Id>() : WCF_MemberPhoto.photosFor(cids);
+        for (WCF_Board_Seat__c s : all) {
+            Map<String, Object> one = person(s, photos, w);
+            one.put('bio', s.Bio__c);
+            out.add(one);
+        }
+        return out;
+    }
+    /** May this member see that person's photo because both are on the board? Asked by WCF_MemberApi.canSee. */
+    public static Boolean together(Id viewer, Id other) {
+        return [SELECT COUNT() FROM WCF_Board_Seat__c WHERE Contact__c = :other AND Active__c = true] > 0 && member(viewer) != null;
+    }
+    /** What the board reads about one seat. The Secretary and the Chair write it for anyone; a board member changes their own bio, and their title stays WCF's. */
+    public static Id about(Who w, Object seatId, Object title, Object bio) {
+        need(w.runs());
+        Id seat = given(seatId, WCF_Board_Seat__c.SObjectType);
+        if ([SELECT COUNT() FROM WCF_Board_Seat__c WHERE Id = :seat AND Active__c = true] == 0) throw no(404, 'not_found');
+        return seatSays(new WCF_Board_Seat__c(Id = seat, Title__c = WCF_Fitness.text(title, 80), Bio__c = WCF_Fitness.text(bio, BIO_MOST)));
+    }
+    public static Id ownBio(Who w, Object bio) {
+        need(!w.staff());
+        return seatSays(new WCF_Board_Seat__c(Id = w.me.Id, Bio__c = WCF_Fitness.text(bio, BIO_MOST)));
+    }
+    static final Integer BIO_MOST = 5000;
+    static Id seatSays(WCF_Board_Seat__c s) {
+        Boolean was = WCF_Board.internal;
+        WCF_Board.internal = true;   // nothing on the roster itself: who they are, their seat and their vote stay the Secretary's
+        try { update s; } finally { WCF_Board.internal = was; }
+        return s.Id;
+    }
+    /** One board member's own record: how they voted or signed, the meetings that are over and whether they were marked there, and what they were asked to do. Nobody else's. */
+    public static Map<String, Object> yours(Who w) {
+        need(!w.staff());
+        Id seat = w.me.Id;
+        List<Object> votes = new List<Object>(), there = new List<Object>();
+        for (WCF_Board_Vote__c v : [SELECT Vote__c, By_Secretary__c, Cast_At__c, Motion__c, Motion__r.Way__c, Motion__r.Wording__c, Motion__r.State__c, Motion__r.Result__c, Motion__r.Meeting__c, Motion__r.Meeting__r.Title__c, Motion__r.Item__c, Motion__r.Item__r.Topic__c
+                FROM WCF_Board_Vote__c WHERE Seat__c = :seat ORDER BY Cast_At__c DESC NULLS LAST LIMIT 100])
+            votes.add(new Map<String, Object>{ 'id' => v.Motion__c, 'way' => v.Motion__r.Way__c, 'wording' => v.Motion__r.Wording__c, 'state' => v.Motion__r.State__c, 'result' => v.Motion__r.Result__c, 'vote' => v.Vote__c, 'bySecretary' => v.By_Secretary__c,
+                'at' => iso(v.Cast_At__c), 'meetingId' => v.Motion__r.Meeting__c, 'meeting' => v.Motion__r.Meeting__r.Title__c, 'itemId' => v.Motion__r.Item__c, 'item' => v.Motion__r.Item__r.Topic__c });
+        for (WCF_Board_Attendance__c a : [SELECT State__c, How__c, Meeting__c, Meeting__r.Title__c, Meeting__r.Starts_At__c FROM WCF_Board_Attendance__c WHERE Seat__c = :seat AND Meeting__r.Status__c = :ENDED ORDER BY Meeting__r.Starts_At__c DESC LIMIT 100])
+            there.add(new Map<String, Object>{ 'id' => a.Meeting__c, 'title' => a.Meeting__r.Title__c, 'startsAt' => iso(a.Meeting__r.Starts_At__c), 'state' => a.State__c, 'how' => a.How__c });
+        return new Map<String, Object>{ 'roles' => roles(w), 'votes' => votes, 'meetings' => there };
     }
 
     static final String MEETING_FIELDS = 'SELECT Id, Name, Title__c, Kind__c, Status__c, Starts_At__c, Minutes__c, Place__c, Presiding__c, Recorder__c, Zoom_Meeting_Id__c, Zoom_Link__c, Zoom_Pass__c, Zoom_Starts_At__c, '

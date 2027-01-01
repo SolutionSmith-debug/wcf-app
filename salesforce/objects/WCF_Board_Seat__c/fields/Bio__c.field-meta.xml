@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Bio__c</fullName>
+    <description>What the board's pages in the app say about this person. Starts from WCF's website; they can change it themselves.</description>
+    <label>Bio</label>
+    <externalId>false</externalId>
+    <length>5000</length>
+    <type>LongTextArea</type>
+    <visibleLines>8</visibleLines>
+</CustomField>

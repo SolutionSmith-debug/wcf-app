@@ -5348,6 +5348,10 @@ describe("the board's own pages: only for someone on the board, as themselves", 
     if (route === "meeting") return json({ contactId, ...head, seen: T, inOffice: 2, quorumNeeded: 2, agenda: newAgenda(), attendance: [{ seatId: S1, state: "Present" }], motions: [motion({})], replies: [], tasks: [], items: [item], seats, roles });
     if (route === "item") return json({ contactId, ...item, tasks: [task], motions: [written], meetings: [head], seats, roles });
     if (route === "chat") return json({ contactId, messages: [{ id: MSG, text: "Hello", seatId: S2, at: T, mine: false, contact: CONTACT_B }], total: 1, seats, roles });
+    if (route === "people") return json({ contactId, roles, people: seats.map((s, k) => ({ ...s, title: k ? "Treasurer" : null, bio: k ? "Walks far." : null, termEnd: "2027-12-31", mine: !k, photo: k ? "069WK0000000BOPAAA" : null, phone: "555-0100" })) });
+    if (route === "yours") return json({ contactId, roles, meetings: [{ id: MEET, title: "Winter meeting", startsAt: T, state: "Present", how: "Zoom", note: "SECRET-NOTE" }], votes: [
+      { id: MOT, way: "Meeting", wording: "RESOLVED, sample", state: "Closed", result: "Carried", vote: "For", at: T, meetingId: MEET, meeting: "Winter meeting", itemId: ITEM, item: "A map board", seatId: S1 },
+      { id: CONSENT, way: "Written", wording: "RESOLVED, other", state: "Open", result: null, vote: "Signed", at: T, meetingId: null, meeting: null, itemId: null, item: null }] });
     if (route === "owners") return json({ contactId, owners: [{ id: "005WK000001OWNR1AA", name: "Sam Sample", email: "leak@example.org" }] });
     if (route === "run/host") return json({ contactId, url: "https://us06web.zoom.us/s/93000000001?zak=HOST-KEY", pass: "123456" });
     return json({ contactId, id: MEET });
@@ -5385,6 +5389,50 @@ describe("the board's own pages: only for someone on the board, as themselves", 
     expect(calls).toEqual([]);
     answerFor = CONTACT_B;
     expect((await a.go(B)).status).toBe(502);
+  });
+
+  it("shows who is on the board and their own record, asked for as themselves, with no Salesforce id, email or phone number", async () => {
+    world();
+    const shut = await join("003WK0000000CCCCCC", "cy@example.org", off);
+    for (const p of ["/people", "/yours"]) expect([(await new Browser(on).go(`${B}${p}`)).status, (await shut.go(`${B}${p}`)).status], p).toEqual([401, 404]);
+    expect(reads).toEqual([]);
+    const a = await join(CONTACT_A, "ann@example.org", on), b = await join(CONTACT_B, "bo@example.org", noConsent);
+    const folk = await (await a.go(`${B}/people`)).json<{ people: Record<string, unknown>[] }>(), yours = await (await a.go(`${B}/yours`)).json<{ votes: { way: string; vote: string }[]; meetings: unknown[] }>();
+    expect(reads).toEqual([`people?contact=${CONTACT_A}`, `yours?contact=${CONTACT_A}`]);
+    for (const x of [folk, yours]) expect(unsealed(x)).not.toMatch(/WK0|WK1|003|069|Leak Person|leak@|SECRET-NOTE|555-|verified|personId|account/);
+    expect(folk.people.map((p) => [p.id, p.name, p.title, p.bio, p.mine, !!p.photo])).toEqual([["s1", "Director One", null, null, true, false], ["s2", "Director Two", "Treasurer", "Walks far.", false, true]]);
+    expect([yours.votes.map((v) => v.vote), yours.meetings.length]).toEqual([["For", "Signed"], 1]);
+    // A photo's ref opens for whoever it was made for, and for nobody else.
+    expect((await b.go(`/api/member/photo/of/${String(folk.people[1].photo)}`)).status).toBe(404);
+    for (const p of ["/people", "/yours"]) {
+      expect((await a.go(`${B}${p}?contact=${CONTACT_B}`)).status, p).toBe(400);
+      answerFor = CONTACT_B;
+      expect((await a.go(`${B}${p}`)).status, p).toBe(502);
+      answerFor = null;
+    }
+    expect((await (await b.go(`${B}/yours`)).json<{ votes: { way: string }[] }>()).votes.map((v) => v.way)).toEqual(["Meeting"]);
+    onBoard = false;
+    for (const p of ["/people", "/yours"]) expect((await b.go(`${B}${p}`)).status, p).toBe(403);
+  });
+
+  it("changes only their own bio, and only the Chair or the Secretary changes anyone else's", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org", on);
+    for (const extra of [{ id: S2 }, { seatId: S2 }, { contact: CONTACT_B }, { title: "Chair" }]) expect((await a.post(`${B}/bio`, { bio: "Mine", ...extra })).status).toBe(400);
+    expect((await a.post(`${B}/bio`, { bio: "x".repeat(5001) })).status).toBe(400);
+    expect(calls).toEqual([]);
+    expect((await a.post(`${B}/bio`, { bio: "I walk on Sundays." })).status).toBe(200);
+    expect(calls).toEqual([{ route: "bio", body: { contact: CONTACT_A, bio: "I walk on Sundays." } }]);
+    expect((await a.post(`${B}/run/about`, { id: "s2", title: null, bio: null })).status).toBe(409);
+    roles.secretary = true;
+    const folk = await (await a.go(`${B}/people`)).json<{ people: { id: string }[] }>();
+    expect((await a.post(`${B}/run/about`, { id: folk.people[1].id, title: "Treasurer", bio: null })).status).toBe(200);
+    expect(calls.at(-1)).toEqual({ route: "run/about", body: { contact: CONTACT_A, id: S2, title: "Treasurer", bio: null } });
+    // The invitation to an account stays with staff.
+    expect((await a.post(`${B}/run/invite`, { id: folk.people[1].id, confirm: true })).status).toBe(404);
+    const rows = (await env.DB.prepare("SELECT * FROM audit_log WHERE action = 'member.board' ORDER BY id").all<{ detail: string }>()).results;
+    expect(rows[0].detail).toBe("changed their bio");
+    expect(JSON.stringify(rows)).not.toMatch(/Sundays|Treasurer/);
   });
 
   it("takes only refs made for this member: never someone else's, a Salesforce id or a seat", async () => {

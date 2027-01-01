@@ -4,8 +4,8 @@
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  BOARD_NO, CONSENT_VERSION, CONSENT_WORDS, MAX, agendaTimes, isJoinLink, mineSays, motionSays, newAgenda, rollWords, stillToAnswer, whereItStands,
-  type BoardChat, type BoardHome, type BoardMe, type ItemFull, type ItemHead, type MeetingFull, type Motion, type Seat,
+  BOARD_NO, CONSENT_VERSION, CONSENT_WORDS, MAX, agendaTimes, firstName, isJoinLink, mineSays, motionSays, newAgenda, rollWords, stillToAnswer, whereItStands,
+  type BoardChat, type BoardHome, type BoardMe, type BoardPeople, type BoardYours, type ItemFull, type ItemHead, type MeetingFull, type Motion, type Seat,
 } from "../src/lib/board-meetings";
 import { agendaPdf, minutesPdf } from "../worker/board-meeting-pdf";
 import { agendaOf, clean, dayOf, readRef, reveal, conceal, shapeMeeting, shapeMotion, timeOf } from "../worker/board-meetings-data";
@@ -14,7 +14,7 @@ import { boardAccountsOpen, boardWrittenOpen } from "../worker/board-open";
 import { guestRoom } from "../worker/class-call";
 import { todayEt } from "../worker/time";
 import { call, cookieFrom, makeEnv, pdfWords } from "./helpers";
-import { Browser, json } from "./member-helpers";
+import { Browser, json, mails } from "./member-helpers";
 
 const BASE = "https://app.warriorschoice.org", LOCAL = "http://localhost:5173", ORG = "00DWK000000TEST1AA", USER = "005WK000000TBOARDA";
 const SFHOST = "https://example--sandbox.sandbox.my.salesforce.com", SF = `${SFHOST}/services/apexrest/wcfapp/v1/board-meetings`;
@@ -88,6 +88,12 @@ describe("the words both sides share", () => {
       expect(s.href, kind).toMatch(/^\/member\/board/);
       expect(s.go.length > 0 && s.detail.length > 0, kind).toBe(true);
     }
+  });
+});
+
+describe("what to call someone", () => {
+  it("goes by the short name WCF gives, and else by the first", () => {
+    expect(["Sample Walker", "Christopher (Chris) Walker", "Samuel \u201cSam\u201d Walker", "Dr. Pat Walker", "Walker"].map(firstName)).toEqual(["Sample", "Chris", "Sam", "Pat", "Walker"]);
   });
 });
 
@@ -382,6 +388,42 @@ describe("one made-up meeting, from its first draft to approved minutes", () => 
     expect([await waits(chair), await waits(sec)]).toEqual([[], ["file"]]);
     expect(await step(chair, "file", { id, url: "https://example.org/minutes" })).toBe("403 forbidden");
     expect(await step(sec, "file", { id: s.id, url: "https://example.org/minutes" })).toBe(s.id);
+  });
+
+  it("keeps each director's own record, and lets them write their own bio", async () => {
+    const one = await director(1), two = await director(2), home = await read<BoardHome>(one, "");
+    expect([home.me?.name, home.me?.title, home.me?.mine, home.me?.bio]).toEqual(["Sample Director One", "President & Founder", true, null]);
+    const mine = await read<BoardYours>(two, "/yours");
+    expect(mine.votes.every((v) => v.wording && v.vote)).toBe(true);
+    expect(await act(two, "bio", { bio: "Counts the laces twice." })).toBe("ok");
+    const folk = (await read<BoardPeople>(one, "/people")).people;
+    expect(folk.find((p) => p.name === "Sample Director Two")).toMatchObject({ bio: "Counts the laces twice.", title: "Treasurer", mine: false });
+    // The Chair changes anyone's from the same page.
+    expect(await act(one, "run/about", { id: folk[1].id, title: "Keeper of the accounts", bio: null })).toBe("ok");
+    expect((await read<BoardHome>(two, "")).me).toMatchObject({ title: "Keeper of the accounts" });
+    expect((await staffGet<BoardPeople>("/people")).people.map((p) => [p.title, p.photo])).toEqual([["President & Founder", null], ["Keeper of the accounts", null], [null, null], [null, null]]);
+  });
+
+  it("invites someone to their account only after showing where the email goes, in words written for the board", async () => {
+    for (const t of ["members", "member_invites", "outbox"]) await env.DB.exec(`DELETE FROM ${t}`);
+    const anyone = "003SAMPLE0000004"; // someone made up who has an email address on file
+    await staff("account", { id: (await staffGet<BoardHome>("")).seats[1].id, contactId: anyone, open: true });
+    const d = await staffGet<BoardHome>(""), s = d.seats[1], invite = async (body: unknown) => { const r = await call(e, `${LOCAL}/api/board-meetings/invite`, { method: "POST", cookie, write: true, body: JSON.stringify(body) }); return { status: r.status, body: await r.json<Record<string, unknown>>() }; };
+    expect(s.account).toEqual({ state: "none", since: null });
+    expect((await invite({ id: d.seats[3].id, confirm: true, title: "x" })).status).toBe(400);
+    const look = await invite({ id: s.id, confirm: false }), to = String(look.body.to);
+    expect([look.status, to.includes("@"), (await mails(e)).filter((m) => m.to === to)]).toEqual([200, true, []]);
+    const sent = await invite({ id: s.id, confirm: true });
+    expect([sent.status, (sent.body.account as { state: string }).state, (sent.body.account as { reminders: { end: string } }).reminders.end]).toEqual([200, "invited", "staff"]);
+    const [m] = (await mails(e)).filter((x) => x.to === to);
+    expect(m.subject).toBe("Your Warriors Choice Foundation board account");
+    expect(m.text).toMatch(/Hello Sample,[\s\S]*set up for you as Treasurer[\s\S]*Open Board in the menu[\s\S]*Your code: \d{6}/);
+    expect(m.text).toContain("988");
+    expect(m.text).not.toMatch(/Resiliency|service dog/i);
+    expect((await staffGet<BoardHome>("")).seats[1].account?.state).toBe("invited");
+    // Not before their pages are open.
+    await staff("account", { id: s.id, contactId: s.personId, open: false });
+    expect(await invite({ id: s.id, confirm: false })).toEqual({ status: 409, body: { error: "pages_closed" } });
   });
 
   it("never opens an account from a board member's own pages, and names staff to the Secretary alone", async () => {

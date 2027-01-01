@@ -686,9 +686,13 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Sent minutes are a version; a change after that is a new one, and approved minutes are locked.
 - `BOARD_ACCOUNTS` opens board members' pages: "0" on the live app until Seth names who gets one. A seat opens only when the Secretary has verified it, picked the person's record and pressed Open. Closing it works at once.
   `BOARD_WRITTEN_CONSENT` is "0" on the live app until counsel has checked the bylaws and `CONSENT_WORDS`. New words there are a new `CONSENT_VERSION`.
-- Zoom is made by Salesforce, with nobody invited by email: the link is on the page. The host link is asked for when someone presses Start, never logged or kept. Nothing on these pages sends an email.
-- WCF's directors, bylaws and real motions are in Salesforce only, never in this repo or a pull request (the samples are a walking club). No permission set opens the seven records. Nothing is deleted.
-- Never an agent tool. The log gets the record and the step: never a motion, how anyone voted, a name, a note or a message. A board member's answers carry sealed refs and "s1", "s2" for seats, never a Salesforce Id.
+- Personal to each of them (Seth, same day: "We should make each of the board members' accounts personalized.", "Check the website for their bios."; `src/member/BoardMine.tsx`): their name, photo and title at the top, My record (their own votes, meetings
+  and tasks, nobody else's) and People. `Title__c` on a seat is what WCF calls someone; `Office__c` alone decides what they may do. Board members see each other's photo (`WCF_BoardMeetings.together`), title and bio, never an email address or a phone number.
+  They change their own bio; whoever runs the board changes anyone's.
+- Zoom is made by Salesforce, with nobody invited by email: the link is on the page. The host link is asked for when someone presses Start, never logged or kept. One thing here sends an email: the staff Secretary's invitation to an account (kind `board` in
+  `worker/mail.ts`), one person at a time, after the page has shown the address it goes to. No reminders follow it. A real director is invited only after Seth's yes.
+- WCF's directors, their bios, bylaws and real motions are in Salesforce only, never in this repo or a pull request (the samples are a walking club). No permission set opens the seven records. Nothing is deleted.
+- Never an agent tool. The log gets the record and the step: never a motion, how anyone voted, a name, a title, a bio, a note or a message. A board member's answers carry sealed refs and "s1", "s2" for seats, never a Salesforce Id.
 
 ## Participant progress (Seth, Dec 23 2026)
 - `/progress` (`worker/progress.ts`, Apex `WCF_AppProgress`): average check-in scores for everyone, by cohort and with or without a dog.

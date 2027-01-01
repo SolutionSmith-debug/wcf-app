@@ -21,6 +21,7 @@ import { onLink, type BoardPlace } from "../lib/router";
 import { memberSteps } from "../lib/steps";
 import { useData } from "../lib/useData";
 import { memberApi, myBoardPdf } from "./api";
+import { BoardFolk, MyCard, MyRecord } from "./BoardMine";
 import { MY_BOARD, boardSays as says } from "./board-door";
 import { Message, OutLink, useAction } from "./parts";
 import { Item } from "./ToDo";
@@ -79,8 +80,9 @@ function Front({ tab, onEnd }: { tab: Extract<BoardPlace, { at: "board" }>["tab"
   return (
     <>
       <h1>Board</h1>
-      <p className="lede">Meetings, votes and minutes of WCF&rsquo;s board{runs ? `. As ${office}, you also plan and run them here` : ""}{h.roles.votes ? "" : ". Your seat reads and takes part, and doesn’t vote"}.</p>
-      <PageTabs label="Board pages" tabs={[link("meetings", "Meetings"), link("items", "Review items"), ...(h.writtenOpen ? [link("written", "Written consents", toSign)] : []), link("chat", "Chat", at === "chat" ? 0 : h.chat?.news)]} />
+      <p className="lede">Meetings, votes and minutes of WCF&rsquo;s board.</p>
+      {h.me && <MyCard me={h.me} runs={runs ? office : null} />}
+      <PageTabs label="Board pages" tabs={[link("meetings", "Meetings"), link("items", "Review items"), ...(h.writtenOpen ? [link("written", "Written consents", toSign)] : []), link("chat", "Chat", at === "chat" ? 0 : h.chat?.news), link("yours", "My record"), link("people", "People")]} />
       {at === "meetings" && (
         <>
           <section className="panel" aria-labelledby="mine-h">
@@ -100,6 +102,8 @@ function Front({ tab, onEnd }: { tab: Extract<BoardPlace, { at: "board" }>["tab"
         </Section>
       )}
       {at === "written" && (runs ? <Consents d={h} runs own={(x) => x.state === "Open" && h.roles.votes && <Sign x={x} load={load} />} reload={again} /> : <Written h={h} load={load} />)}
+      {at === "yours" && <MyRecord me={h.me} tasks={<Tasks tasks={h.tasks.filter((t) => t.mine)} seats={h.seats} load={load} />} />}
+      {at === "people" && <BoardFolk roles={h.roles} reload={again} />}
       {at === "chat" && (
         <Section id="chat" title="Board chat" hint="For the board and whoever runs its meetings.">
           <ChatBox about="all" links={LINKS} does={{ load: (n) => memberApi.boardChat(n), say: (text) => memberApi.boardSay(text, "all"), errorText: says, seen: (when) => void memberApi.boardStep("seen", { at: when }).catch(() => undefined) }} />

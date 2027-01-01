@@ -2,7 +2,7 @@
 import type { BoardDoor } from "../components/board/door";
 import type { BoardLinks } from "../components/BoardParts";
 import { ApiError, SIGNED_OUT_EVENT, api, errorText, send } from "./api";
-import { BOARD_NO, type BoardChat, type BoardHome, type ItemFull, type MeetingFull } from "./board-meetings";
+import { BOARD_NO, type BoardChat, type BoardHome, type BoardPerson, type ItemFull, type MeetingFull, type SeatAccount } from "./board-meetings";
 import type { CallRoom } from "./class-call";
 import { saveOnce } from "./save-once";
 
@@ -27,6 +27,10 @@ export const boardApi = {
   step: (what: string, body: Body) => post<{ id: string | null }>(what, body),
   /** Something new, saved once however often the button is pressed after a lost answer. */
   add: (what: string, body: Body) => saveOnce(`board/${what}`, body, (key) => post<{ id: string | null }>(what, body, { "X-WCF-Save": key })),
+  people: () => call<{ people: BoardPerson[] }>("/people"),
+  /** The invitation to an account: where it would go, and then the email itself. */
+  inviteTo: (id: string) => post<{ to: string; same: string[] }>("invite", { id, confirm: false }),
+  invite: (id: string) => post<{ account: SeatAccount; held: boolean }>("invite", { id, confirm: true }),
   host: (id: string) => post<{ url: string }>("host", { id }),
   room: (id: string) => post<CallRoom>("room", { id }),
 };

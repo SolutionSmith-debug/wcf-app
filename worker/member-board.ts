@@ -1,9 +1,10 @@
 // The board's own pages: /api/member/board/* (Seth, Dec 31 2026: "voting privileges", "front end board user accounts").
 //
 //   GET  /me                        on the board or not, and what waits on them
+//   GET  /people                    who is on the board: name, title, bio, photo        /yours   their own votes, meetings and tasks
 //   GET  /  /meeting/:ref  /item/:ref  /chat/:n  /meeting/:ref/chat  /item/:ref/chat  /meeting/:ref/agenda.pdf  /meeting/:ref/minutes.pdf
 //   POST /plan {ref, plan}  /here {ref}  /vote {ref, vote}  /sign {ref, version, yes, name}  /reply {ref, version, answer, note}
-//        /done {ref, done, answer}  /say {text, item, meeting}  /seen {at}  /room {ref}
+//        /done {ref, done, answer}  /bio {bio}  /say {text, item, meeting}  /seen {at}  /room {ref}
 //   For the Chair and the Secretary, who run the board's meetings from here too (Seth, same day: "Chair and Secretary run them"):
 //   GET  /owners                    POST /run/<what>: every step of the staff side (STEPS in board-meetings.ts) but opening an account; /run/room
 //
@@ -19,10 +20,10 @@
 // like everybody here, and never whose record a seat is or whose account is open.
 
 import { Hono } from "hono";
-import { BOARD_NO, CONSENT_VERSION, CONSENT_WORDS, MAX, PLANS, REPLIES, VOTES, type BoardHome, type BoardMe, type ItemFull, type MeetingFull } from "../src/lib/board-meetings";
+import { BOARD_NO, CONSENT_VERSION, CONSENT_WORDS, MAX, PLANS, REPLIES, VOTES, type BoardHome, type BoardMe, type BoardPeople, type ItemFull, type MeetingFull } from "../src/lib/board-meetings";
 import { agendaPdf, minutesPdf, pdfFile } from "./board-meeting-pdf";
 import { STEPS as BOARD_STEPS, ZOOM_MS, chatCount, small, why } from "./board-meetings";
-import { clean, conceal, makeRef, oneOf, readRef, reveal, rid, shapeChat, shapeHome, shapeItem, shapeMeeting, shapeMine, timeOf, whole, words, yes } from "./board-meetings-data";
+import { clean, conceal, makeRef, oneOf, readRef, reveal, rid, shapeChat, shapeHome, shapeItem, shapeMeeting, shapeMine, shapePeople, shapeWho, shapeYours, timeOf, whole, words, yes } from "./board-meetings-data";
 import { sampleBoardAct, sampleBoardRead, sampleBoardSave, sampleMine, sampleOwners, sampleSeat } from "./board-meetings-sample";
 import { boardAccountsOpen, boardWrittenOpen } from "./board-open";
 import { callOpen, guestRoom, roomFor } from "./class-call";
@@ -31,6 +32,7 @@ import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
 import { log, noInput, requireMember, wait } from "./member";
 import { line, list } from "./member-events";
 import { MemberServiceOff, mustBeFor, serviceFetch } from "./member-data";
+import { withPhotoRefs } from "./photo-data";
 import { slowDown, type MC } from "./member-store";
 import { hostLink } from "./run-class";
 import { SalesforceError } from "./salesforce";
@@ -52,7 +54,7 @@ async function said(res: Response, contactId: string): Promise<Raw> {
   throw new SalesforceError(res.status === 404 ? "not_found" : res.status === 403 ? "forbidden" : res.status === 400 ? "bad_request" : "upstream", `member board ${res.status}`);
 }
 /** One read for this member. what: Salesforce's own name for it. */
-async function ask(c: MC, what: "home" | "meeting" | "item" | "chat" | "owners", q: { id?: string; n?: number; item?: string; meeting?: string } = {}): Promise<Raw> {
+async function ask(c: MC, what: "home" | "meeting" | "item" | "chat" | "people" | "yours" | "owners", q: { id?: string; n?: number; item?: string; meeting?: string } = {}): Promise<Raw> {
   if (mock(c)) {
     const seat = sampleSeat(me(c));
     if (!seat) throw new Refused("not_on_board");
@@ -98,7 +100,19 @@ memberBoard.get("/me", (c) => get(c, "me", async () => {
 memberBoard.get("/", (c) => get(c, "home", async () => {
   const h: BoardHome = shapeHome(await ask(c, "home"), { written: written(c), accounts: true });
   if (!h.writtenOpen) { h.written = []; h.mine = h.mine.filter((m) => m.kind !== "sign"); }
+  if (h.me) [h.me] = await withPhotoRefs(c.env, me(c), [h.me]);
   return c.json(await conceal(c.env, me(c), h));
+}));
+/** Everyone on the board, for the board. Each photo is a ref that opens for this member alone, and Salesforce asks again who may see it (WCF_MemberApi.canSee). */
+memberBoard.get("/people", (c) => get(c, "people", async () => {
+  const raw = await ask(c, "people");
+  return c.json(await conceal(c.env, me(c), { roles: shapeWho(raw.roles), people: await withPhotoRefs(c.env, me(c), shapePeople(raw)) } satisfies BoardPeople));
+}));
+/** This member's own record. */
+memberBoard.get("/yours", (c) => get(c, "yours", async () => {
+  const y = shapeYours(await ask(c, "yours"));
+  if (!written(c)) y.votes = y.votes.filter((v) => v.way !== "Written");
+  return c.json(await conceal(c.env, me(c), y));
 }));
 /** The record this member's ref stands for, or an answer that says the page is too old. */
 async function named(c: MC, ref: unknown): Promise<string> {
@@ -138,6 +152,7 @@ const STEPS: Record<string, { must: Specs; may?: Specs; log: (b: Raw) => string 
   sign: { must: { ...REF, version: oneOf([CONSENT_VERSION]), yes, name: words(MAX.signature) }, log: (b) => `${b.yes ? "signed" : "declined"} a written consent` },
   reply: { must: { ...REF, version: whole(1, 9999), answer: oneOf(REPLIES), note: words(MAX.correction, true) }, log: () => "answered the minutes" },
   done: { must: { ...REF, done: yes, answer: words(MAX.says, true) }, log: (b) => (b.done ? "finished a task" : "opened a task again") },
+  bio: { must: { bio: words(MAX.bio, true) }, log: () => "changed their bio" },
   say: { must: { text: words(MAX.says, true) }, may: { item: words(600), meeting: words(600) }, log: () => "wrote in the board chat" },
   seen: { must: { at: timeOf }, log: () => "" },
 };

@@ -1,6 +1,6 @@
 import type { CallRoom } from "../lib/class-call";
 import { ApiError, send } from "../lib/api";
-import type { BoardChat, BoardHome, BoardMe, ItemFull, MeetingFull } from "../lib/board-meetings";
+import type { BoardChat, BoardHome, BoardMe, BoardPeople, BoardYours, ItemFull, MeetingFull } from "../lib/board-meetings";
 import { NOTICE_VERSION } from "../legal/version";
 import { markFor, setPageMark } from "../lib/page-mark";
 import { saveOnce } from "../lib/save-once";
@@ -125,7 +125,9 @@ export const memberApi = {
   boardMeeting: (ref: string) => send<MeetingFull>(`/api/member/board/meeting/${encodeURIComponent(ref)}`),
   boardItem: (ref: string) => send<ItemFull>(`/api/member/board/item/${encodeURIComponent(ref)}`),
   boardChat: (n: number, about?: { what: "meeting" | "item"; ref: string }) => send<BoardChat>(about ? `/api/member/board/${about.what}/${encodeURIComponent(about.ref)}/chat` : `/api/member/board/chat/${n}`),
-  boardStep: (what: "plan" | "here" | "vote" | "sign" | "reply" | "done" | "seen", body: Record<string, unknown>) => post(`/board/${what}`, body),
+  boardPeople: () => send<BoardPeople>("/api/member/board/people"),
+  boardYours: () => send<BoardYours>("/api/member/board/yours"),
+  boardStep: (what: "plan" | "here" | "vote" | "sign" | "reply" | "done" | "seen" | "bio", body: Record<string, unknown>) => post(`/board/${what}`, body),
   /** place: what it is about, by a name that stays the same. A record's ref is new each time the page asks. */
   boardSay: (text: string, place: string, about: { meeting?: string; item?: string } = {}) =>
     keepPage(() => saveOnce("/board/say", { text, place }, (key) => send("/api/member/board/say", { method: "POST", body: JSON.stringify({ text, ...about }), headers: { "X-WCF-Save": key } }))),
