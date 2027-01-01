@@ -3,10 +3,12 @@
 // do, closely enough to run a meeting from the first draft of its agenda to filed minutes with several people signed in.
 
 import { newAgenda, type AgendaPart } from "../src/lib/board-meetings";
+import { mockStaff } from "./mock";
 import { SalesforceError } from "./salesforce";
+import { todayEt } from "./time";
 
 type Raw = Record<string, unknown>;
-interface SeatRow { id: string; name: string; office: string | null; type: string; voting: boolean; active: boolean; verified: boolean; open: boolean; personId: string | null; person: string | null; seenAt: string | null }
+interface SeatRow { id: string; name: string; title: string | null; bio: string | null; termEnd: string | null; office: string | null; type: string; voting: boolean; active: boolean; verified: boolean; open: boolean; personId: string | null; person: string | null; seenAt: string | null }
 interface MeetingRow extends Raw { id: string; ref: string; title: string; kind: string; status: string; startsAt: string | null; minutes: number | null; agenda: AgendaPart[]; minutesStatus: string; minutesVersion: number; seen: string; zoomId: string | null }
 interface MotionRow extends Raw { id: string; ref: string; way: string; meetingId: string | null; itemId: string | null; minutesOfId: string | null; wording: string; movedById: string | null; secondedById: string | null; state: string; setNeeded: number | null; votes: { seatId: string; vote: string; bySecretary: boolean; at: string; signature: string | null }[]; for: number; needed: number; result: string | null; recordUrl: string | null; minutesVersion: number }
 interface ItemRow extends Raw { id: string; code: string | null; topic: string; lane: string; wording: string | null; revision: number; meetingId: string | null; disposition: string | null; cycleStatus: string | null }
@@ -21,7 +23,7 @@ let seq = 0, tick = 0, made = false;
 const keys = new Map<string, string>();
 const id = () => `a0XSAMPLE${String(8800000 + ++seq)}`;
 const at = (days: number, minutes = 0) => new Date(Date.now() + days * DAY + minutes * MIN).toISOString();
-const ymd = (days: number) => at(days).slice(0, 10);
+const ymd = (days: number) => todayEt(Date.parse(at(days)));
 /** Never the same twice, as Salesforce's own stamp of a change. */
 const stamp = () => new Date(Date.now() + ++tick).toISOString();
 const no = (status: 400 | 403 | 404 | 409, code: string) => new SalesforceError(status === 403 ? "forbidden" : status === 404 ? "not_found" : "bad_request", `sample ${status}`, code);
@@ -31,11 +33,15 @@ export function resetBoardMeetings(): void {
   seq = 0;
   keys.clear();
   motions = []; tasks = []; places = []; replies = []; chat = [];
-  const seat = (name: string, office: string | null, k: number, more: Partial<SeatRow> = {}): SeatRow => ({ id: id(), name, office, type: "Director", voting: true, active: true, verified: true, open: true, personId: SAMPLE_BOARD[k] ?? null, person: SAMPLE_BOARD[k] ? name : null, seenAt: null, ...more });
-  seats = [seat("Sample Director One", "Chair", 0), seat("Sample Director Two", "Treasurer", 1), seat("Sample Director Three", null, 2), seat("Sample Trustee", null, 3, { type: "Non-voting trustee", voting: false })];
+  const seat = (name: string, office: string | null, k: number, more: Partial<SeatRow> = {}): SeatRow => ({ id: id(), name, title: null, bio: null, termEnd: null, office, type: "Director", voting: true, active: true, verified: true, open: true, personId: SAMPLE_BOARD[k] ?? null, person: SAMPLE_BOARD[k] ? name : null, seenAt: null, ...more });
+  seats = [
+    seat("Sample Director One", "Chair", 0, { title: "President & Founder", termEnd: ymd(400), bio: "Started the walking club with four friends and one map. Leads the Saturday hill walk and still gets lost about once a year.\n\nBefore the club, Sample ran a small bakery. (Sample text.)" }),
+    seat("Sample Director Two", "Treasurer", 1, { title: "Treasurer", termEnd: ymd(220), bio: "Keeps the club\u2019s accounts and the box of spare laces. Joined as a volunteer on the spring walk. (Sample text.)" }),
+    seat("Sample Director Three", "Secretary", 2, { bio: "Writes down who walked where, and brings the tea. (Sample text.)" }),
+    seat("Sample Trustee", null, 3, { type: "Non-voting trustee", voting: false })];
   const [one, two, three, trustee] = seats;
   const meeting = (title: string, status: string, startsAt: string | null, more: Raw = {}): MeetingRow => ({
-    id: id(), ref: `BM-${String(1000 + seq)}`, title, kind: "Quarterly", status, startsAt, minutes: 60, place: "Zoom", presidingId: one.id, recorder: "Sample Secretary", zoomId: null, zoomLink: null, zoomPass: null, zoomAt: null,
+    id: id(), ref: `BM-${String(1000 + seq)}`, title, kind: "Quarterly", status, startsAt, minutes: 60, place: "Zoom", presidingId: one.id, recorder: "Sample Secretary", zoomId: null, zoomLink: null, zoomPass: null, zoomAt: null, zoomAsked: false,
     noticeOn: null, noticeHow: null, noticeRecord: null, inOffice: null, quorumNeeded: null, quorumBasis: null, openedAt: null, adjournedAt: null, guests: null, agenda: newAgenda(), nextAt: null,
     minutesStatus: "Draft", minutesVersion: 0, minutesBy: null, minutesSentOn: null, minutesApprovedOn: null, minutesBasis: null, minutesRecord: null, seen: stamp(), ...more,
   } as MeetingRow);
@@ -81,10 +87,12 @@ export function sampleSeat(contactId: string): SeatRow | null {
   start();
   return seats.find((s) => s.personId === contactId && s.active && s.verified && s.open) ?? null;
 }
-const roles = (me: Me) => ({ secretary: !me, chair: !me, responder: !me, seatId: me?.id ?? null, votes: !!me?.voting });
-const seatsFor = (me: Me) => seats.map(({ seenAt: _s, verified, open, personId, person, ...s }) => (me ? s : { ...s, verified, open, personId, person }));
+/** The Chair and the Secretary run the board from their own pages too, each within their office (WCF_BoardMeetings.member). */
+const secretary = (me: Me) => !me || me.office === "Secretary", sees = (me: Me) => secretary(me) || me?.office === "Chair";
+const roles = (me: Me) => ({ secretary: secretary(me), chair: !me || me.office === "Chair", responder: !me, seatId: me?.id ?? null, votes: !!me?.voting });
+const seatsFor = (me: Me) => seats.map(({ seenAt: _s, bio: _b, termEnd: _t, verified, open, personId, person, ...s }) => (me ? s : { ...s, verified, open, personId, person }));
 const find = <T extends { id: string }>(all: T[], x: unknown): T => { const r = all.find((v) => v.id === x); if (!r) throw no(404, "not_found"); return r; };
-const meetingOf = (x: unknown, me: Me): MeetingRow => { const m = find(meetings, x); if (me && m.status === "Planning") throw no(404, "not_found"); return m; };
+const meetingOf = (x: unknown, me: Me): MeetingRow => { const m = find(meetings, x); if (!sees(me) && m.status === "Planning") throw no(404, "not_found"); return m; };
 const head = (m: MeetingRow) => ({ id: m.id, ref: m.ref, title: m.title, kind: m.kind, status: m.status, startsAt: m.startsAt, minutes: m.minutes, place: m.place, zoom: !!m.zoomId, minutesStatus: m.minutesStatus, minutesVersion: m.minutesVersion });
 const directors = () => seats.filter((s) => s.active && s.voting);
 const majority = (k: number) => Math.floor(k / 2) + 1;
@@ -93,7 +101,7 @@ const quorum = (m: MeetingRow) => (m.quorumNeeded as number | null) ?? majority(
 function motionFor(x: MotionRow, me: Me) {
   const { votes, minutesVersion: _v, ...rest } = x, mine = me && votes.find((v) => v.seatId === me.id);
   return { ...rest, minutesStatus: x.meetingId ? find(meetings, x.meetingId).minutesStatus : null, answered: votes.map((v) => v.seatId), mine: mine?.vote ?? null,
-    votes: votes.filter((v) => x.state === "Closed" || x.way === "Written" || v.seatId === me?.id || (!me && v.bySecretary)) };
+    votes: votes.filter((v) => x.state === "Closed" || x.way === "Written" || v.seatId === me?.id || (secretary(me) && v.bySecretary)) };
 }
 const taskFor = (t: TaskRow, me: Me) => ({ ...t, item: t.itemId ? find(items, t.itemId).topic : null, mine: !!me && t.seatId === me.id });
 const lastMotion = (i: ItemRow) => [...motions].reverse().find((x) => x.itemId === i.id && x.state !== "Withdrawn");
@@ -104,53 +112,69 @@ function itemHead(i: ItemRow) {
     motion: x ? { id: x.id, way: x.way, state: x.state, result: x.result, closedAt: x.closedAt, meetingId: x.meetingId, minutesStatus: x.meetingId ? find(meetings, x.meetingId).minutesStatus : null, recorded: !!x.recordUrl } : null };
 }
 const shared = (i: ItemRow) => (!!i.meetingId && find(meetings, i.meetingId).status !== "Planning") || tasks.some((t) => t.itemId === i.id) || motions.some((x) => x.itemId === i.id && x.state !== "Draft") || !!i.disposition;
-const itemOf = (x: unknown, me: Me): ItemRow => { const i = find(items, x); if (me && !shared(i)) throw no(404, "not_found"); return i; };
+const itemOf = (x: unknown, me: Me): ItemRow => { const i = find(items, x); if (!sees(me) && !shared(i)) throw no(404, "not_found"); return i; };
 const bySoon = (a: TaskRow, b: TaskRow) => Number(!!a.doneOn) - Number(!!b.doneOn) || (a.dueOn ?? "9999").localeCompare(b.dueOn ?? "9999");
 
 export function sampleMine(me: SeatRow): Raw[] {
   const out: Raw[] = [];
   for (const m of [...meetings].sort((a, b) => (a.startsAt ?? "").localeCompare(b.startsAt ?? ""))) {
     if (m.status === "In session") out.push({ kind: "now", id: m.id, title: m.title, due: null });
-    else if (m.status === "Planned" && m.startsAt! > at(0) && !places.some((p) => p.meetingId === m.id && p.seatId === me.id && p.plan)) out.push({ kind: "plan", id: m.id, title: m.title, due: m.startsAt!.slice(0, 10) });
+    else if (m.status === "Planned" && m.startsAt! > at(0) && !places.some((p) => p.meetingId === m.id && p.seatId === me.id && p.plan)) out.push({ kind: "plan", id: m.id, title: m.title, due: todayEt(Date.parse(m.startsAt!)) });
     else if (m.minutesStatus === "With the board" && !replies.some((r) => r.meetingId === m.id && r.seatId === me.id && r.version === m.minutesVersion)) out.push({ kind: "minutes", id: m.id, title: m.title, due: null });
   }
   if (me.voting) for (const x of motions) if (x.way === "Written" && x.state === "Open" && !x.votes.some((v) => v.seatId === me.id)) out.push({ kind: "sign", id: x.id, title: x.ref, due: x.dueOn });
   for (const t of [...tasks].sort(bySoon)) if (t.seatId === me.id && !t.doneOn) out.push(t.kind === "Review" ? { kind: "review", id: t.itemId, title: find(items, t.itemId).topic, due: t.dueOn } : { kind: "action", id: t.meetingId, title: t.what, due: t.dueOn });
+  if (sees(me)) for (const w of sampleBoardMeetingsWaiting()) {
+    const kind = ({ minutes: "write", corrections: "correct", file: "file", outcomes: "record" } as Record<string, string>)[String(w.what)];
+    if (secretary(me) || kind === "write" || kind === "correct") out.push({ kind, id: w.id, title: w.title, due: null });
+  }
   return out;
 }
 /** For Home and Everything waiting, as WCF_BoardMeetings.staffWaiting answers. */
 export function sampleBoardMeetingsWaiting(): Raw[] {
   start();
-  return meetings.filter((m) => m.status === "Ended").flatMap((m) => {
+  return meetings.filter((m) => m.status === "Ended" || m.zoomAsked).flatMap((m) => {
+    if (m.status !== "Ended") return m.status === "Planning" || m.status === "Planned" ? [{ id: m.id, title: m.title, what: "zoom", n: null, since: ymd(0) }] : [];
     const fixes = replies.filter((r) => r.meetingId === m.id && r.answer === "Correction" && !r.settled).length, left = motions.filter((x) => x.meetingId === m.id && x.state === "Closed" && x.itemId && !find(items, x.itemId).disposition).length;
     const what = m.minutesStatus === "Draft" ? "minutes" : m.minutesStatus === "With the board" && fixes ? "corrections" : m.minutesStatus === "Approved" ? "file" : m.minutesStatus === "Filed" && left ? "outcomes" : null;
     return what ? [{ id: m.id, title: m.title, what, n: what === "corrections" ? fixes : what === "outcomes" ? left : null, since: String(what === "file" ? m.minutesApprovedOn : m.adjournedAt).slice(0, 10) }] : [];
   });
 }
 
-export function sampleBoardRead(what: "home" | "meeting" | "item" | "chat", me: Me, q: { id?: string; n?: number; item?: string; meeting?: string } = {}): Raw {
+const personFor = (s: SeatRow, me: Me, bio: boolean): Raw => ({ id: s.id, name: s.name, title: s.title, office: s.office, type: s.type, voting: s.voting, termStart: null, termEnd: s.termEnd, photo: me && seats.indexOf(s) % 3 === 0 ? "069SAMPLE000100" : null, mine: s.id === me?.id, ...(bio ? { bio: s.bio } : {}) });
+
+export function sampleBoardRead(what: "home" | "meeting" | "item" | "chat" | "people" | "yours", me: Me, q: { id?: string; n?: number; item?: string; meeting?: string } = {}): Raw {
   start();
   if (what === "home") {
     const seen = me?.seenAt ?? "2000";
     return {
-      roles: roles(me), seats: seatsFor(me), meetings: meetings.filter((m) => !me || m.status !== "Planning").sort((a, b) => (b.startsAt ?? "9999").localeCompare(a.startsAt ?? "9999")).map(head),
-      written: motions.filter((x) => x.way === "Written" && (!me || x.state !== "Draft")).map((x) => motionFor(x, me)), items: items.filter((i) => !me || shared(i)).map(itemHead), tasks: [...tasks].sort(bySoon).map((t) => taskFor(t, me)),
+      roles: roles(me), seats: seatsFor(me), meetings: meetings.filter((m) => sees(me) || m.status !== "Planning").sort((a, b) => (b.startsAt ?? "9999").localeCompare(a.startsAt ?? "9999")).map(head),
+      written: motions.filter((x) => x.way === "Written" && (sees(me) || x.state !== "Draft")).map((x) => motionFor(x, me)), items: items.filter((i) => sees(me) || shared(i)).map(itemHead), tasks: [...tasks].sort(bySoon).map((t) => taskFor(t, me)),
       replied: me ? replies.filter((r) => r.seatId === me.id).map((r) => ({ meetingId: r.meetingId, version: r.version })) : [],
-      chat: { total: chat.length, news: me ? chat.filter((m) => m.seatId !== me.id && String(m.at) > seen).length : 0, lastAt: chat.length ? chat[chat.length - 1].at : null }, ...(me ? { mine: sampleMine(me) } : {}),
+      chat: { total: chat.length, news: me ? chat.filter((m) => m.seatId !== me.id && String(m.at) > seen).length : 0, lastAt: chat.length ? chat[chat.length - 1].at : null }, ...(me ? { mine: sampleMine(me), me: personFor(me, me, false) } : {}),
+    };
+  }
+  if (what === "people") return { roles: roles(me), people: seats.filter((s) => s.active).map((s) => personFor(s, me, true)) };
+  if (what === "yours") {
+    return {
+      roles: roles(me),
+      votes: [...motions].reverse().flatMap((x) => { const v = x.votes.find((o) => o.seatId === me?.id); return v ? [{ ...x, votes: undefined, vote: v.vote, bySecretary: v.bySecretary, at: v.at, meeting: x.meetingId ? find(meetings, x.meetingId).title : null, item: x.itemId ? find(items, x.itemId).topic : null }] : []; }),
+      meetings: places.filter((p) => p.seatId === me?.id && find(meetings, p.meetingId).status === "Ended").map((p) => ({ id: p.meetingId, title: find(meetings, p.meetingId).title, startsAt: find(meetings, p.meetingId).startsAt, state: p.state, how: p.how }))
+        .sort((a, b) => String(b.startsAt).localeCompare(String(a.startsAt))),
     };
   }
   if (what === "meeting") {
     const m = meetingOf(q.id, me), { zoomId, zoomAt, ...rest } = m, inOffice = (m.inOffice as number | null) ?? directors().length;
     return {
-      ...rest, ...head(m), zoomOld: !!zoomId && zoomAt !== m.startsAt, inOffice, quorumNeeded: quorum(m), quorumSet: m.quorumNeeded !== null, agenda: m.agenda.map((p) => (me && m.minutesStatus === "Draft" ? { ...p, notes: null } : p)),
-      attendance: places.filter((p) => p.meetingId === m.id), motions: motions.filter((x) => x.meetingId === m.id).map((x) => motionFor(x, me)), replies: replies.filter((r) => r.meetingId === m.id && (!me || r.seatId === me.id)),
+      ...rest, ...head(m), zoomOld: !!zoomId && zoomAt !== m.startsAt, inOffice, quorumNeeded: quorum(m), quorumSet: m.quorumNeeded !== null, agenda: m.agenda.map((p) => (!sees(me) && m.minutesStatus === "Draft" ? { ...p, notes: null } : p)),
+      attendance: places.filter((p) => p.meetingId === m.id), motions: motions.filter((x) => x.meetingId === m.id).map((x) => motionFor(x, me)), replies: replies.filter((r) => r.meetingId === m.id && (sees(me) || r.seatId === me?.id)),
       tasks: tasks.filter((t) => t.meetingId === m.id).sort(bySoon).map((t) => taskFor(t, me)), items: items.filter((i) => i.meetingId === m.id).map(itemHead), seats: seatsFor(me), roles: roles(me),
     };
   }
   if (what === "item") {
     const i = itemOf(q.id, me);
-    return { ...i, ...itemHead(i), tasks: tasks.filter((t) => t.itemId === i.id).sort(bySoon).map((t) => taskFor(t, me)), motions: motions.filter((x) => x.itemId === i.id && (!me || x.state !== "Draft")).map((x) => motionFor(x, me)),
-      meetings: meetings.filter((m) => !me || m.status !== "Planning").map(head), seats: seatsFor(me), roles: roles(me) };
+    return { ...i, ...itemHead(i), tasks: tasks.filter((t) => t.itemId === i.id).sort(bySoon).map((t) => taskFor(t, me)), motions: motions.filter((x) => x.itemId === i.id && (sees(me) || x.state !== "Draft")).map((x) => motionFor(x, me)),
+      meetings: meetings.filter((m) => sees(me) || m.status !== "Planning").map(head), seats: seatsFor(me), roles: roles(me) };
   }
   if (q.item) itemOf(q.item, me);
   if (q.meeting) meetingOf(q.meeting, me);
@@ -188,9 +212,15 @@ function finish(x: MotionRow) {
 }
 const MEETING_BOXES = ["title", "kind", "startsAt", "minutes", "place", "presidingId", "recorder", "noticeOn", "noticeHow", "noticeRecord", "guests", "nextAt", "minutesBy", "quorumNeeded", "quorumBasis", "agenda"];
 
-/** One step by whoever runs the board. */
-export function sampleBoardSave(what: string, b: Raw): Raw {
+const SECRETARYS = ["vote", "approved", "file", "consent", "outcome"];
+/** One step by whoever runs the board: staff, or the Chair or the Secretary on their own pages (me). */
+export function sampleBoardSave(what: string, b: Raw, me: Me = null): Raw {
   start();
+  if (me) {
+    if (!sees(me) || (!secretary(me) && (SECRETARYS.includes(what) || (what === "item" && b.id)))) throw no(403, "forbidden");
+    if (what === "account" || what === "say") throw no(404, "not_found");
+    if (what === "vote" && b.seatId === me.id) throw no(409, "own_vote");
+  }
   if (what === "say") return { id: once(b.saveKey, () => { const m = { id: id(), text: b.text, seatId: null, role: "Secretary", itemId: b.itemId ?? null, meetingId: b.meetingId ?? null, at: at(0) }; chat.push(m); return m.id; }) };
   if (what === "meeting") {
     const boxes = Object.fromEntries(MEETING_BOXES.filter((k) => k in b).map((k) => [k, b[k]]));
@@ -206,7 +236,7 @@ export function sampleBoardSave(what: string, b: Raw): Raw {
       return { id: m.id };
     }
     return { id: once(b.saveKey, () => {
-      const m = { ...meetings[meetings.length - 1], id: id(), ref: `BM-${1000 + seq}`, title: "", kind: "Quarterly", status: "Planning", startsAt: null, minutes: 60, place: null, presidingId: null, recorder: null, zoomId: null, zoomLink: null, zoomPass: null, zoomAt: null, noticeOn: null, noticeHow: null,
+      const m = { ...meetings[meetings.length - 1], id: id(), ref: `BM-${1000 + seq}`, title: "", kind: "Quarterly", status: "Planning", startsAt: null, minutes: 60, place: null, presidingId: null, recorder: null, zoomId: null, zoomLink: null, zoomPass: null, zoomAt: null, zoomAsked: false, noticeOn: null, noticeHow: null,
         noticeRecord: null, inOffice: null, quorumNeeded: null, quorumBasis: null, openedAt: null, adjournedAt: null, guests: null, agenda: [], nextAt: null, minutesStatus: "Draft", minutesVersion: 0, minutesBy: null, minutesSentOn: null, minutesApprovedOn: null, minutesBasis: null, minutesRecord: null, ...boxes, seen: stamp() } as MeetingRow;
       meetings.push(m);
       return m.id;
@@ -241,6 +271,13 @@ export function sampleBoardSave(what: string, b: Raw): Raw {
   if (what === "zoom") {
     const m = find(meetings, b.id);
     if (!m.startsAt) throw no(400, "time_required");
+    // From a board member's own page it asks staff, as in Salesforce.
+    if (me) {
+      if (m.zoomId && m.zoomAt === m.startsAt) throw no(409, "bad_change");
+      m.zoomAsked = true;
+      return { id: m.id };
+    }
+    m.zoomAsked = false;
     Object.assign(m, m.zoomId ? { zoomAt: m.startsAt } : { zoomId: "81234567891", zoomLink: "https://zoom.us/j/81234567891?pwd=sample", zoomPass: "135790", zoomAt: m.startsAt }, { seen: stamp() });
     return { id: m.id };
   }
@@ -366,7 +403,7 @@ export function sampleBoardSave(what: string, b: Raw): Raw {
     Object.assign(t, { what: b.what, seatId: b.seatId ?? null, person: b.seatId ? null : b.person, dueOn: b.dueOn ?? null });
     return { id: t.id };
   }
-  if (what === "done") return done(null, b);
+  if (what === "done") return done(me, b);
   if (what === "drop") { const t = find(tasks, b.id); if (t.doneOn || t.answer) throw no(409, "done_already"); tasks = tasks.filter((x) => x !== t); return { id: t.id }; }
   if (what === "outcome") {
     const x = find(motions, b.id), i = find(items, x.itemId), m = x.meetingId ? find(meetings, x.meetingId) : null;
@@ -375,6 +412,7 @@ export function sampleBoardSave(what: string, b: Raw): Raw {
     Object.assign(i, { disposition: x.result === "Carried" ? "Approved" : "Not approved", decidedOn: ymd(0), recordUrl: m ? m.minutesRecord : x.recordUrl });
     return { id: i.id };
   }
+  if (what === "about") { const s = find(seats, b.id); Object.assign(s, { title: b.title ?? null, bio: b.bio ?? null }); return { id: s.id }; }
   if (what === "account") {
     const s = find(seats, b.id);
     if (b.open && !b.contactId) throw no(400, "person_required");
@@ -385,9 +423,14 @@ export function sampleBoardSave(what: string, b: Raw): Raw {
   }
   throw no(404, "not_found");
 }
+/** Who at WCF can be given what the board approved: for the Secretary only. */
+export function sampleOwners(me: Me): Raw {
+  if (!secretary(me)) throw no(403, "forbidden");
+  return { owners: mockStaff().staff.map(({ id: userId, name }) => ({ id: userId, name })) };
+}
 function done(me: Me, b: Raw): Raw {
   const t = find(tasks, b.id);
-  if (me && t.seatId !== me.id) throw no(404, "not_found");
+  if (!sees(me) && t.seatId !== me!.id) throw no(404, "not_found");
   t.doneOn = b.done ? t.doneOn ?? ymd(0) : null;
   if (b.done) t.answer = (b.answer as string | null) ?? null;
   return { id: t.id };
@@ -399,6 +442,7 @@ export function sampleBoardAct(what: string, me: SeatRow, b: Raw): void {
   if (what === "say") { once(b.saveKey, () => { const m = { id: id(), text: b.text, seatId: me.id, role: null, itemId: b.itemId ?? null, meetingId: b.meetingId ?? null, at: at(0) }; chat.push(m); return m.id; }); return; }
   if (what === "seen") { if (!me.seenAt || String(b.at) > me.seenAt) me.seenAt = String(b.at); return; }
   if (what === "done") { done(me, b); return; }
+  if (what === "bio") { me.bio = (b.bio as string | null) ?? null; return; }
   if (what === "plan" || what === "here" || what === "reply") {
     const m = meetingOf(b.id, me);
     if (what === "plan") { if (m.status !== "Planned") throw no(409, "changed"); place(m.id, me.id).plan = String(b.plan); return; }

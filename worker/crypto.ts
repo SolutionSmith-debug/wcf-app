@@ -48,8 +48,11 @@ function aesKey(b64: string): Promise<CryptoKey> {
 }
 
 /** AES-GCM encrypt; output = base64url(iv || ciphertext). */
-export async function seal(keyB64: string, plain: string): Promise<string> {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
+export const seal = (keyB64: string, plain: string): Promise<string> => sealWith(keyB64, plain, crypto.getRandomValues(new Uint8Array(12)));
+/** The same words always give the same seal, so a page that reads again still knows a record by the ref it has. The iv comes from the words themselves (keyed), so no two different ones share it. */
+export const sealSame = async (keyB64: string, label: string, plain: string): Promise<string> =>
+  sealWith(keyB64, plain, Uint8Array.from((await mac(keyB64, `iv ${label}`, plain)).slice(0, 24).match(/../g)!, (h) => parseInt(h, 16)));
+async function sealWith(keyB64: string, plain: string, iv: Uint8Array<ArrayBuffer>): Promise<string> {
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await aesKey(keyB64), enc.encode(plain)));
   const out = new Uint8Array(iv.length + ct.length);
   out.set(iv);

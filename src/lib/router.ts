@@ -98,8 +98,9 @@ export const MEETING_TABS = ["agenda", "roll", "votes", "actions", "minutes", "c
 export type MeetingTab = (typeof MEETING_TABS)[number];
 
 /** A board member's own pages: the board's tabs, one meeting and its tabs, or one review item. Records are sealed refs. */
-export const MY_BOARD_TABS = ["meetings", "items", "written", "chat"] as const;
-export const MY_MEETING_TABS = ["agenda", "votes", "actions", "minutes", "chat"] as const;
+export const MY_BOARD_TABS = ["meetings", "items", "written", "chat", "yours", "people"] as const;
+/** The roll call and the details are for whoever runs the meeting. */
+export const MY_MEETING_TABS = ["agenda", "roll", "votes", "actions", "minutes", "chat", "details"] as const;
 export type BoardPlace = { at: "board"; tab: (typeof MY_BOARD_TABS)[number] } | { at: "meeting"; ref: string; tab: (typeof MY_MEETING_TABS)[number] } | { at: "item"; ref: string };
 
 /** Member community for staff, one block to a tab (Seth, Dec 28 2026): the first three are Posts, the rest Setup. */
