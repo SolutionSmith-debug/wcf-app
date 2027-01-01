@@ -8,7 +8,7 @@ import { MAX, firstName, seatTitle, type BoardHome, type BoardPerson, type Board
 import { shortDate } from "../lib/format";
 import { onLink } from "../lib/router";
 import { useData } from "../lib/useData";
-import { memberApi, peerPhotoUrl } from "./api";
+import { memberApi, MY_PHOTO_URL, peerPhotoUrl } from "./api";
 import { MY_BOARD, boardSays as says } from "./board-door";
 import { Avatar, Message, useAction } from "./parts";
 
@@ -17,7 +17,9 @@ import { Avatar, Message, useAction } from "./parts";
  * photo and position at the top, a page with their own votes, meetings and tasks, and who else is on the board. The board reads each
  * other's title, bio and photo, and never an email address or a phone number.
  */
-const Face = ({ p }: { p: BoardPerson }) => <Avatar name={p.name} src={p.photo && peerPhotoUrl(p.photo)} />;
+/** Their own photo has its own address: nobody is let in to their own record by another member's way. */
+export const facePhoto = (p: Pick<BoardPerson, "photo" | "mine">): string | null => p.photo && (p.mine ? MY_PHOTO_URL : peerPhotoUrl(p.photo));
+const Face = ({ p }: { p: BoardPerson }) => <Avatar name={p.name} src={facePhoto(p)} />;
 const term = (p: BoardPerson): string => (p.termEnd ? `Term runs to ${shortDate(p.termEnd)}` : "");
 
 export function MyCard({ me, runs }: { me: BoardPerson; runs: string | null }) {

@@ -29,6 +29,7 @@ export function MeetingNow({ m, runs, reload, inCall, onCall }: { m: MeetingFull
   const at = m.startsAt ? Date.parse(m.startsAt) : NaN, canOpen = now >= at - 12 * HOUR && now <= at + 24 * HOUR, canHost = m.status === "In session" || (m.status === "Planned" && now >= at - 2 * HOUR && now <= at + 8 * HOUR);
   const to = (status: MeetingStatus) => () => api.step("status", { id: m.id, to: status });
   const btn = { onDone: () => void reload(), text: says };
+  const asked = m.zoomAsked && (m.status === "Planning" || m.status === "Planned"); // Zoom is set up before a meeting starts, never after
   const coming = m.attendance.filter((a) => a.plan === "Coming"), not = m.attendance.filter((a) => a.plan === "Not coming");
   const reopen = m.status === "Ended" && m.minutesStatus === "Draft" && m.minutesVersion === 0 && !!m.adjournedAt && now < Date.parse(m.adjournedAt) + 3 * HOUR;
   return (
@@ -42,7 +43,7 @@ export function MeetingNow({ m, runs, reload, inCall, onCall }: { m: MeetingFull
         <div className="row-actions">
           {onCall && api.host && m.zoom && canHost && !inCall && <HostZoom m={m} host={api.host} onCall={onCall} />}
           {m.status === "Planning" && <OpButton {...btn} label="Share it with the board" red confirm="Board members whose pages are open will see it and can say whether they’re coming. No email goes out." run={to("Planned")} disabled={!m.startsAt} />}
-          {m.status === "Planned" && <OpButton {...btn} label="Call it to order" red={canOpen} run={to("In session")} disabled={!canOpen} />}
+          {m.status === "Planned" && <OpButton {...btn} label="Call it to order" red={canOpen} confirm={m.zoomAsked && !m.zoom ? "Zoom isn’t set up yet, and it can’t be added once the meeting is in session. Call it to order anyway?" : undefined} run={to("In session")} disabled={!canOpen} />}
           {m.status === "In session" && <OpButton {...btn} label="End the meeting" confirm="This notes the time it adjourned. Votes can’t be opened after it." run={to("Ended")} />}
           {reopen && <OpButton {...btn} label="Open it again" confirm="Only for a meeting that was ended by mistake." run={to("In session")} />}
           {(m.status === "Planning" || m.status === "Planned") && <ZoomSetUp m={m} btn={btn} />}
@@ -52,9 +53,9 @@ export function MeetingNow({ m, runs, reload, inCall, onCall }: { m: MeetingFull
       )}
       {runs && m.status === "Planning" && !m.startsAt && <p className="hint">Set the day and time under Details first.</p>}
       {runs && m.status === "Planned" && !canOpen && <p className="hint">It can be called to order from 12 hours before it starts.</p>}
-      {!staff && runs && m.zoomAsked && <p className="hint">WCF staff have been asked to {m.zoom ? "give Zoom the new time. The link still works." : "set up Zoom. The link shows here once it’s ready."}</p>}
+      {!staff && runs && asked && <p className="hint">WCF staff have been asked to {m.zoom ? "give Zoom the new time. The link still works." : "set up Zoom. The link shows here once it’s ready."}</p>}
       {!staff && runs && m.zoom && canHost && !inCall && <p className="hint">Nobody has to start Zoom: the first person to join opens it.</p>}
-      {staff && runs && m.zoomAsked && <p className="hint">Asked for from the Chair’s or the Secretary’s own page: {m.zoom ? "give Zoom the new time" : "set up Zoom"}.</p>}
+      {staff && runs && asked && <p className="hint">Asked for from the Chair’s or the Secretary’s own page: {m.zoom ? "give Zoom the new time" : "set up Zoom"}.</p>}
       {staff && m.zoomLink && isJoinLink(m.zoomLink) && m.status !== "Ended" && m.status !== "Cancelled" && (
         <p className="row-meta">Zoom: <a className="link-btn" href={m.zoomLink} target="_blank" rel="noopener noreferrer">Join as a guest</a>{m.zoomPass && <> Passcode {m.zoomPass}.</>}</p>
       )}
