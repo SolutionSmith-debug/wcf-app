@@ -209,7 +209,9 @@ private class WCF_AppToolsTest {
         List<Object> found = (List<Object>) call(crew, 'POST', 'find', null, ask).get('events');
         System.assertEquals(1, found.size(), JSON.serialize(found));
         System.assertEquals('ZZTEST Findme open', ((Map<String, Object>) found[0]).get('name'));
-        System.assertEquals(0, ((List<Object>) call(plain, 'POST', 'find', null, ask).get('events')).size());
+        Boolean byProfile;   // Production's admin profile opens the notes by itself
+        System.runAs(plain) { byProfile = Schema.sObjectType.WCF_Event_Note__c.isAccessible(); }
+        System.assertEquals(byProfile ? 1 : 0, ((List<Object>) call(plain, 'POST', 'find', null, ask).get('events')).size());
     }
 
     @IsTest static void timelineForAVolunteerWhoGives() {
