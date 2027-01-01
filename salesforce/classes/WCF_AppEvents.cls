@@ -58,10 +58,14 @@ global with sharing class WCF_AppEvents {
         + 'GW_Volunteers__Volunteer_Job__c, GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__c, '
         + 'GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__r.Name FROM GW_Volunteers__Volunteer_Hours__c ';
 
+    /** Volunteers and their events are community relations' work: another program's track gets none of it, names included. */
+    static Boolean notTheirs() { return WCF_AppTracks.closed(WCF_AppTracks.COMMUNITY); }
+
     @HttpGet
     global static void doGet() {
         RestRequest req = RestContext.request;
         try {
+            if (notTheirs()) { send(403, err('forbidden')); return; }
             String r = route(req.requestURI);
             if (r == 'events') { send(200, eventList()); return; }
             if (r == 'event') {
@@ -92,6 +96,7 @@ global with sharing class WCF_AppEvents {
         RestRequest req = RestContext.request;
         Savepoint sp = Database.setSavepoint();
         try {
+            if (notTheirs()) { send(403, err('forbidden')); return; }
             String r = route(req.requestURI);
             if (!new Set<String>{ 'checkin', 'undo', 'checkout', 'hours', 'hoursall', 'walkin', 'log', 'people' }.contains(r)) { send(404, err('not_found')); return; }
             Map<String, Object> body;

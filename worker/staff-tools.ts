@@ -1,7 +1,7 @@
 // Staff tools: /api/tools/*. Every Salesforce call runs AS THE SIGNED-IN STAFF USER through the Apex class
 // WCF_AppTools, so their own profile, permission sets and sharing decide what they see and change.
 //
-//   POST /find                 {q}  the quick search key (/ or Ctrl+K): people, cohorts and dogs by name
+//   POST /find                 {q}  the quick search key (/ or Ctrl+K): people, cohorts, dogs and events by name
 //   GET  /since                     "since you were last here": what changed in Salesforce since the user's last visit
 //   POST /since/seen                start "since" from now
 //   GET  /timeline/:id              one person's timeline (Salesforce, plus their app account from D1)
@@ -21,7 +21,7 @@ import { mockMyTrack, myTrack } from "./my-track";
 import { apex, OWN_RECORD, SalesforceError } from "./salesforce";
 import { audit, now } from "./session";
 import {
-  SINCE_KEYS, STAGE_FROM, STAGE_TO, TIMELINE_KINDS,
+  SINCE_KEYS, STAGE_FROM, STAGE_TO, TIMELINE_KINDS, TIMELINE_PAGES,
   type AddressCheck, type FindData, type SinceData, type SinceItem, type SinceKey, type StageRules, type TimelineData, type TimelineEvent,
 } from "./tools-types";
 import { checkAddress, UspsError, verdictFrom, type PlainAddress } from "./usps";
@@ -68,7 +68,11 @@ export function cleanFind(x: unknown, instanceUrl: string): FindData {
         salesforceUrl: handlerId ? null : `${instanceUrl}/lightning/r/Dog__c/${encodeURIComponent(id)}/view`,
       }];
     }).slice(0, 8),
-    hidden: known(o.hidden, ["cohorts", "dogs", "handlers"]),
+    events: list(o.events).flatMap((c) => {
+      const id = idOf(c.id), name = line(c.name, 120);
+      return id && name ? [{ id, name, start: ymd(c.start) }] : [];
+    }).slice(0, 8),
+    hidden: known(o.hidden, ["cohorts", "dogs", "handlers", "events"]),
   };
 }
 
@@ -104,7 +108,7 @@ export function cleanSince(x: unknown, since: number, first: boolean, capped: bo
   };
 }
 
-const TIMELINE_HIDDEN = ["interest", "checkins", "due", "class", "certificate", "dog", "placements", "removals", "outreach", "emails", "events", "hours", "gifts"];
+const TIMELINE_HIDDEN = ["interest", "checkins", "due", "class", "certificate", "dog", "placements", "sessions", "removals", "outreach", "emails", "events", "hours", "gifts"];
 
 /** Newest first. A day ("2026-12-21") sorts just after that day's times, as in WCF_AppTools. */
 const newestFirst = (a: TimelineEvent, b: TimelineEvent) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0);
@@ -127,7 +131,8 @@ export function cleanTimeline(x: unknown, id: string): TimelineData {
       const kind = TIMELINE_KINDS.find((k) => k === e.kind);
       const title = line(e.title, 200);
       if (!at || !kind || !title) return [];
-      return [{ at, kind, title, detail: lineOrNull(e.detail, 500), by: lineOrNull(e.by, 120), upcoming: e.upcoming === true, cohortId: idOf(e.cohortId) }];
+      const page = TIMELINE_PAGES.find((p) => p === e.page), pageId = idOf(e.pageId);
+      return [{ at, kind, title, detail: lineOrNull(e.detail, 500), by: lineOrNull(e.by, 120), upcoming: e.upcoming === true, cohortId: idOf(e.cohortId), opens: page && pageId ? { page, id: pageId } : null }];
     }).slice(0, 300).sort(newestFirst),
     hidden: known(o.hidden, TIMELINE_HIDDEN),
   };
@@ -147,7 +152,7 @@ export function eastern(isoTime: string | null): string | null {
 /** The person's app account, from the app's own records (no Salesforce data). */
 export function accountEvents(a: AccountStatus): TimelineEvent[] {
   const ev = (at: string | null, title: string): TimelineEvent[] =>
-    at ? [{ at, kind: "account", title, detail: null, by: null, upcoming: false, cohortId: null }] : [];
+    at ? [{ at, kind: "account", title, detail: null, by: null, upcoming: false, cohortId: null, opens: null }] : [];
   if (a.state === "active") return [...ev(eastern(a.since), "Made an account in the WCF app"), ...ev(eastern(a.lastSignIn), "Last signed in to the WCF app")];
   if (a.state === "invited") return ev(eastern(a.since), "Invited to make an account in the WCF app");
   if (a.state === "review") return ev(eastern(a.since), "App invitation waiting for staff to check");
@@ -181,17 +186,18 @@ const SAMPLE_COHORTS = [
   { id: "a0YSAMPLE000003", name: "Cohort 3", status: "Completed", start: null },
 ];
 const SAMPLE_DOGS = [
-  { id: "a0TSAMPLE000001", name: "Sample Rex", handlerId: "003SAMPLE0000002", handlerName: "Dana Whitfield" },
-  { id: "a0TSAMPLE000002", name: "Sample Belle", handlerId: "003SAMPLE0000001", handlerName: "Jordan Reyes" },
-  { id: "a0TSAMPLE000003", name: "Sample Scout", handlerId: null, handlerName: null },
+  { id: "a0XSAMPLE0000102", name: "Sample Rex", handlerId: "003SAMPLE0000002", handlerName: "Dana Whitfield" },
+  { id: "a0XSAMPLE0000101", name: "Sample Belle", handlerId: "003SAMPLE0000001", handlerName: "Jordan Reyes" },
+  { id: "a0XSAMPLE0009003", name: "Sample Scout", handlerId: null, handlerName: null },
 ];
+const SAMPLE_EVENTS = [{ id: "701SAMPLE000006AAA", name: "Sample Park Cleanup", start: "2026-11-14" }];
 function mockFind(q: string): FindData {
   const t = q.toLowerCase();
   const holds = (name: string) => (t.length === 1 ? name.toLowerCase().startsWith(t) : name.toLowerCase().includes(t));
   // Sample people have made-up ids that the check on real ones drops, so they are added after it.
   return { ...cleanFind({
     query: q,
-    cohorts: SAMPLE_COHORTS.filter((c) => holds(c.name)), dogs: SAMPLE_DOGS.filter((d) => holds(d.name)), hidden: [],
+    cohorts: SAMPLE_COHORTS.filter((c) => holds(c.name)), dogs: SAMPLE_DOGS.filter((d) => holds(d.name)), events: SAMPLE_EVENTS.filter((d) => holds(d.name)), hidden: [],
   }, "https://example.invalid"), people: mockSearch(q).people.slice(0, 8) };
 }
 
@@ -248,8 +254,8 @@ function mockTimeline(id: string): TimelineData {
   const gives = id.endsWith("4");
   if (gives) {
     events.push(
-      { at: day(-12), kind: "volunteer", title: "Sample Pantry Day", detail: "Signed up", upcoming: true },
-      { at: day(1), kind: "volunteer", title: "Signed up for Sample Pantry Day" },
+      { at: day(-12), kind: "volunteer", title: "Sample Park Cleanup", detail: "Signed up", upcoming: true, page: "event", pageId: "701SAMPLE000006AAA" },
+      { at: day(1), kind: "volunteer", title: "Signed up for Sample Park Cleanup", page: "event", pageId: "701SAMPLE000006AAA" },
       { at: day(41), kind: "volunteer", title: "Volunteered 3.5 hours", detail: "Sample Fall Pantry" },
       { at: day(96), kind: "volunteer", title: "Volunteered 2 hours", detail: "Sample Dog Walk" },
       { at: day(25), kind: "gift", title: "Gave $50" },
@@ -258,6 +264,9 @@ function mockTimeline(id: string): TimelineData {
     );
   }
   const k9 = mockK9().open.find((a) => a.personId === id);
+  if (k9) events.push({ at: day(30), kind: "dog", title: "Service dog application started", page: "application", pageId: k9.id });
+  const dog = SAMPLE_DOGS.find((d) => d.handlerId === id);
+  if (dog) events.push({ at: day(20), kind: "dog", title: `Matched with ${dog.name}`, detail: "Active", page: "dog", pageId: dog.id });
   return cleanTimeline({
     asOf: new Date().toISOString(), today: new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }),
     person: { id, name: p.person.name },
