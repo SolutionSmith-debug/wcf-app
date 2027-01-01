@@ -43,12 +43,14 @@ public without sharing class WCF_GrantFacts {
         return out;
     }
 
-    /** People with a military branch on their record. Null when they, or those with only another service, are too few to say. */
+    /**
+     * People with a military branch on their record. Null when they, or everyone else who was served, are too few to say: next to how many
+     * were served, the number would point to someone. Everyone else is first responders and people with no service on their record together.
+     */
     static Integer veterans(Set<Id> who) {
-        Integer n = 0, others = 0;
-        for (Contact c : [SELECT Branch_or_Service__c FROM Contact WHERE Id IN :who AND Branch_or_Service__c != null])
-            if (isVeteran(c.Branch_or_Service__c)) n++; else others++;
-        return few(n) || few(others) ? null : n;
+        Integer n = 0;
+        for (Contact c : [SELECT Branch_or_Service__c FROM Contact WHERE Id IN :who AND Branch_or_Service__c != null]) if (isVeteran(c.Branch_or_Service__c)) n++;
+        return few(n) || few(who.size() - n) ? null : n;
     }
     @TestVisible static Boolean isVeteran(String picked) {
         for (String p : picked.split(';')) if (MILITARY.contains(p)) return true;
