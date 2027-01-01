@@ -279,6 +279,44 @@ describe("sending it", () => {
     ready();
     expect((await b.post(`${P}/submit`)).body).toMatchObject({ status: "paying" });
   });
+  it("with a fee code and refused over no question: they are told, it is logged, and staff get one email that names nobody", async () => {
+    const mails = async () => (await env.DB.prepare("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'refused-application'").first<{ n: number }>())!.n;
+    const staff = { ...e, STAFF_ALERT_TO: "admin@example.org" };
+    const b = await member();
+    ready({ ...GOOD, waiverCode: "FREE" });
+    sf.refuses = { error: "cant_save", questions: ["somethingElse"], why: "Test trigger: no access to Test Object" };
+    expect(await b.post(`${P}/submit`)).toEqual({ status: 409, body: { error: "cant_save", problems: [], listed: true } });
+    expect(sf.of(CONTACT_A)).toMatchObject({ status: "draft", why: "Test trigger: no access to Test Object" });
+    // Still theirs to change and send.
+    expect((await b.go(P).then((r) => r.json<{ status: string; answers: unknown }>()))).toMatchObject({ status: "draft", answers: { name: "Ann" } });
+    sf.of(CONTACT_A).stuck = new Date(Date.now() - 12 * 60_000).toISOString();
+    await settlePayments(staff);
+    await settlePayments(staff);
+    expect(await mails()).toBe(1);
+    const held = (await readOutbox(staff)).find((m) => m.subject.includes("couldn't be sent"))!;
+    expect(held).toMatchObject({ to: "admin@example.org", subject: "WCF app: a service dog application couldn't be sent" });
+    expect(held.text).toContain("No fee was taken");
+    expect(held.text).not.toMatch(/Ann|003WK|FREE|Test trigger|Test Object/);
+    const log = JSON.stringify((await env.DB.prepare("SELECT * FROM audit_log").all()).results);
+    expect(log.match(/sent with a fee code, but it would not save/g)).toHaveLength(1);
+    expect(log).not.toMatch(/Test trigger|FREE/);
+    // Put right: it goes in, and it is off the list.
+    sf.refuses = null;
+    expect((await b.post(`${P}/submit`)).body).toMatchObject({ status: "submitted" });
+    expect(sf.of(CONTACT_A).stuck).toBeNull();
+  });
+  it("refused over no question before the card page: nothing is charged, and staff hear of it the same way", async () => {
+    const b = await member();
+    ready();
+    sf.refuses = { error: "cant_save", questions: [], why: "Test refusal" };
+    expect(await b.post(`${P}/submit`)).toEqual({ status: 409, body: { error: "cant_save", problems: [], listed: true } });
+    expect(st.seen).toHaveLength(0);
+    expect(sf.of(CONTACT_A)).toMatchObject({ status: "draft", why: "Test refusal" });
+    // When it can't be put on staff's list, they aren't told it was.
+    vi.restoreAllMocks();
+    outside((u, init) => (u.pathname.endsWith("/refused") ? json({ error: "server_error" }, 500) : sf.answer(u, init) ?? st.answer(u, init)));
+    expect(await b.post(`${P}/submit`)).toEqual({ status: 409, body: { error: "cant_save", problems: [] } });
+  });
   it("a trial Salesforce doesn't answer opens no card page either", async () => {
     const b = await member();
     ready();

@@ -106,8 +106,8 @@ export interface OutreachVolunteer {
   tasks: StaffTask[]; done: { id: string; title: string; fromWcf: boolean; inquiry: boolean; doneOn: string; note: string | null }[]; moreDone: number;
   entries: (OutreachEntry & { id: string; handledBy: string | null })[]; moreEntries: number; totals: OutreachTotals; today: string;
 }
-/** Who has an inquiry now, or who it could go to. stays = it can't be handed over. */
-export interface HandOver { id: string; stays: boolean; volunteers: { personId: string; name: string }[]; holder: { task: string; personId: string; name: string; since: string | null; due: string | null } | null }
+/** Who has an inquiry now, or who it could go to. stays = it can't be handed over. message = the person's words, just as the volunteer reads them. */
+export interface HandOver { id: string; stays: boolean; message: string | null; volunteers: { personId: string; name: string }[]; holder: { task: string; personId: string; name: string; since: string | null; due: string | null } | null }
 
 export interface TaskInput { title: string; details: string | null; due: string | null }
 

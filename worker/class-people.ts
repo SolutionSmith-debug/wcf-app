@@ -7,8 +7,8 @@
 //   GET /answers/:id   what they answered on their newest intake
 //
 // :id is the person's place in the class, never a Contact. Runs as the signed-in staff member through WCF_AppClassPeople, which
-// alone decides who may see what: scores are for the Class facilitator track and the approved score viewer; contact details, the
-// intake's answers and where a high-risk follow-up stands are for that track only (Seth, Dec 28 2026). Never someone's own record.
+// alone decides who may see what: scores are for the Class facilitator and Resiliency tracks and the approved score viewer; contact
+// details, the intake's answers and where a high-risk follow-up stands are for those two tracks only (Seth, Dec 28 2026). Never someone's own record.
 // Each look at a person, at scores and at answers goes in the activity log: whose record and how it went, never a
 // score, an answer or a word anyone wrote. Read only. Never an agent tool, no export.
 

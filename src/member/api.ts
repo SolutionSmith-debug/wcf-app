@@ -17,7 +17,7 @@ import type { OwnAnswers } from "../lib/about-you";
 import type { DogInsurance, MemberTags, TagPart, TagText } from "../lib/dog-tag";
 import type { FromWcf } from "../lib/reach";
 import type { FeedbackSend, MemberFeedback } from "../lib/feedback";
-import type { BookingWant, MemberBookings, MemberBookingSaved } from "../lib/booking";
+import type { BookingAgain, BookingWant, MemberBookings, MemberBookingSaved } from "../lib/booking";
 import type { CommandLevel, PracticeLog, PracticeSession } from "../lib/practice";
 import type { WhereFound } from "../lib/training-weather";
 import type { Lesson } from "../lib/training-types";
@@ -148,11 +148,10 @@ export const memberApi = {
   /** One dog food by its barcode, from Open Pet Food Facts. */
   dogFood: (code: string) => post<DogFoodAnswer>("/dog-food", { code }),
   handbook: () => send<DogHandbook>("/api/member/handler/handbook"),
-  /** Calls with WCF: what can be booked, and what they have. Each change answers with all of it. */
+  /** Calls with WCF: what they can ask for, and what they have. Each change answers with all of it. */
   booking: () => send<MemberBookings>("/api/member/booking"),
-  bookingTimes: (of: { kind: string } | { booking: string }) => post<{ times: string[] }>("/booking/times", of),
   book: (v: BookingWant) => postOnce<MemberBookingSaved>("/booking", { ...v }),
-  moveBooking: (ref: string, startsAt: string) => post<MemberBookingSaved>(`/booking/${encodeURIComponent(ref)}/move`, { startsAt }),
+  bookAgain: (ref: string, v: BookingAgain) => post<MemberBookingSaved>(`/booking/${encodeURIComponent(ref)}/again`, { ...v }),
   cancelBooking: (ref: string) => post<MemberBookingSaved>(`/booking/${encodeURIComponent(ref)}/cancel`, {}),
   /** A bug report, feedback or a suggestion, and what they sent before. */
   feedback: () => send<MemberFeedback>("/api/member/feedback"),
@@ -371,10 +370,9 @@ export function memberError(e: unknown): string {
   if (!(e instanceof ApiError)) return "We can't reach WCF right now. Check your internet connection and try again.";
   switch (e.code) {
     case "enough": return "That's the most you can send in one day. Try again tomorrow, or email info@warriorschoice.org.";
-    case "booking_taken": return "That time isn't open any more. Pick another one.";
     case "booking_no_phone": return "Add your phone number first, so WCF can call you.";
-    case "booking_already": return "You already have one of these booked. Move it or cancel it instead.";
-    case "booking_enough": return "You have as many calls booked as you can at one time. Cancel one to book another.";
+    case "booking_already": return "You already have one of these. Change it or cancel it instead.";
+    case "booking_enough": return "You have as many calls open as you can at one time. Cancel one to ask for another.";
     case "booking_closed": return "WCF isn't taking bookings for that right now. Pick something else.";
     case "booking_changed": return "This booking has changed since you opened the page. Refresh the page to see where it stands.";
     case "booking_started": return "It's too late to change this one here. Email info@warriorschoice.org instead.";
@@ -434,7 +432,9 @@ export function memberError(e: unknown): string {
     case "waiver_refused": return "That waiver code can't be used. Check it, or clear it and pay the fee.";
     case "pay_off": return "Card payments aren't switched on here yet. Your application is saved.";
     case "pay_unavailable": return "The card page didn't answer. Your application is saved. Reload this page to see where it stands.";
-    case "cant_save": return "WCF's records wouldn't take your application, so it hasn't been sent and you haven't been charged. Your answers are still here. If they look right, email info@warriorschoice.org and we'll sort it out.";
+    case "cant_save": return e.body.listed === true
+      ? "WCF's records wouldn't take your application, so it hasn't been sent and you haven't been charged. Your answers are still here, and WCF staff have it on their list now. You can try sending it again later, or email info@warriorschoice.org."
+      : "WCF's records wouldn't take your application, so it hasn't been sent and you haven't been charged. Your answers are still here. If they look right, email info@warriorschoice.org and we'll sort it out.";
     case "incomplete": return "Some answers still need finishing.";
     case "not_set_up": return "Member accounts aren't open yet.";
     case "not_yet": return "That session hasn't ended yet. You can rate it once it has.";

@@ -1,6 +1,6 @@
 import { CONTACT_EMAIL } from "../legal/links";
-import { momentOver, momentText } from "../lib/booking";
-import type { MemberEvent } from "../lib/member-events";
+import { bookingStands, momentText } from "../lib/booking";
+import type { MemberEvent, MemberMe } from "../lib/member-events";
 import { onLink } from "../lib/router";
 import { memberApi } from "./api";
 import { DateTile, when } from "../components/events/EventFace";
@@ -24,7 +24,7 @@ export interface BoardRead { data: BoardMe | null; problem: "off" | "down" | nul
  * experience that isn't necessarily resiliency program focused"): what they've said yes to, what's coming up, and ways
  * to help and give. Nothing here comes from a program or a health record.
  */
-export function SupporterHome({ firstName, outreach, onEnd, applyOpen, board, times }: { firstName: string | null; outreach: boolean; onEnd: (why: string) => void; applyOpen: boolean; /** What waits on them as a member of WCF’s board. */ board: BoardRead; times: boolean }) {
+export function SupporterHome({ firstName, outreach, onEnd, applyOpen, application, board, times }: { firstName: string | null; outreach: boolean; onEnd: (why: string) => void; applyOpen: boolean; /** Theirs is started, or WCF asked them for it. */ application: MemberMe["application"]; /** What waits on them as a member of WCF’s board. */ board: BoardRead; times: boolean }) {
   const ev = useEvents(onEnd);
   const next = ev.events?.find((e) => e.going);
   // The featured ones first, then the soonest.
@@ -33,6 +33,7 @@ export function SupporterHome({ firstName, outreach, onEnd, applyOpen, board, ti
     <>
       <h1>{firstName ? `Hello, ${firstName}` : "Hello"}</h1>
       <NewMessage onEnd={onEnd} />
+      {applyOpen && application && <Application started={application === "started"} />}
       <FromBoard read={board} />
       {times && <Calls onEnd={onEnd} />}
       {outreach && <Outreach onEnd={onEnd} />}
@@ -44,10 +45,21 @@ export function SupporterHome({ firstName, outreach, onEnd, applyOpen, board, ti
       <section className="panel" aria-labelledby="programs-h">
         <div className="panel-head"><h2 id="programs-h">WCF&rsquo;s programs</h2></div>
         <p>Are you a veteran or first responder? WCF&rsquo;s programs start with the seven-week Resiliency Program. <OutLink className="go" href={RESILIENCY}>Read about it on WCF&rsquo;s website</OutLink></p>
-        {applyOpen && <p>Applying for a service dog? <a className="go" href="/member/apply" onClick={onLink}>Start or continue your application</a></p>}
+        {applyOpen && !application && <p>Applying for a service dog? <a className="go" href="/member/apply" onClick={onLink}>Start or continue your application</a></p>}
       </section>
       <p className="hint">Questions? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
     </>
+  );
+}
+
+/** Someone WCF asked to apply for a service dog, or who started to. Anyone else finds it under WCF's programs, below. */
+function Application({ started }: { started: boolean }) {
+  return (
+    <section className="panel" aria-labelledby="apply-h">
+      <div className="panel-head"><h2 id="apply-h">Your service dog application</h2></div>
+      <p>Fill it in a little at a time. We save your answers as you go.</p>
+      <p><a className="btn-red" href="/member/apply" onClick={onLink}>{started ? "Go on with your application" : "Start your application"}</a></p>
+    </section>
   );
 }
 
@@ -77,16 +89,19 @@ function FromBoard({ read }: { read: BoardRead }) {
   );
 }
 
-/** A call they booked, or the way to book one. Nothing when WCF has nothing to book. */
+/** Their calls with WCF, or the way to ask for one. Nothing when WCF has nothing to book. */
 function Calls({ onEnd }: { onEnd: (why: string) => void }) {
   const { data } = useMemberRead(memberApi.booking, onEnd);
-  const b = (data?.bookings ?? []).filter((x) => !momentOver(x)).sort((x, y) => x.startsAt.localeCompare(y.startsAt));
+  const b = (data?.bookings ?? []).filter((x) => bookingStands(x));
   if (!data || (b.length === 0 && data.kinds.length === 0)) return null;
   return (
     <section className="panel" aria-labelledby="calls-h">
       <div className="panel-head"><h2 id="calls-h">Talk with WCF</h2></div>
-      {b.map((x) => <p key={x.ref}>{x.off ? <>WCF called off {x.name}, which was on {momentText(x.startsAt)}.</> : <><strong>{x.name}</strong>: {momentText(x.startsAt)}.</>}</p>)}
-      <p><a className="go" href="/member/book" onClick={onLink}>{b.length ? "See or change your bookings" : "Book a time with WCF"}</a></p>
+      {b.map((x) => (
+        <p key={x.ref}><strong>{x.name}</strong>: {x.state === "asked" ? "waiting for WCF to set a day and time." : !x.startsAt ? "WCF couldn’t set a time. Ask again with other times."
+          : x.state === "off" ? `WCF called this off. It was on ${momentText(x.startsAt)}.` : `${momentText(x.startsAt)}${x.who ? `, with ${x.who} from WCF` : ""}.`}</p>
+      ))}
+      <p><a className="go" href="/member/book" onClick={onLink}>{b.length ? "See or change your calls" : "Book a time with WCF"}</a></p>
     </section>
   );
 }

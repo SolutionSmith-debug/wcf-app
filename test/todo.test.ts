@@ -274,19 +274,24 @@ describe("who may ask", () => {
     for (const [track, own] of Object.entries(want)) {
       const mock = makeEnv({ DEV_MOCK: "1", DEV_MOCK_TRACK: track });
       const d = await (await call(mock, `${LOCAL}/api/todo`, { cookie: cookieFrom(await call(mock, `${LOCAL}/auth/login?return=/work`)) })).json<TodoData>();
-      expect(d.areas.filter((a) => a !== "followups").sort(), track).toEqual(["asks", "bookings", "approvals", "approved", ...own].sort());
+      expect(d.areas.filter((a) => a !== "followups").sort(), track).toEqual(["asks", "bookings", "meetings", "approvals", "approved", ...own].sort());
       expect([d.tracks, d.work.every((w) => w.track === track), d.shop], track).toEqual([[track], true, track === "community"]);
     }
   });
 });
 
-describe("a paid application that hasn't saved", () => {
+describe("an application that hasn't saved", () => {
   it("names the person and what Salesforce refused, under Service dog, and nothing else", () => {
     const [row] = cleanTodo({ areas: { paidApps: [{ id: id(30), personId: PERSON, who: "Pat Paid", why: "Invalid email address: Vet Email", since: etDay(-1), answers: "SECRET", ref: "cs_test_SECRET" }] } }).items;
     expect(row).toMatchObject({ area: "paidApps", title: "Pat Paid", href: `/person/${PERSON}`, since: etDay(-1) });
     expect(row.detail).toContain("Salesforce said: Invalid email address: Vet Email");
     expect(JSON.stringify(row)).not.toContain("SECRET");
     expect(TODO_AREAS.paidApps.track).toBe("k9");
+    expect(row.detail).toContain("Paid the fee");
+  });
+  it("says so when no fee was taken", () => {
+    const [row] = cleanTodo({ areas: { paidApps: [{ id: id(30), personId: PERSON, who: "Pat Free", why: "Test refusal", since: etDay(-1), paid: false }] } }).items;
+    expect(row.detail).toBe("Pressed Send, but the application wouldn’t go in. No fee was taken. Salesforce said: Test refusal");
   });
 });
 

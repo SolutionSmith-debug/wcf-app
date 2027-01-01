@@ -26,7 +26,7 @@ global with sharing class WCF_AppTodo {
     /** Every area this class can answer for, in no special order: the app sorts them. */
     public static final List<String> AREAS = new List<String>{
         'asks', 'approvals', 'approved', 'boardActions', 'boardNotes', 'boardMeetings', 'formErrors', 'binders', 'missedSessions', 'recordings', 'weeklyChecks', 'classQuestions', 'classRecords', 'quizzes', 'dogQuestions', 'uploads', 'sessions', 'heats', 'paidApps',
-        'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck', 'registrations', 'cards', 'invoices', 'feedback', 'social', 'bookings', 'volunteerOutreach'
+        'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck', 'registrations', 'cards', 'invoices', 'feedback', 'social', 'bookings', 'meetings', 'volunteerOutreach'
     };
     /** The app's name for a track, and the custom permission of whoever manages it. */
     public static final Map<String, String> TRACK_PERMS = new Map<String, String>{
@@ -116,6 +116,7 @@ global with sharing class WCF_AppTodo {
         if (k == 'feedback') return WCF_AppFeedback.waiting();
         if (k == 'social') return WCF_AppSocial.waiting();
         if (k == 'bookings') return WCF_AppBookings.waiting();
+        if (k == 'meetings') return WCF_Schedules.waiting();
         if (k == 'volunteerOutreach') return WCF_AppOutreachVolunteers.waiting();
         if (k == 'invoices') return WCF_AppInvoices.waiting();
         return giftCheck();
@@ -410,13 +411,14 @@ global with sharing class WCF_AppTodo {
     static final Records SYS = new Records();
     /** Community posts and unsent applications are private records: read in system mode, only after the check in rowsFor. */
     without sharing class Records {
-        /** Service dog applications whose fee is paid and that wouldn't save (WCF_MemberApplication). Who, since when and what Salesforce refused, never an answer. */
+        /** Service dog applications that wouldn't save (WCF_MemberApplication): the fee paid, or not sent at all. Who, since when and what Salesforce refused, never an answer. */
         List<Object> paidApps() {
             List<Object> rows = new List<Object>();
-            for (WCF_App_Draft__c d : [SELECT Id, Contact__c, Contact__r.Name, Stuck_Since__c, Stuck_Why__c FROM WCF_App_Draft__c
-                    WHERE Status__c = :WCF_MemberApplication.PAYING AND Stuck_Since__c != null ORDER BY Stuck_Since__c LIMIT :MAX_ROWS]) {
+            for (WCF_App_Draft__c d : [SELECT Id, Contact__c, Contact__r.Name, Status__c, Stuck_Since__c, Stuck_Why__c FROM WCF_App_Draft__c
+                    WHERE Status__c IN (:WCF_MemberApplication.PAYING, :WCF_MemberApplication.DRAFT) AND Stuck_Since__c != null ORDER BY Stuck_Since__c LIMIT :MAX_ROWS]) {
                 if (WCF_AppSafety.isOwn(d.Contact__c)) continue;
-                rows.add(new Map<String, Object>{ 'id' => d.Id, 'personId' => d.Contact__c, 'who' => d.Contact__r.Name, 'why' => d.Stuck_Why__c, 'since' => day(d.Stuck_Since__c) });
+                rows.add(new Map<String, Object>{ 'id' => d.Id, 'personId' => d.Contact__c, 'who' => d.Contact__r.Name, 'why' => d.Stuck_Why__c, 'since' => day(d.Stuck_Since__c),
+                    'paid' => d.Status__c == WCF_MemberApplication.PAYING });
             }
             return rows;
         }

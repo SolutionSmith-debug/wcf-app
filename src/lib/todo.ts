@@ -10,7 +10,7 @@ import type { WorkItem } from "./types";
  * are assigned to, or by role.
  */
 export const TODO_TRACKS = [
-  /** What another staff member asked for in Team chat, and the times members booked: with them, or with what they look after. Always first. */
+  /** What other staff asked them for in Team chat or to a meeting, and the calls members asked for or have with them. Always first. */
   { key: "team", label: "Asked of you" },
   { key: "resiliency", label: "Resiliency" },
   { key: "k9", label: "Service dog" },
@@ -24,7 +24,8 @@ interface AreaInfo { track: TodoTrack; label: string; one: string; many: string;
 /** Each kind of work: its track, what it is called (as a heading, and after a number), and the page where it is done. In the order shown when nothing is late. */
 const AREAS = {
   asks: { track: "team", label: "Asks in Team chat", one: "ask in Team chat", many: "asks in Team chat", page: "Team chat", href: "/team-chat?show=me" },
-  bookings: { track: "team", label: "Bookings", one: "booking today or to finish", many: "bookings today or to finish", page: "Bookings", href: "/calendar?tab=bookings" },
+  bookings: { track: "team", label: "Bookings", one: "call to set, today or to finish", many: "calls to set, today or to finish", page: "Bookings", href: "/calendar?tab=bookings" },
+  meetings: { track: "team", label: "Meetings to answer", one: "meeting to answer", many: "meetings to answer", page: "Meetings", href: "/calendar?tab=meetings" },
   followups: { track: "resiliency", label: "Follow-ups", one: "follow-up", many: "follow-ups", page: "All follow-ups", href: "/work?filter=all" },
   unreached: { track: "resiliency", label: "Couldn’t reach them", one: "person we couldn’t reach", many: "people we couldn’t reach", page: "everyone we couldn’t reach", href: "/work?filter=unreached" },
   accounts: { track: "resiliency", label: "App accounts to approve", one: "app account to approve", many: "app accounts to approve", page: "Participants", href: "/people#accounts" },
@@ -36,7 +37,7 @@ const AREAS = {
   classRecords: { track: "resiliency", label: "Class records", one: "class record to file or check", many: "class records to file or check", page: "Class records", href: "/resiliency/records" },
   leaderboard: { track: "resiliency", label: "Leaderboard results to check", one: "leaderboard result to check", many: "leaderboard results to check", page: "Member fitness", href: "/fitness?tab=leaderboard" },
   binders: { track: "resiliency", label: "Binders to mail", one: "binder to mail", many: "binders to mail", page: "Resiliency", href: "/resiliency#binders" },
-  paidApps: { track: "k9", label: "Paid applications that haven’t saved", one: "paid application that hasn’t saved", many: "paid applications that haven’t saved", page: "Service dog", href: "/service-dog" },
+  paidApps: { track: "k9", label: "Applications that haven’t saved", one: "application that hasn’t saved", many: "applications that haven’t saved", page: "Service dog", href: "/service-dog" },
   quizzes: { track: "k9", label: "Quiz answers to mark", one: "quiz answer to mark", many: "quiz answers to mark", page: "Handler training", href: "/training#to-mark" },
   sessions: { track: "k9", label: "One-on-one sessions", one: "one-on-one session to set or write up", many: "one-on-one sessions to set or write up", page: "One-on-one sessions", href: "/training/one-on-one" },
   dogQuestions: { track: "k9", label: "Handlers’ questions to answer", one: "handler’s question to answer", many: "handlers’ questions to answer", page: "Handler questions", href: "/workbook?side=dogs" },

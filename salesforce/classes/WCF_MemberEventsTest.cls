@@ -55,11 +55,36 @@ private class WCF_MemberEventsTest {
 
     @IsTest static void programPagesAreForPeopleInAProgram() {
         Contact v = who('EventsVolunteer');
-        System.assertEquals(new Map<String, Object>{ 'contactId' => String.valueOf(v.Id), 'firstName' => 'Vera', 'program' => false, 'outreach' => false, '_status' => 200 }, get('me', v.Id));
+        System.assertEquals(new Map<String, Object>{ 'contactId' => String.valueOf(v.Id), 'firstName' => 'Vera', 'program' => false, 'outreach' => false, 'application' => null, '_status' => 200 }, get('me', v.Id));
         System.assertEquals(true, get('me', who('EventsInClass').Id).get('program'));
         System.assertEquals(true, get('me', who('EventsAsked').Id).get('program'));
         insert new Assessment_Result__c(Contact__c = v.Id, Assessment_Wave__c = 'Baseline', Administration_Date__c = Date.today());
         System.assertEquals(true, WCF_MemberEvents.inProgram(v.Id), 'a check-in result is a program record');
+    }
+
+    @IsTest static void saysWhenWcfWaitsForTheirServiceDogApplication() {
+        Contact v = who('EventsVolunteer'), inClass = who('EventsInClass');
+        // A code made out to someone whose address only ends the same way, and one that is spent, are not theirs.
+        insert new List<Fee_Waiver_Code__c>{
+            new Fee_Waiver_Code__c(Code__c = 'ZZ-ME-OTHER', Status__c = 'Available', Issued_To__c = 'Al Other, al.zz.events.volunteer@example.com'),
+            new Fee_Waiver_Code__c(Code__c = 'ZZ-ME-SPENT', Status__c = 'Used', Issued_To__c = 'Vera EventsVolunteer, zz.events.volunteer@example.com'),
+            new Fee_Waiver_Code__c(Code__c = 'ZZ-ME-OVER', Status__c = 'Available', Expires_On__c = Date.today().addDays(-1), Issued_To__c = 'zz.events.volunteer@example.com')
+        };
+        System.assertEquals(null, get('me', v.Id).get('application'));
+        Fee_Waiver_Code__c hers = new Fee_Waiver_Code__c(Code__c = 'ZZ-ME-HERS', Status__c = 'Available', Issued_To__c = 'Vera EventsVolunteer (ZZ.Events.Volunteer@example.com)');
+        insert hers;
+        System.assertEquals('asked', get('me', v.Id).get('application'));
+        delete hers;
+        insert new WCF_Outreach__c(Contact__c = v.Id, Reason__c = 'Service Dog Application', Status__c = 'Contacted');
+        System.assertEquals('asked', get('me', v.Id).get('application'));
+        System.assertEquals(false, get('me', v.Id).get('program'), 'being asked to apply is not being in a program');
+        System.assertEquals(null, get('me', inClass.Id).get('application'), 'their menu has the line already');
+        insert new List<WCF_App_Draft__c>{
+            new WCF_App_Draft__c(Contact__c = v.Id, Key__c = 'zzme:1', Status__c = 'Draft'),
+            new WCF_App_Draft__c(Contact__c = inClass.Id, Key__c = 'zzme:2', Status__c = 'Submitted')
+        };
+        System.assertEquals('started', get('me', v.Id).get('application'));
+        System.assertEquals(null, get('me', inClass.Id).get('application'), 'a sent one is done');
     }
 
     @IsTest static void everyAccountSeesTheSameUpcomingEvents() {

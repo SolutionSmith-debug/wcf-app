@@ -260,8 +260,13 @@ Sandbox (LetterFix) first; Production only after sign-off.
   - `POST try` saves the whole application and takes it back, before the card page opens: 409 `cant_save` names the questions.
     It stays at "Registration Started", so no email, outreach or job starts from it. `POST stuck` marks a paid one that won't
     save (`WCF_App_Draft__c.Stuck_Since__c`, `Stuck_Why__c`); going in clears it. `WCF_AppTodo` lists those for service dog staff.
+    `POST refused` marks one nobody paid for in the same two fields, still a draft: sent with a waiver code, or tried before the card page, and refused over no question the app can name.
   - Two windows on one application: each change names its window and the newest copy it knew (`tab`, `seen`), kept as `WCF_App_Draft__c.Revision__c`.
     An older window gets 409 `changed`. A call that names no window is taken as before.
+- `classes/WCF_FeeWaiverService.cls` + `WCF_FeeWaiverServiceTest.cls` — spends a waiver code when an application is saved, from the app or a web form (called by
+  the org's `WCF_ProgramTrigger`, which isn't in this repo). It runs in system mode, written out: at API version 67 and later Apex works as the signed-in user
+  unless told otherwise, and the app's service user can open no record, so every application sent from the app with a code was refused (found Dec 31 2026).
+  Check any class or trigger on `WCF_Program__c` that is saved at 67 or later the same way. Deploy it with or before `WCF_MemberApplication`, whose test sends one as that user.
 - `classes/WCF_MemberApplicationReports.cls` — sends the full PDF report for those applications every 15 minutes.
   An administrator starts it once: `WCF_ApplicationReportSchedule.start();` That schedule class names no other class on
   purpose: Salesforce refuses to deploy any class a scheduled job depends on.
@@ -572,16 +577,20 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - `WCF_AppTodo` shows admins how many are new (area `feedback`).
 - Deploy order: the object, the three classes with `WCF_AppTodo`, `WCF_FeedbackTest`, `WCF_AppTodoTest` and `WCF_PersonMergeTest`, then the class access in `permissionsets/WCF_App_User` and `permissionsets/WCF_Member_Service`.
 
-## Booking a time, and the Calendar page (Seth, Dec 31 2026)
-- **WCF_MemberBookings**: `/wcfmemberbookings/v1/*`, the member service user only. GET `mine`, `times?kind=[&moving=]`; POST `book`, `move`, `cancel`. For the app itself: GET `google` (what goes on WCF's Google calendar, naming
-  nobody) and POST `remind` (the day-before reminders, each given out once).
-- **WCF_AppBookings**: `/wcfapp/v1/bookings/*`. GET `calendar?from=&to=`, `list`, `setup`; POST `settle`, `cancel`, `move`, `kind`, `close`, `reopen`. A track gets its own bookings, any admin (`WCF_Admins`) leadership's and `kind`, a class
-  facilitator none, and nobody their own. `waiting()` gives `WCF_AppTodo` the area `bookings`.
-- **WCF_Bookings** holds what both share. It alone says which times are open. Booking and moving lock that team's kinds first, so two people can't get one time.
-- **WCF_Booking_Kind__c**: something to book, with its weekly hours. **WCF_Booking__c**: one booking (`Contact__c` follows a record merge and its undo). **WCF_Booking_Closed__c**: a time nothing can be booked. All are private with no object or
-  field access for anyone, so they are reached only through the classes. A Salesforce administrator can still read them.
-- A change says what the page last saw, so two people can't undo each other. `Save_Key__c` keeps a press that was sent twice from booking twice.
-- Deploy order: the three objects, the three classes with `WCF_AppTodo`, then `WCF_BookingsTest`, `WCF_AppTodoTest`, `WCF_AppTracksTest` and `WCF_PersonMergeTest`, then the class access in `permissionsets/WCF_App_User` and
+## Booking a time, staff hours and the Calendar page (Seth, Dec 31 2026)
+- **WCF_MemberBookings**: `/wcfmemberbookings/v1/*`, the member service user only. GET `mine` (with when calls are usually taken, for the Worker to sum up); POST `ask`, `again`, `cancel`. For the app itself: GET `google` (what goes on
+  WCF's Google calendar, naming nobody) and POST `remind` (the day-before reminders, each given out once).
+- **WCF_AppBookings**: `/wcfapp/v1/bookings/*`. GET `calendar?from=&to=`, `list`, `setup`; POST `set`, `settle`, `cancel`, `kind`, `close`, `reopen`. A track gets its own bookings, any admin (`WCF_Admins`) leadership's and `kind`, a class
+  facilitator none, and nobody their own. `waiting()` gives `WCF_AppTodo` the area `bookings`. `tell` in an answer says which email the change calls for; the Worker sends it.
+- **WCF_AppSchedules**: `/wcfapp/v1/schedules/*`, for everyone with the app. GET `all?from=&to=`; POST `hours`, `away`, `back`, `meeting`, `skip`, `drop`, `answer`. Only whoever set a meeting up, or an admin, changes it. It gives `WCF_AppTodo` the area
+  `meetings`. Its answer holds every meeting: the Worker keeps one from whoever isn't in it, because Salesforce can't tell apart the people under one login.
+- **WCF_Bookings** and **WCF_Schedules** hold what the classes share.
+- **WCF_Booking_Kind__c**: something to ask for. **WCF_Booking__c**: one booking, with the parts of the week that suit the person and, once it is set, its time and host (`Contact__c` follows a record merge and its undo). **WCF_Booking_Closed__c**: a time
+  closed to calls. **WCF_Staff_Schedule__c**: one person's hours. **WCF_Staff_Away__c**: time away. **WCF_Staff_Meeting__c**: a meeting, once however often it repeats. All are private with no object or field access for anyone, so they are reached only
+  through the classes. A Salesforce administrator can still read them.
+- Whose hours or meeting something is: `Key__c` and `Host_Key__c` hold a code the Worker makes from who signed in, next to the login. Salesforce never learns which person under a shared login it is.
+- A change says what the page last saw, so two people can't undo each other. `Save_Key__c` keeps a press that was sent twice from saving twice.
+- Deploy order: the objects, the classes with `WCF_AppTodo`, then `WCF_BookingsTest`, `WCF_SchedulesTest`, `WCF_AppTodoTest`, `WCF_AppTracksTest` and `WCF_PersonMergeTest`, then the class access in `permissionsets/WCF_App_User` and
   `permissionsets/WCF_Member_Service`.
 
 ## Documents for dogs and programs (Seth, Dec 31 2026)
@@ -610,12 +619,15 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - Deploy order: the two objects, `WCF_AppRegistrations` with `WCF_AppTodo`, `WCF_AppRegistrationsTest` and `WCF_AppTodoTest`, then the class access in `permissionsets/WCF_Super_Admin`.
 
 ## Grant answers (Seth, Dec 31 2026)
-- **WCF_AppGrantAnswers**: `/wcfapp/v1/grant-answers/*`. GET `list`, `earlier?key=`; POST `save`, `off`. The Development role (`WCF_AppDevelopment.allowed()`), checked on every call.
+- **WCF_AppGrantAnswers**: `/wcfapp/v1/grant-answers/*`. GET `list`, `now`, `earlier?key=`; POST `save`, `off`. The Development role (`WCF_AppDevelopment.allowed()`), checked on every call.
 - **WCF_Grant_Answer__c**: one for each version of an answer. `Current_Key__c` is on the newest one only and is unique, so two people can't both save the newest. An earlier version is never changed and nothing is deleted.
   The object is private with no object or field access for anyone, so it is reached only through the class. A Salesforce administrator can still read it.
+- **WCF_GrantFacts**: what `now` answers. Counts only, worked out each time and never saved: the Funder report's own (`WCF_AppDevelopment.Outcomes`) with how many are veterans (never for a group under 5),
+  and the results on the website (`WCF_PublicResults`, which is in both orgs and not in this repo). A part that can't be read is null and the rest still answers.
+- `Confirmed__c` is on a version once someone said it is right. A save with it and no answer, or with "check first", is refused.
 - A save names the version that was on the screen (`seen`), so two people can't undo each other. `Save_Key__c` keeps a press that was sent twice from being saved twice.
 - `WCF_BoardShare.SENSITIVE` lists the object, so a director's own sign-in is checked for it.
-- Deploy order: the object, `WCF_AppGrantAnswers` with `WCF_AppGrantAnswersTest` and `WCF_BoardShare`, then the class access in `permissionsets/WCF_Development`.
+- Deploy order: the object, `WCF_AppDevelopment`, `WCF_GrantFacts`, `WCF_AppGrantAnswers` and `WCF_BoardShare` with `WCF_GrantFactsTest`, `WCF_AppGrantAnswersTest` and `WCF_AppDevelopmentTest`, then the class access in `permissionsets/WCF_Development`.
 
 ## Executive roadmap (Seth, Dec 30 2026)
 - **WCF_AppRoadmap**: `/wcfapp/v1/roadmap/*`. GET `list`, `one?id=`, `lines`; POST `save`, `off`, `workbook`. Super admins (`WCF_Admins.SUPER_PERM`) and the `WCF_Executive_Roadmap` role, checked on every call.
@@ -1053,6 +1065,8 @@ Anyone can have an account, not only people in a program, and people in a progra
   sharing`, Contact always from the app's session). Replaces `WCF_MemberCommunity`, which was for graduates only.
   - `GET me`: first name, and `program`: whether WCF has them in a program, now or before (an interest form or status, an
     intake invitation, a check-in result, a class, an application, a dog). The app shows program pages only then.
+    `application`: `started` while a service dog application is saved and not sent; `asked` for someone in no program who has a
+    "Service Dog Application" follow-up, or an unused fee code made out to their email address. It only shapes their Home and menu.
   - `GET events`: up to 20 active Campaigns that haven't ended. Record type `Volunteers_Campaign` (the ones Form 32 offers)
     shows by itself unless `App_Listing__c` is Hidden or Private; `Event` and `Fundraising` show only when staff chose Show
     or Featured; no other record type ever shows. A volunteer event's `Description` is used when nothing is written for the
@@ -1283,7 +1297,7 @@ For someone who runs a Resiliency class and does none of the work before one.
 - `permissionsetgroups/WCF_Facilitator_Track` = `WCF_App_User` + `permissionsets/WCF_Track_Facilitator` (marker `customPermissions/WCF_Track_Facilitator`). It reads people's
   names, classes, places and attendance, and writes slides and class notes. No contact, follow-up, seat offer or score fields.
 - `classes/WCF_AppClassPeople.cls` (`/wcfapp/v1/class-people/*`, GET only): `class`, `person`, `intake`, `checkins`, `answers`. For this track and `WCF_Class_Staff`; `intake` and
-  `checkins` for this track and the score viewer; `answers`, contact details and high-risk follow-ups for this track only (Seth, Dec 28 2026). It reads workbook entries and all of these past the
+  `checkins` for this track, the Resiliency track (Dec 31 2026) and the score viewer; `answers`, contact details and high-risk follow-ups for those two tracks only (Seth, Dec 28 2026). It reads workbook entries and all of these past the
   person's own access, after its checks, so none can be read any other way. The wording of the questions comes from `WCF_MemberCheckin.texts()`: deploy the two together.
 - `WCF_AppNextClass.runs()` opens running a class, missed sessions to review, buddies, class notes and the class side of the workbook to the track; `allowed()` (seats, dates, time on forms) does not.
 - `WCF_AppApi`, `WCF_AppTools` and `WCF_AppAlerts` refuse search, the person page and the timeline, and send no alerts, when `WCF_AppTracks.classesOnly()`.
@@ -1590,8 +1604,8 @@ anyone editing records in Salesforce.
 - `classes/WCF_BoardMeetings.cls` has the rules and runs in system mode; its triggers refuse a change that doesn't come through it. `WCF_AppBoardMeetings` (`/wcfapp/v1/board-meetings/*`, class access in `WCF_Board_Secretary`,
   `WCF_Board_Chair` and `WCF_Board_Responder`) checks the role first. `WCF_MemberBoard` (`/wcfmemberboard/v1/*`, class access in `WCF_Member_Service`) finds the seat from the Contact each time. `WCF_BoardMeetingsTest` covers all three.
 - The Chair and the Secretary can run meetings from their own pages, without a Salesforce login (Seth, Dec 31 2026). Their seat's `Office__c` decides, read on every call: "Chair" or "Secretary", nothing else. They go through
-  `/wcfmemberboard/v1/run/*`, the same steps as staff but opening someone's account. Nobody types in their own vote. Because that runs as the member service user, `WCF_Member_Service` and both board sets open Zoom's named credential and read
-  `UserExternalCredential`. `/owners` gives the Secretary the names of active staff, to say who carries out a decision: the one place a member's account sees staff names.
+  `/wcfmemberboard/v1/run/*`, the same steps as staff but opening someone's account. Nobody types in their own vote. Because that runs as the member service user, `WCF_Member_Service` and both board sets open Zoom's named credential. Only the board sets
+  read `UserExternalCredential`: the service user's licence doesn't allow it. `/owners` gives the Secretary the names of active staff, to say who carries out a decision: the one place a member's account sees staff names.
 - After this is deployed, check once as a Chair that "Set up Zoom" and "Start it on Zoom" work from their own pages: a test can't call Zoom.
 - A board member's photo is their profile photo in the app (`WCF_MemberPhoto`, a File on their Contact titled "Profile photo (WCF app)"). Two people see each other's only while both have an open seat (`WCF_BoardMeetings.together`, asked by `WCF_MemberApi.canSee`).
 - `WCF_AppTodo` has a new area, `boardMeetings`, for the Secretary and the Chair: minutes to send, corrections to settle, signed minutes to file, outcomes to record.

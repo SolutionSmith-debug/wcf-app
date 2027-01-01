@@ -1,9 +1,11 @@
-// Answers to copy (/api/grant-answers; Seth, Dec 31 2026): what grant forms ask WCF for, kept once with where each answer came from.
+// The facts about WCF that grant forms ask for (/api/grant-answers; Seth, Dec 31 2026), kept up to date in one place with where each came from.
 // The Development role, which Salesforce checks (WCF_AppGrantAnswers).
 //
-//   GET  /                   the answer to every question, the newest version of each
+//   GET  /                   every typed answer, the newest version of each
+//   GET  /now, /returns      what updates by itself (grant-facts.ts)
 //   GET  /earlier/:key       the earlier versions of one
-//   POST /                   save an answer (X-WCF-Save: the key of this press). A save adds a version and never changes one
+//   POST /                   save an answer (X-WCF-Save: the key of this press). A save adds a version and never changes one. confirmed: this
+//                            person says it is right, which is also how "It's right" saves
 //   POST /off {key, seen}    a question someone added comes off the list. Its versions stay in Salesforce
 //
 // WCF's answers live in Salesforce only, never in this repo. Nothing here applies for a grant or writes to a funder. A sign-in, a Social
@@ -14,6 +16,7 @@ import {
   GRANT_MAX as MAX, holdsPrivate, isAnswerKey, isGrantPart, isOwn, keepFigures, questionOf, readFigures, yearOf, type GrantAnswer, type GrantAnswerSave,
 } from "../src/lib/grant-answers";
 import { useMock } from "./data";
+import { cleanFacts, publicReturns, sampleFacts, sampleReturns } from "./grant-facts";
 import { sampleAnswerOff, sampleAnswerSave, sampleAnswers, sampleEarlier } from "./grant-answers-sample";
 import { handleSfError, isSampleId, isSfId, jsonObject, requireAppWrite, requireSession, type C } from "./guard";
 import { details, line, list, ymd } from "./member-events";
@@ -33,11 +36,13 @@ const rid = (x: unknown): string | null => (typeof x === "string" && (isSfId(x) 
 
 export function shapeAnswer(x: unknown): GrantAnswer | null {
   const o = obj(x), id = rid(o.id), key = o.key, question = line(o.question, MAX.question);
-  if (!id || !isAnswerKey(key) || !isGrantPart(o.part) || typeof o.changedOn !== "string") return null;
+  // An answer to a question that came off the list stays in Salesforce and isn't shown. One from the list goes by the part it has there now.
+  const known = isAnswerKey(key) ? questionOf(key) : undefined, part = known?.part ?? o.part;
+  if (!id || !isAnswerKey(key) || !isGrantPart(part) || typeof o.changedOn !== "string") return null;
   const answer = details(o.answer, MAX.text), year = yearOf(key) !== null, figures = year ? readFigures(answer) : null;
   return {
-    id, key, part: o.part, question: questionOf(key)?.label ?? question, answer: year ? figures && keepFigures(figures) : answer, short: details(o.short, MAX.short), source: line(o.source, MAX.source) || null, asOf: ymd(o.asOf),
-    note: details(o.note, MAX.note), check: o.check === true, changedOn: line(o.changedOn, 30), changedBy: line(o.changedBy, 121) || null,
+    id, key, part, question: known?.label ?? question, answer: year ? figures && keepFigures(figures) : answer, short: details(o.short, MAX.short), source: line(o.source, MAX.source) || null, asOf: ymd(o.asOf),
+    note: details(o.note, MAX.note), check: o.check === true, confirmed: o.confirmed === true && o.check !== true, changedOn: line(o.changedOn, 30), changedBy: line(o.changedBy, 121) || null,
   };
 }
 const shapeList = (raw: unknown, max: number): GrantAnswer[] => list(obj(raw).answers).slice(0, max).flatMap((a) => shapeAnswer(a) ?? []);
@@ -45,10 +50,10 @@ const shapeList = (raw: unknown, max: number): GrantAnswer[] => list(obj(raw).an
 // ── what the form may send ───────────────────────────────────────────────────
 
 type Refusal = "bad_request" | "bad_date" | "bad_figures" | "source_needed" | "no_private";
-const FIELDS = ["answer", "asOf", "check", "key", "note", "part", "question", "seen", "short", "source"].join();
+const FIELDS = ["answer", "asOf", "check", "confirmed", "key", "note", "part", "question", "seen", "short", "source"].join();
 
 export function cleanAnswer(b: Record<string, unknown> | null, today: string): { ok: GrantAnswerSave } | { error: Refusal } {
-  if (!b || Object.keys(b).sort().join() !== FIELDS || !isGrantPart(b.part) || typeof b.check !== "boolean") return { error: "bad_request" };
+  if (!b || Object.keys(b).sort().join() !== FIELDS || !isGrantPart(b.part) || typeof b.check !== "boolean" || typeof b.confirmed !== "boolean") return { error: "bad_request" };
   const key = b.key === null ? null : isAnswerKey(b.key) ? b.key : undefined, seen = b.seen === null ? null : rid(b.seen) ?? undefined;
   if (key === undefined || seen === undefined || (key === null && seen !== null)) return { error: "bad_request" };
   const known = key === null ? undefined : questionOf(key), year = key === null ? null : yearOf(key);
@@ -70,9 +75,11 @@ export function cleanAnswer(b: Record<string, unknown> | null, today: string): {
     answer = keepFigures(f);
   }
   if ([question, answer, short, source, note].some(holdsPrivate)) return { error: "no_private" };
+  // Only an answer can be right, and not while someone still has to check it.
+  if (b.confirmed && (!answer || b.check)) return { error: "bad_request" };
   // An answer without its source is only a guess to the next person.
   if (answer && (!source || !asOf)) return { error: "source_needed" };
-  return { ok: { key, part: b.part, question, answer, short: answer ? short : null, source, asOf, note, check: b.check, seen } };
+  return { ok: { key, part: b.part, question, answer, short: answer ? short : null, source, asOf, note, check: b.check, confirmed: b.confirmed, seen } };
 }
 const isDay = (x: unknown): boolean => { const d = ymd(x); return !!d && new Date(`${d}T00:00:00Z`).toJSON()?.slice(0, 10) === d; };
 
@@ -85,6 +92,20 @@ grantAnswers.get("/", async (c) => {
   } catch (e) {
     return handleSfError(c, e);
   }
+});
+grantAnswers.get("/now", async (c) => {
+  if (c.req.url.includes("?")) return c.json({ error: "bad_request" }, 400);
+  const today = todayEt();
+  try {
+    return c.json(mock(c) ? sampleFacts(today) : cleanFacts(await apex<unknown>(c.env, c.get("session"), "GET", `${PATH}/now`), today));
+  } catch (e) {
+    return handleSfError(c, e);
+  }
+});
+grantAnswers.get("/returns", async (c) => {
+  if (c.req.url.includes("?")) return c.json({ error: "bad_request" }, 400);
+  const found = mock(c) ? sampleReturns(todayEt()) : await publicReturns();
+  return found ? c.json(found) : c.json({ error: "returns_unavailable" }, 502);
 });
 grantAnswers.get("/earlier/:key", async (c) => {
   const key = c.req.param("key");

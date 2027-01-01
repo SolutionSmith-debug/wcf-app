@@ -18,8 +18,8 @@ cp .dev.vars.example .dev.vars        # set TOKEN_ENC_KEY and MEMBER_KEY (openss
 npm run db:migrate:local
 npm run dev                            # open http://localhost:5173
 ```
-For the member side, open `/api/member/sample` (someone in a program), `/api/member/sample/new` (new: the intake still to do, no class yet) or `/api/member/sample/supporter` (a
-volunteer or donor), both sample data only, or invite someone from a person's
+For the member side, open `/api/member/sample` (someone in a program), `/api/member/sample/new` (new: the intake still to do, no class yet), `/api/member/sample/supporter` (a
+volunteer or donor) or `/api/member/sample/applicant` (in no program, asked to apply for a service dog), sample data only, or invite someone from a person's
 page and read the code under Systems & Governance > Held emails.
 
 ## Test
@@ -289,15 +289,16 @@ and what they do is saved under their name (`worker/staff-profiles.ts`, Staff ac
 - Turned off or given a new start code: that person's open pages go back to the PIN screen and their AI agents end at once.
 
 ## Booking a time, and WCF's Google calendar
-Members pick an open time to talk with WCF at `/member/book`, and staff work the bookings on `/calendar`, beside class nights, training sessions, WCF's events and WCF's own Google calendar.
+Members ask for a time to talk with WCF at `/member/book`, with the parts of the week that suit them. Staff set the day, the time and who takes the call on `/calendar`, beside class nights, training sessions, WCF's events, staff
+meetings and WCF's own Google calendar. Everyone in the Team Room fills in their own hours and time away there too.
 
 | Setting | What it is |
 | --- | --- |
 | `MEMBER_BOOKING` | "1" opens "Book a time" to members. The Calendar page works without it |
-| `BOOKING_MAIL` | "1" emails people when a booking is made, moved or cancelled by WCF, and the day before. They reach real people: ask Seth first |
+| `BOOKING_MAIL` | "1" emails people when WCF sets, moves or cancels their time or finds none, and the day before. On since Dec 31 2026, with Seth's yes; who really gets email is still `MAIL_MODE` and `MAIL_ALLOW` |
 
-It needs `WCF_Bookings`, `WCF_MemberBookings`, `WCF_AppBookings`, their three objects and the class access in `WCF_App_User` and `WCF_Member_Service`. It starts with nothing to book: an admin adds each kind of call, with its weekly
-hours, on Calendar > What can be booked. Until then the member page says there is nothing to book right now, and My steps doesn't mention it.
+It needs `WCF_Bookings`, `WCF_MemberBookings`, `WCF_AppBookings`, `WCF_Schedules`, `WCF_AppSchedules`, their objects and the class access in `WCF_App_User` and `WCF_Member_Service`. It starts with nothing to ask for: an admin adds each
+kind of call on Calendar > What can be booked. Until then the member page says there is nothing to book right now, and My steps doesn't mention it. Staff who take calls fill in My hours, so the page can offer times that fit; it works without.
 
 **Connecting Google Calendar** (free). It uses the Google app that already sends WCF's email, so its two keys are in the Worker already ("Email" above).
 1. In that Google Cloud project, turn on the **Google Calendar API** (APIs & Services > Library).
@@ -319,10 +320,11 @@ what was filed. Home and Everything waiting show a place from 60 days before it 
 `WCF_Super_Admin` are in the org. It starts empty: the rows are added in the app, by a super admin, and are never in this repo.
 The links to each state's own pages are in `src/lib/reg-links.ts`. States move their pages: check them each year and change `LINKS_READ` with them.
 
-## Grant answers
-Staff with the Development role keep what grant forms ask WCF for at `/development/grants`, each answer with a Copy button, its source and its date. It has no switch: it works once `WCF_AppGrantAnswers`, its object and the
-class access in `WCF_Development` are in the org. It starts empty: the answers are typed in the app, by staff, and are never in this repo. The questions are one list, `GRANT_QUESTIONS` in `src/lib/grant-answers.ts`:
-a question many forms ask is a line there, and one that a single form asked can be added on the page.
+## Facts for grants
+Staff with the Development role find what grant forms ask about WCF at `/development/grants`, each with a Copy button. What WCF already records (people and veterans served, results) is
+worked out from Salesforce each time the page opens, and the revenue on each tax return comes from ProPublica's public copy, kept in Cloudflare's cache for a day. The rest is typed by staff, with its source, its date and who last
+confirmed it. It has no switch: it works once `WCF_AppGrantAnswers`, `WCF_GrantFacts`, its object and the class access in `WCF_Development` are in the org. It starts empty: the answers are typed in the app, by staff, and are never
+in this repo. The questions are one list, `GRANT_QUESTIONS` in `src/lib/grant-answers.ts`: it holds only what one template form asks that fits any form, and staff add more on the page as they need them.
 
 ## Executive roadmap
 Leadership, and the people they give the Executive roadmap role on Staff access, keep the year's milestones, decisions, numbers, projects, reviews and posts at `/roadmap`. It has no switch: it works once

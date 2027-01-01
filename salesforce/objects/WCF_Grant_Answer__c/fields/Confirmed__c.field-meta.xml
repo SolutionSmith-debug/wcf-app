@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Confirmed__c</fullName>
+    <description>Whoever saved this version said that it is right. The day is the day it was saved.</description>
+    <label>Confirmed</label>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+</CustomField>

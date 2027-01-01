@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Login__c</fullName>
+    <description>The staff login they use. Only that login changes this record in the app.</description>
+    <label>Login</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>User</referenceTo>
+    <relationshipName>WCF_Staff_Schedules</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

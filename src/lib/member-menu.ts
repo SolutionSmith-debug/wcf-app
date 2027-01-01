@@ -54,11 +54,13 @@ export interface MenuFor {
   /** The page they are on. */
   at?: string;
   program: boolean; place: MemberPlace | null | undefined; handler: boolean; apply: boolean;
+  /** In no program, and their service dog application is started or WCF asked them for it. */
+  applying: boolean;
   community: boolean; fitness: boolean; labs: boolean; shop: boolean; book: boolean; times: boolean; board: boolean; outreach: boolean;
 }
-/** Whether this line is in their menu. The page someone is on always is, except a program page for someone in no program. */
+/** Whether this line is in their menu. The page someone is on always is, except a program page for someone in no program: the application is all of that they get, and only while they are applying. */
 export function offered(x: MemberMenuLine, who: MenuFor): boolean {
-  if (x.programOnly && !who.program) return false;
+  if (x.programOnly && !who.program) return x.applyOnly === true && who.applying && who.apply;
   if (x.page === who.at) return true;
   if (x.programOnly && !fits(x.page, who.place)) return false;
   return (!x.handlerOnly || who.handler) && (!x.applyOnly || who.apply) && (!x.communityOnly || who.community) && (!x.fitnessOnly || who.fitness)

@@ -169,7 +169,7 @@ function Mine({ d, setD, program }: { d: MyOutreach; setD: (d: MyOutreach) => vo
                         <button type="button" className="link-btn" aria-expanded={at("remove", e.ref)} onClick={() => flip({ what: "remove", ref: e.ref })}>{at("remove", e.ref) ? "Close" : "Take off"}<span className="sr-only"> {e.who}, {fullDate(e.day)}</span></button>
                       </div>
                     )}
-                    {at("change", e.ref) && <RecordForm {...form} start={draftOf(e)} change onSave={(v) => save("records", () => memberApi.changeOutreach(e.ref, inputFrom(v)), "Your change is saved.")} />}
+                    {at("change", e.ref) && <RecordForm {...form} start={draftOf(e)} inquiry={e.inquiry} change onSave={(v) => save("records", () => memberApi.changeOutreach(e.ref, inputFrom(v)), "Your change is saved.")} />}
                     {at("remove", e.ref) && <Sure {...form} words="Take this off your record? It won’t count any more." button="Take it off" onYes={() => save("records", () => memberApi.removeOutreach(e.ref), "It’s off your record.")} />}
                   </li>
                 ))}
@@ -270,7 +270,8 @@ function Actions({ busy, msg, onCancel, button, stop = false }: FormProps & { bu
   );
 }
 
-function RecordForm({ start, task, change = false, onSave, ...f }: FormProps & { start: OutreachDraft; task?: MyTask; change?: boolean; onSave: (v: OutreachDraft, finish: boolean) => void }) {
+/** inquiry: someone WCF handed over, so WCF has their phone and email already, and a volunteer shouldn't type those into a record that stays. */
+function RecordForm({ start, task, inquiry = !!task?.inquiry, change = false, onSave, ...f }: FormProps & { start: OutreachDraft; task?: MyTask; inquiry?: boolean; change?: boolean; onSave: (v: OutreachDraft, finish: boolean) => void }) {
   const [v, setV] = useState(start);
   const [finish, setFinish] = useState(false);
   const [wrong, setWrong] = useState<Partial<Record<OutreachField, string>>>({});
@@ -281,6 +282,7 @@ function RecordForm({ start, task, change = false, onSave, ...f }: FormProps & {
   const send = (e: FormEvent) => {
     e.preventDefault();
     const found = outreachProblems(v, f.today);
+    if (found.reach && inquiry) found.reach = "Say what would help WCF, like the best time to call.";
     move.current = true;
     setWrong(found);
     if (Object.keys(found).length === 0) onSave(v, finish);
@@ -302,7 +304,8 @@ function RecordForm({ start, task, change = false, onSave, ...f }: FormProps & {
         {(p) => <textarea {...p} id={`${id}-notes`} rows={4} maxLength={OUTREACH_MAX.notes} value={v.notes} onChange={(e) => set("notes", e.target.value)} />}
       </Field>
       <Check checked={v.wants} onChange={(on) => { set("wants", on); setWrong((w) => ({ ...w, reach: undefined })); }}>WCF should follow up on this</Check>
-      {v.wants && <Field id={`${id}-reach`} label="Who should WCF ask for, and how can we reach them?" hint="Like: the owner, mornings, and a phone number" wrong={wrong.reach}>{(p) => <input {...p} {...box("reach")} type="text" autoComplete="off" maxLength={OUTREACH_MAX.reach} />}</Field>}
+      {v.wants && <Field id={`${id}-reach`} label={inquiry ? "What should WCF know before we reach out?" : "Who should WCF ask for, and how can we reach them?"}
+        hint={inquiry ? "Like: mornings are best. WCF already has their details" : "Like: the owner, mornings, and a phone number"} wrong={wrong.reach}>{(p) => <input {...p} {...box("reach")} type="text" autoComplete="off" maxLength={OUTREACH_MAX.reach} />}</Field>}
       {!change && !task?.inquiry && <Field id={`${id}-next`} label="Going back to them? Pick a day (optional)" hint="It goes on your list of tasks" wrong={wrong.next}>{(p) => <input {...p} {...box("next")} type="date" min={f.today} />}</Field>}
       {task && <Check checked={finish} onChange={setFinish}>{task.inquiry ? "I’m done with this one. Their details leave my page." : "This finishes the task"}</Check>}
       <Actions {...f} button={change ? "Save the change" : "Save"} />

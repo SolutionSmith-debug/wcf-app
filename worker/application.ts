@@ -129,16 +129,22 @@ application.post("/waiver", doing(async (c, apps) => {
 
 const backTo = (c: MC, how: "back" | "stopped") => `${origin(c)}/member/apply?pay=${how}`;
 
-/** Salesforce wouldn't take it: say which questions it is about, if it said. */
-const saying = async <T,>(form: FormDef, answers: Answers, work: Promise<T>): Promise<T | { error: "cant_save"; problems: Problem[] }> => {
+/** listed = it names no question, so there is nothing they can put right themselves, and it is on staff's list instead. */
+interface No { error: "cant_save"; problems: Problem[]; listed?: true }
+/** Salesforce wouldn't take it: say which questions it is about, if it said. Nothing has been paid here, so what went wrong only staff can see goes on their list. */
+const saying = async <T,>(form: FormDef, answers: Answers, apps: Applications, work: Promise<T>): Promise<T | No> => {
   try {
     return await work;
   } catch (e) {
-    if (e instanceof Refused && e.message === "cant_save") return { error: "cant_save", problems: questionsNamed(form, answers, e.questions, "WCF's records couldn't take this answer.") };
-    throw e;
+    if (!(e instanceof Refused) || e.message !== "cant_save") throw e;
+    const named = questionsNamed(form, answers, e.questions, "WCF's records couldn't take this answer.");
+    if (named.length) return { error: "cant_save", problems: named };
+    console.error("application_not_sent");
+    const listed = await apps.refused(e.why).then(() => true, (x: unknown) => { console.error("application_not_listed", x instanceof Error ? x.message : ""); return false; });
+    return { error: "cant_save", problems: [], ...(listed ? { listed } : {}) };
   }
 };
-const isNo = (x: unknown): x is { error: "cant_save" } => typeof x === "object" && x !== null && "error" in x;
+const isNo = (x: unknown): x is No => typeof x === "object" && x !== null && "error" in x;
 
 /**
  * The saved application is complete: with a waiver code it goes in now, otherwise the fee is paid first. Before the card page it is saved
@@ -165,14 +171,17 @@ application.post("/submit", doing(async (c, apps) => {
   };
 
   if (answers.waiverCode) {
-    const done = await saying(form, kept, apps.submitFree(signed));
-    if (isNo(done)) return c.json(done, 409);
+    const done = await saying(form, kept, apps, apps.submitFree(signed));
+    if (isNo(done)) {
+      await log(c, "member.application", contactId, "error", "sent with a fee code, but it would not save");
+      return c.json(done, 409);
+    }
     await log(c, "member.application", contactId, "ok", "sent, fee waived");
     return c.json(view(form, done));
   }
   const pay = payments(c);
   if (!pay) return c.json({ error: "pay_off" }, 503);
-  const no = await saying(form, kept, apps.trial(signed));
+  const no = await saying(form, kept, apps, apps.trial(signed));
   if (isNo(no)) {
     await log(c, "member.application", contactId, "error", "would not save, so no card page was opened");
     return c.json(no, 409);
@@ -263,10 +272,10 @@ export async function settlePayments(env: Env): Promise<void> {
       return await payingNow(env);
     } catch (e) {
       console.error("payments_list_failed", e instanceof Error ? e.message : "");
-      return { waiting: [], stuck: [] };
+      return { waiting: [], stuck: [], refused: [] };
     }
   };
-  let { waiting, stuck } = await look();
+  let { waiting, stuck, refused } = await look();
   let again = stuck.length > 0;
   for (const { contactId } of waiting) {
     try {
@@ -276,29 +285,38 @@ export async function settlePayments(env: Env): Promise<void> {
       console.error("payment_settle_failed", e instanceof Error ? e.message : "");
     }
   }
-  if (again) ({ stuck } = await look());   // what this round put right is off it now
-  await tellStaff(env, stuck);
+  if (again) ({ stuck, refused } = await look());   // what this round put right is off it now
+  await tellStaff(env, stuck, PAID);
+  await tellStaff(env, refused, REFUSED);
 }
 
 /** Stuck this long, and tried again since: time to tell someone. With the timer that is well inside the hour. */
 const TELL_AFTER_MS = 9 * 60_000;
-const TOLD = "paid_app_stuck_told";
-/** One email for each paid application that won't save. How many and where to look: never who, never what they answered. */
-async function tellStaff(env: Env, stuck: string[]): Promise<void> {
-  const told = Date.parse((await getState(env, TOLD))?.value ?? "") || 0;
+/** What staff hear of. `told` remembers the newest one they were told about. */
+interface Trouble { told: string; kind: string; subject: (n: number) => string; lead: (n: number) => string; after: string[]; log: (n: number) => string }
+const WHO = "Who it is, and what Salesforce refused, is under Everything waiting.";
+const PAID: Trouble = {
+  told: "paid_app_stuck_told", kind: "paid-application",
+  subject: (n) => (n === 1 ? "a paid application hasn't saved" : `${n} paid applications haven't saved`),
+  lead: (n) => `${n === 1 ? "Someone paid the service dog application fee and their application" : `${n} people paid the service dog application fee and their applications`} couldn't be saved. The app tries again every 10 minutes.`,
+  after: ["The payment went through, and nothing they typed is lost. They were told not to pay again.", WHO], log: (n) => `told staff about ${n} paid and not saved`,
+};
+const REFUSED: Trouble = {
+  told: "app_refused_told", kind: "refused-application",
+  subject: (n) => (n === 1 ? "a service dog application couldn't be sent" : `${n} service dog applications couldn't be sent`),
+  lead: (n) => `${n === 1 ? "Someone finished their service dog application and pressed Send, but WCF's records wouldn't take it." : `${n} people finished their service dog applications and pressed Send, but WCF's records wouldn't take them.`}`,
+  after: ["No fee was taken, and nothing they typed is lost. They were told it hasn't been sent, and that they can try again later.", WHO], log: (n) => `told staff about ${n} that couldn't be sent`,
+};
+/** One email for each application that won't save. How many and where to look: never who, never what they answered. */
+async function tellStaff(env: Env, stuck: string[], t: Trouble): Promise<void> {
+  const told = Date.parse((await getState(env, t.told))?.value ?? "") || 0;
   const fresh = stuck.map((t) => Date.parse(t)).filter((t) => t > told && t <= Date.now() - TELL_AFTER_MS);
   const to = (env.STAFF_ALERT_TO ?? "").trim().toLowerCase();
   if (!fresh.length || !to) return;
-  const one = stuck.length === 1;
-  const mailed = await deliver(env, "paid-application", to, {
-    subject: `WCF app: ${one ? "a paid application hasn't saved" : `${stuck.length} paid applications haven't saved`}`, from: "admin",
-    lead: `${one ? "Someone paid the service dog application fee and their application" : `${stuck.length} people paid the service dog application fee and their applications`} couldn't be saved. The app tries again every 10 minutes.`,
-    ...(env.APP_ORIGIN ? { button: { text: "Open Everything waiting", url: `${env.APP_ORIGIN}/work` } } : {}),
-    after: [
-      "The payment went through, and nothing they typed is lost. They were told not to pay again.",
-      "Who it is, and what Salesforce refused, is under Everything waiting.",
-    ],
+  const mailed = await deliver(env, t.kind, to, {
+    subject: `WCF app: ${t.subject(stuck.length)}`, from: "admin", lead: t.lead(stuck.length),
+    ...(env.APP_ORIGIN ? { button: { text: "Open Everything waiting", url: `${env.APP_ORIGIN}/work` } } : {}), after: t.after,
   });
-  if (mailed !== "failed") await setState(env, TOLD, new Date(Math.max(...fresh)).toISOString());
-  await audit(env, { actorName: "Payments", action: "member.application", outcome: mailed === "failed" ? "error" : "ok", detail: `told staff about ${stuck.length} paid and not saved (email ${mailed})` });
+  if (mailed !== "failed") await setState(env, t.told, new Date(Math.max(...fresh)).toISOString());
+  await audit(env, { actorName: "Payments", action: "member.application", outcome: mailed === "failed" ? "error" : "ok", detail: `${t.log(stuck.length)} (email ${mailed})` });
 }
