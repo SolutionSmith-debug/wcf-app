@@ -736,7 +736,7 @@ public without sharing class WCF_BoardMeetings {
         if (m.Status__c != ENDED) throw no(409, 'not_ended');
         unlocked(m);
         Date d = WCF_Fitness.dayOf(on_x);
-        if (d > today() || (m.Adjourned_At__c != null && d < m.Adjourned_At__c.date())) throw no(400, 'bad_date');
+        if (d > today() || (m.Adjourned_At__c != null && d < eastern(m.Adjourned_At__c))) throw no(400, 'bad_date');
         m.Minutes_Status__c = M_APPROVED;
         m.Minutes_Approved_On__c = d;
         m.Minutes_Basis__c = must(WCF_Fitness.text(basis, 255));
@@ -945,7 +945,7 @@ public without sharing class WCF_BoardMeetings {
         for (WCF_Board_Minutes_Reply__c r : [SELECT Meeting__c, Version__c FROM WCF_Board_Minutes_Reply__c WHERE Seat__c = :seat]) read.add(r.Meeting__c + ':' + count(r.Version__c));
         for (WCF_Board_Meeting__c m : [SELECT Id, Title__c, Status__c, Starts_At__c, Minutes_Status__c, Minutes_Version__c FROM WCF_Board_Meeting__c WHERE Status__c IN (:PLANNED, :SESSION) OR Minutes_Status__c = :M_BOARD ORDER BY Starts_At__c LIMIT 50]) {
             if (m.Status__c == SESSION) out.add(todo('now', m.Id, m.Title__c, null));
-            else if (m.Status__c == PLANNED && m.Starts_At__c > System.now() && !said.contains(m.Id)) out.add(todo('plan', m.Id, m.Title__c, m.Starts_At__c.date()));
+            else if (m.Status__c == PLANNED && m.Starts_At__c > System.now() && !said.contains(m.Id)) out.add(todo('plan', m.Id, m.Title__c, eastern(m.Starts_At__c)));
             else if (m.Status__c == ENDED && m.Minutes_Status__c == M_BOARD && !read.contains(m.Id + ':' + count(m.Minutes_Version__c))) out.add(todo('minutes', m.Id, m.Title__c, null));
         }
         if (w.me.Voting__c) {
@@ -978,7 +978,7 @@ public without sharing class WCF_BoardMeetings {
             String what = m.Minutes_Status__c == M_DRAFT ? 'minutes' : !m.Minutes_Replies__r.isEmpty() && m.Minutes_Status__c == M_BOARD ? 'corrections' : m.Minutes_Status__c == M_APPROVED ? 'file' : m.Minutes_Status__c == M_FILED && !m.Motions__r.isEmpty() ? 'outcomes' : null;
             if (what == null) continue;
             out.add(new Map<String, Object>{ 'id' => m.Id, 'title' => m.Title__c, 'what' => what, 'n' => what == 'corrections' ? m.Minutes_Replies__r.size() : what == 'outcomes' ? m.Motions__r.size() : null,
-                'since' => day(what == 'file' ? m.Minutes_Approved_On__c : m.Adjourned_At__c == null ? null : m.Adjourned_At__c.date()) });
+                'since' => day(what == 'file' ? m.Minutes_Approved_On__c : eastern(m.Adjourned_At__c)) });
         }
         return out;
     }
@@ -1041,6 +1041,8 @@ public without sharing class WCF_BoardMeetings {
         try { return (Datetime) JSON.deserialize('"' + (String) raw + '"', Datetime.class); } catch (Exception e) { throw no(400, 'bad_details'); }
     }
     static Date today() { return WCF_Fitness.today(); }
+    /** The day it is in Florida at that moment: an evening meeting is already the next day in Salesforce's own time. */
+    static Date eastern(Datetime t) { return t == null ? null : Date.valueOf(t.format('yyyy-MM-dd', 'America/New_York')); }
     static Integer count(Decimal d) { return d == null ? 0 : d.intValue(); }
     static String day(Date d) { return d == null ? null : String.valueOf(d); }
     static String iso(Datetime t) { return t == null ? null : t.formatGmt('yyyy-MM-dd\'T\'HH:mm:ss\'Z\''); }

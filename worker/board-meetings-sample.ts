@@ -5,6 +5,7 @@
 import { newAgenda, type AgendaPart } from "../src/lib/board-meetings";
 import { mockStaff } from "./mock";
 import { SalesforceError } from "./salesforce";
+import { todayEt } from "./time";
 
 type Raw = Record<string, unknown>;
 interface SeatRow { id: string; name: string; office: string | null; type: string; voting: boolean; active: boolean; verified: boolean; open: boolean; personId: string | null; person: string | null; seenAt: string | null }
@@ -22,7 +23,7 @@ let seq = 0, tick = 0, made = false;
 const keys = new Map<string, string>();
 const id = () => `a0XSAMPLE${String(8800000 + ++seq)}`;
 const at = (days: number, minutes = 0) => new Date(Date.now() + days * DAY + minutes * MIN).toISOString();
-const ymd = (days: number) => at(days).slice(0, 10);
+const ymd = (days: number) => todayEt(Date.parse(at(days)));
 /** Never the same twice, as Salesforce's own stamp of a change. */
 const stamp = () => new Date(Date.now() + ++tick).toISOString();
 const no = (status: 400 | 403 | 404 | 409, code: string) => new SalesforceError(status === 403 ? "forbidden" : status === 404 ? "not_found" : "bad_request", `sample ${status}`, code);
@@ -114,7 +115,7 @@ export function sampleMine(me: SeatRow): Raw[] {
   const out: Raw[] = [];
   for (const m of [...meetings].sort((a, b) => (a.startsAt ?? "").localeCompare(b.startsAt ?? ""))) {
     if (m.status === "In session") out.push({ kind: "now", id: m.id, title: m.title, due: null });
-    else if (m.status === "Planned" && m.startsAt! > at(0) && !places.some((p) => p.meetingId === m.id && p.seatId === me.id && p.plan)) out.push({ kind: "plan", id: m.id, title: m.title, due: m.startsAt!.slice(0, 10) });
+    else if (m.status === "Planned" && m.startsAt! > at(0) && !places.some((p) => p.meetingId === m.id && p.seatId === me.id && p.plan)) out.push({ kind: "plan", id: m.id, title: m.title, due: todayEt(Date.parse(m.startsAt!)) });
     else if (m.minutesStatus === "With the board" && !replies.some((r) => r.meetingId === m.id && r.seatId === me.id && r.version === m.minutesVersion)) out.push({ kind: "minutes", id: m.id, title: m.title, due: null });
   }
   if (me.voting) for (const x of motions) if (x.way === "Written" && x.state === "Open" && !x.votes.some((v) => v.seatId === me.id)) out.push({ kind: "sign", id: x.id, title: x.ref, due: x.dueOn });

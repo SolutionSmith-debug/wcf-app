@@ -1267,6 +1267,27 @@ const memberSteps = (t) => [
     await t.page.click("main .board-own button >> nth=1");
     await t.page.waitForSelector("main .board-own textarea");
   }],
+  // The Chair runs the board from these pages too: each tool open once.
+  ["/member/board (the Chair planning a meeting)", async () => {
+    await t.go("/member/board");
+    await t.page.click("main button:has-text('Plan a meeting')");
+    await t.page.waitForSelector("main form");
+  }],
+  ["/member/board/meeting (the Chair changing the agenda)", async () => {
+    await t.go("/member/board");
+    await t.page.locator("main a[href^='/member/board/meeting/']", { hasText: "First quarter" }).first().click();
+    await t.page.click("main button:has-text('Change the agenda')");
+    await t.page.waitForSelector("main .board-part");
+  }],
+  ["/member/board/meeting (the Chair writing a motion)", async () => {
+    await t.page.locator("nav[aria-label='This meeting'] a", { hasText: "Votes" }).click();
+    await t.page.click("main button:has-text('Write a motion')");
+    await t.page.waitForSelector("main .board-new form");
+  }],
+  ...["Roll call", "Action items", "Details"].map((tab) => [`/member/board/meeting (the Chair's ${tab})`, async () => {
+    await t.page.locator("nav[aria-label='This meeting'] a", { hasText: tab }).click();
+    await t.page.waitForSelector(`nav[aria-label='This meeting'] a[aria-current]:has-text("${tab}")`);
+  }]),
   ["/member/board/item", async () => {
     await t.go("/member/board?tab=items");
     await t.page.locator("main a[href^='/member/board/item/']").first().click();
