@@ -630,13 +630,17 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - **WCF_Grant_Answer__c**: one for each version of an answer. `Current_Key__c` is on the newest one only and is unique, so two people can't both save the newest. An earlier version is never changed and nothing is deleted.
   The object is private with no object or field access for anyone, so it is reached only through the class. A Salesforce administrator can still read it.
 - **WCF_GrantFacts**: what `now` answers. Counts only, worked out each time and never saved: the Funder report's own (`WCF_AppDevelopment.Outcomes`) with how many are veterans (never when they, or everyone else served, are 1 to 4),
-  and the results on the website (`WCF_PublicResults`, which is in both orgs and not in this repo). A part that can't be read is null and the rest still answers.
+  and the results on the website (`WCF_PublicResults`, below). A part that can't be read is null and the rest still answers.
   `results` is the second part alone: for each area how many people, the averages at intake and at the latest check-in and the share who improved, with how many started, how many also have a dog, the first and last month
   and the median weeks between the two. Nothing for a group under 5, and never one person's score.
+- **WCF_PublicResults** (in this repo since Jan 1 2027; on the website since Dec 14 2026): the group numbers on warriorschoice.org's results page, read by the site through the public site "WCF Engine Hooks", whose guest profile
+  has the class. Its answer has no names, Ids or single scores, and nothing for a group under 5. The website keeps an answer for up to 12 hours.
+- **WCF_TestRecords** (Seth, Jan 1 2027): the one rule for what is made up: ZZTEST anywhere in the name of a person, class or dog, and the dogs lent to testers (`test-1` and so on, also after a tester renamed theirs). The website's
+  results, the Funder report, Facts for grants and Participant progress leave those out. A new count for funders or the public asks it too. No class access: only other classes call it.
 - `Confirmed__c` is on a version once someone said it is right. A save with it and no answer, or with "check first", is refused.
 - A save names the version that was on the screen (`seen`), so two people can't undo each other. `Save_Key__c` keeps a press that was sent twice from being saved twice.
 - `WCF_BoardShare.SENSITIVE` lists the object, so a director's own sign-in is checked for it.
-- Deploy order: the object, `WCF_AppDevelopment`, `WCF_GrantFacts`, `WCF_AppGrantAnswers` and `WCF_BoardShare` with `WCF_GrantFactsTest`, `WCF_AppGrantAnswersTest` and `WCF_AppDevelopmentTest`, then the class access in `permissionsets/WCF_Development`.
+- Deploy order: the object, `WCF_TestRecords`, `WCF_PublicResults`, `WCF_AppDevelopment`, `WCF_GrantFacts`, `WCF_AppGrantAnswers` and `WCF_BoardShare` with `WCF_GrantFactsTest`, `WCF_AppGrantAnswersTest` and `WCF_AppDevelopmentTest`, then the class access in `permissionsets/WCF_Development`.
 
 ## Executive roadmap (Seth, Dec 30 2026)
 - **WCF_AppRoadmap**: `/wcfapp/v1/roadmap/*`. GET `list`, `one?id=`, `lines`; POST `save`, `off`, `workbook`. Super admins (`WCF_Admins.SUPER_PERM`) and the `WCF_Executive_Roadmap` role, checked on every call.

@@ -87,8 +87,8 @@ public without sharing class WCF_GrantFacts {
         Map<Id, Date> first = new Map<Id, Date>(), latest = new Map<Id, Date>();
         Set<Id> seen = new Set<Id>();
         for (Assessment_Result__c a : [SELECT Contact__c, Assessment_Wave__c, Administration_Date__c, CreatedDate FROM Assessment_Result__c
-                WHERE Contact__c != null AND Assessment_Wave__c != null AND Assessment_Wave__c != 'Unspecified' AND (NOT Contact__r.Name LIKE 'ZZTEST%')
-                WITH SYSTEM_MODE ORDER BY Contact__c, Administration_Date__c NULLS LAST, CreatedDate LIMIT 10000]) {
+                WHERE Contact__c != null AND Assessment_Wave__c != null AND Assessment_Wave__c != 'Unspecified' AND (NOT Contact__r.Name LIKE '%ZZTEST%')
+                AND (Cohort__c = null OR (NOT Cohort__r.Name LIKE '%ZZTEST%')) WITH SYSTEM_MODE ORDER BY Contact__c, Administration_Date__c NULLS LAST, CreatedDate LIMIT 10000]) {
             Date given = a.Administration_Date__c == null ? a.CreatedDate.date() : a.Administration_Date__c;
             if (seen.add(a.Contact__c)) { if (a.Assessment_Wave__c == 'Baseline') first.put(a.Contact__c, given); }
             else if (first.containsKey(a.Contact__c)) latest.put(a.Contact__c, given);

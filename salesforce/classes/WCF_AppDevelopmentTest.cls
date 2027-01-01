@@ -268,6 +268,24 @@ private class WCF_AppDevelopmentTest {
         }
     }
 
+    /** A dog lent to a tester is no placement, and the tester isn't served by it. */
+    @IsTest static void funderReportLeavesTestDogsOut() {
+        Contact ann = [SELECT Id FROM Contact WHERE LastName = 'Donor'], bea = [SELECT Id FROM Contact WHERE LastName = 'Lapsed'], cy = [SELECT Id FROM Contact WHERE LastName = 'Imported'];
+        List<Dog__c> dogs = new List<Dog__c>{ new Dog__c(Name = 'Example'), new Dog__c(Name = 'test-9'), new Dog__c(Name = 'Sample', Earlier_Names__c = '2026-12-31 test-8') };
+        insert dogs;
+        List<Placement__c> placed = new List<Placement__c>();
+        List<Id> who = new List<Id>{ ann.Id, bea.Id, cy.Id };
+        for (Integer i = 0; i < 3; i++) placed.add(new Placement__c(Dog__c = dogs[i].Id, Recipient__c = who[i], Placement_Date__c = TODAY.addDays(-5), Placement_Status__c = 'Active'));
+        insert placed;
+        System.runAs(dev()) {
+            Map<String, Object> b = call('outcomes', new Map<String, String>{ 'period' => '12m' }), dog = m(b.get('serviceDog'));
+            System.assertEquals(1, dog.get('placements'));
+            System.assertEquals(1, dog.get('handlers'));
+            System.assertEquals(1, dog.get('activePlacementsNow'));
+            System.assertEquals(3, m(b.get('people')).get('served'), 'the two people of the setup, and Ann');
+        }
+    }
+
     /** A seat counts, asking about a class doesn't; signing up counts, canceling or only being invited doesn't. */
     @IsTest static void funderReportCountsSeatsAndRealSignups() {
         Contact ann = [SELECT Id FROM Contact WHERE LastName = 'Donor'], bea = [SELECT Id FROM Contact WHERE LastName = 'Lapsed'], cy = [SELECT Id FROM Contact WHERE LastName = 'Imported'];
