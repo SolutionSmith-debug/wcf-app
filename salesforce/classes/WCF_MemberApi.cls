@@ -14,6 +14,11 @@
  *                                                                    with what participants report so far (group figures only) for that email
  *                                       &after=<outreach Id>          (the next page: what follows that record, opened at that time)
  *   GET /services/apexrest/wcfmember/v1/intake?contact=<Contact Id>  whether to remind that person about the first questions, and at which address
+ *   GET /services/apexrest/wcfmember/v1/newcomers?since=<day>       people with an app account who came into Resiliency on that day or later (the
+ *                                                                    interest form, or a service dog application): the day, for the reminders about
+ *                                                                    the first questions
+ *   POST /services/apexrest/wcfmember/v1/accounts {"accounts":[{"contact","on"}]}   who has an app account and since when (App_Account_On__c), so
+ *                                                                    Salesforce's own emails can open the app for them. Up to 50.
  *   POST /services/apexrest/wcfmember/v1/invited {"contacts":[…]}    for the daily reminder to people who were invited and have no account
  *                                                                    yet: each one's address today, or that there must be no email. Up to 50.
  *   GET /services/apexrest/wcfmember/v1/call?contact=<Contact Id>    whether that person has asked for a call that is still waiting
@@ -33,8 +38,8 @@
  * It is called by one Salesforce user, "WCF App Member Service", whose permission set (WCF_Member_Service) grants
  * this class and no object at all. So the class runs "without sharing" and in system mode on purpose, and these
  * answers are everything that user can reach: its key opens no record, list, report or search by itself. Its only writes
- * are a call request (one waiting at a time per person), their own phone number, a session rating (one per session per member)
- * and the day they tested Zoom on their own class enrollment.
+ * are a call request (one waiting at a time per person), their own phone number, a session rating (one per session per member),
+ * the day they tested Zoom on their own class enrollment and the day their app account was made.
  *
  * The app sends the Contact Id of the signed-in member's own session and checks it again on the answer.
  * Members see plain steps. Never notes, scores, flags, staff names (so no facilitator), attendance, or a decision not
@@ -44,7 +49,8 @@
  * any browser sees the list (Seth, Dec 21 2026: whoever sees the name sees the photo). canSee() is the same rule
  * (and the leaderboard's, and that of people open to being contacted),
  * asked about one person, for WCF_MemberPhoto to check before it sends anyone's photo.
- * Contract mirrored in the app's worker/member-data.ts, worker/interest.ts and worker/invite-reminders.ts.
+ * Contract mirrored in the app's worker/member-data.ts, worker/interest.ts, worker/account-marks.ts,
+ * worker/intake-reminders.ts and worker/invite-reminders.ts.
  *
  * Session ratings stay anonymous, like the Session Feedback form (FormAssembly Form 18) they sit beside: the record
  * holds the week, the rating, the class and the app's one-way rater key, never the Contact.
@@ -118,6 +124,12 @@ global without sharing class WCF_MemberApi {
                 send(200, i);
                 return;
             }
+            if (r == 'newcomers') {
+                Date since = toDay(req.params.get('since'));
+                if (since == null || req.params.size() != 1) { send(400, err('bad_time')); return; }
+                send(200, new Map<String, Object>{ 'people' => newcomers(since) });
+                return;
+            }
             send(404, err('not_found'));
         } catch (Exception e) {
             System.debug(LoggingLevel.ERROR, 'WCF_MemberApi ' + e.getTypeName() + ': ' + e.getMessage());
@@ -132,7 +144,7 @@ global without sharing class WCF_MemberApi {
         Savepoint sp = Database.setSavepoint();
         try {
             String r = req.requestURI == null ? '' : req.requestURI.substringBefore('?').substringAfter('/wcfmember/v1/').removeEnd('/').toLowerCase();
-            if (r != 'call' && r != 'phone' && r != 'rate' && r != 'zoom-tested' && r != 'invited') { send(404, err('not_found')); return; }
+            if (r != 'call' && r != 'phone' && r != 'rate' && r != 'zoom-tested' && r != 'invited' && r != 'accounts') { send(404, err('not_found')); return; }
             if (!req.params.isEmpty()) { send(400, err('bad_request')); return; }
             Map<String, Object> body;
             try {
@@ -144,6 +156,12 @@ global without sharing class WCF_MemberApi {
                 List<Id> asked;
                 try { asked = WCF_AppInvites.ids(body.get('contacts'), WCF_AppInvites.MAX_REACH); } catch (WCF_Fitness.StopException e) { send(e.status, err(e.code)); return; }
                 send(200, WCF_AppInvites.reach(asked));
+                return;
+            }
+            if (r == 'accounts') {
+                Map<Id, Date> days = accountDays(body);
+                if (days == null) { send(400, err('bad_request')); return; }
+                send(200, markAccounts(days));
                 return;
             }
             Id cid = contactId(body.get('contact') instanceof String ? (String) body.get('contact') : null);
@@ -726,16 +744,58 @@ global without sharing class WCF_MemberApi {
 
     /**
      * For the app's reminder to someone with an account whose first questions aren't answered: whether to send it, and to which
-     * address. The same rule as the To do line. Someone the service dog bridge added still gets Salesforce's own reminders, so not both.
+     * address. The same rule as the To do line, also for someone who came in with a service dog application (Seth, Dec 31 2026: dog
+     * applicants do their intake in the app): Salesforce's own reminders (WCF_Intake_Reminders) leave out anyone with an account.
      */
     static Map<String, Object> intake(Id cid) {
-        List<Contact> cs = [SELECT Email, HasOptedOutOfEmail, npsp__Do_Not_Contact__c, npsp__Deceased__c, Interest_Notes__c FROM Contact WHERE Id = :cid];
+        List<Contact> cs = [SELECT Email, HasOptedOutOfEmail, npsp__Do_Not_Contact__c, npsp__Deceased__c FROM Contact WHERE Id = :cid];
         if (cs.isEmpty()) return null;
         Contact c = cs[0];
-        Boolean may = c.Email != null && c.HasOptedOutOfEmail != true && c.npsp__Do_Not_Contact__c != true && c.npsp__Deceased__c != true
-            && (c.Interest_Notes__c == null || !c.Interest_Notes__c.startsWith(WCF_Outreach.BRIDGE_NOTE));
+        Boolean may = c.Email != null && c.HasOptedOutOfEmail != true && c.npsp__Do_Not_Contact__c != true && c.npsp__Deceased__c != true;
         Boolean remind = may && intakeOpen(cid, WCF_TrackChecklist.resiliency(new Set<Id>{ cid }).get(cid));
         return new Map<String, Object>{ 'contactId' => cid, 'remind' => remind, 'email' => remind ? c.Email : null };
+    }
+
+    /**
+     * People with an app account who came into Resiliency on that day or later. Their reminders count from that day when the account is
+     * older: a volunteer who applies for a service dog, for example. /intake still says whether each one gets any.
+     */
+    static List<Object> newcomers(Date since) {
+        List<Object> out = new List<Object>();
+        for (Contact c : [SELECT Id, Interest_Date__c FROM Contact WHERE App_Account_On__c != null AND Interest_Date__c >= :since
+                ORDER BY Interest_Date__c, Id LIMIT 500]) out.add(new Map<String, Object>{ 'contactId' => c.Id, 'on' => String.valueOf(c.Interest_Date__c) });
+        return out;
+    }
+
+    // =========================== who has an app account ===========================
+    /** The accounts named in the request, or null when it isn't a plain list of up to 50 of them. */
+    static Map<Id, Date> accountDays(Map<String, Object> body) {
+        if (body.size() != 1 || !(body.get('accounts') instanceof List<Object>)) return null;
+        List<Object> rows = (List<Object>) body.get('accounts');
+        if (rows.isEmpty() || rows.size() > PAGE) return null;
+        Map<Id, Date> out = new Map<Id, Date>();
+        for (Object x : rows) {
+            if (!(x instanceof Map<String, Object>)) return null;
+            Map<String, Object> m = (Map<String, Object>) x;
+            Id cid = contactId(m.get('contact') instanceof String ? (String) m.get('contact') : null);
+            Date day = toDay(m.get('on') instanceof String ? (String) m.get('on') : null);
+            if (cid == null || day == null) return null;
+            out.put(cid, day);
+        }
+        return out;
+    }
+
+    /** Saved once for each person and never changed after: an account stays with its Contact. left = the ones that wouldn't save. */
+    static Map<String, Object> markAccounts(Map<Id, Date> days) {
+        List<Contact> fix = new List<Contact>();
+        for (Contact c : [SELECT Id FROM Contact WHERE Id IN :days.keySet() AND App_Account_On__c = null])
+            fix.add(new Contact(Id = c.Id, App_Account_On__c = days.get(c.Id)));
+        Integer marked = 0;
+        for (Database.SaveResult sr : Database.update(fix, false)) {
+            if (sr.isSuccess()) marked++;
+            else System.debug(LoggingLevel.ERROR, 'WCF_MemberApi accounts: ' + sr.getErrors()[0].getStatusCode());
+        }
+        return new Map<String, Object>{ 'marked' => marked, 'left' => fix.size() - marked };
     }
 
     // =========================== helpers ===========================
@@ -750,6 +810,10 @@ global without sharing class WCF_MemberApi {
     static DateTime toTime(String s) {
         if (String.isBlank(s) || !Pattern.matches('\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z', s)) return null;
         try { return (DateTime) JSON.deserialize('"' + s + '"', DateTime.class); } catch (Exception e) { return null; }
+    }
+    static Date toDay(String s) {
+        if (String.isBlank(s) || !Pattern.matches('\\d{4}-\\d{2}-\\d{2}', s)) return null;
+        try { return Date.valueOf(s); } catch (Exception e) { return null; }
     }
     static Map<String, Object> err(String code) { return new Map<String, Object>{ 'error' => code }; }
     static void send(Integer status, Object body) {
