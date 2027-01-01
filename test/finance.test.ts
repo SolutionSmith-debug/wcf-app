@@ -83,7 +83,7 @@ describe("GET /api/finance/received", () => {
     if (u.href.startsWith("https://test.salesforce.com/id/")) return json({ user_id: STAFF, organization_id: ORG, display_name: "Pat Staff", active: true });
     if (u.pathname === "/services/apexrest/wcfapp/v1/finance/received") return allowed ? json({ ...answer, today: undefined }) : json({ error: "not_allowed" }, 403);
     if (u.origin === SHOP) {
-      return shopUp ? json({ version: 1, pages: 1, orders: [{ number: "5401", status: "completed", date: new Date().toISOString().slice(0, 8) + "01", total: 31, refunded: 0, state: "FL", zip: "33458", items: [], name: "Pat Buyer" }] }) : json({}, 500);
+      return shopUp ? json({ version: 1, pages: 1, orders: [{ number: "5401", status: "completed", date: new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }).slice(0, 8) + "01", total: 31, refunded: 0, state: "FL", zip: "33458", items: [], name: "Pat Buyer" }] }) : json({}, 500);
     }
     return undefined;
   });
