@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Host_Login__c</fullName>
+    <description>The staff login of whoever set it up.</description>
+    <label>Host Login</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>User</referenceTo>
+    <relationshipName>WCF_Staff_Meetings_Hosted</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

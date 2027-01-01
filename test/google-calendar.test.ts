@@ -17,7 +17,7 @@ type Ev = Record<string, unknown> & { id: string };
 const b64 = (s: string) => btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
 let admin: boolean, track: string | null, account: string, scope: string, revoked: number, fresh: () => Response, calendars: { id: string; body: Record<string, unknown> }[], events: Map<string, Ev>, tag: number;
-let items: unknown[], calls: { method: string; path: string; query: URLSearchParams; match: string | null; body: Record<string, unknown> | null }[], fail: number | null;
+let items: unknown[], meetings: unknown[], calls: { method: string; path: string; query: URLSearchParams; match: string | null; body: Record<string, unknown> | null }[], fail: number | null;
 const etag = () => `"${++tag}"`;
 const stamped = (id: string, body: Record<string, unknown>): Ev => ({ htmlLink: `https://www.google.com/calendar/event?eid=${id}`, status: "confirmed", ...body, id, etag: etag() });
 
@@ -46,7 +46,7 @@ function calendarFake(url: URL, init?: RequestInit): Response {
 beforeEach(async () => {
   for (const t of ["audit_log", "app_state"]) await env.DB.prepare(`DELETE FROM ${t}`).run();
   forgetCalendarKey();
-  admin = true; track = null; account = "calendar@warriorschoice.org"; scope = `openid email ${SCOPE}`; revoked = 0; calendars = []; events = new Map(); tag = 0; items = []; calls = []; fail = null;
+  admin = true; track = null; account = "calendar@warriorschoice.org"; scope = `openid email ${SCOPE}`; revoked = 0; calendars = []; events = new Map(); tag = 0; items = []; meetings = []; calls = []; fail = null;
   fresh = () => json({ access_token: "short-key", expires_in: 3600 });
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -54,7 +54,7 @@ beforeEach(async () => {
     if (url === "https://test.salesforce.com/services/oauth2/token") return json({ access_token: "access-1", refresh_token: "refresh-1", instance_url: SFHOST, id: `https://test.salesforce.com/id/${ORG}/${USER}` });
     if (url.startsWith("https://test.salesforce.com/id/")) return json({ user_id: USER, organization_id: ORG, display_name: "Sam Staff", active: true });
     if (url === `${SFHOST}/services/oauth2/token`) return json({ access_token: "svc", instance_url: SFHOST });
-    if (url.startsWith(`${SFHOST}/services/apexrest/wcfmemberbookings/v1/google`)) return json({ from: "2026-12-31", to: "2027-04-01", items });
+    if (url.startsWith(`${SFHOST}/services/apexrest/wcfmemberbookings/v1/google`)) return json({ from: "2026-12-31", to: "2027-04-01", items, meetings });
     if (url === `${SFHOST}/services/apexrest/wcfapp/v1/me`) return track === "?" ? json({ error: "server_error" }, 500) : json({ track, roles: [] });
     if (url.startsWith(SFHOST)) return json({ asOf: "2026-12-31T12:00:00Z", admin });
     if (url.startsWith(CAL)) return calendarFake(new URL(url), init);
@@ -158,6 +158,16 @@ describe("what the app puts on it", () => {
     items = [event];
     await syncCalendar(on);
     expect([events.get(b.id)!.status, events.get(a.id)!.status]).toEqual(["confirmed", "cancelled"]);
+  });
+  it("puts a meeting of everyone on each day it falls on: what, when and where, never its link, its notes or who comes", async () => {
+    await connected();
+    meetings = [{ id: "a6MWK0000000001AAA", title: "Team meeting", day: "2027-03-01", start: "10:00", minutes: 60, repeats: "week", until: "2027-03-29", place: "Office", skips: ["2027-03-08"], link: "https://us06web.zoom.us/j/1", notes: "leak-me", host: "leak-me", people: ["leak-me"] }, { id: "odd" }];
+    expect(await syncCalendar(on)).toEqual({ changed: 4, left: 0 });
+    // Ten in the morning on both sides of the day the clocks change.
+    expect([...events.values()].map((e) => [e.summary, e.location, (e.start as { dateTime: string }).dateTime])).toEqual([["2027-03-01T15", 0], ["2027-03-15T14", 0], ["2027-03-22T14", 0], ["2027-03-29T14", 0]].map(([h]) => ["Team meeting", "Office", `${h}:00:00Z`]));
+    expect(JSON.stringify([...events.values()])).not.toMatch(/leak-me|zoom/);
+    meetings = [{ ...(meetings[0] as object), skips: ["2027-03-08", "2027-03-15"] }];
+    expect(await syncCalendar(on)).toEqual({ changed: 1, left: 0 });
   });
   it("puts right what someone changed there, and leaves what people added and what is over", async () => {
     await connected();

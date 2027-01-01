@@ -30,8 +30,8 @@ export const REASON_TRACK: Record<string, TrackKey> = {
 /** May someone on this track (null: on none) be handed a follow-up with this reason? Salesforce refuses the rest. */
 export const mayTake = (track: TrackKey | null, reason: string): boolean => !track || REASON_TRACK[reason] === track;
 
-/** Someone who only runs classes (Seth and A.J., Dec 28 2026) does none of the work before one: no follow-ups, people, alerts or approvals. Team chat and Feedback are for all staff. */
-const FACILITATORS = ["home", "teamChat", "time", "feedback"];
+/** Someone who only runs classes (Seth and A.J., Dec 28 2026) does none of the work before one: no follow-ups, people, alerts or approvals. Team chat, their own hours and meetings on the Calendar page, and Feedback are for all staff. */
+const FACILITATORS = ["home", "teamChat", "calendar", "time", "feedback"];
 /** Pages everyone has, and the ones each track adds. By route name; a page left out here is simply not offered. */
 const EVERYONE = ["home", "teamChat", "calendar", "social", "work", "alerts", "summary", "people", "time", "feedback", "approvals", "agents"];
 const PAGES: Record<TrackKey, string[]> = {

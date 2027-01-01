@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>A meeting between people in the Team Room, once or repeating (WCF_Schedules). Never with a member: that is a booking. No permission set opens this object: everyone reaches it through the classes.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Staff Meeting</label>
+    <nameField>
+        <displayFormat>MT-{0000}</displayFormat>
+        <label>Meeting</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Staff Meetings</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>A stretch of time when someone in the Team Room is away (WCF_Schedules). Staff only. No permission set opens this object: everyone reaches it through the classes.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Staff Time Away</label>
+    <nameField>
+        <displayFormat>AW-{0000}</displayFormat>
+        <label>Time Away</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Staff Time Away</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>
