@@ -779,10 +779,12 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Each place links to its state's own pages (`src/lib/reg-links.ts`, public addresses only, with the day they were read). Never a link that signs someone in, and never say what a state's law asks of WCF.
 - Never an agent tool, no export, no emails. The audit log gets the record and the step: never a number, a note or a place.
 
-## Facts for grants (Seth, Dec 31 2026: "we don't need the grant tab to be filling out any. We just need the information that is most generically found on these grants ... to be stored there and constantly updating")
-- `/development/grants` opens on "Facts for grants" (`src/components/grants/`, `src/lib/grant-answers.ts`, `src/lib/grant-live.ts`, `worker/grant-answers.ts`, `worker/grant-facts.ts`, Apex `WCF_AppGrantAnswers`, `WCF_GrantFacts`): what grant forms ask
-  an organization for most, each with a Copy button, for the Development role. The grants WCF asked for and won are the second tab (`/development/grants/asks`). It fills in no application: never a question about one grant, or one form's own list.
-- What WCF already records updates by itself, worked out each time the page opens and never saved: people served, who they are, results, volunteers, the board, where money came from, grants won, and the public copy of the tax returns (ProPublica, from the
+## Facts for grants (Seth, Dec 31 2026: "we don't need the grant tab to be filling out any. We just need the information ... to be stored there and constantly updating")
+- `/development/grants` opens on "Facts for grants" (`src/components/grants/`, `src/lib/grant-answers.ts`, `src/lib/grant-live.ts`, `worker/grant-answers.ts`, `worker/grant-facts.ts`, Apex `WCF_AppGrantAnswers`, `WCF_GrantFacts`): what grant forms
+  ask about the organization itself, each with a Copy button, for the Development role. The grants WCF asked for and won are the second tab (`/development/grants/asks`). It fills in no application: never a question about one grant.
+- The list is only what one template form asks that fits any form (Seth, same day: "Let's just keep the generic information from that one template and add more as they become necessary"). Don't add a question to `GRANT_QUESTIONS` without Seth; staff add
+  their own with "Add a question". A question that comes off keeps its answers in Salesforce: they just aren't shown.
+- What WCF already records updates by itself, worked out each time the page opens and never saved: people and veterans served, results, and the revenue on the public copy of the tax returns (ProPublica, from the
   Worker, WCF's tax ID only). Each uses the rule its own page uses; a new count needs no rule of its own. Nothing for a group under 5. One that can't be read says so and never shows an old number.
 - A typed answer needs where it came from and the day it was true, and says who last confirmed it. "It's right" saves the same words with today's day; it asks again after half a year (`CONFIRM_DAYS`), unless it never changes (`lasts`).
 - Where two sources differ, both show with what differs, and a person settles it: never pick one. Never fill a gap with a guess: it says "No answer yet", and a note can say why.

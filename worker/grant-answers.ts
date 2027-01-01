@@ -1,4 +1,4 @@
-// The facts grant forms ask WCF for most (/api/grant-answers; Seth, Dec 31 2026), kept up to date in one place with where each came from.
+// The facts about WCF that grant forms ask for (/api/grant-answers; Seth, Dec 31 2026), kept up to date in one place with where each came from.
 // The Development role, which Salesforce checks (WCF_AppGrantAnswers).
 //
 //   GET  /                   every typed answer, the newest version of each
@@ -36,10 +36,12 @@ const rid = (x: unknown): string | null => (typeof x === "string" && (isSfId(x) 
 
 export function shapeAnswer(x: unknown): GrantAnswer | null {
   const o = obj(x), id = rid(o.id), key = o.key, question = line(o.question, MAX.question);
-  if (!id || !isAnswerKey(key) || !isGrantPart(o.part) || typeof o.changedOn !== "string") return null;
+  // An answer to a question that came off the list stays in Salesforce and isn't shown. One from the list goes by the part it has there now.
+  const known = isAnswerKey(key) ? questionOf(key) : undefined, part = known?.part ?? o.part;
+  if (!id || !isAnswerKey(key) || !isGrantPart(part) || typeof o.changedOn !== "string") return null;
   const answer = details(o.answer, MAX.text), year = yearOf(key) !== null, figures = year ? readFigures(answer) : null;
   return {
-    id, key, part: o.part, question: questionOf(key)?.label ?? question, answer: year ? figures && keepFigures(figures) : answer, short: details(o.short, MAX.short), source: line(o.source, MAX.source) || null, asOf: ymd(o.asOf),
+    id, key, part, question: known?.label ?? question, answer: year ? figures && keepFigures(figures) : answer, short: details(o.short, MAX.short), source: line(o.source, MAX.source) || null, asOf: ymd(o.asOf),
     note: details(o.note, MAX.note), check: o.check === true, confirmed: o.confirmed === true && o.check !== true, changedOn: line(o.changedOn, 30), changedBy: line(o.changedBy, 121) || null,
   };
 }

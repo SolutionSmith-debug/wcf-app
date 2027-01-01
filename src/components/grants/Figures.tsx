@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { OpForm } from "../OpForm";
-import { YEAR_LINES, isConfirmed, keepFigures, programShare, readFigures, yearKey, type GrantAnswer, type YearFigures } from "../../lib/grant-answers";
+import { YEAR_LINES, isConfirmed, keepFigures, readFigures, yearKey, type GrantAnswer, type YearFigures } from "../../lib/grant-answers";
 import { grantApi, grantErrorText } from "../../lib/grant-answers-api";
 import { FACT_PERIODS, type GrantFacts } from "../../lib/grant-live";
 import { count, money } from "../../lib/development-api";
@@ -22,7 +22,7 @@ export function YearFiguresTable({ years, today, onSaved }: { years: YearShown[]
   return (
     <div className="ga-years">
       <h3>Money by year</h3>
-      <p className="hint">Press a number to copy it. It copies as plain digits, without the dollar sign. A new tax return shows up here once the public can read it.</p>
+      <p className="hint">Press a number to copy it. It copies as plain digits, without the dollar sign. When the public can read a new tax return, its revenue shows up here, and the other lines are typed.</p>
       {known.length > 0 && (
         <table className="dtable ga-table">
           <caption className="sr-only">Money by year</caption>
@@ -31,7 +31,6 @@ export function YearFiguresTable({ years, today, onSaved }: { years: YearShown[]
             {YEAR_LINES.map((l) => (
               <tr key={l.key}><th scope="row">{l.label}</th>{known.map((x) => <td key={x.year} data-label={x.year}><Num n={x.f[l.key]} what={`${l.label}, ${x.year}`} show={l.key === "employees" ? count : money} /></td>)}</tr>
             ))}
-            <tr><th scope="row">Share of spending on programs</th>{known.map((x) => <td key={x.year} data-label={x.year}><Num n={programShare(x.f)} what={`Share of spending on programs, ${x.year}`} show={(n) => `${n}%`} /></td>)}</tr>
           </tbody>
         </table>
       )}
@@ -72,23 +71,19 @@ export function YearFiguresTable({ years, today, onSaved }: { years: YearShown[]
   );
 }
 
-type Counted = NonNullable<GrantFacts["people"]>["counts"]["all"];
+type Counted = NonNullable<GrantFacts["counts"]>["all"];
 const COUNTED: { label: string; of: (o: Counted) => number | null }[] = [
   { label: "People served in a program", of: (o) => o.people.served },
   { label: "Veterans among them", of: (o) => o.veterans },
-  { label: "States they live in", of: (o) => o.people.states },
-  { label: "Resiliency classes started", of: (o) => o.resiliency.classesStarted },
-  { label: "People in those classes", of: (o) => o.resiliency.enrolled },
-  { label: "People who finished the class", of: (o) => o.resiliency.finished },
-  { label: "Service dog applications", of: (o) => o.serviceDog.applications },
+  { label: "People who finished a Resiliency class", of: (o) => o.resiliency.finished },
   { label: "Dogs placed with a handler", of: (o) => o.serviceDog.placements },
-  { label: "Event and volunteer sign-ups", of: (o) => o.community.signups },
 ];
 
 /** The Funder report's own counts for this year, last year and all time, one press each. The same numbers as on that page, never typed. */
 export function CountedNow({ facts }: { facts: GrantFacts }) {
-  if (!facts.people) return null;
-  const { counts } = facts.people, year = Number(facts.today.slice(0, 4)), names = { ytd: `${year} so far`, "last-year": String(year - 1), all: "All time" };
+  const { counts } = facts;
+  if (!counts) return null;
+  const year = Number(facts.today.slice(0, 4)), names = { ytd: `${year} so far`, "last-year": String(year - 1), all: "All time" };
   const cols = FACT_PERIODS.map((k) => ({ y: names[k], o: counts[k] }));
   return (
     <div className="ga-years">

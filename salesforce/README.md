@@ -613,8 +613,8 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - **WCF_AppGrantAnswers**: `/wcfapp/v1/grant-answers/*`. GET `list`, `now`, `earlier?key=`; POST `save`, `off`. The Development role (`WCF_AppDevelopment.allowed()`), checked on every call.
 - **WCF_Grant_Answer__c**: one for each version of an answer. `Current_Key__c` is on the newest one only and is unique, so two people can't both save the newest. An earlier version is never changed and nothing is deleted.
   The object is private with no object or field access for anyone, so it is reached only through the class. A Salesforce administrator can still read it.
-- **WCF_GrantFacts**: what `now` answers. Counts only, worked out each time and never saved: the Funder report's own (`WCF_AppDevelopment.Outcomes`), who the people served are (a group under 5 joins "Others"), volunteers and hours,
-  the directors in office, and the results on the website (`WCF_PublicResults`, which is in both orgs and not in this repo). A part that can't be read is null and the rest still answers.
+- **WCF_GrantFacts**: what `now` answers. Counts only, worked out each time and never saved: the Funder report's own (`WCF_AppDevelopment.Outcomes`) with how many are veterans (never for a group under 5),
+  and the results on the website (`WCF_PublicResults`, which is in both orgs and not in this repo). A part that can't be read is null and the rest still answers.
 - `Confirmed__c` is on a version once someone said it is right. A save with it and no answer, or with "check first", is refused.
 - A save names the version that was on the screen (`seen`), so two people can't undo each other. `Save_Key__c` keeps a press that was sent twice from being saved twice.
 - `WCF_BoardShare.SENSITIVE` lists the object, so a director's own sign-in is checked for it.

@@ -22,5 +22,5 @@ export const ownFields: Field[] = [
   ...long, ...about,
 ];
 export const yearFields: Field[] = [
-  ...YEAR_LINES.map((l): Field => ({ name: l.key, label: l.label, kind: "number", min: l.key === "net" ? -1_000_000_000 : 0, max: 1_000_000_000, ...(l.key === "revenue" ? { hint: "Whole dollars. Leave a line empty when you don't know it." } : {}) })), ...about,
+  ...YEAR_LINES.map((l): Field => ({ name: l.key, label: l.label, kind: "number", min: 0, max: 1_000_000_000, ...(l.key === "revenue" ? { hint: "Whole dollars. Leave a line empty when you don't know it." } : {}) })), ...about,
 ];

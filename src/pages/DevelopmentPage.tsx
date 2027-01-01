@@ -24,7 +24,7 @@ const VIEWS: { key: Exclude<View, "asks"> | "giving" | "thanks"; href: string; l
   { key: "overview", href: "/development", label: "Overview", what: "How giving is going, and what is waiting on someone." },
   { key: "giving", href: "/development/giving", label: "Giving histories", what: "Each donor\u2019s gifts by year, and their giving history to download." },
   { key: "thanks", href: "/development/thank-yous", label: "Thank-yous", what: "Who is waiting for a thank-you, and the rules that add them." },
-  { key: "grants", href: "/development/grants", label: "Grants", what: "What grant forms ask for most, kept up to date, and the grants WCF has asked for and won." },
+  { key: "grants", href: "/development/grants", label: "Grants", what: "What grant forms ask about WCF, kept up to date, and the grants WCF has asked for and won." },
   { key: "report", href: "/development/report", label: "Funder report", what: "What WCF\u2019s programs did, in counts, to print for a funder." },
 ];
 

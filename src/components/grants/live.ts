@@ -1,24 +1,19 @@
-import type { GrantsData } from "../../lib/development";
-import { devApi, receivedApi, useDev } from "../../lib/development-api";
-import type { Received } from "../../lib/finance";
+import { useDev } from "../../lib/development-api";
 import { grantApi } from "../../lib/grant-answers-api";
 import type { GrantFacts, LiveData, LiveSource, PublicReturns } from "../../lib/grant-live";
 
-const NAMES: Record<LiveSource, string> = { facts: "the counts from Salesforce", returns: "the public tax returns", received: "the money received", won: "the grants won" };
-
-/** Everything on the page that updates by itself, each read on its own, so one that doesn't answer never holds up the others. */
+/** Everything on the page that updates by itself, each read on its own, so one that doesn't answer never holds up the other. */
 export function useGrantLive(): { data: LiveData; reading: LiveSource[]; failed: string[]; again: () => void } {
-  const from = {
-    facts: useDev<GrantFacts>(grantApi.facts, "ga-facts"), returns: useDev<PublicReturns>(grantApi.returns, "ga-returns"),
-    received: useDev<Received>(receivedApi, "ga-received"), won: useDev<GrantsData>(devApi.grants, "ga-won"),
-  };
-  const all = Object.keys(from) as LiveSource[], lost = all.filter((s) => from[s].err);
+  const facts = useDev<GrantFacts>(grantApi.facts, "ga-facts"), returns = useDev<PublicReturns>(grantApi.returns, "ga-returns");
+  const wait = (s: LiveSource, x: { data: unknown; err: unknown }): LiveSource[] => (!x.data && !x.err ? [s] : []);
   return {
-    data: { facts: from.facts.data, returns: from.returns.data, received: from.received.data, won: from.won.data },
-    reading: all.filter((s) => !from[s].data && !from[s].err),
-    failed: [...lost.map((s) => NAMES[s]), ...(from.facts.data ? (["people", "volunteers", "board", "results"] as const).filter((k) => from.facts.data![k] === null).map((k) => PARTS[k]) : [])],
-    again: () => lost.forEach((s) => from[s].reload()),
+    data: { facts: facts.data, returns: returns.data },
+    reading: [...wait("facts", facts), ...wait("returns", returns)],
+    failed: [
+      ...(facts.err ? ["the counts from Salesforce"] : []), ...(returns.err ? ["the public tax returns"] : []),
+      // Parts Salesforce answered without.
+      ...(facts.data && !facts.data.counts ? ["the people served"] : []), ...(facts.data && !facts.data.results ? ["the check-in results"] : []),
+    ],
+    again: () => { if (returns.err) returns.reload(); if (facts.err || !facts.data?.counts || !facts.data.results) facts.reload(); },
   };
 }
-/** Parts Salesforce answered without. */
-const PARTS = { people: "the people served", volunteers: "the volunteer hours", board: "the directors", results: "the check-in results" } as const;

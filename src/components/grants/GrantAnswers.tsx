@@ -21,7 +21,7 @@ const SHOWS: { key: Show; label: string; none: string }[] = [
   { key: "check", label: "Check first", none: "Nothing has to be checked." }, { key: "confirm", label: "To confirm", none: "Everything typed by hand was confirmed in the last six months." },
 ];
 
-/** The facts about WCF that grant forms ask for most: some count themselves, and the rest say when someone last confirmed them (Seth, Dec 31 2026). */
+/** The facts about WCF that grant forms ask for: some count themselves, and the rest say when someone last confirmed them (Seth, Dec 31 2026). */
 export function GrantAnswers() {
   const { data, err, retry } = useData(grantApi.list, "grant-answers", { text: grantErrorText }), { data: from, reading, failed, again } = useGrantLive();
   const [now, setNow] = useState<GrantAnswer[] | null>(null);
@@ -44,7 +44,7 @@ export function GrantAnswers() {
   const words = text.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const found = (...parts: (string | null | undefined)[]) => { const all = parts.join(" ").toLowerCase(); return words.every((w) => all.includes(w)); };
   const shown = rows.filter((r) => rowIn[show](r) && found(r.label, r.hint, r.a?.answer, r.live?.answer));
-  const yearsHere = words.length > 0 && !found("money by year revenue spending program administration fundraising net assets employees tax return 990") ? [] : years.filter(yearIn[show]);
+  const yearsHere = words.length > 0 && !found("money by year revenue spending program administration fundraising employees tax return 990") ? [] : years.filter(yearIn[show]);
   const plain = show === "all" && !words.length;
   // On the whole page, a question nobody has answered is only its name at the end of its part, so the answers stand close together.
   const short = (r: GrantRow) => plain && isGap(r) && !r.a?.note && !opened.includes(r.key);
@@ -55,7 +55,7 @@ export function GrantAnswers() {
   return (
     <>
       <section className="panel ga-top" aria-label="Find a fact">
-        <p className="ga-how">What grant forms ask for most, kept up to date here. Press Copy to use one.</p>
+        <p className="ga-how">What grant forms ask about WCF, kept up to date here. Press Copy to use one.</p>
         {counted > 0 && <p className="ga-how"><b>{counted} answers update by themselves</b>, and so do the counts and the money by year. The rest are typed by hand and say when someone last confirmed them.</p>}
         {failed.length > 0 && <p className="error" role="alert">Couldn&rsquo;t be read just now: {failed.join(", ")}. <button type="button" className="link-btn" onClick={again}>Try again</button></p>}
         <div className="field ga-find">
