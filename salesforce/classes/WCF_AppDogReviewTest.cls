@@ -169,8 +169,9 @@ private class WCF_AppDogReviewTest {
 
     @IsTest
     static void aHealthFileIsKnownByItsTitle() {
-        for (String t : new List<String>{ 'Provider\'s Letter', 'Provider\u2019s letter', 'Provider\'s Letter 2', ' VA Benefits and Service Summary Letter.pdf' }) System.assert(WCF_AppDogReview.isHealthFile(t), t);
-        for (String t : new List<String>{ 'DD-214 or Proof of Service', 'Reference 1 letter', 'Essay', '', null }) System.assert(!WCF_AppDogReview.isHealthFile(t), t);
+        for (String t : new List<String>{ 'Provider\'s Letter', 'Provider\u2019s letter', 'Provider\'s Letter 2', ' VA Benefits and Service Summary Letter.pdf',
+            'ZZ Test Person - Provider Letter', 'ZZ Test Person - VA Letter' }) System.assert(WCF_AppDogReview.isHealthFile(t), t);
+        for (String t : new List<String>{ 'DD-214 or Proof of Service', 'Reference 1 letter', 'ZZ Nueva Letterman - Essay', 'ZZ Test Person - Reference Letter', 'Essay', '', null }) System.assert(!WCF_AppDogReview.isHealthFile(t), t);
     }
 
     @IsTest

@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import { FeedingTracker, type Edit } from "../components/feeding/FeedingTracker";
 import { feedingError } from "../components/feeding/fields";
 import { Filter } from "../components/Filter";
-import { CONTACT_EMAIL } from "../legal/links";
 import { FEEDING_READ_BY, foodRecalled, type FeedingTab, type MemberFeeding } from "../lib/feeding";
 import type { HandlerInfo } from "../lib/handler";
 import { onLink } from "../lib/router";
 import { memberApi, memberError } from "./api";
+import { NoDog } from "./NoDog";
 import { Message, useMemberRead } from "./parts";
 
 const HREF = "/member/dog-feeding";
@@ -17,7 +17,7 @@ export function DogFeedingPage({ info, tab, onEnd }: { info: HandlerInfo | null;
     <>
       <h1>Feeding tracker</h1>
       {!info ? <p className="empty">Loading…</p> : info.handler ? <Loaded tab={tab} book={info.handbook === true} onEnd={onEnd} />
-        : <p className="notice-plain">This page is for service dog handlers. It opens once your dog is placed with you. Questions? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>}
+        : <NoDog info={info} />}
     </>
   );
 }

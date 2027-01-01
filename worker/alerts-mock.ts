@@ -10,7 +10,7 @@ type Raw = { kind: AlertKind; area: string; title: string; id: string; person: s
 const RAW: Raw[] = [
   { kind: "call_request", area: "Resiliency", title: "Asked for a call", id: "a0XSAMPLE000010", person: "003SAMPLE0000002", name: "Dana Whitfield", detail: "Pending Outreach", link: null, hoursAgo: 1 },
   { kind: "interest", area: "Resiliency", title: "New interest form", id: "003SAMPLE0000004", person: "003SAMPLE0000004", name: "Alicia Moreno", detail: null, link: null, hoursAgo: 20 },
-  { kind: "dog_app", area: "Service dog", title: "New service dog application", id: "a0XSAMPLE000021", person: "003SAMPLE0000003", name: "Marcus Bell", detail: "Application Submitted", link: null, hoursAgo: 26 },
+  { kind: "dog_app", area: "Service dog", title: "New service dog application", id: "a0ZSAMPLE000001", person: "003SAMPLE0000003", name: "Marcus Bell", detail: "Application Submitted", link: "/service-dog/application/a0ZSAMPLE000001", hoursAgo: 26 },
   { kind: "inquiry", area: "Community", title: "Website inquiry", id: "a0XSAMPLE000031", person: null, name: "Pat Lindqvist", detail: null, link: "/summary/community", hoursAgo: 30 },
   { kind: "lapsed", area: "Resiliency", title: "Check-in not done", id: "a0XSAMPLE000041", person: "003SAMPLE0000001", name: "Jordan Reyes", detail: "30-Day check-in", link: null, hoursAgo: 50 },
   { kind: "upload", area: "Service dog", title: "Handler upload", id: "a0XSAMPLE000051", person: "003SAMPLE0000005", name: "Tom Okafor", detail: "receipt", link: "/service-dog/uploads", hoursAgo: 52 },

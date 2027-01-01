@@ -436,18 +436,22 @@ const SAMPLE_DOG_APPS: K9Data["open"] = [
 ];
 const SAMPLE_STAGE_ORDER = ["Registration Started", "Application Submitted", "Fee Paid", "Interview", "Board Review", "Approved/Placed", "Declined"];
 
+/** Every sample application, whatever its stage. */
+export const sampleDogApps = (): K9Data["open"] => SAMPLE_DOG_APPS.map((a) => ({ ...a, stage: sampleStages.get(a.id) ?? a.stage }));
+/** One sample application, approved ones too. */
+export const mockDogApp = (id: string): K9Data["open"][number] | undefined => sampleDogApps().find((a) => a.id === id);
 export function mockK9(): K9Data {
-  const open = SAMPLE_DOG_APPS.map((a) => ({ ...a, stage: sampleStages.get(a.id) ?? a.stage }));
+  const closed = (stage: string) => stage === "Approved/Placed" || stage === "Declined", open = sampleDogApps();
   return {
     asOf: new Date().toISOString(), available: true, outreachAvailable: true, total: open.length,
-    stages: SAMPLE_STAGE_ORDER.map((stage) => ({ stage, count: open.filter((a) => a.stage === stage).length, closed: stage === "Approved/Placed" || stage === "Declined" })),
-    open,
+    stages: SAMPLE_STAGE_ORDER.map((stage) => ({ stage, count: open.filter((a) => a.stage === stage).length, closed: closed(stage) })),
+    open: open.filter((a) => !closed(a.stage)),
   };
 }
 
 /** Move a sample applicant (the same rules as WCF_AppTools.moveStage). */
 export function mockMoveStage(id: string, stage: string, from: readonly string[]): K9Data | "not_found" | "bad_state" {
-  const a = mockK9().open.find((x) => x.id === id);
+  const a = mockDogApp(id);
   if (!a) return "not_found";
   if (!from.includes(a.stage)) return "bad_state";
   sampleStages.set(id, stage);
@@ -572,6 +576,8 @@ export function mockSystems(): SystemsData {
 export const SAMPLE_GRADUATE = "003SAMPLE0000004";
 /** Someone who just made an account from an invitation: intake still to do, no class, no dog (GET /api/member/sample/new). Ids ending in 2 are in no class. */
 export const SAMPLE_NEW = "003SAMPLE0000042";
+/** Someone whose service dog application WCF approved, with no dog yet (GET /api/member/sample/approved). */
+export const SAMPLE_APPROVED = "003SAMPLE0000062";
 /** A member's own home page. Shaped like WCF_MemberApi /home, before the Worker re-shapes it. */
 export function mockMemberHome(contactId: string): Record<string, unknown> {
   const step = (label: string, done: boolean, date: string | null = null) => ({ label, done, date });
@@ -595,8 +601,8 @@ export function mockMemberHome(contactId: string): Record<string, unknown> {
           step("Course completed", graduate, graduate ? "2026-12-16" : null), step("3-month check-in", false), step("6-month check-in", false)],
       },
       {
-        key: "k9", stage: "review",
-        steps: [step("Application received", true, "2026-12-10"), step("In review", true), step("Interview", false), step("Decision", false)],
+        key: "k9", stage: contactId === SAMPLE_APPROVED ? "decision" : "review",
+        steps: [step("Application received", true, "2026-12-10"), step("In review", true), step("Interview", contactId === SAMPLE_APPROVED), step("Decision", contactId === SAMPLE_APPROVED)],
       },
     ],
   };

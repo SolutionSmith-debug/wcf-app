@@ -432,6 +432,11 @@ const memberSteps = (t) => [
     await t.page.click("text=Show health answers");
     await t.page.waitForSelector("#health ~ *, [aria-labelledby=health] .dr-section");
   }],
+  ["/service-dog/application (approve form)", async () => {
+    await t.go("/service-dog/application/a0ZSAMPLE000001");
+    await t.page.click(".dr-move button:has-text('Approve')");
+    await t.page.waitForSelector(".move-form textarea");
+  }],
   ["/service-dog (move stage form)", async () => {
     await t.go("/service-dog");
     await t.page.click("button:has-text('Move stage')");
@@ -1270,6 +1275,11 @@ const memberSteps = (t) => [
     await t.go("/api/member/sample/new");
     await t.go("/member/class/workbook/3");
     await t.page.waitForSelector("text=See what the course covers");
+  }],
+  ["/member/dog (application approved, no dog yet)", async () => {
+    await t.go("/api/member/sample/approved");
+    await t.go("/member/dog");
+    await t.page.waitForSelector("text=Your application is approved.");
   }],
   ["/member/class (a place held for someone waiting)", async () => {
     await t.go("/api/member/sample/waiting");

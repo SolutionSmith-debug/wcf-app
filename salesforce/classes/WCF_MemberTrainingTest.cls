@@ -121,6 +121,30 @@ private class WCF_MemberTrainingTest {
         submit(who('TrainNone'), 0, m0Right(), 404);
     }
 
+    /** Seth, Dec 31 2026: "Until they submit the application and get it approved, then the rest of the dog dropdown unlocks." */
+    @IsTest static void anApprovedApplicationOpensTheLessons() {
+        Id n = who('TrainNone');
+        WCF_Program__c p = new WCF_Program__c(Contact__c = n, Program_Type__c = WCF_ServiceDogPipeline.DOG_TYPE, Service_Dog_Stage__c = 'Application Submitted');
+        insert p;
+        for (String stage : new List<String>{ 'Application Submitted', 'Interview', 'Board Review', 'Declined' }) {
+            p.Service_Dog_Stage__c = stage;
+            update p;
+            System.assertEquals(false, overview(n).get('handler'), stage);
+        }
+        p.Service_Dog_Stage__c = WCF_Training.APPROVED;
+        update p;
+        Map<String, Object> o = overview(n);
+        System.assertEquals(true, o.get('handler'));
+        System.assertEquals('open', card(o, 0).get('state'));
+        submit(n, 0, m0Right(), 200);
+        System.assert(!WCF_Training.isHandler(n), 'what is about one dog still waits for the match');
+        // Applying again later closes them until that one is approved.
+        WCF_Program__c later = new WCF_Program__c(Contact__c = n, Program_Type__c = WCF_ServiceDogPipeline.DOG_TYPE, Service_Dog_Stage__c = 'Application Submitted');
+        insert later;
+        Test.setCreatedDate(later.Id, System.now().addDays(1));
+        System.assertEquals(false, overview(n).get('handler'));
+    }
+
     @IsTest static void modulesOpenInOrderAfterSafety() {
         Id a = who('TrainOne');
         Map<String, Object> o = overview(a);

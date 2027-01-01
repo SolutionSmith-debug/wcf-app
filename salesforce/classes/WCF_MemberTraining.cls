@@ -12,10 +12,10 @@
  * WCF_Member_Service, which grants these two classes and no object). So it runs "without sharing" on purpose and
  * these answers are everything that user can reach.
  *
- * The app sends the Contact Id of the signed-in member's own session and checks it again on every answer. Only a
- * handler (WCF_Training.isHandler) gets anything. Members see their own tries with points and the topics to review;
- * right answers and explanations only once they have passed (Seth, Dec 21 2026). Never the rubric, a trainer's
- * name, other people, or anything about the placement beyond "you are a handler".
+ * The app sends the Contact Id of the signed-in member's own session and checks it again on every answer. Only someone
+ * matched with a dog, or whose application WCF approved (WCF_Training.mayTrain), gets anything. Members see their own
+ * tries with points and the topics to review; right answers and explanations only once they have passed (Seth, Dec 21 2026). Never the rubric, a trainer's
+ * name, other people, or anything about the placement or the application beyond "this is open to you".
  * Contract mirrored in the app's worker/training.ts.
  */
 @RestResource(urlMapping='/wcftraining/v1/*')
@@ -74,7 +74,7 @@ global without sharing class WCF_MemberTraining {
             Id cid = contactId(body.get('contact') instanceof String ? (String) body.get('contact') : null);
             Integer n = body.get('n') instanceof Integer ? (Integer) body.get('n') : null;
             if (cid == null || n == null || n < 0 || n > 19) { send(400, err('bad_request')); return; }
-            if (!WCF_Training.isHandler(cid)) { send(404, err('not_found')); return; }
+            if (!WCF_Training.mayTrain(cid)) { send(404, err('not_found')); return; }
             WCF_Training.Person p = WCF_Training.load(cid);
             WCF_Training_Module__c m = p.byNumber.get(n);
             if (m == null) { send(404, err('not_found')); return; }
@@ -88,7 +88,7 @@ global without sharing class WCF_MemberTraining {
 
     // =========================== reading ===========================
     static Map<String, Object> overview(Id cid) {
-        Boolean handler = WCF_Training.isHandler(cid);
+        Boolean handler = WCF_Training.mayTrain(cid);
         List<Object> mods = new List<Object>();
         if (handler) {
             WCF_Training.Person p = WCF_Training.load(cid);
@@ -98,7 +98,7 @@ global without sharing class WCF_MemberTraining {
         return new Map<String, Object>{ 'contactId' => cid, 'handler' => handler, 'modules' => mods, 'packet' => handler ? packet() : null };
     }
 
-    /** Where the whole training in one PDF sits among Module 0's files. Module 0 is open to every handler. */
+    /** Where the whole training in one PDF sits among Module 0's files. Module 0 is open to everyone here. */
     static Map<String, Object> packet() {
         for (WCF_Training_Module__c m : WCF_Training.modules()) {
             if (m.Number__c != 0) continue;
@@ -137,7 +137,7 @@ global without sharing class WCF_MemberTraining {
     }
 
     static Map<String, Object> moduleView(Id cid, Integer n) {
-        if (!WCF_Training.isHandler(cid)) return null;
+        if (!WCF_Training.mayTrain(cid)) return null;
         WCF_Training.Person p = WCF_Training.load(cid);
         WCF_Training_Module__c m = p.byNumber.get(n);
         if (m == null) return null;
@@ -259,7 +259,7 @@ global without sharing class WCF_MemberTraining {
     }
 
     static void sendFile(Id cid, Integer n, Integer f) {
-        if (!WCF_Training.isHandler(cid)) { send(404, err('not_found')); return; }
+        if (!WCF_Training.mayTrain(cid)) { send(404, err('not_found')); return; }
         WCF_Training.Person p = WCF_Training.load(cid);
         WCF_Training_Module__c m = p.byNumber.get(n);
         if (m == null || !(p.open(m) || p.done(m))) { send(404, err('not_found')); return; }

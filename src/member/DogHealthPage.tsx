@@ -1,5 +1,4 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { CONTACT_EMAIL } from "../legal/links";
 import { COMMON_TESTS, heatKeys, paperKeys, type MemberDogHealth, type MemberHeat, type MemberPaper } from "../lib/dog-health";
 import type { HandlerInfo } from "../lib/handler";
 import type { LabLine } from "../lib/labs";
@@ -12,6 +11,7 @@ import { HeatForm, HeatKey, HeatMonths, HeatStrip, dogError, heatWhy, heatWords 
 import { LabLines } from "../components/LabLines";
 import { memberApi, memberError } from "./api";
 import { LabRows, checkedLines, typed, useLabReader } from "./LabForm";
+import { NoDog } from "./NoDog";
 import { Message, OutLink, useAction, useMemberRead } from "./parts";
 
 type Dog = MemberDogHealth["dogs"][number];
@@ -27,7 +27,7 @@ export function DogHealthPage({ info, onEnd }: { info: HandlerInfo | null; onEnd
     return (
       <>
         <h1>Health and travel</h1>
-        <p className="notice-plain">This page is for service dog handlers. It opens once your dog is placed with you. Questions? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
+        <NoDog info={info} />
       </>
     );
   }

@@ -29,9 +29,9 @@ export function OneOnOnePage({ info, drafts, onEnd }: Props) {
   return (
     <>
       <h1>Training lessons</h1>
-      {info?.handler && <TrainingTabs on="one" drafts={drafts} />}
+      {(info?.handler || info?.approved) && <TrainingTabs on="one" drafts={drafts} />}
       {!info ? <p className="empty">Loading…</p>
-        : !info.handler ? <p className="notice-plain">One-on-one training opens once you&rsquo;re matched with a service dog.</p>
+        : !info.handler ? <p className="notice-plain">One-on-one training is about your own dog, so it opens once WCF matches you with one.</p>
         : <Sessions onEnd={onEnd} />}
     </>
   );

@@ -92,9 +92,9 @@ describe("the member menu by area", () => {
     expect(g.map((x) => x.id)).toEqual(["top", "events", "giving", "help"]);
   });
 
-  it("has a dog tab for everyone in the program: the application until they have a dog, then the dog's own pages", () => {
+  it("has a dog dropdown for everyone in the program: the application alone, then the other pages once it is approved", () => {
     const place = { resiliency: true, finished: false, checks: false };
-    const who = (over: Partial<MenuFor>): MenuFor => ({ program: true, place, handler: false, apply: false, applying: false, community: false, fitness: false, labs: false, shop: false, book: false, times: false, board: false, outreach: false, ...over });
+    const who = (over: Partial<MenuFor>): MenuFor => ({ program: true, place, handler: false, approved: false, apply: false, applying: false, community: false, fitness: false, labs: false, shop: false, book: false, times: false, board: false, outreach: false, ...over });
     const DOG = ["apply", "dog", "practice", "training"];
     const dogPages = (over: Partial<MenuFor>) => MEMBER_MENU.filter((x) => offered(x, who(over))).map((x) => x.page).filter((p) => DOG.includes(p));
     // Seth, Dec 31 2026: "people who are not confirmed should just see the application".
@@ -102,6 +102,8 @@ describe("the member menu by area", () => {
     expect(dogPages({ apply: true, place: { resiliency: false, finished: false, checks: false } })).toEqual(["apply"]);
     expect(dogPages({ apply: true, place: null })).toEqual(["apply"]);
     expect(dogPages({ handler: true })).toEqual(["dog", "practice", "training"]);
+    // Seth, Dec 31 2026: "Until they submit the application and get it approved, then the rest of the dog dropdown unlocks."
+    expect(dogPages({ apply: true, approved: true })).toEqual(["apply", "dog", "practice", "training"]);
     // Where applications are closed nobody gets the line, and a volunteer or donor doesn't, even on the page.
     expect(dogPages({})).toEqual([]);
     expect(dogPages({ apply: true, program: false })).toEqual([]);
@@ -112,8 +114,11 @@ describe("the member menu by area", () => {
     expect(dogPages({ apply: true, program: false, applying: true, handler: true, place: null })).toEqual(["apply"]);
     // The page someone is on is always in their menu.
     expect(dogPages({ at: "apply" })).toEqual(["apply"]);
-    // It stands with the lines that are always in view, not in a folded group.
-    expect(memberGroups(MEMBER_MENU.filter((x) => offered(x, who({ apply: true }))))[0]).toMatchObject({ id: "top", items: [{ id: "home" }, { id: "apply", label: "Service dog" }, { id: "feedback" }] });
+    // One dropdown, also while the application is the only thing in it.
+    const dogGroup = (over: Partial<MenuFor>) => memberGroups(MEMBER_MENU.filter((x) => offered(x, who(over)))).find((g) => g.id === "dog");
+    expect(dogGroup({ apply: true })).toMatchObject({ label: "Service dog", items: [{ id: "apply", label: "My application" }] });
+    expect(dogGroup({ apply: true, approved: true })).toMatchObject({ label: "Service dog" });
+    expect(dogGroup({ handler: true })).toMatchObject({ label: "My dog" });
   });
 
   it("fits the Resiliency pages to where the person is, and never hides one because of trouble", () => {

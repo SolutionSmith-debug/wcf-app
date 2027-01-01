@@ -1,7 +1,7 @@
 // Sample data for the application review page (localhost only). Every person, answer and letter here is made up.
 
 import type { AnswerRow, DogHealth, DogReview, NewContact, ReferenceContact, ReviewFile, ReviewReference } from "../src/lib/dog-review";
-import { mockK9 } from "./mock";
+import { mockDogApp, sampleDogApps } from "./mock";
 
 const day = (back: number) => new Date(Date.now() - back * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 const row = (label: string, value: string, kind: AnswerRow["kind"] = "text"): AnswerRow => ({ label, value, kind });
@@ -21,7 +21,7 @@ const PEOPLE = [
 ];
 
 export function mockDogReview(id: string): DogReview | null {
-  const a = mockK9().open.find((x) => x.id === id);
+  const a = mockDogApp(id);
   if (!a) return null;
   const n = Number(id.slice(-1));
   const started: Record<number, ReferenceContact[]> = n === 1 ? {
@@ -48,12 +48,12 @@ export function mockDogReview(id: string): DogReview | null {
 }
 
 export function mockDogHealth(id: string): DogHealth | null {
-  if (!mockK9().open.some((x) => x.id === id)) return null;
+  if (!mockDogApp(id)) return null;
   return { id, files: HEALTH_FILES, sections: [{ title: "Your Health and Disability", rows: [row("Sample health question", "Sample health answer, not a real person's."), row("Sample question with choices", "First choice; Second choice")] }] };
 }
 
 export function mockDogContact(referenceId: string, e: NewContact): DogReview | null {
-  const review = mockK9().open.map((a) => mockDogReview(a.id)).find((r) => r?.references.some((x) => x.id === referenceId));
+  const review = sampleDogApps().map((a) => mockDogReview(a.id)).find((r) => r?.references.some((x) => x.id === referenceId));
   if (!review) return null;
   const mine = added.get(referenceId) ?? [];
   added.set(referenceId, [{ id: `a1ZSAMPLE9${String(added.size * 100 + mine.length).padStart(5, "0")}`, on: e.on, method: e.method, outcome: e.outcome, note: e.note || null, by: "Sample Staff" }, ...mine]);

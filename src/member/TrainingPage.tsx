@@ -46,7 +46,7 @@ export function TrainingPage({ n, view, drafts, book, onEnd }: { n?: number; vie
   return n === undefined ? <ModuleList drafts={drafts} onEnd={onEnd} /> : <ModulePage key={n} n={n} view={view} book={book} onEnd={onEnd} />;
 }
 
-/** Training's tabs, for a dog handler. The 3D dog has one only where its drafts can be seen. */
+/** Training's tabs, for a dog handler or someone whose application WCF approved. The 3D dog has one only where its drafts can be seen. */
 export function TrainingTabs({ on, drafts }: { on: "modules" | "one" | "dog"; drafts: boolean }) {
   return (
     <PageTabs label="Training lessons" tabs={[
@@ -89,7 +89,7 @@ function ModuleList({ drafts, onEnd }: { drafts: boolean; onEnd: (why: string) =
       {!t && !r.problem && <p className="empty">Loading…</p>}
       <Problem problem={r.problem} retry={r.retry} what="your training" />
       {t && !t.handler && (
-        <p className="notice-plain">Handler training opens once you&rsquo;re matched with a service dog. Someone from WCF will let you know when it&rsquo;s time.</p>
+        <p className="notice-plain">These lessons open once WCF approves your service dog application.</p>
       )}
       {t?.handler && t.modules.length === 0 && <p className="notice-plain">Your modules aren&rsquo;t ready yet. They&rsquo;ll show here soon.</p>}
       {t?.handler && t.modules.length > 0 && (

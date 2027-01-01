@@ -37,7 +37,7 @@ export type MemberPage = "home" | "class" | "workbook" | "checkin" | "checks" | 
 /**
  * Signed-in member pages, in menu order. programOnly pages are for people WCF has in a program (GET /api/member/me):
  * a volunteer or donor who isn't never sees them, and their first page is "Home" instead of "My steps".
- * handlerOnly pages show only to dog handlers (GET /api/member/handler); communityOnly pages show only where the member
+ * handlerOnly pages show to dog handlers and to someone whose service dog application WCF approved (GET /api/member/handler); communityOnly pages show only where the member
  * community is switched on (the session's communityOpen), fitnessOnly the same for the Fitness page (fitnessOpen),
  * labsOnly for Blood work (labsOpen), shopOnly where the members' shop is (shopOpen), bookOnly for the class workbook (workbookOpen), and timesOnly for "Book a time" (bookingOpen).
  * applyOnly is for people in a program who don't have a dog from WCF yet, where the application is open. Which lines someone gets: offered (member-menu.ts).
@@ -71,8 +71,8 @@ export const MEMBER_MENU: (MemberMenuLine & { page: MemberPage })[] = [
   // Everyone with an account (Seth, Dec 31 2026).
   { page: "book", href: "/member/book", label: "Book a time", timesOnly: true },
   { page: "help", href: "/member/help", label: "Help near you" },
-  // Everyone coming into the Resiliency Program has a dog tab, and until they have a dog it is the application (Seth, Dec 31 2026).
-  { page: "apply", href: "/member/apply", label: "Service dog", programOnly: true, applyOnly: true },
+  // Everyone coming into the Resiliency Program has the dog pages' area, with only the application in it until WCF approves it (Seth, Dec 31 2026).
+  { page: "apply", href: "/member/apply", label: "My application", programOnly: true, applyOnly: true },
   { page: "dog", href: "/member/dog", label: "My dog", programOnly: true, handlerOnly: true },
   { page: "practice", href: "/member/practice", label: "Training log", programOnly: true, handlerOnly: true },
   { page: "training", href: "/member/training", label: "Training lessons", programOnly: true, handlerOnly: true },

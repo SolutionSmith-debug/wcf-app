@@ -3,12 +3,12 @@ import type { MemberPlace } from "./member-events";
 
 /**
  * The member menu by area (Seth, Dec 23 2026), in WCF's order. A new line in MEMBER_MENU needs a place here: a test checks.
- * The application stands at the top, always in view, for someone without a dog; My dog takes its place once they have one.
- * My dog comes first: only dog handlers have it, and it is their daily work. `also` changes a name when that page is there.
+ * The dog pages come first, as one area everyone coming into the Resiliency Program has (Seth, Dec 31 2026): only the application in it
+ * until WCF approves it, then the rest. Someone with a dog has no application line, and the area is "My dog". `also` changes a name when that page is there.
  */
 export const MEMBER_AREAS: { id: string; label: string | null; pages: string[]; also?: { page: string; label: string } }[] = [
-  { id: "top", label: null, pages: ["home", "board", "apply", "fitness", "leaderboard", "labs", "feedback"] },
-  { id: "dog", label: "My dog", pages: ["dog", "practice", "training"] },
+  { id: "top", label: null, pages: ["home", "board", "fitness", "leaderboard", "labs", "feedback"] },
+  { id: "dog", label: "My dog", pages: ["apply", "dog", "practice", "training"], also: { page: "apply", label: "Service dog" } },
   { id: "resiliency", label: "Resiliency", pages: ["class", "workbook", "checks", "checkin"] },
   { id: "community", label: "Community", pages: ["community", "graduates"] },
   { id: "events", label: "Events and volunteering", pages: ["events", "volunteer", "outreach"] },
@@ -54,6 +54,8 @@ export interface MenuFor {
   /** The page they are on. */
   at?: string;
   program: boolean; place: MemberPlace | null | undefined; handler: boolean; apply: boolean;
+  /** WCF approved their service dog application. */
+  approved: boolean;
   /** In no program, and their service dog application is started or WCF asked them for it. */
   applying: boolean;
   community: boolean; fitness: boolean; labs: boolean; shop: boolean; book: boolean; times: boolean; board: boolean; outreach: boolean;
@@ -63,6 +65,6 @@ export function offered(x: MemberMenuLine, who: MenuFor): boolean {
   if (x.programOnly && !who.program) return x.applyOnly === true && who.applying && who.apply;
   if (x.page === who.at) return true;
   if (x.programOnly && !fits(x.page, who.place)) return false;
-  return (!x.handlerOnly || who.handler) && (!x.applyOnly || who.apply) && (!x.communityOnly || who.community) && (!x.fitnessOnly || who.fitness)
+  return (!x.handlerOnly || who.handler || who.approved) && (!x.applyOnly || who.apply) && (!x.communityOnly || who.community) && (!x.fitnessOnly || who.fitness)
     && (!x.labsOnly || who.labs) && (!x.shopOnly || who.shop) && (!x.bookOnly || who.book) && (!x.timesOnly || who.times) && (!x.boardOnly || who.board) && (!x.outreachOnly || who.outreach);
 }

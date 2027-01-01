@@ -317,7 +317,7 @@ private class WCF_AppToolsTest {
         System.assertEquals(1, [SELECT COUNT() FROM Task WHERE Subject LIKE 'Service dog stage moved%']);
 
         // Only review stages, a real reason, and only applications in review.
-        System.assertEquals(400, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Approved/Placed', 'reason' => 'Approved' }).get('_status'));
+        System.assertEquals(400, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Declined', 'reason' => 'Declined' }).get('_status'));
         System.assertEquals(400, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Application Submitted', 'reason' => 'Back' }).get('_status'));
         System.assertEquals(400, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Board Review', 'reason' => 'ok' }).get('_status'));
         System.assertEquals(400, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Board Review', 'reason' => 'x'.repeat(501) }).get('_status'));
@@ -325,6 +325,13 @@ private class WCF_AppToolsTest {
             new Map<String, Object>{ 'id' => programOf('ToolsReg'), 'stage' => 'Interview', 'reason' => 'Not sent yet' }).get('_status'));
         System.assertEquals(400, call('POST', 'stage', null, new Map<String, Object>{ 'id' => contactOf('ToolsDan'), 'stage' => 'Interview', 'reason' => 'Wrong id' }).get('_status'));
         System.assertEquals(400, call('POST', 'stage', null, null).get('_status'));
+
+        // Approving opens the lessons for them, and it can't be taken back here.
+        System.assertEquals(false, WCF_Training.mayTrain(contactOf('ToolsDan')));
+        System.assertEquals(200, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => WCF_Training.APPROVED, 'reason' => 'The board said yes' }).get('_status'));
+        System.assertEquals(true, WCF_Training.mayTrain(contactOf('ToolsDan')));
+        System.assertEquals(1, [SELECT COUNT() FROM Task WHERE Subject LIKE 'Service dog stage moved: Interview to Approved/Placed%' AND WhoId = :contactOf('ToolsDan')]);
+        System.assertEquals(409, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Interview', 'reason' => 'Back again' }).get('_status'));
     }
 
     @IsTest static void binderAddressForTheCheck() {

@@ -182,8 +182,9 @@ function SignedIn({ page, n, all, event, tab, lift, mine, view, command, athlete
   const { retry: askBoard } = seat, wasBoard = useRef(false);
   useEffect(() => { if (wasBoard.current && page !== "board") askBoard(); wasBoard.current = page === "board"; }, [page]);
 
-  // Until they have a dog, their dog tab is the application (Seth, Dec 31 2026: "people who are not confirmed should just see the application").
-  // Whether they have one waits for the answer, so a handler never sees that line come and go. When it can't be read, it shows.
+  // The service dog area of the menu (Seth, Dec 31 2026): "the only thing visible should be the application. Until they submit the application and get it
+  // approved, then the rest of the dog dropdown unlocks." Someone with a dog has no application line. Whether they have one waits for the answer, so a
+  // handler never sees that line come and go. When it can't be read, the application is what shows.
   const apply = session.applyOpen && (handler ? !handler.handler : dog.problem === "down");
 
   // The next person to sign in here starts with an empty cart, nothing left from a save and nobody's unsaved words.
@@ -202,7 +203,7 @@ function SignedIn({ page, n, all, event, tab, lift, mine, view, command, athlete
   const waiting = !who.me && (page === "home" || !EVERYONE.includes(page));
 
   return (
-    <MemberFrame title={page === "home" && supporter ? "Home" : TITLES[page]} onSignOut={signOut} sample={session.sampleData} shared={session.sharedAccount} menu={page === "dogLessons" || page === "oneOnOne" ? "training" : page === "dogTag" ? "dog" : page === "fitness" && tab === "leaderboard" ? "leaderboard" : page === "dogHealth" || page === "dogFood" || page === "dogFeeding" ? "dog" : page} handler={handler?.handler === true} apply={apply} applying={who.me?.application != null} community={session.communityOpen} fitness={session.fitnessOpen} labs={session.labsOpen} shop={session.shopOpen} book={session.workbookOpen} times={session.bookingOpen} board={seat.data?.onBoard === true} outreach={who.me?.outreach === true} program={who.me?.program === true} place={place}>
+    <MemberFrame title={page === "home" && supporter ? "Home" : TITLES[page]} onSignOut={signOut} sample={session.sampleData} shared={session.sharedAccount} menu={page === "dogLessons" || page === "oneOnOne" ? "training" : page === "dogTag" ? "dog" : page === "fitness" && tab === "leaderboard" ? "leaderboard" : page === "dogHealth" || page === "dogFood" || page === "dogFeeding" ? "dog" : page} handler={handler?.handler === true} approved={handler?.approved === true} apply={apply} applying={who.me?.application != null} community={session.communityOpen} fitness={session.fitnessOpen} labs={session.labsOpen} shop={session.shopOpen} book={session.workbookOpen} times={session.bookingOpen} board={seat.data?.onBoard === true} outreach={who.me?.outreach === true} program={who.me?.program === true} place={place}>
       {session.noticesChanged && <NoticesChanged version={session.notices} refresh={refresh} />}
       <Message msg={a.msg} />
       {waiting || lost || dogDown ? (who.down || dogDown ? (

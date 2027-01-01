@@ -37,8 +37,8 @@ export function TrainingStaffPage() {
           </ul>
         )}
       </Section>
-      <Section id="handlers" title="Handlers" count={d.handlers.length} hint="Everyone matched with a dog (placement Pending or Active).">
-        {d.handlers.length === 0 ? <p className="empty">No one is matched with a dog right now.</p> : <Handlers d={d} onOpened={reload} />}
+      <Section id="handlers" title="Handlers" count={d.handlers.length} hint="Everyone matched with a dog (placement Pending or Active), and everyone whose application is approved and who has no dog right now. The lessons are open to them.">
+        {d.handlers.length === 0 ? <p className="empty">The lessons aren&rsquo;t open to anyone right now.</p> : <Handlers d={d} onOpened={reload} />}
       </Section>
     </>
   );
@@ -133,8 +133,8 @@ function Handlers({ d, onOpened }: { d: TrainingOverview; onOpened: () => void }
       <tbody>
         {d.handlers.map((h) => (
           <tr key={h.personId}>
-            <td data-label="Handler"><PersonLink id={h.personId} name={h.personName ?? "Handler"} />{h.placement === "Pending" && <span className="row-meta"> (placement pending)</span>}</td>
-            <td data-label="Dog">{h.dogName ?? ""}</td>
+            <td data-label="Handler"><PersonLink id={h.personId} name={h.personName ?? "Handler"} />{h.placement === "Pending" && <span className="row-meta"> (placement pending)</span>}{h.placement === "Approved" && <span className="row-meta"> (application approved)</span>}</td>
+            <td data-label="Dog">{h.dogName ?? (h.placement === "Approved" ? "No dog right now" : "")}</td>
             <td data-label="Done">{h.done} of {d.modules.length}</td>
             <td data-label="Modules"><ModuleChips h={h} /></td>
             <td data-label="Open early"><OpenEarly h={h} titles={d.modules} onOpened={onOpened} /></td>
