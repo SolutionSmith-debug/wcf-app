@@ -5,7 +5,7 @@
 //
 //   GET  /                   everyone named, what they asked WCF to follow up on, and the totals
 //   GET  /person/:id         one volunteer (a Contact): their tasks, what they recorded, and where their app account stands
-//   GET  /hand/:id           who has this inquiry (a follow-up), or who it could go to
+//   GET  /hand/:id           who has this inquiry (a follow-up), or who it could go to, and the words the volunteer would read
 //   POST /add                {id}                          names someone as an outreach volunteer
 //   POST /end                {id}                          stops it. Their account stays, and nothing is deleted
 //   POST /task               {id, title, details, due}     gives them a task
@@ -23,7 +23,7 @@ import { mockName } from "./events-mock";
 import { list, obj, unreadable } from "./fitness-data";
 import { handleSfError, jsonObject, requireAppWrite, requireSession, validId, type C } from "./guard";
 import { todayEt } from "./member-data";
-import { agreedNow, line, ymd } from "./member-events";
+import { agreedNow, details, line, ymd } from "./member-events";
 import { cleanTask, dueFrom, nothing, shapeEntry, shapeLists, shapeTask, shapeTotals, typed, whole } from "./outreach-data";
 import { names, sampleHand, sampleOne, sampleStaff, sampleStaffList } from "./outreach-sample";
 import { SalesforceError, apex } from "./salesforce";
@@ -82,7 +82,7 @@ function shapeHand(c: C, raw: unknown, id: string): HandOver {
   const o = obj(raw), h = nothing(o.holder) ? null : obj(o.holder);
   if (!Array.isArray(o.volunteers) || typeof o.id !== "string" || o.id.slice(0, 15) !== id.slice(0, 15)) throw unreadable("who has the inquiry");
   return {
-    id, stays: o.stays === true,
+    id, stays: o.stays === true, message: o.stays === true ? null : details(o.message, 2000),
     volunteers: list(o.volunteers, 500).flatMap((v) => (idFrom(c, v.personId, "003") ? [{ personId: v.personId, name: line(v.name, 160) || "Name not shared" }] : [])),
     holder: h && idFrom(c, h.task) && idFrom(c, h.personId, "003") ? { task: h.task, personId: h.personId, name: line(h.name, 160) || "An outreach volunteer", since: ymd(h.since), due: ymd(h.due) } : null,
   };

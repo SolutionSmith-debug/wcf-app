@@ -131,12 +131,14 @@ describe("from the volunteer to staff and back (sample data)", () => {
   it("an inquiry staff hand over shows how to reach the person, and nothing more once it is taken back", async () => {
     const hand = await get<HandOver>(`/hand/${FREE}`);
     expect(hand).toMatchObject({ stays: false, holder: null });
+    expect(hand.message, "staff read the words first").toBeTruthy();
     expect(hand.volunteers.map((x) => x.personId)).toContain(RILEY);
     const body = { outreach: FREE, id: RILEY, details: "Ask about March.", due: dayFrom(T, 2) };
     const holder = (await post("/hand", body)).body.holder!;
     expect(holder).toMatchObject({ personId: RILEY, name: "Riley Sample" });
     expect((await post("/hand", { ...body, id: AVERY })).body.error, "one at a time").toBe("with_volunteer");
     const got = (await mine()).tasks.find((t) => t.details === "Ask about March.")!;
+    expect(got.inquiry!.message, "the same words staff saw").toBe(hand.message);
     expect(got.inquiry).toMatchObject({ reason: "Partnership Inquiry", name: "Riverside VFW Post" });
     expect(got.inquiry!.phone ?? got.inquiry!.email).toBeTruthy();
     expect(JSON.stringify(await (await call(e, `${LOCAL}/api/work`, { cookie: ck })).json())).toContain('"withVolunteer":"Riley Sample"');
@@ -245,6 +247,8 @@ describe("what staff get from Salesforce", () => {
     expect((await get(`/person/${V}`)).status).toBe(502);
     answer = () => json({ id: "a0XWK0000000002AAA", stays: false, volunteers: [], holder: null });
     expect((await get(`/hand/${OUT}`)).status).toBe(502);
+    answer = () => json({ id: OUT, stays: true, message: "LEAK", volunteers: [], holder: null });
+    expect(await (await get(`/hand/${OUT}`)).json(), "no words for one that stays with staff").toEqual({ id: OUT, stays: true, message: null, volunteers: [], holder: null });
     for (const bad of [{}, { people: "x", asks: [] }, one({ tasks: null })]) { answer = () => json(bad); expect((await get()).status).toBe(502); }
   });
 
