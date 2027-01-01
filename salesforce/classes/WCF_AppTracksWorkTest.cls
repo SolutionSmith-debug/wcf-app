@@ -332,4 +332,16 @@ private class WCF_AppTracksWorkTest {
             'wcfsite/v1/overview' => 'Track pantry', 'wcfsite/v1/campaign' => 'Track pantry'
         });
     }
+
+    /** Names, skills and hours on the People list are read as people, not as event records: the track itself has to say no. */
+    @IsTest static void onlyCommunityRelationsGetsTheVolunteerList() {
+        Map<String, User> us = new Map<String, User>();
+        for (String g : new List<String>{ RES, DOG, CR }) us.put(g, WCF_AppTestRoles.onTrack('vols', g));
+        Test.startTest();
+        for (String g : us.keySet()) System.runAs(us.get(g)) {
+            Integer want = g == CR ? 200 : 403;
+            System.assertEquals(want, send(new Press('wcfevents', 'people', new Map<String, Object>())), g + ' ' + said());
+            System.assert(read('wcfevents/v1/volunteers', null).startsWith(String.valueOf(want)), g + ' ' + said());
+        }
+    }
 }

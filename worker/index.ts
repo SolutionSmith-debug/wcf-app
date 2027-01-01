@@ -28,6 +28,7 @@ import { intakeRemindersDaily } from "./intake-reminders";
 import { pollInterest } from "./interest";
 import { googleMailCallback, mailSetup } from "./google-mail";
 import { bookings } from "./bookings";
+import { schedules } from "./schedules";
 import { googleCalendar, googleCalendarCallback, nudgeCalendar } from "./google-calendar";
 import { readOutbox } from "./mail";
 import { application, settlePayments } from "./application";
@@ -733,6 +734,8 @@ app.route("/api/mail-setup", mailSetup);
 app.get("/auth/google-mail", googleMailCallback);
 // The Calendar page: what members booked (bookings.ts), and WCF's Google calendar (google-calendar.ts).
 app.route("/api/bookings", bookings);
+// Everyone's hours, time away and staff meetings on that page (schedules.ts).
+app.route("/api/schedules", schedules);
 app.route("/api/google-calendar", googleCalendar);
 app.get("/auth/google-calendar", googleCalendarCallback);
 // Ads and website results: Meta ads, Google Ads, the Google Ad Grant and Google Analytics, read only (marketing.ts).

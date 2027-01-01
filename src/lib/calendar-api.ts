@@ -1,10 +1,12 @@
-// The Calendar page's calls: what members booked (worker/bookings.ts) and WCF's Google calendar (worker/google-calendar.ts).
+// The Calendar page's calls: what members ask for (worker/bookings.ts), staff hours and meetings (worker/schedules.ts) and WCF's Google
+// calendar (worker/google-calendar.ts).
 import { ApiError, errorText, staffSend } from "./api";
-import type { BookingSetup, BookingStatus, BookingTold, BookingTrack, CalendarData, ClosedSaved, GoogleEvent, GoogleEventForm, GoogleEvents, GoogleSetup, KindForm, StaffBookings, StaffBookingSaved } from "./booking";
+import type { BookingSet, BookingSetup, BookingStatus, BookingTold, BookingTrack, CalendarData, ClosedSaved, GoogleEvent, GoogleEventForm, GoogleEvents, GoogleSetup, KindForm, StaffBookings, StaffBookingSaved } from "./booking";
 import { fromEtInput } from "./format";
 import { saveOnce } from "./save-once";
+import type { HoursForm, Instead, MeetingForm, Schedules } from "./schedule";
 
-const BASE = "/api/bookings", GOOGLE = "/api/google-calendar";
+const BASE = "/api/bookings", STAFF = "/api/schedules", GOOGLE = "/api/google-calendar";
 const post = <T,>(path: string, body: unknown, headers?: Record<string, string>) => staffSend<T>(path, { method: "POST", body: JSON.stringify(body), ...(headers ? { headers } : {}) });
 const one = (id: string) => encodeURIComponent(id);
 
@@ -17,8 +19,23 @@ export const bookingsApi = {
   close: (v: { startsAt: string; endsAt: string; track: BookingTrack | null; reason: string }) => post<ClosedSaved>(`${BASE}/close`, v),
   reopen: (id: string) => post<BookingSetup>(`${BASE}/reopen`, { id }),
   settle: (id: string, was: BookingStatus, status: "Done" | "Missed") => post<StaffBookingSaved>(`${BASE}/${one(id)}/settle`, { was, status }),
-  move: (id: string, was: string, startsAt: string) => post<StaffBookingSaved>(`${BASE}/${one(id)}/move`, { was, startsAt }),
-  cancel: (id: string) => post<StaffBookingSaved>(`${BASE}/${one(id)}/cancel`, {}),
+  /** The day, the time and who takes it: the first time, and any change after. */
+  set: (id: string, v: BookingSet) => post<StaffBookingSaved>(`${BASE}/${one(id)}/set`, v),
+  cancel: (id: string, rev: string) => post<StaffBookingSaved>(`${BASE}/${one(id)}/cancel`, { rev }),
+};
+type Ok = { ok: true };
+/** Hours, time away and meetings. Nothing here answers with the lists: the page reads them again. */
+export const schedulesApi = {
+  all: (from: string, to: string) => staffSend<Schedules>(`${STAFF}/${from}/${to}`),
+  hours: (f: HoursForm) => post<Ok>(`${STAFF}/hours`, f),
+  away: (v: { startsAt: string; endsAt: string; note: string }) => post<Ok>(`${STAFF}/away`, v),
+  back: (id: string) => post<Ok>(`${STAFF}/back`, { id }),
+  /** instead: one day of a repeating meeting, held at the time of this new one. */
+  add: (f: MeetingForm, instead: Instead | null) => saveOnce("meeting", { f, instead }, (key) => post<Ok>(`${STAFF}/meeting`, { id: null, rev: null, ...f, instead }, { "X-WCF-Save": key })),
+  change: (id: string, rev: string, f: MeetingForm) => post<Ok>(`${STAFF}/meeting`, { id, rev, ...f, instead: null }),
+  skip: (v: Instead) => post<Ok>(`${STAFF}/skip`, v),
+  drop: (id: string, rev: string) => post<Ok>(`${STAFF}/drop`, { id, rev }),
+  answer: (id: string, says: "yes" | "no") => post<Ok>(`${STAFF}/answer`, { id, says }),
 };
 export const googleApi = {
   events: (from: string, to: string) => staffSend<GoogleEvents>(`${GOOGLE}/events/${from}/${to}`),
@@ -38,10 +55,12 @@ export function calendarError(e: unknown): string {
     case "forbidden": return "Your access doesn’t include this part of the calendar.";
     case "changed": return "Someone else changed this just now. Refresh the page to see where it stands.";
     case "not_yet": return "This one isn’t over yet.";
-    case "taken": return "There is already a booking at that time. Pick another one.";
+    case "taken": return "Whoever takes it has another call with a member at that time. Pick another time, or someone else.";
+    case "not_theirs": return "That person doesn’t take these calls. Pick someone else.";
     case "bad_time": return "Check the days and times: the end has to come after the start, and it can’t be over already.";
     case "bad_link": return "Paste the link people join with, from Zoom’s invitation. A link that starts the meeting as host isn’t taken.";
-    case "bad_hours": return "Check the open hours: each row needs a day, a start and an end with room for one booking, and rows can’t cross.";
+    case "bad_hours": return "Check the hours: each row needs a day, a start and an end after it, and two rows on one day can’t cross.";
+    case "bad_takes": return "Tick whose calls you take, and add the hours for them. Or leave both out.";
     case "same_name": return "There is already a kind of booking with that name.";
     case "not_found": return "This one isn’t in Salesforce any more. Refresh the page.";
     case "event_gone": return "This one isn’t on the Google calendar any more. Refresh the page.";
@@ -52,7 +71,7 @@ export function calendarError(e: unknown): string {
   }
 }
 
-/** What to do next after WCF moved or cancelled someone's booking. */
+/** What to do next after WCF set, moved or cancelled someone's booking. */
 export function toldText(told: BookingTold): string {
   switch (told) {
     case "sent": return " They got an email about it.";

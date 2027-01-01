@@ -30,7 +30,6 @@ export type LiveSource = keyof typeof FED_BY;
 export interface LiveData { facts: GrantFacts | null; returns: PublicReturns | null }
 
 const n = (x: number): string => x.toLocaleString("en-US");
-const listed = (xs: string[]): string => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 
 /** The answers that update by themselves, by question. One that can't be said is left out, never filled in. */
 export function liveAnswers({ facts, returns }: LiveData, today: string): Partial<Record<string, LiveAnswer>> {
@@ -44,8 +43,8 @@ export function liveAnswers({ facts, returns }: LiveData, today: string): Partia
   if (r?.areas.length && r.people) put("outcomes", [`${n(r.people)} people have answered a check-in after their first one. Comparing their latest answers with their first:`,
     ...(Object.keys(RESULT_AREAS) as ResultArea[]).flatMap((k) => r.areas.filter((a) => a.key === k).map((a) => `${a.improved}% improved on ${RESULT_AREAS[k]}`))].join("\n"),
     "Participants' check-ins, the same results as on the website");
-  const years = (returns?.returns ?? []).map((x) => String(x.year)).sort().reverse().slice(0, 3);
-  if (returns && years.length) put("paper-990", `The tax returns for ${listed(years)} can be read at ${returns.page}`, "ProPublica Nonprofit Explorer");
+  // No years named: their list of figures runs months behind the returns themselves, so "the last three" from it would leave out the newest.
+  if (returns?.returns.length) put("paper-990", `The tax returns (Form 990) can be read at ${returns.page}`, "ProPublica Nonprofit Explorer");
   return out;
 }
 

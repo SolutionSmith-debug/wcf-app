@@ -1,6 +1,8 @@
 import { useId, useState } from "react";
 import { dueDate } from "../lib/format";
 import { onLink } from "../lib/router";
+import { useMyTrack } from "../lib/my-track";
+import { timelineHref } from "../lib/timeline-links";
 import type { TimelineData, TimelineEvent, TimelineKind } from "../lib/tools-types";
 import { Filter } from "./Filter";
 
@@ -11,7 +13,7 @@ const KIND_LABEL: Record<TimelineKind, string> = {
 const FIRST_SHOWN = 15;
 const HIDDEN_LABEL: Record<string, string> = {
   interest: "the interest form", checkins: "check-ins handed in", due: "check-ins due", class: "classes", certificate: "certificates and binders",
-  dog: "service dog applications", placements: "dog matches", removals: "program removals", outreach: "follow-ups", emails: "emails",
+  dog: "service dog applications", placements: "dog matches", sessions: "one-on-one sessions", removals: "program removals", outreach: "follow-ups", emails: "emails",
   events: "event sign-ups", hours: "volunteer hours", gifts: "gifts",
 };
 
@@ -82,13 +84,14 @@ export function Timeline({ data, err, reload }: { data: TimelineData | null; err
 function Row({ e }: { e: TimelineEvent }) {
   const day = e.at.slice(0, 10);
   const time = clock(e.at);
+  const href = timelineHref(e, useMyTrack());
   return (
     <li className={`tl-row tl-${e.kind}`}>
       <span className="tl-when">{dueDate(day)}{time && <span className="tl-time"> {time}</span>}</span>
       <span className="tl-what">
         <span className="tl-kind">{KIND_LABEL[e.kind]}</span>
         <span className="tl-title">
-          {e.cohortId ? <a className="go" href={`/resiliency?cohort=${encodeURIComponent(e.cohortId)}`} onClick={onLink}>{e.title}</a> : e.title}
+          {href ? <a className="go" href={href} onClick={onLink}>{e.title}</a> : e.title}
         </span>
         {(e.detail || e.by) && <span className="tl-detail">{[e.detail, e.by && `by ${e.by}`].filter(Boolean).join(" · ")}</span>}
       </span>

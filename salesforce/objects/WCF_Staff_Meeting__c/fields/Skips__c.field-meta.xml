@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Skips__c</fullName>
+    <description>Days of a repeating meeting that are not held, such as: 2027-01-18. The app writes it.</description>
+    <label>Days Left Out</label>
+    <length>4000</length>
+    <type>LongTextArea</type>
+    <visibleLines>4</visibleLines>
+</CustomField>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
-    <fullName>Link__c</fullName>
-    <description>The link that joins the Zoom meeting, for kinds held on Zoom. Never one that starts it as the host.</description>
+    <fullName>Zoom_Link__c</fullName>
+    <description>Their own link that joins a Zoom call, offered when they take one. Never one that starts it as the host.</description>
     <label>Zoom Link</label>
     <externalId>false</externalId>
     <length>255</length>

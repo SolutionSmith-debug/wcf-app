@@ -12,7 +12,7 @@
 //
 // The app asks Google for one permission, calendar.app.created: it can use the calendars it made itself and can't see anyone's own. The
 // connection's key is in D1, encrypted (app_state), with the calendar's address there. What the app puts on it (bookings, class nights, WCF
-// events, training sessions, closed times) comes from Salesforce, WCF_Bookings.forGoogle: what and when, never who, because people outside
+// events, training sessions, meetings of everyone, closed times) comes from Salesforce, WCF_Bookings.forGoogle: what and when, never who, because people outside
 // the Team Room may have it on their phones. It goes one way: Google never opens or closes a time to book, and someone changing one of the
 // app's own lines there finds it put right within the hour. Google emails nobody (sendUpdates=none).
 //
@@ -32,6 +32,7 @@ import { details, line, list, ymd } from "./member-events";
 import { cleanMyTrack, mockMyTrack } from "./my-track";
 import { SalesforceError, apex } from "./salesforce";
 import { saveKey } from "./save-key";
+import { meetingLines } from "./schedule-read";
 import { audit, loadSession, now } from "./session";
 import { inSandbox } from "./shared-account";
 import type { Env, Vars } from "./types";
@@ -160,7 +161,7 @@ async function theCalendar(env: Env): Promise<Kept> {
 
 const etMidnight = (day: string): string => fromEtInput(`${day}T00:00`) ?? `${day}T05:00:00.000Z`;
 const MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
-const SOURCES = ["booking", "class", "event", "session", "closed"];
+const SOURCES = ["booking", "meeting", "class", "event", "session", "closed"];
 interface Line { id: string; mark: string; starts: string; body: Raw }
 
 /** One line from Salesforce as Google keeps it. The same thing always gets the same id, so it is changed there and never doubled. */
@@ -200,7 +201,7 @@ export async function syncCalendar(env: Env): Promise<{ changed: number; left: n
   const raw = obj(await res.json()), from = ymd(raw.from), to = ymd(raw.to);
   if (!from || !to || !Array.isArray(raw.items)) throw new SalesforceError("upstream", "could not read the calendar");
   const want = new Map<string, Line>();
-  for (const i of list(raw.items)) { const l = await lineFor(i); if (l) want.set(l.id, l); }
+  for (const i of [...list(raw.items), ...meetingLines(raw.meetings, from, to)]) { const l = await lineFor(i); if (l) want.set(l.id, l); }
   const from0 = etMidnight(from);
   let there: Raw[];
   try {
