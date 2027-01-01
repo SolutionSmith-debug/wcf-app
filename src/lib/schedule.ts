@@ -79,8 +79,8 @@ export interface MeetingForm { title: string; day: string; start: string; minute
 export interface Instead { id: string; rev: string; day: string }
 
 export const isRepeats = (x: unknown): x is Repeats => REPEATS.some((r) => r === x);
-/** Whether someone takes calls of this kind: on that track, or on none. */
-export const mayTakeCalls = (p: Pick<StaffPerson, "track">, track: BookingTrack): boolean => !p.track || p.track === track;
+/** Whether someone takes calls of this kind: on one of its tracks, or on none. */
+export const mayTakeCalls = (p: Pick<StaffPerson, "track">, tracks: readonly BookingTrack[]): boolean => !p.track || tracks.some((t) => t === p.track);
 
 // ── the days a meeting falls on ──────────────────────────────────────────────
 
@@ -180,8 +180,8 @@ export interface Want {
   minutes: number;
   /** The first day to look at. Without it, today. */
   from?: string;
-  /** A call with a member: the parts of the week that suit them, and whose call it is. Without it, a meeting. */
-  call?: { good: readonly string[]; track: BookingTrack };
+  /** A call with a member: the parts of the week that suit them, and the teams it is for. Without it, a meeting. */
+  call?: { good: readonly string[]; tracks: readonly BookingTrack[] };
 }
 /**
  * The times that work for everyone named, half an hour apart, soonest first. For a call: inside the hours they take calls, else inside
@@ -190,8 +190,10 @@ export interface Want {
  */
 export function freeTimes(d: Schedules, w: Want, now = Date.now()): string[] {
   const people = w.who.flatMap((id) => d.people.find((p) => p.id === id) ?? []), call = w.call, out: string[] = [];
-  const hours = people.map((p) => (call ? (p.takes.includes(call.track) && p.book.length ? p.book : p.work.length ? p.work : null) : p.work.length ? p.work : NINE_TO_FIVE));
-  const taken = [...people.flatMap((p) => takenBy(d, p.id)), ...(call ? d.closed.filter((c) => !c.track || c.track === call.track).map(ms) : [])];
+  const hours = people.map((p) => (call ? (call.tracks.some((t) => p.takes.includes(t)) && p.book.length ? p.book : p.work.length ? p.work : null) : p.work.length ? p.work : NINE_TO_FIVE));
+  const taken = people.flatMap((p) => takenBy(d, p.id));
+  // A team's closed time stops a call only when no team it is for is left open: for someone on a track, that is their own.
+  const shut = (a: number, z: number) => !!call && people.some((p) => call.tracks.filter((t) => !p.track || p.track === t).every((t) => d.closed.some((c) => { const [x, y] = ms(c); return (!c.track || c.track === t) && x < z && y > a; })));
   const starts = new Set(hours.flatMap((h) => h ?? []).map((h) => minutesOfClock(h.from)));
   const first = [d.today, d.from, w.from ?? ""].sort()[2], last = addDays(first, LOOK_DAYS - 1);
   for (let day = first; day <= d.to && day <= last; day = addDays(day, 1)) {
@@ -201,7 +203,7 @@ export function freeTimes(d: Schedules, w: Want, now = Date.now()): string[] {
       if ((m % 30 !== 0 && !starts.has(m)) || !hours.every((h) => !h || within(h, on, m, end))) continue;
       if (call && !PARTS.some((p) => m >= p.from && end <= p.to && call.good.includes(goodTime(on, p.key)))) continue;
       const at = momentAt(day, clock(m)), a = Date.parse(at), z = a + w.minutes * 60_000;
-      if (a > now + 30 * 60_000 && !taken.some(([x, y]) => x < z && y > a)) out.push(at);
+      if (a > now + 30 * 60_000 && !taken.some(([x, y]) => x < z && y > a) && !shut(a, z)) out.push(at);
     }
   }
   return out;
@@ -218,8 +220,8 @@ export function clashes(d: Schedules, who: string[], startsAt: string, minutes: 
   return who.filter((id) => takenBy(d, id).some(([x, y]) => x < z && y > a)).flatMap((id) => d.people.find((p) => p.id === id)?.name ?? []);
 }
 /** The parts of the week when somebody usually takes these calls: what a member sees of everyone's hours. Never who, or how many. */
-export function usualParts(hosts: { takes: readonly string[]; hours: Hours[] }[], track: string, minutes: number): string[] {
-  const all = hosts.filter((h) => h.takes.includes(track)).flatMap((h) => h.hours);
+export function usualParts(hosts: { takes: readonly string[]; hours: Hours[] }[], tracks: readonly string[], minutes: number): string[] {
+  const all = hosts.filter((h) => tracks.some((t) => h.takes.includes(t))).flatMap((h) => h.hours);
   return WEEK.flatMap((_, i) => PARTS.filter((p) => all.some((h) => h.day === i + 1 && Math.min(minutesOfClock(h.to), p.to) - Math.max(minutesOfClock(h.from), p.from) >= minutes)).map((p) => goodTime(i + 1, p.key)));
 }
 

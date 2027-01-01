@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BOOKING_HOW_LABEL, BOOKING_TRACK_LABEL, goodText, momentOver, momentText, type BookingSet, type StaffBooking, type StaffBookingSaved } from "../../lib/booking";
+import { BOOKING_HOW_LABEL, goodText, momentOver, momentText, tracksText, type BookingSet, type StaffBooking, type StaffBookingSaved } from "../../lib/booking";
 import { bookingsApi, calendarError, toldText } from "../../lib/calendar-api";
 import { ago } from "../../lib/format";
 import { useData } from "../../lib/useData";
@@ -63,7 +63,7 @@ function Row({ b, over, onSaved }: { b: StaffBooking; over: boolean; onSaved: (s
       <p className="booked-who"><PersonLink id={b.personId} name={who} />{b.phone && <a className="link-btn" href={`tel:${b.phone.replace(/[^0-9+]/g, "")}`}>{b.phone}</a>}</p>
       <p><strong>{b.kind}</strong>{b.startsAt ? `, ${momentText(b.startsAt)}` : ""}{b.startsAt && b.hostName ? `, with ${b.mine ? "you" : b.hostName}` : ""}</p>
       {asked && <p><span className="hint">What works for them:</span> {goodText(b.good)}</p>}
-      <p className="row-meta">{b.minutes} minutes. {BOOKING_HOW_LABEL[b.how]}. {BOOKING_TRACK_LABEL[b.track]}.{b.status !== "Booked" && !asked ? ` ${STATUS(b)}.` : ""}{b.askedOn ? ` Asked ${ago(b.askedOn)}.` : ""}</p>
+      <p className="row-meta">{b.minutes} minutes. {BOOKING_HOW_LABEL[b.how]}. {tracksText(b.tracks)}.{b.status !== "Booked" && !asked ? ` ${STATUS(b)}.` : ""}{b.askedOn ? ` Asked ${ago(b.askedOn)}.` : ""}</p>
       {b.note && <><p className="booked-note"><span className="hint">What they wrote:</span> {b.note}</p><LinkCaution text={b.note} staff /></>}
       {bad && doing !== "set" && <p className="error" role="alert">{bad}</p>}
       {(asked || b.status === "Booked") && (doing === "set" ? <SetTime b={b} who={first} busy={busy} bad={bad} onSet={set} onCancel={() => open(null)} /> : doing === "cancel" ? (

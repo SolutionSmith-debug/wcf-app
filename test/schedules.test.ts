@@ -7,6 +7,7 @@ import {
   NEW_MEETING, SCHEDULE_MAX, awayText, clashes, datesOf, fewOf, freeTimes, heldOn, isIn, meetingProblem, nextHeld, repeatText, scheduleItems, toAnswer, usualParts,
   type Meeting, type Schedules, type StaffPerson,
 } from "../src/lib/schedule";
+import type { BookingTrack } from "../src/lib/booking";
 import { TOOLS } from "../worker/agent-tools";
 import { SchedulePeople, scheduleKey } from "../worker/schedule-people";
 import rulesClass from "../salesforce/classes/WCF_Schedules.cls?raw";
@@ -55,7 +56,7 @@ describe("the days a meeting falls on", () => {
 describe("finding a time", () => {
   const work = [{ day: 2, from: "09:00", to: "12:00" }], book = [{ day: 2, from: "10:15", to: "11:30" }];
   const et = (t: string) => `${new Date(t).toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short", day: "numeric" })} ${new Date(t).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" })}`;
-  const first = (d: Schedules, good: string[], who = ["sam"]) => freeTimes(d, { who, minutes: 30, call: { good, track: "community" } }, NOW).filter((t) => t < "2027-01-06").map(et);
+  const first = (d: Schedules, good: string[], who = ["sam"], tracks: BookingTrack[] = ["community"]) => freeTimes(d, { who, minutes: 30, call: { good, tracks } }, NOW).filter((t) => t < "2027-01-06").map(et);
   it("offers a call inside the hours someone takes calls, inside the parts that suit the member, and around what is taken", () => {
     const d = team({ people: [person("sam", { work, book, takes: ["community"] }), person("pat")] });
     expect(first(d, ["Tue AM"])).toEqual(["5 Tue 10:15 AM", "5 Tue 10:30 AM", "5 Tue 11:00 AM"]);
@@ -63,6 +64,11 @@ describe("finding a time", () => {
     expect(first({ ...d, busy: [{ who: "sam", startsAt: "2027-01-05T15:30:00Z", endsAt: "2027-01-05T16:00:00Z" }] }, ["Tue AM"])).toEqual(["5 Tue 11:00 AM"]);
     expect(first({ ...d, closed: [{ startsAt: "2027-01-05T05:00:00Z", endsAt: "2027-01-06T05:00:00Z", track: "community" }] }, ["Tue AM"])).toEqual([]);
     expect(first({ ...d, closed: [{ startsAt: "2027-01-05T05:00:00Z", endsAt: "2027-01-06T05:00:00Z", track: "k9" }] }, ["Tue AM"])).toHaveLength(3);
+    // For two teams: one closed still leaves the other, unless it is their own.
+    const shut = { ...d, closed: [{ startsAt: "2027-01-05T05:00:00Z", endsAt: "2027-01-06T05:00:00Z", track: "community" as const }] }, two: BookingTrack[] = ["k9", "community"];
+    expect(first(shut, ["Tue AM"], ["sam"], two)).toHaveLength(3);
+    expect(first({ ...shut, people: shut.people.map((p) => ({ ...p, track: "community" as const })) }, ["Tue AM"], ["sam"], two)).toEqual([]);
+    expect(first({ ...shut, closed: [...shut.closed, { ...shut.closed[0], track: "k9" }] }, ["Tue AM"], ["sam"], two)).toEqual([]);
     // They take other teams' calls in those hours: their working week counts. Nothing filled in: whatever suits the member.
     expect(first(team({ people: [person("sam", { work, book, takes: ["k9"] })] }), ["Tue AM"])).toHaveLength(6);
     expect(first(team(), ["Tue AM"])).toHaveLength(8);
@@ -80,8 +86,9 @@ describe("finding a time", () => {
   });
   it("tells a member which parts of the week usually have someone, and nothing else", () => {
     const hosts = [{ takes: ["community"], hours: [{ day: 1, from: "11:45", to: "13:00" }, { day: 4, from: "16:30", to: "18:00" }] }, { takes: ["k9"], hours: [{ day: 2, from: "09:00", to: "17:00" }] }];
-    expect(usualParts(hosts, "community", 30)).toEqual(["Mon PM", "Thu PM", "Thu Eve"]);
-    expect(usualParts(hosts, "resiliency", 30)).toEqual([]);
+    expect(usualParts(hosts, ["community"], 30)).toEqual(["Mon PM", "Thu PM", "Thu Eve"]);
+    expect(usualParts(hosts, ["k9", "community"], 30)).toEqual(["Mon PM", "Tue AM", "Tue PM", "Thu PM", "Thu Eve"]);
+    expect(usualParts(hosts, ["resiliency"], 30)).toEqual([]);
   });
 });
 

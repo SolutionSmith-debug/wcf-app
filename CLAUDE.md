@@ -837,6 +837,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   to "never a staff name". One of each kind and three in all. A phone call needs a phone number on file.
 - Staff: `/calendar` (`src/pages/CalendarPage.tsx`, `src/components/calendar/`), with tabs Calendar, Bookings, Meetings, My hours, Team hours, What can be booked and Google Calendar. Bookings: `worker/bookings.ts`, Apex `WCF_AppBookings`, shared rules
   `WCF_Bookings`. Who takes a call is picked there; the times offered (`freeTimes` in `src/lib/schedule.ts`) fit both, and are a suggestion, never a rule. A Zoom call needs a link that joins. The app makes no Zoom meetings here.
+- A kind of call can be for several teams and several kinds of people, each a checkbox (Seth, Dec 31 2026: "Should be a checkbox selection so you can select multiple"). Every team ticked sees those bookings, also ones asked for before; a team comes
+  off only when nobody waits and no time is set (`in_use`). Salesforce keeps one text, "resiliency;k9". Everyone covers the other choices, and a dog handler is someone in a program (`whoCovered`).
 - A track works its own bookings, any admin leadership's and what can be booked; the Class facilitator track has Meetings and the two hours tabs only, and nobody gets their own booking. What someone wrote shows on Bookings only:
   never on the calendar, in `/work` (area `bookings`: waiting for a time, today's, and ones nobody said the outcome of), an email, Google or the log. A watch phrase only shows the writer the crisis lines. "They missed it" is not a
   sign of how someone is and makes no follow-up.

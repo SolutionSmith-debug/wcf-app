@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
-import { BOOKING_TRACK_LABEL, goodText, partOf, timeOfMoment, type BookingSet, type StaffBooking } from "../../lib/booking";
+import { goodText, partOf, timeOfMoment, type BookingSet, type StaffBooking } from "../../lib/booking";
 import { calendarError, momentIn, schedulesApi } from "../../lib/calendar-api";
 import { addDays, etInput, todayEt } from "../../lib/format";
 import { clashes, freeTimes, mayTakeCalls, type Schedules } from "../../lib/schedule";
@@ -19,11 +19,11 @@ export function SetTime(p: { b: StaffBooking; who: string; busy: boolean; bad: s
 }
 
 function Form({ b, who, d, busy, bad, onSet, onCancel }: { b: StaffBooking; who: string; d: Schedules; busy: boolean; bad: string | null; onSet: (v: BookingSet) => void; onCancel: () => void }) {
-  const id = useId(), may = d.people.filter((p) => mayTakeCalls(p, b.track)), linkOf = (x: string) => may.find((p) => p.id === x)?.link ?? "";
+  const id = useId(), may = d.people.filter((p) => mayTakeCalls(p, b.tracks)), linkOf = (x: string) => may.find((p) => p.id === x)?.link ?? "";
   const [host, setHost] = useState(() => (b.host && may.some((p) => p.id === b.host) ? b.host : may.some((p) => p.id === d.me) ? d.me : ""));
   const [at, setAt] = useState(b.startsAt ? etInput(b.startsAt) : ""), [link, setLink] = useState(b.link ?? linkOf(host)), [wrong, setWrong] = useState<string | null>(null);
   const first = may.find((p) => p.id === host), moment = momentIn(at), good = b.good;
-  const free = useMemo(() => (host ? freeTimes(d, { who: [host], minutes: b.minutes, call: { good, track: b.track } }) : []), [d, host, b.minutes, b.track, good]);
+  const free = useMemo(() => (host ? freeTimes(d, { who: [host], minutes: b.minutes, call: { good, tracks: b.tracks } }) : []), [d, host, b.minutes, b.tracks, good]);
   useEffect(() => { document.getElementById(`${id}-w`)?.focus(); }, [id]);
   const pickHost = (x: string) => { setWrong(null); if (!link || link === linkOf(host)) setLink(linkOf(x)); setHost(x); };
   const submit = (e: FormEvent) => {
@@ -40,7 +40,7 @@ function Form({ b, who, d, busy, bad, onSet, onCancel }: { b: StaffBooking; who:
         <label htmlFor={`${id}-w`}>Who takes it</label>
         <select id={`${id}-w`} value={host} disabled={busy} onChange={(e) => pickHost(e.target.value)}>
           <option value="">Pick someone</option>
-          {may.map((p) => <option key={p.id} value={p.id}>{p.name}{p.id === d.me ? " (you)" : ""}{p.takes.includes(b.track) ? "" : `, no hours for ${BOOKING_TRACK_LABEL[b.track]} calls`}</option>)}
+          {may.map((p) => <option key={p.id} value={p.id}>{p.name}{p.id === d.me ? " (you)" : ""}{b.tracks.some((t) => p.takes.includes(t)) ? "" : ", no hours for these calls"}</option>)}
         </select>
       </div>
       {host && (

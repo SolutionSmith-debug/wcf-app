@@ -62,6 +62,7 @@ export function calendarError(e: unknown): string {
     case "bad_hours": return "Check the hours: each row needs a day, a start and an end after it, and two rows on one day can’t cross.";
     case "bad_takes": return "Tick whose calls you take, and add the hours for them. Or leave both out.";
     case "same_name": return "There is already a kind of booking with that name.";
+    case "in_use": return "Someone is waiting for one of these or has a time set, so no team can be taken off yet. You can add a team now, or take one off once those are done.";
     case "not_found": return "This one isn’t in Salesforce any more. Refresh the page.";
     case "event_gone": return "This one isn’t on the Google calendar any more. Refresh the page.";
     case "calendar_off": return "WCF’s Google calendar isn’t connected right now, so nothing was changed.";

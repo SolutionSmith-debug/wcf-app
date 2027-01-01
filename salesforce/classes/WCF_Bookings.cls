@@ -4,7 +4,7 @@
  * personnel can select if/when they're going to meet, and at that point the member will then see who they're booked with by the first
  * name." Not a REST class.
  *
- * WCF sets up kinds of call, each with whose it is, how long one takes and how it is held. A member asks for one and says which parts
+ * WCF sets up kinds of call, each with whose it is and who can ask for it (one or several of each), how long one takes and how it is held. A member asks for one and says which parts
  * of which days suit them. Someone in the Team Room sets the day and time, or says that no time works. When each of them is free is in
  * WCF_Schedules.
  *
@@ -12,8 +12,9 @@
  */
 public without sharing class WCF_Bookings {
     public static final String ASKED = 'Asked', BOOKED = 'Booked', CANCELLED = 'Cancelled', DONE = 'Done', MISSED = 'Missed', LEADERSHIP = 'leadership', ZONE = 'America/New_York';
-    public static final Set<String> TRACKS = new Set<String>{ WCF_AppTracks.RESILIENCY, WCF_AppTracks.K9, WCF_AppTracks.COMMUNITY, LEADERSHIP },
-        WHO = new Set<String>{ 'everyone', 'program', 'handlers' }, HOW = new Set<String>{ 'phone', 'zoom' };
+    public static final List<String> TRACKS = new List<String>{ WCF_AppTracks.RESILIENCY, WCF_AppTracks.K9, WCF_AppTracks.COMMUNITY, LEADERSHIP },
+        WHO = new List<String>{ 'everyone', 'program', 'handlers', 'supporters' };
+    public static final Set<String> HOW = new Set<String>{ 'phone', 'zoom' };
     public static final Set<Integer> LENGTHS = new Set<Integer>{ 15, 20, 30, 45, 60 };
     static final List<String> DAYS = new List<String>{ 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun' };
     /** How many a person can have open at once, asked for or booked. One of each kind. */
@@ -108,20 +109,44 @@ public without sharing class WCF_Bookings {
         return true;
     }
 
+    // =========================== whose, and for whom ===========================
+
+    /** One or several from a list, as they came and as they are kept: "resiliency;k9", each once and in the list's order. */
+    public static String several(Object raw, List<String> known) {
+        List<String> came = names(WCF_Fitness.text(raw, 40)), out = new List<String>();
+        Set<String> picked = new Set<String>(came);
+        for (String x : known) if (picked.contains(x)) out.add(x);
+        if (out.isEmpty() || out.size() != came.size()) throw WCF_Fitness.stop(400, 'bad_details');
+        return String.join(out, ';');
+    }
+    public static List<String> names(String kept) { return String.isBlank(kept) ? new List<String>() : kept.split(';'); }
+    /** Whether one of a kind's teams is among these. */
+    public static Boolean shares(String kept, Set<String> mine) {
+        for (String t : names(kept)) if (mine.contains(t)) return true;
+        return false;
+    }
+    /** The same in a query: Track__c LIKE one of these. No team's name is part of another's. */
+    public static List<String> likeAny(Set<String> mine) {
+        List<String> out = new List<String>();
+        for (String t : mine) out.add('%' + t + '%');
+        return out;
+    }
+
     // =========================== a member's own ===========================
 
     /** Asked once in a request: a booking looks at what someone can book twice, and being in a program can take six queries. */
     @TestVisible static Map<Id, Boolean> programs = new Map<Id, Boolean>(), handlers = new Map<Id, Boolean>();
+    static Boolean inProgram(Id cid) {
+        if (!programs.containsKey(cid)) programs.put(cid, WCF_MemberEvents.inProgram(cid) == true);
+        return programs.get(cid);
+    }
+    static Boolean isHandler(Id cid) {
+        if (!handlers.containsKey(cid)) handlers.put(cid, WCF_Training.isHandler(cid));
+        return handlers.get(cid);
+    }
     static Boolean fits(WCF_Booking_Kind__c k, Id cid) {
-        if (k.Who__c == 'program') {
-            if (!programs.containsKey(cid)) programs.put(cid, WCF_MemberEvents.inProgram(cid) == true);
-            return programs.get(cid);
-        }
-        if (k.Who__c == 'handlers') {
-            if (!handlers.containsKey(cid)) handlers.put(cid, WCF_Training.isHandler(cid));
-            return handlers.get(cid);
-        }
-        return k.Who__c == 'everyone';
+        for (String w : names(k.Who__c)) if (w == 'everyone' || (w == 'program' && inProgram(cid)) || (w == 'handlers' && isHandler(cid)) || (w == 'supporters' && !inProgram(cid))) return true;
+        return false;
     }
     /** What this person can ask for. */
     public static List<WCF_Booking_Kind__c> kindsFor(Id cid) {

@@ -12,6 +12,9 @@
  *   POST /services/apexrest/wcfapp/v1/bookings/close  {startsAt, endsAt, track, reason}
  *   POST /services/apexrest/wcfapp/v1/bookings/reopen {id}
  *
+ * track and who in a kind are one or several, "resiliency;k9" (Seth, Dec 31 2026: "Should be a checkbox selection so you can select
+ * multiple"): every team named sees and works those bookings.
+ *
  * Who: a track sees and works its own bookings; someone on no track the ones whose program they can read, and leadership's are for any
  * admin (WCF_Admins). The Class facilitator track has none of this. Nobody gets a booking they asked for themselves as a participant.
  * Class nights and events in the app are for everyone here: they name nobody. No permission set opens the objects, so the inner class
@@ -143,7 +146,7 @@ global with sharing class WCF_AppBookings {
         Id bid = WCF_Fitness.idOf(b.get('id'), WCF_Booking__c.SObjectType);
         if (bid == null) throw WCF_Fitness.stop(400, 'bad_details');
         WCF_Booking__c x = SYS.one(bid);
-        if (x == null || !mine.contains(x.Kind__r.Track__c) || WCF_AppSafety.isOwn(x.Contact__c)) throw WCF_Fitness.stop(404, 'not_found');
+        if (x == null || !WCF_Bookings.shares(x.Kind__r.Track__c, mine) || WCF_AppSafety.isOwn(x.Contact__c)) throw WCF_Fitness.stop(404, 'not_found');
         if (step == 'set') return setTime(x, b);
         x = SYS.held(bid);
         Boolean asked = x.Status__c == WCF_Bookings.ASKED;
@@ -178,12 +181,17 @@ global with sharing class WCF_AppBookings {
         if (!asked && same && x.Host_Key__c == host && x.Link__c == link) return after(x.Id, null);   // saved already, and the answer was lost
         if (rev(x) != b.get('rev')) throw WCF_Fitness.stop(409, 'changed');
         if (starts <= now || starts > now.addDays(MOVE_DAYS)) throw WCF_Fitness.stop(400, 'bad_time');
-        if (!WCF_AppStaff.mayTake(login, x.Kind__r.Track__c)) throw WCF_Fitness.stop(409, 'not_theirs');
+        if (!takes(login, x.Kind__r.Track__c)) throw WCF_Fitness.stop(409, 'not_theirs');
         if (!WCF_Bookings.free(host, starts, x.Minutes__c.intValue(), x.Id)) throw WCF_Fitness.stop(409, 'taken');
         WCF_Booking__c next = new WCF_Booking__c(Id = x.Id, Status__c = WCF_Bookings.BOOKED, Starts_At__c = starts, Host_Key__c = host, Host_Login__c = login, Link__c = link);
         if (!same) { next.Set_On__c = now; next.Reminded_On__c = null; }
         SYS.save(next);
         return after(x.Id, asked ? 'set' : same ? null : 'moved');
+    }
+    /** On one of the teams it is for, or on none. */
+    static Boolean takes(Id login, String kept) {
+        for (String t : WCF_Bookings.names(kept)) if (WCF_AppStaff.mayTake(login, t)) return true;
+        return false;
     }
     /** tell: what the person should hear, or null. */
     static Map<String, Object> after(Id bid, String tell) {
@@ -208,22 +216,22 @@ global with sharing class WCF_AppBookings {
 
     static Map<String, Object> kind(Set<String> mine, Map<String, Object> b) {
         if (!WCF_Admins.me()) throw WCF_Fitness.stop(403, 'forbidden');
-        String name = WCF_Fitness.text(b.get('name'), 60), about = WCF_Fitness.text(b.get('about'), 200), track = WCF_Fitness.text(b.get('track'), 12), who = WCF_Fitness.text(b.get('who'), 12), how = WCF_Fitness.text(b.get('how'), 8);
+        String name = WCF_Fitness.text(b.get('name'), 60), about = WCF_Fitness.text(b.get('about'), 200), track = WCF_Bookings.several(b.get('track'), WCF_Bookings.TRACKS), who = WCF_Bookings.several(b.get('who'), WCF_Bookings.WHO), how = WCF_Fitness.text(b.get('how'), 8);
         Integer minutes = WCF_Fitness.whole(b.get('minutes'), 15, 60);
-        if (name == null || !(b.get('on') instanceof Boolean) || !WCF_Bookings.TRACKS.contains(track) || !WCF_Bookings.WHO.contains(who) || !WCF_Bookings.HOW.contains(how) || !WCF_Bookings.LENGTHS.contains(minutes))
+        if (name == null || !(b.get('on') instanceof Boolean) || !WCF_Bookings.HOW.contains(how) || !WCF_Bookings.LENGTHS.contains(minutes))
             throw WCF_Fitness.stop(400, 'bad_details');
-        if (!mine.contains(track)) throw WCF_Fitness.stop(403, 'forbidden');
+        if (!mine.containsAll(WCF_Bookings.names(track))) throw WCF_Fitness.stop(403, 'forbidden');
         WCF_Booking_Kind__c k = new WCF_Booking_Kind__c(Name = name, About__c = about, Track__c = track, Who__c = who, How__c = how, Minutes__c = minutes, On__c = (Boolean) b.get('on'));
         if (b.get('id') != null) {
             k.Id = WCF_Fitness.idOf(b.get('id'), WCF_Booking_Kind__c.SObjectType);
             if (k.Id == null) throw WCF_Fitness.stop(400, 'bad_details');
             WCF_Booking_Kind__c now = SYS.kind(k.Id);
-            if (now == null || !mine.contains(now.Track__c)) throw WCF_Fitness.stop(404, 'not_found');
+            if (now == null || !mine.containsAll(WCF_Bookings.names(now.Track__c))) throw WCF_Fitness.stop(404, 'not_found');
             // Saved already, and the answer was lost.
             if (rev(now) == rev(k)) return setup(mine);
             if (rev(now) != b.get('rev')) throw WCF_Fitness.stop(409, 'changed');
-            // Whose it is decides who sees what was asked for, so it stays as it was made.
-            if (now.Track__c != track) throw WCF_Fitness.stop(400, 'bad_details');
+            // Whoever is to take a call can't lose sight of it: a team comes off once nobody waits and no time is set.
+            if (!new Set<String>(WCF_Bookings.names(track)).containsAll(WCF_Bookings.names(now.Track__c)) && SYS.inUse(k.Id)) throw WCF_Fitness.stop(409, 'in_use');
         }
         if (SYS.named(name, k.Id)) throw WCF_Fitness.stop(409, 'same_name');
         SYS.saveKind(k);
@@ -259,17 +267,20 @@ global with sharing class WCF_AppBookings {
         final String READ = 'SELECT ' + WCF_Bookings.FIELDS + ', Contact__r.Name, Contact__r.MobilePhone, Contact__r.Phone, Contact__r.HomePhone FROM WCF_Booking__c ';
         List<WCF_Booking__c> between(Set<String> tracks, Datetime a, Datetime z) {
             String off = WCF_Bookings.CANCELLED;
-            return Database.query(READ + 'WHERE Kind__r.Track__c IN :tracks AND Status__c != :off AND Starts_At__c >= :a AND Starts_At__c < :z ORDER BY Starts_At__c LIMIT 1000');
+            List<String> names = WCF_Bookings.likeAny(tracks);
+            return Database.query(READ + 'WHERE Kind__r.Track__c LIKE :names AND Status__c != :off AND Starts_At__c >= :a AND Starts_At__c < :z ORDER BY Starts_At__c LIMIT 1000');
         }
         /** Asked for, or set and starting before then. */
         List<WCF_Booking__c> open(Set<String> tracks, Datetime z) {
             String booked = WCF_Bookings.BOOKED, asked = WCF_Bookings.ASKED;
-            return Database.query(READ + 'WHERE Kind__r.Track__c IN :tracks AND Contact__c != null AND (Status__c = :asked OR (Status__c = :booked AND Starts_At__c < :z)) ORDER BY Starts_At__c NULLS FIRST, CreatedDate LIMIT 200');
+            List<String> names = WCF_Bookings.likeAny(tracks);
+            return Database.query(READ + 'WHERE Kind__r.Track__c LIKE :names AND Contact__c != null AND (Status__c = :asked OR (Status__c = :booked AND Starts_At__c < :z)) ORDER BY Starts_At__c NULLS FIRST, CreatedDate LIMIT 200');
         }
         List<WCF_Booking__c> all(Set<String> tracks) {
             Set<String> open = new Set<String>{ WCF_Bookings.BOOKED, WCF_Bookings.ASKED };
             Datetime a = System.now().addDays(-BACK_DAYS);
-            return Database.query(READ + 'WHERE Kind__r.Track__c IN :tracks AND (Status__c IN :open OR Starts_At__c > :a OR (Starts_At__c = null AND LastModifiedDate > :a)) ORDER BY Starts_At__c DESC NULLS FIRST, CreatedDate LIMIT 1000');
+            List<String> names = WCF_Bookings.likeAny(tracks);
+            return Database.query(READ + 'WHERE Kind__r.Track__c LIKE :names AND (Status__c IN :open OR Starts_At__c > :a OR (Starts_At__c = null AND LastModifiedDate > :a)) ORDER BY Starts_At__c DESC NULLS FIRST, CreatedDate LIMIT 1000');
         }
         WCF_Booking__c one(Id bid) {
             List<WCF_Booking__c> bs = Database.query(READ + 'WHERE Id = :bid');
@@ -297,7 +308,11 @@ global with sharing class WCF_AppBookings {
                 insert new WCF_Booking_Closed__c(Starts_At__c = a, Ends_At__c = z, Track__c = track, Reason__c = reason);
         }
         void dropClosed(WCF_Booking_Closed__c c) { delete c; }
-        List<WCF_Booking_Kind__c> kinds(Set<String> tracks) { return Database.query('SELECT ' + WCF_Bookings.KIND_FIELDS + ' FROM WCF_Booking_Kind__c WHERE Track__c IN :tracks ORDER BY Name LIMIT 100'); }
+        List<WCF_Booking_Kind__c> kinds(Set<String> tracks) {
+            List<String> names = WCF_Bookings.likeAny(tracks);
+            return Database.query('SELECT ' + WCF_Bookings.KIND_FIELDS + ' FROM WCF_Booking_Kind__c WHERE Track__c LIKE :names ORDER BY Name LIMIT 100');
+        }
+        Boolean inUse(Id kid) { return [SELECT COUNT() FROM WCF_Booking__c WHERE Kind__c = :kid AND Status__c IN (:WCF_Bookings.ASKED, :WCF_Bookings.BOOKED)] > 0; }
         WCF_Booking_Kind__c kind(Id kid) {
             List<WCF_Booking_Kind__c> ks = Database.query('SELECT ' + WCF_Bookings.KIND_FIELDS + ' FROM WCF_Booking_Kind__c WHERE Id = :kid FOR UPDATE');
             return ks.isEmpty() ? null : ks[0];

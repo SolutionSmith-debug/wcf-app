@@ -7,19 +7,32 @@
 import { addDays } from "./format";
 
 export const BOOKING_LENGTHS = [15, 20, 30, 45, 60] as const;
-/** Whose bookings they are. That decides who in the Team Room sees them, and which bookings can't be at the same time. */
+/** Whose bookings they are: one team or several (Seth, Dec 31 2026: "Should be a checkbox selection so you can select multiple"). That decides who in the Team Room sees them. */
 export const BOOKING_TRACKS = ["resiliency", "k9", "community", "leadership"] as const;
 export type BookingTrack = (typeof BOOKING_TRACKS)[number];
 export const BOOKING_TRACK_LABEL: Record<BookingTrack, string> = { resiliency: "Resiliency", k9: "Service dog", community: "Community relations", leadership: "Leadership" };
-export const BOOKING_WHO = ["everyone", "program", "handlers"] as const;
+/** Who can ask for it, one or several. supporters: whoever is in no program. */
+export const BOOKING_WHO = ["everyone", "program", "handlers", "supporters"] as const;
 export type BookingWho = (typeof BOOKING_WHO)[number];
-export const BOOKING_WHO_LABEL: Record<BookingWho, string> = { everyone: "Everyone with an account", program: "People in a program", handlers: "Dog handlers" };
+export const BOOKING_WHO_LABEL: Record<BookingWho, string> = { everyone: "Everyone with an account", program: "People in a program", handlers: "Dog handlers", supporters: "Volunteers and donors" };
+/** Who is part of a wider one that is picked too: everyone covers the rest, and a dog handler is someone in a program. */
+export const whoCovered = (w: BookingWho, picked: readonly BookingWho[]): boolean => w !== "everyone" && (picked.includes("everyone") || (w === "handlers" && picked.includes("program")));
 export type BookingHow = "phone" | "zoom";
 export const BOOKING_HOW_LABEL: Record<BookingHow, string> = { phone: "Phone call", zoom: "Zoom" };
 export const BOOKING_MAX = { note: 500, name: 60, about: 200, reason: 80, windows: 28, open: 3, title: 120, place: 200, details: 2000 } as const;
 
 export const isTrack = (x: unknown): x is BookingTrack => BOOKING_TRACKS.some((t) => t === x);
-export const isWho = (x: unknown): x is BookingWho => BOOKING_WHO.some((t) => t === x);
+/** What someone picked from a list: each once and in the list's order. null when nothing is picked, or something isn't on the list. */
+const pickedOf = <T extends string>(all: readonly T[]) => (x: unknown): T[] | null =>
+  Array.isArray(x) && x.length > 0 && new Set(x).size === x.length && x.every((t) => all.some((a) => a === t)) ? all.filter((a) => x.includes(a)) : null;
+export const tracksIn = pickedOf(BOOKING_TRACKS);
+const whoPicked = pickedOf(BOOKING_WHO);
+/** The same for who can ask, without the ones a wider one covers. */
+export const whoIn = (x: unknown): BookingWho[] | null => whoPicked(x)?.filter((w, _, all) => !whoCovered(w, all)) ?? null;
+/** Salesforce keeps what was picked as one text, "resiliency;k9". */
+export const keptAs = (x: readonly string[]): string => x.join(";");
+export const fromKept = (x: unknown): string[] => (typeof x === "string" ? x.split(";") : []);
+export const tracksText = (t: readonly BookingTrack[]): string => joined(t.map((x) => BOOKING_TRACK_LABEL[x]));
 export const isHow = (x: unknown): x is BookingHow => x === "phone" || x === "zoom";
 /** A moment as both sides send it: to the minute, in UTC. */
 export const isMoment = (x: unknown): x is string => typeof x === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00Z$/.test(x) && !Number.isNaN(Date.parse(x));
@@ -114,7 +127,8 @@ export interface StaffBooking {
   person: string | null;
   phone: string | null;
   kind: string;
-  track: BookingTrack;
+  /** The teams it is for. */
+  tracks: BookingTrack[];
   how: BookingHow;
   link: string | null;
   /** null until someone sets it. */
@@ -143,7 +157,7 @@ export interface BookingSet { rev: string; startsAt: string; host: string; link:
 
 /** Day 1 is Monday. Times are Eastern, "09:00". */
 export interface Hours { day: number; from: string; to: string }
-export interface KindForm { name: string; about: string; track: BookingTrack; who: BookingWho; how: BookingHow; minutes: number; on: boolean }
+export interface KindForm { name: string; about: string; tracks: BookingTrack[]; who: BookingWho[]; how: BookingHow; minutes: number; on: boolean }
 export interface StaffKind extends KindForm { id: string; /** What this page last saw, so nobody writes over someone else's change. */ rev: string }
 export interface ClosedTime { id: string; startsAt: string; endsAt: string; /** null: nobody can be booked. */ track: BookingTrack | null; reason: string | null }
 export interface BookingSetup { admin: boolean; tracks: BookingTrack[]; kinds: StaffKind[]; closed: ClosedTime[] }
