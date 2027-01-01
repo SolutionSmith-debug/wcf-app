@@ -12,9 +12,9 @@ export const PHOTO_MAX_BYTES = 1_000_000;
 export const PHOTO_MIN_PX = 64;
 export const PHOTO_MAX_PX = 2048;
 
-/** Two letters for when there is no photo: "Sam R." -> "SR". */
+/** Two letters for when there is no photo: "Sam R." -> "SR". A short name in brackets or quotes, and what follows a comma ("J.D."), are left out. */
 export function initials(name: string): string {
-  const parts = name.replace(/\./g, "").trim().split(/\s+/).filter(Boolean);
+  const parts = name.replace(/[(\u201c"][^)\u201d"]*[)\u201d"]/g, " ").replace(/,.*$/, "").replace(/\./g, "").trim().split(/\s+/).filter(Boolean);
   const first = parts[0]?.[0] ?? "";
   const last = parts.length > 1 ? parts[parts.length - 1][0] : "";
   return (first + last).toUpperCase();

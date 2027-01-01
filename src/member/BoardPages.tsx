@@ -231,8 +231,8 @@ function RunTabs({ m, tab, link, load }: { m: MeetingFull; tab: string; link: (k
 const aboutItem = (m: MeetingFull, x: Motion): ReactNode => { const i = m.items.find((y) => y.id === x.itemId); return i && `About ${i.topic}`; };
 
 /** Their own part: coming, here, and joining. For whoever runs the meeting this stands under the tools, and only while there is something in it. */
-function Now({ m, runs, join, load, call, onCall }: { m: MeetingFull; runs: boolean; join: string | null; load: Load; call: boolean; onCall: () => void }) {
-  const a = useAction(says), me = m.attendance.find((x) => x.seatId === m.roles.seatId), here = m.status === "In session", soon = m.status === "Planned";
+export function Now({ m, runs, join, load, call, onCall }: { m: MeetingFull; runs: boolean; join: string | null; load: Load; call: boolean; onCall: () => void }) {
+  const a = useAction(says), me = m.attendance.find((x) => x.seatId === m.roles.seatId), here = m.status === "In session", soon = m.status === "Planned", callHere = here && m.callHere && m.zoom; // no button for a call nobody set up
   const plan = (p: Plan) => void a.run(async () => { await memberApi.boardStep("plan", { ref: m.id, plan: p }); await load(); });
   if (runs && !here && !soon) return null;
   return (
@@ -253,9 +253,9 @@ function Now({ m, runs, join, load, call, onCall }: { m: MeetingFull; runs: bool
         : me?.hereAt ? <p>You said you&rsquo;re here. Whoever runs the meeting marks you present, and then you can vote.</p>
           : <p><button type="button" className="btn-red" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.boardStep("here", { ref: m.id }); await load(); })}>I&rsquo;m here</button></p>)}
       <Message msg={a.msg} near />
-      {(here || soon) && !call && (join || (here && m.callHere)) && (
+      {(here || soon) && !call && (join || callHere) && (
         <div className="row-actions">
-          {here && m.callHere && <button type="button" className={me?.hereAt || me?.state ? "btn-red" : "btn-line"} onClick={onCall}>Join Zoom here, beside the agenda</button>}
+          {callHere && <button type="button" className={me?.hereAt || me?.state ? "btn-red" : "btn-line"} onClick={onCall}>Join Zoom here, beside the agenda</button>}
           {join && <OutLink className="btn-line" href={join} what="opens Zoom in a new tab">Join on Zoom</OutLink>}
         </div>
       )}
