@@ -911,9 +911,10 @@ const memberSteps = (t) => [
   }],
   ["/development/grants (an answer and a year being changed, the folded parts open)", async () => {
     await t.go("/development/grants");
+    await t.page.waitForSelector(".sub-h >> text=Typed by hand"); // what counts itself has come in
     await t.page.locator(".ga-list button", { hasText: "Change" }).first().click();
     await t.page.locator(".ga-earlier summary").first().click();
-    await t.page.locator(".ga-years .ga-list button").first().click();
+    await t.page.locator(".ga-years .ga-list button", { hasText: "Change" }).first().click();
     await t.page.locator(".ga-bare button").first().click(); // a question without an answer
     await t.page.waitForSelector(".ga-years .ga-edit");
     await t.page.click("details:has(#ga-add) summary");
@@ -924,6 +925,11 @@ const memberSteps = (t) => [
     await t.go("/development/grants");
     await t.page.locator(".chip", { hasText: "Check first" }).click();
     await t.page.waitForSelector(".ga-list .tag-miss");
+  }],
+  ["/development/grants (to confirm)", async () => {
+    await t.go("/development/grants");
+    await t.page.locator(".chip", { hasText: "To confirm" }).click();
+    await t.page.waitForSelector(".ga-do button >> text=It\u2019s right");
   }],
   ["/development/giving (a part gift being answered)", async () => {
     await t.go("/development/giving/003SAMPLE0000011");
@@ -1292,6 +1298,11 @@ const memberSteps = (t) => [
     await t.page.locator("main a[href^='/member/board/item/']").first().click();
     // Its chat too: the next step signs in as someone else, and a request still on its way would then send this page to the sign-in page.
     await t.page.waitForSelector("main .board-chat");
+  }],
+  ["/member (someone in no program whom WCF asked to apply for a service dog)", async () => {
+    await t.go("/api/member/sample/applicant");
+    await t.page.waitForSelector("text=Your service dog application");
+    await t.page.waitForFunction(() => !document.body.textContent.includes("Loading"));
   }],
   ["/member (a volunteer's or donor's home)", async () => {
     await t.go("/api/member/sample/supporter");

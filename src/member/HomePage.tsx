@@ -35,14 +35,14 @@ type Cohort = NonNullable<MemberClass["cohort"]>;
 /**
  * "My steps": what's coming up (for a graduate, that they finished), practice for a dog handler, one list of things to do, then where they are in each program.
  * dog: the handler check the menu already makes (null while it loads, or when it couldn't be read: dogDown).
- * applyOpen: the service dog application can be opened here.
+ * applyOpen: the service dog application can be opened here. started: theirs is saved and not sent yet.
  * community: the member community is switched on here, so there may be something new in it.
  * book: the workbook in the lessons is switched on here, so WCF may have answered a question.
  * times: calls with WCF can be booked here.
  * outreach: WCF named them an outreach volunteer, so they may have tasks.
  */
-export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community, book, board, times, outreach }: {
-  onEnd: (why: string) => void; dog: HandlerInfo | null; dogDown: boolean; onDogRetry: () => void; applyOpen: boolean; community: boolean; book: boolean; /** What waits on them as a member of WCF’s board. */ board: BoardRead; times: boolean; outreach: boolean;
+export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, started, community, book, board, times, outreach }: {
+  onEnd: (why: string) => void; dog: HandlerInfo | null; dogDown: boolean; onDogRetry: () => void; applyOpen: boolean; started: boolean; community: boolean; book: boolean; /** What waits on them as a member of WCF’s board. */ board: BoardRead; times: boolean; outreach: boolean;
 }) {
   const home = useMemberRead(memberApi.home, onEnd);
   const mine = useMemberRead(memberApi.myClass, onEnd);
@@ -112,7 +112,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
           onRetry={() => { for (const r of reads) if (r.problem === "down") r.retry(); if (dogDown) onDogRetry(); }} />
       )}
       {applyOpen && data && !dog?.handler && (!k9 || k9.stage === "applying") && (
-        <p className="apply-line"><a className="btn-line" href="/member/apply" onClick={onLink}>{k9 ? "Go to your application" : "Apply for a service dog"}</a> <span className="hint">Fill it in a little at a time. We save your answers as you go.</span></p>
+        <p className="apply-line"><a className="btn-line" href="/member/apply" onClick={onLink}>{k9 || started ? "Go to your application" : "Apply for a service dog"}</a> <span className="hint">Fill it in a little at a time. We save your answers as you go.</span></p>
       )}
       <CommunityNews n={news.data} />
       {!data && !home.problem && <p className="empty">Loading…</p>}

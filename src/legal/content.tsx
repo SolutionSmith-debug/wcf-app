@@ -116,14 +116,14 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>
             In this app, high-risk follow-ups, and check-in results that need a call, show only to staff with a safety role (the program
             safety lead, the deputy and staff with a response duty). They see that a follow-up is needed, never scores or answers.
-            Staff on the Class facilitator track can also see where a high-risk follow-up stands for someone in their class (below).
+            Staff on the Class facilitator track and the Resiliency track can also see where a high-risk follow-up stands for someone in a class (below).
           </li>
           <li>
             In this app, assessment scores show only to the one person WCF has approved to view them: one person at a time, read only, with
             no download. Each time they are opened, the activity log records who opened them, whose record and when.
           </li>
           <li>
-            There is one exception. Staff on the Class facilitator track, who run a Resiliency class, can open these for someone who has
+            There is one exception. Staff on the Class facilitator track or the Resiliency track, who run Resiliency classes, can open these for someone who has
             a place in a class that is planned or running, one person at a time, with no download: the scores from each check-in, the
             answers on the intake, their phone number and email address, and whether there is a high-risk follow-up, how far along it is and who has it. Each
             time a person&rsquo;s page, scores or answers are opened is recorded the same way.
@@ -673,7 +673,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             starting check-in also records your choices about the disclosure and research use, whether you are a veteran or first
             responder and your branch or service, and a phone number if WCF doesn&rsquo;t have one. WCF staff who work with the Resiliency
             program see your answers and results and may reach out to you about them. While you have a place in a class,
-            whoever runs it can see your phone number and email address, the scores from each of your check-ins, your answers on the
+            the WCF staff who run the class or the Resiliency program can see your phone number and email address, the scores from each of your check-ins, your answers on the
             starting check-in, and whether WCF is following up with you because of a check-in. This app keeps none of your answers itself.
           </li>
           <li>

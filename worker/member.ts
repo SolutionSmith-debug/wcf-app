@@ -28,7 +28,7 @@ import {
 } from "./member-data";
 import { fromWcf, isMessageTime, readFromWcf } from "./member-from-wcf";
 import { MAKEUP_WEEKS, emailMakeupLink, memberAttendance } from "./member-attendance";
-import { programOnly } from "./member-me";
+import { SAMPLE_APPLICANT, programOnly } from "./member-me";
 import { certificatePdf } from "./certificate-pdf";
 import { givingFile, memberGiving, pdfYear } from "./giving";
 import { SAMPLE_GRADUATE, SAMPLE_NEW } from "./mock";
@@ -370,6 +370,8 @@ member.get("/sample/new", sampleSignIn("sample-new", SAMPLE_NEW, "sample.new@exa
 member.get("/sample/graduate", sampleSignIn("sample-graduate", SAMPLE_GRADUATE, "sample.graduate@example.org"));
 /** A volunteer or donor who isn't in a program (member-me.ts). */
 member.get("/sample/supporter", sampleSignIn("sample-supporter", "003SAMPLE0000009", "sample.supporter@example.org"));
+/** Someone in no program whom WCF asked to apply for a service dog: the application is in their menu and first on their Home. */
+member.get("/sample/applicant", sampleSignIn("sample-applicant", SAMPLE_APPLICANT, "sample.applicant@example.org"));
 /** Four people on a made-up board (board-meetings-sample.ts): three directors, and a trustee who doesn't vote. */
 SAMPLE_BOARD.forEach((contactId, k) => member.get(`/sample/board/${k + 1}`, sampleSignIn(`sample-board-${k + 1}`, contactId, `sample.board.${k + 1}@example.org`)));
 

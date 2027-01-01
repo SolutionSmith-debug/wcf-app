@@ -3,6 +3,7 @@ import { fullDay, todayEt } from "../lib/format";
 import { outreachApi, outreachStaffError } from "../lib/outreach-api";
 import { onLink } from "../lib/router";
 import { useData } from "../lib/useData";
+import { LinkCaution } from "./LinkCaution";
 import { TaskFields, dueWords, useSave } from "./volunteers/OutreachParts";
 
 /**
@@ -44,6 +45,11 @@ export function HandToVolunteer({ id, name, onDone }: { id: string; name: string
         </select>
       </div>
       <p className="hint">They see {name}&rsquo;s name, phone, email and message until they finish or you take it back. Nobody is emailed. The follow-up stays open for staff.</p>
+      {d.message && <div className="ov-inq">
+        <p><strong>The volunteer will read this.</strong> If it holds something private, keep it with staff.</p>
+        <blockquote className="details-text">{d.message}</blockquote>
+        <LinkCaution staff text={d.message} />
+      </div>}
       <TaskFields inquiry today={todayEt()} busy={s.busy} err={s.err} button="Hand it over"
         onSave={(t) => { if (!picked) return s.setErr("Pick a volunteer first."); void s.run(async () => { await outreachApi.hand(id, picked.personId, t.details, t.due); onDone(`${picked.name} has it now, on their Outreach page. This follow-up stays open until staff close it.`, picked.name); }); }} />
     </div>

@@ -1,6 +1,6 @@
 import { CONTACT_EMAIL } from "../legal/links";
 import { bookingStands, momentText } from "../lib/booking";
-import type { MemberEvent } from "../lib/member-events";
+import type { MemberEvent, MemberMe } from "../lib/member-events";
 import { onLink } from "../lib/router";
 import { memberApi } from "./api";
 import { DateTile, when } from "../components/events/EventFace";
@@ -24,7 +24,7 @@ export interface BoardRead { data: BoardMe | null; problem: "off" | "down" | nul
  * experience that isn't necessarily resiliency program focused"): what they've said yes to, what's coming up, and ways
  * to help and give. Nothing here comes from a program or a health record.
  */
-export function SupporterHome({ firstName, outreach, onEnd, applyOpen, board, times }: { firstName: string | null; outreach: boolean; onEnd: (why: string) => void; applyOpen: boolean; /** What waits on them as a member of WCF’s board. */ board: BoardRead; times: boolean }) {
+export function SupporterHome({ firstName, outreach, onEnd, applyOpen, application, board, times }: { firstName: string | null; outreach: boolean; onEnd: (why: string) => void; applyOpen: boolean; /** Theirs is started, or WCF asked them for it. */ application: MemberMe["application"]; /** What waits on them as a member of WCF’s board. */ board: BoardRead; times: boolean }) {
   const ev = useEvents(onEnd);
   const next = ev.events?.find((e) => e.going);
   // The featured ones first, then the soonest.
@@ -33,6 +33,7 @@ export function SupporterHome({ firstName, outreach, onEnd, applyOpen, board, ti
     <>
       <h1>{firstName ? `Hello, ${firstName}` : "Hello"}</h1>
       <NewMessage onEnd={onEnd} />
+      {applyOpen && application && <Application started={application === "started"} />}
       <FromBoard read={board} />
       {times && <Calls onEnd={onEnd} />}
       {outreach && <Outreach onEnd={onEnd} />}
@@ -44,10 +45,21 @@ export function SupporterHome({ firstName, outreach, onEnd, applyOpen, board, ti
       <section className="panel" aria-labelledby="programs-h">
         <div className="panel-head"><h2 id="programs-h">WCF&rsquo;s programs</h2></div>
         <p>Are you a veteran or first responder? WCF&rsquo;s programs start with the seven-week Resiliency Program. <OutLink className="go" href={RESILIENCY}>Read about it on WCF&rsquo;s website</OutLink></p>
-        {applyOpen && <p>Applying for a service dog? <a className="go" href="/member/apply" onClick={onLink}>Start or continue your application</a></p>}
+        {applyOpen && !application && <p>Applying for a service dog? <a className="go" href="/member/apply" onClick={onLink}>Start or continue your application</a></p>}
       </section>
       <p className="hint">Questions? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
     </>
+  );
+}
+
+/** Someone WCF asked to apply for a service dog, or who started to. Anyone else finds it under WCF's programs, below. */
+function Application({ started }: { started: boolean }) {
+  return (
+    <section className="panel" aria-labelledby="apply-h">
+      <div className="panel-head"><h2 id="apply-h">Your service dog application</h2></div>
+      <p>Fill it in a little at a time. We save your answers as you go.</p>
+      <p><a className="btn-red" href="/member/apply" onClick={onLink}>{started ? "Go on with your application" : "Start your application"}</a></p>
+    </section>
   );
 }
 

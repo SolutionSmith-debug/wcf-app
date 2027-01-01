@@ -433,7 +433,7 @@ development.get("/outcomes", async (c) => {
   const q = params(c, ["period"]);
   const period = q?.period as OutcomesPeriod | undefined;
   if (!q || !period || !PERIODS.includes(period)) return bad(c);
-  if (useMock(c.env, c.req.url)) return c.json(cleanOutcomes(mockOutcomes(period, todayEt()), period));
+  if (useMock(c.env, c.req.url)) return c.json(cleanOutcomes(sampleOutcomes(period, todayEt()), period));
   try {
     return c.json(cleanOutcomes(await ask(c, "outcomes", { period }), period));
   } catch (e) {
@@ -568,7 +568,7 @@ function mockGrants(today: string): unknown {
   };
 }
 
-function mockOutcomes(period: OutcomesPeriod, today: string): unknown {
+export function sampleOutcomes(period: OutcomesPeriod, today: string): unknown {
   const k = period === "all" ? 3 : period === "ytd" ? 1 : 1.1;
   const n = (x: number) => Math.round(x * k);
   return {

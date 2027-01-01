@@ -138,7 +138,7 @@ const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
   }),
   // Salesforce's own words for what it refused (WCF_MemberApplication), never an answer.
   paidApps: (r, ok) => ({
-    title: line(r.who, 160) || "Someone", detail: `Paid the fee, but the application hasn’t saved${line(r.why, 255) ? `. Salesforce said: ${line(r.why, 255)}` : ""}`,
+    title: line(r.who, 160) || "Someone", detail: `${r.paid === false ? "Pressed Send, but the application wouldn’t go in. No fee was taken" : "Paid the fee, but the application hasn’t saved"}${line(r.why, 255) ? `. Salesforce said: ${line(r.why, 255)}` : ""}`,
     ...(ok(r.personId) ? { href: `/person/${ok(r.personId)}` } : {}),
   }),
   posts: (r) => counted(r, "post or message waiting for a moderator", "posts or messages waiting for a moderator"),
