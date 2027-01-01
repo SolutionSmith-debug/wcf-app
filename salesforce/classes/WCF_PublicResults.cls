@@ -7,7 +7,8 @@
  * or measure with fewer than MIN_GROUP people is left out (null); the Resiliency-only / with-a-dog split is only
  * given when BOTH groups reach MIN_GROUP, so a small group cannot be worked out by subtraction.
  * Method (same as the Program Overview): results with wave Unspecified, and made-up people, classes and dogs (WCF_TestRecords),
- * are ignored; a person's starting point is their Baseline result; change = latest later result minus Baseline. Dog group =
+ * are ignored; a person's starting point is their Baseline result; change = latest later result minus Baseline (two results of
+ * one day and one save: in the order they were saved, so the answer is the same each time). Dog group =
  * the person is the Recipient of a Dog in status Placed.
  */
 @RestResource(urlMapping='/wcfresults')
@@ -47,7 +48,7 @@ global without sharing class WCF_PublicResults {
                 + fields + ' FROM Assessment_Result__c WHERE Contact__c != null AND Assessment_Wave__c != \'Unspecified\''
                 + ' AND Assessment_Wave__c != null AND (NOT Contact__r.Name LIKE \'%ZZTEST%\')'
                 + ' AND (Cohort__c = null OR (NOT Cohort__r.Name LIKE \'%ZZTEST%\'))'
-                + ' ORDER BY Contact__c, Administration_Date__c NULLS LAST, CreatedDate LIMIT 10000')) {
+                + ' ORDER BY Contact__c, Administration_Date__c NULLS LAST, CreatedDate, Id LIMIT 10000')) {
             if (!byContact.containsKey(a.Contact__c)) byContact.put(a.Contact__c, new List<Assessment_Result__c>());
             byContact.get(a.Contact__c).add(a);
             if (a.Cohort__c != null) cohorts.add(a.Cohort__c);
