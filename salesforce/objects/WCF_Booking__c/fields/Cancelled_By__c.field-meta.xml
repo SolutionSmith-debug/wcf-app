@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Cancelled_By__c</fullName>
-    <description>Member or WCF.</description>
+    <description>Member or WCF. WCF without a time: no time worked.</description>
     <label>Cancelled By</label>
     <externalId>false</externalId>
     <length>8</length>

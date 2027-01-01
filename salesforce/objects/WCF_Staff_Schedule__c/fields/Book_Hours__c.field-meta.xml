@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Book_Hours__c</fullName>
+    <description>When they can take calls with members, in Eastern time, such as: Tue 10:00-12:00. The app writes it.</description>
+    <label>Hours for Member Calls</label>
+    <length>1000</length>
+    <type>LongTextArea</type>
+    <visibleLines>4</visibleLines>
+</CustomField>

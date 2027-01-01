@@ -11,17 +11,50 @@
 .kinds { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
 .kinds .answer small { line-height: 1.45; }
 .kinds .answer:has(input:disabled) { cursor: default; color: var(--muted); }
-.pick-time select { max-width: 460px; width: 100%; }
+.booked h3 .tag { margin-left: 8px; vertical-align: 2px; }
 .book-label { font-weight: 700; margin: 0 0 8px; }
 .pick-sum { margin: 0; }
 .pick-sum:empty { display: none; }
-.times .chip { min-width: 92px; justify-content: center; }
+/* the week someone picks from: a row for each day, and its three parts */
+.parts-week { display: grid; gap: 8px; max-width: 620px; margin: 12px 0; }
+.parts-day { display: grid; grid-template-columns: 104px repeat(3, minmax(0, 1fr)); gap: 8px; align-items: center; }
+.parts-name { font-weight: 700; }
+.parts-day .chip { justify-content: center; gap: 6px; padding-inline: 8px; }
+.parts-usual { flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.pick-parts .row-actions { margin: 0 0 8px; }
+.pick-parts > .row-actions { margin: 0; }
+@media (max-width: 520px) {
+  .parts-week { gap: 14px; }
+  .parts-day { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .parts-name { grid-column: 1 / -1; }
+}
 
 /* the Calendar page */
+.booked.staff .row-actions { align-items: center; }
+.booked.staff .row-actions .btn-red, .set-time .row-actions .btn-red { margin: 0; }
+.set-time .row-actions { align-items: center; }
 .booked.staff .booked-who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .booked.staff .booked-note { max-width: 72ch; }
-.booked.staff .tag { margin-left: 8px; vertical-align: 2px; }
-.booked-move { display: grid; gap: 12px; max-width: 420px; }
+.set-time { max-width: 760px; margin-top: 12px; padding: 16px; background: var(--bg); border: 1px solid var(--line); }
+.time-days { display: grid; gap: 10px; }
+.time-day { display: grid; grid-template-columns: 210px 1fr; gap: 4px 12px; align-items: center; }
+.time-day .quick { margin: 0; }
+.time-day .chip { min-width: 96px; justify-content: center; }
+.takes { display: grid; gap: 4px 20px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+.hours .radios { margin-bottom: 8px; }
+.team-hours { table-layout: fixed; }
+.team-hours th:first-child { width: 24%; }
+.team-hours td { font-size: 14px; }
+.team-who strong, .team-who .hint, .team-off { display: block; }
+.team-who .hint { margin: 2px 0 0; }
+.team-day { font-weight: 400; text-transform: none; letter-spacing: 0; white-space: nowrap; }
+.team-weeks { margin: 0 0 8px; }
+@media (max-width: 640px) {
+  .time-day { grid-template-columns: 1fr; }
+  .team-hours .team-who strong { font-size: 16px; }
+  .team-hours td.is-off { display: none; }
+  .team-off { display: inline; margin-left: 6px; }
+}
 .booked .notice-plain { margin: 8px 0 0; }
 .cal-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 0 0 12px; }
 .cal-bar h2 { font-weight: 700; letter-spacing: .04em; }
@@ -34,6 +67,8 @@
 .cal-dot.k-class, .cal-item.k-class { --kind: var(--ink); }
 .cal-dot.k-event, .cal-item.k-event { --kind: #8B0000; }
 .cal-dot.k-session, .cal-item.k-session { --kind: var(--edge); }
+.cal-dot.k-meeting, .cal-item.k-meeting { --kind: #5A5A5A; }
+.cal-dot.k-away, .cal-item.k-away { --kind: var(--line); }
 .cal-dot.k-closed, .cal-item.k-closed { --kind: var(--chip); }
 .cal-dot.k-google, .cal-item.k-google { --kind: var(--paper); }
 .wcal { list-style: none; margin: 0; padding: 0; }
@@ -43,7 +78,7 @@
 .cal-day.is-today { border-color: var(--ink); box-shadow: inset 0 3px 0 #DB0000; }
 .cal-item.cut { --side: var(--kind); --frame: var(--line); --face: var(--paper); display: flex; flex-direction: column; align-items: flex-start; gap: 0; width: 100%; min-height: 44px; padding: 6px 8px 6px 14px; font-size: 14px; line-height: 1.3; text-align: left; color: var(--ink); }
 .cal-item.k-google.cut { --side: var(--off); }
-.cal-item.k-closed .cal-title { font-style: italic; }
+.cal-item:is(.k-closed, .k-away) .cal-title { font-style: italic; }
 .cal-item.was-missed .cal-title { text-decoration: line-through; }
 .cal-item[aria-expanded="true"] { --frame: var(--ink); --face: var(--chip); }
 .cal-time { font-size: 13px; color: var(--muted); }
@@ -79,7 +114,9 @@
 }
 @media (max-width: 760px) {
   .cal-bar .filter { margin: 0; }
-  .hours-row label:first-child { flex: 1 0 100%; }
+  .hours-row label:first-child { flex: 1 1 60%; }
+  .hours-row .hours-off { order: 1; }
+  .hours-row label:not(:first-child) { order: 2; }
   .hours-row label { flex: 1 1 110px; }
   .hours-row { padding-bottom: 20px; }
   .cal-detail, .cal-form { scroll-margin-top: 72px; }

@@ -8,9 +8,11 @@ import { LoadError } from "../components/LoadError";
 import { Section } from "../components/Section";
 import { addedText, nightsText, peopleHref, personHref, waitingText, type ClassPerson } from "../lib/class-people";
 import { peopleApi, peopleErrorText } from "../lib/class-people-api";
+import { calendarError, schedulesApi } from "../lib/calendar-api";
 import { classApi, classErrorText } from "../lib/class-plan-api";
-import { shortDate } from "../lib/format";
+import { addDays, shortDate, todayEt } from "../lib/format";
 import { navigate, onLink } from "../lib/router";
+import { toAnswer } from "../lib/schedule";
 import { chatApi, chatErrorText } from "../lib/team-chat-api";
 import { useData } from "../lib/useData";
 
@@ -28,6 +30,7 @@ export function ClassPeoplePage({ cohort, home = false }: { cohort: string | nul
         <p className="fresh">Everyone in the class: who came, what they asked or wrote, and their intake.</p>
       </div>
       {home && <AskedOfYou />}
+      {home && <MeetingsToAnswer />}
       <ToReview />
       {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
@@ -71,6 +74,19 @@ function AskedOfYou() {
     <Section id="cp-asked" title="Asked of you" count={d.waiting}>
       <p>{d.waiting === 1 ? "Something is" : `${d.waiting} things are`} waiting for you in Team chat.</p>
       <p><a className="go" href="/team-chat?show=me" onClick={onLink}>Open Team chat</a></p>
+    </Section>
+  );
+}
+
+/** The same for meetings a colleague asked them to, in the next three months. */
+function MeetingsToAnswer() {
+  const today = todayEt(), { data: d, err } = useData(() => schedulesApi.all(today, addDays(today, 92)), "meetings", { text: calendarError }), wait = d ? toAnswer(d) : [];
+  if (err) return <p className="hint">Can&rsquo;t check right now whether anyone asked you to a meeting.</p>;
+  if (!wait.length) return null;
+  return (
+    <Section id="cp-meetings" title="Meetings to answer" count={wait.length}>
+      <p>{wait.length === 1 ? "Say if you can come to the one" : "Say if you can come to the ones"} you were asked to.</p>
+      <p><a className="go" href="/calendar?tab=meetings" onClick={onLink}>Open Meetings</a></p>
     </Section>
   );
 }

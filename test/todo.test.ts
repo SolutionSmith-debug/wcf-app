@@ -274,7 +274,7 @@ describe("who may ask", () => {
     for (const [track, own] of Object.entries(want)) {
       const mock = makeEnv({ DEV_MOCK: "1", DEV_MOCK_TRACK: track });
       const d = await (await call(mock, `${LOCAL}/api/todo`, { cookie: cookieFrom(await call(mock, `${LOCAL}/auth/login?return=/work`)) })).json<TodoData>();
-      expect(d.areas.filter((a) => a !== "followups").sort(), track).toEqual(["asks", "bookings", "approvals", "approved", ...own].sort());
+      expect(d.areas.filter((a) => a !== "followups").sort(), track).toEqual(["asks", "bookings", "meetings", "approvals", "approved", ...own].sort());
       expect([d.tracks, d.work.every((w) => w.track === track), d.shop], track).toEqual([[track], true, track === "community"]);
     }
   });

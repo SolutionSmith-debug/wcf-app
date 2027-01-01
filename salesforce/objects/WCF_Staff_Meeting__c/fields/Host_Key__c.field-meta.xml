@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Host_Key__c</fullName>
+    <description>Who set it up. Whose it is in the app: a code the app makes for each person who signs in, also for people who share one staff login. It names nobody.</description>
+    <label>Host Key</label>
+    <externalId>false</externalId>
+    <length>32</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>
