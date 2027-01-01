@@ -18,8 +18,8 @@ export const MENU_ROLES = [
 ] as const;
 export type MenuRole = (typeof MENU_ROLES)[number];
 
-/** Where the signed-in person works. track null: leadership, or Salesforce didn't say in time. flags: sees flagged follow-ups. */
-export interface MyTrack { track: TrackKey | null; roles: MenuRole[]; flags: boolean }
+/** Where the signed-in person works. track null: leadership, or (unread) Salesforce didn't say. flags: sees flagged follow-ups. */
+export interface MyTrack { track: TrackKey | null; roles: MenuRole[]; flags: boolean; unread?: true }
 export const NO_TRACK: MyTrack = { track: null, roles: [], flags: false };
 
 /** Whose work each follow-up is. Keep in step with WCF_AppTracks.REASONS. Flagged ones are no track's: see FLAG_REASONS in types.ts. */
@@ -32,7 +32,9 @@ export const mayTake = (track: TrackKey | null, reason: string): boolean => !tra
 
 /** Someone who only runs classes (Seth and A.J., Dec 28 2026) does none of the work before one: no follow-ups, people, alerts or approvals. Team chat, their own hours and meetings on the Calendar page, and Feedback are for all staff. */
 const FACILITATORS = ["home", "teamChat", "calendar", "time", "feedback"];
-/** Pages everyone has, and the ones each track adds. By route name; a page left out here is simply not offered. */
+/** What every staff member has, whoever they are. */
+export const forAll = (route: string): boolean => FACILITATORS.includes(route);
+/** Pages everyone else has, and the ones each track adds. By route name; a page left out here is not offered, and doesn't open. */
 const EVERYONE = ["home", "teamChat", "calendar", "social", "work", "alerts", "summary", "people", "time", "feedback", "approvals", "agents"];
 const PAGES: Record<TrackKey, string[]> = {
   resiliency: ["resiliency", "dropoff", "weeklyChecks", "workbook", "documents"],
@@ -53,7 +55,7 @@ const LEADERSHIP = ["systems"];
 export const placed = (route: string): boolean =>
   [EVERYONE, LEADERSHIP, ...Object.values(PAGES), ...Object.values(BY_ROLE)].some((list) => list.includes(route));
 
-/** Whether the menu offers a page. Opening it by its address still works: Salesforce answers, or says no. */
+/** Whether the menu offers a page. What a typed address opens is page-access.ts, which starts from this. */
 export function offered(m: MyTrack, route: string): boolean {
   if (!m.track) return true;
   return (m.track === "facilitator" ? FACILITATORS : EVERYONE).includes(route) || PAGES[m.track].includes(route) || m.roles.some((r) => BY_ROLE[r]?.includes(route));
@@ -71,6 +73,9 @@ export type FinanceView = keyof typeof FINANCE_ROLES;
 /** Whether to show a Finances tab. With no role at all Salesforce may not have answered in time, so every tab shows, as the menu does. */
 export const financeTab = (m: MyTrack, view: FinanceView): boolean =>
   m.roles.length === 0 || FINANCE_ROLES[view].some((r) => (m.roles as string[]).includes(r));
+
+/** Whether any of Finances opens for someone. */
+export const financeRole = (m: MyTrack): boolean => Object.values(FINANCE_ROLES).some((list) => list.some((r) => m.roles.includes(r)));
 
 /** Whose news each "since you were last here" line is. Follow-ups are everyone's: Salesforce gives each track its own. */
 const SINCE_TRACK: Record<string, TrackKey> = {

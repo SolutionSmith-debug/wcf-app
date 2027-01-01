@@ -37,7 +37,8 @@ export function outside(extra: (u: URL, init?: RequestInit) => Response | Promis
       const bad = await sha1(BREACHED);
       return new Response(u.pathname.endsWith(bad.slice(0, 5)) ? `0000000000000000000000000000000000A:0\r\n${bad.slice(5)}:93` : "0000000000000000000000000000000000A:0");
     }
-    const r = (await extra(u, init)) ?? joinFake(u, init);
+    // Who a staff member is, when a test doesn't say: leadership, on no track and with no role of its own.
+    const r = (await extra(u, init)) ?? (u.pathname === "/services/apexrest/wcfapp/v1/me" ? json({ track: null, roles: [], flags: false }) : joinFake(u, init));
     if (!r) throw new Error("unexpected fetch " + u.href);
     return r;
   });

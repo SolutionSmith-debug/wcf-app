@@ -66,10 +66,11 @@ function fake(answer: Answer): string[] {
   return seen;
 }
 /** Salesforce with every list answering, except the ones a test changes. */
-const org = (over: { work?: () => Response; list?: () => Response; due?: () => Response } = {}): Answer => (u) => {
+const org = (over: { work?: () => Response; list?: () => Response; due?: () => Response; me?: () => Response } = {}): Answer => (u) => {
   const url = u.toString();
   if (url === `${SF}/work?filter=all`) return over.work?.() ?? json({ asOf: "x", items: [follow(1), follow(2, { assignedToId: USER, assignedToName: "Sam Todo", mine: true, track: "k9" }), follow(3, { assignedToId: "005WK000000OTHR1AA", assignedToName: "Kim Other", personName: "Someone Elses" })] });
   if (url === `${SF}/todo/list`) return over.list?.() ?? json(lists());
+  if (url === `${SF}/me`) return over.me?.() ?? json({ track: null, roles: [], flags: false });
   if (url === DUE) return over.due?.() ?? json(dogs());
   return null;
 };
@@ -133,9 +134,9 @@ describe("everything waiting on one person", () => {
     expect(raw).not.toContain("shared_email");
     // Intake is Resiliency's work: another track isn't handed it.
     vi.restoreAllMocks();
-    expect(of((await load(org({ list: () => json(lists({ tracks: ["resiliency"] })) }))).d, "accounts")).toHaveLength(1);
+    expect(of((await load(org({ list: () => json(lists({ tracks: ["resiliency"] })), me: () => json({ track: "resiliency", roles: [], flags: false }) }))).d, "accounts")).toHaveLength(1);
     vi.restoreAllMocks();
-    const k9 = (await load(org({ list: () => json(lists({ tracks: ["k9"] })) }))).d;
+    const k9 = (await load(org({ list: () => json(lists({ tracks: ["k9"] })), me: () => json({ track: "k9", roles: [], flags: false }) }))).d;
     expect([of(k9, "accounts"), k9.areas.includes("accounts"), k9.failed]).toEqual([[], false, []]);
   });
 
@@ -145,9 +146,9 @@ describe("everything waiting on one person", () => {
     await add(1, "form");
     await add(2, "signup");
     await add(3, "signup");
-    const seen = async (tracks: string[]) => {
+    const seen = async (tracks: string[], me?: () => Response) => {
       vi.restoreAllMocks();
-      const { d } = await load(org({ list: () => json(lists({ tracks })) }));
+      const { d } = await load(org({ list: () => json(lists({ tracks })), me: me ?? (() => json({ track: tracks[0] ?? null, roles: [], flags: false })) }));
       return [...of(d, "accounts"), ...of(d, "signups")].map((i) => i.title);
     };
     const all = ["1 app account to approve", "2 volunteer or donor accounts to approve"];
@@ -155,6 +156,9 @@ describe("everything waiting on one person", () => {
     expect(await seen(["resiliency"])).toEqual(all);
     expect(await seen(["community"])).toEqual([all[1]]);
     expect(await seen(["k9"])).toEqual([all[1]]);
+    // Someone who only runs classes settles none, and nobody does when Salesforce refuses to say who they are.
+    expect(await seen([], () => json({ track: "facilitator", roles: [], flags: false }))).toEqual([]);
+    expect(await seen([], () => json({ error: "forbidden" }, 403))).toEqual([]);
   });
 });
 

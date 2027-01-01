@@ -1,10 +1,14 @@
 // The whole app's front door, checked in one place so a new route or Salesforce class can't be left open by accident:
 // every address refuses a stranger, a member's sign-in opens nothing for staff (or the other way round), and every
 // Salesforce class the app calls is given to the right role.
-import { describe, expect, it } from "vitest";
+import { env as real } from "cloudflare:test";
+import { Hono } from "hono";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { app } from "../worker/index";
+import { createSession } from "../worker/session";
+import type { Env, Vars } from "../worker/types";
 import { call, cookieFrom, makeEnv } from "./helpers";
-import { Browser } from "./member-helpers";
+import { Browser, SF_SERVICE } from "./member-helpers";
 
 const LOCAL = "http://localhost:5173";
 
@@ -67,6 +71,72 @@ describe("every address in the app", () => {
     expect((await call(env, `${LOCAL}/api/session`, { cookie })).status).toBe(200);
     // The sample sign-ins are for this computer only.
     expect(await letIn(ROUTES.filter((x) => !OPEN.has(x) && isMember(x) && !x.includes("/sample")), env, LOCAL, cookie)).toEqual([]);
+  });
+});
+
+/**
+ * Staff addresses that answer although Salesforce refused, each with why that is all right. A new one here needs the same: who is signed in, or
+ * nothing about WCF's work. Anything the app keeps itself (D1, R2, another service) asks first who this is: onlyFor or trackNow in worker/my-track.ts.
+ */
+const OWN_ANSWER = new Set([
+  "GET /api/session",                 // who is signed in
+  "POST /api/tools/since/seen",       // when they were last here
+  "GET /api/dog-lessons",             // which 3D lessons there are: no person, no record
+  "GET /api/app-events", "GET /api/event-signups", "GET /api/website-events",   // "you don't have this", with nothing in it
+]);
+
+describe("someone with a staff sign-in that opens nothing", () => {
+  const APP = "https://app.test", STAFF = ROUTES.filter((r) => / \/api\//.test(r) && !isMember(r) && r !== "POST /api/logout");
+  /** me: what Salesforce says about who they are. Everything else it refuses. */
+  async function signedIn(me: () => Response) {
+    const env = makeEnv({ DEV_MOCK: "0", ...SF_SERVICE, DOG_FOOD: "1", SOCIAL_INBOX: "1", ZOOM_IN_APP: "1", WC_URL: "https://shop.example.org", SHOP_ORDERS_KEY: "k" });
+    const door = new Hono<{ Bindings: Env; Variables: Vars }>();
+    door.get("/in", async (c) => {
+      await createSession(c, { sfUserId: "005WK000000TEST1AA", sfOrgId: "00DWK000000TEST1AA", displayName: "Nobody Much", instanceUrl: "https://t.my.salesforce.com", accessToken: "a", refreshToken: null, returnTo: "/" } as Parameters<typeof createSession>[1]);
+      return c.text("in");
+    });
+    const cookie = cookieFrom(await door.request(`${APP}/in`, {}, env));
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input: RequestInfo | URL) => {
+      const u = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+      if (u.pathname.endsWith("/wcfapp/v1/me")) return me();
+      return new Response(JSON.stringify({ error: "forbidden" }), { status: u.hostname === "t.my.salesforce.com" ? 403 : 503, headers: { "content-type": "application/json" } });
+    });
+    return (r: string) => knock(r, env, APP, cookie);
+  }
+  /** One sign-up and one interest form wait, and one person had every reminder: the app's own lists have something to give away. */
+  async function waiting() {
+    await real.DB.exec("DELETE FROM member_invites");
+    const add = (id: string, source: string, status: string, end: string | null) => real.DB.prepare("INSERT INTO member_invites (id, contact_id, email_mac, status, source, reason, created_at, reminders_end) VALUES (?, ?, ?, ?, ?, 'same_email', 1, ?)").bind(id.repeat(43), `003WK00000${id.repeat(5)}AAA`, id, status, source, end).run();
+    await add("a", "signup", "review", null);
+    await add("b", "form", "review", null);
+    await add("c", "staff", "sent", "limit");
+  }
+  afterEach(async () => { vi.restoreAllMocks(); await real.DB.exec("DELETE FROM member_invites"); });
+  const no = (body: unknown, status: number) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+  it("gets nothing from any address, whatever the app keeps itself", async () => {
+    await waiting();
+    const ask = await signedIn(() => no({ error: "forbidden" }, 403));
+    expect(STAFF.length).toBeGreaterThan(400);
+    const gave = (await Promise.all(STAFF.map(async (r) => { const res = await ask(r); return res.status < 400 ? r : null; }))).filter((r) => r !== null);
+    expect(gave.filter((r) => !OWN_ANSWER.has(r))).toEqual([]);
+  }, 60_000);
+
+  it("who only runs classes settles no accounts and merges nobody", async () => {
+    await waiting();
+    const ask = await signedIn(() => no({ track: "facilitator", roles: [], flags: false }, 200));
+    for (const r of ["GET /api/accounts/review", "GET /api/accounts/to-call", "GET /api/merge/person/:id", "POST /api/merge/ask"]) expect([r, (await ask(r)).status]).toEqual([r, 403]);
+    expect((await ask(`POST /api/accounts/review/${"a".repeat(43)}/close`)).status).toBe(403);
+    expect((await real.DB.prepare("SELECT COUNT(*) AS n FROM member_invites WHERE status = 'review'").first<{ n: number }>())!.n).toBe(2);
+  });
+
+  it("sees only sign-ups to approve on another program's track, and can't close an interest form", async () => {
+    await waiting();
+    const ask = await signedIn(() => no({ track: "k9", roles: [], flags: false }, 200));
+    const list = await (await ask("GET /api/accounts/review")).json<{ count: number; signups: number; rows: { from: string }[] }>();
+    expect([list.count, list.signups, list.rows.map((r) => r.from)]).toEqual([1, 1, ["signup"]]);
+    expect((await ask(`POST /api/accounts/review/${"b".repeat(43)}/close`)).status).toBe(404);
+    expect((await ask(`POST /api/accounts/review/${"a".repeat(43)}/close`)).status).toBe(200);
   });
 });
 

@@ -11,6 +11,7 @@ import { inviteMany } from "./invite-many";
 import { remindersOn } from "./invite-reminders";
 import { cleanEmail, createInvite, emailMac, listToCall, countToCall, setReminders } from "./member-store";
 import { mockToCall } from "./mock";
+import { trackNow } from "./my-track";
 import { SalesforceError, apex } from "./salesforce";
 import { audit, now } from "./session";
 import { REMINDER_STEPS, isRemindersEnd, type ToCall, type ToCallData } from "../src/lib/invites";
@@ -127,15 +128,30 @@ accounts.get("/to-call", async (c) => {
 });
 
 /**
+ * Which of the waiting ones this person settles. They are in the app's own database, so nothing in Salesforce would refuse: it is asked who this
+ * is. A sign-up is any staff member's (Seth, Dec 23 2026), an interest form the Resiliency track's and leadership's. Someone who only runs classes has neither.
+ */
+async function sees(c: C): Promise<{ forms: boolean } | Response> {
+  try {
+    const { track } = await trackNow(c);
+    return track === "facilitator" ? c.json({ error: "forbidden" }, 403) : { forms: !track || track === "resiliency" };
+  } catch (e) {
+    return handleSfError(c, e);
+  }
+}
+
+/**
  * Interest forms and sign-ups waiting for a person to approve: the oldest 20 of each, since the forms are the Resiliency
  * track's and the sign-ups are everyone's. Names are read from Salesforce as this user, never stored.
  */
 accounts.get("/review", async (c) => {
+  const may = await sees(c);
+  if (may instanceof Response) return may;
   const rows = await c.env.DB.prepare(`SELECT id, contact_id, source, reason, created_at, typed_name_enc FROM (
-      SELECT *, ROW_NUMBER() OVER (PARTITION BY source = 'signup' ORDER BY created_at) AS place FROM member_invites WHERE status = 'review'
-    ) WHERE place <= 20 ORDER BY created_at`)
+      SELECT *, ROW_NUMBER() OVER (PARTITION BY source = 'signup' ORDER BY created_at) AS place FROM member_invites WHERE status = 'review' AND (source = 'signup' OR ?)
+    ) WHERE place <= 20 ORDER BY created_at`).bind(may.forms ? 1 : 0)
     .all<{ id: string; contact_id: string; source: string; reason: string | null; created_at: number; typed_name_enc: string | null }>();
-  const total = await c.env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(source = 'signup'), 0) AS signups FROM member_invites WHERE status = 'review'")
+  const total = await c.env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(source = 'signup'), 0) AS signups FROM member_invites WHERE status = 'review' AND (source = 'signup' OR ?)").bind(may.forms ? 1 : 0)
     .first<{ n: number; signups: number }>();
   const out = await Promise.all(rows.results.map(async (r): Promise<ReviewRow> => ({
     id: r.id, personId: r.contact_id, reason: r.reason ?? "", at: iso(r.created_at)!, name: await nameOf(c, r.contact_id),
@@ -166,8 +182,10 @@ async function typedName(env: Env, sealed: string | null): Promise<string | null
 accounts.post("/review/:id/close", requireAppWrite, async (c) => {
   const id = c.req.param("id");
   if (!/^[A-Za-z0-9_-]{43}$/.test(id)) return c.json({ error: "bad_request" }, 400);
-  const row = await c.env.DB.prepare("UPDATE member_invites SET status = 'closed', closed_at = ?, typed_name_enc = NULL WHERE id = ? AND status = 'review' RETURNING contact_id")
-    .bind(now(), id).first<{ contact_id: string }>();
+  const may = await sees(c);
+  if (may instanceof Response) return may;
+  const row = await c.env.DB.prepare("UPDATE member_invites SET status = 'closed', closed_at = ?, typed_name_enc = NULL WHERE id = ? AND status = 'review' AND (source = 'signup' OR ?) RETURNING contact_id")
+    .bind(now(), id, may.forms ? 1 : 0).first<{ contact_id: string }>();
   if (!row) return c.json({ error: "not_found" }, 404);
   const s = c.get("session");
   await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "account.review", recordId: row.contact_id, outcome: "ok", detail: "closed" });

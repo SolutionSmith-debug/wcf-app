@@ -14,7 +14,8 @@ import { OwnMenu } from "./OwnMenu";
 import { BackButton } from "./BackButton";
 import { JumpTo } from "./Section";
 import { staffMark, titleMark } from "../lib/marks";
-import { PART_TITLE, menuLine, partTitle } from "../lib/menu-parts";
+import { PART_TITLE, partTitle } from "../lib/menu-parts";
+import { opens, pageOf, sectionOf, type StaffRoute } from "../lib/page-access";
 import { staffPageLabel, staffParent } from "../lib/back";
 import { useMenuHidden } from "../lib/useMenuHidden";
 import type { MenuGroup } from "../lib/own-menu";
@@ -101,7 +102,7 @@ const asGroups = (nav: typeof NAV): MenuGroup[] => nav.map((g) => ({ ...g, items
 export const EVERY_PAGE = asGroups(NAV);
 export const ownGroups = (mine: MyTrack): MenuGroup[] => asGroups(menuFor(mine));
 /** Pages reached from the phone's More tab: everything without a tab of its own (Alerts and Team chat are in the header). */
-const UNDER_MORE = new Set<Route["name"]>(PAGES.map((x) => x.route).filter((r) => r !== "home" && r !== "approvals" && r !== "people" && r !== "alerts" && r !== "teamChat" && r !== "runClass"));
+const UNDER_MORE = new Set<string>(PAGES.map((x) => x.route).filter((r) => r !== "home" && r !== "approvals" && r !== "people" && r !== "alerts" && r !== "teamChat" && r !== "runClass"));
 
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
@@ -142,7 +143,7 @@ export function SwitchPerson() {
   );
 }
 
-export function Shell(props: { session: SessionInfo; route: Route; onSignOut: () => void; children: ReactNode }) {
+export function Shell(props: { session: SessionInfo; route: StaffRoute; onSignOut: () => void; children: ReactNode }) {
   const { session, route } = props;
   const page = route.name === "person" ? `person/${route.id}` : route.name === "classPerson" ? `class/${route.id}` : route.name === "classRecord" ? `record/${route.cohort}/${route.week}/${route.again}` : route.name === "personLabs" ? `labs/${route.id}` : route.name === "boardCycle" || route.name === "boardMeeting" || route.name === "boardItem" ? `board/${route.id}` : route.name === "checkinEvent" ? `checkin/${route.id}` : route.name === "dogReview" ? `application/${route.id}` : route.name === "trainingSession" ? `session/${route.id}` : route.name === "dog" ? `dog/${route.id}` : route.name === "dogFeeding" ? `feeding/${route.id}` : route.name === "givingDonor" ? `giving/${route.id}` : route.name === "socialChat" ? `social/${route.id}`
     : route.name === "eventSignupsEvent" || route.name === "eventSignupsPerson" ? `${route.name}/${route.id}`
@@ -163,21 +164,10 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
     document.getElementById("main")?.focus({ preventScroll: true });
   }, [page]);
 
-  const BOARD: Route["name"][] = ["board", "boardMeeting", "boardItem", "boardReviews", "boardCycle", "boardRoster", "boardRegister"];
-  // Pages that sit inside another section: the team builder and running a class in Resiliency, one event and its scanner in Event check-in,
-  // one application in Service Dog, one-on-one sessions in Handler training, one dog in Dogs, giving histories, thank-yous and the donor map in Development, one person and merging two records in Participants,
-  // one event or person in Event sign-ups, with its door and costs, and one large event in Large events. The full list of work opens from Home.
   const mine = session.mine, facilitator = mine.track === "facilitator";
-  // Someone who only runs classes has the class dashboard as Home and Run a class in the menu itself.
-  const forFacilitator: Partial<Record<Route["name"], Route["name"]>> = { classPeople: "home", classPerson: "home", classNotes: "home", runClass: "runClass", classSlides: "runClass", missionBrief: "runClass", classRecords: "runClass", classRecord: "runClass" };
-  const current = facilitator && forFacilitator[route.name] ? forFacilitator[route.name]! : BOARD.includes(route.name) ? "board" : ["teams", "nextClass", "classSetup", "classNotes", "classPeople", "classPerson", "formTime", "runClass", "classSlides", "missionBrief", "classRecords", "classRecord"].includes(route.name) ? "resiliency" : route.name === "dogReview" ? "k9" : route.name === "trainingSessions" || route.name === "trainingSession" ? "training" : route.name === "dog" || route.name === "dogFeeding" ? "dogs" : route.name === "checkinEvent" || route.name === "checkinScan" ? "checkin"
-    : route.name === "giving" || route.name === "givingDonor" || route.name === "thankYous" || route.name === "geography" ? "development"
-    : route.name === "person" || route.name === "mergePair" || route.name === "merge" ? "people"
-    : route.name === "eventSignupsEvent" || route.name === "eventSignupsPerson" || route.name === "eventPlan" ? "eventSignups" : route.name === "largeEvent" ? "largeEvents"
-    : route.name === "work" ? "home" : route.name === "registration" ? "registrations" : route.name === "roadmapItem" || route.name === "roadmapWorkbook" ? "roadmap" : route.name === "alertSettings" ? "alerts" : route.name === "connectAgent" ? "agents" : route.name;
+  // The menu's page for this one, and its own line there (src/lib/page-access.ts). The full list of work opens from Home.
+  const [current, line] = route.name === "work" ? ["home", "home"] : [pageOf(route, mine.track), sectionOf(route, mine.track)];
   const at = (n: Route["name"]) => (current === n ? "page" : undefined);
-  // The menu's own line for it: a page both programs use has one for each.
-  const line = current === route.name ? menuLine(route, mine.track) : current;
   // Someone on a track is offered their own track's pages (src/lib/tracks.ts). Salesforce decides what opens.
   const groups = menuFor(mine);
 
@@ -219,7 +209,8 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
           <OwnMenu mark={staffMark} store={staffMenu} every={EVERY_PAGE} groups={ownGroups(mine)} current={line} arranging={arranging} onArrange={setArranging} fold={menu} listId="side-list" />
         </nav>
         <main id="main" tabIndex={-1} {...titleMark(staffMark(route.name))}>
-          <BackButton parent={staffParent(route, mine.track)} />
+          {/* A page that isn't theirs has its own way Home: the page above it is likely closed too. */}
+          <BackButton parent={opens(mine, route) === "yes" ? staffParent(route, mine.track) : null} />
           {props.children}
           <div id={ANNOUNCER_ID} className="sr-only" role="status" aria-live="polite" />
           <LegalFooter />

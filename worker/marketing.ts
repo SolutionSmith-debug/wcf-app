@@ -15,11 +15,10 @@ import { SPANS, type AdCampaign, type AdFigures, type AdMonth, type Ads, type Bl
 import { b64ToBytes, b64url } from "./crypto";
 import { useMock } from "./data";
 import { addDays, monthStart, monthsTo, todayEt } from "./development";
-import { handleSfError, requireSession } from "./guard";
-import { cleanMyTrack, mockMyTrack } from "./my-track";
-import { apex } from "./salesforce";
+import { requireSession } from "./guard";
+import { onlyFor } from "./my-track";
 import type { MyTrack } from "../src/lib/tracks";
-import type { Env, StaffSession, Vars } from "./types";
+import type { Env, Vars } from "./types";
 
 const GOOGLE_TOKEN = "https://oauth2.googleapis.com/token";
 const SCOPE = { site: "https://www.googleapis.com/auth/analytics.readonly", ads: "https://www.googleapis.com/auth/adwords" } as const;
@@ -202,18 +201,12 @@ async function block<T extends object>(name: string, about: string, account: str
 // ── the route ────────────────────────────────────────────────────────────────
 
 const maySee = (m: MyTrack) => m.track === "community" || m.roles.includes("WCF_Super_Admin");
-/** Salesforce says, for this request: no answer means no, never "show it anyway" as the menu does. */
-const holds = async (env: Env, s: StaffSession) => maySee(cleanMyTrack(await apex<unknown>(env, s, "GET", "/me")));
 
 export const marketing = new Hono<{ Bindings: Env; Variables: Vars }>();
-marketing.use("*", requireSession);
+/** Salesforce says, for this request: no answer means no, never "show it anyway" as the menu does. */
+marketing.use("*", requireSession, onlyFor(maySee));
 marketing.get("/", async (c) => {
   const mock = useMock(c.env, c.req.url);
-  try {
-    if (!(mock ? maySee(mockMyTrack(c.env)) : await holds(c.env, c.get("session")))) return c.json({ error: "forbidden" }, 403);
-  } catch (e) {
-    return handleSfError(c, e);
-  }
   const period = SPANS.find((s) => s.key === (c.req.query("period") ?? "30d"))?.key;
   if (!period) return c.json({ error: "bad_request" }, 400);
   const today = todayEt(), d = datesFor(period, today), about = `${period}|${today}`, env = c.env;

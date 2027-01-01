@@ -41,17 +41,18 @@ const FACTS = {
   },
 };
 
-let asked: { method: string; path: string; body: Record<string, unknown> | null }[], refuse: [number, string] | null, measured = true;
+let asked: { method: string; path: string; body: Record<string, unknown> | null }[], refuse: [number, string] | null, measured = true, roles = ["WCF_Development"];
 const live = makeEnv({ DEV_MOCK: "0", SF_ORG_ID: ORG });
 
 beforeEach(async () => {
   await env.DB.prepare("DELETE FROM audit_log").run();
-  asked = []; refuse = null; measured = true;
+  asked = []; refuse = null; measured = true; roles = ["WCF_Development"];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
     if (url === "https://test.salesforce.com/services/oauth2/token")
       return json({ access_token: "access-1", refresh_token: "refresh-1", instance_url: SFHOST, id: `https://test.salesforce.com/id/${ORG}/${USER}` });
     if (url.startsWith("https://test.salesforce.com/id/")) return json({ user_id: USER, organization_id: ORG, display_name: "Sam Staff", active: true });
+    if (url === `${SFHOST}/services/apexrest/wcfapp/v1/me`) return json({ track: null, roles, flags: false });
     if (!url.startsWith(SF)) throw new Error("unexpected fetch " + url);
     const path = url.slice(SF.length + 1), body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null;
     asked.push({ method: init?.method ?? "GET", path, body });
@@ -274,6 +275,11 @@ describe("what updates by itself", () => {
     expect(cleanReturns(raw)).toEqual({ page: "https://projects.propublica.org/nonprofits/organizations/814094917", returns: [{ year: 2024, revenue: 1000 }, { year: 2023, revenue: null }] });
     expect(cleanReturns({ ...raw, organization: { ein: 123456789 } })).toBeNull();
   });
+  it("gives the public returns only to the Development role, like everything else on the page", async () => {
+    roles = ["WCF_Super_Admin"];
+    expect((await call(live, `${BASE}/api/grant-answers/returns`, { cookie: await signIn() })).status).toBe(403);
+  });
+
   it("says the public returns couldn't be read, and doesn't ask again for a while", async () => {
     const cookie = await signIn(), before = vi.mocked(globalThis.fetch).getMockImplementation()!;
     let tries = 0;

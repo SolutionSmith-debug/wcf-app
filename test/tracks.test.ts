@@ -142,7 +142,7 @@ describe("what the app is told about the signed-in person", () => {
     it("never keeps anyone out when Salesforce doesn't answer", async () => {
       me = () => json({ error: "server_error" }, 500);
       const s = await session();
-      expect([s.user.name, s.mine]).toEqual(["Pat Staff", NO_TRACK]);
+      expect([s.user.name, s.mine]).toEqual(["Pat Staff", { ...NO_TRACK, unread: true }]);
       me = () => json({ track: "resiliency", roles: [], flags: false });
       expect((await session()).mine.track).toBe("resiliency");   // the miss wasn't kept
     });

@@ -29,8 +29,8 @@ import { sampleAdd, sampleChange, sampleEvents, sampleRemove, sampleSetup } from
 import { handleSfError, jsonObject, needsProfile, requireAppWrite, requireSession, source, type C } from "./guard";
 import { serviceFetch, serviceReady } from "./member-data";
 import { details, line, list, ymd } from "./member-events";
-import { cleanMyTrack, mockMyTrack } from "./my-track";
-import { SalesforceError, apex } from "./salesforce";
+import { onlyFor } from "./my-track";
+import { SalesforceError } from "./salesforce";
 import { saveKey } from "./save-key";
 import { meetingLines } from "./schedule-read";
 import { audit, loadSession, now } from "./session";
@@ -265,15 +265,7 @@ const log = (c: C, what: string, outcome: "ok" | "denied" | "error", detail?: st
 };
 
 /** Salesforce says who this is, for this request. No answer means no. */
-googleCalendar.use("/events/*", async (c, next) => {
-  try {
-    const m = mock(c) ? mockMyTrack(c.env) : cleanMyTrack(await apex<unknown>(c.env, c.get("session"), "GET", "/me"));
-    if (m.track === "facilitator") return c.json({ error: "forbidden" }, 403);
-  } catch (e) {
-    return handleSfError(c, e);
-  }
-  await next();
-});
+googleCalendar.use("/events/*", onlyFor((m) => m.track !== "facilitator"));
 function trouble(c: C, e: unknown) {
   if (!(e instanceof CalendarError)) throw e;
   if (e.code === "changed" || e.code === "gone") return c.json({ error: e.code === "gone" ? "event_gone" : "changed" }, 409);
