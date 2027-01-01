@@ -66,7 +66,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           </li>
           <li>
             <strong>Board meetings</strong>: if you run them, what you write in the board&rsquo;s chat shows to every board member as from the
-            Secretary or the Chair, without your name, and is kept in WCF&rsquo;s Salesforce with the meeting&rsquo;s records.
+            Secretary or the Chair, without your name, and is kept in WCF&rsquo;s Salesforce with the meeting&rsquo;s records. The board&rsquo;s
+            Secretary can see staff names, to say who carries out what the board decided.
           </li>
           <li>
             <strong>Feedback</strong>: a bug report, feedback or a suggestion you send is kept in WCF&rsquo;s Salesforce with your name and the day, and
@@ -865,7 +866,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <p>Once WCF has opened the board&rsquo;s pages for you, what you do there becomes part of WCF&rsquo;s board records.</p>
         <ul>
           <li><strong>What is kept</strong>: whether you said you&rsquo;re coming, whether you were there, your votes, your signature on a written consent with the words you signed, what you say about minutes, your reviews, your action items and what you write in the board&rsquo;s chat, with your name and the time. It goes into WCF&rsquo;s Salesforce. This website doesn&rsquo;t keep a copy.</li>
-          <li><strong>Who sees it</strong>: the other board members, WCF&rsquo;s Board Secretary, the Chair and the staff member who answers for the board, with your full name. How you voted shows once the vote has closed. What you say about minutes goes to staff only, and the chat to the board, the Secretary and the Chair only.</li>
+          <li><strong>Who sees it</strong>: the other board members, WCF&rsquo;s Board Secretary, the Chair and the staff member who answers for the board, with your full name. How you voted shows once the vote has closed. What you say about minutes goes to the Secretary, the Chair and that staff member only, and the chat to the board, the Secretary and the Chair only.</li>
+          <li><strong>If you&rsquo;re the Chair or the Secretary</strong>: you can run the board&rsquo;s meetings from your own pages. Each step you take there is noted in WCF&rsquo;s activity log as yours, with the time, never the words.</li>
           <li><strong>Changing it</strong>: you can change a vote until it closes. A closed vote, a signature on a consent that took effect and a chat message stay.</li>
           <li><strong>Salesforce administrators</strong> run the system these records are kept in, so they could reach them there, for example if the law requires it.</li>
         </ul>

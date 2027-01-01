@@ -35,7 +35,7 @@ boardMeetings.use("*", requireSession);
 const mock = (c: C) => useMock(c.env, c.req.url);
 const PATH = "/board-meetings";
 /** Salesforce waits for Zoom before it answers these two. */
-const ZOOM_MS = 40_000;
+export const ZOOM_MS = 40_000;
 const read = (c: C, path: string, query?: Record<string, string>) => apex<unknown>(c.env, c.get("session"), "GET", `${PATH}${path}`, query);
 
 /** The words for what Salesforce refused, or null when it isn't one of its own reasons. */
@@ -101,8 +101,8 @@ const ITEM: Specs = {
 const MOTION: Specs = {
   itemId: maybe(theId), minutesOfId: maybe(theId), wording: words(MAX.wording, true), movedById: maybe(theId), secondedById: maybe(theId), setNeeded: maybe(whole(1, 200)), neededWhy: words(MAX.why), dueOn: maybe(dayOf),
 };
-/** What each step takes: must be there, may be there. key: it can add a record, so it needs this press's own key. */
-const STEPS: Record<string, { must: Specs; may?: Specs; key?: true }> = {
+/** What each step takes: must be there, may be there. key: it can add a record, so it needs this press's own key. The Chair's and Secretary's own pages go by the same list (member-board.ts). */
+export const STEPS: Record<string, { must: Specs; may?: Specs; key?: true }> = {
   meeting: { must: {}, may: { ...id, seen: words(40), ...MEETING }, key: true },
   status: { must: { ...id, to: oneOf(MEETING_STATUSES) } },
   attend: { must: { ...id, seatId: theId, state: oneOf(ATTENDANCE), how: maybe(oneOf(HOWS)) } },
@@ -129,7 +129,7 @@ const STEPS: Record<string, { must: Specs; may?: Specs; key?: true }> = {
   say: { must: { text: words(MAX.says, true) }, may: { itemId: maybe(theId), meetingId: maybe(theId) }, key: true },
 };
 /** The page told why, before anything goes to Salesforce: a box that was too long, or a link that isn't one. */
-function why(b: Record<string, unknown> | null): string {
+export function why(b: Record<string, unknown> | null): string {
   if (b && ["noticeRecord", "evidenceUrl", "url"].some((k) => typeof b[k] === "string" && linkOf(b[k]) !== b[k])) return "bad_link";
   if (b && Object.values(b).some((v) => typeof v === "string" && v.length > 255)) return "too_long";
   return "bad_details";
@@ -151,7 +151,7 @@ async function run(c: C, what: string, body: Record<string, unknown>, detail?: s
   }
 }
 /** A step's own small print in the log: which way, never what about. */
-const small = (what: string, b: Record<string, unknown>): string | undefined =>
+export const small = (what: string, b: Record<string, unknown>): string | undefined =>
   what === "status" ? String(b.to) : what === "attend" ? String(b.state) : what === "minutes" ? (b.out ? "sent to the board" : "taken back") : what === "settle" ? (b.settled ? "settled" : "open again") : what === "done" ? (b.done ? "done" : "open again") : what === "account" ? (b.open ? "opened" : "closed") : undefined;
 
 /** The meeting's Zoom inside the page, as its host (class-call.ts). The key goes to this browser for this call only. */

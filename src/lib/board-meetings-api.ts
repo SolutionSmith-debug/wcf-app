@@ -1,5 +1,7 @@
 // The staff calls for board meetings (worker/board-meetings.ts), and what to say when one doesn't work.
-import { ApiError, SIGNED_OUT_EVENT, errorText, send } from "./api";
+import type { BoardDoor } from "../components/board/door";
+import type { BoardLinks } from "../components/BoardParts";
+import { ApiError, SIGNED_OUT_EVENT, api, errorText, send } from "./api";
 import { BOARD_NO, type BoardChat, type BoardHome, type ItemFull, type MeetingFull } from "./board-meetings";
 import type { CallRoom } from "./class-call";
 import { saveOnce } from "./save-once";
@@ -38,3 +40,10 @@ export function boardErrorText(e: unknown): string {
   }
   return errorText(e);
 }
+
+export const BOARD_LINKS: BoardLinks = { meeting: (id) => `/board/meeting/${id}`, item: (id) => `/board/item/${id}` };
+/** Running the board from the Team Room. The Chair's and the Secretary's own pages have a door of their own (src/member/board-door.ts). */
+export const STAFF_BOARD: BoardDoor = {
+  api: { ...boardApi, owners: async () => (await api.staff()).staff.map((s) => ({ id: s.id, name: s.name })) },
+  says: boardErrorText, pdf: boardPdf, links: BOARD_LINKS, staff: true,
+};

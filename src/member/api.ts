@@ -130,6 +130,13 @@ export const memberApi = {
   boardSay: (text: string, place: string, about: { meeting?: string; item?: string } = {}) =>
     keepPage(() => saveOnce("/board/say", { text, place }, (key) => send("/api/member/board/say", { method: "POST", body: JSON.stringify({ text, ...about }), headers: { "X-WCF-Save": key } }))),
   boardRoom: (ref: string) => post<CallRoom>("/board/room", { ref }),
+  /** The Chair and the Secretary running the board: one step, something new (saved once), and the Zoom as its host. Salesforce refuses anyone else. */
+  boardRun: (what: string, body: Record<string, unknown>) => post<{ id: string | null }>(`/board/run/${what}`, body),
+  boardRunNew: (what: string, body: Record<string, unknown>) => postOnce<{ id: string | null }>(`/board/run/${what}`, body),
+  boardHost: (ref: string) => post<{ url: string }>("/board/run/host", { id: ref }),
+  boardHostRoom: (ref: string) => post<CallRoom>("/board/run/room", { id: ref }),
+  /** Who on staff can carry out what the board decided, for the Secretary. */
+  boardOwners: () => send<{ owners: { id: string; name: string }[] }>("/api/member/board/owners"),
   course: () => send<MemberCourse>("/api/member/course"),
   attendance: () => send<MemberAttendance>("/api/member/attendance"),
   /** Their own blood work. Each change answers with the whole list. */

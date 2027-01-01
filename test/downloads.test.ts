@@ -38,4 +38,13 @@ describe("what a page downloads first", () => {
     expect(member.has("../src/StaffPages.tsx")).toBe(false);
     expect(member.has(NOTICES)).toBe(false);
   });
+
+  // The Chair and the Secretary run meetings with the same parts as the Team Room, and each side brings its own calls.
+  it("gives a board member's pages none of the staff side's calls", () => {
+    const board = comesWith("../src/member/BoardPages.tsx");
+    expect(board.has("../src/components/board/RunMeeting.tsx")).toBe(true);
+    expect(pages(board)).toEqual([]);
+    expect(board.has("../src/lib/board-meetings-api.ts")).toBe(false);
+    for (const f of [...board].filter((x) => x.startsWith("../src/components/board/"))) expect(files[f], f).not.toContain("/api/");
+  });
 });
