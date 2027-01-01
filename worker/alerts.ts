@@ -49,8 +49,8 @@ export function shapeItem(r: Record<string, unknown>): AlertItem | null {
   const a = area(r.area), title = str(r.title, 80), on = typeof r.on === "string" && isRealDay(r.on) ? r.on : null;
   if (!key || !kind || !a || !title || !on || !key.startsWith(`${kind}:`)) return null;
   const personId = id(r.personId);
-  // Only a person page for this alert's own person, or one of the app's fixed pages.
-  const link = typeof r.link === "string" && ((personId && r.link === `/person/${personId}`) || (ALERT_LINKS as readonly string[]).includes(r.link))
+  // Only a person page for this alert's own person, the application it is about, or one of the app's fixed pages.
+  const link = typeof r.link === "string" && ((personId && r.link === `/person/${personId}`) || (kind === "dog_app" && r.link === `/service-dog/application/${key.split(":")[1]}`) || (ALERT_LINKS as readonly string[]).includes(r.link))
     ? r.link : null;
   return { key, kind, area: a, title, name: str(r.name, 121) ?? "Unknown person", detail: str(r.detail, 120), personId, link, on, at: iso(r.at) };
 }

@@ -24,8 +24,11 @@
  */
 @RestResource(urlMapping='/wcfapp/v1/tools/*')
 global with sharing class WCF_AppTools {
-    /** Where an applicant can be moved from the board: the review steps. */
-    public static final List<String> MOVE_TO = new List<String>{ 'Interview', 'Board Review' };
+    /**
+     * Where an applicant can be moved in the app: the review steps, and approved (Seth, Dec 31 2026, on a card: "Service dog staff and admins").
+     * Approving opens the dog pages for them in the member app (WCF_Training.isApproved) and emails nobody. Declining stays in Salesforce.
+     */
+    public static final List<String> MOVE_TO = new List<String>{ 'Interview', 'Board Review', WCF_Training.APPROVED };
     /**
      * Submitted applications still in review. Not "Registration Started" (the applicant hasn't sent it). Never INTO
      * "Application Submitted" or "Fee Paid": entering those sends the applicant a confirmation and opens outreach

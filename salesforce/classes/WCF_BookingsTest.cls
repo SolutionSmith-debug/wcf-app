@@ -217,6 +217,27 @@ private class WCF_BookingsTest {
         Test.stopTest();
     }
 
+    /** One or several teams, and one or several kinds of people (Seth, Dec 31 2026: "Should be a checkbox selection so you can select multiple"). */
+    @IsTest static void aCallForTwoTeams() {
+        Id one = who('One'), two = who('Two'), shared = kind('Volunteer call');
+        update new WCF_Booking_Kind__c(Id = shared, Track__c = 'resiliency;community', Who__c = 'handlers;supporters');
+        Id id = booked(one, 'Volunteer call', null), dogs = booked(one, 'Dog talk', null);
+        User res = WCF_AppTestRoles.onTrack('bktwo1', 'WCF_Resiliency_Track'), community = WCF_AppTestRoles.onTrack('bktwo2', 'WCF_Community_Track');
+        WCF_AppStaff.reset();
+        Test.startTest();
+        System.assert(all(rows(mine(one), 'kinds'), 'name').contains('ZZTEST Volunteer call'), 'in no program');
+        System.assert(!all(rows(mine(two), 'kinds'), 'name').contains('ZZTEST Volunteer call'), 'in a program, and without a dog');
+        System.runAs(community) { System.assertEquals(new Set<Object>{ id }, all(rows(look('list', 200), 'bookings'), 'id')); }
+        System.runAs(res) {
+            System.assertEquals(new Set<Object>{ id }, all(rows(look('list', 200), 'bookings'), 'id'));
+            System.assertEquals('resiliency;community', listed(id).get('track'));
+            System.assertEquals(1, WCF_AppBookings.waiting().size());
+            staff('set', setting(id, listed(id).get('rev'), soon(3, 10), KEY1, community.Id), 200);
+            staff('cancel', new Map<String, Object>{ 'id' => dogs, 'rev' => 'x' }, 404);
+        }
+        Test.stopTest();
+    }
+
     @IsTest static void staffSetTheTimeAndThePersonSeesWho() {
         Id one = who('One'), two = who('Two'), a = booked(one, 'Volunteer call', null), z = booked(two, 'Volunteer call', null);
         User community = WCF_AppTestRoles.onTrack('bkset1', 'WCF_Community_Track'), teacher = WCF_AppTestRoles.onTrack('bkset2', 'WCF_Facilitator_Track');
@@ -338,12 +359,34 @@ private class WCF_BookingsTest {
             System.assertEquals('changed', staff('kind', f, 409).get('error'));
             f.put('rev', k.get('rev'));
             System.assertEquals('A longer talk.', named(staff('kind', f, 200), 'ZZTEST New call').get('about'));
-            f.put('rev', named(look('setup', 200), 'ZZTEST New call').get('rev'));
-            f.put('track', 'k9');
-            staff('kind', f, 400);
             f = kindForm('ZZTEST Odd');
             f.put('minutes', 25);
             staff('kind', f, 400);
+        }
+        Test.stopTest();
+    }
+
+    /** One or several of each, every one once. A team can join at any time, and leaves only when nobody waits and no time is set. */
+    @IsTest static void itsTeamsAreOneOrSeveral() {
+        User top = boss('bkteam');
+        Test.startTest();
+        System.runAs(top) {
+            Map<String, Object> f = kindForm('ZZTEST New call');
+            f.put('track', 'community;k9');
+            f.put('who', 'supporters;handlers');
+            Map<String, Object> k = named(staff('kind', f, 200), 'ZZTEST New call');
+            System.assertEquals(new List<Object>{ 'k9;community', 'handlers;supporters' }, new List<Object>{ k.get('track'), k.get('who') });
+            f.put('id', k.get('id'));
+            f.put('rev', k.get('rev'));
+            for (String bad : new List<String>{ 'k9;k9', 'k9;money', ';', '' }) { f.put('track', bad); staff('kind', f, 400); }
+            f.put('track', 'k9');
+            k = named(staff('kind', f, 200), 'ZZTEST New call');
+            f.put('rev', k.get('rev'));
+            booked(who('One'), 'New call', null);
+            f.put('track', 'community');
+            System.assertEquals('in_use', staff('kind', f, 409).get('error'));
+            f.put('track', 'k9;leadership');
+            staff('kind', f, 200);
         }
         Test.stopTest();
     }

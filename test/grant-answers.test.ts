@@ -8,7 +8,9 @@ import {
 import { FED_BY, differences, liveAnswers, liveParts, yearFigures, type GrantFacts, type LiveData } from "../src/lib/grant-live";
 import { cleanAnswer } from "../worker/grant-answers";
 import { sampleAnswers } from "../worker/grant-answers-sample";
-import { cleanFacts, cleanReturns, sampleFacts, sampleReturns } from "../worker/grant-facts";
+import { allResults, changeWords, gained, gapWords, isMeasured, methodWords, resultsWords, rowWords, shortWords, toBest, type Measured, type ProgramResultsPage, type ResultRow } from "../src/lib/grant-results";
+import { cleanFacts, cleanProgramResults, cleanReturns, sampleFacts, sampleProgramResults, sampleReturns } from "../worker/grant-facts";
+import { resultsPdf } from "../worker/grant-results-pdf";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { json } from "./member-helpers";
 
@@ -30,15 +32,21 @@ const COUNT = { asOf: "x", people: { served: 60, states: 4 }, resiliency: { fini
 const FACTS = {
   asOf: "2026-12-31T20:00:00.000Z",
   counts: [{ ...COUNT, period: "ytd", veterans: 3 }, { ...COUNT, period: "last-year", veterans: 44, names: ["leak-me"] }, { ...COUNT, period: "all", veterans: 90 }], people: ["leak-me"],
-  results: { people: 40, scores: ["leak-me"], areas: [{ key: "ptsd", n: 40, improved: 70, start: 41.5 }, { key: "secret", n: 40, improved: 1 }, { key: "anxiety", n: 4, improved: 50 }] },
+  results: {
+    people: 40, started: 55, withDog: 12, start: "2026-03", end: "2026-12", weeks: 17, scores: ["leak-me"],
+    areas: [
+      { key: "wellbeing", n: 38, improved: 60, start: 40, latest: 52.5 }, { key: "ptsd", n: 40, improved: 70, start: 41.5, latest: 30.2, who: "leak-me" }, { key: "secret", n: 40, improved: 1, start: 1, latest: 1 },
+      { key: "anxiety", n: 4, improved: 50, start: 10, latest: 5 }, { key: "regulation", n: 40, improved: 50, start: 7, latest: 5 }, { key: "resilience", n: 40, improved: 50, start: 20 },
+    ],
+  },
 };
 
-let asked: { method: string; path: string; body: Record<string, unknown> | null }[], refuse: [number, string] | null;
+let asked: { method: string; path: string; body: Record<string, unknown> | null }[], refuse: [number, string] | null, measured = true;
 const live = makeEnv({ DEV_MOCK: "0", SF_ORG_ID: ORG });
 
 beforeEach(async () => {
   await env.DB.prepare("DELETE FROM audit_log").run();
-  asked = []; refuse = null;
+  asked = []; refuse = null; measured = true;
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
     if (url === "https://test.salesforce.com/services/oauth2/token")
@@ -50,6 +58,7 @@ beforeEach(async () => {
     if (refuse) return json({ error: refuse[1] }, refuse[0]);
     if (path === "list") return json({ answers: [row(), row({ key: "Made Up" }), row({ key: "mission", part: "work" }), row({ key: "own-press-0000000009", part: "secrets" }), row({ key: "area", part: "work" }), row({ key: "year.2025", part: "money", answer: "{\"revenue\":\"lots\"}" }), { id: "odd" }] });
     if (path === "now") return json(FACTS);
+    if (path === "results") return json({ asOf: FACTS.asOf, results: measured ? FACTS.results : null, people: ["leak-me"] });
     if (path.startsWith("earlier")) return json({ answers: [row({ answer: "To stroll." })] });
     return json(path === "off" ? { ok: true } : { answer: row({ ...body, id: NEXT, saveKey: "leak-me" }) });
   });
@@ -83,17 +92,17 @@ describe("reading", () => {
     expect((await r.json<GrantAnswerList>()).answers[0].answer).toBe("To stroll.");
   });
   it("needs a staff sign-in, and is refused when Salesforce says this isn't the Development role", async () => {
-    for (const p of ["", "/now", "/returns", "/earlier/focus"]) expect((await call(live, `${BASE}/api/grant-answers${p}`)).status).toBe(401);
+    for (const p of ["", "/now", "/results", "/results/pdf", "/returns", "/earlier/focus"]) expect((await call(live, `${BASE}/api/grant-answers${p}`)).status).toBe(401);
     expect(asked).toEqual([]);
     refuse = [403, "forbidden"];
     const cookie = await signIn();
-    for (const p of ["", "/now", "/earlier/focus"]) expect((await call(live, `${BASE}/api/grant-answers${p}`, { cookie })).status).toBe(403);
+    for (const p of ["", "/now", "/results", "/results/pdf", "/earlier/focus"]) expect((await call(live, `${BASE}/api/grant-answers${p}`, { cookie })).status).toBe(403);
     expect((await send("", SAVE)).status).toBe(403);
     expect((await log())[0]).toMatchObject({ action: "grant_answer.save", outcome: "denied" });
   });
   it("refuses an odd address before Salesforce is asked", async () => {
     const cookie = await signIn();
-    for (const p of ["?all=1", "/now?x=1", "/returns?ein=1", "/earlier/nope", "/earlier/focus?x=1"]) expect((await call(live, `${BASE}/api/grant-answers${p}`, { cookie })).status, p).toBe(400);
+    for (const p of ["?all=1", "/now?x=1", "/results?who=1", "/results/pdf?x=1", "/returns?ein=1", "/earlier/nope", "/earlier/focus?x=1"]) expect((await call(live, `${BASE}/api/grant-answers${p}`, { cookie })).status, p).toBe(400);
     expect(asked).toEqual([]);
   });
 });
@@ -224,7 +233,7 @@ describe("what updates by itself", () => {
     expect(text).not.toContain("leak-me");
     expect(d.counts!.ytd.veterans).toBeNull();
     expect(d.counts!["last-year"]).toMatchObject({ veterans: 44, people: { served: 60, states: 4 } });
-    expect(d.results!.areas).toEqual([{ key: "ptsd", n: 40, improved: 70 }]);
+    expect(d.results!.areas.map((x) => x.key)).toEqual(["ptsd", "wellbeing"]);
     expect(await log()).toEqual([]);
   });
   it("keeps the rest when Salesforce couldn't count one part", () => {
@@ -234,7 +243,7 @@ describe("what updates by itself", () => {
   it("says each count in words, with where it comes from", () => {
     const l = liveAnswers({ ...NONE, facts: facts() }, TWENTY6);
     expect(l.served).toMatchObject({ answer: "44", day: TWENTY6, note: `60 people were served in ${THIS_YEAR - 1} in all. The others are first responders, or have no branch on their record.` });
-    expect(l.outcomes!.answer).toBe("40 people have answered a check-in after their first one. Comparing their latest answers with their first:\n70% improved on PTSD symptoms");
+    expect(l.outcomes!.answer).toBe(shortWords(facts().results as Measured));
   });
   it("links the public tax returns without naming years, because their list of figures runs behind the returns", () => {
     const l = liveAnswers({ ...NONE, returns: { page: "https://x.example", returns: [{ year: 2024, revenue: 800 }] } }, TWENTY6);
@@ -278,6 +287,67 @@ describe("what updates by itself", () => {
       expect([r.status, await r.json()]).toEqual([502, { error: "returns_unavailable" }]);
     }
     expect(tries).toBe(1);
+  });
+});
+
+describe("the Resiliency Program's results", () => {
+  const r = cleanProgramResults(FACTS, TODAY, false).results as Measured, row2 = (over: Partial<ResultRow> = {}): ResultRow => ({ key: "ptsd", n: 40, start: 41.5, latest: 30.2, improved: 70, ...over });
+  /** The words of a PDF, one line for each piece of text. */
+  const wordsOf = (b: Uint8Array) => [...new TextDecoder("latin1").decode(b).matchAll(/<([0-9a-f]+)> Tj/g)].map((m) => new TextDecoder("windows-1252").decode(new Uint8Array(m[1].match(/../g)!.map((x) => parseInt(x, 16))))).join("\n");
+
+  it("passes on group figures only, in the website's order, and drops what is too small or off its scale", async () => {
+    const res = await call(live, `${BASE}/api/grant-answers/results`, { cookie: await signIn() }), text = await res.text(), d = JSON.parse(text) as ProgramResultsPage;
+    expect(asked).toEqual([{ method: "GET", path: "results", body: null }]);
+    expect(text).not.toContain("leak-me");
+    expect(d.results).toEqual({
+      people: 40, started: 55, withDog: 12, start: "2026-03", end: "2026-12", weeks: 17,
+      areas: [{ key: "ptsd", n: 40, start: 41.5, latest: 30.2, improved: 70 }, { key: "wellbeing", n: 38, start: 40, latest: 52.5, improved: 60 }],
+    });
+    expect(await log()).toEqual([]);
+    // Everyone but a few has a dog: the number would say how few don't.
+    for (const withDog of [4, 37, 40]) expect(cleanProgramResults({ results: { ...FACTS.results, withDog } }, TODAY, false).results!.withDog, String(withDog)).toBeNull();
+    expect(cleanProgramResults({ results: { ...FACTS.results, people: 4, start: "2026-03-04", weeks: 0 } }, TODAY, false).results).toMatchObject({ people: null, withDog: null, start: null, weeks: null });
+  });
+  it("says what got worse like what got better, whichever way a questionnaire counts", () => {
+    expect([changeWords(row2()), changeWords(row2({ latest: 42.5 })), changeWords(row2({ latest: 41.5 })), changeWords(row2({ key: "support", start: 4.1, latest: 3.85 }))])
+      .toEqual(["11.3 points better", "1 point worse", "No change", "0.25 points worse"]);
+    expect([gained(row2()), gained(row2({ key: "wellbeing", start: 40, latest: 52.5 }))]).toEqual([11.3, 12.5]);
+    expect([toBest("ptsd", 0), toBest("ptsd", 80), toBest("regulation", 90), toBest("support", 7)]).toEqual([1, 0, 0, 1]);
+    expect(rowWords(row2({ latest: 44, improved: 30 }))).toBe("PTSD symptoms, PCL-5: 30% of 40 people improved. Average 41.5 at intake and 44 at the latest check-in (0 to 80, lower is better).");
+  });
+  it("gives every area in the short version too, and says what the numbers don't show", () => {
+    expect(shortWords(r)).toBe("40 people in the Resiliency Program answered the same questionnaires at intake and again later. Of those who answered each one both times, 70% improved on PTSD symptoms and 60% on overall well-being.");
+    const { how, limits } = methodWords(r);
+    expect(how).toContain("For half of the people, about 4 months or more lay between the two.");
+    for (const part of ["not a clinical trial", "no comparison group", "55 people answered at intake", "12 of the 40 people also have a service dog", "not medical or mental health care"]) expect(limits).toContain(part);
+    expect([gapWords(1), gapWords(7), gapWords(26)]).toEqual(["about 1 week", "about 7 weeks", "about 6 months"]);
+    expect(resultsWords(r)).toBe("40 people in the Resiliency Program answered the same questionnaires at intake and again at a later check-in, between March 2026 and December 2026.\n"
+      + "PTSD symptoms, PCL-5: 70% improved. Average 41.5 at intake and 30.2 at the latest check-in (0 to 80, lower is better).\n"
+      + "Well-being, WHO-5: 60% of 38 people improved. Average 40 at intake and 52.5 at the latest check-in (0 to 100, higher is better).");
+    const all = allResults(r, "December 31, 2026");
+    for (const part of [resultsWords(r), how, limits, "PTSD Checklist for DSM-5 (PCL-5)", "https://warriorschoice.org/resiliency-program-results/"]) expect(all).toContain(part);
+    // Nothing is said about what isn't known.
+    const bare = { ...r, started: null, withDog: null, start: null, end: null, weeks: null };
+    expect(allResults(bare, TODAY)).not.toMatch(/null|undefined|NaN|service dog|between/);
+  });
+  it("makes one page to attach, with the same numbers and the same limits", async () => {
+    const res = await call(live, `${BASE}/api/grant-answers/results/pdf`, { cookie: await signIn() });
+    expect([res.status, res.headers.get("content-type"), res.headers.get("content-disposition")]).toEqual([200, "application/pdf", "attachment; filename=\"WCF-Resiliency-Program-results.pdf\""]);
+    const words = wordsOf(new Uint8Array(await res.arrayBuffer()));
+    for (const part of ["Resiliency Program results", "PTSD symptoms", "41.5", "30.2", "11.3 better", "70%", "What the numbers don\u2019t show", "Page 1 of 1"]) expect(words).toContain(part);
+    expect(words).not.toMatch(/leak-me|TEST COPY/);
+    // The most it can hold: all eight areas, on the test site.
+    const most = sampleProgramResults(TODAY).results as Measured, test = wordsOf(resultsPdf(most, TODAY, true));
+    expect(most.areas).toHaveLength(8);
+    expect(test).toContain("Page 1 of 1");
+    expect(test).toContain("TEST COPY");
+  });
+  it("makes no page when there is nothing to show", async () => {
+    measured = false;
+    const cookie = await signIn();
+    expect(await (await call(live, `${BASE}/api/grant-answers/results`, { cookie })).json()).toMatchObject({ results: null });
+    expect((await call(live, `${BASE}/api/grant-answers/results/pdf`, { cookie })).status).toBe(404);
+    expect([isMeasured(null), isMeasured({ ...r, people: null }), isMeasured({ ...r, areas: [] }), isMeasured(r)]).toEqual([false, false, false, true]);
   });
 });
 

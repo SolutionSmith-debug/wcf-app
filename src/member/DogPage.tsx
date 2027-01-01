@@ -11,6 +11,7 @@ import {
 } from "../lib/handler";
 import { onLink } from "../lib/router";
 import { memberApi, memberError } from "./api";
+import { NoDog } from "./NoDog";
 import { Message, longDay, useAction, useMemberRead } from "./parts";
 import { DogName } from "./DogName";
 import { DueReminders } from "./Reminders";
@@ -47,7 +48,7 @@ export function DogPage({ info, patch = false, food = false, onEnd, onChanged }:
     return (
       <>
         <h1>My dog</h1>
-        <p className="notice-plain">This page is for service dog handlers. It opens once your dog is placed with you. Questions? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
+        <NoDog info={info} />
       </>
     );
   }

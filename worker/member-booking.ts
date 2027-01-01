@@ -16,7 +16,7 @@
 // is "1". No email here: they get one when staff act (bookings.ts). Never an agent tool.
 
 import { Hono } from "hono";
-import { BOOKING_MAX, goodIn, inTurn, isHow, isMoment, isTrack, type BookingHow, type MemberBooking, type MemberBookings, type MemberBookingSaved, type MemberBookingState, type MemberKind } from "../src/lib/booking";
+import { BOOKING_MAX, fromKept, goodIn, inTurn, isHow, isMoment, isTrack, tracksIn, type BookingHow, type MemberBooking, type MemberBookings, type MemberBookingSaved, type MemberBookingState, type MemberKind } from "../src/lib/booking";
 import { usualParts } from "../src/lib/schedule";
 import { zoomLink } from "../src/lib/training-sessions";
 import { bookingOpen } from "./booking-open";
@@ -57,9 +57,9 @@ async function shape(env: Env, contactId: string, raw: Record<string, unknown>, 
   const rows = rowsOf(raw, sample), open = new Set(rows.filter((b) => b.state !== "off").map((b) => b.kindId)), people = await SchedulePeople.open(env);
   const hosts = list(raw.hosts).slice(0, 500).filter((h) => people.here(h.key)).map((h) => ({ takes: (Array.isArray(h.takes) ? h.takes : []).filter(isTrack), hours: hoursOf(h.hours) }));
   const kinds = await Promise.all(list(raw.kinds).slice(0, 50).flatMap((k) => {
-    const name = line(k.name, BOOKING_MAX.name), long = minutes(k.minutes), { id, how, track } = k;
-    if (!idIn(id, sample) || !name || !isHow(how) || !isTrack(track) || !long) return [];
-    return [bookingKindRef(env, contactId, id).then((ref): MemberKind => ({ ref, name, about: line(k.about, BOOKING_MAX.about) || null, how, minutes: long, asked: open.has(id), usual: usualParts(hosts, track, long) }))];
+    const name = line(k.name, BOOKING_MAX.name), long = minutes(k.minutes), tracks = tracksIn(fromKept(k.track)), { id, how } = k;
+    if (!idIn(id, sample) || !name || !isHow(how) || !tracks || !long) return [];
+    return [bookingKindRef(env, contactId, id).then((ref): MemberKind => ({ ref, name, about: line(k.about, BOOKING_MAX.about) || null, how, minutes: long, asked: open.has(id), usual: usualParts(hosts, tracks, long) }))];
   }));
   const bookings = await Promise.all(rows.map(async (b): Promise<MemberBooking> => ({
     ref: await bookingRef(env, contactId, b.id, b.kindId), name: b.name, how: b.how, state: b.state, startsAt: b.startsAt, minutes: b.minutes, good: b.good,

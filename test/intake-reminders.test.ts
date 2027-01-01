@@ -12,11 +12,13 @@ const e = makeEnv({ APP_ORIGIN: APP, INTEREST_INVITES: "1", ...SF_SERVICE });
 const at = (day: number, hour = 9) => Date.UTC(2027, 0, day, hour + 5);
 const C = "003WK0000000CCCCCC";
 
-let answers: Record<string, unknown>, down: boolean, seen: Seen[];
+let answers: Record<string, unknown>, came: Record<string, string>, down: boolean, seen: Seen[];
 beforeEach(async () => {
   await env.DB.batch(["members", "outbox", "audit_log", "app_state"].map((x) => env.DB.prepare(`DELETE FROM ${x}`)));
-  answers = {}; down = false;
+  answers = {}; came = {}; down = false;
   seen = outside((u) => {
+    if (u.pathname === "/services/apexrest/wcfmember/v1/newcomers") return down ? json({ error: "server_error" }, 500)
+      : json({ people: Object.entries(came).filter(([, on]) => on >= u.searchParams.get("since")!).map(([contactId, on]) => ({ contactId, on })) });
     if (u.pathname !== "/services/apexrest/wcfmember/v1/intake") return undefined;
     return down ? json({ error: "server_error" }, 500) : json(answers[u.searchParams.get("contact") ?? ""] ?? { error: "not_found" }, 200);
   });
@@ -31,6 +33,12 @@ async function account(contactId: string, email: string, made: number, says: Rec
 }
 const to = async () => (await mails(e)).map((m) => m.to).sort();
 const asked = () => seen.filter((s) => s.url.includes("/intake"));
+/** The days in January someone is emailed on, trying every day from the 5th. */
+const emailed = async (until = 30) => {
+  const days: number[] = [];
+  for (let d = 5; d <= until; d++) if ((await intakeRemindersDaily(e, at(d)))?.sent) days.push(d);
+  return days;
+};
 
 describe("the reminder about the first questions", () => {
   it("goes out 3, 5 and 7 days after the account was made, once a day, and then stops", async () => {
@@ -43,6 +51,24 @@ describe("the reminder about the first questions", () => {
     expect(all[0].text).toContain(`${APP}/member/signin`);
     expect(all[0].text).toContain("Call 988 and press 1");
     expect((await env.DB.prepare("SELECT DISTINCT record_id, detail FROM audit_log WHERE action = 'account.intake'").all()).results).toEqual([{ record_id: CONTACT_A, detail: "outbox" }]);
+  });
+
+  it("counts from the day someone came into Resiliency when their account is older", async () => {
+    await account(CONTACT_A, "ann@example.org", at(1) - 90 * 86_400_000); // a volunteer since October who applies for a service dog on the 12th
+    came = { [CONTACT_A]: "2027-01-12" };
+    expect(await emailed()).toEqual([15, 17, 19]);
+  });
+
+  it("counts from the account when the interest form came first", async () => {
+    await account(CONTACT_A, "ann@example.org", at(8));
+    came = { [CONTACT_A]: "2027-01-06" };
+    expect(await emailed()).toEqual([11, 13, 15]);
+  });
+
+  it("leaves out someone Salesforce names who has no account here", async () => {
+    came = { [CONTACT_A]: "2027-01-05", "not an id": "2027-01-05" };
+    expect(await emailed(13)).toEqual([]);
+    expect(asked()).toEqual([]);
   });
 
   it("leaves out whoever finished, changed address or can't be emailed, and anyone Salesforce answers about wrongly", async () => {

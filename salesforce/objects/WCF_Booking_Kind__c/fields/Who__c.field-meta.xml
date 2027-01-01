@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Who__c</fullName>
-    <description>everyone, program (people in a program) or handlers (matched with a service dog).</description>
+    <description>Who can ask for it, one or several with a semicolon between them: everyone, program (people in a program), handlers (matched with a service dog), supporters (in no program).</description>
     <label>Who Can Book</label>
     <externalId>false</externalId>
-    <length>12</length>
+    <length>40</length>
     <required>false</required>
     <type>Text</type>
     <unique>false</unique>

@@ -198,7 +198,7 @@ global with sharing class WCF_AppAlerts {
                     WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 300]) {
                 DateTime sub = WCF_ServiceDogReport.submitted(p);
                 if (sub == null || sub < since || p.Service_Dog_Stage__c == 'Registration Started' || out.size() >= n) continue;
-                out.add(new Item(p.Id, p.Contact__c, p.Contact__r == null ? null : p.Contact__r.Name, p.Service_Dog_Stage__c, sub, null, person(p.Contact__c)));
+                out.add(new Item(p.Id, p.Contact__c, p.Contact__r == null ? null : p.Contact__r.Name, p.Service_Dog_Stage__c, sub, null, '/service-dog/application/' + p.Id));
             }
         } else if (kind == 'dog_checkin') {
             // Read by name so this class compiles in an org without the dog check-in objects.

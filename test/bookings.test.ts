@@ -27,10 +27,10 @@ const booking = (over: Record<string, unknown> = {}) => ({
   note: "I can bring a truck.", status: "Booked", cancelledBy: null, askedOn: "2026-12-30T15:00:00Z", host: hostKey, hostLogin: USER, hostName: "Sam Staff", email: "leak@example.org", ...over,
 });
 const kind = (over: Record<string, unknown> = {}) => ({
-  id: KIND, rev: REV, name: "Volunteering call", about: "Events and how to help.", track: "community", who: "everyone", how: "phone", minutes: 30, on: true, secret: "leak-me", ...over,
+  id: KIND, rev: REV, name: "Volunteering call", about: "Events and how to help.", track: "k9;community", who: "program;handlers;supporters", how: "phone", minutes: 30, on: true, secret: "leak-me", ...over,
 });
 const setup = () => ({ admin: true, tracks: [...BOOKING_TRACKS, "money"], kinds: [kind(), kind({ id: "nope" })], closed: [{ id: CLOSED, startsAt: "2099-01-01T05:00:00Z", endsAt: "2099-01-02T05:00:00Z", track: null, reason: "Office closed" }, { id: CLOSED }] });
-const GOOD = { id: null, rev: null, name: "Service dog call", about: "", track: "k9", who: "handlers", how: "zoom", minutes: 30, on: true };
+const GOOD = { id: null, rev: null, name: "Service dog call", about: "", tracks: ["k9"], who: ["handlers"], how: "zoom", minutes: 30, on: true };
 const SET = { rev: REV, startsAt: "2099-01-07T15:00:00Z", host: USER, link: "" };
 
 let asked: { method: string; path: string; body: Record<string, unknown> | null }[], refuse: [number, string] | null, tell: BookingNews | null, reminders: unknown[], hostKey: string;
@@ -100,7 +100,7 @@ describe("reading", () => {
   });
   it("gives what can be booked, and says no when Salesforce does", async () => {
     const d = await (await call(live, `${BASE}/api/bookings/setup`, { cookie: await signIn() })).json<BookingSetup>();
-    expect([d.tracks, d.kinds, d.closed.length]).toEqual([[...BOOKING_TRACKS], [{ id: KIND, rev: REV, name: "Volunteering call", about: "Events and how to help.", track: "community", who: "everyone", how: "phone", minutes: 30, on: true }], 1]);
+    expect([d.tracks, d.kinds, d.closed.length]).toEqual([[...BOOKING_TRACKS], [{ id: KIND, rev: REV, name: "Volunteering call", about: "Events and how to help.", tracks: ["k9", "community"], who: ["program", "supporters"], how: "phone", minutes: 30, on: true }], 1]);
     expect(JSON.stringify(d)).not.toContain("leak-me");
     refuse = [403, "forbidden"];
     for (const p of ["", "/setup", "/calendar/2026-12-27/2027-01-02"]) expect((await call(live, `${BASE}/api/bookings${p}`, { cookie: await signIn() })).status).toBe(403);
@@ -110,11 +110,16 @@ describe("reading", () => {
 describe("what can be booked", () => {
   it("sends the whole form, and refuses anything out of bounds before Salesforce is asked", async () => {
     expect((await send("/kind", GOOD)).status).toBe(200);
-    expect(asked.at(-1)).toEqual({ method: "POST", path: "kind", body: { ...GOOD, about: null } });
+    expect(asked.at(-1)).toEqual({ method: "POST", path: "kind", body: { id: null, rev: null, name: "Service dog call", about: null, track: "k9", who: "handlers", how: "zoom", minutes: 30, on: true } });
+    // Several of each (Seth, Dec 31 2026): in one order, and without the ones a wider one covers.
+    expect((await send("/kind", { ...GOOD, tracks: ["leadership", "resiliency"], who: ["supporters", "handlers"] })).status).toBe(200);
+    expect(asked.at(-1)!.body).toMatchObject({ track: "resiliency;leadership", who: "handlers;supporters" });
+    await send("/kind", { ...GOOD, who: ["handlers", "everyone", "program"] });
+    expect(asked.at(-1)!.body).toMatchObject({ who: "everyone" });
     expect((await send("/kind", { ...GOOD, id: KIND, rev: REV, how: "phone" })).status).toBe(200);
     expect(asked.at(-1)!.body).toMatchObject({ id: KIND, rev: REV, how: "phone" });
     asked = [];
-    for (const bad of [{ id: KIND }, { rev: REV }, { name: " " }, { name: "x".repeat(BOOKING_MAX.name + 1) }, { about: "x".repeat(BOOKING_MAX.about + 1) }, { track: "facilitator" }, { who: "nobody" }, { how: "text" }, { minutes: 25 }, { on: "yes" }, { link: LINK }, { hours: [] }, { owner: USER }])
+    for (const bad of [{ id: KIND }, { rev: REV }, { name: " " }, { name: "x".repeat(BOOKING_MAX.name + 1) }, { about: "x".repeat(BOOKING_MAX.about + 1) }, { tracks: ["k9", "facilitator"] }, { tracks: [] }, { tracks: ["k9", "k9"] }, { tracks: "k9" }, { who: ["nobody"] }, { who: [] }, { who: "everyone" }, { track: "k9" }, { how: "text" }, { minutes: 25 }, { on: "yes" }, { link: LINK }, { hours: [] }, { owner: USER }])
       expect([bad, (await send("/kind", { ...GOOD, ...bad })).status]).toEqual([bad, 400]);
     expect((await send("/kind", GOOD, live, false)).status).toBe(403);
     expect(asked).toEqual([]);
@@ -216,12 +221,12 @@ describe("around it", () => {
   it("has the same limits as Salesforce", () => {
     expect(rulesClass).toContain(`LENGTHS = new Set<Integer>{ ${BOOKING_LENGTHS.join(", ")} }`);
     expect(rulesClass).toContain(`NOTE_MAX = ${BOOKING_MAX.note}, WINDOWS_MAX = ${BOOKING_MAX.windows}`);
-    expect(rulesClass).toContain(`WHO = new Set<String>{ ${BOOKING_WHO.map((x) => `'${x}'`).join(", ")} }`);
+    expect(rulesClass).toContain(`WHO = new List<String>{ ${BOOKING_WHO.map((x) => `'${x}'`).join(", ")} }`);
   });
   it("shows a track its own bookings on localhost, and changes them", async () => {
     const mock = makeEnv({ DEV_MOCK: "1", DEV_MOCK_TRACK: "k9" }), ck = cookieFrom(await call(mock, `${LOCAL}/auth/login`));
     const all = await (await call(mock, `${LOCAL}/api/bookings`, { cookie: ck })).json<StaffBookings>();
-    expect(new Set(all.bookings.map((b) => b.track))).toEqual(new Set(["k9"]));
+    expect(new Set(all.bookings.flatMap((b) => b.tracks))).toEqual(new Set(["k9"]));
     const past = all.bookings.find((b) => b.status === "Booked" && b.startsAt && Date.parse(b.startsAt) < Date.now())!;
     const r = await call(mock, `${LOCAL}/api/bookings/${past.id}/settle`, { method: "POST", cookie: ck, write: true, body: JSON.stringify({ was: "Booked", status: "Done" }) });
     expect((await r.json<StaffBookingSaved>()).booking.status).toBe("Done");

@@ -18,7 +18,7 @@ cp .dev.vars.example .dev.vars        # set TOKEN_ENC_KEY and MEMBER_KEY (openss
 npm run db:migrate:local
 npm run dev                            # open http://localhost:5173
 ```
-For the member side, open `/api/member/sample` (someone in a program), `/api/member/sample/new` (new: the intake still to do, no class yet), `/api/member/sample/supporter` (a
+For the member side, open `/api/member/sample` (someone in a program), `/api/member/sample/new` (new: the intake still to do, no class yet), `/api/member/sample/approved` (application approved, no dog yet), `/api/member/sample/supporter` (a
 volunteer or donor) or `/api/member/sample/applicant` (in no program, asked to apply for a service dog), sample data only, or invite someone from a person's
 page and read the code under Systems & Governance > Held emails.
 
@@ -127,7 +127,11 @@ Cloudflare absorbs large network attacks for every site on it. The app adds its 
      Salesforce hands each form to the app (`WCF_Outreach__c.App_Invite_On__c`) instead of emailing the old questionnaire, and its day 3, 5 and 7
      reminders stop. To go back, switch the label off first.
    - The form sent again gets a new code. Whoever makes an account and leaves the first questions unanswered is reminded 3, 5 and 7 days later, from
-     9 AM Eastern (`worker/intake-reminders.ts`).
+     9 AM Eastern (`worker/intake-reminders.ts`). For an account that was there first, such as a volunteer who applies for a service dog, the days
+     count from when they came into Resiliency.
+   - Salesforce knows who has an account from `Contact.App_Account_On__c`: every minute the app tells it about new ones (`worker/account-marks.ts`), and the first
+     run covers everyone who had one before. With the label on, Salesforce's emails to service dog applicants about the intake open the app for them.
+     Save the field and `WCF_MemberApi` to Salesforce before the Worker that has this.
 2. **Create the account** at `/join`: email address, 6-digit code (7 days, can be sent again),
    password typed twice (8+ characters with a number and a capital letter, no spaces, checked against known data leaks), photo, terms. Every problem
    shows beside its box. Then a passkey is offered, with "Not now" beside it; not on a shared device.
@@ -325,6 +329,8 @@ Staff with the Development role find what grant forms ask about WCF at `/develop
 worked out from Salesforce each time the page opens, and the revenue on each tax return comes from ProPublica's public copy, kept in Cloudflare's cache for a day. The rest is typed by staff, with its source, its date and who last
 confirmed it. It has no switch: it works once `WCF_AppGrantAnswers`, `WCF_GrantFacts`, its object and the class access in `WCF_Development` are in the org. It starts empty: the answers are typed in the app, by staff, and are never
 in this repo. The questions are one list, `GRANT_QUESTIONS` in `src/lib/grant-answers.ts`: it holds only what one template form asks that fits any form, and staff add more on the page as they need them.
+The Resiliency Program's measured results have their own tab, `/development/grants/results`, with a one-page PDF to attach. They are the numbers on WCF's public results page, so that page's class, `WCF_PublicResults` (not in this
+repo), has to be in the org; without it the tab says it can't be read.
 
 ## Executive roadmap
 Leadership, and the people they give the Executive roadmap role on Staff access, keep the year's milestones, decisions, numbers, projects, reviews and posts at `/roadmap`. It has no switch: it works once

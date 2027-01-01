@@ -2,7 +2,8 @@
  * WCF_Training: the handler training rules, shared by the member side (WCF_MemberTraining), the staff side
  * (WCF_AppTraining) and the quiz try trigger (WCF_QuizAttemptTrigger).
  *
- * Who: anyone matched with a dog, a Contact named as Recipient on a Pending or Active Placement (Seth, Dec 21 2026).
+ * Who: anyone matched with a dog, a Contact named as Recipient on a Pending or Active Placement (Seth, Dec 21 2026), and
+ * anyone whose service dog application WCF approved (Seth, Dec 31 2026).
  * Order (WCF Lesson Plan and Core Progression): Module 0 first. Module 1 and every later module need Module 0
  * done (quiz passed AND the safety acknowledgment signed). Beyond that a module opens when the module named in its
  * Unlock After field is done, or when a trainer opens it early for that person (Modules 5 to 8 are interleaved at
@@ -33,6 +34,32 @@ public without sharing class WCF_Training {
     public static Boolean isHandler(Id cid) {
         return cid != null && [SELECT COUNT() FROM Placement__c WHERE Recipient__c = :cid AND Placement_Status__c IN :MATCHED] > 0;
     }
+
+    /** The one stage that says yes to a service dog application. */
+    public static final String APPROVED = 'Approved/Placed';
+    /**
+     * Seth, Dec 31 2026: "Until they submit the application and get it approved, then the rest of the dog dropdown unlocks."
+     * It goes by their newest application, as My steps does (WCF_TrackChecklist.dogCtx).
+     */
+    public static Boolean isApproved(Id cid) {
+        if (cid == null) return false;
+        for (WCF_Program__c p : [SELECT Service_Dog_Stage__c FROM WCF_Program__c WHERE Contact__c = :cid AND Is_Service_Dog_Program__c = true ORDER BY CreatedDate DESC LIMIT 1])
+            return p.Service_Dog_Stage__c == APPROVED;
+        return false;
+    }
+    /** Everyone approved who has no dog, for the staff list. Ids only: the caller reads the names as the person looking. */
+    public static Set<Id> approvedWithoutDog() {
+        Set<Id> out = new Set<Id>();
+        for (WCF_Program__c p : [SELECT Contact__c FROM WCF_Program__c WHERE Is_Service_Dog_Program__c = true AND Service_Dog_Stage__c = :APPROVED AND Contact__c != null LIMIT 500]) out.add(p.Contact__c);
+        for (Placement__c p : [SELECT Recipient__c FROM Placement__c WHERE Recipient__c IN :out AND Placement_Status__c IN :MATCHED]) out.remove(p.Recipient__c);
+        // A newer application that isn't approved yet closes it again, as in isApproved.
+        Set<Id> seen = new Set<Id>();
+        for (WCF_Program__c p : [SELECT Contact__c, Service_Dog_Stage__c FROM WCF_Program__c WHERE Contact__c IN :out AND Is_Service_Dog_Program__c = true ORDER BY CreatedDate DESC LIMIT 2000])
+            if (seen.add(p.Contact__c) && p.Service_Dog_Stage__c != APPROVED) out.remove(p.Contact__c);
+        return out;
+    }
+    /** The lessons need no dog, so they open once the application is approved. What is about one dog waits for the match (isHandler). */
+    public static Boolean mayTrain(Id cid) { return isHandler(cid) || isApproved(cid); }
 
     // =========================== records ===========================
     /** Handler training's modules. The same objects also hold the Resiliency knowledge checks (Course__c = Resiliency), which stay out. */

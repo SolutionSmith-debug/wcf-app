@@ -2,6 +2,7 @@
 // Nothing here comes from WCF's curriculum or quiz bank: the modules and questions are invented samples, so
 // the pages can be looked at and checked for accessibility. The answers behave like Salesforce's.
 
+import { SAMPLE_APPROVED } from "./mock";
 import type { QuizAnswers } from "./training-types";
 
 interface Q { n: number; type: "mc" | "tf" | "written"; section: string; stem: string; choices?: [string, string][]; answer?: string; points: number; why?: string }
@@ -195,9 +196,10 @@ export function mockSign(cid: string, n: number, version: string): "ok" | "not_f
 const STAFF_PEOPLE = [
   { id: "003SAMPLE0000001", name: "Sample Handler One", dog: "Sample Dog Biscuit", placement: "Active" },
   { id: SAMPLE_TWO, name: "Sample Handler Two", dog: "Sample Dog Maple", placement: "Pending" },
+  { id: SAMPLE_APPROVED, name: "Sample Applicant Three", dog: null, placement: "Approved" },
 ];
 /** A made-up try id in the sample id shape: person, module and try number. */
-const tryId = (cid: string, n: number, i: number) => `a0XSAMPLE${cid.slice(-1)}${String(n).padStart(2, "0")}${String(i).padStart(2, "0")}00`;
+const tryId = (cid: string, n: number, i: number) => `a0XSAMPLE${cid === SAMPLE_APPROVED ? 3 : cid.slice(-1)}${String(n).padStart(2, "0")}${String(i).padStart(2, "0")}00`;
 
 function findTry(id: string): { who: (typeof STAFF_PEOPLE)[number]; m: M; t: Try; i: number } | null {
   for (const who of STAFF_PEOPLE) for (const m of SAMPLE_MODULES) {

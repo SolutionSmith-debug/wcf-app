@@ -5,6 +5,7 @@ import { CONTACT_EMAIL } from "../legal/links";
 import type { HandlerInfo } from "../lib/handler";
 import { onLink } from "../lib/router";
 import { memberApi } from "./api";
+import { NoDog } from "./NoDog";
 import { useMemberRead } from "./parts";
 
 /** "Dog food", reached from My dog: WCF's nutrition handbook, and the food guide where it is open (guide), with a food by its barcode. */
@@ -23,11 +24,8 @@ export function DogFoodPage({ info, guide, look, onEnd }: { info: HandlerInfo | 
       {!info ? <p className="empty">Loading…</p>
         : food && (look || !book) ? <DogFood lookUp={memberApi.dogFood} ages={!book} />
         : book ? <Handbook onEnd={onEnd} />
-        : (
-          <p className="notice-plain">
-            {info.handler ? "The food guide isn’t open yet." : "This page is for service dog handlers. It opens once your dog is placed with you."} Questions? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
-          </p>
-        )}
+        : info.handler ? <p className="notice-plain">The food guide isn&rsquo;t open yet. Questions? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
+        : <NoDog info={info} />}
     </>
   );
 }

@@ -215,7 +215,7 @@ async function own(res: Response, contactId: string): Promise<Record<string, unk
   return raw;
 }
 
-/** Every module and where the signed-in member stands. Someone not matched with a dog gets { handler: false }. */
+/** Every module and where the signed-in member stands. Someone with no dog and no approved application gets { handler: false }. */
 export async function memberTraining(env: Env, contactId: string, mock: boolean): Promise<MemberTraining> {
   if (mock) return shapeTraining(mockTraining(contactId));
   return shapeTraining(await own(await call(env, "/training", { query: { contact: contactId } }), contactId));

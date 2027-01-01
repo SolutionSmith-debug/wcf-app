@@ -1,7 +1,8 @@
 /**
  * WCF_MemberHandler: what the WCF web app may do for dog handlers, who sign in to the app and have no Salesforce login.
  *
- *   GET  /services/apexrest/wcfmemberhandler/v1/me?contact=<Contact Id>        is this person a handler, and their dogs
+ *   GET  /services/apexrest/wcfmemberhandler/v1/me?contact=<Contact Id>        is this person a handler, their dogs, and whether
+ *                                                                              WCF approved their application
  *   GET  /services/apexrest/wcfmemberhandler/v1/uploads?contact=<Contact Id>   what they sent (newest 300, and how many more
  *                                                                              there are than that) and receipt sums
  *   GET  /services/apexrest/wcfmemberhandler/v1/expenses?contact=&from=&to=    every receipt of theirs dated in those days, and
@@ -204,7 +205,7 @@ global without sharing class WCF_MemberHandler {
     static Map<String, Object> me(Contact c) {
         List<Placement__c> ps = placements(c.Id);
         return new Map<String, Object>{ 'contactId' => c.Id, 'handler' => !ps.isEmpty(), 'dogs' => dogList(ps), 'records' => dogRecords(c.Id, ps),
-            'handbook' => !ps.isEmpty() && WCF_DogHandbook.ready() };
+            'approved' => WCF_Training.isApproved(c.Id), 'handbook' => !ps.isEmpty() && WCF_DogHandbook.ready() };
     }
 
     /** WCF's nutrition handbook: for handlers only, and the same for each of them. */

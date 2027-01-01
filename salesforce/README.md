@@ -17,14 +17,18 @@ Sandbox (LetterFix) first; Production only after sign-off.
   their team and team chat, check-in due dates), the course (`course`: week titles and workbook), the rest of
   their class (`classmates`) and, once they have finished, every other graduate (`graduates`), both as first name
   and last initial only (plus the File Id of their profile photo, see below), new interest forms marked for the app (`interest`, with the results page's numbers
-  from `WCF_PublicResults` for the reply), and whether someone still has the first questions to answer and may be emailed (`intake`). Reads `npsp__Deceased__c` and `Contact.Interest_Status__c`. Uses `WCF_AppApi`, `WCF_TrackChecklist`, `WCF_Outreach`, and the week titles and workbook
+  from `WCF_PublicResults` for the reply), and whether someone still has the first questions to answer and may be emailed (`intake`, `newcomers`). Reads `npsp__Deceased__c` and `Contact.Interest_Status__c`. Uses `WCF_AppApi`, `WCF_TrackChecklist`, `WCF_Outreach`, and the week titles and workbook
   link from `WCF_SessionReminderJob` and `WCF_ParticipantEmail`, so the app says what the emails say.
   Its only writes: `POST call` (a "Call Request" outreach, one waiting per person, with an optional note), `POST phone` (their own
   number, on `Contact.MobilePhone`; a different one that was there moves to Other Phone when that is empty, and a yes to texts ends),
-  `POST zoom-tested` and `POST rate` (an anonymous session rating in `Session_Feedback__c`).
+  `POST zoom-tested`, `POST accounts` and `POST rate` (an anonymous session rating in `Session_Feedback__c`).
 - `WCF_Outreach__c.App_Invite_On__c` is when `WCF_Outreach` (not in this repo) handed an interest form to the app, in place of its own questionnaire email. It does so
   only while the custom label `WCF_Intake_In_App` is exactly `on`, never for someone the service dog process added, who opted out of email or has no address.
   The label, that class and the flow `WCF_Intake_Reminders` (which reads the same label) must be in the org before this class is useful.
+- `Contact.App_Account_On__c` is the day someone made their app account, told by the app (`POST accounts`, up to 50 at a time, saved once and never changed). `newcomers` lists who of them
+  came into Resiliency since a day. Three parts that aren't in this repo read the field while the label is `on`: `WCF_ServiceDogResiliencyBridge` (the email after a service dog application),
+  `WCF_ResiliencyPrereqReminder` (the weekly one, with its own label `WCF_Weekly_Intake_Reminder`, `off` stops it) and the flow `WCF_Intake_Reminders`. Save the field and `WCF_MemberApi` before them. The field
+  needs no access in any permission set: those parts and `WCF_MemberApi` run in system mode. A merge keeps it, because the record with the account is the one that stays.
 - The note on a call request is `WCF_Outreach__c.Member_Note__c`, never `Details__c` or `Log__c`: those go into staff emails and to agents.
   `WCF_AppApi` reads it as the signed-in user, so the field, its read access in `WCF_App_User`, and the classes `WCF_AppApi` and
   `WCF_MemberApi` go in one deploy. Without the access, staff Home and Participants fail.
@@ -142,7 +146,7 @@ Sandbox (LetterFix) first; Production only after sign-off.
   counts and a few names; the app keeps the time), one person's timeline (`timeline?id=`: forms, check-ins handed in
   and due, class, certificate, service dog, follow-up log lines, emails sent, and through `WCF_PersonActivity` event
   sign-ups, volunteer hours and, for `WCF_Development` holders only, gifts as `WCF_Giving` sorts them; never scores,
-  answers or removal reasons), service dog stage moves from the board (`GET`/`POST stage`: only into Interview or Board Review, only
+  answers or removal reasons), service dog stage moves from the board (`GET`/`POST stage`: only into Interview, Board Review or Approved/Placed, only
   from a submitted application in review, reason required and kept on a completed Task on the Contact; needs edit on
   the program's stage and create on Task) and a ready-to-mail binder's address for the app's USPS check
   (`address?id=`, read only). Same safety rules as `WCF_AppApi` (flags for responders only, never one's own record).
@@ -267,9 +271,12 @@ Sandbox (LetterFix) first; Production only after sign-off.
   the org's `WCF_ProgramTrigger`, which isn't in this repo). It runs in system mode, written out: at API version 67 and later Apex works as the signed-in user
   unless told otherwise, and the app's service user can open no record, so every application sent from the app with a code was refused (found Dec 31 2026).
   Check any class or trigger on `WCF_Program__c` that is saved at 67 or later the same way. Deploy it with or before `WCF_MemberApplication`, whose test sends one as that user.
-- `classes/WCF_MemberApplicationReports.cls` — sends the full PDF report for those applications every 15 minutes.
-  An administrator starts it once: `WCF_ApplicationReportSchedule.start();` That schedule class names no other class on
-  purpose: Salesforce refuses to deploy any class a scheduled job depends on.
+- No report is emailed to staff for those applications (Seth, Dec 31 2026: "They will just need to be reviewed in the team room"): `WCF_AppTodo` lists each
+  one until someone moves its stage (`dogReviews`). `WCF_MemberApplicationReports` and `WCF_ApplicationReportSchedule` were taken out of this repo then. A deploy
+  never deletes a class, so they can still be in an org: never start that job, and stop it where it runs ("WCF app: application reports …").
+- `triggers/WCF_ContentVersionTrigger.trigger` — the website form's emailed report starts when a file lands on an application. This trigger leaves out an
+  application sent from the app, so a file staff add to one in Salesforce emails nobody. It calls the org's `WCF_ServiceDogApplicationReportService`, which isn't
+  in this repo, so it deploys only where that class is.
 - `classes/WCF_AppDogReview.cls` + `WCF_AppDogReviewTest.cls` — `/wcfapp/v1/dog-review/*`, the app's application review
   page (Seth, Dec 23 2026). `one` gives the answers without health, the references with their contact log, and the files;
   `health` gives the health answers to people who can read those fields, with the provider's letter and the VA letter
@@ -585,7 +592,7 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - **WCF_AppSchedules**: `/wcfapp/v1/schedules/*`, for everyone with the app. GET `all?from=&to=`; POST `hours`, `away`, `back`, `meeting`, `skip`, `drop`, `answer`. Only whoever set a meeting up, or an admin, changes it. It gives `WCF_AppTodo` the area
   `meetings`. Its answer holds every meeting: the Worker keeps one from whoever isn't in it, because Salesforce can't tell apart the people under one login.
 - **WCF_Bookings** and **WCF_Schedules** hold what the classes share.
-- **WCF_Booking_Kind__c**: something to ask for. **WCF_Booking__c**: one booking, with the parts of the week that suit the person and, once it is set, its time and host (`Contact__c` follows a record merge and its undo). **WCF_Booking_Closed__c**: a time
+- **WCF_Booking_Kind__c**: something to ask for. `Track__c` (whose) and `Who__c` (who can ask) hold one or several, "resiliency;k9", always in the order of `WCF_Bookings.TRACKS` and `WHO`. **WCF_Booking__c**: one booking, with the parts of the week that suit the person and, once it is set, its time and host (`Contact__c` follows a record merge and its undo). **WCF_Booking_Closed__c**: a time
   closed to calls. **WCF_Staff_Schedule__c**: one person's hours. **WCF_Staff_Away__c**: time away. **WCF_Staff_Meeting__c**: a meeting, once however often it repeats. All are private with no object or field access for anyone, so they are reached only
   through the classes. A Salesforce administrator can still read them.
 - Whose hours or meeting something is: `Key__c` and `Host_Key__c` hold a code the Worker makes from who signed in, next to the login. Salesforce never learns which person under a shared login it is.
@@ -619,11 +626,13 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - Deploy order: the two objects, `WCF_AppRegistrations` with `WCF_AppTodo`, `WCF_AppRegistrationsTest` and `WCF_AppTodoTest`, then the class access in `permissionsets/WCF_Super_Admin`.
 
 ## Grant answers (Seth, Dec 31 2026)
-- **WCF_AppGrantAnswers**: `/wcfapp/v1/grant-answers/*`. GET `list`, `now`, `earlier?key=`; POST `save`, `off`. The Development role (`WCF_AppDevelopment.allowed()`), checked on every call.
+- **WCF_AppGrantAnswers**: `/wcfapp/v1/grant-answers/*`. GET `list`, `now`, `results`, `earlier?key=`; POST `save`, `off`. The Development role (`WCF_AppDevelopment.allowed()`), checked on every call.
 - **WCF_Grant_Answer__c**: one for each version of an answer. `Current_Key__c` is on the newest one only and is unique, so two people can't both save the newest. An earlier version is never changed and nothing is deleted.
   The object is private with no object or field access for anyone, so it is reached only through the class. A Salesforce administrator can still read it.
 - **WCF_GrantFacts**: what `now` answers. Counts only, worked out each time and never saved: the Funder report's own (`WCF_AppDevelopment.Outcomes`) with how many are veterans (never for a group under 5),
   and the results on the website (`WCF_PublicResults`, which is in both orgs and not in this repo). A part that can't be read is null and the rest still answers.
+  `results` is the second part alone: for each area how many people, the averages at intake and at the latest check-in and the share who improved, with how many started, how many also have a dog, the first and last month
+  and the median weeks between the two. Nothing for a group under 5, and never one person's score.
 - `Confirmed__c` is on a version once someone said it is right. A save with it and no answer, or with "check first", is refused.
 - A save names the version that was on the screen (`seen`), so two people can't undo each other. `Save_Key__c` keeps a press that was sent twice from being saved twice.
 - `WCF_BoardShare.SENSITIVE` lists the object, so a director's own sign-in is checked for it.
@@ -1562,7 +1571,7 @@ anyone editing records in Salesforce.
   | Group message, program or marketing claim, K9 operating cost, record merge, system change, what the Fitness page shows | Any admin. Over a cost limit, if the row has one: the board |
   | A week of Resiliency check questions | Any admin, or the Weekly checks role (Resiliency track) |
   | Make-up recordings | Any Salesforce admin, or the Resiliency track |
-  | A service dog application's stage | Any Salesforce admin, or the canine track |
+  | A service dog application's stage, and approving it (Seth, Dec 31 2026: "Service dog staff and admins") | Any Salesforce admin, or the canine track |
   | A volunteer or donor account that waits | Anyone in the staff app |
   | Personal-data export | An admin for their own. Anyone else's: one named person, and a second named person when it holds health details |
   | Money figures donors read | A super admin or the Donor pages role |

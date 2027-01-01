@@ -135,6 +135,26 @@ private class WCF_AppTrainingTest {
         System.assertEquals(1, [SELECT COUNT() FROM WCF_Module_Progress__c WHERE Contact__c = :lee AND Opened_By_Trainer__c = true]);
     }
 
+    /** Seth, Dec 31 2026: once an application is approved the lessons open, so trainers see that person too, before any dog. */
+    @IsTest static void anApprovedApplicantWithNoDogIsOnTheListToo() {
+        Id max = who('StaffTrainNone');
+        insert new WCF_Program__c(Contact__c = max, Program_Type__c = WCF_ServiceDogPipeline.DOG_TYPE, Service_Dog_Stage__c = WCF_Training.APPROVED);
+        System.runAs(trainer(true)) {
+            List<Object> hs = (List<Object>) call('GET', 'overview', null, null, 200).get('handlers');
+            System.assertEquals(2, hs.size());
+            Map<String, Object> h = (Map<String, Object>) hs[1];
+            System.assertEquals('Max StaffTrainNone', h.get('personName'));
+            System.assertEquals('Approved', h.get('placement'));
+            System.assertEquals(null, h.get('dogName'));
+            call('POST', 'open', null, new Map<String, Object>{ 'contactId' => max, 'n' => 5 }, 200);
+        }
+        // Turned down later, or a newer application that is still waiting: off the list again.
+        WCF_Program__c later = new WCF_Program__c(Contact__c = max, Program_Type__c = WCF_ServiceDogPipeline.DOG_TYPE, Service_Dog_Stage__c = 'Application Submitted');
+        insert later;
+        Test.setCreatedDate(later.Id, System.now().addDays(1));
+        System.assertEquals(false, WCF_Training.approvedWithoutDog().contains(max));
+    }
+
     /** A trainer who is a WCF dog handler too: their own answers are someone else's to mark, the same as on Everything waiting. */
     @IsTest static void aTrainerNeverMarksOrOpensTheirOwn() {
         Id lee = who('StaffTrainOne'), tid = tryId();

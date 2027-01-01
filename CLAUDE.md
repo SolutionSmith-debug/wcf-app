@@ -65,9 +65,14 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   files go to Salesforce, and the fee is paid on Stripe's page (`worker/stripe.ts`; a live key is refused unless
   `STRIPE_LIVE` is "1"). Closed unless `MEMBER_APPLY` is "1": set it only once `WCF_MemberApplication`, its objects and the
   `WCF_DogApplicationForm` static resource are in that org. Answers to the form's health part live in `WCF_Application_Health__c` and never go in emails or summaries.
-- The application is done in the app, not on the website (Seth, Dec 31 2026: "the dog application will come off of the website and be a part of the app"). Its menu line, "Service dog", is for everyone coming into the
-  Resiliency Program until WCF matches them with a dog: "people who are not confirmed should just see the application". Then My dog and its pages take its place (`applyOnly`, `offered` in `src/lib/member-menu.ts`).
-  A volunteer or donor has the line only once they started an application, or WCF asked them for one (`application` in `/api/member/me`); then it is first on their Home too. Nobody has it where `MEMBER_APPLY` is off. Signed out, `/member/apply` says to sign in, and that someone new starts with the short interest form on the website.
+- The application is done in the app, not on the website (Seth, Dec 31 2026: "the dog application will come off of the website and be a part of the app"). Everyone coming into the
+  Resiliency Program has one "Service dog" dropdown from their first sign-in, with only "My application" in it: "the only thing visible should be the application. Until they submit the application and get it approved, then the
+  rest of the dog dropdown unlocks" (Seth, same day; `offered` in `src/lib/member-menu.ts`). Approved is the stage Approved/Placed on their newest application (`WCF_Training.isApproved`): it opens My dog, the Training log and
+  Training lessons, and the pages about a dog say so until one is placed with them (`src/member/NoDog.tsx`). Someone with a dog keeps all of it, as "My dog". Try it as `/api/member/sample/approved`.
+  A volunteer or donor has the application only once they started an application, or WCF asked them for one (`application` in `/api/member/me`); then it is first on their Home too. Nobody has it where `MEMBER_APPLY` is off. Signed out, `/member/apply` says to sign in, and that someone new starts with the short interest form on the website.
+- Nobody at WCF is emailed about an application sent in the app (Seth, Dec 31 2026: "won't need an email. They will just need to be reviewed in the team room"). It waits under Everything waiting and on Home (area `dogReviews`) until someone moves
+  its stage, and opens the application itself. `WCF_ContentVersionTrigger` keeps a file added to one in Salesforce from setting off the old emailed report, which still runs for the website's form. The applicant's own emails stay.
+- Approving (Seth, same day, on a card: "Service dog staff and admins") has its own button on the application, with a reason. It opens the dog pages for that person and emails nobody, and the form says both. Taking it back, and declining, are done in Salesforce.
 - The fee (Seth, Dec 28 2026): cards only, phone wallets included, so a payment works or fails at once. The application is saved as a trial and taken back before the card
   page opens, so a refusal shows, with its question, before any money moves. One that still won't save after paying is tried every 10 minutes, listed under Everything waiting
   (`paidApps`, Service dog) and emailed to `STAFF_ALERT_TO` within the hour, naming nobody. Its reason is what Salesforce refused, never an answer or which health question.
@@ -178,6 +183,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - The website's interest form leads to an app invitation instead of the emailed questionnaire (Seth, Dec 31 2026; `worker/interest.ts`, `worker/intake-reminders.ts`; Apex `WCF_Outreach`, `WCF_MemberApi`): the
   intake is answered in the app after the account is made. Two switches, and the order matters (README, "Member accounts"): a person gets one email or the other, never both, never neither. Someone held for staff
   hears only that WCF got the form. An account with the intake unanswered is reminded on days 3, 5 and 7, then never again; it is no sign of how someone is, and makes no follow-up.
+- Dog applicants answer the intake in the app too (Seth, Dec 31 2026: "they will be doing the intake for the resiliency program and the dog application at the same time in the app"): neither waits for the other. The app
+  tells Salesforce who has an account (`worker/account-marks.ts`, `Contact.App_Account_On__c`), and for them Salesforce's email after an application and its weekly reminder open `/member/checkin`. Its own day 3, 5 and 7
+  reminders leave them out: the app's count from the account, or from the day they came into Resiliency if that is later. The weekly one starts a week after those and has a switch of its own (`WCF_Weekly_Intake_Reminder`).
 - How emails look (Seth, Dec 29 2026: "branded emails with branded buttons" and "a short description of the app"): one layout, `layout` in `worker/mail.ts`, for members and staff. The header and buttons are pictures
   (`npm run email-pictures`), because Gmail's dark mode turns CSS red pink: never red in an email's own styles. A page to open is a button, never an address in a sentence; its words are in `worker/email-buttons.json`.
   An email whose code belongs to the page that asked (sign-up, new device, new password) says so and has no main button. The invitation says what the app is and names no program,
@@ -792,11 +800,15 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 
 ## Facts for grants (Seth, Dec 31 2026: "we don't need the grant tab to be filling out any. We just need the information ... to be stored there and constantly updating")
 - `/development/grants` opens on "Facts for grants" (`src/components/grants/`, `src/lib/grant-answers.ts`, `src/lib/grant-live.ts`, `worker/grant-answers.ts`, `worker/grant-facts.ts`, Apex `WCF_AppGrantAnswers`, `WCF_GrantFacts`): what grant forms
-  ask about the organization itself, each with a Copy button, for the Development role. The grants WCF asked for and won are the second tab (`/development/grants/asks`). It fills in no application: never a question about one grant.
+  ask about the organization itself, each with a Copy button, for the Development role. The grants WCF asked for and won are the last tab (`/development/grants/asks`). It fills in no application: never a question about one grant.
 - The list is only what one template form asks that fits any form (Seth, same day: "Let's just keep the generic information from that one template and add more as they become necessary"). Don't add a question to `GRANT_QUESTIONS` without Seth; staff add
   their own with "Add a question". A question that comes off keeps its answers in Salesforce: they just aren't shown.
 - What WCF already records updates by itself, worked out each time the page opens and never saved: people and veterans served, results, and the revenue on the public copy of the tax returns (ProPublica, from the
   Worker, WCF's tax ID only). Each uses the rule its own page uses; a new count needs no rule of its own. Nothing for a group under 5. One that can't be read says so and never shows an old number.
+- "Resiliency results" (`/development/grants/results`; Seth, same day: "a documentation or a section showing the real improvements of the resiliency program, as those are real measured results"; `src/lib/grant-results.ts`,
+  `src/components/grants/ProgramResults.tsx`, `worker/grant-results-pdf.ts`): each score at intake and at the latest check-in, a Copy button for each, all of it or a short version, and a one-page PDF to attach. The numbers are the
+  website's own (`WCF_PublicResults`, through `WCF_GrantFacts.measured`): never work them out a second way. Every area shows, also one that got worse, and a short version names them all. How it is measured and what the numbers don't
+  show go along on the PDF and in "Copy all of it": never take them off, and never say a cause, a cure or a clinical cut-off. Groups only, nothing under 5. On a sandbox the page and the PDF say the people are made up. The PDF stays one page.
 - A typed answer needs where it came from and the day it was true, and says who last confirmed it. "It's right" saves the same words with today's day; it asks again after half a year (`CONFIRM_DAYS`), unless it never changes (`lasts`).
 - Where two sources differ, both show with what differs, and a person settles it: never pick one. Never fill a gap with a guess: it says "No answer yet", and a note can say why.
 - The questions are in this repo. WCF's answers are in Salesforce only, never here (the samples are a walking club that doesn't exist). A save adds a version and changes no earlier one; only a question someone added can come off the list.
@@ -829,6 +841,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   to "never a staff name". One of each kind and three in all. A phone call needs a phone number on file.
 - Staff: `/calendar` (`src/pages/CalendarPage.tsx`, `src/components/calendar/`), with tabs Calendar, Bookings, Meetings, My hours, Team hours, What can be booked and Google Calendar. Bookings: `worker/bookings.ts`, Apex `WCF_AppBookings`, shared rules
   `WCF_Bookings`. Who takes a call is picked there; the times offered (`freeTimes` in `src/lib/schedule.ts`) fit both, and are a suggestion, never a rule. A Zoom call needs a link that joins. The app makes no Zoom meetings here.
+- A kind of call can be for several teams and several kinds of people, each a checkbox (Seth, Dec 31 2026: "Should be a checkbox selection so you can select multiple"). Every team ticked sees those bookings, also ones asked for before; a team comes
+  off only when nobody waits and no time is set (`in_use`). Salesforce keeps one text, "resiliency;k9". Everyone covers the other choices, and a dog handler is someone in a program (`whoCovered`).
 - A track works its own bookings, any admin leadership's and what can be booked; the Class facilitator track has Meetings and the two hours tabs only, and nobody gets their own booking. What someone wrote shows on Bookings only:
   never on the calendar, in `/work` (area `bookings`: waiting for a time, today's, and ones nobody said the outcome of), an email, Google or the log. A watch phrase only shows the writer the crisis lines. "They missed it" is not a
   sign of how someone is and makes no follow-up.

@@ -21,7 +21,7 @@ export function MyHoursTab() {
     <>
       <Said text={s.said} />
       {s.bad && <p className="error" role="alert">{s.bad}</p>}
-      {me ? <Week key={me.id} me={me} mayTake={s.d.tracks.filter((t) => mayTakeCalls(me, t))} s={s} /> : <p className="notice-plain">Your hours can&rsquo;t be shown right now. Refresh the page.</p>}
+      {me ? <Week key={me.id} me={me} mayTake={s.d.tracks.filter((t) => mayTakeCalls(me, [t]))} s={s} /> : <p className="notice-plain">Your hours can&rsquo;t be shown right now. Refresh the page.</p>}
       <TimeAway d={s.d} s={s} />
     </>
   );

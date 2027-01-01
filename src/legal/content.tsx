@@ -215,9 +215,9 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>The Calendar page and WCF&rsquo;s Google calendar</h2>
         <ul>
           <li>
-            Members can ask for a time to talk with WCF, with the parts of the week that suit them. Staff see what members of the program they
-            work with asked for and set the day and time: who, when, by phone or on
-            Zoom, and what the person wrote. Leadership sees all of them. Once a time is set, the member sees the first name of whoever takes the call, never a last name. Salesforce keeps whether each one happened. You can&rsquo;t see your own
+            Members can ask for a time to talk with WCF, with the parts of the week that suit them. Staff see what was asked of their own team
+            and set the day and time: who, when, by phone or on
+            Zoom, and what the person wrote. One kind of call can be for several teams, and then each of them sees it. Leadership sees all of them. Once a time is set, the member sees the first name of whoever takes the call, never a last name. Salesforce keeps whether each one happened. You can&rsquo;t see your own
             booking as a member there, and AI agents get none of it.
           </li>
           <li>
@@ -842,8 +842,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>AI agents</strong> used by WCF staff never get private messages.</li>
         </ul>
         <p>
-          When you send an application, WCF's service dog staff get an email with a copy of it and your
-          files. Your answers in the "Your Health and Disability" part are not in that email.
+          When you send an application, WCF's service dog staff read it and your files in WCF's own staff
+          pages and in Salesforce. No copy of it is emailed to anyone.
         </p>
         <h2>Your workbook</h2>
         <p>

@@ -7,6 +7,7 @@ import { OpForm } from "../OpForm";
 import { JumpTo, Section } from "../Section";
 import { GRANT_PARTS, allAsText, bestOf, isConfirmed, isGap, needsCheck, rowsOf, toConfirm, yearKey, yearsShown, type GrantAnswer, type GrantAnswerSave, type GrantRow } from "../../lib/grant-answers";
 import { grantApi, grantErrorText } from "../../lib/grant-answers-api";
+import { onLink } from "../../lib/router";
 import { liveParts, yearFigures, yearsKept } from "../../lib/grant-live";
 import { useData } from "../../lib/useData";
 import { AnswerRow } from "./AnswerRow";
@@ -75,6 +76,7 @@ export function GrantAnswers() {
         <Section key={`${p.key}-${plain}`} id={`ga-${p.key}`} title={p.title} hint={p.hint ?? undefined}>
           {p.key === "money" && yearsHere.length > 0 && <YearFiguresTable years={yearsHere} today={today} onSaved={put} />}
           {p.key === "results" && plain && from.facts && <CountedNow facts={from.facts} />}
+          {p.key === "results" && plain && <p className="ga-see">What changed for people in the Resiliency Program has a tab of its own, with a one-page PDF to attach. <a className="go" href="/development/grants/results" onClick={onLink}>Open Resiliency results</a></p>}
           {p.rows.length > 0 && <ul className="ga-list">{p.rows.map((r) => <AnswerRow key={r.key} r={r} today={today} start={opened.includes(r.key)} onSaved={put} onGone={drop} />)}</ul>}
           {p.bare.length > 0 && (
             <div className="ga-bare">

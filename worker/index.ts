@@ -24,6 +24,7 @@ import { accounts, accountStatus } from "./accounts";
 import { SEARCHABLE, isLocalhost, useMock } from "./data";
 import { handleSfError, isSfId, jsonObject, needsProfile, profilesOn, requireAppWrite, requireLogin, requireSession, source, validId, type C } from "./guard";
 import { chatDaily, pollUrgent } from "./chat";
+import { markAccounts } from "./account-marks";
 import { intakeRemindersDaily } from "./intake-reminders";
 import { pollInterest } from "./interest";
 import { googleMailCallback, mailSetup } from "./google-mail";
@@ -792,7 +793,7 @@ app.get("*", async (c) => {
   return new Response(res.body, { status: res.status, headers });
 });
 
-/** The clean-up run, the hourly watchdog and community email, and every minute (new urgent follow-ups, new interest forms, the daily account reminder). Keep in step with wrangler.jsonc. */
+/** The clean-up run, the hourly watchdog and community email, and every minute (new urgent follow-ups, new interest forms, the daily account reminder, new accounts). Keep in step with wrangler.jsonc. */
 const DAILY = "0 9 * * *";
 const HOURLY = "7 * * * *";
 
@@ -835,6 +836,7 @@ export default {
       await step("social", () => socialHeld(env));
       await step("interest", () => pollInterest(env));
       await step("invites", async () => { await inviteReminders(env); });
+      await step("accounts", async () => { await markAccounts(env); });
       // How much of Salesforce's calls for the day are used, every 5 minutes.
       if (new Date(ctl.scheduledTime).getUTCMinutes() % 5 === 0) await step("room", () => lookAtRoom(env));
       // Paid applications whose browser never came back, every 10 minutes.

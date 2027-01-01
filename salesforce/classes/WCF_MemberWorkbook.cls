@@ -83,7 +83,7 @@ global without sharing class WCF_MemberWorkbook {
     static void open(Id cid, String side, Integer n) {
         if (side == 'Class') {
             if (WCF_MemberKnowledge.current(cid) != null) return;
-        } else if (WCF_Training.isHandler(cid)) {
+        } else if (WCF_Training.mayTrain(cid)) {
             WCF_Training.Person p = WCF_Training.load(cid);
             WCF_Training_Module__c m = p.byNumber.get(n);
             if (m != null && p.state(m) != 'locked') return;

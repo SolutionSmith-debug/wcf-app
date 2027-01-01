@@ -76,13 +76,17 @@ global with sharing class WCF_AppTraining {
         for (WCF_Quiz_Attempt__c t : Database.query(TRY_FIELDS + 'WHERE Status__c = :toMarkStatus AND (Module__r.Course__c = :course OR Module__r.Course__c = null) '
                 + 'ORDER BY Submitted_At__c ASC LIMIT 200', AccessLevel.USER_MODE)) if (!WCF_AppSafety.isOwn(t.Contact__c)) toMark.add(tryRow(t));
 
-        // Every handler (anyone matched with a dog) and where they stand in each module.
+        // Everyone the lessons are open to (matched with a dog, then approved with no dog yet) and where they stand in each module.
         Map<Id, Placement__c> byPerson = new Map<Id, Placement__c>();
         for (Placement__c pl : [SELECT Id, Recipient__c, Recipient__r.Name, Dog__r.Name, Placement_Status__c FROM Placement__c
                 WHERE Recipient__c != null AND Placement_Status__c IN :WCF_Training.MATCHED WITH USER_MODE
                 ORDER BY Recipient__r.LastName ASC, Placement_Date__c DESC NULLS LAST LIMIT 500])
             if (!byPerson.containsKey(pl.Recipient__c)) byPerson.put(pl.Recipient__c, pl);
-        Set<Id> people = byPerson.keySet();
+        List<Id> people = new List<Id>(byPerson.keySet());
+        Map<Id, String> names = new Map<Id, String>();
+        for (Placement__c pl : byPerson.values()) names.put(pl.Recipient__c, pl.Recipient__r.Name);
+        for (Contact c : [SELECT Id, Name FROM Contact WHERE Id IN :WCF_Training.approvedWithoutDog() WITH USER_MODE ORDER BY LastName ASC LIMIT 500])
+            if (!names.containsKey(c.Id)) { people.add(c.Id); names.put(c.Id, c.Name); }
         List<WCF_Training_Module__c> ms = [SELECT Id, Number__c, Title__c, Pass_Mark__c, Unlock_After__c, Ack_Text__c, Ack_Version__c
             FROM WCF_Training_Module__c WHERE Active__c = true AND (Course__c = :WCF_Training.COURSE OR Course__c = null)
             WITH USER_MODE ORDER BY Number__c ASC LIMIT 20];
@@ -109,8 +113,8 @@ global with sharing class WCF_AppTraining {
                 });
             }
             handlers.add(new Map<String, Object>{
-                'personId' => cid, 'personName' => pl.Recipient__r.Name, 'dogName' => pl.Dog__r == null ? null : pl.Dog__r.Name,
-                'placement' => pl.Placement_Status__c, 'done' => done, 'modules' => mods
+                'personId' => cid, 'personName' => names.get(cid), 'dogName' => pl == null || pl.Dog__r == null ? null : pl.Dog__r.Name,
+                'placement' => pl == null ? 'Approved' : pl.Placement_Status__c, 'done' => done, 'modules' => mods
             });
         }
         List<Object> titles = new List<Object>();
@@ -188,7 +192,8 @@ global with sharing class WCF_AppTraining {
         Integer n = body.get('n') instanceof Integer ? (Integer) body.get('n') : null;
         if (cid == null || n == null || n < 1 || n > 19) { send(400, err('bad_request')); return; }
         List<Placement__c> pls = [SELECT Id FROM Placement__c WHERE Recipient__c = :cid AND Placement_Status__c IN :WCF_Training.MATCHED WITH USER_MODE LIMIT 1];
-        if (pls.isEmpty() || WCF_AppSafety.isOwn(cid)) { send(404, err('not_found')); return; }   // nor opens a module early for themselves
+        Boolean here = !pls.isEmpty() || (WCF_Training.isApproved(cid) && ![SELECT Id FROM Contact WHERE Id = :cid WITH USER_MODE LIMIT 1].isEmpty());
+        if (!here || WCF_AppSafety.isOwn(cid)) { send(404, err('not_found')); return; }   // nor opens a module early for themselves
         List<WCF_Training_Module__c> ms = [SELECT Id, Number__c FROM WCF_Training_Module__c WHERE Number__c = :n AND Active__c = true
             AND (Course__c = :WCF_Training.COURSE OR Course__c = null) WITH USER_MODE LIMIT 1];
         if (ms.isEmpty()) { send(404, err('not_found')); return; }

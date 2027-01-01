@@ -5,20 +5,16 @@
 
 import type { OutcomesData } from "./development";
 import { YEAR_LINES, dollars, readFigures, yearKey, yearOf, type GrantAnswer, type LiveAnswer, type LiveParts, type YearFigures } from "./grant-answers";
+import { isMeasured, shortWords, type ProgramResults } from "./grant-results";
 
 export const FACT_PERIODS = ["ytd", "last-year", "all"] as const;
 export type FactPeriod = (typeof FACT_PERIODS)[number];
-export const RESULT_AREAS = {
-  ptsd: "PTSD symptoms", anxiety: "worry and tension", regulation: "managing strong emotions", wellbeing: "overall well-being", resilience: "resilience",
-  support: "feeling supported by family and friends", copingHealthy: "healthy ways of coping", copingUnhealthy: "relying less on unhealthy ways of coping",
-} as const;
-export type ResultArea = keyof typeof RESULT_AREAS;
 /** Counted in Salesforce when the page opened (WCF_GrantFacts). A part that couldn't be counted is null. */
 export interface GrantFacts {
   asOf: string; today: string;
   /** veterans: people with a military branch on their record; null when a group is too small to say. */
   counts: Record<FactPeriod, OutcomesData & { veterans: number | null }> | null;
-  results: { people: number | null; areas: { key: ResultArea; n: number; improved: number }[] } | null;
+  results: ProgramResults | null;
 }
 /** WCF's tax returns as the public can read them. */
 export interface PublicReturn { year: number; revenue: number | null }
@@ -40,9 +36,7 @@ export function liveAnswers({ facts, returns }: LiveData, today: string): Partia
   if (last?.veterans) put("served", n(last.veterans), "Salesforce: people served last year with a military branch on their record",
     `${last.people.served === 1 ? "1 person was" : `${n(last.people.served)} people were`} served in ${Number(today.slice(0, 4)) - 1} in all. The others are first responders, or have no branch on their record.`);
   const r = facts?.results;
-  if (r?.areas.length && r.people) put("outcomes", [`${n(r.people)} people have answered a check-in after their first one. Comparing their latest answers with their first:`,
-    ...(Object.keys(RESULT_AREAS) as ResultArea[]).flatMap((k) => r.areas.filter((a) => a.key === k).map((a) => `${a.improved}% improved on ${RESULT_AREAS[k]}`))].join("\n"),
-    "Participants' check-ins, the same results as on the website");
+  if (isMeasured(r)) put("outcomes", shortWords(r), "Participants' check-ins, the same results as on the website", "Each score, how it is measured and a one-page PDF are on the Resiliency results tab.");
   // No years named: their list of figures runs months behind the returns themselves, so "the last three" from it would leave out the newest.
   if (returns?.returns.length) put("paper-990", `The tax returns (Form 990) can be read at ${returns.page}`, "ProPublica Nonprofit Explorer");
   return out;

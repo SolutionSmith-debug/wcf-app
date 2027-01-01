@@ -147,6 +147,27 @@ private class WCF_AppTodoTest {
         System.assert(!JSON.serialize(d).contains('private answer') && !JSON.serialize(d).contains('cs_test'), 'never an answer or the payment');
     }
 
+    /** Seth, Dec 31 2026: no email for a new application. "They will just need to be reviewed in the team room." */
+    @IsTest static void anApplicationNobodyHasReviewedIsListedUntilItIsMoved() {
+        Map<String, Contact> people = new Map<String, Contact>();
+        for (Contact c : [SELECT Id, LastName FROM Contact WHERE LastName IN ('TodoReady', 'TodoNeeded', 'TodoHandler')]) people.put(c.LastName, c);
+        String dog = WCF_ServiceDogPipeline.DOG_TYPE;
+        WCF_Program__c sent = new WCF_Program__c(Contact__c = people.get('TodoReady').Id, Program_Type__c = dog, Service_Dog_Stage__c = 'Application Submitted', Signature_Date__c = System.now().addDays(-3));
+        insert new List<WCF_Program__c>{ sent,
+            new WCF_Program__c(Contact__c = people.get('TodoNeeded').Id, Program_Type__c = dog, Service_Dog_Stage__c = 'Application Submitted'),   // an old one nobody signed: done again first
+            new WCF_Program__c(Contact__c = people.get('TodoHandler').Id, Program_Type__c = dog, Service_Dog_Stage__c = 'Registration Started')     // not sent yet
+        };
+        User staff = WCF_AppTestRoles.onTrack('tododogs', 'WCF_Canine_Track');
+        Map<String, Object> row = only(listFor(staff), 'dogReviews');
+        System.assertEquals(sent.Id, row.get('id'));
+        System.assertEquals('Ann TodoReady', row.get('who'));
+        System.assertEquals(String.valueOf(WCF_AppApi.todayEt().addDays(-3)), row.get('since'));
+        System.assertEquals(3, row.size(), 'who and since when, never an answer: ' + row);
+        sent.Service_Dog_Stage__c = 'Interview';
+        update sent;
+        System.assertEquals(0, rows(listFor(staff), 'dogReviews').size(), 'someone has taken it on');
+    }
+
     @IsTest static void anApplicationThatCantBeSentIsListedToo() {
         Contact c = [SELECT Id FROM Contact WHERE LastName = 'TodoReady' LIMIT 1], other = [SELECT Id FROM Contact WHERE LastName = 'TodoNeeded' LIMIT 1];
         insert new List<WCF_App_Draft__c>{
@@ -181,7 +202,7 @@ private class WCF_AppTodoTest {
         Map<String, Object> d = listFor(plain('todoplain'));
         Map<String, Object> areas = (Map<String, Object>) d.get('areas');
         System.assertEquals(new List<Object>(), d.get('failed'), JSON.serialize(d));
-        for (String k : new List<String>{ 'boardNotes', 'boardMeetings', 'binders', 'missedSessions', 'recordings', 'weeklyChecks', 'classQuestions', 'classRecords', 'quizzes', 'dogQuestions', 'uploads', 'sessions', 'heats', 'paidApps', 'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck', 'formErrors', 'registrations', 'cards', 'invoices', 'feedback', 'volunteerOutreach' })
+        for (String k : new List<String>{ 'boardNotes', 'boardMeetings', 'binders', 'missedSessions', 'recordings', 'weeklyChecks', 'classQuestions', 'classRecords', 'quizzes', 'dogQuestions', 'uploads', 'sessions', 'heats', 'dogReviews', 'paidApps', 'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck', 'formErrors', 'registrations', 'cards', 'invoices', 'feedback', 'volunteerOutreach' })
             System.assert(!areas.containsKey(k), k + ' should be left out: ' + JSON.serialize(d));
         System.assertEquals(0, rows(d, 'approvals').size());
     }
