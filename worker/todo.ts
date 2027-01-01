@@ -11,13 +11,14 @@
 
 import { THANKS_KIND_TEXT } from "../src/lib/giving";
 import { Hono } from "hono";
-import { isMoment, momentText } from "../src/lib/booking";
+import { dayOfMoment, isMoment, momentText } from "../src/lib/booking";
 import { WAITING_FOR, nightName, recordHref, recordsHref, type WaitingFor } from "../src/lib/class-records";
 import { cardLabel } from "../src/lib/cards";
 import { INVOICE_WAITS, invoiceHref, type InvoiceWait } from "../src/lib/invoices";
 import { weekList } from "../src/lib/class-plan";
 import { eventOf } from "../src/lib/leaderboard";
 import { sampleBoardMeetingsWaiting } from "./board-meetings-sample";
+import { nextHeld, repeatText } from "../src/lib/schedule";
 import { isPlace, placeName, regHref } from "../src/lib/registrations";
 import { isSocialPlatform, isSocialTopic, platformLabel, socialHref, topicLabel } from "../src/lib/social";
 import { GROUP_LABEL, isTo } from "../src/lib/team-chat";
@@ -32,6 +33,9 @@ import { SalesforceError, apex } from "./salesforce";
 import { shopConfigured } from "./shop";
 import { openOrders } from "./store";
 import { sampleWaiting as sampleBookingsWaiting } from "./booking-sample";
+import { SchedulePeople, scheduleKey } from "./schedule-people";
+import { meetingTimes } from "./schedule-read";
+import { sampleAskedTo } from "./schedule-sample";
 import { sampleRecordsWaiting } from "./class-records-sample";
 import { sampleCardsWaiting } from "./cards-sample";
 import { sampleFeedbackWaiting } from "./feedback-sample";
@@ -48,6 +52,8 @@ const obj = (x: unknown): Raw => (x && typeof x === "object" && !Array.isArray(x
 const list = (x: unknown): Raw[] => (Array.isArray(x) ? x.filter((i) => i && typeof i === "object" && !Array.isArray(i)) : []);
 const line = (x: unknown, max: number): string => (typeof x === "string" ? x.replace(/[\u0000-\u001F\u007F]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "");
 const day = (x: unknown): string | null => (typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : null);
+/** A day, or the Eastern day of a moment. */
+const sinceDay = (x: unknown): string | null => day(x) ?? (typeof x === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(x) && !Number.isNaN(Date.parse(x)) ? dayOfMoment(x) : null);
 const count = (x: unknown): number => (typeof x === "number" && Number.isInteger(x) && x > 0 ? Math.min(x, 100_000) : 0);
 const some = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const etDay = (ms: number) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
@@ -76,8 +82,14 @@ const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
   asks: (r) => ({ title: `${line(r.who, 120) || "Someone"} asked`, detail: r.to === "person" ? "Asked you" : isTo(r.to) && r.to !== "person" ? `Asked ${GROUP_LABEL[r.to]}` : null }),
   // Who and when: never what they wrote.
   bookings: (r) => {
-    const at = typeof r.startsAt === "string" && isMoment(r.startsAt) ? r.startsAt : null;
-    return at ? { title: line(r.who, 160) || "Someone", detail: `${line(r.kind, 80) || "Booking"}, ${momentText(at)}${r.over === true ? ": say how it went" : ""}` } : null;
+    const title = line(r.who, 160) || "Someone", kind = line(r.kind, 80) || "Booking";
+    if (r.asked === true) return { title, detail: `${kind}: asked for a time` };
+    return isMoment(r.startsAt) ? { title, detail: `${kind}, ${momentText(r.startsAt)}${r.over === true ? ": say how it went" : ""}` } : null;
+  },
+  // Its name and next time: who else comes is on the page.
+  meetings: (r) => {
+    const m = meetingTimes(r), next = m && nextHeld(m, today());
+    return m && next ? { title: m.title, detail: `${momentText(next.startsAt)}${m.repeats === "none" ? "" : `. ${repeatText(m)}`}: say if you can come` } : null;
   },
   approvals: (r) => ({ title: REQUEST[line(r.kind, 20)] ?? "Request", detail: [line(r.ref, 40), line(r.who, 120) && `asked by ${line(r.who, 120)}`].filter(Boolean).join(" · ") }),
   approved: (r) => ({ title: REQUEST[line(r.kind, 20)] ?? "Request", detail: `${line(r.ref, 40)} · approved: carry it out, then mark it done`}),
@@ -183,6 +195,20 @@ function item(area: TodoArea, id: string, said: Said, since: string | null, due:
 const idOf = (sample: boolean) => (x: unknown): string | null =>
   typeof x === "string" && (isSfId(x) || (sample && /^[A-Za-z0-9]{3}SAMPLE[0-9]{6,7}$/.test(x))) ? x : null;
 
+/**
+ * Salesforce answers for a login. Calls that are set and meetings to answer are one person's: this leaves out the ones for somebody else,
+ * under this login or another. What members asked for is for everyone who may set it, and so is a call of somebody who has left.
+ */
+async function forMe(x: unknown, env: Env, me: string): Promise<unknown> {
+  const o = obj(x), areas = obj(o.areas);
+  if (!list(areas.bookings).length && !list(areas.meetings).length) return x;
+  const key = await scheduleKey(me), people = await SchedulePeople.open(env);
+  return { ...o, areas: {
+    ...areas, ...(Array.isArray(areas.bookings) ? { bookings: list(areas.bookings).filter((r) => r.asked === true || r.host === key || !people.here(r.host)) } : {}),
+    ...(Array.isArray(areas.meetings) ? { meetings: list(areas.meetings).filter((r) => r.key === key) } : {}),
+  } };
+}
+
 /** WCF_AppTodo's answer: which areas are this person's to work in, their rows, their tracks, and what couldn't be read. */
 export function cleanTodo(x: unknown, sample = false): Pick<TodoData, "tracks" | "areas" | "items" | "failed"> & { store: boolean } {
   const o = obj(x), areas = obj(o.areas), ok = idOf(sample), now = today();
@@ -195,7 +221,7 @@ export function cleanTodo(x: unknown, sample = false): Pick<TodoData, "tracks" |
       const id = ok(r.id) ?? area;   // counted rows have no record of their own
       if (id === area && !count(r.n)) return [];
       const said = SAY[area]!(r, ok);
-      return said ? [item(area, id, said, day(r.since), day(r.due), now)] : [];
+      return said ? [item(area, id, said, sinceDay(r.since), day(r.due), now)] : [];
     })),
     failed: Array.isArray(o.failed) ? (Object.keys(SAY) as TodoArea[]).filter((a) => (o.failed as unknown[]).includes(a) && !known.includes(a)) : [],
     store: o.store === true,
@@ -244,7 +270,7 @@ todo.get("/", async (c) => {
     note("followups", e);
   }
   const [sf, dogs, accounts, signups, toCall] = await Promise.allSettled([
-    mock ? Promise.resolve(mockTodo(mockMyTrack(c.env).track)) : apex<unknown>(c.env, s, "GET", "/todo/list"), dogRecords(c),
+    (mock ? mockTodo(mockMyTrack(c.env).track, SchedulePeople.meOf(s)) : apex<unknown>(c.env, s, "GET", "/todo/list")).then((x) => forMe(x, c.env, SchedulePeople.meOf(s))), dogRecords(c),
     accountsToCheck(c.env, "accounts"), accountsToCheck(c.env, "signups"), accountsToCall(c.env),
   ]);
   if (sf.status === "rejected") note("list", sf.reason);
@@ -314,20 +340,21 @@ todo.get("/shop", async (c) => {
 // ── sample data (localhost only; everyone and everything here is made up) ────
 
 /** On a track (DEV_MOCK_TRACK): what its permission set group opens, and the requests anyone can decide or carry out. */
-function mockTodo(track: TrackKey | null): unknown {
-  const all = mockLists(track);
+async function mockTodo(track: TrackKey | null, me: string): Promise<unknown> {
+  const all = await mockLists(track, me);
   if (!track) return all;
   const open: Record<TrackKey, TodoArea[]> = { resiliency: ["missedSessions", "recordings", "weeklyChecks", "classQuestions", "classRecords", "binders"], facilitator: ["classQuestions"], k9: ["quizzes", "dogQuestions", "sessions", "uploads", "heats", "paidApps"], community: ["volunteerHours", "hoursToApprove", "volunteerOutreach"] };
   for (const t of ["resiliency", "k9", "community"] as const) open[t].push("social");
-  return { ...all, tracks: [track], store: track === "community", areas: Object.fromEntries(Object.entries(all.areas).filter(([a]) => ["asks", ...(track === "facilitator" ? [] : ["bookings"]), "approvals", "approved", ...open[track]].includes(a))) };
+  return { ...all, tracks: [track], store: track === "community", areas: Object.fromEntries(Object.entries(all.areas).filter(([a]) => ["asks", "meetings", ...(track === "facilitator" ? [] : ["bookings"]), "approvals", "approved", ...open[track]].includes(a))) };
 }
-function mockLists(track: TrackKey | null) {
+async function mockLists(track: TrackKey | null, me: string) {
   const d = (n: number) => etDay(Date.now() + n * 86_400_000);
   return {
     tracks: [], failed: [], store: true,
     areas: {
       asks: sampleAsks(track),
-      bookings: sampleBookingsWaiting(track),
+      bookings: await sampleBookingsWaiting(track),
+      meetings: await sampleAskedTo(me),
       approvals: [
         { id: "a0XSAMPLE0000701", ref: "REQ-0007", kind: "message", who: "Sample Coordinator", since: d(-1) },
         { id: "a0XSAMPLE0000702", ref: "REQ-0005", kind: "k9cost", who: "Sample Trainer", since: d(-4) },

@@ -1,7 +1,7 @@
 /**
  * WCF_AppSchedules: everyone's hours and staff meetings, on the Calendar page of the Team Room (Seth, Dec 31 2026).
  *
- *   GET  /services/apexrest/wcfapp/v1/schedules/all?from=&to=    everyone's hours, time away and meetings between two days, 62 at most
+ *   GET  /services/apexrest/wcfapp/v1/schedules/all?from=&to=    everyone's hours, time away and meetings between two days, 400 at most
  *   POST /services/apexrest/wcfapp/v1/schedules/hours   {key, work, book, takes, link}     one's own week
  *   POST /services/apexrest/wcfapp/v1/schedules/away    {key, startsAt, endsAt, note}
  *   POST /services/apexrest/wcfapp/v1/schedules/back    {key, id}                          takes off a time away
@@ -18,7 +18,7 @@
 @RestResource(urlMapping='/wcfapp/v1/schedules/*')
 global with sharing class WCF_AppSchedules {
     static final String BASE = '/wcfapp/v1/schedules/';
-    static final Integer RANGE_MAX = 62;
+    static final Integer RANGE_MAX = 400;
     static final Set<String> POSTS = new Set<String>{ 'hours', 'away', 'back', 'meeting', 'skip', 'drop', 'answer' };
 
     @HttpGet

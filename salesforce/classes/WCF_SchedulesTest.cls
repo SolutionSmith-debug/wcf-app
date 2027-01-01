@@ -189,7 +189,7 @@ private class WCF_SchedulesTest {
             System.assertEquals('yes', at(only().get('people'), 0).get('says'));
             post('answer', new Map<String, Object>{ 'key' => B, 'id' => m.get('id'), 'says' => 'may' }, 400);
             post('drop', new Map<String, Object>{ 'key' => B, 'id' => m.get('id'), 'rev' => only().get('rev') }, 200);   // an admin may
-            look(62, 400);
+            look(400, 400);
             call('GET', 'other', new Map<String, String>(), null, 404);
             post('other', new Map<String, Object>(), 404);
         }

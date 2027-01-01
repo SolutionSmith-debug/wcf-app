@@ -178,7 +178,7 @@ global with sharing class WCF_AppBookings {
         if (!asked && same && x.Host_Key__c == host && x.Link__c == link) return after(x.Id, null);   // saved already, and the answer was lost
         if (rev(x) != b.get('rev')) throw WCF_Fitness.stop(409, 'changed');
         if (starts <= now || starts > now.addDays(MOVE_DAYS)) throw WCF_Fitness.stop(400, 'bad_time');
-        if (!WCF_Schedules.mayTake(login, x.Kind__r.Track__c)) throw WCF_Fitness.stop(409, 'not_theirs');
+        if (!WCF_AppStaff.mayTake(login, x.Kind__r.Track__c)) throw WCF_Fitness.stop(409, 'not_theirs');
         if (!WCF_Bookings.free(host, starts, x.Minutes__c.intValue(), x.Id)) throw WCF_Fitness.stop(409, 'taken');
         WCF_Booking__c next = new WCF_Booking__c(Id = x.Id, Status__c = WCF_Bookings.BOOKED, Starts_At__c = starts, Host_Key__c = host, Host_Login__c = login, Link__c = link);
         if (!same) { next.Set_On__c = now; next.Reminded_On__c = null; }
