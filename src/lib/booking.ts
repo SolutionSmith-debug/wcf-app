@@ -44,6 +44,8 @@ export function goodIn(x: unknown): string[] | null {
   return GOOD_TIMES.filter((t) => x.includes(t));
 }
 export const joined = (w: string[]): string => (w.length < 3 ? w.join(" and ") : `${w.slice(0, -1).join(", ")} and ${w[w.length - 1]}`);
+/** In the order of the week. */
+export const inWeek = (h: Hours[]): Hours[] => [...h].sort((a, b) => a.day - b.day || a.from.localeCompare(b.from));
 /** "Monday and Wednesday: morning. Friday: any time." for the parts someone picked. */
 export function goodText(good: readonly string[]): string {
   if (good.length === GOOD_TIMES.length) return "Any time.";

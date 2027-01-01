@@ -20,7 +20,7 @@
 .parts-day { display: grid; grid-template-columns: 104px repeat(3, minmax(0, 1fr)); gap: 8px; align-items: center; }
 .parts-name { font-weight: 700; }
 .parts-day .chip { justify-content: center; gap: 6px; padding-inline: 8px; }
-.parts-day .chip .icon { flex: none; }
+.parts-usual { flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .pick-parts .row-actions { margin: 0 0 8px; }
 .pick-parts > .row-actions { margin: 0; }
 @media (max-width: 520px) {
@@ -30,6 +30,9 @@
 }
 
 /* the Calendar page */
+.booked.staff .row-actions { align-items: center; }
+.booked.staff .row-actions .btn-red, .set-time .row-actions .btn-red { margin: 0; }
+.set-time .row-actions { align-items: center; }
 .booked.staff .booked-who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .booked.staff .booked-note { max-width: 72ch; }
 .set-time { max-width: 760px; margin-top: 12px; padding: 16px; background: var(--bg); border: 1px solid var(--line); }
@@ -39,7 +42,8 @@
 .time-day .chip { min-width: 96px; justify-content: center; }
 .takes { display: grid; gap: 4px 20px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
 .hours .radios { margin-bottom: 8px; }
-.team-hours th:first-child, .team-hours .team-who { min-width: 150px; }
+.team-hours { table-layout: fixed; }
+.team-hours th:first-child { width: 24%; }
 .team-hours td { font-size: 14px; }
 .team-who strong, .team-who .hint, .team-off { display: block; }
 .team-who .hint { margin: 2px 0 0; }
@@ -110,7 +114,9 @@
 }
 @media (max-width: 760px) {
   .cal-bar .filter { margin: 0; }
-  .hours-row label:first-child { flex: 1 0 100%; }
+  .hours-row label:first-child { flex: 1 1 60%; }
+  .hours-row .hours-off { order: 1; }
+  .hours-row label:not(:first-child) { order: 2; }
   .hours-row label { flex: 1 1 110px; }
   .hours-row { padding-bottom: 20px; }
   .cal-detail, .cal-form { scroll-margin-top: 72px; }

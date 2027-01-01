@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
-  BOOKING_HOW_LABEL, BOOKING_LENGTHS, BOOKING_MAX, BOOKING_TRACK_LABEL, BOOKING_WHO, BOOKING_WHO_LABEL, isTrack, momentText,
-  type BookingHow, type BookingSetup, type BookingTrack, type BookingWho, type ClosedTime, type KindForm, type StaffKind,
+  BOOKING_HOW_LABEL, BOOKING_LENGTHS, BOOKING_MAX, BOOKING_TRACK_LABEL, BOOKING_WHO, BOOKING_WHO_LABEL, isTrack,
+  type BookingHow, type BookingSetup, type BookingTrack, type BookingWho, type KindForm, type StaffKind,
 } from "../../lib/booking";
 import { bookingsApi, calendarError, momentIn } from "../../lib/calendar-api";
 import { todayEt } from "../../lib/format";
+import { awayText } from "../../lib/schedule";
 import { useData } from "../../lib/useData";
 import { LoadError } from "../LoadError";
 import { Said } from "../Said";
@@ -110,7 +111,6 @@ function KindEditor({ kind, tracks, onSaved, onCancel }: { kind: StaffKind | nul
   );
 }
 
-const closedText = (c: ClosedTime): string => `${momentText(c.startsAt).replace(/ Eastern time$/, "")} to ${momentText(c.endsAt)}`;
 
 function Closed({ s, onSaved }: { s: BookingSetup; onSaved: (s: BookingSetup, text: string) => void }) {
   const id = useId(), [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [bad, setBad] = useState<string | null>(null);
@@ -141,9 +141,9 @@ function Closed({ s, onSaved }: { s: BookingSetup; onSaved: (s: BookingSetup, te
         <ul className="booked staff">
           {s.closed.map((c) => (
             <li key={c.id}>
-              <p><strong>{closedText(c)}</strong></p>
+              <p><strong>{awayText(c)}</strong></p>
               <p className="row-meta">{c.track ? `${BOOKING_TRACK_LABEL[c.track]} bookings.` : "All bookings."}{c.reason ? ` ${c.reason}.` : ""}</p>
-              {(c.track ? s.tracks.includes(c.track) : s.admin) && <p className="row-actions"><button type="button" className="btn-line" disabled={busy} onClick={() => void press(async () => ({ next: await bookingsApi.reopen(c.id), text: "That time is open again." }))}>Open it again<span className="sr-only">: {closedText(c)}</span></button></p>}
+              {(c.track ? s.tracks.includes(c.track) : s.admin) && <p className="row-actions"><button type="button" className="btn-line" disabled={busy} onClick={() => void press(async () => ({ next: await bookingsApi.reopen(c.id), text: "That time is open again." }))}>Open it again<span className="sr-only">: {awayText(c)}</span></button></p>}
             </li>
           ))}
         </ul>

@@ -9,8 +9,6 @@ const SHAPES = {
   up: <path d="m5 15 7-7 7 7" />,
   left: <path d="m15 5-7 7 7 7" />,
   check: <path d="M4 4h16v16H4zM8 12.5l3 3 5.5-6.5" />,
-  /** A check mark alone, beside a word. */
-  tick: <path d="m4 12.5 5 5L20 6.5" />,
   lock: <path d="M5 11h14v10H5zM8 11V7.5a4 4 0 0 1 8 0V11" />,
   more: <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />,
   speaker: <path d="M3.5 9.5v5H8l5 4v-13l-5 4H3.5ZM16.5 9a4.2 4.2 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" />,

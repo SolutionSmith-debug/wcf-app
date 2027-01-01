@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { schedulesApi } from "../../lib/calendar-api";
 import { addDays, longDay } from "../../lib/format";
-import { NEW_MEETING, formOf, nextHeld, repeatText, spanText, type Held, type Instead, type Meeting, type MeetingForm as Form } from "../../lib/schedule";
+import { NEW_MEETING, formOf, nextHeld, repeatText, spanText, toAnswer, type Held, type Instead, type Meeting, type MeetingForm as Form } from "../../lib/schedule";
 import { FirstRows } from "../FirstRows";
 import { LinkCaution } from "../LinkCaution";
 import { LoadError } from "../LoadError";
@@ -18,7 +18,7 @@ export function MeetingsTab() {
   const s = useSchedules(), { d } = s, [doing, setDoing] = useState<Doing | null>(null);
   if (!d) return s.err ? <LoadError err={s.err} retry={s.retry} /> : <p className="empty">Loading…</p>;
   const next = d.meetings.flatMap((m) => { const at = nextHeld(m, d.today); return at ? [{ m, at }] : []; }).sort((a, b) => a.at.startsAt.localeCompare(b.at.startsAt));
-  const asked = next.filter(({ m }) => !m.everyone && m.says === "-"), rest = next.filter((x) => !asked.includes(x));
+  const asked = toAnswer(d), rest = next.filter((x) => !asked.some((a) => a.m === x.m));
   const open = (x: Doing) => { s.clear(); setDoing(x); };
   const save = (f: Form) => {
     const instead: Instead | null = doing?.what === "one" ? { id: doing.m.id, rev: doing.m.rev, day: doing.at.day } : null;

@@ -123,6 +123,9 @@ export function nextHeld(m: Times, today: string, now = Date.now()): Held | null
   }
   return null;
 }
+/** What the person looking was asked to and hasn't answered yet, soonest first. A meeting of everyone asks nobody. */
+export const toAnswer = (d: Schedules, now = Date.now()): { m: Meeting; at: Held }[] =>
+  d.meetings.filter((m) => !m.everyone && m.says === "-").flatMap((m) => { const at = nextHeld(m, d.today, now); return at ? [{ m, at }] : []; }).sort((a, b) => a.at.startsAt.localeCompare(b.at.startsAt));
 const PLACE = ["first", "second", "third", "fourth", "last"];
 /** "Every Tuesday until March 2, 2027", or "" for one that doesn't repeat. */
 export function repeatText(m: Pick<Meeting, "day" | "repeats" | "until">): string {

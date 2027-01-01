@@ -181,7 +181,7 @@ function TimesForm({ good, note: was, usual, busy, button, onSend, onCancel, can
       {children}
       <div role="group" aria-labelledby={`${id}-g`} aria-describedby={`${id}-gh`}>
         <p className="book-label" id={`${id}-g`}>Which times work best for you?</p>
-        <p className="hint" id={`${id}-gh`}>Pick as many as you can. {PARTS.map((p) => `${p.label} is ${p.hours.replace(/^Noon/, "noon")}`).join(", ")}, Eastern time.{some ? " A check mark is when WCF usually has someone. Other times are fine to ask for too." : ""}</p>
+        <p className="hint" id={`${id}-gh`}>Pick as many as you can. {PARTS.map((p) => `${p.label} is ${p.hours.replace(/^Noon/, "noon")}`).join(", ")}, Eastern time.{some ? " A dot is when WCF usually has someone. Other times are fine to ask for too." : ""}</p>
         <Wrong id={`${id}-g`} text={missed ? "Pick at least one time that works for you." : undefined} alert />
         <div className="parts-week">
           {WEEK.map((d, i) => (
@@ -191,7 +191,7 @@ function TimesForm({ good, note: was, usual, busy, button, onSend, onCancel, can
                 const t = goodTime(i + 1, p.key), has = usual.includes(t);
                 return (
                   <button key={t} type="button" className="chip" aria-pressed={on.includes(t)} disabled={busy} onClick={() => flip(t)}>
-                    <span className="sr-only">{d} </span>{p.label}{has && <><Icon name="tick" size={16} /><span className="sr-only">, WCF usually has someone</span></>}
+                    <span className="sr-only">{d} </span>{p.label}{has && <span className="parts-usual"><span className="sr-only">, WCF usually has someone</span></span>}
                   </button>
                 );
               })}

@@ -16,7 +16,7 @@ export function HoursRows({ legend, hint, hours, busy, onChange }: { legend: str
           <label><span className="sr-only">Row {n + 1}: </span>Day<select value={h.day} disabled={busy} onChange={(e) => row(n, { day: Number(e.target.value) })}>{WEEK.map((d, i) => <option key={d} value={i + 1}>{d}</option>)}</select></label>
           <label><span className="sr-only">Row {n + 1}: </span>From<input type="time" value={h.from} disabled={busy} onChange={(e) => row(n, { from: e.target.value })} /></label>
           <label><span className="sr-only">Row {n + 1}: </span>To<input type="time" value={h.to} disabled={busy} onChange={(e) => row(n, { to: e.target.value })} /></label>
-          <button type="button" className="link-btn" disabled={busy} onClick={() => onChange(hours.filter((_, i) => i !== n))}>Take off<span className="sr-only"> row {n + 1}</span></button>
+          <button type="button" className="link-btn hours-off" disabled={busy} onClick={() => onChange(hours.filter((_, i) => i !== n))}>Take off<span className="sr-only"> row {n + 1}</span></button>
         </div>
       ))}
       <p className="row-actions">

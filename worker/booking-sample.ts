@@ -53,7 +53,7 @@ const rowList = (): Promise<Row[]> => (filling ??= (async () => {
     row("003SAMPLE0000005", vol, at(addDays(back(on(4)), -7), "14:00"), "Missed", ["Thu PM"], me),
   ];
 })());
-const closedList = (): ClosedTime[] => (closed ??= [{ id: nextId(), startsAt: at(addDays(todayEt(), 8), "00:00"), endsAt: at(addDays(todayEt(), 9), "00:00"), track: null, reason: "Office closed" }]);
+const closedList = (): ClosedTime[] => (closed ??= [{ id: nextId(), startsAt: at(addDays(todayEt(), 9), "00:00"), endsAt: at(addDays(todayEt(), 10), "00:00"), track: null, reason: "Office closed" }]);
 
 type Set_ = Row & { startsAt: string };
 const isSet = (r: Row): r is Set_ => r.startsAt !== null;

@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { BOOKING_TRACK_LABEL, hoursProblem, type BookingTrack, type Hours } from "../../lib/booking";
+import { BOOKING_TRACK_LABEL, hoursProblem, inWeek, type BookingTrack } from "../../lib/booking";
 import { momentIn, schedulesApi } from "../../lib/calendar-api";
 import { addDays, todayEt } from "../../lib/format";
 import { SCHEDULE_MAX, awayText, mayTakeCalls, momentAt, type Schedules, type StaffPerson } from "../../lib/schedule";
@@ -30,7 +30,7 @@ type Use = ReturnType<typeof useSchedules>;
 
 function Week({ me, mayTake, s }: { me: StaffPerson; mayTake: BookingTrack[]; s: Use }) {
   const id = useId();
-  const [work, setWork] = useState<Hours[]>(me.work), [book, setBook] = useState<Hours[]>(me.book), [takes, setTakes] = useState<BookingTrack[]>(me.takes), [link, setLink] = useState(me.link ?? "");
+  const [work, setWork] = useState(() => inWeek(me.work)), [book, setBook] = useState(() => inWeek(me.book)), [takes, setTakes] = useState<BookingTrack[]>(me.takes), [link, setLink] = useState(me.link ?? "");
   const [wrong, setWrong] = useState<string | null>(null), calls = mayTake.length > 0;
   const submit = (e: FormEvent) => {
     e.preventDefault();
