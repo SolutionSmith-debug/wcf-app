@@ -7,6 +7,7 @@ import {
   BOARD_NO, CONSENT_VERSION, CONSENT_WORDS, MAX, agendaTimes, firstName, isJoinLink, mineSays, motionSays, newAgenda, rollWords, stillToAnswer, whereItStands,
   type BoardChat, type BoardHome, type BoardMe, type BoardPeople, type BoardYours, type ItemFull, type ItemHead, type MeetingFull, type Motion, type Seat,
 } from "../src/lib/board-meetings";
+import { initials } from "../src/lib/photo";
 import { agendaPdf, minutesPdf } from "../worker/board-meeting-pdf";
 import { agendaOf, clean, dayOf, readRef, reveal, conceal, shapeMeeting, shapeMotion, timeOf } from "../worker/board-meetings-data";
 import { resetBoardMeetings } from "../worker/board-meetings-sample";
@@ -406,6 +407,19 @@ describe("one made-up meeting, from its first draft to approved minutes", () => 
     expect([(await m()).zoomAsked, (await m()).zoom, await waits()]).toEqual([false, true, []]);
     expect(await step(chair, "zoom", { id })).toBe("409 bad_change");
     for (const what of ["host", "room"]) expect(await step(chair, what, { id })).toBe("404 not_found");
+  });
+
+  it("shows a director their own photo by its own address, and right letters where there is none", async () => {
+    const { facePhoto } = (await Object.values(import.meta.glob("../src/member/BoardMine.tsx"))[0]!()) as { facePhoto: (p: { photo: string | null; mine: boolean }) => string | null };
+    expect([facePhoto({ photo: "sealed", mine: true }), facePhoto({ photo: "sealed", mine: false }), facePhoto({ photo: null, mine: true })]).toEqual(["/api/member/photo", "/api/member/photo/of/sealed", null]);
+    expect(["Sample Director One", "Wren (Birdie) Walker", "Wren Walker, J.D.", "Wren Walker (sample)", "Sam R.", "Wren"].map(initials)).toEqual(["SO", "WW", "WW", "WW", "SR", "W"]);
+  });
+
+  it("offers Zoom inside the page only once it is set up", async () => {
+    const { createElement } = await import("react"), { renderToStaticMarkup } = await import("react-dom/server.edge" as string) as { renderToStaticMarkup: (x: unknown) => string };
+    const { Now } = (await Object.values(import.meta.glob("../src/member/BoardPages.tsx"))[0]!()) as { Now: Parameters<typeof createElement>[0] };
+    const draw = (zoom: boolean) => renderToStaticMarkup(createElement(Now, { m: { ...meeting({ status: "In session", zoom, zoomPass: null }), roles: WHO, callHere: true }, runs: false, join: null, load: async () => undefined, call: false, onCall: () => undefined } as object));
+    expect([draw(false).includes("Join Zoom here"), draw(true).includes("Join Zoom here")]).toEqual([false, true]);
   });
 
   it("keeps each director's own record, and lets them write their own bio", async () => {
