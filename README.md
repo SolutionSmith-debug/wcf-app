@@ -343,7 +343,7 @@ The page opens on the year as a timeline, where each line can be updated, and ha
 - **Their accounts.** Under Board, then Members: each seat's title and bio, whether that person has an account yet, and "Invite them to their account", which shows the address before the one email goes out. On their side, a card with their
   name, photo and title opens the page, "My record" has their own votes, meetings and tasks, and "People" has everyone on the board.
 - **After.** Send the minutes to the board, settle corrections, approve them by a motion at a later meeting (or type in how they were approved), file the signed copy, then record the outcome of each item.
-- **Switches.** `BOARD_ACCOUNTS` ("1" opens board members' pages) and `BOARD_WRITTEN_CONSENT` ("1" allows written consents). Both are "0" in `live-site.jsonc`: the first waits for WCF to name who gets an account, the second for
+- **Switches.** `BOARD_ACCOUNTS` ("1" opens board members' pages) and `BOARD_WRITTEN_CONSENT` ("1" allows written consents). The second is "0" in `live-site.jsonc`, waiting for
   counsel to check the bylaws and the words above the signature. With both off, the staff side works with votes typed in by the Secretary.
 - **Try it.** With sample data, `/api/member/sample/board/1` to `/4` sign in as the made-up Chair, a director, the Secretary and a trustee who doesn't vote.
 

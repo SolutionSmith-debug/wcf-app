@@ -5640,7 +5640,7 @@ describe("booking a time: a member reaches only their own", () => {
       kinds: [{ ref: expect.any(String), name: "Volunteering call", about: "Events.", how: "phone", minutes: 30, asked: true, usual: ["Mon AM"] }],
       bookings: [{ ...b, state: "set", startsAt: AT, who: "Pat", joinUrl: LINK }, { ...b, state: "asked", startsAt: null, who: null, joinUrl: null }],
     });
-    expect(unsealed(text)).not.toMatch(/Staff|community|k9|a6[AB]WK|005WK|leak|09:00|Someday/);
+    expect(unsealed(JSON.parse(text))).not.toMatch(/Staff|community|k9|a6[AB]WK|005WK|leak|09:00|Someday/);
     expect(text).not.toContain(hostKey);
     expect(calls).toEqual([{ route: "mine", contact: CONTACT_A, body: {}, query: { contact: CONTACT_A } }]);
     answerFor = CONTACT_B;
@@ -5665,7 +5665,7 @@ describe("booking a time: a member reaches only their own", () => {
 
     const saved = await a.go(B, { body: form, headers: press }), text = await saved.text();
     expect([saved.status, JSON.parse(text)]).toEqual([200, expect.objectContaining({ support: false })]);
-    expect(unsealed(text)).not.toMatch(/leak|Staff/);
+    expect(unsealed(JSON.parse(text))).not.toMatch(/leak|Staff/);
     expect(calls.at(-1)).toMatchObject({ route: "ask", body: { contact: CONTACT_A, kind: KIND, good: ["Mon AM", "Wed PM"], note: "About Saturday.", saveKey: "press-0000000000000001" } });
     expect((await a.post(`${B}/${ref}/again`, { was: null, good: ["Fri Eve"], note: "" })).status).toBe(200);
     expect(calls.at(-1)).toMatchObject({ route: "again", body: { contact: CONTACT_A, id: ASKED_A, was: null, good: ["Fri Eve"], note: null } });

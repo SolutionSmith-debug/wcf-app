@@ -687,7 +687,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Nobody sees how anyone voted until the vote closes. Trustees and advisors read, review and chat; they never vote.
 - An item says "Approved" only once the Secretary recorded it from filed minutes or a filed signed consent (`whereItStands` has the one set of words). Minutes are put together from what was written down: a gap says so and is never filled in.
   Sent minutes are a version; a change after that is a new one, and approved minutes are locked.
-- `BOARD_ACCOUNTS` opens board members' pages: "0" on the live app until Seth names who gets one. A seat opens only when the Secretary has verified it, picked the person's record and pressed Open. Closing it works at once.
+- `BOARD_ACCOUNTS` lets board members' pages be opened (on the live app since Seth's yes of Dec 31 2026 to the six directors, "Set them up, email later"). A seat opens only when the Secretary has verified it, picked the person's record and pressed Open. Closing it works at once.
   `BOARD_WRITTEN_CONSENT` is "0" on the live app until counsel has checked the bylaws and `CONSENT_WORDS`. New words there are a new `CONSENT_VERSION`.
 - Personal to each of them (Seth, same day: "We should make each of the board members' accounts personalized.", "Check the website for their bios."; `src/member/BoardMine.tsx`): their name, photo and title at the top, My record (their own votes, meetings
   and tasks, nobody else's) and People. `Title__c` on a seat is what WCF calls someone; `Office__c` alone decides what they may do. Board members see each other's photo (`WCF_BoardMeetings.together`), title and bio, never an email address or a phone number.

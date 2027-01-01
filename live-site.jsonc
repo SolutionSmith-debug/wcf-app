@@ -39,8 +39,9 @@
     "STRIPE_LIVE": "1",
     "MEMBER_APPLY": "0",
     "BOARD_DIRECTOR_SIGNIN": "0",
-    // Board members' own pages: off until Seth says who gets an account.
-    "BOARD_ACCOUNTS": "0",
+    // Board members' own pages. Seth said yes to setting up the six directors on Dec 31 2026 (a card: "Set them up, email later"). This opens
+    // nothing by itself: each seat is linked to a person and opened by hand, and nobody is invited by email before Seth says so.
+    "BOARD_ACCOUNTS": "1",
     // Acting without a meeting by every director's signature: off until counsel has checked the bylaws and Seth says yes.
     "BOARD_WRITTEN_CONSENT": "0",
     // These reach real people or WCF's real books, so each is changed only with Seth's yes. So is who gets real email: MAIL_MODE and
