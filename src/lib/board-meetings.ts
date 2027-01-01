@@ -71,7 +71,8 @@ export interface MeetingFull extends MeetingHead {
   attendance: { seatId: string; plan: Plan | null; hereAt: string | null; state: Attendance | null; how: How | null }[];
   motions: Motion[]; replies: MinutesReply[]; tasks: BoardTask[]; items: ItemHead[]; seats: Seat[]; roles: BoardWho; /** Zoom can open inside this page (ZOOM_IN_APP). */ callHere: boolean;
 }
-export type MineKind = "now" | "plan" | "minutes" | "sign" | "review" | "action";
+/** The last four are for whoever runs the board's meetings from their own pages: write and correct for the Chair and the Secretary, file and record for the Secretary. */
+export type MineKind = "now" | "plan" | "minutes" | "sign" | "review" | "action" | "write" | "correct" | "file" | "record";
 /** Something a board member still has to do. id: the meeting, the item or the written consent. */
 export interface BoardMine { kind: MineKind; id: string | null; title: string; due: string | null }
 export interface BoardHome {
@@ -208,6 +209,10 @@ export function mineSays(x: BoardMine): { title: string; detail: string; href: s
     case "sign": return { title: `Written consent ${x.title}`, detail: "Read it, then sign it or say you won\u2019t.", href: "/member/board?tab=written", go: "Read" };
     case "review": return { title: `Review: ${x.title}`, detail: "The board asked you to look at this.", href: x.id ? `/member/board/item/${x.id}` : "/member/board?tab=items", go: "Open" };
     case "action": return { title: x.title, detail: "Your action item for the board.", href: x.id ? meeting("actions") : "/member/board", go: "Open" };
+    case "write": return { title: `Minutes to send: ${x.title}`, detail: "The meeting is over. Finish its minutes and send them to the board.", href: meeting("minutes"), go: "Open" };
+    case "correct": return { title: `Corrections to the minutes: ${x.title}`, detail: "Someone on the board asked for a change.", href: meeting("minutes"), go: "Open" };
+    case "file": return { title: `Minutes to file: ${x.title}`, detail: "The board approved them. Add the link to the signed copy.", href: meeting("minutes"), go: "Open" };
+    case "record": return { title: `Outcomes to record: ${x.title}`, detail: "The minutes are filed. Record what the board decided on each item.", href: meeting("votes"), go: "Open" };
   }
 }
 
@@ -241,11 +246,12 @@ export const BOARD_NO: Record<string, string> = {
   minutes_not_out: "Those minutes haven\u2019t been sent to the board to read yet.",
   not_a_director: "Only a voting director in office can do that.",
   no_directors: "The roster has no voting director in office.",
-  director_without_account: "Every voting director has to sign from their own account, and at least one doesn\u2019t have their pages open yet. See Members.",
+  director_without_account: "Every voting director has to sign from their own account, and at least one doesn\u2019t have their pages open yet. WCF\u2019s staff open them, under Members on the Board page.",
   mover_required: "Say who moved it and who seconded it.",
   no_quorum: "There aren\u2019t enough voting directors marked present for a quorum.",
   mover_not_present: "Whoever moved it and seconded it must be marked present.",
   not_a_voter: "Your seat reads and takes part, and doesn\u2019t vote.",
+  own_vote: "This is your own vote. Use your own buttons for it: you can\u2019t type it in as one you heard.",
   voted_already: "They voted from their own account, so nobody can type one in for them.",
   vote_closed: "This vote is closed.",
   not_present: "Only a director marked present can vote. Ask whoever runs the meeting to mark you here.",

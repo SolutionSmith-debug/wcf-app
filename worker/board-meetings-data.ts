@@ -6,7 +6,7 @@ import {
   ANSWERS, ATTENDANCE, HOWS, MAX, MEETING_KINDS, MEETING_STATUSES, MINUTES_STATUSES, MOTION_STATES, PART_KEY, PLANS, REPLIES, WAYS, isJoinLink,
   type AgendaPart, type BoardChat, type BoardHome, type BoardMine, type BoardTask, type BoardWho, type ItemFull, type ItemHead, type MeetingFull, type MeetingHead, type MineKind, type Motion, type Seat,
 } from "../src/lib/board-meetings";
-import { open, seal } from "./crypto";
+import { open, sealSame } from "./crypto";
 import { isSampleId, isSfId } from "./guard";
 import { details, line, list, ymd } from "./member-events";
 import { SalesforceError } from "./salesforce";
@@ -82,7 +82,7 @@ export function shapeItemHead(x: unknown): ItemHead | null {
   };
 }
 const items = (x: unknown): ItemHead[] => list(x).slice(0, 200).flatMap((i) => shapeItemHead(i) ?? []);
-const KINDS: readonly MineKind[] = ["now", "plan", "minutes", "sign", "review", "action"];
+const KINDS: readonly MineKind[] = ["now", "plan", "minutes", "sign", "review", "action", "write", "correct", "file", "record"];
 export const shapeMine = (x: unknown): BoardMine[] => list(x).slice(0, 200).flatMap((m): BoardMine[] => {
   const kind = pick(m.kind, KINDS);
   return kind ? [{ kind, id: rid(m.id), title: line(m.title, MAX.topic), due: ymd(m.due) }] : [];
@@ -182,13 +182,15 @@ export function clean(b: Raw | null, must: Record<string, Check>, may: Record<st
 
 // ── a board member's own view: no Salesforce id leaves ───────────────────────
 
-const REF_S = 12 * 3600;
+/** A ref is good for one to two days, and stays the same from 4 or 5 AM Eastern to the next: whoever runs a meeting has boxes open on a page that keeps reading again. */
+const REF_DAY = 86_400, REF_FROM = 9 * 3600;
 const SEATS = new Set(["seatId", "presidingId", "movedById", "secondedById"]), SEAT_LISTS = new Set(["asked", "answered"]), RECORDS = new Set(["id", "meetingId", "itemId", "minutesOfId"]);
 /** Left out altogether: these belong to staff pages. */
 const DROPPED = new Set(["cycleId", "personId"]), SEAT_STAFF = new Set(["verified", "open", "personId", "person"]);
 const KEY = "board";
 
-const makeRef = (env: Env, contactId: string, id: string) => seal(env.TOKEN_ENC_KEY, JSON.stringify({ p: KEY, c: contactId, i: id, x: now() + REF_S }));
+export const makeRef = (env: Env, contactId: string, id: string) =>
+  sealSame(env.TOKEN_ENC_KEY, KEY, JSON.stringify({ p: KEY, c: contactId, i: id, x: (Math.floor((now() - REF_FROM) / REF_DAY) + 2) * REF_DAY + REF_FROM }));
 /** The record behind a ref, or null when it isn't this member's, is too old or was never one. */
 export async function readRef(env: Env, contactId: string, ref: unknown): Promise<string | null> {
   if (typeof ref !== "string" || ref.length < 20 || ref.length > 600 || !/^[A-Za-z0-9_-]+$/.test(ref)) return null;
@@ -197,13 +199,33 @@ export async function readRef(env: Env, contactId: string, ref: unknown): Promis
     return r.p === KEY && r.c === contactId && typeof r.x === "number" && r.x >= now() ? rid(r.i) : null;
   } catch { return null; }
 }
-/** One answer for one member: the same record is the same ref all through it, and a seat is "s1", "s2" and so on. */
+/** What a Chair's or a Secretary's own page sent, with every ref turned back into its record. null: one isn't theirs, is too old or was never one. */
+const SENT = new Set([...SEATS, ...RECORDS, "ownerId"]);
+export async function reveal(env: Env, contactId: string, b: Raw): Promise<Raw | null> {
+  const out: Raw = {};
+  for (const [k, v] of Object.entries(b)) {
+    if (k === "seatIds" && Array.isArray(v)) {
+      const all = await Promise.all(v.slice(0, 51).map((x) => readRef(env, contactId, x)));
+      if (all.includes(null)) return null;
+      out[k] = all;
+    } else if (SENT.has(k) && v !== null) {
+      const id = await readRef(env, contactId, v);
+      if (!id) return null;
+      out[k] = id;
+    } else out[k] = v;
+  }
+  return out;
+}
+/**
+ * One answer for one member: the same record is the same ref all through it, and a seat is "s1", "s2" and so on, good for nothing but that
+ * answer. The Chair and the Secretary name seats in what they do (who is here, who moved it), so for them a seat is a ref too.
+ */
 export async function conceal<T>(env: Env, contactId: string, data: T): Promise<T> {
-  const refs = new Map<string, Promise<string>>(), seats = new Map<string, string>();
-  const seat = (id: string) => { if (!seats.has(id)) seats.set(id, `s${seats.size + 1}`); return seats.get(id)!; };
+  const refs = new Map<string, Promise<string>>(), seats = new Map<string, string>(), who = obj(obj(data).roles), runs = who.secretary === true || who.chair === true;
+  const seat = (id: string): string | Promise<string> => { if (runs) return ref(id); if (!seats.has(id)) seats.set(id, `s${seats.size + 1}`); return seats.get(id)!; };
   const ref = (id: string) => { if (!refs.has(id)) refs.set(id, makeRef(env, contactId, id)); return refs.get(id)!; };
   // The board's own list gives the seats their numbers, in the order it shows them.
-  for (const s of list(obj(data).seats)) if (typeof s.id === "string") seat(s.id);
+  if (!runs) for (const s of list(obj(data).seats)) if (typeof s.id === "string") seat(s.id);
   const walk = async (x: unknown, inSeats: boolean): Promise<unknown> => {
     if (Array.isArray(x)) return Promise.all(x.map((v) => walk(v, inSeats)));
     if (!x || typeof x !== "object") return x;
@@ -211,8 +233,8 @@ export async function conceal<T>(env: Env, contactId: string, data: T): Promise<
     for (const [k, v] of Object.entries(x)) {
       if (inSeats && SEAT_STAFF.has(k)) continue;
       if (DROPPED.has(k)) out[k] = null;
-      else if (SEAT_LISTS.has(k) && Array.isArray(v)) out[k] = v.map((s) => seat(String(s)));
-      else if (typeof v === "string" && (SEATS.has(k) || (k === "id" && inSeats))) out[k] = seat(v);
+      else if (SEAT_LISTS.has(k) && Array.isArray(v)) out[k] = await Promise.all(v.map((s) => seat(String(s))));
+      else if (typeof v === "string" && (SEATS.has(k) || (k === "id" && inSeats))) out[k] = await seat(v);
       else if (typeof v === "string" && RECORDS.has(k)) out[k] = await ref(v);
       else out[k] = await walk(v, k === "seats");
     }

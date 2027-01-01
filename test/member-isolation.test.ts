@@ -19,6 +19,7 @@ import { CLASS_A, CLASS_B, FORUM_PATH, choicesOf, ff, fileId, forumFake, group, 
 import { FITNESS_BASE, shapeLifting } from "../worker/fitness";
 import { BUDDIES_BASE } from "../worker/member-buddies";
 import { BOARD_BASE } from "../worker/member-board";
+import { makeRef } from "../worker/board-meetings-data";
 import { CONSENT_VERSION, CONSENT_WORDS, newAgenda } from "../src/lib/board-meetings";
 import { WORKBOOK_BASE } from "../worker/workbook";
 import { LABS_BASE } from "../worker/labs";
@@ -5347,10 +5348,12 @@ describe("the board's own pages: only for someone on the board, as themselves", 
     if (route === "meeting") return json({ contactId, ...head, seen: T, inOffice: 2, quorumNeeded: 2, agenda: newAgenda(), attendance: [{ seatId: S1, state: "Present" }], motions: [motion({})], replies: [], tasks: [], items: [item], seats, roles });
     if (route === "item") return json({ contactId, ...item, tasks: [task], motions: [written], meetings: [head], seats, roles });
     if (route === "chat") return json({ contactId, messages: [{ id: MSG, text: "Hello", seatId: S2, at: T, mine: false, contact: CONTACT_B }], total: 1, seats, roles });
+    if (route === "owners") return json({ contactId, owners: [{ id: "005WK000001OWNR1AA", name: "Sam Sample", email: "leak@example.org" }] });
+    if (route === "run/host") return json({ contactId, url: "https://us06web.zoom.us/s/93000000001?zak=HOST-KEY", pass: "123456" });
     return json({ contactId, id: MEET });
   };
   const world = () => { boardFake = fake; salesforce(); };
-  beforeEach(() => { calls = []; reads = []; answerFor = null; refuse = null; onBoard = true; });
+  beforeEach(() => { calls = []; reads = []; answerFor = null; refuse = null; onBoard = true; Object.assign(roles, { secretary: false, chair: false }); });
   type Home = { meetings: { id: string }[]; items: { id: string }[]; written: { id: string }[]; tasks: { id: string }[]; mine: { kind: string }[]; seats: Record<string, unknown>[] };
   const homeOf = async (b: Browser) => (await b.go(B)).json<Home>();
   const key = { "X-WCF-Save": "press-0000000000000001" };
@@ -5418,6 +5421,53 @@ describe("the board's own pages: only for someone on the board, as themselves", 
     expect(JSON.stringify(rows)).not.toMatch(/Against|Ann Example|Hello|RESOLVED/);
     refuse = [409, "vote_closed"];
     expect(await a.post(`${B}/vote`, { ref: meeting.motions[0].id, vote: "For" })).toEqual({ status: 409, body: { error: "vote_closed" } });
+  });
+
+  it("runs the board only as the signed-in person, only on records named to them, and logs the step alone", async () => {
+    world();
+    Object.assign(roles, { secretary: true });
+    const a = await join(CONTACT_A, "ann@example.org", on), b = await join(CONTACT_B, "bo@example.org", on), h = await homeOf(a), his = await homeOf(b);
+    const seat = h.seats[1].id as string, owner = (await (await a.go(`${B}/owners`)).json<{ owners: { id: string; name: string }[] }>()).owners;
+    expect(unsealed([h, owner])).not.toMatch(/WK0|WK1|003|Leak Person|leak@|personId/);
+    const run = async (what: string, body: unknown, who = a) => { const r = await who.go(`${B}/run/${what}`, { body, headers: key }); return [r.status, await r.json<Record<string, unknown>>()] as const; };
+    const id = h.meetings[0].id, W = "RESOLVED, a secret motion";
+    // Someone else's ref, a Salesforce id, a seat's short name: refused before Salesforce is asked, wherever it stands in the request.
+    for (const bad of [his.meetings[0].id, MEET, "s1"]) for (const [what, body] of [["status", { id: bad, to: "Ended" }], ["attend", { id, seatId: bad, state: "Present", how: null }], ["motion", { way: "Meeting", meetingId: bad, wording: W }],
+      ["motion", { way: "Meeting", meetingId: id, wording: W, movedById: bad }], ["assign", { id: h.items[0].id, seatIds: [seat, bad], dueOn: null }], ["outcome", { id, ownerId: bad, dueOn: null }], ["host", { id: bad }]] as const)
+      expect(await run(what, body), `${what} ${bad.slice(0, 4)}`).toEqual([409, { error: "changed" }]);
+    for (const extra of [{ contact: CONTACT_B }, { contactId: CONTACT_B }, { seat: "s2" }]) expect((await run("status", { id, to: "Ended", ...extra }))[0]).toBe(400);
+    for (const what of ["account", "say"]) expect((await run(what, { id, contactId: CONTACT_B, open: true }))[0]).toBe(404);
+    expect(calls).toEqual([]);
+    expect((await run("attend", { id, seatId: seat, state: "Present", how: null }))[0]).toBe(200);
+    expect((await run("outcome", { id, ownerId: owner[0].id, dueOn: "2027-02-01" }))[0]).toBe(200);
+    const made = await run("motion", { way: "Meeting", meetingId: id, wording: W, movedById: seat });
+    expect([made[0], unsealed(made[1])]).toEqual([200, expect.not.stringMatching(/WK0/)]);
+    expect(await run("host", { id })).toEqual([200, { url: "https://us06web.zoom.us/s/93000000001?zak=HOST-KEY" }]);
+    expect(calls).toEqual([
+      { route: "run/attend", body: { contact: CONTACT_A, id: MEET, seatId: S2, state: "Present", how: null } }, { route: "run/outcome", body: { contact: CONTACT_A, id: MEET, ownerId: "005WK000001OWNR1AA", dueOn: "2027-02-01" } },
+      { route: "run/motion", body: { contact: CONTACT_A, way: "Meeting", meetingId: MEET, wording: W, movedById: S2, saveKey: key["X-WCF-Save"] } }, { route: "run/host", body: { contact: CONTACT_A, id: MEET } },
+    ]);
+    // Salesforce says who runs the board, every time; and its answer has to be about the same person.
+    refuse = [403, "forbidden"];
+    expect(await run("status", { id, to: "Ended" })).toEqual([403, { error: "forbidden" }]);
+    refuse = null;
+    answerFor = CONTACT_B;
+    expect((await run("status", { id, to: "Ended" }))[0]).toBe(502);
+    const rows = (await env.DB.prepare("SELECT * FROM audit_log WHERE action = 'member.board' ORDER BY id").all<{ detail: string; outcome: string }>()).results;
+    expect(rows.map((r) => [r.outcome, r.detail])).toEqual([["ok", `ran the board: attend, Present, ${MEET}`], ["ok", `ran the board: outcome, ${MEET}`], ["ok", `ran the board: motion, ${MEET}`], ["ok", `ran the board: host, ${MEET}`],
+      ["denied", `ran the board: status, Ended, ${MEET}, not saved`], ["error", `ran the board: status, Ended, ${MEET}, not saved`]]);
+    expect(JSON.stringify(rows)).not.toMatch(/HOST-KEY|secret motion|zoom\.us/);
+  });
+
+  it("writes no consent and opens none from the Secretary's pages while that switch is off, and lets them read their own draft minutes", async () => {
+    world();
+    Object.assign(roles, { secretary: true });
+    const a = await join(CONTACT_A, "ann@example.org", noConsent), h = await homeOf(a), run = async (what: string, body: unknown) => (await (await a.go(`${B}/run/${what}`, { body, headers: key })).json<{ error?: string }>()).error;
+    expect(await run("motion", { way: "Written", wording: "RESOLVED, sample" })).toBe("consent_off");
+    expect(await run("open", { id: await makeRef(noConsent, CONTACT_A, CONSENT) })).toBe("consent_off");
+    expect(calls).toEqual([]);
+    expect(await run("open", { id: await makeRef(noConsent, CONTACT_A, MOT) })).toBeUndefined();
+    expect((await a.go(`${B}/meeting/${h.meetings[0].id}/minutes.pdf`)).headers.get("content-type")).toBe("application/pdf");
   });
 
   it("shows no written consent while that switch is off, and never the Secretary's draft minutes", async () => {
