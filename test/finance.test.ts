@@ -4,8 +4,8 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { json, outside } from "./member-helpers";
+import { todayEt } from "../worker/development";
 import { cleanReceived, withShop } from "../worker/finance";
-import { todayEt } from "../worker/mock";
 import { isPeriod, periodMonths, running, sum, totals, type Received } from "../src/lib/finance";
 import type { WooOrder } from "../worker/woo";
 
