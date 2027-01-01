@@ -6,7 +6,8 @@
  * for Resiliency graduates only.
  *
  *   GET  /services/apexrest/wcfmemberevents/v1/me?contact=<Contact Id>
- *        This person's first name, and whether WCF has them in a program. The app shows program pages only then.
+ *        This person's first name, and whether WCF has them in a program. The app shows program pages only then. And where
+ *        they are with a service dog application that isn't sent yet: started, or asked (WCF waits for one from them).
  *   GET  /services/apexrest/wcfmemberevents/v1/events?contact=<Contact Id>
  *        Upcoming events shown in the app, and whether this person is signed up for each.
  *   POST /services/apexrest/wcfmemberevents/v1/events    {"contact","event","going","terms","wording":null|"..."}
@@ -135,8 +136,25 @@ global without sharing class WCF_MemberEvents {
     static Map<String, Object> me(Id cid) {
         Boolean program = inProgram(cid);
         if (program == null) return null;
-        Contact c = [SELECT FirstName FROM Contact WHERE Id = :cid];
-        return new Map<String, Object>{ 'contactId' => cid, 'firstName' => c.FirstName, 'program' => program, 'outreach' => WCF_OutreachVolunteers.active(cid) };
+        Contact c = [SELECT FirstName, Email FROM Contact WHERE Id = :cid];
+        return new Map<String, Object>{ 'contactId' => cid, 'firstName' => c.FirstName, 'program' => program, 'outreach' => WCF_OutreachVolunteers.active(cid),
+            'application' => application(c, program) };
+    }
+
+    /**
+     * Their service dog application, while there is one to send: 'started' = a draft is saved in the app. 'asked' = nothing yet, they are in no
+     * program, and WCF waits for one from them: staff wrote to them about applying (the people whose application on the old website was lost),
+     * or holds an unused fee code made out to their email address. null = neither. It only shapes their Home and menu: anyone may apply.
+     */
+    @TestVisible static String application(Contact c, Boolean program) {
+        if (![SELECT Id FROM WCF_App_Draft__c WHERE Contact__c = :c.Id AND Status__c IN (:WCF_MemberApplication.DRAFT, :WCF_MemberApplication.PAYING) LIMIT 1].isEmpty()) return 'started';
+        if (program) return null;
+        if (![SELECT Id FROM WCF_Outreach__c WHERE Contact__c = :c.Id AND Reason__c = 'Service Dog Application' LIMIT 1].isEmpty()) return 'asked';
+        if (String.isBlank(c.Email)) return null;
+        String email = c.Email.toLowerCase(), has = '%' + email.replace('_', '\\_').replace('%', '\\%') + '%';
+        for (Fee_Waiver_Code__c w : [SELECT Issued_To__c, Expires_On__c FROM Fee_Waiver_Code__c WHERE Status__c = 'Available' AND Issued_To__c LIKE :has LIMIT 20])
+            if ((w.Expires_On__c == null || w.Expires_On__c >= Date.today()) && w.Issued_To__c.toLowerCase().split('[\\s,;:<>()]+').contains(email)) return 'asked';
+        return null;
     }
 
     /**

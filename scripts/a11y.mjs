@@ -1273,6 +1273,11 @@ const memberSteps = (t) => [
     // Its chat too: the next step signs in as someone else, and a request still on its way would then send this page to the sign-in page.
     await t.page.waitForSelector("main .board-chat");
   }],
+  ["/member (someone in no program whom WCF asked to apply for a service dog)", async () => {
+    await t.go("/api/member/sample/applicant");
+    await t.page.waitForSelector("text=Your service dog application");
+    await t.page.waitForFunction(() => !document.body.textContent.includes("Loading"));
+  }],
   ["/member (a volunteer's or donor's home)", async () => {
     await t.go("/api/member/sample/supporter");
     await t.page.waitForSelector(".event-cards");

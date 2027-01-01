@@ -260,8 +260,13 @@ Sandbox (LetterFix) first; Production only after sign-off.
   - `POST try` saves the whole application and takes it back, before the card page opens: 409 `cant_save` names the questions.
     It stays at "Registration Started", so no email, outreach or job starts from it. `POST stuck` marks a paid one that won't
     save (`WCF_App_Draft__c.Stuck_Since__c`, `Stuck_Why__c`); going in clears it. `WCF_AppTodo` lists those for service dog staff.
+    `POST refused` marks one nobody paid for in the same two fields, still a draft: sent with a waiver code, or tried before the card page, and refused over no question the app can name.
   - Two windows on one application: each change names its window and the newest copy it knew (`tab`, `seen`), kept as `WCF_App_Draft__c.Revision__c`.
     An older window gets 409 `changed`. A call that names no window is taken as before.
+- `classes/WCF_FeeWaiverService.cls` + `WCF_FeeWaiverServiceTest.cls` — spends a waiver code when an application is saved, from the app or a web form (called by
+  the org's `WCF_ProgramTrigger`, which isn't in this repo). It runs in system mode, written out: at API version 67 and later Apex works as the signed-in user
+  unless told otherwise, and the app's service user can open no record, so every application sent from the app with a code was refused (found Dec 31 2026).
+  Check any class or trigger on `WCF_Program__c` that is saved at 67 or later the same way. Deploy it with or before `WCF_MemberApplication`, whose test sends one as that user.
 - `classes/WCF_MemberApplicationReports.cls` — sends the full PDF report for those applications every 15 minutes.
   An administrator starts it once: `WCF_ApplicationReportSchedule.start();` That schedule class names no other class on
   purpose: Salesforce refuses to deploy any class a scheduled job depends on.
@@ -1053,6 +1058,8 @@ Anyone can have an account, not only people in a program, and people in a progra
   sharing`, Contact always from the app's session). Replaces `WCF_MemberCommunity`, which was for graduates only.
   - `GET me`: first name, and `program`: whether WCF has them in a program, now or before (an interest form or status, an
     intake invitation, a check-in result, a class, an application, a dog). The app shows program pages only then.
+    `application`: `started` while a service dog application is saved and not sent; `asked` for someone in no program who has a
+    "Service Dog Application" follow-up, or an unused fee code made out to their email address. It only shapes their Home and menu.
   - `GET events`: up to 20 active Campaigns that haven't ended. Record type `Volunteers_Campaign` (the ones Form 32 offers)
     shows by itself unless `App_Listing__c` is Hidden or Private; `Event` and `Fundraising` show only when staff chose Show
     or Featured; no other record type ever shows. A volunteer event's `Description` is used when nothing is written for the

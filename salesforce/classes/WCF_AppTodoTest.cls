@@ -141,9 +141,23 @@ private class WCF_AppTodoTest {
         };
         Map<String, Object> d = listFor(WCF_AppTestRoles.staff('todopaid', new List<String>{ WCF_AppTestRoles.APP })), row = only(d, 'paidApps');
         System.assertEquals('Ann TodoReady', row.get('who'));
+        System.assertEquals(true, row.get('paid'));
         System.assertEquals('Invalid email address: Vet Email', row.get('why'));
         System.assertEquals(String.valueOf(WCF_AppApi.todayEt().addDays(-1)), row.get('since'));
         System.assert(!JSON.serialize(d).contains('private answer') && !JSON.serialize(d).contains('cs_test'), 'never an answer or the payment');
+    }
+
+    @IsTest static void anApplicationThatCantBeSentIsListedToo() {
+        Contact c = [SELECT Id FROM Contact WHERE LastName = 'TodoReady' LIMIT 1], other = [SELECT Id FROM Contact WHERE LastName = 'TodoNeeded' LIMIT 1];
+        insert new List<WCF_App_Draft__c>{
+            new WCF_App_Draft__c(Contact__c = c.Id, Key__c = 'todo:4', Status__c = 'Draft', Answers__c = '{"why":"A private answer"}', Stuck_Since__c = System.now(), Stuck_Why__c = 'Cannot insert update activate entity'),
+            new WCF_App_Draft__c(Contact__c = other.Id, Key__c = 'todo:5', Status__c = 'Draft')   // still filling it in
+        };
+        Map<String, Object> d = listFor(WCF_AppTestRoles.staff('todorefused', new List<String>{ WCF_AppTestRoles.APP })), row = only(d, 'paidApps');
+        System.assertEquals('Ann TodoReady', row.get('who'));
+        System.assertEquals(false, row.get('paid'), 'no fee was taken');
+        System.assertEquals('Cannot insert update activate entity', row.get('why'));
+        System.assert(!JSON.serialize(d).contains('private answer'));
     }
 
     @IsTest static void aReportedPostWaitsAgain() {

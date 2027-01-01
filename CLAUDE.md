@@ -67,10 +67,12 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   `WCF_DogApplicationForm` static resource are in that org. Answers to the form's health part live in `WCF_Application_Health__c` and never go in emails or summaries.
 - The application is done in the app, not on the website (Seth, Dec 31 2026: "the dog application will come off of the website and be a part of the app"). Its menu line, "Service dog", is for everyone coming into the
   Resiliency Program until WCF matches them with a dog: "people who are not confirmed should just see the application". Then My dog and its pages take its place (`applyOnly`, `offered` in `src/lib/member-menu.ts`).
-  A volunteer or donor has no such line, and nobody does where `MEMBER_APPLY` is off. Signed out, `/member/apply` says to sign in, and that someone new starts with the short interest form on the website.
+  A volunteer or donor has the line only once they started an application, or WCF asked them for one (`application` in `/api/member/me`); then it is first on their Home too. Nobody has it where `MEMBER_APPLY` is off. Signed out, `/member/apply` says to sign in, and that someone new starts with the short interest form on the website.
 - The fee (Seth, Dec 28 2026): cards only, phone wallets included, so a payment works or fails at once. The application is saved as a trial and taken back before the card
   page opens, so a refusal shows, with its question, before any money moves. One that still won't save after paying is tried every 10 minutes, listed under Everything waiting
   (`paidApps`, Service dog) and emailed to `STAFF_ALERT_TO` within the hour, naming nobody. Its reason is what Salesforce refused, never an answer or which health question.
+  So is one refused with a fee code or before paying, when no question can be named to the person: nothing is charged, and it stays theirs to send. Whatever a send sets off in Salesforce runs as the app's service
+  user, who can open no record: any class it reaches says `SYSTEM_MODE` and has a test run as that user (`WCF_FeeWaiverService`, Dec 31 2026).
 - The fee recorded is what the card page showed and the person paid, also when the fee has changed since; the new one is for the next card page (Seth, Dec 28 2026). The application open in two
   windows: the newest saved copy wins, and the older one is told and saves nothing until it opens the newest (`WCF_App_Draft__c.Revision__c`, `AppWindow`). A new route that changes the draft names its window too.
 - **Application review** (`/service-dog/application/:id`, `worker/dog-review.ts`, Apex `WCF_AppDogReview`): staff read an application and log

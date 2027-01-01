@@ -201,6 +201,30 @@ private class WCF_MemberApplicationTest {
         refused(409, 'already', post('save', one.Id, new Map<String, Object>{ 'answers' => a }));
     }
 
+    /** As the app itself: a user with permission set WCF_Member_Service and nothing else. Everything a send sets off has to work for it (Dec 31 2026). */
+    @IsTest static void theAppsOwnUserSendsOneWithAWaiverCode() {
+        Contact one = who('MemberAppOne');
+        Map<String, Object> a = answers(), r;
+        a.put('waiverCode', 'ZZ-TEST-GOOD');
+        User app = WCF_AppTestRoles.account('applyapp', WCF_AppTestRoles.minimumAccess(), new List<String>{ 'WCF_Member_Service' });
+        Test.startTest();
+        System.runAs(app) {
+            ok(upload(one.Id, 'dd214', 'pdf', 'service'));
+            ok(post('save', one.Id, new Map<String, Object>{ 'answers' => a }));
+            System.assertEquals('valid', post('waiver', one.Id, new Map<String, Object>{ 'code' => 'ZZ-TEST-GOOD' }).get('waiver'));
+            r = post('submit', one.Id, signed(a, new List<String>{ 'dd214' }));
+        }
+        Test.stopTest();
+        ok(r);
+        System.assertEquals('submitted', r.get('status'));
+        WCF_Program__c p = programOf(one.Id);
+        System.assertEquals(true, p.Fee_Waived__c);
+        Fee_Waiver_Code__c w = [SELECT Status__c, Used_By__c, Application__c FROM Fee_Waiver_Code__c WHERE Code__c = 'ZZ-TEST-GOOD'];
+        System.assertEquals('Used', w.Status__c);
+        System.assertEquals(one.Id, w.Used_By__c);
+        System.assertEquals(p.Id, w.Application__c);
+    }
+
     @IsTest static void healthAnswersStayInTheirOwnRecord() {
         Contact one = who('MemberAppOne');
         ok(post('save', one.Id, new Map<String, Object>{ 'answers' => answers() }));
@@ -363,6 +387,30 @@ private class WCF_MemberApplicationTest {
         ok(post('stuck', one.Id, new Map<String, Object>{ 'ref' => 'cs_test_zz1', 'why' => 'Late' }));
         System.assertEquals('submitted', state(one.Id).get('status'));
         System.assertEquals(0, ((List<Object>) send('GET', 'paying', null, null).get('stuck')).size());
+    }
+
+    @IsTest static void oneThatCantBeSentIsMarkedForStaffUntilItIs() {
+        Contact one = who('MemberAppOne');
+        Map<String, Object> why = new Map<String, Object>{ 'why' => 'Cannot insert update activate entity' };
+        ok(post('refused', one.Id, why));
+        System.assertEquals('none', state(one.Id).get('status'), 'nothing to mark before there is a draft');
+        ok(post('save', one.Id, new Map<String, Object>{ 'answers' => answers() }));
+        ok(post('refused', one.Id, why));
+        WCF_App_Draft__c d = [SELECT Id, Status__c, Stuck_Since__c, Stuck_Why__c FROM WCF_App_Draft__c WHERE Contact__c = :one.Id];
+        System.assertEquals(WCF_MemberApplication.DRAFT, d.Status__c, 'still theirs to change and send');
+        System.assertNotEquals(null, d.Stuck_Since__c);
+        System.assertEquals('Cannot insert update activate entity', d.Stuck_Why__c);
+        Map<String, Object> waiting = send('GET', 'paying', null, null);
+        System.assertEquals(1, ((List<Object>) waiting.get('refused')).size());
+        System.assertEquals(0, ((List<Object>) waiting.get('stuck')).size(), 'nobody paid');
+        // The card page opens after all: it isn't refused any more.
+        Map<String, Object> b = signed(answers(), new List<String>());
+        b.put('ref', 'cs_test_zz2');
+        ok(post('pay', one.Id, b));
+        System.assertEquals(null, state(one.Id).get('stuckSince'));
+        ok(post('refused', one.Id, why));
+        System.assertEquals(null, state(one.Id).get('stuckSince'), 'one waiting on a payment has its own mark');
+        System.assertEquals(0, ((List<Object>) send('GET', 'paying', null, null).get('refused')).size());
     }
 
     @IsTest static void finishesAnApplicationTheOldFormStarted() {
