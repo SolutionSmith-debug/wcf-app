@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../lib/api";
+import { dueDate } from "../lib/format";
+import { useMyTrack } from "../lib/my-track";
 import { onLink } from "../lib/router";
 import type { FindData } from "../lib/tools-types";
+import { offered } from "../lib/tracks";
 import { useLiveSearch } from "../lib/useLiveSearch";
 import { Icon } from "./Icon";
 import { Hit, whyFound } from "./PersonFind";
@@ -29,7 +32,7 @@ function typingIn(t: EventTarget | null): boolean {
 
 /**
  * The quick search key: Ctrl+K (Cmd+K on a Mac) or "/" from any staff page, or the Search button in the header.
- * People, cohorts and dogs by name from Salesforce, and the app's own pages. The search text is sent in a POST body,
+ * People, cohorts, dogs and events by name from Salesforce, and the app's own pages. The search text is sent in a POST body,
  * never in an address.
  */
 export function QuickFind({ pages }: { pages: { href: string; label: string }[] }) {
@@ -42,6 +45,8 @@ export function QuickFind({ pages }: { pages: { href: string; label: string }[] 
   const data = answer?.data ?? null, err = answer?.err ?? null, shown = answer?.q ?? "";
   const [slash, setSlash] = useState(slashAllowed);
   const ids = useId();
+  // A dog has its own page for whoever looks after dogs. Other staff open the person it is with.
+  const dogPages = offered(useMyTrack(), "dogs");
 
   const show = useCallback(() => {
     const d = dialog.current;
@@ -102,13 +107,13 @@ export function QuickFind({ pages }: { pages: { href: string; label: string }[] 
   const lower = term.toLowerCase();
   // One letter finds pages with a word that starts with it; more find any part.
   const pageHits = !term ? [] : pages.filter((p) => { const l = p.label.toLowerCase(); return lower.length === 1 ? l.split(/[^\p{L}\p{N}]+/u).some((w) => w.startsWith(lower)) : l.includes(lower); });
-  const total = data ? data.people.length + data.cohorts.length + data.dogs.length : 0;
+  const total = data ? data.people.length + data.cohorts.length + data.dogs.length + data.events.length : 0;
   const said = !term
     ? ""
     : busy ? "Searching…"
     : err ? ""
     : data ? (total + pageHits.length === 0 ? "No matches." : [
-      plural(data.people.length, "person", "people"), plural(data.cohorts.length, "cohort"), plural(data.dogs.length, "dog"), plural(pageHits.length, "page"),
+      plural(data.people.length, "person", "people"), plural(data.cohorts.length, "cohort"), plural(data.dogs.length, "dog"), plural(data.events.length, "event"), plural(pageHits.length, "page"),
     ].join(", ") + ".") : "";
 
   return (
@@ -124,7 +129,7 @@ export function QuickFind({ pages }: { pages: { href: string; label: string }[] 
             <button type="button" className="link-btn" onClick={hide}>Close</button>
           </div>
           <form role="search" onSubmit={(e) => { e.preventDefault(); if (err) now(); else results.current?.querySelector<HTMLAnchorElement>("a[href]")?.focus(); }}>
-            <label htmlFor={`${ids}-q`} className="find-label">Name, email or phone, a cohort, a dog, or a page</label>
+            <label htmlFor={`${ids}-q`} className="find-label">Name, email or phone, a cohort, a dog, an event, or a page</label>
             <input
               ref={input} id={`${ids}-q`} type="search" value={q} maxLength={80} autoComplete="off" spellCheck={false}
               onChange={(e) => setQ(e.target.value)} aria-describedby={`${ids}-hint`}
@@ -164,11 +169,25 @@ export function QuickFind({ pages }: { pages: { href: string; label: string }[] 
               <Group title="Dogs">
                 {data.dogs.map((d) => (
                   <li key={d.id}>
-                    {d.handlerId
+                    {dogPages
+                      ? <><a className="link-btn" href={`/service-dog/dogs/${d.id}`} onClick={go}>{d.name}</a>{d.handlerId
+                        ? <><span className="find-meta">with</span> <a className="link-btn" href={`/person/${d.handlerId}`} onClick={go}>{d.handlerName}</a></>
+                        : <span className="find-meta">not placed</span>}</>
+                      : d.handlerId
                       ? <><a className="link-btn" href={`/person/${d.handlerId}`} onClick={go}>{d.name}</a><span className="find-meta">with {d.handlerName}</span></>
                       : d.salesforceUrl
                         ? <><a className="link-btn" href={d.salesforceUrl} target="_blank" rel="noopener noreferrer">{d.name}<span className="sr-only"> (opens Salesforce in a new tab)</span></a><span className="find-meta">not placed · Salesforce</span></>
                         : <span>{d.name}</span>}
+                  </li>
+                ))}
+              </Group>
+            )}
+            {data && data.events.length > 0 && (
+              <Group title="Events">
+                {data.events.map((e) => (
+                  <li key={e.id}>
+                    <a className="link-btn" href={`/event-signups/${e.id}`} onClick={go}><Hit text={e.name} q={shown} /></a>
+                    {e.start && <span className="find-meta">{dueDate(e.start)}</span>}
                   </li>
                 ))}
               </Group>

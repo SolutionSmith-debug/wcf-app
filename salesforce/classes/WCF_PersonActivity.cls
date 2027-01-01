@@ -14,7 +14,7 @@ public with sharing class WCF_PersonActivity {
     /** Campaigns that are events people go to. Mailing lists and fundraising campaigns are not. */
     static final Set<String> EVENT_TYPES = new Set<String>{ 'Volunteers_Campaign', 'Event' };
 
-    static final String PRIVATE_EVENT = 'Private';
+    public static final String PRIVATE_EVENT = 'Private';
 
     /** Which of these events are marked Private. The system looks, because most staff can't read the mark itself. */
     without sharing class Marks {
@@ -39,13 +39,13 @@ public with sharing class WCF_PersonActivity {
             if (hidden.contains(m.CampaignId)) continue;
             String name = m.Campaign == null || m.Campaign.Name == null ? 'an event' : m.Campaign.Name;
             if (WCF_AppEvents.INVITED.contains(m.Status)) {
-                out.add(new WCF_AppTools.Entry(WCF_AppTools.atTime(m.CreatedDate), 'volunteer', 'Invited to ' + name, null, null));
+                out.add(new WCF_AppTools.Entry(WCF_AppTools.atTime(m.CreatedDate), 'volunteer', 'Invited to ' + name, null, null).opens('event', m.CampaignId));
                 continue;
             }
             Boolean canceled = m.Status == WCF_AppEvents.CANCELED;
-            out.add(new WCF_AppTools.Entry(WCF_AppTools.atTime(m.CreatedDate), 'volunteer', 'Signed up for ' + name, canceled ? 'Canceled' : null, null));
+            out.add(new WCF_AppTools.Entry(WCF_AppTools.atTime(m.CreatedDate), 'volunteer', 'Signed up for ' + name, canceled ? 'Canceled' : null, null).opens('event', m.CampaignId));
             if (canceled || m.Campaign == null || m.Campaign.StartDate == null || m.Campaign.StartDate < today) continue;
-            WCF_AppTools.Entry e = new WCF_AppTools.Entry(WCF_AppTools.atDay(m.Campaign.StartDate), 'volunteer', name, 'Signed up', null);
+            WCF_AppTools.Entry e = new WCF_AppTools.Entry(WCF_AppTools.atDay(m.Campaign.StartDate), 'volunteer', name, 'Signed up', null).opens('event', m.CampaignId);
             e.upcoming = true;
             out.add(e);
         }

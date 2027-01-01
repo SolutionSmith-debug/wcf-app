@@ -5,6 +5,7 @@ import { HIGH_RISK, isLate, lastDate, mostUrgentFirst, reasonWords, statusWords 
 import { ago, dueDate, shortDate, todayEt } from "../lib/format";
 import { initials } from "../lib/photo";
 import { classWords, standing, stepsLine, type Fact } from "../lib/standing";
+import { onLink } from "../lib/router";
 import { mayTake } from "../lib/tracks";
 import { LinkCaution } from "../components/LinkCaution";
 import { LoadError } from "../components/LoadError";
@@ -83,7 +84,8 @@ export function PersonPage({ id }: { id: string }) {
 
       {approve && account}
 
-      <Standing tracks={tracks} facts={timeline.data || timeline.err ? standing(timeline.data, tracks) : null} />
+      <Standing tracks={tracks} facts={timeline.data || timeline.err ? standing(timeline.data, tracks) : null}
+        giving={timeline.data?.events.some((e) => e.kind === "gift") ? p.id : null} />
 
       <DoctorPanel key={`doctor-${p.id}`} personId={p.id} offer={tracks.some((t) => t.key === "resiliency")} />
 
@@ -126,14 +128,15 @@ function PersonFace({ id, name, has }: { id: string; name: string; has: boolean 
 }
 
 /** Where they stand, one line for each program with its steps folded behind it. Nothing at all when nothing is on file. */
-function Standing({ tracks, facts }: { tracks: PersonTrack[]; facts: Fact[] | null }) {
-  if (tracks.length === 0 && !facts?.length) return null;
+function Standing({ tracks, facts, giving }: { tracks: PersonTrack[]; facts: Fact[] | null; /** Only for the Development role: nobody else gets a gift on the timeline. */ giving: string | null }) {
+  if (tracks.length === 0 && !facts?.length && !giving) return null;
   // Volunteer hours, gifts, and a program whose checklist this person isn't shown.
   const others = (facts ?? []).filter((f) => !tracks.some((t) => t.key === f.track));
   return (
     <section className="panel" aria-labelledby="stand">
       <div className="panel-head"><h2 id="stand">Where they stand</h2></div>
       {others.length > 0 && <p className="tl-now">{others.map((f) => <span key={f.label + f.value}><strong>{f.label}:</strong> {f.value}</span>)}</p>}
+      {giving && <p className="row-actions"><a className="go" href={`/development/giving/${giving}`} onClick={onLink}>Giving history</a></p>}
       {tracks.map((t) => (
         <details key={t.key} className="fold program">
           <summary><span><strong>{t.label}:</strong> {[facts?.find((f) => f.track === t.key)?.value, stepsLine(t)].filter(Boolean).join(" · ")}</span></summary>
