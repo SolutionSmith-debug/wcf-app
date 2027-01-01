@@ -151,7 +151,7 @@ export function sampleBoardRead(what: "home" | "meeting" | "item" | "chat", me: 
     const m = meetingOf(q.id, me), { zoomId, zoomAt, ...rest } = m, inOffice = (m.inOffice as number | null) ?? directors().length;
     return {
       ...rest, ...head(m), zoomOld: !!zoomId && zoomAt !== m.startsAt, inOffice, quorumNeeded: quorum(m), quorumSet: m.quorumNeeded !== null, agenda: m.agenda.map((p) => (!sees(me) && m.minutesStatus === "Draft" ? { ...p, notes: null } : p)),
-      attendance: places.filter((p) => p.meetingId === m.id), motions: motions.filter((x) => x.meetingId === m.id).map((x) => motionFor(x, me)), replies: replies.filter((r) => r.meetingId === m.id && (sees(me) || r.seatId === me.id)),
+      attendance: places.filter((p) => p.meetingId === m.id), motions: motions.filter((x) => x.meetingId === m.id).map((x) => motionFor(x, me)), replies: replies.filter((r) => r.meetingId === m.id && (sees(me) || r.seatId === me?.id)),
       tasks: tasks.filter((t) => t.meetingId === m.id).sort(bySoon).map((t) => taskFor(t, me)), items: items.filter((i) => i.meetingId === m.id).map(itemHead), seats: seatsFor(me), roles: roles(me),
     };
   }

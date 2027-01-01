@@ -12,6 +12,7 @@ import { agendaOf, clean, dayOf, readRef, reveal, conceal, shapeMeeting, shapeMo
 import { resetBoardMeetings } from "../worker/board-meetings-sample";
 import { boardAccountsOpen, boardWrittenOpen } from "../worker/board-open";
 import { guestRoom } from "../worker/class-call";
+import { todayEt } from "../worker/time";
 import { call, cookieFrom, makeEnv, pdfWords } from "./helpers";
 import { Browser, json } from "./member-helpers";
 
@@ -375,7 +376,7 @@ describe("one made-up meeting, from its first draft to approved minutes", () => 
     expect(await act(two, "reply", { ref: t.id, version: 1, answer: "Correction", note: "It was a Sunday." })).toBe("ok");
     expect([await waits(chair), (await m(chair)).replies.length, (await m(trustee)).replies.length]).toEqual([["minutes", "correct"], 1, 0]);
     // Approving elsewhere, filing and the outcome are the Secretary's.
-    const ok = { on: new Date().toISOString().slice(0, 10), basis: "The next meeting, on paper" };
+    const ok = { on: todayEt(), basis: "The next meeting, on paper" };
     expect(await step(chair, "approved", { id, ...ok })).toBe("403 forbidden");
     expect(await step(sec, "approved", { id: s.id, ...ok })).toBe(s.id);
     expect([await waits(chair), await waits(sec)]).toEqual([[], ["file"]]);

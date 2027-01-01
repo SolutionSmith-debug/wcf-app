@@ -1589,6 +1589,10 @@ anyone editing records in Salesforce.
   `WCF_Board_Item__c.Meeting__c` and `Save_Key__c`; `WCF_Board_Seat__c.Contact__c`, `App_Open__c` and `Chat_Seen_At__c`. No permission set opens any of them.
 - `classes/WCF_BoardMeetings.cls` has the rules and runs in system mode; its triggers refuse a change that doesn't come through it. `WCF_AppBoardMeetings` (`/wcfapp/v1/board-meetings/*`, class access in `WCF_Board_Secretary`,
   `WCF_Board_Chair` and `WCF_Board_Responder`) checks the role first. `WCF_MemberBoard` (`/wcfmemberboard/v1/*`, class access in `WCF_Member_Service`) finds the seat from the Contact each time. `WCF_BoardMeetingsTest` covers all three.
+- The Chair and the Secretary can run meetings from their own pages, without a Salesforce login (Seth, Dec 31 2026). Their seat's `Office__c` decides, read on every call: "Chair" or "Secretary", nothing else. They go through
+  `/wcfmemberboard/v1/run/*`, the same steps as staff but opening someone's account. Nobody types in their own vote. Because that runs as the member service user, `WCF_Member_Service` and both board sets open Zoom's named credential and read
+  `UserExternalCredential`. `/owners` gives the Secretary the names of active staff, to say who carries out a decision: the one place a member's account sees staff names.
+- After this is deployed, check once as a Chair that "Set up Zoom" and "Start it on Zoom" work from their own pages: a test can't call Zoom.
 - `WCF_AppTodo` has a new area, `boardMeetings`, for the Secretary and the Chair: minutes to send, corrections to settle, signed minutes to file, outcomes to record.
 - Zoom goes through `WCF_ZoomApi`. The meeting has no registration, so Zoom emails nobody.
 - Deploy order: the seven objects and the new fields, `WCF_Board`, `WCF_BoardMeetings`, `WCF_AppBoardMeetings`, `WCF_MemberBoard`, `WCF_AppTodo`, the seven triggers, their tests with `WCF_AppBoardTest`, `WCF_AppTodoTest`, `WCF_AppTracksTest`
