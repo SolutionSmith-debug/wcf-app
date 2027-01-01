@@ -168,7 +168,11 @@ public without sharing class WCF_OutreachVolunteers {
         Boolean lead = o.Contact__c == null, noCall = lead ? o.Lead__r.DoNotCall == true : o.Contact__r.DoNotCall == true, noEmail = lead ? o.Lead__r.HasOptedOutOfEmail == true : o.Contact__r.HasOptedOutOfEmail == true;
         String mobile = lead ? o.Lead__r.MobilePhone : o.Contact__r.MobilePhone, phone = lead ? o.Lead__r.Phone : o.Contact__r.Phone, email = lead ? o.Lead__r.Email : o.Contact__r.Email;
         return new Map<String, Object>{ 'reason' => o.Reason__c, 'name' => lead ? o.Lead__r.Name : o.Contact__r.Name, 'phone' => noCall ? null : String.isNotBlank(mobile) ? mobile : phone, 'email' => noEmail ? null : email,
-            'noCall' => noCall, 'noEmail' => noEmail, 'message' => o.Details__c == null ? null : o.Details__c.left(2000), 'on' => day(o.Opened_On__c) };
+            'noCall' => noCall, 'noEmail' => noEmail, 'message' => words(o), 'on' => day(o.Opened_On__c) };
+    }
+    /** What the person wrote, as the volunteer reads it. Staff read the same words before they hand it over. The form's tick for a veteran or first responder stays with staff. */
+    public static String words(WCF_Outreach__c o) {
+        return o.Details__c == null ? null : o.Details__c.replaceFirst('; Veteran or first responder( \\([^)]*\\))?(?=;| \\||$)', '').left(2000);
     }
     /** Which volunteer has each of these follow-ups now: their name, for staff lists. */
     public static Map<Id, String> holders(Set<Id> outreach) {

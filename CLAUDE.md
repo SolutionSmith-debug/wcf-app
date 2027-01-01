@@ -373,7 +373,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   volunteer policies. No switch: with nobody named, nobody has it. No emails, no agent tool, no export. The log gets whose record and the step.
 - Staff can hand them a website, partner or volunteer inquiry (Seth, same day, chose "Also inquiries staff hand to them"): the volunteer sees that person's name, phone, email and message until it is done, given back or taken back, asked
   of Salesforce each time. Never anyone WCF has in a program, never another kind of follow-up: `WCF_OutreachVolunteers.staysWithStaff` decides, and staff read only "This one stays with staff", never why. The follow-up stays open for staff,
-  and what the volunteer did is a line in its history. In `/work` what they asked for is area `volunteerOutreach`: the volunteer's name only, never whom they met.
+  and what the volunteer did is a line in its history. Staff read the person's words in the hand-over form before they press the button, because they may hold something private; the form's tick for a veteran or first responder is
+  left out of what the volunteer reads (`WCF_OutreachVolunteers.words`). In `/work` what they asked for is area `volunteerOutreach`: the volunteer's name only, never whom they met.
 
 - Everyday events stay simple (Seth, Dec 23 2026): an event has Sign-ups, Check-in, and Costs and results (`/events/<id>/door`, `/costs`,
   `worker/event-plan.ts`, Apex `WCF_AppEventPlan`). Plans and tables are only for an event inside a large one; Salesforce refuses them elsewhere (`not_large`).
