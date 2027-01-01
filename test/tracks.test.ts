@@ -27,7 +27,7 @@ describe("what the menu offers", () => {
       resiliency: ["resiliency", "weeklyChecks", "documents", "dropoff"], facilitator: ["runClass"], k9: ["k9", "dogs", "dogDropoff", "dogQuestions", "dogDocuments", "handlerUploads", "handlerPractice", "training", "trainingSessions", "dogLessons"], community: ["largeEvents", "checkin", "eventSignups", "volunteers", "websiteEvents", "appEvents", "store", "communityDocuments"],
     };
     for (const t of TRACK_KEYS) {
-      for (const page of ["home", "teamChat", "calendar", "social", "work", "alerts", "time", "feedback", "summary", "people"]) expect([t, page, offered(on(t), page)]).toEqual([t, page, t !== "facilitator" || ["home", "teamChat", "time", "feedback"].includes(page)]);
+      for (const page of ["home", "teamChat", "calendar", "social", "work", "alerts", "time", "feedback", "summary", "people"]) expect([t, page, offered(on(t), page)]).toEqual([t, page, t !== "facilitator" || ["home", "teamChat", "calendar", "time", "feedback"].includes(page)]);
       for (const o of TRACK_KEYS) for (const page of own[o]) expect([t, page, offered(on(t), page)]).toEqual([t, page, o === t]);
       for (const page of ["development", "geography", "finance", "donorPages", "board", "systems", "staffAccess", "forum"]) expect([t, page, offered(on(t), page)]).toEqual([t, page, false]);
     }
@@ -41,7 +41,7 @@ describe("what the menu offers", () => {
     // By glob: the test typecheck has no JSX.
     const { menuFor } = await import.meta.glob("../src/components/Shell.tsx")["../src/components/Shell.tsx"]() as { menuFor: (m: MyTrack) => { items: { route: string }[] }[] };
     const menu = (m: MyTrack) => menuFor(m).flatMap((g) => g.items.map((x) => x.route));
-    expect(menu(on("facilitator"))).toEqual(["home", "runClass", "teamChat", "time", "feedback", "workbook"]);
+    expect(menu(on("facilitator"))).toEqual(["home", "runClass", "teamChat", "calendar", "time", "feedback", "workbook"]);
     for (const m of [NO_TRACK, on("resiliency"), on("k9"), on("community")]) expect(menu(m)).not.toContain("runClass");
   });
 

@@ -70,6 +70,7 @@ describe("quick search key", () => {
         { id: "a0TWK000001TOOLAAA", name: "Rex", handlerId: PERSON, handlerName: "Ann Example", Microchip__c: "123" },
         { id: "a0TWK000002TOOLAAA", name: "Scout", handlerId: null },
       ],
+      events: [{ id: "701WK000001TOOLAAA", name: "Pantry day", start: "2027-02-06", App_Place__c: "1 Main St" }, { id: "nope", name: "Bad" }],
       hidden: ["handlers", "made-up"],
     }) : null);
     const ck = await signIn();
@@ -84,6 +85,7 @@ describe("quick search key", () => {
         { id: "a0TWK000001TOOLAAA", name: "Rex", handlerId: PERSON, handlerName: "Ann Example", salesforceUrl: null },
         { id: "a0TWK000002TOOLAAA", name: "Scout", handlerId: null, handlerName: null, salesforceUrl: `${SFHOST}/lightning/r/Dog__c/a0TWK000002TOOLAAA/view` },
       ],
+      events: [{ id: "701WK000001TOOLAAA", name: "Pantry day", start: "2027-02-06" }],
       hidden: ["handlers"],
     });
     const sent = seen.find((s) => s.url.startsWith(`${SF}/tools/find`))!;
@@ -175,6 +177,8 @@ describe("one timeline per person", () => {
         { at: "2026-12-02", kind: "scores", title: "Not a kind" },
         { at: "2026-12-04", kind: "gift", title: "Gave $50" },
         { at: "2026-12-05", kind: "volunteer", title: "Volunteered 2 hours", detail: "Pantry day" },
+        { at: "2026-11-30", kind: "dog", title: "Matched with Rex", page: "dog", pageId: "a0TWK000001TOOLAAA" },
+        { at: "2026-11-29", kind: "dog", title: "Session", page: "notes", pageId: "a0TWK000001TOOLAAA" },
         { at: "2026-12-03", kind: "form", title: "" },
       ],
       hidden: ["emails", "nope", "hours"],
@@ -189,13 +193,15 @@ describe("one timeline per person", () => {
     const ck = await signIn();
     const r = await call(e, `${BASE}/api/tools/timeline/${PERSON}`, { cookie: ck });
     expect(r.status).toBe(200);
-    const d = await r.json<{ person: unknown; current: unknown[]; events: { at: string; title: string; kind: string }[]; hidden: string[] }>();
+    const d = await r.json<{ person: unknown; current: unknown[]; events: { at: string; title: string; kind: string; opens: unknown }[]; hidden: string[] }>();
     expect(d.person).toEqual({ id: PERSON, name: "Ann Example" });
     expect(d.current).toEqual([{ label: "Service dog", value: "Interview" }]);
     expect(d.events.map((x) => x.title)).toEqual([
       "3-Month check-in due", "Last signed in to the WCF app", "Made an account in the WCF app", "Contacted: left a message",
-      "Volunteered 2 hours", "Gave $50", "Placed in Cohort 9",
+      "Volunteered 2 hours", "Gave $50", "Placed in Cohort 9", "Matched with Rex", "Session",
     ]);
+    // A line opens one of the app's own pages, and only the kinds the app knows.
+    expect(d.events.slice(-2).map((x) => x.opens)).toEqual([{ page: "dog", id: "a0TWK000001TOOLAAA" }, null]);
     expect(d.events[2].at).toBe("2026-12-21T15:30");
     expect(JSON.stringify(d)).not.toMatch(/PCL5|61|ann@example/);
     expect(d.hidden).toEqual(["emails", "hours"]);

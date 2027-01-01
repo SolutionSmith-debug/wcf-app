@@ -138,8 +138,9 @@ export function Item({ s, rate }: { s: Step; rate?: Session }) {
       </Row>
     );
     case "booked": return (
-      <Row title={s.off ? `WCF called off: ${s.name}` : s.name} detail={s.off ? `It was set for ${whenEt(s.at)}. Pick another time.` : `${whenEt(s.at)}. ${s.how === "phone" ? "WCF will call you." : "It’s on Zoom."}`}>
-        <Go href="/member/book" about={s.name}>{s.off ? "Pick a time" : "Open"}</Go>
+      <Row title={!s.off ? s.name : s.at ? `WCF called off: ${s.name}` : `No time yet: ${s.name}`}
+        detail={s.off ? (s.at ? `It was set for ${whenEt(s.at)}. You can ask for another time.` : "WCF couldn’t set a time. Ask again with other times.") : `${whenEt(s.at)}. ${s.how === "phone" ? `${s.who ? `${s.who} from WCF` : "WCF"} will call you.` : `It’s on Zoom${s.who ? ` with ${s.who} from WCF` : ""}.`}`}>
+        <Go href="/member/book" about={s.name}>{s.off ? "Ask again" : "Open"}</Go>
       </Row>
     );
     case "notes": return (

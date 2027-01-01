@@ -26,7 +26,7 @@ global with sharing class WCF_AppTodo {
     /** Every area this class can answer for, in no special order: the app sorts them. */
     public static final List<String> AREAS = new List<String>{
         'asks', 'approvals', 'approved', 'boardActions', 'boardNotes', 'boardMeetings', 'formErrors', 'binders', 'missedSessions', 'recordings', 'weeklyChecks', 'classQuestions', 'classRecords', 'quizzes', 'dogQuestions', 'uploads', 'sessions', 'heats', 'dogReviews', 'paidApps',
-        'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck', 'registrations', 'cards', 'invoices', 'feedback', 'social', 'bookings', 'volunteerOutreach'
+        'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck', 'registrations', 'cards', 'invoices', 'feedback', 'social', 'bookings', 'meetings', 'volunteerOutreach'
     };
     /** The app's name for a track, and the custom permission of whoever manages it. */
     public static final Map<String, String> TRACK_PERMS = new Map<String, String>{
@@ -117,6 +117,7 @@ global with sharing class WCF_AppTodo {
         if (k == 'feedback') return WCF_AppFeedback.waiting();
         if (k == 'social') return WCF_AppSocial.waiting();
         if (k == 'bookings') return WCF_AppBookings.waiting();
+        if (k == 'meetings') return WCF_Schedules.waiting();
         if (k == 'volunteerOutreach') return WCF_AppOutreachVolunteers.waiting();
         if (k == 'invoices') return WCF_AppInvoices.waiting();
         return giftCheck();

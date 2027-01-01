@@ -2,13 +2,15 @@
 
 import type { SearchRow } from "./types";
 
-/** The quick search key (/ or Ctrl+K): people, cohorts and dogs by name. */
+/** The quick search key (/ or Ctrl+K): people, cohorts, dogs and events by name. */
 export interface FindData {
   query: string;
   people: SearchRow[];
   cohorts: { id: string; name: string; status: string | null; start: string | null }[];
   /** handlerId: the person the dog is with now (open or pending placement). Without one, salesforceUrl opens the dog in Salesforce. */
   dogs: { id: string; name: string; handlerId: string | null; handlerName: string | null; salesforceUrl: string | null }[];
+  /** Only for staff who have the Event sign-ups page. Never a Private one. */
+  events: { id: string; name: string; start: string | null }[];
   /** Parts this user can't read in Salesforce (left out, not an error). */
   hidden: string[];
 }
@@ -31,8 +33,12 @@ export interface SinceData {
 export const TIMELINE_KINDS = ["form", "checkin", "class", "dog", "outreach", "email", "volunteer", "gift", "account"] as const;
 export type TimelineKind = (typeof TIMELINE_KINDS)[number];
 /** at: Eastern local time "YYYY-MM-DDTHH:MM", or a day "YYYY-MM-DD". */
+/** The app's own pages a line on the timeline can open. */
+export const TIMELINE_PAGES = ["dog", "application", "session", "event"] as const;
+export type TimelinePage = (typeof TIMELINE_PAGES)[number];
 export interface TimelineEvent {
   at: string; kind: TimelineKind; title: string; detail: string | null; by: string | null; upcoming: boolean; cohortId: string | null;
+  opens: { page: TimelinePage; id: string } | null;
 }
 export interface TimelineData {
   asOf: string;

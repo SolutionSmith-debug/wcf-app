@@ -1,18 +1,19 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
-  BOOKING_HOW_LABEL, BOOKING_LENGTHS, BOOKING_MAX, BOOKING_TRACK_LABEL, BOOKING_WHO, BOOKING_WHO_LABEL, WEEK, hoursProblem, hoursText, isTrack, momentText,
-  type BookingHow, type BookingSetup, type BookingTrack, type BookingWho, type ClosedTime, type Hours, type KindForm, type StaffKind,
+  BOOKING_HOW_LABEL, BOOKING_LENGTHS, BOOKING_MAX, BOOKING_TRACK_LABEL, BOOKING_WHO, BOOKING_WHO_LABEL, isTrack,
+  type BookingHow, type BookingSetup, type BookingTrack, type BookingWho, type KindForm, type StaffKind,
 } from "../../lib/booking";
 import { bookingsApi, calendarError, momentIn } from "../../lib/calendar-api";
 import { todayEt } from "../../lib/format";
+import { awayText } from "../../lib/schedule";
 import { useData } from "../../lib/useData";
 import { LoadError } from "../LoadError";
 import { Said } from "../Said";
 import { Section } from "../Section";
 
 /**
- * What members can book, when, and the times nobody can. Any admin sets up the kinds; whoever works with a track's bookings can close
- * times for it. Salesforce checks both again.
+ * What members can ask for, and the times nobody takes calls. Any admin sets up the kinds; whoever works with a track's bookings can close
+ * times for it. Who takes calls, and when, is each person's own (My hours). Salesforce checks all of it again.
  */
 export function BookingSetupTab() {
   const { data, err, retry } = useData(bookingsApi.setup, "booking-setup", { text: calendarError });
@@ -23,7 +24,7 @@ export function BookingSetupTab() {
   return (
     <>
       <Said text={said} />
-      <Section id="kinds" title="What members can book" count={s.kinds.length} hint={s.admin ? "Each kind has its own length, open hours and people who can book it. Two bookings for the same team are never at the same time." : "An admin sets these up."}>
+      <Section id="kinds" title="What members can book" count={s.kinds.length} hint={s.admin ? "Members pick one of these and say which times of the week work for them. When each of you takes calls is under My hours." : "An admin sets these up."}>
         {s.kinds.length === 0 && edit !== "new" && <p className="empty">Nothing yet, so members can&rsquo;t book anything.</p>}
         {s.kinds.length > 0 && (
           <ul className="booked staff">
@@ -34,8 +35,6 @@ export function BookingSetupTab() {
                     <h3>{k.name}{!k.on && <span className="tag">Off</span>}</h3>
                     {k.about && <p>{k.about}</p>}
                     <p className="row-meta">{k.minutes} minutes. {BOOKING_HOW_LABEL[k.how]}. {BOOKING_WHO_LABEL[k.who]}. {BOOKING_TRACK_LABEL[k.track]} bookings.</p>
-                    <p>{hoursText(k.hours) || "No open hours yet."}</p>
-                    <p className="row-meta">{noticeText(k.notice)} Up to {k.ahead} days ahead.</p>
                     {s.admin && <p className="row-actions"><button type="button" className="btn-line" onClick={() => { setSaid(null); setEdit(k.id); }}>Change<span className="sr-only"> {k.name}</span></button></p>}
                   </>
                 )}
@@ -51,30 +50,21 @@ export function BookingSetupTab() {
   );
 }
 
-const noticeText = (h: number): string => (h === 0 ? "Can be booked right up to the time." : h % 24 === 0 ? `Booked at least ${h / 24} ${h === 24 ? "day" : "days"} before.` : `Booked at least ${h} ${h === 1 ? "hour" : "hours"} before.`);
-const NOTICE = [0, 2, 4, 12, 24, 48, 72, 168], AHEAD = [7, 14, 21, 30, 45, 60];
-const around = (list: readonly number[], now: number): number[] => (list.includes(now) ? [...list] : [...list, now].sort((a, b) => a - b));
-
 function KindEditor({ kind, tracks, onSaved, onCancel }: { kind: StaffKind | null; tracks: BookingTrack[]; onSaved: (s: BookingSetup, text: string) => void; onCancel: () => void }) {
   const id = useId(), first = useRef<HTMLInputElement>(null);
-  const [f, setF] = useState<KindForm>(kind ?? { name: "", about: "", track: tracks[0] ?? "leadership", who: "everyone", how: "phone", link: "", minutes: 30, hours: [], notice: 24, ahead: 30, on: true });
+  const [f, setF] = useState<KindForm>(kind ?? { name: "", about: "", track: tracks[0] ?? "leadership", who: "everyone", how: "phone", minutes: 30, on: true });
   const [busy, setBusy] = useState(false), [bad, setBad] = useState<string | null>(null);
   useEffect(() => first.current?.focus(), []);
   const set = (part: Partial<KindForm>) => setF((x) => ({ ...x, ...part }));
-  const row = (n: number, part: Partial<Hours>) => set({ hours: f.hours.map((h, i) => (i === n ? { ...h, ...part } : h)) });
-  const addRow = () => {
-    const last = f.hours[f.hours.length - 1];
-    set({ hours: [...f.hours, last ? { ...last, day: (last.day % 7) + 1 } : { day: 1, from: "09:00", to: "12:00" }] });
-  };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const name = f.name.trim(), wrong = !name ? "Give it a name." : f.how === "zoom" && !f.link.trim() ? "Paste the Zoom link people join with." : f.on && f.hours.length === 0 ? "Add the hours it can be booked, or switch it off for now." : hoursProblem(f.hours, f.minutes);
-    if (wrong) return setBad(wrong);
+    const name = f.name.trim();
+    if (!name) return setBad("Give it a name.");
     setBusy(true);
     setBad(null);
     try {
-      const { name: _n, about, track, who, how, link, minutes, hours, notice, ahead, on } = f;
-      onSaved(await bookingsApi.kind(kind?.id ?? null, kind?.rev ?? null, { name, about: about.trim(), track, who, how, link: how === "zoom" ? link.trim() : "", minutes, hours, notice, ahead, on }), kind ? `${name} is saved. Bookings made before stay as they are.` : `${name} is added.`);
+      const { about, track, who, how, minutes, on } = f;
+      onSaved(await bookingsApi.kind(kind?.id ?? null, kind?.rev ?? null, { name, about: about.trim(), track, who, how, minutes, on }), kind ? `${name} is saved. Bookings made before stay as they are.` : `${name} is added.`);
     } catch (x) {
       setBad(calendarError(x));
       setBusy(false);
@@ -111,36 +101,7 @@ function KindEditor({ kind, tracks, onSaved, onCancel }: { kind: StaffKind | nul
           <select id={`${id}-h`} value={f.how} disabled={busy} onChange={(e) => set({ how: e.target.value as BookingHow })}><option value="phone">WCF calls them</option><option value="zoom">Zoom</option></select>
         </div>
       </div>
-      {f.how === "zoom" && (
-        <div className="field">
-          <label htmlFor={`${id}-l`}>Zoom link people join with</label>
-          <p className="hint" id={`${id}-lh`}>Everyone who books this gets the same link, so turn on the waiting room in Zoom.</p>
-          <input id={`${id}-l`} type="url" maxLength={255} value={f.link} disabled={busy} aria-describedby={`${id}-lh`} onChange={(e) => set({ link: e.target.value })} />
-        </div>
-      )}
-      <fieldset className="hours">
-        <legend>Open hours, every week <span className="opt">(Eastern time)</span></legend>
-        {f.hours.map((h, n) => (
-          <div key={n} className="hours-row">
-            <label><span className="sr-only">Row {n + 1}: </span>Day<select value={h.day} disabled={busy} onChange={(e) => row(n, { day: Number(e.target.value) })}>{WEEK.map((d, i) => <option key={d} value={i + 1}>{d}</option>)}</select></label>
-            <label><span className="sr-only">Row {n + 1}: </span>From<input type="time" value={h.from} disabled={busy} onChange={(e) => row(n, { from: e.target.value })} /></label>
-            <label><span className="sr-only">Row {n + 1}: </span>To<input type="time" value={h.to} disabled={busy} onChange={(e) => row(n, { to: e.target.value })} /></label>
-            <button type="button" className="link-btn" disabled={busy} onClick={() => set({ hours: f.hours.filter((_, i) => i !== n) })}>Take off<span className="sr-only"> row {n + 1}</span></button>
-          </div>
-        ))}
-        {f.hours.length < BOOKING_MAX.windows && <p><button type="button" className="btn-line" disabled={busy} onClick={addRow}>Add hours</button></p>}
-      </fieldset>
-      <div className="cal-two">
-        <div className="field">
-          <label htmlFor={`${id}-o`}>Notice you need</label>
-          <select id={`${id}-o`} value={f.notice} disabled={busy} onChange={(e) => set({ notice: Number(e.target.value) })}>{around(NOTICE, f.notice).map((h) => <option key={h} value={h}>{h === 0 ? "None" : h < 24 ? `${h} hours` : h === 24 ? "1 day" : h % 24 === 0 ? `${h / 24} days` : `${h} hours`}</option>)}</select>
-        </div>
-        <div className="field">
-          <label htmlFor={`${id}-d`}>How far ahead</label>
-          <select id={`${id}-d`} value={f.ahead} disabled={busy} onChange={(e) => set({ ahead: Number(e.target.value) })}>{around(AHEAD, f.ahead).map((d) => <option key={d} value={d}>{d} {d === 1 ? "day" : "days"}</option>)}</select>
-        </div>
-      </div>
-      <label className="check"><input type="checkbox" checked={f.on} disabled={busy} onChange={(e) => set({ on: e.target.checked })} /><span>Members can book this now</span></label>
+      <label className="check"><input type="checkbox" checked={f.on} disabled={busy} onChange={(e) => set({ on: e.target.checked })} /><span>Members can ask for this now</span></label>
       {bad && <p className="error" role="alert">{bad}</p>}
       <p className="row-actions">
         <button type="submit" className="btn-red" disabled={busy}>{busy ? "Saving…" : kind ? "Save" : "Add it"}</button>
@@ -150,7 +111,6 @@ function KindEditor({ kind, tracks, onSaved, onCancel }: { kind: StaffKind | nul
   );
 }
 
-const closedText = (c: ClosedTime): string => `${momentText(c.startsAt).replace(/ Eastern time$/, "")} to ${momentText(c.endsAt)}`;
 
 function Closed({ s, onSaved }: { s: BookingSetup; onSaved: (s: BookingSetup, text: string) => void }) {
   const id = useId(), [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [bad, setBad] = useState<string | null>(null);
@@ -172,18 +132,18 @@ function Closed({ s, onSaved }: { s: BookingSetup; onSaved: (s: BookingSetup, te
     if (endsAt <= startsAt) return setBad("It ends before it starts.");
     void press(async () => {
       const next = await bookingsApi.close({ startsAt, endsAt, track: track || null, reason: reason.trim() });
-      return { next, text: `Nobody can book during that time now.${next.booked ? ` ${next.booked === 1 ? "One booking is" : `${next.booked} bookings are`} already in it: move or cancel ${next.booked === 1 ? "it" : "them"} under Bookings.` : ""}` };
+      return { next, text: `No calls are offered during that time now.${next.booked ? ` ${next.booked === 1 ? "One is" : `${next.booked} are`} already set in it: change or cancel ${next.booked === 1 ? "it" : "them"} under Bookings.` : ""}` };
     });
   };
   return (
-    <Section id="closed" title="Closed times" count={s.closed.length} hint="Holidays, days off and meetings. Members see no times to pick then, and never the reason.">
+    <Section id="closed" title="Closed times" count={s.closed.length} hint="Holidays and other days with no calls for a whole team. They’re left out of the times offered when someone sets a call. Your own days off go under My hours.">
       {s.closed.length === 0 ? <p className="empty">No times are closed.</p> : (
         <ul className="booked staff">
           {s.closed.map((c) => (
             <li key={c.id}>
-              <p><strong>{closedText(c)}</strong></p>
+              <p><strong>{awayText(c)}</strong></p>
               <p className="row-meta">{c.track ? `${BOOKING_TRACK_LABEL[c.track]} bookings.` : "All bookings."}{c.reason ? ` ${c.reason}.` : ""}</p>
-              {(c.track ? s.tracks.includes(c.track) : s.admin) && <p className="row-actions"><button type="button" className="btn-line" disabled={busy} onClick={() => void press(async () => ({ next: await bookingsApi.reopen(c.id), text: "That time is open again." }))}>Open it again<span className="sr-only">: {closedText(c)}</span></button></p>}
+              {(c.track ? s.tracks.includes(c.track) : s.admin) && <p className="row-actions"><button type="button" className="btn-line" disabled={busy} onClick={() => void press(async () => ({ next: await bookingsApi.reopen(c.id), text: "That time is open again." }))}>Open it again<span className="sr-only">: {awayText(c)}</span></button></p>}
             </li>
           ))}
         </ul>

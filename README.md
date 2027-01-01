@@ -289,15 +289,16 @@ and what they do is saved under their name (`worker/staff-profiles.ts`, Staff ac
 - Turned off or given a new start code: that person's open pages go back to the PIN screen and their AI agents end at once.
 
 ## Booking a time, and WCF's Google calendar
-Members pick an open time to talk with WCF at `/member/book`, and staff work the bookings on `/calendar`, beside class nights, training sessions, WCF's events and WCF's own Google calendar.
+Members ask for a time to talk with WCF at `/member/book`, with the parts of the week that suit them. Staff set the day, the time and who takes the call on `/calendar`, beside class nights, training sessions, WCF's events, staff
+meetings and WCF's own Google calendar. Everyone in the Team Room fills in their own hours and time away there too.
 
 | Setting | What it is |
 | --- | --- |
 | `MEMBER_BOOKING` | "1" opens "Book a time" to members. The Calendar page works without it |
-| `BOOKING_MAIL` | "1" emails people when a booking is made, moved or cancelled by WCF, and the day before. They reach real people: ask Seth first |
+| `BOOKING_MAIL` | "1" emails people when WCF sets, moves or cancels their time or finds none, and the day before. On since Dec 31 2026, with Seth's yes; who really gets email is still `MAIL_MODE` and `MAIL_ALLOW` |
 
-It needs `WCF_Bookings`, `WCF_MemberBookings`, `WCF_AppBookings`, their three objects and the class access in `WCF_App_User` and `WCF_Member_Service`. It starts with nothing to book: an admin adds each kind of call, with its weekly
-hours, on Calendar > What can be booked. Until then the member page says there is nothing to book right now, and My steps doesn't mention it.
+It needs `WCF_Bookings`, `WCF_MemberBookings`, `WCF_AppBookings`, `WCF_Schedules`, `WCF_AppSchedules`, their objects and the class access in `WCF_App_User` and `WCF_Member_Service`. It starts with nothing to ask for: an admin adds each
+kind of call on Calendar > What can be booked. Until then the member page says there is nothing to book right now, and My steps doesn't mention it. Staff who take calls fill in My hours, so the page can offer times that fit; it works without.
 
 **Connecting Google Calendar** (free). It uses the Google app that already sends WCF's email, so its two keys are in the Worker already ("Email" above).
 1. In that Google Cloud project, turn on the **Google Calendar API** (APIs & Services > Library).

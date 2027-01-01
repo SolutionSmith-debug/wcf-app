@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Ends_At__c</fullName>
+    <description>When they are back.</description>
+    <label>Ends At</label>
+    <externalId>false</externalId>
+    <required>false</required>
+    <type>DateTime</type>
+</CustomField>

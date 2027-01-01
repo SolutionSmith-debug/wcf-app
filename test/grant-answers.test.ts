@@ -236,6 +236,11 @@ describe("what updates by itself", () => {
     expect(l.served).toMatchObject({ answer: "44", day: TWENTY6, note: `60 people were served in ${THIS_YEAR - 1} in all. The others are first responders, or have no branch on their record.` });
     expect(l.outcomes!.answer).toBe("40 people have answered a check-in after their first one. Comparing their latest answers with their first:\n70% improved on PTSD symptoms");
   });
+  it("links the public tax returns without naming years, because their list of figures runs behind the returns", () => {
+    const l = liveAnswers({ ...NONE, returns: { page: "https://x.example", returns: [{ year: 2024, revenue: 800 }] } }, TWENTY6);
+    expect(l["paper-990"]!.answer).toBe("The tax returns (Form 990) can be read at https://x.example");
+    expect(liveAnswers({ ...NONE, returns: { page: "https://x.example", returns: [] } }, TWENTY6)).toEqual({});
+  });
   it("shows what someone typed too, and never as a gap while it is still counting", () => {
     const typed = [a({ key: "served", part: "results", answer: "About 40" })], rows = rowsOf(typed, liveParts(typed, { ...NONE, facts: facts() }, ["returns"], TODAY));
     const by = (k: string) => rows.find((r) => r.key === k)!;

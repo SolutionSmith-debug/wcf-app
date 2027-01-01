@@ -11,7 +11,7 @@
     "META_HUMAN_AGENT": "0",
     "MEMBER_FITNESS": "1",
     "MEMBER_BOOKING": "1",
-    "BOOKING_MAIL": "0",
+    "BOOKING_MAIL": "1",
     "MEMBER_LABS": "1",
     "DOG_FOOD": "1",
     "DOG_EMERGENCY": "1",

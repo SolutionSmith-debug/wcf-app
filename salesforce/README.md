@@ -580,16 +580,20 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - `WCF_AppTodo` shows admins how many are new (area `feedback`).
 - Deploy order: the object, the three classes with `WCF_AppTodo`, `WCF_FeedbackTest`, `WCF_AppTodoTest` and `WCF_PersonMergeTest`, then the class access in `permissionsets/WCF_App_User` and `permissionsets/WCF_Member_Service`.
 
-## Booking a time, and the Calendar page (Seth, Dec 31 2026)
-- **WCF_MemberBookings**: `/wcfmemberbookings/v1/*`, the member service user only. GET `mine`, `times?kind=[&moving=]`; POST `book`, `move`, `cancel`. For the app itself: GET `google` (what goes on WCF's Google calendar, naming
-  nobody) and POST `remind` (the day-before reminders, each given out once).
-- **WCF_AppBookings**: `/wcfapp/v1/bookings/*`. GET `calendar?from=&to=`, `list`, `setup`; POST `settle`, `cancel`, `move`, `kind`, `close`, `reopen`. A track gets its own bookings, any admin (`WCF_Admins`) leadership's and `kind`, a class
-  facilitator none, and nobody their own. `waiting()` gives `WCF_AppTodo` the area `bookings`.
-- **WCF_Bookings** holds what both share. It alone says which times are open. Booking and moving lock that team's kinds first, so two people can't get one time.
-- **WCF_Booking_Kind__c**: something to book, with its weekly hours. **WCF_Booking__c**: one booking (`Contact__c` follows a record merge and its undo). **WCF_Booking_Closed__c**: a time nothing can be booked. All are private with no object or
-  field access for anyone, so they are reached only through the classes. A Salesforce administrator can still read them.
-- A change says what the page last saw, so two people can't undo each other. `Save_Key__c` keeps a press that was sent twice from booking twice.
-- Deploy order: the three objects, the three classes with `WCF_AppTodo`, then `WCF_BookingsTest`, `WCF_AppTodoTest`, `WCF_AppTracksTest` and `WCF_PersonMergeTest`, then the class access in `permissionsets/WCF_App_User` and
+## Booking a time, staff hours and the Calendar page (Seth, Dec 31 2026)
+- **WCF_MemberBookings**: `/wcfmemberbookings/v1/*`, the member service user only. GET `mine` (with when calls are usually taken, for the Worker to sum up); POST `ask`, `again`, `cancel`. For the app itself: GET `google` (what goes on
+  WCF's Google calendar, naming nobody) and POST `remind` (the day-before reminders, each given out once).
+- **WCF_AppBookings**: `/wcfapp/v1/bookings/*`. GET `calendar?from=&to=`, `list`, `setup`; POST `set`, `settle`, `cancel`, `kind`, `close`, `reopen`. A track gets its own bookings, any admin (`WCF_Admins`) leadership's and `kind`, a class
+  facilitator none, and nobody their own. `waiting()` gives `WCF_AppTodo` the area `bookings`. `tell` in an answer says which email the change calls for; the Worker sends it.
+- **WCF_AppSchedules**: `/wcfapp/v1/schedules/*`, for everyone with the app. GET `all?from=&to=`; POST `hours`, `away`, `back`, `meeting`, `skip`, `drop`, `answer`. Only whoever set a meeting up, or an admin, changes it. It gives `WCF_AppTodo` the area
+  `meetings`. Its answer holds every meeting: the Worker keeps one from whoever isn't in it, because Salesforce can't tell apart the people under one login.
+- **WCF_Bookings** and **WCF_Schedules** hold what the classes share.
+- **WCF_Booking_Kind__c**: something to ask for. **WCF_Booking__c**: one booking, with the parts of the week that suit the person and, once it is set, its time and host (`Contact__c` follows a record merge and its undo). **WCF_Booking_Closed__c**: a time
+  closed to calls. **WCF_Staff_Schedule__c**: one person's hours. **WCF_Staff_Away__c**: time away. **WCF_Staff_Meeting__c**: a meeting, once however often it repeats. All are private with no object or field access for anyone, so they are reached only
+  through the classes. A Salesforce administrator can still read them.
+- Whose hours or meeting something is: `Key__c` and `Host_Key__c` hold a code the Worker makes from who signed in, next to the login. Salesforce never learns which person under a shared login it is.
+- A change says what the page last saw, so two people can't undo each other. `Save_Key__c` keeps a press that was sent twice from saving twice.
+- Deploy order: the objects, the classes with `WCF_AppTodo`, then `WCF_BookingsTest`, `WCF_SchedulesTest`, `WCF_AppTodoTest`, `WCF_AppTracksTest` and `WCF_PersonMergeTest`, then the class access in `permissionsets/WCF_App_User` and
   `permissionsets/WCF_Member_Service`.
 
 ## Documents for dogs and programs (Seth, Dec 31 2026)

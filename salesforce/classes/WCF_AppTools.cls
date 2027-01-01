@@ -120,7 +120,7 @@ global with sharing class WCF_AppTools {
 
     // =========================== quick search ===========================
 
-    /** People (WCF_AppViews.search), cohorts and dogs whose name holds the text (one letter: starts with it). Null when there is nothing to look for. */
+    /** People (WCF_AppViews.search), cohorts, dogs and events whose name holds the text (one letter: starts with it). Null when there is nothing to look for. */
     public static Map<String, Object> quickFind(String q) {
         Map<String, Object> people = WCF_AppViews.search(q);
         if (people == null) return null;
@@ -160,6 +160,20 @@ global with sharing class WCF_AppTools {
             }
         } catch (Exception e) { hidden.add('dogs'); }
         out.put('dogs', dogs);
+
+        // Events, for whoever has the Event sign-ups page to open one on. A Private event is never here.
+        List<Object> events = new List<Object>();
+        if (Schema.sObjectType.WCF_Event_Note__c.isAccessible()) {
+            try {
+                Set<String> types = WCF_MemberEvents.KINDS.keySet();
+                String PRIVATE_EVENT = WCF_PersonActivity.PRIVATE_EVENT;
+                Integer most = FIND_MAX;
+                for (Campaign c : (List<Campaign>) Database.query('SELECT Id, Name, App_Title__c, StartDate FROM Campaign WHERE ' + WCF_AppEventSignups.LISTED_EVENT
+                        + 'AND (Name LIKE :likeTerm OR App_Title__c LIKE :likeTerm) ORDER BY StartDate DESC LIMIT :most', AccessLevel.USER_MODE))
+                    events.add(new Map<String, Object>{ 'id' => c.Id, 'name' => WCF_MemberEvents.nameOf(c), 'start' => day(c.StartDate) });
+            } catch (Exception e) { hidden.add('events'); }
+        }
+        out.put('events', events);
         out.put('hidden', hidden);
         return out;
     }
@@ -309,20 +323,33 @@ global with sharing class WCF_AppTools {
         // Service dog: the application, the current stage, matches with a dog.
         try {
             String dogType = WCF_ServiceDogPipeline.DOG_TYPE;
-            for (WCF_Program__c p : [SELECT Name, CreatedDate, Service_Dog_Stage__c, Application_Submitted_Date__c, Signature_Date__c
+            for (WCF_Program__c p : [SELECT Id, Name, CreatedDate, Service_Dog_Stage__c, Application_Submitted_Date__c, Signature_Date__c
                     FROM WCF_Program__c WHERE Contact__c = :cid AND Program_Type__c INCLUDES (:dogType) WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 5]) {
                 String st = String.isBlank(p.Service_Dog_Stage__c) ? 'Application on file' : p.Service_Dog_Stage__c;
                 current.add(fact('Service dog', st));
-                events.add(new Entry(atTime(p.CreatedDate), 'dog', 'Service dog application started', p.Name, null));
-                if (st != 'Registration Started') events.add(new Entry(atTime(WCF_ServiceDogReport.submitted(p)), 'dog', 'Service dog application submitted', p.Name, null));
+                events.add(new Entry(atTime(p.CreatedDate), 'dog', 'Service dog application started', p.Name, null).opens('application', p.Id));
+                if (st != 'Registration Started') events.add(new Entry(atTime(WCF_ServiceDogReport.submitted(p)), 'dog', 'Service dog application submitted', p.Name, null).opens('application', p.Id));
             }
         } catch (Exception e) { hidden.add('dog'); }
         try {
-            for (Placement__c p : [SELECT Placement_Date__c, Placement_Status__c, CreatedDate, Dog__r.Name FROM Placement__c
+            for (Placement__c p : [SELECT Placement_Date__c, Placement_Status__c, CreatedDate, Dog__c, Dog__r.Name FROM Placement__c
                     WHERE Recipient__c = :cid WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 10])
                 events.add(new Entry(p.Placement_Date__c != null ? atDay(p.Placement_Date__c) : atTime(p.CreatedDate), 'dog',
-                    'Matched with ' + (p.Dog__r == null || String.isBlank(p.Dog__r.Name) ? 'a dog' : p.Dog__r.Name), p.Placement_Status__c, null));
+                    'Matched with ' + (p.Dog__r == null || String.isBlank(p.Dog__r.Name) ? 'a dog' : p.Dog__r.Name), p.Placement_Status__c, null).opens('dog', p.Dog__c));
         } catch (Exception e) { hidden.add('placements'); }
+        // One-on-one sessions, for whoever runs them: that there is one and where it stands. Never the ask, the notes or the link.
+        if (WCF_AppTrainingSessions.allowed()) {
+            try {
+                for (WCF_Training_Session__c s : [SELECT Id, Status__c, Starts_At__c, CreatedDate, Dog__r.Name FROM WCF_Training_Session__c
+                        WHERE Handler__c = :cid AND Status__c != :WCF_AppTrainingSessions.CANCELLED WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 20]) {
+                    Boolean asked = s.Starts_At__c == null;
+                    Entry ev = new Entry(atTime(asked ? s.CreatedDate : s.Starts_At__c), 'dog', asked ? 'Asked for a one-on-one session' : 'One-on-one session',
+                        s.Dog__r == null ? null : s.Dog__r.Name, null).opens('session', s.Id);
+                    ev.upcoming = s.Status__c == WCF_AppTrainingSessions.SCHEDULED && !asked && s.Starts_At__c > System.now();
+                    events.add(ev);
+                }
+            } catch (Exception e) { hidden.add('sessions'); }
+        }
         // Removed from a program, or reinstated: the program and outcome only (the reason and note stay in Salesforce).
         try {
             for (WCF_Program_Removal__c r : [SELECT Program__c, Outcome__c, Removed_On__c, Reinstated_On__c FROM WCF_Program_Removal__c
@@ -413,17 +440,21 @@ global with sharing class WCF_AppTools {
     public class Entry implements Comparable {
         public String at; public String kind; public String title; public String detail; public String who;
         public Boolean upcoming = false; public Id cohortId;
+        /** The app's own page this line is about ('dog', 'application', 'session' or 'event') and its record. The app offers it only to staff who have that page. */
+        public String page; public Id pageId;
         public Entry(String at, String kind, String title, String detail, String who) {
             this.at = at; this.kind = kind; this.title = title; this.detail = detail; this.who = who;
         }
         public Entry cohort(Id c) { this.cohortId = c; return this; }
+        public Entry opens(String p, Id record) { if (record != null) { this.page = p; this.pageId = record; } return this; }
         public Integer compareTo(Object other) {
             // Case-sensitive, character by character: "2026-12-21" (a day) sorts just before that day's times.
             Integer d = at.compareTo(((Entry) other).at);
             return d == 0 ? 0 : (d > 0 ? -1 : 1);
         }
         public Map<String, Object> toMap() {
-            return new Map<String, Object>{ 'at' => at, 'kind' => kind, 'title' => title, 'detail' => detail, 'by' => who, 'upcoming' => upcoming, 'cohortId' => cohortId };
+            return new Map<String, Object>{ 'at' => at, 'kind' => kind, 'title' => title, 'detail' => detail, 'by' => who, 'upcoming' => upcoming, 'cohortId' => cohortId,
+                'page' => page, 'pageId' => pageId };
         }
     }
 

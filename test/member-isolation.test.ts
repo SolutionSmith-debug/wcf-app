@@ -23,6 +23,7 @@ import { CONSENT_VERSION, CONSENT_WORDS, newAgenda } from "../src/lib/board-meet
 import { WORKBOOK_BASE } from "../worker/workbook";
 import { LABS_BASE } from "../worker/labs";
 import { BOOKING_BASE } from "../worker/member-booking";
+import { scheduleKey } from "../worker/schedule-people";
 import { FEEDBACK_BASE } from "../worker/member-feedback";
 import { OUTREACH_BASE } from "../worker/member-outreach";
 import type { MyOutreach } from "../src/lib/volunteer-outreach";
@@ -5511,93 +5512,98 @@ describe("battle buddies: a member sees only their own buddy, and what that pers
 });
 
 describe("booking a time: a member reaches only their own", () => {
-  const B = "/api/member/booking", open = { ...e, MEMBER_BOOKING: "1" }, KIND = "a6AWK0000000001AAA", BK_A = "a6BWK00000000A1AAA", BK_B = "a6BWK00000000B1AAA", AT = "2099-01-06T15:00:00Z", LINK = "https://us06web.zoom.us/j/12345678901?pwd=made.1";
-  let calls: { route: string; contact: string; body: Record<string, unknown>; query: Record<string, string> }[] = [], answerFor: string | null = null, refuse: [number, string] | null = null, more: Record<string, unknown> = {};
+  const B = "/api/member/booking", open = { ...e, MEMBER_BOOKING: "1" }, KIND = "a6AWK0000000001AAA", SET_A = "a6BWK00000000A1AAA", SET_B = "a6BWK00000000B1AAA", ASKED_A = "a6BWK00000000A2AAA", ASKED_B = "a6BWK00000000B2AAA";
+  const AT = "2099-01-06T15:00:00Z", LINK = "https://us06web.zoom.us/j/12345678901?pwd=made.1", LOGIN = "005WK000000BOOKHAA", GOOD = ["Wed PM", "Mon AM"];
+  let calls: { route: string; contact: string; body: Record<string, unknown>; query: Record<string, string> }[] = [], answerFor: string | null = null, refuse: [number, string] | null = null, hostKey = "";
   const fake = (u: URL, init?: RequestInit): Response => {
     const get = (init?.method ?? "GET") === "GET", b = get ? {} : (JSON.parse(String(init?.body)) as Record<string, unknown>), q = Object.fromEntries(u.searchParams), contact = get ? q.contact ?? "" : String(b.contact), route = u.pathname.slice(BOOKING_BASE.length + 1);
     calls.push({ route, contact, body: b, query: q });
     if (refuse) return json({ error: refuse[1] }, refuse[0]);
-    if (route === "times") return json({ contactId: answerFor ?? contact, times: [AT, "soon", 7] });
-    const id = contact === CONTACT_A ? BK_A : BK_B;
+    const a = contact === CONTACT_A, row = { kindId: KIND, name: "Volunteering call", how: "zoom", minutes: 30, good: ["Mon AM", "Wed PM", "Someday"], link: LINK, note: `Note of ${a ? "A" : "B"}.`, host: hostKey, hostLogin: LOGIN, hostFirst: "Pat", hostName: "Pat Staff", email: "leak@example.org" };
     return json({
-      contactId: answerFor ?? contact, kinds: [{ id: KIND, name: "Volunteering call", about: "Events.", how: "phone", minutes: 30, staff: "Pat Staff", track: "community" }, { id: "odd" }],
-      bookings: [{ id, kindId: KIND, name: "Volunteering call", how: "zoom", startsAt: AT, minutes: 30, off: false, link: LINK, note: `Note of ${contact === CONTACT_A ? "A" : "B"}.`, staff: "Pat Staff", status: "Booked" }],
-      ...(get ? {} : { saved: id, support: String(b.note).includes("made-up phrase"), email: "leak@example.org" }), ...more,
+      contactId: answerFor ?? contact, kinds: [{ id: KIND, name: "Volunteering call", about: "Events.", how: "phone", minutes: 30, track: "community" }, { id: "odd" }],
+      bookings: [{ ...row, id: a ? ASKED_A : ASKED_B, status: "Asked", startsAt: null }, { ...row, id: a ? SET_A : SET_B, status: "Booked", startsAt: AT }, { ...row, id: "a6BWK00000000C1AAA", status: "Booked", startsAt: null }],
+      hosts: [{ key: hostKey, login: LOGIN, name: "Pat Staff", takes: ["community"], hours: [{ day: 1, from: "09:00", to: "11:00" }, { day: 2, from: "11:45", to: "12:15" }] }, { key: "x", login: LOGIN, takes: ["k9"], hours: [{ day: 5, from: "09:00", to: "17:00" }] }],
+      ...(get ? {} : { support: String(b.note).includes("made-up phrase") }),
     });
   };
-  interface Mine { kinds: { ref: string; booked: boolean }[]; bookings: { ref: string; note: string }[] }
-  const mine = async (x: Browser) => (await x.go(B)).json<Mine>();
-  beforeEach(() => { calls = []; answerFor = null; refuse = null; more = {}; bookingFake = fake; salesforce(); });
+  interface Mine { kinds: { ref: string }[]; bookings: { ref: string; state: string }[] }
+  const mine = async (x: Browser) => (await x.go(B)).json<Mine>(), press = { "X-WCF-Save": "press-0000000000000001" };
+  beforeEach(async () => { calls = []; answerFor = null; refuse = null; hostKey = await scheduleKey(LOGIN); bookingFake = fake; salesforce(); });
 
-  it("shows what they can book and what they booked, without an Id, a team or a staff name, for volunteers and donors too", async () => {
+  it("shows what they can ask for, what waits and what is set, and of staff only a first name once it is set, for volunteers and donors too", async () => {
     expect((await new Browser(open).go(B)).status).toBe(401);
     expect(calls).toEqual([]);
     part[CONTACT_A] = { ...part[CONTACT_A], program: false };
     const a = await join(CONTACT_A, "ann@example.org", open), text = await (await a.go(B)).text(), d = JSON.parse(text) as Mine;
+    const b = { ref: expect.any(String), name: "Volunteering call", how: "zoom", minutes: 30, good: ["Mon AM", "Wed PM"], note: "Note of A." };
     expect(d).toEqual({
-      kinds: [{ ref: expect.any(String), name: "Volunteering call", about: "Events.", how: "phone", minutes: 30, booked: true }],
-      bookings: [{ ref: expect.any(String), name: "Volunteering call", how: "zoom", startsAt: AT, minutes: 30, off: false, joinUrl: LINK, note: "Note of A." }],
+      // Someone is usually there on Monday morning. Fifteen minutes on either side of noon isn't room for a call, and other teams' hours aren't these.
+      kinds: [{ ref: expect.any(String), name: "Volunteering call", about: "Events.", how: "phone", minutes: 30, asked: true, usual: ["Mon AM"] }],
+      bookings: [{ ...b, state: "set", startsAt: AT, who: "Pat", joinUrl: LINK }, { ...b, state: "asked", startsAt: null, who: null, joinUrl: null }],
     });
-    expect(unsealed(text)).not.toMatch(/Pat|community|a6[AB]WK|leak/);
+    expect(unsealed(JSON.parse(text))).not.toMatch(/Staff|community|k9|a6[AB]WK|005WK|leak|09:00|Someday/);
+    expect(text).not.toContain(hostKey);
     expect(calls).toEqual([{ route: "mine", contact: CONTACT_A, body: {}, query: { contact: CONTACT_A } }]);
     answerFor = CONTACT_B;
     expect((await a.go(B)).status).toBe(502);
     part[CONTACT_A] = { ...part[CONTACT_A], program: true };
   });
 
-  it("books, moves and cancels as the person signed in, and never on someone else's", async () => {
-    const a = await join(CONTACT_A, "ann@example.org", open), b = await join(CONTACT_B, "ben@example.org", open), his = await mine(b), hers = await mine(a), kind = hers.kinds[0].ref, good = { kind, startsAt: AT, note: "  About Saturday. " };
+  it("asks, changes and takes back as the person signed in, and never on someone else's", async () => {
+    const a = await join(CONTACT_A, "ann@example.org", open), b = await join(CONTACT_B, "ben@example.org", open), his = await mine(b), hers = await mine(a), kind = hers.kinds[0].ref, form = { kind, good: GOOD, note: "  About Saturday. " };
     calls = [];
-    // A ref made for someone else opens nothing, and nothing names a record or a person.
-    for (const [p, body] of [["", { ...good, kind: his.kinds[0].ref }], ["/times", { kind: his.kinds[0].ref }], ["/times", { booking: his.bookings[0].ref }], [`/${his.bookings[0].ref}/move`, { startsAt: AT }], [`/${his.bookings[0].ref}/cancel`, {}], [`/${kind}/cancel`, {}]] as const)
-      expect([p, (await a.go(B + p, { body, headers: { "X-WCF-Save": "press-0000000000000001" } })).status]).toEqual([p, 404]);
+    // A ref made for someone else opens nothing, and nothing names a record, a time or a person.
+    for (const [p, body] of [["", { ...form, kind: his.kinds[0].ref }], [`/${his.bookings[1].ref}/again`, { was: null, good: GOOD, note: "" }], [`/${his.bookings[0].ref}/cancel`, {}], [`/${kind}/cancel`, {}]] as const)
+      expect([p, (await a.go(B + p, { body, headers: press })).status]).toEqual([p, 404]);
     expect((await a.go(`${B}/${his.bookings[0].ref}/wcf-booking.ics`)).status).toBe(404);
-    for (const extra of [{ contact: CONTACT_B }, { id: BK_B }, { minutes: 60 }, { startsAt: "tomorrow" }, { note: "x".repeat(501) }, { note: null }]) expect((await a.go(B, { body: { ...good, ...extra }, headers: { "X-WCF-Save": "press-0000000000000001" } })).status).toBe(400);
-    expect((await a.post(B, good)).status).toBe(400);   // no key of this press
-    for (const p of [`?contact=${CONTACT_B}`, `/${BK_B}/wcf-booking.ics`]) expect((await a.go(B + p)).status).not.toBe(200);
+    for (const extra of [{ contact: CONTACT_B }, { id: SET_B }, { startsAt: AT }, { host: LOGIN }, { good: [] }, { good: ["Mon AM", "Mon AM"] }, { good: ["Someday"] }, { good: "Mon AM" }, { note: "x".repeat(501) }, { note: null }]) expect((await a.go(B, { body: { ...form, ...extra }, headers: press })).status).toBe(400);
+    expect((await a.post(B, form)).status).toBe(400);   // no key of this press
+    const ref = hers.bookings[1].ref;
+    for (const body of [{ good: GOOD, note: "" }, { was: "soon", good: GOOD, note: "" }, { was: null, good: [], note: "" }]) expect((await a.post(`${B}/${ref}/again`, body)).status).toBe(400);
+    expect((await a.post(`${B}/${ref}/cancel`, { id: SET_B })).status).toBe(400);
+    for (const p of [`?contact=${CONTACT_B}`, `/${SET_B}/wcf-booking.ics`]) expect((await a.go(B + p)).status).not.toBe(200);
     expect(calls).toEqual([]);
 
-    expect(await (await a.go(`${B}/times`, { body: { kind } })).json()).toEqual({ times: [AT] });
-    expect(calls.at(-1)).toMatchObject({ route: "times", query: { contact: CONTACT_A, kind: KIND } });
-    const saved = await a.go(B, { body: good, headers: { "X-WCF-Save": "press-0000000000000001" } }), text = await saved.text();
-    expect([saved.status, JSON.parse(text)]).toEqual([200, expect.objectContaining({ support: false, mailed: false })]);
-    expect(text).not.toContain("leak");
-    expect(calls.at(-1)).toMatchObject({ route: "book", body: { contact: CONTACT_A, kind: KIND, startsAt: AT, note: "About Saturday.", saveKey: "press-0000000000000001" } });
-    const ref = hers.bookings[0].ref;
-    await a.post(`${B}/times`, { booking: ref });
-    expect(calls.at(-1)!.query).toEqual({ contact: CONTACT_A, kind: KIND, moving: BK_A });
-    expect((await a.post(`${B}/${ref}/move`, { startsAt: AT })).status).toBe(200);
-    expect(calls.at(-1)).toMatchObject({ route: "move", body: { contact: CONTACT_A, id: BK_A, startsAt: AT } });
+    const saved = await a.go(B, { body: form, headers: press }), text = await saved.text();
+    expect([saved.status, JSON.parse(text)]).toEqual([200, expect.objectContaining({ support: false })]);
+    expect(unsealed(JSON.parse(text))).not.toMatch(/leak|Staff/);
+    expect(calls.at(-1)).toMatchObject({ route: "ask", body: { contact: CONTACT_A, kind: KIND, good: ["Mon AM", "Wed PM"], note: "About Saturday.", saveKey: "press-0000000000000001" } });
+    expect((await a.post(`${B}/${ref}/again`, { was: null, good: ["Fri Eve"], note: "" })).status).toBe(200);
+    expect(calls.at(-1)).toMatchObject({ route: "again", body: { contact: CONTACT_A, id: ASKED_A, was: null, good: ["Fri Eve"], note: null } });
+    expect((await a.post(`${B}/${hers.bookings[0].ref}/again`, { was: AT, good: ["Fri Eve"], note: "" })).status).toBe(200);
+    expect(calls.at(-1)).toMatchObject({ route: "again", body: { contact: CONTACT_A, id: SET_A, was: AT } });
     expect((await a.post(`${B}/${ref}/cancel`, {})).status).toBe(200);
-    expect(calls.at(-1)).toMatchObject({ route: "cancel", body: { contact: CONTACT_A, id: BK_A } });
+    expect(calls.at(-1)).toMatchObject({ route: "cancel", body: { contact: CONTACT_A, id: ASKED_A } });
     answerFor = CONTACT_B;
     expect((await a.post(`${B}/${ref}/cancel`, {})).status).toBe(502);
   });
 
-  it("gives a file for their calendar that says a call with WCF and nothing else", async () => {
-    const a = await join(CONTACT_A, "ann@example.org", open), { ref } = (await mine(a)).bookings[0], r = await a.go(`${B}/${ref}/wcf-booking.ics`), text = await r.text();
+  it("gives a file for their calendar once it is set, that says a call with WCF and nothing else", async () => {
+    const a = await join(CONTACT_A, "ann@example.org", open), [set, waits] = (await mine(a)).bookings, r = await a.go(`${B}/${set.ref}/wcf-booking.ics`), text = await r.text();
     expect([r.status, r.headers.get("content-type")]).toEqual([200, "text/calendar; charset=utf-8"]);
     expect(text).toContain("SUMMARY:Call with WCF");
     expect(text).toContain("DTSTART:20990106T150000Z");
-    expect(text).not.toMatch(/Volunteering|Note of|zoom\.us|Ann/);
+    expect(text).not.toMatch(/Volunteering|Note of|zoom\.us|Ann|Pat/);
+    expect((await a.go(`${B}/${waits.ref}/wcf-booking.ics`)).status).toBe(404);
   });
 
   it("logs the step and never what, when or why, says Salesforce's reason, and shows the writer the crisis lines", async () => {
-    const a = await join(CONTACT_A, "ann@example.org", open), kind = (await mine(a)).kinds[0].ref, book = (note: string) => a.go(B, { body: { kind, startsAt: AT, note }, headers: { "X-WCF-Save": "press-0000000000000002" } });
-    expect(await (await book("A made-up phrase.")).json()).toMatchObject({ support: true });
-    for (const code of ["taken", "already", "enough", "no_phone"]) {
+    const a = await join(CONTACT_A, "ann@example.org", open), kind = (await mine(a)).kinds[0].ref, ask = (note: string) => a.go(B, { body: { kind, good: GOOD, note }, headers: { "X-WCF-Save": "press-0000000000000002" } });
+    expect(await (await ask("A made-up phrase.")).json()).toMatchObject({ support: true });
+    for (const code of ["closed", "already", "enough", "no_phone"]) {
       refuse = [409, code];
-      const r = await book("");
+      const r = await ask("");
       expect([r.status, await r.json()]).toEqual([409, { error: `booking_${code}` }]);
     }
     refuse = [500, "server_error"];
-    expect((await book("")).status).toBe(502);
+    expect((await ask("")).status).toBe(502);
     const { results } = await env.DB.prepare("SELECT * FROM audit_log WHERE action LIKE 'member.booking%'").all<Record<string, unknown>>();
-    expect(results.map((x) => [x.action, x.record_id, x.outcome, x.detail])).toEqual([["member.booking.book", CONTACT_A, "ok", null], ["member.booking.book", CONTACT_A, "denied", "taken"], ["member.booking.book", CONTACT_A, "denied", "already"], ["member.booking.book", CONTACT_A, "denied", "enough"], ["member.booking.book", CONTACT_A, "denied", "no_phone"]]);
-    expect(JSON.stringify(results)).not.toMatch(/phrase|2099|Volunteering/);
+    expect(results.map((x) => [x.action, x.record_id, x.outcome, x.detail])).toEqual([["member.booking.ask", CONTACT_A, "ok", null], ["member.booking.ask", CONTACT_A, "denied", "closed"], ["member.booking.ask", CONTACT_A, "denied", "already"], ["member.booking.ask", CONTACT_A, "denied", "enough"], ["member.booking.ask", CONTACT_A, "denied", "no_phone"]]);
+    expect(JSON.stringify(results)).not.toMatch(/phrase|2099|Volunteering|Mon|Pat/);
     refuse = null;
     let last = 200;
-    for (let i = 0; i < 24 && last === 200; i++) last = (await book("")).status;
+    for (let i = 0; i < 24 && last === 200; i++) last = (await ask("")).status;
     expect(last).toBe(429);
   });
 
