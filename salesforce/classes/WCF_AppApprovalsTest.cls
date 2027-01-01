@@ -27,6 +27,12 @@ private class WCF_AppApprovalsTest {
         };
     }
 
+    /** Everyone here is a Salesforce admin, who decides their own requests alone. This makes only these people admins, for the rules about everyone else. */
+    static void onlyAdmins(List<String> names) {
+        WCF_Admins.cache = new Set<Id>();
+        for (String n : names) WCF_Admins.cache.add(u(n).Id);
+    }
+
     static User u(String n) { return [SELECT Id FROM User WHERE LastName = :('ZZTEST ' + n) LIMIT 1]; }
 
     static Map<String, Object> call(String method, String route, Map<String, Object> body) {
@@ -62,6 +68,7 @@ private class WCF_AppApprovalsTest {
 
     @IsTest
     static void theAskerCannotApproveAndTheApproverCan() {
+        onlyAdmins(new List<String>());
         String id = ask('Requester', message());
         System.assertEquals('own_request', decide('Requester', id, 'approve', null).get('error'));
         // The alternate can see it but only decides when the approver is the one asking.
@@ -84,6 +91,7 @@ private class WCF_AppApprovalsTest {
 
     @IsTest
     static void theAlternateDecidesWhenTheApproverAsks() {
+        onlyAdmins(new List<String>());
         String id = ask('Approver', message());
         System.assertEquals('own_request', decide('Approver', id, 'approve', null).get('error'));
         System.assertEquals('Approved', decide('Alternate', id, 'approve', null).get('status'));
@@ -91,6 +99,7 @@ private class WCF_AppApprovalsTest {
 
     @IsTest
     static void clinicalExportsNeedASecondPerson() {
+        onlyAdmins(new List<String>());
         Map<String, Object> b = new Map<String, Object>{ 'type' => 'export', 'title' => 'Outcomes for the clinic', 'reason' => 'Partner report',
             'purpose' => 'Program evaluation', 'scope' => 'Scores only, no names', 'audience' => 'Partner clinic', 'delivery' => 'Encrypted share link',
             'touches' => 40, 'clinical' => true };
@@ -114,6 +123,7 @@ private class WCF_AppApprovalsTest {
     /** The named second person may be an admin too: their yes is always the second part, whichever comes first. */
     @IsTest
     static void theNamedSecondPersonAlwaysGivesTheSecondPart() {
+        onlyAdmins(new List<String>{ 'Approver', 'Second' });
         update new WCF_Decision_Authority__c(Id = [SELECT Id FROM WCF_Decision_Authority__c WHERE Request_Type__c = 'K9 operating cost'].Id, Approver__c = null, Any_Admin__c = true,
             Second_Review__c = 'Always', Second_Approver__c = u('Second').Id);
         String id = ask('Requester', new Map<String, Object>{ 'type' => 'k9cost', 'title' => 'Vet visit', 'reason' => 'Annual check', 'amount' => 400 });
@@ -131,6 +141,7 @@ private class WCF_AppApprovalsTest {
 
     @IsTest
     static void theSecondPersonIsNeverTheApproverOrTheAlternate() {
+        onlyAdmins(new List<String>());
         Id row = [SELECT Id FROM WCF_Decision_Authority__c WHERE Request_Type__c = 'Personal-data export'].Id;
         for (WCF_Decision_Authority__c a : new List<WCF_Decision_Authority__c>{ new WCF_Decision_Authority__c(Id = row, Approver__c = u('Second').Id),
                 new WCF_Decision_Authority__c(Id = row, Alternate__c = u('Second').Id) }) {
@@ -184,6 +195,7 @@ private class WCF_AppApprovalsTest {
 
     @IsTest
     static void aRequestWaitsWhileNobodyIsNamed() {
+        onlyAdmins(new List<String>());
         String id = ask('Requester', new Map<String, Object>{ 'type' => 'merge', 'title' => 'Merge two records', 'reason' => 'Same person',
             'before' => 'Two Contacts', 'after' => 'One Contact', 'evidence' => 'Same email and phone', 'recovery' => 'Recycle bin, 15 days', 'touches' => 2 });
         System.runAs(u('Requester')) {
@@ -301,7 +313,7 @@ private class WCF_AppApprovalsTest {
     }
 
     @IsTest
-    static void anyAdminDecidesButNeverTheirOwn() {
+    static void anyAdminDecidesAndTheirOwnToo() {
         openToAdmins();
         User staff = plain('pany'), other = plain('panyo'), sup = superAdmin('panys');
         Test.startTest();
@@ -316,12 +328,46 @@ private class WCF_AppApprovalsTest {
         r = asUser(sup, 'POST', 'decide', new Map<String, Object>{ 'id' => id, 'decision' => 'approve' });
         System.assertEquals('Approved', r.get('status'), String.valueOf(r));
         System.assertEquals(sup.Id, [SELECT Decided_By__c FROM WCF_Approval_Request__c WHERE Id = :id].Decided_By__c);
-        // An admin who asks waits for another admin.
+        // An admin who asks can approve it alone, and the record says it was them.
         r = asUser(sup, 'POST', 'request', aMerge());
+        System.assertEquals(new List<Object>{ true, true, true }, new List<Object>{ r.get('mine'), r.get('canDecide'), r.get('needsYes') }, String.valueOf(r));
         id = (String) r.get('id');
-        System.assertEquals('own_request', asUser(sup, 'POST', 'decide', new Map<String, Object>{ 'id' => id, 'decision' => 'approve' }).get('error'));
+        System.assertEquals('Approved', asUser(sup, 'POST', 'decide', new Map<String, Object>{ 'id' => id, 'decision' => 'approve' }).get('status'));
+        WCF_Approval_Request__c row = [SELECT Requested_By__c, Decided_By__c FROM WCF_Approval_Request__c WHERE Id = :id];
+        System.assertEquals(new List<Id>{ sup.Id, sup.Id }, new List<Id>{ row.Requested_By__c, row.Decided_By__c });
+        // Another admin can still decide it.
+        id = (String) asUser(sup, 'POST', 'request', aMerge()).get('id');
         System.assertEquals('Not approved', decide('Alternate', id, 'decline', 'Two different people.').get('status'));
         Test.stopTest();
+    }
+
+    /** Seth, Dec 31 2026: "It should cover all requests." The named approver, the alternate and the second person are for everyone else's. */
+    @IsTest
+    static void anAdminNeedsNobodyElseForAnyKind() {
+        onlyAdmins(new List<String>{ 'Requester' });
+        String id = ask('Requester', clinicalExport());
+        Map<String, Object> r = decide('Requester', id, 'approve', null);
+        System.assertEquals('Approved', r.get('status'), String.valueOf(r));
+        System.assertEquals(false, r.get('needsSecond'));
+        // A kind with a named approver, and one where nobody is named.
+        System.assertEquals('Approved', decide('Requester', ask('Requester', message()), 'approve', null).get('status'));
+        System.assertEquals('Approved', decide('Requester', ask('Requester', aMerge()), 'approve', null).get('status'));
+        // Being an admin opens nobody else's export.
+        System.assertNotEquals('Approved', decide('Requester', ask('Alternate', clinicalExport()), 'approve', null).get('status'));
+        // A cost over the limit is still the board's.
+        id = ask('Requester', new Map<String, Object>{ 'type' => 'k9cost', 'title' => 'Vet surgery', 'reason' => 'Urgent care', 'amount' => 1200 });
+        System.assertEquals('over_limit', decide('Requester', id, 'approve', null).get('error'));
+    }
+
+    /** One that had its first yes before its asker could decide alone still ends with the second person's. */
+    @IsTest
+    static void oneHalfwayThroughIsFinishedTheWayItBegan() {
+        onlyAdmins(new List<String>());
+        String id = ask('Requester', clinicalExport());
+        decide('Approver', id, 'approve', null);
+        onlyAdmins(new List<String>{ 'Requester' });
+        System.assertEquals('already_approved', decide('Requester', id, 'approve', null).get('error'));
+        System.assertEquals('Approved', decide('Second', id, 'approve', null).get('status'));
     }
 
     @IsTest
@@ -346,10 +392,12 @@ private class WCF_AppApprovalsTest {
     }
 
     @IsTest
-    static void saysWhenThereIsNoOtherAdmin() {
+    static void saysWhenThereIsNoAdmin() {
         openToAdmins();
-        WCF_Admins.cache = new Set<Id>{ u('Requester').Id };
+        onlyAdmins(new List<String>());
         System.assertEquals('no_other_admin', asUser(u('Requester'), 'POST', 'request', aMerge()).get('blocked'));
+        onlyAdmins(new List<String>{ 'Requester' });
+        System.assertEquals(null, asUser(u('Requester'), 'POST', 'request', aMerge()).get('blocked'), 'the only admin decides their own');
         System.assertEquals(null, asUser(u('Second'), 'POST', 'request', aMerge()).get('blocked'));
     }
 
@@ -362,10 +410,12 @@ private class WCF_AppApprovalsTest {
         } catch (DmlException e) { System.assert(e.getMessage().contains('named_only'), e.getMessage()); }
         // With nobody named it waits, however many admins there are.
         update new WCF_Decision_Authority__c(Id = a.Id, Approver__c = null);
+        User sup = superAdmin('pexp');
+        WCF_Admins.cache = new Set<Id>{ sup.Id };
         Map<String, Object> r = asUser(u('Requester'), 'POST', 'request', new Map<String, Object>{ 'type' => 'export', 'title' => 'Counts', 'reason' => 'Report', 'purpose' => 'Report',
             'scope' => 'Counts only', 'audience' => 'Partner', 'delivery' => 'Encrypted link', 'touches' => 3 });
         System.assertEquals('approver_not_named', r.get('blocked'), String.valueOf(r));
-        System.assertNotEquals('Approved', asUser(superAdmin('pexp'), 'POST', 'decide', new Map<String, Object>{ 'id' => r.get('id'), 'decision' => 'approve' }).get('status'));
+        System.assertNotEquals('Approved', asUser(sup, 'POST', 'decide', new Map<String, Object>{ 'id' => r.get('id'), 'decision' => 'approve' }).get('status'));
     }
 
     @IsTest

@@ -423,12 +423,23 @@ global with sharing class WCF_AppApi {
      * leaves these fields out still gets their work list, without them.
      */
     public class Reach { public String phone; public String email; }
+    /**
+     * The number to call: mobile, then Phone, then Home. The intake, on the website and in the app, saves the number someone types as
+     * Home Phone, and for many it is the only one. A role that can't read Home Phone still gets the other two.
+     */
+    public static String homePhone(String via) { return Schema.SObjectType.Contact.fields.HomePhone.isAccessible() ? ', ' + via + 'HomePhone' : ''; }
+    public static String phoneOf(Contact c) {
+        for (String f : new List<String>{ 'MobilePhone', 'Phone', 'HomePhone' })
+            if (c != null && c.isSet(f) && String.isNotBlank((String) c.get(f))) return (String) c.get(f);
+        return null;
+    }
     static Map<Id, Reach> reaches = new Map<Id, Reach>();
     static void loadReach(Set<Id> ids) {
         for (Id i : ids) if (!reaches.containsKey(i)) reaches.put(i, new Reach());
         try {
-            for (WCF_Outreach__c o : [SELECT Id, Contact__r.Email, Contact__r.MobilePhone, Contact__r.Phone FROM WCF_Outreach__c WHERE Id IN :ids AND Contact__c != null WITH USER_MODE])
-                if (o.Contact__r != null) keep(o.Id, o.Contact__r.MobilePhone, o.Contact__r.Phone, o.Contact__r.Email);
+            for (WCF_Outreach__c o : Database.query('SELECT Id, Contact__r.Email, Contact__r.MobilePhone, Contact__r.Phone' + homePhone('Contact__r.')
+                    + ' FROM WCF_Outreach__c WHERE Id IN :ids AND Contact__c != null', AccessLevel.USER_MODE))
+                if (o.Contact__r != null) keep(o.Id, phoneOf(o.Contact__r), null, o.Contact__r.Email);
         } catch (Exception e) { System.debug(LoggingLevel.WARN, 'WCF_AppApi reach ' + e.getTypeName()); }
         Boolean leads = false;
         for (Id i : ids) if (reaches.get(i).phone == null && reaches.get(i).email == null) leads = true;
@@ -492,8 +503,8 @@ global with sharing class WCF_AppApi {
         }
     }
 
-    static Map<String, Object> person(Id cid) {
-        List<Contact> cs = Database.query('SELECT Id, Name, Email, MobilePhone, Phone, MailingCity, MailingState FROM Contact WHERE Id = :cid LIMIT 1', AccessLevel.USER_MODE);
+    @TestVisible static Map<String, Object> person(Id cid) {
+        List<Contact> cs = Database.query('SELECT Id, Name, Email, MobilePhone, Phone, MailingCity, MailingState' + homePhone('') + ' FROM Contact WHERE Id = :cid LIMIT 1', AccessLevel.USER_MODE);
         if (cs.isEmpty()) return null;
         Contact c = cs[0];
         List<Object> tracks = new List<Object>();
@@ -534,7 +545,7 @@ global with sharing class WCF_AppApi {
             'asOf' => nowIso(),
             'person' => new Map<String, Object>{
                 'id' => c.Id, 'name' => c.Name, 'email' => c.Email,
-                'phone' => String.isNotBlank(c.MobilePhone) ? c.MobilePhone : c.Phone,
+                'phone' => phoneOf(c),
                 'city' => c.MailingCity, 'state' => c.MailingState, 'photo' => photoOf(cid) != null
             },
             'tracks' => tracks,

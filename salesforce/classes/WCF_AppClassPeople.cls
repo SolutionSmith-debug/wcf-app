@@ -209,8 +209,8 @@ global with sharing class WCF_AppClassPeople {
         }
         /** The number and address, and whether they asked not to be contacted: the page says that first. */
         Map<String, Object> contact(Id cid) {
-            Contact c = [SELECT Email, MobilePhone, Phone, HasOptedOutOfEmail, DoNotCall, npsp__Do_Not_Contact__c, npsp__Deceased__c FROM Contact WHERE Id = :cid];
-            return new Map<String, Object>{ 'phone' => String.isNotBlank(c.MobilePhone) ? c.MobilePhone : c.Phone, 'email' => c.Email,
+            Contact c = [SELECT Email, MobilePhone, Phone, HomePhone, HasOptedOutOfEmail, DoNotCall, npsp__Do_Not_Contact__c, npsp__Deceased__c FROM Contact WHERE Id = :cid];
+            return new Map<String, Object>{ 'phone' => WCF_AppApi.phoneOf(c), 'email' => c.Email,
                 'stop' => c.npsp__Do_Not_Contact__c == true || c.npsp__Deceased__c == true, 'noEmail' => c.HasOptedOutOfEmail == true, 'noCalls' => c.DoNotCall == true };
         }
         /** Which of these people have a high-risk follow-up nobody has finished. */

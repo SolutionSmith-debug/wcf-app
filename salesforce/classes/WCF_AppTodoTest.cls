@@ -194,7 +194,7 @@ private class WCF_AppTodoTest {
     // Each list reads every area, so a few lists are all one query allowance takes: hence two tests, each in two halves.
     @IsTest static void requestsWaitOnWhoeverDecidesThem() {
         List<String> app = new List<String>{ WCF_AppTestRoles.APP };
-        User asker = WCF_AppTestRoles.staff('todoask', app), approver = WCF_AppTestRoles.staff('todoapp', app), second = WCF_AppTestRoles.staff('todosec', app),
+        User asker = WCF_AppTestRoles.account('todoask', WCF_AppTestRoles.minimumAccess(), app), approver = WCF_AppTestRoles.staff('todoapp', app), second = WCF_AppTestRoles.staff('todosec', app),
             other = WCF_AppTestRoles.staff('todooth', app);
         exportAskedBy(asker, approver, second);
 
@@ -204,14 +204,14 @@ private class WCF_AppTodoTest {
         System.assert(!JSON.serialize(d).contains('private'), 'never the request\'s wording');
         System.assertEquals('export', only(listFor(second), 'approvals').get('kind'));
         Test.startTest();
-        System.assertEquals(0, rows(listFor(asker), 'approvals').size(), 'nobody decides their own');
+        System.assertEquals(0, rows(listFor(asker), 'approvals').size(), 'someone who isn\'t an admin never decides their own');
         System.assertEquals(0, rows(listFor(other), 'approvals').size());
         Test.stopTest();
     }
 
     @IsTest static void aRequestMovesOnAsEachPartIsGiven() {
         List<String> app = new List<String>{ WCF_AppTestRoles.APP };
-        User asker = WCF_AppTestRoles.staff('todoask', app), approver = WCF_AppTestRoles.staff('todoapp', app), second = WCF_AppTestRoles.staff('todosec', app);
+        User asker = WCF_AppTestRoles.account('todoask', WCF_AppTestRoles.minimumAccess(), app), approver = WCF_AppTestRoles.staff('todoapp', app), second = WCF_AppTestRoles.staff('todosec', app);
         WCF_Approval_Request__c r = exportAskedBy(asker, approver, second);
         System.runAs(approver) { update new WCF_Approval_Request__c(Id = r.Id, Status__c = 'Approved'); }
         System.assertEquals(0, rows(listFor(approver), 'approvals').size(), 'their part is given');
@@ -234,7 +234,7 @@ private class WCF_AppTodoTest {
             Before__c = 'Before', After__c = 'After', Recovery_Path__c = 'Undo');
         System.runAs(asker) { insert r; }
         System.assertEquals('system', only(listFor(admin), 'approvals').get('kind'));
-        System.assertEquals(0, rows(listFor(asker), 'approvals').size(), 'nobody decides their own');
+        System.assertEquals(1, rows(listFor(asker), 'approvals').size(), 'an admin decides their own too');
         Test.startTest();   // four whole lists are close to one query allowance
         System.assertEquals(0, rows(listFor(plain), 'approvals').size(), 'ordinary staff decide nothing');
         System.runAs(admin) { update new WCF_Approval_Request__c(Id = r.Id, Status__c = 'Approved'); }

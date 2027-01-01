@@ -25,10 +25,10 @@ describe("what a page may send", () => {
     expect(planFrom({ ...PLAN, food: "  Two\nlines ", weightLb: 60.12345 }, NOW)).toMatchObject({ food: "Two lines", weightLb: 60.123 });
     for (const bad of [
       { startsOn: null }, { startsOn: plusDays(NOW, 1) }, { startsOn: plusDays(NOW, -121) }, { startsOn: "2026-02-30" }, { weightLb: null }, { weightLb: 0 }, { weightLb: "60" }, { weightLb: NaN }, { stage: "Pup" }, { body: 10 }, { body: 4.5 },
-      { factor: 0.1 }, { meals: 0 }, { muscle: "Fine" }, { treatOneInMain: "yes" }, { food: "x".repeat(121) }, { vet: 5 }, { vetOn: NOW }, { workload: "Lazy" }, { foodKind: "Treat" }, { complete: "yes" }, { foodRef: "FOOD-1/1" }, { foodRef: "FOOD-00001" }, { foodRef: "FOOD-00001/1", foodKcalKg: null },
+      { factor: 0.1 }, { meals: 0 }, { muscle: "Fine" }, { treatOneInMain: "yes" }, { food: "x".repeat(121) }, { vet: 5 }, { vetOn: NOW }, { workload: "Lazy" }, { adult: "Neutered" }, { foodKind: "Treat" }, { complete: "yes" }, { foodRef: "FOOD-1/1" }, { foodRef: "FOOD-00001" }, { foodRef: "FOOD-00001/1", foodKcalKg: null },
       { treatOneRef: "FOOD-00001/1" }, { times: "07:00" }, { times: "17:30,07:00" }, { times: "07:00,07:00" }, { times: "7:00,17:30" }, { times: "07:00,17:30,", meals: 3 }, { handler: PERSON }, { __proto__x: 1 },
     ]) expect(planFrom({ ...PLAN, ...bad }, NOW), JSON.stringify(bad)).toBeNull();
-    expect(planFrom({ ...PLAN, foodRef: "FOOD-00012/3", times: "07:00,17:30", workload: "Heavy" }, NOW)).toMatchObject({ foodRef: "FOOD-00012/3", times: "07:00,17:30", workload: "Heavy" });
+    expect(planFrom({ ...PLAN, foodRef: "FOOD-00012/3", times: "07:00,17:30", workload: "Heavy", adult: "Spayed or neutered" }, NOW)).toMatchObject({ foodRef: "FOOD-00012/3", times: "07:00,17:30", workload: "Heavy", adult: "Spayed or neutered" });
     for (const bad of [null, [], "plan", 5]) expect(planFrom(bad, NOW)).toBeNull();
     expect(planFrom(JSON.parse('{"startsOn":"2026-12-30","weightLb":60,"__proto__":{"x":1}}'), NOW)).toBeNull();
     expect(planFrom({ ...PLAN, constructor: 1 }, NOW)).toBeNull();

@@ -143,7 +143,7 @@ export function ZoomForClass({ d, id, reload, here }: { d: RunClass; id: string;
         </div>
       )}
       {err && <p className="error" role="alert">{err}</p>}
-      <Said text={waiting > 0 && done ? "Zoom is ready, and everyone in the class has their own link." : null} />
+      <Said text={waiting > 0 && done ? (z.people ? "Zoom is ready, and everyone in the class has their own link." : "Zoom is ready.") : null} />
     </Section>
   );
 }

@@ -25,7 +25,7 @@ export function MergePairPage({ keep, gone }: { keep: string; gone: string }) {
     <>
       <div className="page-head">
         <h1>One person, one record</h1>
-        <p className="fresh">Two records side by side. If they are the same person, ask for them to be merged. Nothing changes until someone else approves it, and a merge can be undone.</p>
+        <p className="fresh">Two records side by side. If they are the same person, ask for them to be merged. Nothing changes until it is approved, and a merge can be undone.</p>
       </div>
       {err && <LoadError err={err} retry={retry} />}
       {!d && !err && <p className="empty">Loading…</p>}
@@ -90,7 +90,7 @@ function One({ m, onDone }: { m: MergeOne; onDone: (m: MergeOne, said: string) =
   return (
     <>
       <Section id="where" title="Where it stands">
-        {m.state === "waiting" && <p>Nothing has been merged. {m.stuck ? <>Nobody else can approve merges yet, so it waits until someone can.</> : <>It is waiting for {m.anyAdmin ? "an admin" : m.decider ?? "the approver"} to decide. <a className="go" href="/approvals" onClick={onLink}>Open Approvals</a></>}</p>}
+        {m.state === "waiting" && <p>Nothing has been merged. {m.stuck ? <>Nobody can approve merges yet, so it waits until someone can.</> : <>{m.own ? "It is waiting for approval, and you can approve it yourself." : `It is waiting for ${m.anyAdmin ? "an admin" : m.decider ?? "the approver"} to decide.`} <a className="go" href="/approvals" onClick={onLink}>Open Approvals</a></>}</p>}
         {m.state === "board" && <p>Nothing has been merged. The approver sent this to the board, so it waits for the board&rsquo;s recorded action.</p>}
         {m.state === "expired" && <p>It was approved, but the approval ran out before the merge was done. Nothing was merged.</p>}
         {m.state === "declined" && <p>It wasn&rsquo;t approved, so nothing was merged.</p>}
@@ -357,10 +357,10 @@ function AskForm({ c, picks, rule }: { c: Compare; picks: Partial<Record<PickKey
   return (
     <form className="panel stack" onSubmit={submit} noValidate aria-labelledby={`${id}-h`}>
       <h2 id={`${id}-h`}>Ask for the merge</h2>
-      <p className="hint">{rule.stuck ? "Nobody else can approve merges yet, so it will wait until someone can." : rule.anyAdmin ? "Any other admin can approve it." : `${rule.decider ?? "The approver"} decides.`} You can&rsquo;t approve your own request.</p>
+      <p className="hint">{rule.own ? "You can approve it yourself once it is sent. Nothing is merged before that." : `${rule.stuck ? "Nobody can approve merges yet, so it will wait until someone can." : rule.anyAdmin ? "An admin has to approve it." : `${rule.decider ?? "The approver"} decides.`} You can’t approve your own request.`}</p>
       <div className="field">
         <label htmlFor={`${id}-r`}>How do you know they&rsquo;re the same person?</label>
-        <p className="hint" id={`${id}-n`}>The approver reads this. Don&rsquo;t put health details here.</p>
+        <p className="hint" id={`${id}-n`}>This stays with the request. Don&rsquo;t put health details here.</p>
         <textarea id={`${id}-r`} rows={3} maxLength={ASK_REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)} aria-describedby={`${id}-n`} aria-required />
       </div>
       {err && <p className="error" role="alert">{err}</p>}

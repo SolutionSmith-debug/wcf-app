@@ -68,9 +68,11 @@ interface MergeRule {
   /** False until leadership turns merges on. */
   open: boolean;
   decider: string | null;
-  /** Any admin but the one asking may approve it. */
+  /** Any admin may approve it. */
   anyAdmin: boolean;
-  /** Nobody can approve it yet: no one is named, or there is no other admin. */
+  /** The person looking is the one asking, and an admin, so they may approve it alone (Seth, Dec 31 2026). */
+  own: boolean;
+  /** Nobody can approve it yet: no one is named, or there is no admin. */
   stuck: boolean;
 }
 export interface MergePair extends MergeRule { asOf: string | null; state: "new"; compare: Compare }
