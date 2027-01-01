@@ -91,8 +91,8 @@ interface TrackInfo {
 export const TRACKS = {
   WCF_Resiliency_Track: {
     title: "Resiliency", roles: ["WCF_App_User", "WCF_Checkin_Staff", "WCF_Weekly_Checks_Staff", "WCF_Class_Staff"],
-    opens: "Resiliency classes, teams, attendance, make-up recordings (approving them too), binders, check-ins, weekly checks, planning the next class, class notes and time spent on check-ins. Follow-ups from the interest form and members who asked for a call.",
-    closed: "Assessment scores, high-risk flags, service dog applications, gifts and spending.",
+    opens: "Resiliency classes, teams, attendance, make-up recordings (approving them too), binders, check-ins, weekly checks, planning the next class, class notes and time spent on check-ins. For each person in a class that is planned or running: their phone and email, check-in scores, intake answers and where any high-risk follow-up stands (each look logged). Follow-ups from the interest form and members who asked for a call.",
+    closed: "Scores of anyone who isn't in a class that is planned or running, working high-risk follow-ups and their notices, service dog applications, gifts and spending.",
   },
   WCF_Facilitator_Track: {
     title: "Class facilitator", roles: ["WCF_App_User"],

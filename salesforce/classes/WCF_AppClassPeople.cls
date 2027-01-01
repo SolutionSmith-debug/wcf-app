@@ -14,11 +14,11 @@
  *   GET /services/apexrest/wcfapp/v1/class-people/answers?id=<Program_Enrollment__c Id>
  *        What they answered on their newest intake, question by question.
  *
- * WHO SEES WHAT (Seth, Dec 28 2026: "That account should see all of those items"). The Class facilitator track: scores of the intake
- * and every other check-in, the intake's answers, phone and email, and whether there is a high-risk follow-up and where it stands. They
+ * WHO SEES WHAT (Seth, Dec 28 2026: "That account should see all of those items"). The Class facilitator track, and the Resiliency track
+ * (Dec 31 2026: the one resiliency account has the manager's and the facilitator's pages): scores of the intake and every other check-in, the intake's answers, phone and email, and whether there is a high-risk follow-up and where it stands. They
  * read it: working it, and its notices, stay with the safety lead and deputy. The approved score viewer (WCF_View_Scores): the scores
  * only. Class planning alone: none of it. Only while the person has a place in a class that is planned or running, one person at a time. No permission set on
- * the track has these fields: the inner class Records reads them after the checks here, so they can't be read any other way.
+ * either track has these fields: the inner class Records reads them after the checks here, so they can't be read any other way.
  *
  * Nobody opens their own line. Never returned: a follow-up's notes, any follow-up but a high-risk one, a buddy's number, why a make-up closed, or a workbook entry written while notes were private. Read only. Contract mirrored in the app's
  * worker/class-people.ts, which logs each look at a person and at scores.
@@ -50,7 +50,8 @@ global with sharing class WCF_AppClassPeople {
         } catch (Exception e) { WCF_AppNextClass.failed('class-people GET', e); }
     }
 
-    static Boolean facilitates() { return WCF_AppTracks.held().contains(WCF_AppTracks.FACILITATOR); }
+    /** On a track that runs Resiliency classes. Never Class planning by itself. */
+    static Boolean facilitates() { Set<String> t = WCF_AppTracks.held(); return t.contains(WCF_AppTracks.FACILITATOR) || t.contains(WCF_AppTracks.RESILIENCY); }
     static Boolean seesIntake() { return facilitates() || WCF_AppSafety.canSeeScores(); }
 
     /** Someone with a place in a class that is planned or running. Their own reads as refused, anyone else as not there. */

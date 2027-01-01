@@ -6,6 +6,7 @@ import { createMiddleware } from "hono/factory";
 import { useMock } from "./data";
 import { sfAnswer } from "./guard";
 import { memberChecks } from "./knowledge";
+import { sampleStarted } from "./mock-application";
 import { MemberServiceOff, memberHome, mustBeFor, serviceFetch } from "./member-data";
 import { sampleNamed } from "./outreach-sample";
 import { SalesforceError } from "./salesforce";
@@ -16,15 +17,17 @@ export const EVENTS_BASE = "/services/apexrest/wcfmemberevents/v1";
 
 /** The sample supporter (GET /api/member/sample/supporter) and any account made with sample data. Every other sample person is in a program. */
 export const isSampleSupporter = (contactId: string): boolean => /^003SAMPLE[0-9]{6}9$/.test(contactId);
+/** Someone in no program whom WCF asked to apply for a service dog (GET /api/member/sample/applicant). */
+export const SAMPLE_APPLICANT = "003SAMPLE0000019";
 
 export async function memberMe(env: Env, contactId: string, mock: boolean): Promise<MemberMe> {
-  if (mock) return { firstName: isSampleSupporter(contactId) ? "Riley" : "Jordan", program: !isSampleSupporter(contactId), outreach: sampleNamed(contactId) };
+  if (mock) return { firstName: isSampleSupporter(contactId) ? "Riley" : "Jordan", program: !isSampleSupporter(contactId), outreach: sampleNamed(contactId), application: sampleStarted(contactId) ? "started" : contactId === SAMPLE_APPLICANT ? "asked" : null };
   const res = await serviceFetch(env, "/me", { base: EVENTS_BASE, query: { contact: contactId } });
   if (res.status === 404) throw new SalesforceError("not_found", "not found");
   if (!res.ok) throw new SalesforceError(res.status === 403 ? "forbidden" : "upstream", `member me ${res.status}`);
   const r = mustBeFor(await res.json(), contactId);
   if (typeof r.program !== "boolean") throw new SalesforceError("upstream", "me answer without program");
-  return { firstName: typeof r.firstName === "string" && r.firstName.trim() ? r.firstName.trim().slice(0, 80) : null, program: r.program, outreach: r.outreach === true };
+  return { firstName: typeof r.firstName === "string" && r.firstName.trim() ? r.firstName.trim().slice(0, 80) : null, program: r.program, outreach: r.outreach === true, application: r.application === "started" || r.application === "asked" ? r.application : null };
 }
 
 /**

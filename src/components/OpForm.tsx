@@ -54,10 +54,15 @@ export function OpForm<T>(props: {
   inline?: boolean;
   /** How to word a refusal (refusalText by default). */
   text?: (e: unknown) => string;
+  /** What to say before anything is sent, when the boxes don't add up together (one of two is needed). */
+  check?: (body: Record<string, unknown>) => string | null;
+  /** Empties the boxes after a save, for a form used again and again: one answer is never left standing for the next person. */
+  fresh?: boolean;
 }) {
   const base = useId();
   const init = (props.initial ?? {}) as Record<string, unknown>;
-  const [vals, setVals] = useState<Record<string, Value>>(() => Object.fromEntries(props.fields.map((f) => [f.name, startValue(f, init[f.name])])));
+  const start = (): Record<string, Value> => Object.fromEntries(props.fields.map((f) => [f.name, startValue(f, init[f.name])]));
+  const [vals, setVals] = useState<Record<string, Value>>(start);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const set = (k: string, v: Value) => {
@@ -82,11 +87,17 @@ export function OpForm<T>(props: {
       }
       body[f.name] = v;
     }
+    const wrong = props.check?.(body);
+    if (wrong) {
+      setMsg({ ok: false, text: wrong });
+      return;
+    }
     setBusy(true);
     setMsg(null);
     try {
       const r = await props.run(body);
       setMsg({ ok: true, text: props.done ?? "Saved." });
+      if (props.fresh) setVals(start());
       announce(props.done ?? "Saved.");
       props.onDone?.(r);
     } catch (x) {

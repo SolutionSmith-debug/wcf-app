@@ -191,7 +191,7 @@ export function sampleHand(outreach: string): Raw {
   if (!q) throw no(404, "not_found");
   const stays = !q.open || !canHand(q.reason) || q.program;
   return {
-    id: outreach, stays, volunteers: stays ? [] : [...store().named].filter((v) => v.active && v.contact !== q.personId).sort(byName).map((v) => ({ personId: v.contact, name: nameOf(v.contact) })),
+    id: outreach, stays, message: stays ? null : q.message, volunteers: stays ? [] : [...store().named].filter((v) => v.active && v.contact !== q.personId).sort(byName).map((v) => ({ personId: v.contact, name: nameOf(v.contact) })),
     holder: t && { task: t.id, personId: t.contact, name: nameOf(t.contact), since: t.since, due: t.due },
   };
 }

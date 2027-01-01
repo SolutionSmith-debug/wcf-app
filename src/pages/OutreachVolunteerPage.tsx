@@ -104,8 +104,8 @@ function Again({ v, onChanged }: { v: OutreachVolunteer; onChanged: Changed }) {
   const s = useSave(outreachStaffError);
   return (
     <section className="notice-plain" aria-label="Not an outreach volunteer now">
-      <p>Their Outreach page is closed. What they recorded stays here.</p>
-      <div className="row-actions"><button type="button" className="btn-line" disabled={s.busy} onClick={() => void s.run(async () => onChanged(await outreachApi.add(v.personId), "Their Outreach page is open again."))}>{s.busy ? "Saving…" : v.named ? "Open it again" : "Make them an outreach volunteer"}</button></div>
+      <p>{v.named ? "Their Outreach page is closed. What they recorded stays here." : "They don’t have an Outreach page yet."}</p>
+      <div className="row-actions"><button type="button" className="btn-line" disabled={s.busy} onClick={() => void s.run(async () => onChanged(await outreachApi.add(v.personId), v.named ? "Their Outreach page is open again." : "They have an Outreach page now."))}>{s.busy ? "Saving…" : v.named ? "Open it again" : "Make them an outreach volunteer"}</button></div>
       {s.err && <p className="error" role="alert">{s.err}</p>}
     </section>
   );

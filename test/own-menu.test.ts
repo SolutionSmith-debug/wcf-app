@@ -94,7 +94,7 @@ describe("the member menu by area", () => {
 
   it("has a dog tab for everyone in the program: the application until they have a dog, then the dog's own pages", () => {
     const place = { resiliency: true, finished: false, checks: false };
-    const who = (over: Partial<MenuFor>): MenuFor => ({ program: true, place, handler: false, apply: false, community: false, fitness: false, labs: false, shop: false, book: false, times: false, board: false, outreach: false, ...over });
+    const who = (over: Partial<MenuFor>): MenuFor => ({ program: true, place, handler: false, apply: false, applying: false, community: false, fitness: false, labs: false, shop: false, book: false, times: false, board: false, outreach: false, ...over });
     const DOG = ["apply", "dog", "practice", "training"];
     const dogPages = (over: Partial<MenuFor>) => MEMBER_MENU.filter((x) => offered(x, who(over))).map((x) => x.page).filter((p) => DOG.includes(p));
     // Seth, Dec 31 2026: "people who are not confirmed should just see the application".
@@ -102,10 +102,14 @@ describe("the member menu by area", () => {
     expect(dogPages({ apply: true, place: { resiliency: false, finished: false, checks: false } })).toEqual(["apply"]);
     expect(dogPages({ apply: true, place: null })).toEqual(["apply"]);
     expect(dogPages({ handler: true })).toEqual(["dog", "practice", "training"]);
-    // Where applications are closed nobody gets the line, and a volunteer or donor never does, even on the page.
+    // Where applications are closed nobody gets the line, and a volunteer or donor doesn't, even on the page.
     expect(dogPages({})).toEqual([]);
     expect(dogPages({ apply: true, program: false })).toEqual([]);
     expect(dogPages({ apply: true, program: false, at: "apply" })).toEqual([]);
+    // Except someone who started theirs, or whom WCF asked to apply: the application, and nothing else about a dog.
+    expect(dogPages({ apply: true, program: false, applying: true })).toEqual(["apply"]);
+    expect(dogPages({ program: false, applying: true })).toEqual([]);
+    expect(dogPages({ apply: true, program: false, applying: true, handler: true, place: null })).toEqual(["apply"]);
     // The page someone is on is always in their menu.
     expect(dogPages({ at: "apply" })).toEqual(["apply"]);
     // It stands with the lines that are always in view, not in a folded group.

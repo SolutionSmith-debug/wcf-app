@@ -85,8 +85,9 @@ export interface StillToAsk { askHeard: boolean; askState: boolean }
 /** How someone heard about WCF (A.J. and Seth, Dec 23 2026). The same list is CampaignMember.Heard_About_WCF__c. */
 export const HEARD_ABOUT = ["Friend or family", "Someone in a WCF program", "Social media", "Radio", "TV", "Podcast or news", "Search or website", "Another organization", "A WCF event", "Other"] as const;
 
-/** GET /api/member/me. program = WCF has them in a program, now or before: only then do the program pages show. outreach = staff named them an outreach volunteer, so they have the Outreach page. */
-export interface MemberMe { firstName: string | null; program: boolean; outreach: boolean }
+/** GET /api/member/me. program = WCF has them in a program, now or before: only then do the program pages show. outreach = staff named them an outreach volunteer, so they have the Outreach page.
+ * application = their service dog application: "started" is one saved here and not sent, "asked" someone in no program yet whom WCF asked to apply (a follow-up about it, or a fee code made out to them). */
+export interface MemberMe { firstName: string | null; program: boolean; outreach: boolean; application: "started" | "asked" | null }
 /**
  * GET /api/member/place, for their menu. resiliency = WCF has them in the Resiliency Program, from the interest form on;
  * finished = they finished the course; checks = weekly checks are part of a class that is running, or one is still open to them.

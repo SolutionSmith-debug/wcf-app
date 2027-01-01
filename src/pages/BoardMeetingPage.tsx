@@ -93,7 +93,7 @@ function Now({ m, runs, reload, inCall, onCall }: { m: MeetingFull; runs: boolea
       {m.zoomLink && isJoinLink(m.zoomLink) && m.status !== "Ended" && m.status !== "Cancelled" && (
         <p className="row-meta">Zoom: <a className="link-btn" href={m.zoomLink} target="_blank" rel="noopener noreferrer">Join as a guest</a>{m.zoomPass && <> Passcode {m.zoomPass}.</>}</p>
       )}
-      <p className="row-actions"><PdfLink href={boardPdf(m.id, "agenda")}>Agenda (PDF)</PdfLink>{m.openedAt && <PdfLink href={boardPdf(m.id, "minutes")}>Minutes as they stand (PDF)</PdfLink>}</p>
+      <p className="row-actions"><PdfLink href={boardPdf(m.id, "agenda")}>Agenda (PDF)</PdfLink>{m.openedAt && <PdfLink href={boardPdf(m.id, "minutes")}>{m.minutesStatus === "Approved" || m.minutesStatus === "Filed" ? "Minutes (PDF)" : "Minutes as they stand (PDF)"}</PdfLink>}</p>
     </section>
   );
 }
@@ -245,7 +245,7 @@ function AddItem({ m, reload }: { m: MeetingFull; reload: Reload }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <div className="row-actions"><button type="button" className="btn-line" aria-expanded={open} onClick={() => setOpen((x) => !x)}>{open ? "Close" : "Put an item on this agenda"}</button></div>
+      <div className="row-actions"><button type="button" className="btn-line" aria-expanded={open} onClick={() => setOpen((x) => !x)}>{open ? "Close the list" : "Put an item on this agenda"}</button></div>
       {open && <PickItem m={m} onDone={() => { setOpen(false); void reload(); }} />}
     </>
   );
@@ -361,7 +361,7 @@ function OneMotion({ x, m, runs, reload }: { x: Motion; m: MeetingFull; runs: bo
         <>
           <div className="row-actions">
             <OpButton {...btn} label="Open the vote" red disabled={m.status !== "In session"} run={step("open")} />
-            <button type="button" className="btn-line" aria-expanded={edit} onClick={() => setEdit((v) => !v)}>{edit ? "Close" : "Change it"}</button>
+            <button type="button" className="btn-line" aria-expanded={edit} onClick={() => setEdit((v) => !v)}>{edit ? "Close the form" : "Change it"}</button>
             <OpButton {...btn} label="Withdraw" confirm="It stays on record as withdrawn." run={step("withdraw")} />
           </div>
           {m.status !== "In session" && <p className="hint">Voting opens once the meeting is called to order.</p>}
@@ -372,14 +372,14 @@ function OneMotion({ x, m, runs, reload }: { x: Motion; m: MeetingFull; runs: bo
         <>
           <div className="row-actions">
             <OpButton {...btn} label="Close the vote" red disabled={left.length > 0} run={step("close")} />
-            {m.roles.secretary && <button type="button" className="btn-line" aria-expanded={typing} onClick={() => setTyping((v) => !v)}>{typing ? "Close" : "Type in a vote said out loud"}</button>}
+            {m.roles.secretary && <button type="button" className="btn-line" aria-expanded={typing} onClick={() => setTyping((v) => !v)}>{typing ? "Close the form" : "Type in a vote said out loud"}</button>}
             <OpButton {...btn} label="Withdraw" confirm="It stays on record as withdrawn, with the answers given so far." run={step("withdraw")} />
           </div>
           {typing && m.roles.secretary && (
             <div className="row-form">
               <p className="hint">For a director who can&rsquo;t vote from their own account. It is marked as typed in by the Secretary, and it never replaces a vote they gave themselves.</p>
               <OpForm fields={[{ name: "seatId", label: "Who", kind: "select", options: here.map((s) => ({ value: s.id, label: s.name })), required: true }, { name: "vote", label: "Their vote", kind: "select", options: VOTES, required: true }]}
-                fixed={{ id: x.id }} submit="Save their vote" text={boardErrorText} run={(b) => boardApi.step("vote", b)} onDone={() => void reload()} />
+                fixed={{ id: x.id }} submit="Save their vote" fresh text={boardErrorText} run={(b) => boardApi.step("vote", b)} onDone={() => void reload()} />
             </div>
           )}
         </>
@@ -395,7 +395,7 @@ function OneMotion({ x, m, runs, reload }: { x: Motion; m: MeetingFull; runs: bo
 
 const taskFields = (seats: Seat[]): Field[] => [
   { name: "what", label: "What has to be done", kind: "text", max: MAX.what, required: true },
-  { name: "seatId", label: "Board member", kind: "select", options: seats.filter((s) => s.active).map((s) => ({ value: s.id, label: s.name })), hint: "They see it on their own pages." },
+  { name: "seatId", label: "Board member", kind: "select", options: seats.filter((s) => s.active).map((s) => ({ value: s.id, label: s.name })), hint: "They see it on their own pages. For anyone else, type a name below instead." },
   { name: "person", label: "Or someone else", kind: "text", max: MAX.name },
   { name: "dueOn", label: "By", kind: "date" },
 ];
@@ -404,7 +404,7 @@ function Actions({ m, runs, reload }: { m: MeetingFull; runs: boolean; reload: R
   return (
     <Section id="actions" title="Action items" count={rows.length}>
       {runs && m.status !== "Cancelled" && <div className="row-actions"><button type="button" className="btn-line" aria-expanded={adding} onClick={() => setAdding((x) => !x)}>{adding ? "Close the form" : "Add an action item"}</button></div>}
-      {adding && <div className="row-form board-new"><OpForm fields={taskFields(m.seats)} fixed={{ meetingId: m.id }} submit="Add it" text={boardErrorText} run={(b) => boardApi.add("task", b)} onDone={() => { setAdding(false); void reload(); }} /></div>}
+      {adding && <div className="row-form board-new"><OpForm fields={taskFields(m.seats)} fixed={{ meetingId: m.id }} submit="Add it" check={(b) => (b.seatId || b.person ? null : "Say who does it: pick a board member, or type someone else\u2019s name.")} text={boardErrorText} run={(b) => boardApi.add("task", b)} onDone={() => { setAdding(false); void reload(); }} /></div>}
       <TaskRows tasks={rows} seats={m.seats} links={BOARD_LINKS} empty="None yet."
         act={runs ? (t) => (
           <div className="row-actions">
