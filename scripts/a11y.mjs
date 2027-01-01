@@ -353,7 +353,7 @@ const memberSteps = (t) => [
     await t.go("/calendar?tab=bookings");
     await t.page.locator(".booked button", { hasText: "Cancel it" }).first().click();
     await t.page.waitForSelector(".booked .btn-stop");
-    await t.page.locator(".booked button", { hasText: "Set a time" }).first().click();
+    await t.page.locator(".booked button", { hasText: "Set a time for Jordan" }).click();
     await t.page.waitForSelector(".set-time .chip");
   }],
   ["/calendar?tab=meetings (one being set up, and looking for a time)", async () => {
@@ -361,13 +361,13 @@ const memberSteps = (t) => [
     await t.page.click("text=Set up a meeting");
     await t.page.click(".cal-form button[type=submit]");
     await t.page.waitForSelector(".cal-form [role=alert]");
-    await t.page.locator(".cal-form .checks input[type=checkbox]").first().check();
+    await t.page.locator(".cal-form .takes input").first().check();
     await t.page.click("text=Find a time that works");
-    await t.page.waitForSelector(".cal-form .times");
+    await t.page.waitForSelector(".cal-form .time-days");
   }],
   ["/calendar?tab=meetings (changing one that repeats)", async () => {
     await t.go("/calendar?tab=meetings");
-    await t.page.locator("button", { hasText: "Change it" }).first().click();
+    await t.page.locator("button", { hasText: "Change it: Dog program" }).click();
     await t.page.waitForSelector("text=Leave out the one on");
   }],
   ["/calendar?tab=hours (another day, and time away)", async () => {
