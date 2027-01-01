@@ -66,7 +66,7 @@ private class WCF_AppInvitesTest {
     @IsTest static void whoToCallHasANameAndANumber() {
         Id inn = who('In'), friend = who('Friend'), stop = who('Stop');
         // Salesforce's nonprofit package keeps Phone the same as the preferred kind of phone, so the two only differ when that is another kind.
-        update new List<Contact>{ new Contact(Id = inn, npe01__PreferredPhone__c = 'Home', HomePhone = '555-010-0001', MobilePhone = '555-010-0002'), new Contact(Id = friend, Phone = '555-010-0003'), new Contact(Id = stop, Phone = '555-010-0004') };
+        update new List<Contact>{ new Contact(Id = inn, npe01__PreferredPhone__c = 'Home', HomePhone = '555-010-0001', MobilePhone = '555-010-0002'), new Contact(Id = friend, npe01__PreferredPhone__c = 'Mobile', HomePhone = '555-010-0003'), new Contact(Id = stop, Phone = '555-010-0004') };
         User boss = WCF_AppTestRoles.staff('invcall', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Super_Admin' }), other = WCF_AppTestRoles.onTrack('invcallno', 'WCF_Facilitator_Track');
         Test.startTest();
         System.runAs(boss) {

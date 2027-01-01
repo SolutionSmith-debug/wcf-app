@@ -46,7 +46,7 @@ export function ClassPage({ book, onEnd }: { book: boolean; onEnd: (why: string)
       )}
       {c && c.cohort?.state !== "finished" && <ClassDatesPanel onEnd={onEnd} onMoved={r.retry} />}
       {c?.cohort && <CohortParts k={c.cohort} here={c.callOpen === true} workbook={c.workbookUrl} book={book} buddy={<BuddyPanel read={buddies} book={book} />} onEnd={onEnd} />}
-      {c && <AboutCourse open={!c.cohort} scheduled={(c.cohort?.sessions.length ?? 0) > 0} onEnd={onEnd} />}
+      {c && <AboutCourse open={!c.cohort} scheduled={(c.cohort?.sessions.length ?? 0) > 0} book={book} onEnd={onEnd} />}
       {c && c.checkins.length > 0 && <Checkins list={c.checkins} />}
       {c && <CallMe onEnd={onEnd} />}
       {c && <p className="hint after">{c.cohort ? "Can’t make a session, or something here looks wrong?" : "Something here looks wrong?"} Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>}
@@ -100,7 +100,7 @@ function CohortParts({ k, here, workbook, book, buddy, onEnd }: { k: Cohort; her
               {bookLink && <p>{bookLink}</p>}
             </>
           )}
-          <p className="hint after">WCF also emails you a reminder two hours before each session.</p>
+          <p className="hint after">WCF also emails you a reminder at 5 PM Eastern on the day of each session.</p>
         </section>
       )}
 
@@ -143,7 +143,7 @@ function CohortParts({ k, here, workbook, book, buddy, onEnd }: { k: Cohort; her
       <Classmates team={k.team} finished={done} onEnd={onEnd} />
 
       {book ? (
-        <WorkbookPanel onEnd={onEnd} pdf={workbook && <p><OutLink className="go" href={workbook} what="PDF, opens in a new tab">Download the paper workbook</OutLink></p>} />
+        <WorkbookPanel onEnd={onEnd} />
       ) : workbook && (
         <section className="panel" aria-labelledby="book-h">
           <div className="panel-head"><h2 id="book-h">Workbook</h2></div>

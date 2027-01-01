@@ -24,10 +24,16 @@ export const setupApi = {
   seats: (c: Shown, offer: boolean) => call("/seats", { ...as(c), offer }),
   waiting: (id: string) => call<ClassWaiting>(`/waiting?id=${encodeURIComponent(id)}`),
   /** One person. They get the class’s welcome email, so this is only for the button that says so. */
-  place: (c: Shown, person: string) => call<{ placed: string }>("/place", { ...as(c), person }),
+  place: async (c: Shown, person: string) => {
+    const once = () => call<{ placed: string }>("/place", { ...as(c), person });
+    // No answer doesn't mean it wasn't saved. Asking again is safe: whoever is in already stays in, and nothing is sent twice.
+    try { return await once(); } catch (e) { if (lostAnswer(e)) return await once(); throw e; }
+  },
   emails: (c: Shown, on: boolean) => call("/emails", { ...as(c), on }),
   start: (c: Shown) => call("/start", as(c)),
   remove: (c: Shown) => call("/remove", as(c)),
 };
 
+/** Salesforce, or the connection, never said how it went. */
+export const lostAnswer = (e: unknown): boolean => !(e instanceof ApiError) || e.code === "salesforce_unavailable";
 export const setupErrorText = (e: unknown): string => (e instanceof ApiError && setupWords(e.code)) || errorText(e);

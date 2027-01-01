@@ -188,19 +188,21 @@ describe("sample data (localhost only)", () => {
   });
   const post = (path: string, body: unknown, write = true) => call(m, `${LOCAL}${path}`, { cookie, method: "POST", write, body: JSON.stringify(body) });
 
-  it("approvals: the asker can't approve, the approver can, a refusal needs a reason, and the result is recorded", async () => {
+  it("approvals: an admin approves their own export alone, someone else's needs the approver, a refusal needs a reason, and the result is recorded", async () => {
     const q = await (await call(m, `${LOCAL}/api/approvals`, { cookie })).json<ApprovalQueue>();
     expect(q.rules.find((r) => r.key === "export")?.approver).toBeNull();
     expect(q.rules.find((r) => r.key === "system")?.open).toBe(false);
     const theirs = q.requests.find((r) => r.canDecide && r.type === "message")!;
     const mine = q.requests.find((r) => r.mine && r.status === "Waiting")!;
-    expect(mine.blocked).toBe("approver_not_named");
-    expect(await (await post(`/api/approvals/${mine.id}/decide`, { decision: "approve" })).json()).toEqual({ error: "own_request" });
+    expect([mine.type, mine.blocked, mine.canDecide, mine.needsYes]).toEqual(["export", null, true, true]);
     expect((await post(`/api/approvals/${theirs.id}/decide`, { decision: "decline" })).status).toBe(400);
     expect((await post(`/api/approvals/${theirs.id}/decide`, { decision: "approve" }, false)).status).toBe(403);
     const ok = await (await post(`/api/approvals/${theirs.id}/decide`, { decision: "approve" })).json<ApprovalRequest>();
     expect([ok.status, ok.expiresOn !== null]).toEqual(["Approved", true]);
     expect((await (await post(`/api/approvals/${mine.id}/withdraw`, {})).json<ApprovalRequest>()).status).toBe("Withdrawn");
+    const own = await (await post("/api/approvals/request", { type: "export", title: "T", reason: "R", purpose: "P", scope: "S", audience: "A", delivery: "D", touches: 3, clinical: true })).json<ApprovalRequest>();
+    expect([own.blocked, own.needsSecond]).toEqual([null, false]);
+    expect(await (await post(`/api/approvals/${own.id}/decide`, { decision: "approve" })).json()).toMatchObject({ status: "Approved", mine: true, needsSecond: false });
     const approved = q.requests.find((r) => r.canMarkDone)!;
     expect(await (await post(`/api/approvals/${approved.id}/done`, {})).json()).toEqual({ error: "evidence_required" });
     expect((await (await post(`/api/approvals/${approved.id}/done`, { evidence: "Published on the website" })).json<ApprovalRequest>()).status).toBe("Done");
@@ -208,7 +210,7 @@ describe("sample data (localhost only)", () => {
     expect([asked.status, asked.mine, asked.canWithdraw]).toEqual(["Waiting", true, true]);
   });
 
-  it("approvals: any admin decides the everyday kinds, never their own, and a data export waits for the person named", async () => {
+  it("approvals: any admin decides the everyday kinds, their own too, and someone else's data export waits for the person named", async () => {
     const q = await (await call(m, `${LOCAL}/api/approvals`, { cookie })).json<ApprovalQueue>();
     expect(q.rules.filter((r) => r.anyAdmin).map((r) => [r.key, r.approver])).toEqual([["message", null], ["claim", null], ["k9cost", null], ["merge", null]]);
     expect(q.rules.find((r) => r.key === "export")?.anyAdmin).toBe(false);
@@ -216,8 +218,15 @@ describe("sample data (localhost only)", () => {
     expect([theirs.mine, theirs.canDecide, theirs.blocked]).toEqual([false, true, null]);
     expect((await (await post(`/api/approvals/${theirs.id}/decide`, { decision: "approve" })).json<ApprovalRequest>()).status).toBe("Approved");
     const asked = await (await post("/api/approvals/request", { type: "merge", title: "T", reason: "R", before: "Two", after: "One", evidence: "Same phone", recovery: "Undo", touches: 2 })).json<ApprovalRequest>();
-    expect([asked.canDecide, asked.blocked]).toEqual([false, null]);
-    expect(await (await post(`/api/approvals/${asked.id}/decide`, { decision: "approve" })).json()).toEqual({ error: "own_request" });
+    expect([asked.canDecide, asked.blocked]).toEqual([true, null]);
+    expect((await (await post(`/api/approvals/${asked.id}/decide`, { decision: "approve" })).json<ApprovalRequest>()).status).toBe("Approved");
+    // Someone who isn't an admin waits for an admin, and their export for whoever is named.
+    const trainer = "Sample Trainer", merge = mockAsk(trainer, { type: "merge", title: "T", reason: "R", before: "Two", after: "One", evidence: "E", recovery: "U", touches: 2 }) as ApprovalRequest;
+    expect([merge.canDecide, merge.blocked]).toEqual([false, null]);
+    expect(() => mockDecide(trainer, merge.id, "approve", null)).toThrow(expect.objectContaining({ apexCode: "own_request" }));
+    const theirExport = mockAsk(trainer, { type: "export", title: "T", reason: "R", purpose: "P", scope: "S", audience: "A", delivery: "D", touches: 3 }) as ApprovalRequest;
+    expect(theirExport.blocked).toBe("approver_not_named");
+    expect(await (await post(`/api/approvals/${theirExport.id}/decide`, { decision: "approve" })).json()).toEqual({ error: "not_approver" });
   });
 
   it("approvals: the named second person's yes is the second part, and nobody is asked again for a yes they gave", () => {

@@ -47,8 +47,9 @@
     // BOOKS_WRITE is on here and off in dev-site.jsonc: two copies would enter every payment twice.
     "INTEREST_INVITES": "0",
     "BOOKING_MAIL": "0",
-    // The daily reminder to people who were invited and have no account yet: from January 5, 2027 (Seth, Dec 31 2026). "0" stops it for everyone.
-    "INVITE_REMINDERS": "2027-01-05",
+    // The daily reminder to people who were invited and have no account yet: from January 6, 2027, because the invitations go out the night
+    // of January 4 to 5, with the website's links (Seth, Dec 31 2026: "all at the same time"). "0" stops it for everyone.
+    "INVITE_REMINDERS": "2027-01-06",
     "SUPPORTER_SIGNUP": "0",
     "BOOKS_WRITE": "real",
     "WP_EVENTS_LIVE": "0"

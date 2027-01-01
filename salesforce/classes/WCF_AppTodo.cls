@@ -129,7 +129,7 @@ global with sharing class WCF_AppTodo {
         Id uid = UserInfo.getUserId();
         WCF_Approvals.catchUp();
         List<Object> rows = new List<Object>();
-        List<WCF_Approval_Request__c> asked = [SELECT Id, Name, Request_Type__c, Authority__c, Clinical_Data__c, Requested_By__c, Requested_By__r.Name,
+        List<WCF_Approval_Request__c> asked = [SELECT Id, Name, Request_Type__c, Authority__c, Status__c, Clinical_Data__c, Requested_By__c, Requested_By__r.Name,
                 Requested_On__c, First_Approved_By__c, Second_Approved_By__c FROM WCF_Approval_Request__c
                 WHERE Status__c = :WCF_Approvals.WAITING WITH USER_MODE ORDER BY Requested_On__c ASC NULLS LAST LIMIT 500];
         if (asked.isEmpty()) return rows;
