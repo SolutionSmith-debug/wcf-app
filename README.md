@@ -329,6 +329,8 @@ Staff with the Development role find what grant forms ask about WCF at `/develop
 worked out from Salesforce each time the page opens, and the revenue on each tax return comes from ProPublica's public copy, kept in Cloudflare's cache for a day. The rest is typed by staff, with its source, its date and who last
 confirmed it. It has no switch: it works once `WCF_AppGrantAnswers`, `WCF_GrantFacts`, its object and the class access in `WCF_Development` are in the org. It starts empty: the answers are typed in the app, by staff, and are never
 in this repo. The questions are one list, `GRANT_QUESTIONS` in `src/lib/grant-answers.ts`: it holds only what one template form asks that fits any form, and staff add more on the page as they need them.
+The Resiliency Program's measured results have their own tab, `/development/grants/results`, with a one-page PDF to attach. They are the numbers on WCF's public results page, so that page's class, `WCF_PublicResults` (not in this
+repo), has to be in the org; without it the tab says it can't be read.
 
 ## Executive roadmap
 Leadership, and the people they give the Executive roadmap role on Staff access, keep the year's milestones, decisions, numbers, projects, reviews and posts at `/roadmap`. It has no switch: it works once

@@ -3,6 +3,8 @@
 //
 //   GET  /                   every typed answer, the newest version of each
 //   GET  /now, /returns      what updates by itself (grant-facts.ts)
+//   GET  /results, /results/pdf   what changed for people in the Resiliency Program, and the same as one page to attach. Group figures only, and the
+//                            public website has them too, so a look isn't logged
 //   GET  /earlier/:key       the earlier versions of one
 //   POST /                   save an answer (X-WCF-Save: the key of this press). A save adds a version and never changes one. confirmed: this
 //                            person says it is right, which is also how "It's right" saves
@@ -16,7 +18,9 @@ import {
   GRANT_MAX as MAX, holdsPrivate, isAnswerKey, isGrantPart, isOwn, keepFigures, questionOf, readFigures, yearOf, type GrantAnswer, type GrantAnswerSave,
 } from "../src/lib/grant-answers";
 import { useMock } from "./data";
-import { cleanFacts, publicReturns, sampleFacts, sampleReturns } from "./grant-facts";
+import { isMeasured, RESULTS_FILE, type ProgramResultsPage } from "../src/lib/grant-results";
+import { cleanFacts, cleanProgramResults, publicReturns, sampleFacts, sampleProgramResults, sampleReturns } from "./grant-facts";
+import { resultsPdf } from "./grant-results-pdf";
 import { sampleAnswerOff, sampleAnswerSave, sampleAnswers, sampleEarlier } from "./grant-answers-sample";
 import { handleSfError, isSampleId, isSfId, jsonObject, requireAppWrite, requireSession, type C } from "./guard";
 import { details, line, list, ymd } from "./member-events";
@@ -24,6 +28,7 @@ import { todayEt } from "./mock";
 import { SalesforceError, apex } from "./salesforce";
 import { saveKey } from "./save-key";
 import { audit } from "./session";
+import { inSandbox } from "./shared-account";
 import type { Env, Vars } from "./types";
 
 export const grantAnswers = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -106,6 +111,29 @@ grantAnswers.get("/returns", async (c) => {
   if (c.req.url.includes("?")) return c.json({ error: "bad_request" }, 400);
   const found = mock(c) ? sampleReturns(todayEt()) : await publicReturns();
   return found ? c.json(found) : c.json({ error: "returns_unavailable" }, 502);
+});
+const programResults = async (c: C): Promise<ProgramResultsPage> => {
+  const today = todayEt();
+  return mock(c) ? sampleProgramResults(today) : cleanProgramResults(await apex<unknown>(c.env, c.get("session"), "GET", `${PATH}/results`), today, inSandbox(c.env.SF_MEMBER_URL));
+};
+grantAnswers.get("/results", async (c) => {
+  if (c.req.url.includes("?")) return c.json({ error: "bad_request" }, 400);
+  try {
+    return c.json(await programResults(c));
+  } catch (e) {
+    return handleSfError(c, e);
+  }
+});
+grantAnswers.get("/results/pdf", async (c) => {
+  if (c.req.url.includes("?")) return c.json({ error: "bad_request" }, 400);
+  try {
+    const { results, today, practice } = await programResults(c);
+    if (!isMeasured(results)) return c.json({ error: "no_results" }, 404);
+    const bytes = resultsPdf(results, today, practice);
+    return new Response(bytes, { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${RESULTS_FILE}"`, "Content-Length": String(bytes.length), "Cache-Control": "no-store" } });
+  } catch (e) {
+    return handleSfError(c, e);
+  }
 });
 grantAnswers.get("/earlier/:key", async (c) => {
   const key = c.req.param("key");

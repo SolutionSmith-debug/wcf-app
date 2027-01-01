@@ -48,3 +48,25 @@
   .ga-table td { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .dtable.ga-table td .link-btn { min-height: 40px; }
 }
+
+/* What changed for people in the Resiliency Program: a line for each area. The dots and the line are the Participant progress page's (progress.css). */
+.ga-see { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 16px; }
+.gres-do { margin-top: 14px; }
+.gres ul { list-style: none; margin: 0; padding: 0; }
+.gres li { display: grid; grid-template-columns: minmax(0, 290px) minmax(120px, 1fr) 214px auto; gap: 4px 18px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.gres li:first-child { border-top: 0; }
+.gres h3 { margin: 0; font-size: 16px; line-height: 1.35; }
+.gres p { margin: 0; }
+.gres-said { line-height: 1.35; }
+.gres-said > * { display: block; }
+.gres-said > span { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.gres .gres-key { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0 0 6px; font-size: 14px; color: var(--muted); }
+.gres-key span { display: inline-flex; align-items: center; gap: 7px; }
+.gres-key i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--ink); }
+.gres-key .to { background: var(--ink); }
+@media (max-width: 860px) {
+  .gres li { grid-template-columns: minmax(0, 1fr) auto; }
+  .gres-name, .gres .tk-line { grid-column: 1 / -1; }
+  .gres .tk-line { margin: 4px 10px; }
+  .gres-copy .link-btn { min-height: 44px; }
+}

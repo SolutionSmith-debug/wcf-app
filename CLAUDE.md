@@ -800,11 +800,15 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 
 ## Facts for grants (Seth, Dec 31 2026: "we don't need the grant tab to be filling out any. We just need the information ... to be stored there and constantly updating")
 - `/development/grants` opens on "Facts for grants" (`src/components/grants/`, `src/lib/grant-answers.ts`, `src/lib/grant-live.ts`, `worker/grant-answers.ts`, `worker/grant-facts.ts`, Apex `WCF_AppGrantAnswers`, `WCF_GrantFacts`): what grant forms
-  ask about the organization itself, each with a Copy button, for the Development role. The grants WCF asked for and won are the second tab (`/development/grants/asks`). It fills in no application: never a question about one grant.
+  ask about the organization itself, each with a Copy button, for the Development role. The grants WCF asked for and won are the last tab (`/development/grants/asks`). It fills in no application: never a question about one grant.
 - The list is only what one template form asks that fits any form (Seth, same day: "Let's just keep the generic information from that one template and add more as they become necessary"). Don't add a question to `GRANT_QUESTIONS` without Seth; staff add
   their own with "Add a question". A question that comes off keeps its answers in Salesforce: they just aren't shown.
 - What WCF already records updates by itself, worked out each time the page opens and never saved: people and veterans served, results, and the revenue on the public copy of the tax returns (ProPublica, from the
   Worker, WCF's tax ID only). Each uses the rule its own page uses; a new count needs no rule of its own. Nothing for a group under 5. One that can't be read says so and never shows an old number.
+- "Resiliency results" (`/development/grants/results`; Seth, same day: "a documentation or a section showing the real improvements of the resiliency program, as those are real measured results"; `src/lib/grant-results.ts`,
+  `src/components/grants/ProgramResults.tsx`, `worker/grant-results-pdf.ts`): each score at intake and at the latest check-in, a Copy button for each, all of it or a short version, and a one-page PDF to attach. The numbers are the
+  website's own (`WCF_PublicResults`, through `WCF_GrantFacts.measured`): never work them out a second way. Every area shows, also one that got worse, and a short version names them all. How it is measured and what the numbers don't
+  show go along on the PDF and in "Copy all of it": never take them off, and never say a cause, a cure or a clinical cut-off. Groups only, nothing under 5. On a sandbox the page and the PDF say the people are made up. The PDF stays one page.
 - A typed answer needs where it came from and the day it was true, and says who last confirmed it. "It's right" saves the same words with today's day; it asks again after half a year (`CONFIRM_DAYS`), unless it never changes (`lasts`).
 - Where two sources differ, both show with what differs, and a person settles it: never pick one. Never fill a gap with a guess: it says "No answer yet", and a note can say why.
 - The questions are in this repo. WCF's answers are in Salesforce only, never here (the samples are a walking club that doesn't exist). A save adds a version and changes no earlier one; only a question someone added can come off the list.

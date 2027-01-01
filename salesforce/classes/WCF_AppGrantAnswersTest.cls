@@ -38,6 +38,8 @@ private class WCF_AppGrantAnswersTest {
         System.assertEquals(403, call(plain, 'GET', 'earlier', 'ein', null).get('_status'));
         System.assertEquals(403, call(plain, 'GET', 'now', null, null).get('_status'));
         System.assertEquals(200, call(f, 'GET', 'now', null, null).get('_status'));
+        System.assertEquals(403, call(plain, 'GET', 'results', null, null).get('_status'));
+        System.assertEquals(200, call(f, 'GET', 'results', null, null).get('_status'));
         System.assertEquals(403, call(plain, 'POST', 'save', null, form('phone', '1', null)).get('_status'));
         Test.stopTest();
         System.assertEquals(1, [SELECT COUNT() FROM WCF_Grant_Answer__c]);
