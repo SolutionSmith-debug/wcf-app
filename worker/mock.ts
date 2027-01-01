@@ -436,7 +436,8 @@ const SAMPLE_DOG_APPS: K9Data["open"] = [
 ];
 const SAMPLE_STAGE_ORDER = ["Registration Started", "Application Submitted", "Fee Paid", "Interview", "Board Review", "Approved/Placed", "Declined"];
 
-const sampleDogApps = (): K9Data["open"] => SAMPLE_DOG_APPS.map((a) => ({ ...a, stage: sampleStages.get(a.id) ?? a.stage }));
+/** Every sample application, whatever its stage. */
+export const sampleDogApps = (): K9Data["open"] => SAMPLE_DOG_APPS.map((a) => ({ ...a, stage: sampleStages.get(a.id) ?? a.stage }));
 /** One sample application, approved ones too. */
 export const mockDogApp = (id: string): K9Data["open"][number] | undefined => sampleDogApps().find((a) => a.id === id);
 export function mockK9(): K9Data {
