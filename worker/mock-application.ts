@@ -49,6 +49,8 @@ const FORM: FormDef = {
 
 interface Kept { status: AppState["status"]; answers: Answers; files: AppState["files"]; ref: string | null; stuck: string | null; rev: string | null; at: string }
 const drafts = new Map<string, Kept>();
+/** A sample person with an application saved and not sent. */
+export const sampleStarted = (contactId: string): boolean => ["draft", "paying"].includes(drafts.get(contactId)?.status ?? "");
 
 export function mockApplications(contactId: string): Applications {
   const get = (): Kept => drafts.get(contactId) ?? { status: "none", answers: {}, files: [], ref: null, stuck: null, rev: null, at: new Date().toISOString() };
@@ -71,8 +73,12 @@ export function mockApplications(contactId: string): Applications {
     return { rev: `${w.tab ?? "page"}.${Date.now()}` };
   };
   const sent = () => put({ status: "submitted", answers: {}, files: [], ref: null, stuck: null });
-  // Signing as "Sample Refused" shows a refusal before the card page, and "Sample Stuck" a paid application that won't save.
+  // Signing as "Sample Refused" shows a refusal before anything is sent or paid, "Sample Unsaved" one that names no question, and "Sample Stuck" a paid application that won't save.
   const signs = (name: string, a: Answers = get().answers) => a.signedName === name;
+  const taken = (s: Signed) => {
+    if (signs("Sample Refused", s.answers)) throw new Refused("cant_save", ["phone"], "Sample refusal: Mobile Phone");
+    if (signs("Sample Unsaved", s.answers)) throw new Refused("cant_save", [], "Sample refusal");
+  };
   return {
     form: async () => FORM,
     state: async () => read(),
@@ -84,11 +90,12 @@ export function mockApplications(contactId: string): Applications {
     removeFile: async (slot, w) => put({ ...open(w), files: get().files.filter((f) => f.slot !== slot) }),
     discard: async (w) => { open(w); drafts.delete(contactId); return read(); },
     waiver: async (code) => (code.toUpperCase() === "SAMPLE" ? "valid" : "invalid"),
-    trial: async (s) => { if (signs("Sample Refused", s.answers)) throw new Refused("cant_save", ["phone"], "Sample refusal: Mobile Phone"); },
+    trial: async (s) => taken(s),
     stuck: async () => put({ stuck: get().stuck ?? new Date().toISOString() }),
+    refused: async () => read(),
     pay: async (s: Signed, ref) => put({ status: "paying", answers: s.answers, ref, rev: `page.${Date.now()}` }),
     unpay: async () => put({ status: "draft", ref: null }),
-    submitFree: async (s) => { if (String(s.answers.waiverCode).toUpperCase() !== "SAMPLE") throw new Refused("waiver_refused"); return sent(); },
+    submitFree: async (s) => { if (String(s.answers.waiverCode).toUpperCase() !== "SAMPLE") throw new Refused("waiver_refused"); taken(s); return sent(); },
     submitPaid: async () => { if (signs("Sample Stuck")) throw new Refused("cant_save", [], "Sample refusal"); return sent(); },
   };
 }

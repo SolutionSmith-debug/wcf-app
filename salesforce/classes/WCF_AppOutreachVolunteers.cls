@@ -5,7 +5,7 @@
  *
  *   GET  /services/apexrest/wcfapp/v1/outreach-volunteers/list              everyone named, what they asked WCF to follow up on, and the totals
  *   GET  /services/apexrest/wcfapp/v1/outreach-volunteers/person?id=<Contact Id>   one volunteer: tasks and everything they recorded
- *   GET  /services/apexrest/wcfapp/v1/outreach-volunteers/hand?id=<WCF_Outreach__c Id>   who has this inquiry, or who it could go to
+ *   GET  /services/apexrest/wcfapp/v1/outreach-volunteers/hand?id=<WCF_Outreach__c Id>   who has this inquiry, or who it could go to, and the words the volunteer would read
  *   POST .../add      {id}                                 names someone, or names them again
  *   POST .../end      {id}                                 stops it: their page closes, and inquiries they had go back to staff. Nothing is deleted
  *   POST .../task     {id, title, details, due, key}       gives them a task
@@ -134,7 +134,7 @@ global with sharing class WCF_AppOutreachVolunteers {
         Boolean stays = !WCF_OutreachVolunteers.staysWithStaff(new List<WCF_Outreach__c>{ o }).isEmpty();
         List<Object> to = new List<Object>();
         if (!stays) for (WCF_Outreach_Volunteer__c v : SYS.volunteers()) if (v.Active__c && v.Contact__c != o.Contact__c) to.add(new Map<String, Object>{ 'personId' => v.Contact__c, 'name' => v.Contact__r.Name });
-        return new Map<String, Object>{ 'id' => o.Id, 'stays' => stays, 'volunteers' => to, 'holder' => t == null ? null : new Map<String, Object>{ 'task' => t.Id, 'personId' => t.Volunteer__r.Contact__c, 'name' => t.Volunteer__r.Contact__r.Name,
+        return new Map<String, Object>{ 'id' => o.Id, 'stays' => stays, 'message' => stays ? null : WCF_OutreachVolunteers.words(o), 'volunteers' => to, 'holder' => t == null ? null : new Map<String, Object>{ 'task' => t.Id, 'personId' => t.Volunteer__r.Contact__c, 'name' => t.Volunteer__r.Contact__r.Name,
             'since' => WCF_OutreachVolunteers.day(t.CreatedDate), 'due' => WCF_Fitness.day(t.Due_On__c) } };
     }
 

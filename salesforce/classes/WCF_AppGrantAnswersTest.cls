@@ -1,4 +1,4 @@
-/** Answers to copy into grant forms (WCF_AppGrantAnswers): who may use them, and that a save never changes an earlier version. */
+/** The facts grant forms ask for (WCF_AppGrantAnswers): who may use them, and that a save never changes an earlier version. */
 @IsTest
 private class WCF_AppGrantAnswersTest {
     static Integer pressed = 0;
@@ -36,6 +36,8 @@ private class WCF_AppGrantAnswersTest {
         Test.startTest();
         System.assertEquals(403, call(plain, 'GET', 'list', null, null).get('_status'));
         System.assertEquals(403, call(plain, 'GET', 'earlier', 'ein', null).get('_status'));
+        System.assertEquals(403, call(plain, 'GET', 'now', null, null).get('_status'));
+        System.assertEquals(200, call(f, 'GET', 'now', null, null).get('_status'));
         System.assertEquals(403, call(plain, 'POST', 'save', null, form('phone', '1', null)).get('_status'));
         Test.stopTest();
         System.assertEquals(1, [SELECT COUNT() FROM WCF_Grant_Answer__c]);
@@ -62,6 +64,22 @@ private class WCF_AppGrantAnswersTest {
         gap.put('asOf', null);
         System.assertEquals(null, got(call(f, 'POST', 'save', null, gap)).get('answer'));
         System.assertEquals(2, answers(call(f, 'GET', 'earlier', 'mission', null)).size());
+    }
+
+    @IsTest static void someoneSaysItIsRight() {
+        User f = fundraiser('grantyep');
+        Map<String, Object> body = form('phone', '555-0100', null);
+        Map<String, Object> first = got(call(f, 'POST', 'save', null, body));
+        System.assertEquals(false, first.get('confirmed'));
+        Map<String, Object> sure = form('phone', '555-0100', (String) first.get('id'));
+        sure.put('confirmed', true);
+        System.assertEquals(400, call(f, 'POST', 'save', null, sure).get('_status'), 'not while someone still has to check it');
+        sure.put('check', false);
+        System.assertEquals(true, got(call(f, 'POST', 'save', null, sure)).get('confirmed'));
+        Map<String, Object> gap = form('email', null, null);
+        gap.put('check', false);
+        gap.put('confirmed', true);
+        System.assertEquals(400, call(f, 'POST', 'save', null, gap).get('_status'), 'nothing to be right about');
     }
 
     @IsTest static void onlyOneNewest() {
@@ -91,6 +109,9 @@ private class WCF_AppGrantAnswersTest {
             System.assertEquals(400, call(f, 'POST', 'save', null, b).get('_status'), k);
         }
         Map<String, Object> noSource = form('ein', 'ZZ-1', null), late = form('ein', 'ZZ-1', null), odd = form('ein', 'ZZ-1', null), extra = form('ein', 'ZZ-1', null), longer = form('ein', 'x'.repeat(5001), null);
+        Map<String, Object> gone = form('ein', 'ZZ-1', null);
+        gone.put('part', 'each');
+        System.assertEquals(400, call(f, 'POST', 'save', null, gone).get('_status'), 'nothing about one application');
         noSource.put('source', null);
         System.assertEquals('source_needed', call(f, 'POST', 'save', null, noSource).get('error'));
         late.put('asOf', String.valueOf(WCF_AppApi.todayEt().addDays(1)));

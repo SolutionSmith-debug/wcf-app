@@ -260,8 +260,13 @@ Sandbox (LetterFix) first; Production only after sign-off.
   - `POST try` saves the whole application and takes it back, before the card page opens: 409 `cant_save` names the questions.
     It stays at "Registration Started", so no email, outreach or job starts from it. `POST stuck` marks a paid one that won't
     save (`WCF_App_Draft__c.Stuck_Since__c`, `Stuck_Why__c`); going in clears it. `WCF_AppTodo` lists those for service dog staff.
+    `POST refused` marks one nobody paid for in the same two fields, still a draft: sent with a waiver code, or tried before the card page, and refused over no question the app can name.
   - Two windows on one application: each change names its window and the newest copy it knew (`tab`, `seen`), kept as `WCF_App_Draft__c.Revision__c`.
     An older window gets 409 `changed`. A call that names no window is taken as before.
+- `classes/WCF_FeeWaiverService.cls` + `WCF_FeeWaiverServiceTest.cls` — spends a waiver code when an application is saved, from the app or a web form (called by
+  the org's `WCF_ProgramTrigger`, which isn't in this repo). It runs in system mode, written out: at API version 67 and later Apex works as the signed-in user
+  unless told otherwise, and the app's service user can open no record, so every application sent from the app with a code was refused (found Dec 31 2026).
+  Check any class or trigger on `WCF_Program__c` that is saved at 67 or later the same way. Deploy it with or before `WCF_MemberApplication`, whose test sends one as that user.
 - `classes/WCF_MemberApplicationReports.cls` — sends the full PDF report for those applications every 15 minutes.
   An administrator starts it once: `WCF_ApplicationReportSchedule.start();` That schedule class names no other class on
   purpose: Salesforce refuses to deploy any class a scheduled job depends on.
@@ -610,12 +615,15 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - Deploy order: the two objects, `WCF_AppRegistrations` with `WCF_AppTodo`, `WCF_AppRegistrationsTest` and `WCF_AppTodoTest`, then the class access in `permissionsets/WCF_Super_Admin`.
 
 ## Grant answers (Seth, Dec 31 2026)
-- **WCF_AppGrantAnswers**: `/wcfapp/v1/grant-answers/*`. GET `list`, `earlier?key=`; POST `save`, `off`. The Development role (`WCF_AppDevelopment.allowed()`), checked on every call.
+- **WCF_AppGrantAnswers**: `/wcfapp/v1/grant-answers/*`. GET `list`, `now`, `earlier?key=`; POST `save`, `off`. The Development role (`WCF_AppDevelopment.allowed()`), checked on every call.
 - **WCF_Grant_Answer__c**: one for each version of an answer. `Current_Key__c` is on the newest one only and is unique, so two people can't both save the newest. An earlier version is never changed and nothing is deleted.
   The object is private with no object or field access for anyone, so it is reached only through the class. A Salesforce administrator can still read it.
+- **WCF_GrantFacts**: what `now` answers. Counts only, worked out each time and never saved: the Funder report's own (`WCF_AppDevelopment.Outcomes`) with how many are veterans (never for a group under 5),
+  and the results on the website (`WCF_PublicResults`, which is in both orgs and not in this repo). A part that can't be read is null and the rest still answers.
+- `Confirmed__c` is on a version once someone said it is right. A save with it and no answer, or with "check first", is refused.
 - A save names the version that was on the screen (`seen`), so two people can't undo each other. `Save_Key__c` keeps a press that was sent twice from being saved twice.
 - `WCF_BoardShare.SENSITIVE` lists the object, so a director's own sign-in is checked for it.
-- Deploy order: the object, `WCF_AppGrantAnswers` with `WCF_AppGrantAnswersTest` and `WCF_BoardShare`, then the class access in `permissionsets/WCF_Development`.
+- Deploy order: the object, `WCF_AppDevelopment`, `WCF_GrantFacts`, `WCF_AppGrantAnswers` and `WCF_BoardShare` with `WCF_GrantFactsTest`, `WCF_AppGrantAnswersTest` and `WCF_AppDevelopmentTest`, then the class access in `permissionsets/WCF_Development`.
 
 ## Executive roadmap (Seth, Dec 30 2026)
 - **WCF_AppRoadmap**: `/wcfapp/v1/roadmap/*`. GET `list`, `one?id=`, `lines`; POST `save`, `off`, `workbook`. Super admins (`WCF_Admins.SUPER_PERM`) and the `WCF_Executive_Roadmap` role, checked on every call.
@@ -1053,6 +1061,8 @@ Anyone can have an account, not only people in a program, and people in a progra
   sharing`, Contact always from the app's session). Replaces `WCF_MemberCommunity`, which was for graduates only.
   - `GET me`: first name, and `program`: whether WCF has them in a program, now or before (an interest form or status, an
     intake invitation, a check-in result, a class, an application, a dog). The app shows program pages only then.
+    `application`: `started` while a service dog application is saved and not sent; `asked` for someone in no program who has a
+    "Service Dog Application" follow-up, or an unused fee code made out to their email address. It only shapes their Home and menu.
   - `GET events`: up to 20 active Campaigns that haven't ended. Record type `Volunteers_Campaign` (the ones Form 32 offers)
     shows by itself unless `App_Listing__c` is Hidden or Private; `Event` and `Fundraising` show only when staff chose Show
     or Featured; no other record type ever shows. A volunteer event's `Description` is used when nothing is written for the
@@ -1283,7 +1293,7 @@ For someone who runs a Resiliency class and does none of the work before one.
 - `permissionsetgroups/WCF_Facilitator_Track` = `WCF_App_User` + `permissionsets/WCF_Track_Facilitator` (marker `customPermissions/WCF_Track_Facilitator`). It reads people's
   names, classes, places and attendance, and writes slides and class notes. No contact, follow-up, seat offer or score fields.
 - `classes/WCF_AppClassPeople.cls` (`/wcfapp/v1/class-people/*`, GET only): `class`, `person`, `intake`, `checkins`, `answers`. For this track and `WCF_Class_Staff`; `intake` and
-  `checkins` for this track and the score viewer; `answers`, contact details and high-risk follow-ups for this track only (Seth, Dec 28 2026). It reads workbook entries and all of these past the
+  `checkins` for this track, the Resiliency track (Dec 31 2026) and the score viewer; `answers`, contact details and high-risk follow-ups for those two tracks only (Seth, Dec 28 2026). It reads workbook entries and all of these past the
   person's own access, after its checks, so none can be read any other way. The wording of the questions comes from `WCF_MemberCheckin.texts()`: deploy the two together.
 - `WCF_AppNextClass.runs()` opens running a class, missed sessions to review, buddies, class notes and the class side of the workbook to the track; `allowed()` (seats, dates, time on forms) does not.
 - `WCF_AppApi`, `WCF_AppTools` and `WCF_AppAlerts` refuse search, the person page and the timeline, and send no alerts, when `WCF_AppTracks.classesOnly()`.

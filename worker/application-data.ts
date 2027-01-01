@@ -51,6 +51,8 @@ export interface Applications {
   trial(s: Signed): Promise<void>;
   /** Paid, and it wouldn't save: put it on staff's list until it does. */
   stuck(ref: string, why: string | null): Promise<AppState>;
+  /** Not sent, over nothing they can put right: put it on staff's list too. */
+  refused(why: string | null): Promise<AppState>;
   pay(s: Signed, ref: string): Promise<AppState>;
   unpay(ref: string): Promise<AppState>;
   submitFree(s: Signed): Promise<AppState>;
@@ -141,6 +143,7 @@ export function salesforceApplications(env: Env, contactId: string): Application
     },
     async trial(s) { await change("try", { ...s }, LONG_MS); },
     stuck: (ref, why) => change("stuck", { ref, why }),
+    refused: (why) => change("refused", { why }),
     pay: (s, ref) => change("pay", { ...s, ref }),
     unpay: (ref) => change("unpay", { ref }),
     submitFree: (s) => change("submit", { ...s }, LONG_MS),
@@ -148,11 +151,12 @@ export function salesforceApplications(env: Env, contactId: string): Application
   };
 }
 
-/** Applications waiting on a card payment for about 10 minutes or more (Ids only), and since when each stuck one has been paid and not saved. */
-export async function payingNow(env: Env): Promise<{ waiting: { contactId: string; ref: string }[]; stuck: string[] }> {
-  const { items, stuck } = obj(await answer(await serviceCall(env, `${APPLY_BASE}/paying`)));
+/** Applications waiting on a card payment for about 10 minutes or more (Ids only), since when each stuck one has been paid and not saved, and since when each refused one couldn't be sent. */
+export async function payingNow(env: Env): Promise<{ waiting: { contactId: string; ref: string }[]; stuck: string[]; refused: string[] }> {
+  const { items, stuck, refused } = obj(await answer(await serviceCall(env, `${APPLY_BASE}/paying`)));
+  const times = (x: unknown) => (Array.isArray(x) ? x : []).flatMap((t) => when(t) ?? []);
   return {
     waiting: (Array.isArray(items) ? items : []).map(obj).flatMap((i) => (isRecordId(i.contactId) && typeof i.ref === "string" ? [{ contactId: i.contactId, ref: i.ref }] : [])),
-    stuck: (Array.isArray(stuck) ? stuck : []).flatMap((t) => when(t) ?? []),
+    stuck: times(stuck), refused: times(refused),
   };
 }

@@ -191,6 +191,9 @@ function SignedIn({ page, n, all, event, tab, lift, mine, view, command, athlete
 
   // In a program or not: which home and menu they get. Asked once per visit. Without an answer nothing about a program shows.
   const who = useMe(onEnd);
+  // Starting or sending the application changes that (sent, they are in a program): asked again as they leave its page.
+  const askWho = who.retry, wasApply = useRef(false);
+  useEffect(() => { if (wasApply.current && page !== "apply") askWho(); wasApply.current = page === "apply"; }, [page]);
   const place = usePlace(who.me?.program === true);
   const supporter = who.me?.program === false;
   const lost = supporter && !EVERYONE.includes(page);
@@ -199,7 +202,7 @@ function SignedIn({ page, n, all, event, tab, lift, mine, view, command, athlete
   const waiting = !who.me && (page === "home" || !EVERYONE.includes(page));
 
   return (
-    <MemberFrame title={page === "home" && supporter ? "Home" : TITLES[page]} onSignOut={signOut} sample={session.sampleData} shared={session.sharedAccount} menu={page === "dogLessons" || page === "oneOnOne" ? "training" : page === "dogTag" ? "dog" : page === "fitness" && tab === "leaderboard" ? "leaderboard" : page === "dogHealth" || page === "dogFood" || page === "dogFeeding" ? "dog" : page} handler={handler?.handler === true} apply={apply} community={session.communityOpen} fitness={session.fitnessOpen} labs={session.labsOpen} shop={session.shopOpen} book={session.workbookOpen} times={session.bookingOpen} board={seat.data?.onBoard === true} outreach={who.me?.outreach === true} program={who.me?.program === true} place={place}>
+    <MemberFrame title={page === "home" && supporter ? "Home" : TITLES[page]} onSignOut={signOut} sample={session.sampleData} shared={session.sharedAccount} menu={page === "dogLessons" || page === "oneOnOne" ? "training" : page === "dogTag" ? "dog" : page === "fitness" && tab === "leaderboard" ? "leaderboard" : page === "dogHealth" || page === "dogFood" || page === "dogFeeding" ? "dog" : page} handler={handler?.handler === true} apply={apply} applying={who.me?.application != null} community={session.communityOpen} fitness={session.fitnessOpen} labs={session.labsOpen} shop={session.shopOpen} book={session.workbookOpen} times={session.bookingOpen} board={seat.data?.onBoard === true} outreach={who.me?.outreach === true} program={who.me?.program === true} place={place}>
       {session.noticesChanged && <NoticesChanged version={session.notices} refresh={refresh} />}
       <Message msg={a.msg} />
       {waiting || lost || dogDown ? (who.down || dogDown ? (
@@ -218,8 +221,8 @@ function Pages({ page, n, all, event, tab, lift, mine, view, command, athlete, p
   const supporter = me?.program === false;
   return (
     <>
-      {page === "home" && (supporter ? <SupporterHome firstName={me.firstName} outreach={me.outreach} onEnd={onEnd} applyOpen={session.applyOpen} board={seat} times={session.bookingOpen} />
-        : <HomePage onEnd={onEnd} dog={handler} dogDown={!handler && dog.problem === "down"} onDogRetry={dog.retry} applyOpen={session.applyOpen} community={session.communityOpen} book={session.workbookOpen} board={seat} times={session.bookingOpen} outreach={me?.outreach === true} />)}
+      {page === "home" && (supporter ? <SupporterHome firstName={me.firstName} outreach={me.outreach} onEnd={onEnd} applyOpen={session.applyOpen} application={me.application} board={seat} times={session.bookingOpen} />
+        : <HomePage onEnd={onEnd} dog={handler} dogDown={!handler && dog.problem === "down"} onDogRetry={dog.retry} applyOpen={session.applyOpen} started={me?.application === "started"} community={session.communityOpen} book={session.workbookOpen} board={seat} times={session.bookingOpen} outreach={me?.outreach === true} />)}
       {page === "board" && <Suspense fallback={<p className="empty">Loading…</p>}><BoardPages at={board ?? { at: "board", tab: "meetings" }} open={session.boardOpen} onEnd={onEnd} /></Suspense>}
       {page === "apply" && <Apply session={session} onEnd={onEnd} beforeOut={beforeOut} />}
       {page === "events" && <EventsPage show={event} onEnd={onEnd} />}

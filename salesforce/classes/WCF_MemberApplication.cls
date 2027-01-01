@@ -3,10 +3,11 @@
  *
  *   GET  /services/apexrest/wcfmemberapply/v1/form                       the questions (static resource, no personal data)
  *   GET  .../state?contact=<Contact Id>                                  that person's draft, files and status
- *   GET  .../paying                                                      drafts waiting on a card payment (Ids only), and since when paid ones are stuck
+ *   GET  .../paying                                                      drafts waiting on a card payment (Ids only), since when paid ones are stuck, and since when others were refused
  *   POST .../save | discard | remove | waiver | pay | unpay | submit     JSON body, always with "contact"; a change says which window it is from
  *   POST .../try                                                         saves the whole application and takes it all back: would it go in?
  *   POST .../stuck                                                       paid, and it wouldn't save: marks it for staff until it does
+ *   POST .../refused                                                     not paid (or a waiver code), and it wouldn't save, over nothing they can put right: marks it for staff too
  *   POST .../file?contact=&slot=&type=&tab=&seen=                                   one file, as the request body
  *   POST .../prune                                                       deletes drafts nobody touched for 90 days
  *
@@ -20,7 +21,8 @@
  *
  * The fee is charged before the application can go in, so "try" comes first (Seth, Dec 28 2026): a refusal shows, with the
  * question it is about, before any money moves. One that still gets stuck after paying is kept, tried again every 10
- * minutes, and listed for staff (WCF_AppTodo, "paidApps") with what Salesforce refused and never an answer.
+ * minutes, and listed for staff (WCF_AppTodo, "paidApps") with what Salesforce refused and never an answer. So is one that
+ * can't be sent at all, with a waiver code or before paying, when no question can be named to the applicant (Dec 31 2026).
  * Contract mirrored in the app's worker/application-data.ts.
  */
 @RestResource(urlMapping='/wcfmemberapply/v1/*')
@@ -133,6 +135,7 @@ global without sharing class WCF_MemberApplication {
             else if (r == 'submit') submit(c, b);
             else if (r == 'try') { tryOut(c, b); Database.rollback(sp); }
             else if (r == 'stuck') stuck(c, b);
+            else if (r == 'refused') refused(c, b);
             else throw stop(404, 'not_found');
             send(200, state(c));
         } catch (StopException s) {
@@ -373,6 +376,14 @@ global without sharing class WCF_MemberApplication {
     static void stuck(Contact c, Map<String, Object> b) {
         WCF_App_Draft__c d = find(c.Id, true);
         if (d == null || d.Status__c != PAYING || d.Payment_Ref__c != b.get('ref')) return; // it went in after all
+        mark(d, b);
+    }
+    /** They pressed Send, and it wouldn't go in over nothing they can put right. Nothing was paid. Sending it, or the card page opening, clears this. */
+    static void refused(Contact c, Map<String, Object> b) {
+        WCF_App_Draft__c d = find(c.Id, true);
+        if (d != null && d.Status__c == DRAFT) mark(d, b);
+    }
+    static void mark(WCF_App_Draft__c d, Map<String, Object> b) {
         String why = b.get('why') instanceof String ? ((String) b.get('why')).left(255) : null;
         if (d.Stuck_Since__c != null && d.Stuck_Why__c == why) return;
         if (d.Stuck_Since__c == null) d.Stuck_Since__c = System.now();
@@ -382,7 +393,7 @@ global without sharing class WCF_MemberApplication {
     /** Card pages opened a while ago. Stuck ones are apart, so they never hold up someone who has just paid. Nine minutes: the app asks every ten. */
     static Map<String, Object> paying() {
         DateTime ready = System.now().addMinutes(-9);
-        List<Object> items = new List<Object>(), since = new List<Object>();
+        List<Object> items = new List<Object>(), since = new List<Object>(), refused = new List<Object>();
         for (WCF_App_Draft__c d : [SELECT Contact__c, Payment_Ref__c FROM WCF_App_Draft__c WHERE Status__c = :PAYING AND Stuck_Since__c = null AND LastModifiedDate < :ready
                 AND Payment_Ref__c != null ORDER BY LastModifiedDate LIMIT 25])
             items.add(new Map<String, Object>{ 'contactId' => d.Contact__c, 'ref' => d.Payment_Ref__c });
@@ -391,7 +402,9 @@ global without sharing class WCF_MemberApplication {
             items.add(new Map<String, Object>{ 'contactId' => d.Contact__c, 'ref' => d.Payment_Ref__c });
             since.add(WCF_AppApi.iso(d.Stuck_Since__c));
         }
-        return new Map<String, Object>{ 'items' => items, 'stuck' => since };
+        for (WCF_App_Draft__c d : [SELECT Stuck_Since__c FROM WCF_App_Draft__c WHERE Status__c = :DRAFT AND Stuck_Since__c != null ORDER BY Stuck_Since__c LIMIT 25])
+            refused.add(WCF_AppApi.iso(d.Stuck_Since__c));
+        return new Map<String, Object>{ 'items' => items, 'stuck' => since, 'refused' => refused };
     }
 
     /** The answers with who signed, when, from where, and which uploads belong to them. */

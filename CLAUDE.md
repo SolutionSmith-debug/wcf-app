@@ -67,10 +67,12 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   `WCF_DogApplicationForm` static resource are in that org. Answers to the form's health part live in `WCF_Application_Health__c` and never go in emails or summaries.
 - The application is done in the app, not on the website (Seth, Dec 31 2026: "the dog application will come off of the website and be a part of the app"). Its menu line, "Service dog", is for everyone coming into the
   Resiliency Program until WCF matches them with a dog: "people who are not confirmed should just see the application". Then My dog and its pages take its place (`applyOnly`, `offered` in `src/lib/member-menu.ts`).
-  A volunteer or donor has no such line, and nobody does where `MEMBER_APPLY` is off. Signed out, `/member/apply` says to sign in, and that someone new starts with the short interest form on the website.
+  A volunteer or donor has the line only once they started an application, or WCF asked them for one (`application` in `/api/member/me`); then it is first on their Home too. Nobody has it where `MEMBER_APPLY` is off. Signed out, `/member/apply` says to sign in, and that someone new starts with the short interest form on the website.
 - The fee (Seth, Dec 28 2026): cards only, phone wallets included, so a payment works or fails at once. The application is saved as a trial and taken back before the card
   page opens, so a refusal shows, with its question, before any money moves. One that still won't save after paying is tried every 10 minutes, listed under Everything waiting
   (`paidApps`, Service dog) and emailed to `STAFF_ALERT_TO` within the hour, naming nobody. Its reason is what Salesforce refused, never an answer or which health question.
+  So is one refused with a fee code or before paying, when no question can be named to the person: nothing is charged, and it stays theirs to send. Whatever a send sets off in Salesforce runs as the app's service
+  user, who can open no record: any class it reaches says `SYSTEM_MODE` and has a test run as that user (`WCF_FeeWaiverService`, Dec 31 2026).
 - The fee recorded is what the card page showed and the person paid, also when the fee has changed since; the new one is for the next card page (Seth, Dec 28 2026). The application open in two
   windows: the newest saved copy wins, and the older one is told and saves nothing until it opens the newest (`WCF_App_Draft__c.Revision__c`, `AppWindow`). A new route that changes the draft names its window too.
 - **Application review** (`/service-dog/application/:id`, `worker/dog-review.ts`, Apex `WCF_AppDogReview`): staff read an application and log
@@ -373,7 +375,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   volunteer policies. No switch: with nobody named, nobody has it. No emails, no agent tool, no export. The log gets whose record and the step.
 - Staff can hand them a website, partner or volunteer inquiry (Seth, same day, chose "Also inquiries staff hand to them"): the volunteer sees that person's name, phone, email and message until it is done, given back or taken back, asked
   of Salesforce each time. Never anyone WCF has in a program, never another kind of follow-up: `WCF_OutreachVolunteers.staysWithStaff` decides, and staff read only "This one stays with staff", never why. The follow-up stays open for staff,
-  and what the volunteer did is a line in its history. In `/work` what they asked for is area `volunteerOutreach`: the volunteer's name only, never whom they met.
+  and what the volunteer did is a line in its history. Staff read the person's words in the hand-over form before they press the button, because they may hold something private; the form's tick for a veteran or first responder is
+  left out of what the volunteer reads (`WCF_OutreachVolunteers.words`). In `/work` what they asked for is area `volunteerOutreach`: the volunteer's name only, never whom they met.
 
 - Everyday events stay simple (Seth, Dec 23 2026): an event has Sign-ups, Check-in, and Costs and results (`/events/<id>/door`, `/costs`,
   `worker/event-plan.ts`, Apex `WCF_AppEventPlan`). Plans and tables are only for an event inside a large one; Salesforce refuses them elsewhere (`not_large`).
@@ -601,9 +604,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Never an agent tool, nothing for members. The audit log gets the class or week and the step: never the words or the link.
 - Class dashboard (Seth and A.J., Dec 28 2026; `/resiliency/people`, `worker/class-people.ts`, Apex `WCF_AppClassPeople`): a line on each person in a class that is planned or running, and a page on
   one: class nights, workbook questions and entries, class notes, and the intake. Read only: answering and notes stay on their own pages. A place in the class (the enrollment) names a person there, never a Contact.
-- What the Class facilitator track sees there (Seth, Dec 28 2026: "That account should see all of those items"), for people in a class that is planned or running only: phone and email, every
+- What the Class facilitator and Resiliency tracks see there (one resiliency account does both jobs, Dec 31 2026; Seth, Dec 28 2026: "That account should see all of those items"), for people in a class that is planned or running only: phone and email, every
   check-in's totals, the intake's answers, and where a high-risk follow-up stands (never its notes; working it and its notices stay with the safety lead and deputy). The score viewer gets the
-  totals; Class planning alone gets none of it. Scores and answers load one person at a time on a button, never their own, not printed. None of these fields goes in the track's permission set:
+  totals; Class planning alone gets none of it. Scores and answers load one person at a time on a button, never their own, not printed. No score, answer or high-risk field goes in either track's permission set:
   `WCF_AppClassPeople` alone reads them after its checks. Each look is logged, never what it showed. The staff and member privacy notices say so: change them together.
 
 ## Setting up a class (Seth, Dec 31 2026: "Full cohort set up in app")
@@ -779,13 +782,17 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Each place links to its state's own pages (`src/lib/reg-links.ts`, public addresses only, with the day they were read). Never a link that signs someone in, and never say what a state's law asks of WCF.
 - Never an agent tool, no export, no emails. The audit log gets the record and the step: never a number, a note or a place.
 
-## Grant answers (Seth, Dec 31 2026: "displayed in a generic fashion so someone filling out can easily copy")
-- `/development/grants` opens on "Answers to copy" (`src/components/grants/`, `src/lib/grant-answers.ts`, `worker/grant-answers.ts`, Apex `WCF_AppGrantAnswers`): what grant forms ask an organization for, each with a
-  Copy button, for the Development role. The grants WCF asked for and won are the second tab (`/development/grants/asks`). The questions are for any funder: never one form's own list.
-- The questions are in this repo. WCF's answers are in Salesforce only, never here (the samples are a walking club that doesn't exist).
-- An answer needs where it came from and the day it was true, and shows both. Never fill a gap with a guess: it says "No answer yet", and a note can say why. Two papers that disagree are a note, not an answer.
-- "Check first" is ticked by a person. An answer over a year old says so by itself, unless it is one that never changes (`lasts`). A save adds a version and changes no earlier one; only a question someone added can come off the list.
-- The counts there are the Funder report's own, never typed. Never a story, a photo or a detail about someone WCF serves. A sign-in, a Social Security number or a bank account is refused.
+## Facts for grants (Seth, Dec 31 2026: "we don't need the grant tab to be filling out any. We just need the information ... to be stored there and constantly updating")
+- `/development/grants` opens on "Facts for grants" (`src/components/grants/`, `src/lib/grant-answers.ts`, `src/lib/grant-live.ts`, `worker/grant-answers.ts`, `worker/grant-facts.ts`, Apex `WCF_AppGrantAnswers`, `WCF_GrantFacts`): what grant forms
+  ask about the organization itself, each with a Copy button, for the Development role. The grants WCF asked for and won are the second tab (`/development/grants/asks`). It fills in no application: never a question about one grant.
+- The list is only what one template form asks that fits any form (Seth, same day: "Let's just keep the generic information from that one template and add more as they become necessary"). Don't add a question to `GRANT_QUESTIONS` without Seth; staff add
+  their own with "Add a question". A question that comes off keeps its answers in Salesforce: they just aren't shown.
+- What WCF already records updates by itself, worked out each time the page opens and never saved: people and veterans served, results, and the revenue on the public copy of the tax returns (ProPublica, from the
+  Worker, WCF's tax ID only). Each uses the rule its own page uses; a new count needs no rule of its own. Nothing for a group under 5. One that can't be read says so and never shows an old number.
+- A typed answer needs where it came from and the day it was true, and says who last confirmed it. "It's right" saves the same words with today's day; it asks again after half a year (`CONFIRM_DAYS`), unless it never changes (`lasts`).
+- Where two sources differ, both show with what differs, and a person settles it: never pick one. Never fill a gap with a guess: it says "No answer yet", and a note can say why.
+- The questions are in this repo. WCF's answers are in Salesforce only, never here (the samples are a walking club that doesn't exist). A save adds a version and changes no earlier one; only a question someone added can come off the list.
+- Never a story, a photo or a detail about someone WCF serves. A sign-in, a Social Security number or a bank account is refused.
 - It applies for nothing and writes to no funder. Never an agent tool, no emails. The audit log gets the record and the step: never the question or a word of the answer.
 
 ## Executive roadmap (Seth, Dec 30 2026: "Make this a new tab underneath organization. Make it editable and updatable.")

@@ -184,6 +184,7 @@ private class WCF_OutreachVolunteersTest {
         System.runAs(cr) {
             Map<String, Object> h = look('hand', oid, 200);
             System.assertEquals(new List<Object>{ null, false, 2 }, new List<Object>{ h.get('holder'), h.get('stays'), rows(h, 'volunteers').size() });
+            System.assertEquals('Contact Us form. Message: How can my office help?', h.get('message'), 'staff read what the volunteer would, before they hand it over');
             Map<String, Object> f = handing(oid, vol);
             staff('hand', f, 200);
             System.assertEquals('Vee ZZTEST Vol', ((Map<String, Object>) staff('hand', f, 200).get('holder')).get('name'));
@@ -206,6 +207,15 @@ private class WCF_OutreachVolunteersTest {
         System.assert(o.Log__c.contains('Interested. Wants ten flyers They are done with it.'), o.Log__c);
         did('done', vol, new Map<String, Object>{ 'id' => t.get('id'), 'done' => false, 'note' => null }, 409);
         Test.stopTest();
+    }
+
+    @IsTest static void aTickForAVeteranStaysWithStaff() {
+        String tick = '; Veteran or first responder', rest = '; Also wants to volunteer | Message: I know a veteran; can you help?';
+        for (String branch : new List<String>{ '', ' (Army)', ' (Fire/EMS (volunteer))' })
+            System.assertEquals('Contact Us form' + rest, WCF_OutreachVolunteers.words(new WCF_Outreach__c(Details__c = 'Contact Us form' + tick + branch + rest)), branch);
+        System.assertEquals('Contact Us form | Message: Hi', WCF_OutreachVolunteers.words(new WCF_Outreach__c(Details__c = 'Contact Us form' + tick + ' (Navy) | Message: Hi')));
+        System.assertEquals('Contact Us form', WCF_OutreachVolunteers.words(new WCF_Outreach__c(Details__c = 'Contact Us form' + tick)));
+        System.assertEquals(null, WCF_OutreachVolunteers.words(new WCF_Outreach__c()));
     }
 
     @IsTest static void anInquiryGoesBackInEveryWay() {
@@ -238,7 +248,8 @@ private class WCF_OutreachVolunteersTest {
         Id vol = who('Vol'), oid = about('Helper');
         ready(vol);
         System.runAs(WCF_AppTestRoles.onTrack('ovprog', TRACK)) {
-            System.assertEquals(true, look('hand', about('Program'), 200).get('stays'));
+            Map<String, Object> kept = look('hand', about('Program'), 200);
+            System.assertEquals(new List<Object>{ true, null }, new List<Object>{ kept.get('stays'), kept.get('message') });
             System.assertEquals('stays', staff('hand', handing(about('Program'), vol), 409).get('error'));
             System.assertEquals('stays', staff('hand', handing(about('Twin'), vol), 409).get('error'), 'the same email address as someone in a program');
             staff('hand', handing(oid, vol), 200);

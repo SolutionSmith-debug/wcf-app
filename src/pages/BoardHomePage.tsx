@@ -123,6 +123,7 @@ export function WrittenForm({ items, itemId, onDone }: { items: { value: string;
   return (
     <div className="row-form">
       <OpForm fields={[...about, { name: "dueOn", label: "Please sign by", kind: "date" }]} fixed={{ way: "Written", ...(itemId ? { itemId, wording: null } : {}) }} submit="Save as a draft" text={boardErrorText}
+        check={(b) => (b.itemId || b.wording ? null : "Pick a review item, or write the exact words of the action.")}
         run={(b) => boardApi.add("motion", { minutesOfId: null, movedById: null, secondedById: null, setNeeded: null, neededWhy: null, ...b })} onDone={onDone} />
     </div>
   );
@@ -221,7 +222,7 @@ function Member({ s, on, reload }: { s: Seat; on: boolean; reload: () => void })
           {s.personId && <span className="row-meta">Their record: <PersonLink id={s.personId} name={s.person ?? "a person in Salesforce"} /></span>}
           {s.personId && !s.open && on && <OpButton label="Open their board pages" confirm={`${s.person ?? "This person"} will see the board’s meetings, items, minutes and chat${s.voting ? ", and can vote" : ""}. No email goes out.`} run={() => save({ contactId: s.personId!, open: true })} onDone={reload} text={boardErrorText} />}
           {s.open && <OpButton label="Close their board pages" confirm="They can’t open the board’s pages from now on. Their votes and messages stay on record." run={() => save({ contactId: s.personId!, open: false })} onDone={reload} text={boardErrorText} />}
-          {!s.open && <button type="button" className="btn-line" aria-expanded={finding} onClick={() => setFinding((x) => !x)}>{finding ? "Close" : s.personId ? "Link someone else" : "Link their record"}</button>}
+          {!s.open && <button type="button" className="btn-line" aria-expanded={finding} onClick={() => setFinding((x) => !x)}>{finding ? "Close the search" : s.personId ? "Link someone else" : "Link their record"}</button>}
         </div>
         {finding && (
           <PersonFind id={`seat-${s.id}`} label={`Find ${s.name} in Salesforce`} none="Nobody found. Try their email address.">
