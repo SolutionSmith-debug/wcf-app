@@ -204,14 +204,13 @@ private class WCF_AppToolsTest {
             new Campaign(Name = 'ZZTEST Findme open', RecordTypeId = rt, StartDate = day, IsActive = true),
             new Campaign(Name = 'ZZTEST Findme quiet', RecordTypeId = rt, StartDate = day, IsActive = true, App_Listing__c = 'Private') };
         User crew = WCF_AppTestRoles.staff('crew', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Volunteer_Staff' });
-        User plain = WCF_AppTestRoles.staff('plain', new List<String>{ WCF_AppTestRoles.APP });
+        // On the Minimum Access profile: an admin's profile can open the notes, or only part of them, and that differs from org to org.
+        User plain = WCF_AppTestRoles.account('plain', WCF_AppTestRoles.minimumAccess(), new List<String>{ WCF_AppTestRoles.APP });
         Map<String, Object> ask = new Map<String, Object>{ 'q' => 'Findme' };
         List<Object> found = (List<Object>) call(crew, 'POST', 'find', null, ask).get('events');
         System.assertEquals(1, found.size(), JSON.serialize(found));
         System.assertEquals('ZZTEST Findme open', ((Map<String, Object>) found[0]).get('name'));
-        Boolean byProfile;   // Production's admin profile opens the notes by itself
-        System.runAs(plain) { byProfile = Schema.sObjectType.WCF_Event_Note__c.isAccessible(); }
-        System.assertEquals(byProfile ? 1 : 0, ((List<Object>) call(plain, 'POST', 'find', null, ask).get('events')).size());
+        System.assertEquals(0, ((List<Object>) call(plain, 'POST', 'find', null, ask).get('events')).size());
     }
 
     @IsTest static void timelineForAVolunteerWhoGives() {
@@ -286,7 +285,7 @@ private class WCF_AppToolsTest {
     @IsTest static void movesAStageWithAReason() {
         Map<String, Object> rules = call('GET', 'stage', null, null);
         System.assertEquals(true, rules.get('canMove'));
-        System.assertEquals(new List<Object>{ 'Interview', 'Board Review' }, rules.get('to'));
+        System.assertEquals(new List<Object>{ 'Interview', 'Board Review', 'Approved/Placed' }, rules.get('to'));
 
         Id pid = programOf('ToolsDan');
         Map<String, Object> r = call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Interview', 'reason' => '  Fee in;\n set the interview ' });
