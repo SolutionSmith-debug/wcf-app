@@ -1,6 +1,8 @@
 import { Suspense, lazy } from "react";
-import { navigate, type Route } from "./lib/router";
+import { navigate } from "./lib/router";
+import { opens, type StaffRoute } from "./lib/page-access";
 import type { SessionInfo } from "./lib/types";
+import { NotSaid, NotYours } from "./components/NotYours";
 import { Shell } from "./components/Shell";
 import { CalendarPage } from "./pages/CalendarPage";
 import { HomePage } from "./pages/HomePage";
@@ -89,11 +91,15 @@ const ScanPage = lazy(() => import("./pages/ScanPage"));
 
 /**
  * Every signed-in staff page, in the staff frame. App.tsx loads this file only for staff, so a member's phone never
- * downloads it. A new staff page gets its import and its line here.
+ * downloads it. A new staff page gets its import and its line here, and says whose it is in src/lib/page-access.ts: a page that isn't this
+ * person's is never put on the screen, however they got to its address, so it asks for nothing.
+ * onAsk: asks again who this is, while Salesforce hasn't said (asking: the app is still doing that by itself).
  */
-export default function StaffPages({ session, route, onSignOut }: {
-  session: SessionInfo; route: Exclude<Route, { name: "member" | "legal" | "login" }>; onSignOut: () => void;
+export default function StaffPages({ session, route, onSignOut, asking, onAsk }: {
+  session: SessionInfo; route: StaffRoute; onSignOut: () => void; asking: boolean; onAsk: () => void;
 }) {
+  const may = opens(session.mine, route);
+  if (may !== "yes") return <Shell session={session} route={route} onSignOut={onSignOut}>{may === "no" ? <NotYours /> : <NotSaid checking={asking} onRetry={onAsk} />}</Shell>;
   // The two windows of a slide show fill the screen: no menu, and nothing else that could end up on a Zoom call.
   if (route.name === "present") return <PresentPage week={route.week} />;
   if (route.name === "slideshow") return <SlideShowPage week={route.week} />;

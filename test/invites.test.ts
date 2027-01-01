@@ -48,6 +48,7 @@ function salesforce(): Seen[] {
       return p ? json({ person: { id: x, name: p.name, email: p.email }, tracks: [], outreach: [] }) : json({ error: "not_found" }, 404);
     }
     if (u.pathname.endsWith("/wcfapp/v1/todo/list")) return json({ tracks: track, areas: {}, failed: [], store: false });
+    if (u.pathname.endsWith("/wcfapp/v1/me")) return json({ track: track[0] ?? null, roles: [], flags: false });
     if (u.pathname.endsWith("/wcfapp/v1/work")) return json({ asOf: "x", items: [] });
     if (u.pathname.endsWith("/wcfapphandler/v1/due")) return json({ records: [] });
     return undefined;

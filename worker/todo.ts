@@ -27,7 +27,7 @@ import { useMock } from "./data";
 import { handleSfError, isSfId, requireSession, sfAnswer, source, type C } from "./guard";
 import { staffDue } from "./handler-staff";
 import { mockK9 } from "./mock";
-import { mockMyTrack, myTrack } from "./my-track";
+import { mockMyTrack, myTrack, trackNow } from "./my-track";
 import { countToCall } from "./member-store";
 import { ChatPeople } from "./team-chat-people";
 import { SalesforceError, apex } from "./salesforce";
@@ -273,9 +273,9 @@ todo.get("/", async (c) => {
     trouble = e;
     note("followups", e);
   }
-  const [sf, dogs, accounts, signups, toCall] = await Promise.allSettled([
+  const [sf, dogs, accounts, signups, toCall, who] = await Promise.allSettled([
     (mock ? mockTodo(mockMyTrack(c.env).track, SchedulePeople.meOf(s)) : apex<unknown>(c.env, s, "GET", "/todo/list")).then((x) => forMe(x, c.env, SchedulePeople.meOf(s))), dogRecords(c),
-    accountsToCheck(c.env, "accounts"), accountsToCheck(c.env, "signups"), accountsToCall(c.env),
+    accountsToCheck(c.env, "accounts"), accountsToCheck(c.env, "signups"), accountsToCall(c.env), trackNow(c),
   ]);
   if (sf.status === "rejected") note("list", sf.reason);
   // Nothing from Salesforce at all: say so, rather than show a list that looks short.
@@ -298,10 +298,16 @@ todo.get("/", async (c) => {
       else out.withOthers[w.track] = (out.withOthers[w.track] ?? 0) + 1;
     }
   } else out.failed.push("followups");
+  if (who.status === "rejected" && !refused(who.reason)) note("track", who.reason);
   for (const [area, r] of [["dogRecords", dogs], ["accounts", accounts], ["signups", signups], ["toCall", toCall]] as const) {
-    // Salesforce refuses dog records to whoever may not work in them. App accounts are the app's own: an interest form's go by
-    // track, and anyone can approve a volunteer's or donor's.
-    if (area !== "signups" && (area !== "dogRecords" || mock) && got.tracks.length > 0 && !got.tracks.includes(TODO_AREAS[area].track)) continue;
+    // Salesforce refuses dog records to whoever may not work in them. App accounts are the app's own, so nothing there refuses them, and who this
+    // is decides, as in accounts.ts: an interest form's go by track, anyone can approve a volunteer's or donor's, and whoever only runs classes has neither.
+    if (area === "dogRecords") {
+      if (mock && got.tracks.length > 0 && !got.tracks.includes("k9")) continue;
+    } else if (who.status === "rejected") {
+      if (!refused(who.reason)) out.failed.push(area);
+      continue;
+    } else if (who.value.track === "facilitator" || (area !== "signups" && who.value.track && who.value.track !== TODO_AREAS[area].track)) continue;
     if (r.status === "fulfilled") {
       out.areas.push(area);
       out.items.push(...r.value);

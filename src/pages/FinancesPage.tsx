@@ -60,6 +60,8 @@ const VIEWS: Record<FinanceView, { href: string; tab: string; what: string }> = 
 export function FinancesPage(props: { view: FinanceView; period: Period; source: string | null; months: SpendingMonths }) {
   const track = useMyTrack();
   const views = (Object.keys(VIEWS) as FinanceView[]).filter((v) => v === props.view || financeTab(track, v));
+  // A tab that isn't theirs, from a typed address: nothing on it is asked for.
+  const open = financeTab(track, props.view) ? props.view : null;
   return (
     <>
       <div className="page-head">
@@ -68,13 +70,14 @@ export function FinancesPage(props: { view: FinanceView; period: Period; source:
       </div>
       <PageTabs className="wrap" label="Finances pages" tabs={views.map((v) => ({ href: VIEWS[v].href, label: VIEWS[v].tab, on: props.view === v }))} />
       <p className="tabs-note">Each tab is counted its own way, from its own records. Don&rsquo;t add them together or compare them.</p>
-      {props.view === "received" && <MoneyReceived period={props.period} source={props.source} />}
-      {props.view === "use" && <FundTrackerView />}
-      {props.view === "spending" && <BooksView period={props.period} picked={props.source} />}
-      {props.view === "cards" && <CardsView />}
-      {props.view === "invoices" && <InvoicesView />}
-      {props.view === "stripe" && <StripeBooksView />}
-      {props.view === "time" && <SpendingView months={props.months} />}
+      {!open && <p className="notice-plain" role="alert">This tab isn&rsquo;t part of your sign-in. If you need it for your work, a super admin can give you its role on Staff access.</p>}
+      {open === "received" && <MoneyReceived period={props.period} source={props.source} />}
+      {open === "use" && <FundTrackerView />}
+      {open === "spending" && <BooksView period={props.period} picked={props.source} />}
+      {open === "cards" && <CardsView />}
+      {open === "invoices" && <InvoicesView />}
+      {open === "stripe" && <StripeBooksView />}
+      {open === "time" && <SpendingView months={props.months} />}
     </>
   );
 }

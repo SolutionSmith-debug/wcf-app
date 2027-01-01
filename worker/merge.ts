@@ -16,6 +16,7 @@ import {
   ASK_REASON_MAX, COUNTS, MERGE_STATES, NO_CONTACT, PICKS, REASON_MIN, REASONS, REFUSALS, UNDO_REASON_MAX, WARNINGS, WHY,
   type Compare, type MergeAsk, type MergeOne, type MergePair, type MergePerson, type MergeRow, type MergeSide, type Reason, type Refusal,
 } from "./merge-types";
+import { onlyFor } from "./my-track";
 import { OWN_RECORD, SalesforceError, apex } from "./salesforce";
 import { audit } from "./session";
 import type { AccountStatus, Env, Vars } from "./types";
@@ -25,7 +26,8 @@ const BASE = "/services/apexrest/wcfmerge/v1";
 const MERGE_TIMEOUT_MS = 60_000;
 
 export const merges = new Hono<{ Bindings: Env; Variables: Vars }>();
-merges.use("*", requireSession);
+/** Two records side by side are a person's page twice over, so not for someone who only runs classes: they have no person pages. */
+merges.use("*", requireSession, onlyFor((m) => m.track !== "facilitator"));
 
 // ── shaping ──────────────────────────────────────────────────────────────────
 

@@ -22,6 +22,9 @@ const PhoneIconPage = lazy(() => import("./pages/PhoneIconPage"));
 
 const boot = <div className="boot" aria-busy="true" />;
 
+/** How often the app asks by itself what a sign-in opens, when Salesforce didn't say. */
+const ASKS = 3;
+
 type State = { kind: "loading" } | { kind: "down" } | { kind: "out"; reason: string | null; back?: string } | { kind: "in"; session: SessionInfo };
 
 export function App() {
@@ -69,6 +72,20 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" | "tag" }>
     window.addEventListener(SIGNED_OUT_EVENT, on);
     return () => window.removeEventListener(SIGNED_OUT_EVENT, on);
   }, [check]);
+
+  // Salesforce didn't say in time what this sign-in opens: ask again a few times by ourselves. Pages that are everyone's are open meanwhile, and stay as they are.
+  const [asks, setAsks] = useState(0);
+  const unread = state.kind === "in" && !state.session.needsProfile && state.session.mine.unread === true;
+  useEffect(() => {
+    if (!unread || asks >= ASKS) return;
+    const t = setTimeout(() => {
+      api.session()
+        .then((session) => setState((s) => (s.kind === "in" && s.session.page === session.page ? { kind: "in", session } : s)))
+        .catch(() => undefined)
+        .finally(() => setAsks((n) => n + 1));
+    }, 1500 * (asks + 1));
+    return () => clearTimeout(t);
+  }, [unread, asks]);
 
   // Nothing left from a save stays for the next person to sign in.
   useEffect(() => { if (state.kind === "out") forgetSaves(); }, [state.kind]);
@@ -123,7 +140,7 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" | "tag" }>
 
   return (
     <MyTrackContext.Provider value={state.session.mine}>
-      <StaffPages session={state.session} route={route} onSignOut={() => void signOut()} />
+      <StaffPages session={state.session} route={route} onSignOut={() => void signOut()} asking={asks < ASKS} onAsk={() => setAsks(0)} />
     </MyTrackContext.Provider>
   );
 }

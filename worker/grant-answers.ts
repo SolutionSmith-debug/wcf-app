@@ -25,6 +25,7 @@ import { sampleAnswerOff, sampleAnswerSave, sampleAnswers, sampleEarlier } from 
 import { handleSfError, isSampleId, isSfId, jsonObject, requireAppWrite, requireSession, type C } from "./guard";
 import { details, line, list, ymd } from "./member-events";
 import { todayEt } from "./mock";
+import { onlyFor } from "./my-track";
 import { SalesforceError, apex } from "./salesforce";
 import { saveKey } from "./save-key";
 import { audit } from "./session";
@@ -107,8 +108,8 @@ grantAnswers.get("/now", async (c) => {
     return handleSfError(c, e);
   }
 });
-grantAnswers.get("/returns", async (c) => {
-  if (c.req.url.includes("?")) return c.json({ error: "bad_request" }, 400);
+/** Nothing from Salesforce in this one, so it is asked whether they hold the role. */
+grantAnswers.get("/returns", (c, next) => (c.req.url.includes("?") ? Promise.resolve(c.json({ error: "bad_request" }, 400)) : next()), onlyFor((m) => m.roles.includes("WCF_Development")), async (c) => {
   const found = mock(c) ? sampleReturns(todayEt()) : await publicReturns();
   return found ? c.json(found) : c.json({ error: "returns_unavailable" }, 502);
 });

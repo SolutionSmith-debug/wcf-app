@@ -941,6 +941,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Never put a safety, score, money, board, agent or super admin role in a track. A new staff page, follow-up reason or
   program record says which track it belongs to: `src/lib/tracks.ts`, `WCF_AppTracks`, the `WCF_Track_*` permission sets.
   `WCF_App_User` opens no program records.
+- A page opens only for whoever it is for, however they got to its address (Seth, Jan 1 2027: people without access "cannot access them from direct URL"; `src/lib/page-access.ts`,
+  `src/components/NotYours.tsx`). Every Team Room page has its line there, or the app doesn't compile: the page in the menu it belongs to, and the roles that open it when a role alone does. A page that isn't
+  someone's is never put on the screen, so it asks for nothing. While Salesforce hasn't said who someone is, only what everyone has is open. That is the page; Salesforce still decides the information.
+- A staff route whose answer comes from anywhere else (D1, R2, another service) asks Salesforce who this is first: `onlyFor` or `trackNow` in `worker/my-track.ts`, never `myTrack`, which only lays out the menu. App accounts to approve
+  are like that: sign-ups for every track, interest forms for Resiliency and leadership, none of it for the Class facilitator. `test/front-door.test.ts` asks every staff address as someone Salesforce refuses and fails on any that answers.
 
 ## People under a shared staff login (Seth, Dec 29 2026)
 - One Salesforce login for each block of work, shared, and then "a separate screen where each individual signs in with a profile underneath that, so we can track individual usage": last name and a 6-digit
