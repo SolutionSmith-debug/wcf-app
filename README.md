@@ -319,10 +319,11 @@ what was filed. Home and Everything waiting show a place from 60 days before it 
 `WCF_Super_Admin` are in the org. It starts empty: the rows are added in the app, by a super admin, and are never in this repo.
 The links to each state's own pages are in `src/lib/reg-links.ts`. States move their pages: check them each year and change `LINKS_READ` with them.
 
-## Grant answers
-Staff with the Development role keep what grant forms ask WCF for at `/development/grants`, each answer with a Copy button, its source and its date. It has no switch: it works once `WCF_AppGrantAnswers`, its object and the
-class access in `WCF_Development` are in the org. It starts empty: the answers are typed in the app, by staff, and are never in this repo. The questions are one list, `GRANT_QUESTIONS` in `src/lib/grant-answers.ts`:
-a question many forms ask is a line there, and one that a single form asked can be added on the page.
+## Facts for grants
+Staff with the Development role find what grant forms ask about WCF at `/development/grants`, each with a Copy button. What WCF already records (people and veterans served, results) is
+worked out from Salesforce each time the page opens, and the revenue on each tax return comes from ProPublica's public copy, kept in Cloudflare's cache for a day. The rest is typed by staff, with its source, its date and who last
+confirmed it. It has no switch: it works once `WCF_AppGrantAnswers`, `WCF_GrantFacts`, its object and the class access in `WCF_Development` are in the org. It starts empty: the answers are typed in the app, by staff, and are never
+in this repo. The questions are one list, `GRANT_QUESTIONS` in `src/lib/grant-answers.ts`: it holds only what one template form asks that fits any form, and staff add more on the page as they need them.
 
 ## Executive roadmap
 Leadership, and the people they give the Executive roadmap role on Staff access, keep the year's milestones, decisions, numbers, projects, reviews and posts at `/roadmap`. It has no switch: it works once

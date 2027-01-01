@@ -715,7 +715,7 @@ app.route("/api/forum", forumStaff);
 app.route("/api/alerts", alerts);
 // Development: gifts, donors, shop, newsletter, donor map, grants, funder report (development.ts).
 app.route("/api/development", development);
-// Answers to copy: what grant forms ask WCF for (grant-answers.ts).
+// The facts grant forms ask WCF for, kept up to date (grant-answers.ts).
 app.route("/api/grant-answers", grantAnswers);
 // Finances: money received, totals only (finance.ts).
 app.route("/api/finance", finance);

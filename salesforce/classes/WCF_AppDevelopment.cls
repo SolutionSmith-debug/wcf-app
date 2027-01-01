@@ -718,7 +718,10 @@ global with sharing class WCF_AppDevelopment {
      * get the totals without seeing anyone's program records; only counts leave this class. ZZTEST records left out.
      */
     public without sharing class Outcomes {
+        /** Whom the last report counted as served, for WCF_GrantFacts. It never leaves Salesforce. */
+        public Set<Id> served = new Set<Id>();
         public Map<String, Object> report(String period) {
+            served.clear();
             Date today = WCF_AppApi.todayEt();
             Date fromDate = period == 'ytd' ? Date.newInstance(today.year(), 1, 1)
                 : period == 'last-year' ? Date.newInstance(today.year() - 1, 1, 1)
@@ -729,7 +732,6 @@ global with sharing class WCF_AppDevelopment {
             // December 31 in the new year, and left the last hour of today out.
             DateTime fromDt = WCF_AppReports.midnightEt(fromDate);
             DateTime toDt = WCF_AppReports.midnightEt(toDate.addDays(1));
-            Set<Id> served = new Set<Id>();
             Map<String, Object> out = new Map<String, Object>{
                 'asOf' => WCF_AppApi.nowIso(), 'period' => period, 'from' => period == 'all' ? null : ymd(fromDate), 'to' => ymd(toDate)
             };
