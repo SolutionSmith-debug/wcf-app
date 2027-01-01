@@ -209,6 +209,15 @@ private class WCF_OutreachVolunteersTest {
         Test.stopTest();
     }
 
+    @IsTest static void aTickForAVeteranStaysWithStaff() {
+        String tick = '; Veteran or first responder', rest = '; Also wants to volunteer | Message: I know a veteran; can you help?';
+        for (String branch : new List<String>{ '', ' (Army)', ' (Fire/EMS (volunteer))' })
+            System.assertEquals('Contact Us form' + rest, WCF_OutreachVolunteers.words(new WCF_Outreach__c(Details__c = 'Contact Us form' + tick + branch + rest)), branch);
+        System.assertEquals('Contact Us form | Message: Hi', WCF_OutreachVolunteers.words(new WCF_Outreach__c(Details__c = 'Contact Us form' + tick + ' (Navy) | Message: Hi')));
+        System.assertEquals('Contact Us form', WCF_OutreachVolunteers.words(new WCF_Outreach__c(Details__c = 'Contact Us form' + tick)));
+        System.assertEquals(null, WCF_OutreachVolunteers.words(new WCF_Outreach__c()));
+    }
+
     @IsTest static void anInquiryGoesBackInEveryWay() {
         Id vol = who('Vol'), oid = about('Helper'), lee = about('Lead');
         ready(vol);

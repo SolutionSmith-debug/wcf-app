@@ -95,7 +95,7 @@ function Lists({ d, k, busy, run }: { d: NextClass; k: NonNullable<NextClass["co
         <dl className="facts">
           <div><dt>Starts</dt><dd>{k.start ? fullDay(k.start) : "Not set"}</dd></div>
           <div><dt>Meets</dt><dd>{k.dayTime ?? "Not set"}</dd></div>
-          <div><dt>Said yes</dt><dd>{enrolled}{k.capacity > 0 && ` of ${k.capacity}`}</dd></div>
+          <div><dt>In the class</dt><dd>{enrolled}{k.capacity > 0 && ` of ${k.capacity}`}</dd></div>
           <div><dt>Place held, no answer yet</dt><dd>{held}</dd></div>
           {k.capacity > 0 && <div><dt>Open seats</dt><dd>{free}</dd></div>}
         </dl>
@@ -109,7 +109,7 @@ function Lists({ d, k, busy, run }: { d: NextClass; k: NonNullable<NextClass["co
             {d.expected.map((p) => (
               <li key={p.ref} className="nc-row">
                 <Name p={p} />
-                <span className="row-meta">{[p.state === "enrolled" ? "Said yes" : "Place held, no answer yet", p.since && `waiting since ${shortDate(p.since)}`, dates(p)].filter(Boolean).join(" · ")}</span>
+                <span className="row-meta">{[p.state === "enrolled" ? "In the class" : "Place held, no answer yet", p.since && `waiting since ${shortDate(p.since)}`, dates(p)].filter(Boolean).join(" · ")}</span>
                 {p.fits === false && <span className="tag">Outside their dates</span>}
                 {!p.own && open !== p.ref && (
                   <span className="nc-acts">
@@ -181,7 +181,7 @@ function SeatForm({ k, out, into, waiting, expected, full, busy, onSave, onCance
           ) : (
             <>
               <option value="">{full ? "Pick someone to take out" : "An open seat"}</option>
-              {expected.filter((p) => !p.own).map((p) => <option key={p.ref} value={p.ref!}>{p.name} ({p.state === "enrolled" ? "said yes" : "no answer yet"})</option>)}
+              {expected.filter((p) => !p.own).map((p) => <option key={p.ref} value={p.ref!}>{p.name} ({p.state === "enrolled" ? "in the class" : "no answer yet"})</option>)}
             </>
           )}
         </select>
@@ -194,7 +194,7 @@ function SeatForm({ k, out, into, waiting, expected, full, busy, onSave, onCance
         </div>
       )}
       {gap && <p className="error" role="alert">{gap}</p>}
-      {out?.state === "enrolled" && <p className="hint">{out.name} already said yes and may have been told their dates. The app doesn&rsquo;t email them about this, so let them know.</p>}
+      {out?.state === "enrolled" && <p className="hint">{out.name} is in the class already and may have been told their dates. The app doesn&rsquo;t email them about this, so let them know.</p>}
       <p className="form-actions">
         <button type="submit" className="btn-red" disabled={busy}>{busy ? "Saving…" : out ? (person ? "Swap them" : "Take out") : "Hold a place"}</button>
         <button type="button" className="btn-line" onClick={onCancel}>Cancel</button>

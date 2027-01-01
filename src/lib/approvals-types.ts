@@ -1,7 +1,7 @@
 // Staff approvals: mirror of worker/approvals-types.ts (client and worker typecheck apart).
 //
 // A request asks the person named (in the Decision Authority table WCF leadership sets in Salesforce), or any admin
-// when that table says so, to approve one exact action before anyone takes it. The person who asks can never approve it. Payments are not a request
+// when that table says so, to approve one exact action before anyone takes it. An admin can approve their own, of any kind; nobody else can. Payments are not a request
 // type: all payments are final and the app never releases or refunds one.
 
 export const APPROVAL_TYPES = ["message", "claim", "k9cost", "export", "merge", "system"] as const;
@@ -26,7 +26,7 @@ export interface ApprovalRule {
   approver: string | null;
   /** Decides when the approver is the one asking. */
   alternate: string | null;
-  /** Any admin may decide, so nobody has to be named (Seth, Dec 23 2026). Never the one asking. */
+  /** Any admin may decide, so nobody has to be named (Seth, Dec 23 2026). An admin decides their own request of every kind (Dec 31 2026). */
   anyAdmin: boolean;
   secondReview: (typeof SECOND_REVIEW)[number] | null;
   secondApprover: string | null;

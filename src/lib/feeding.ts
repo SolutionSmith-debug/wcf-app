@@ -4,8 +4,9 @@
 // The sums and the limits are those of WCF's own tracker workbook (Seth, Dec 30 2026) and of the workbook of rules for this app
 // (Seth, Dec 31 2026), which is the stricter one: where the two differ it wins, so an amount is held back rather than shown with a
 // warning. test/feeding.test.ts holds both against their numbers. One rule was changed since: nothing waits for a vet's look, and no
-// page asks for one (Seth, Dec 31 2026: "We will just auto-calculate"). Everything is worked out from what the person typed.
-// Never fill in a number nobody typed, name a brand, or suggest a change to what a dog eats. The energy formula, 70 x kg^0.75, is
+// page asks for one (Seth, Dec 31 2026: "We will just auto-calculate"). Everything is worked out from what the person typed, and
+// from one number the app fills in: the energy factor, where WCF's handbook gives one (handbookFactor), and the person can change it.
+// Never fill in any other number, name a brand, or suggest a change to what a dog eats. The energy formula, 70 x kg^0.75, is
 // the usual one for a dog at rest.
 
 import { daysApart, plusDays } from "./dog-health";
@@ -16,6 +17,17 @@ export type Stage = (typeof STAGES)[number];
 export const MUSCLES = ["Normal", "Mild loss", "Moderate loss", "Severe loss"] as const;
 export const APPETITES = ["Normal", "Increased", "Reduced", "None"] as const;
 export const RECOVERIES = ["Normal", "Slow", "Poor"] as const;
+/** The three kinds of adult dog that WCF's handbook gives an energy factor for. */
+export const ADULTS = ["Spayed or neutered", "Not spayed or neutered", "Gains weight easily"] as const;
+export type Adult = (typeof ADULTS)[number];
+const ADULT_FACTOR: Record<Adult, [number, string]> = {
+  "Spayed or neutered": [1.6, "an adult that is spayed or neutered"], "Not spayed or neutered": [1.8, "an adult that isn\u2019t spayed or neutered"], "Gains weight easily": [1.4, "an adult that gains weight easily"],
+};
+/** Mature and senior dogs are adults here: the handbook says not to cut a senior's calories just for its age. */
+const STAGE_FACTOR: Partial<Record<Stage, [number, string] | "adult">> = {
+  "Puppy under 4 months": [3, "a puppy under 4 months"], "Puppy 4 months or older": [2, "a dog that is still growing"], Adolescent: [2, "a dog that is still growing"],
+  "Adult working dog": "adult", "Mature adult": "adult", Senior: "adult",
+};
 /** What each number on the stool scale looks like. */
 export const STOOLS = ["Very hard and dry", "Formed", "Formed", "Soft but formed", "Very soft", "No shape", "Watery"] as const;
 export const UNITS = ["g", "oz wt", "lb wt", "mL", "fl oz", "count"] as const;
@@ -47,8 +59,11 @@ export interface FeedingPlan {
   vetWeightLb: number | null;
   body: number | null;
   muscle: (typeof MUSCLES)[number] | null;
-  /** How much the dog works, for whoever reads the plan. It never picks an energy factor. */
+  /** Which kind of adult dog it is, for its energy factor. null for any other life stage. */
+  adult: Adult | null;
+  /** How much the dog works, for whoever reads the plan. It never picks an energy factor: the handbook has none for work. */
   workload: (typeof WORKLOADS)[number] | null;
+  /** The energy factor that is used: the handbook's own, or one typed in its place. */
   factor: number | null;
   vetKcal: number | null;
   food: string | null;
@@ -80,7 +95,7 @@ export interface FeedingPlan {
   vet: string | null;
 }
 export const BLANK_PLAN: FeedingPlan = {
-  startsOn: null, stage: null, weightLb: null, goalLb: null, vetWeightLb: null, body: null, muscle: null, workload: null, factor: null, vetKcal: null,
+  startsOn: null, stage: null, weightLb: null, goalLb: null, vetWeightLb: null, body: null, muscle: null, adult: null, workload: null, factor: null, vetKcal: null,
   food: null, foodRef: null, foodKind: null, complete: null, foodKcalKg: null, meals: null, times: null, supplementKcal: null, supplement: null, otherKcalKg: null,
   treatOne: null, treatOneRef: null, treatOneG: null, treatOneKcalKg: null, treatOneInMain: null, treatTwo: null, treatTwoRef: null, treatTwoG: null, treatTwoKcalKg: null, treatTwoInMain: null,
   rewardKcal: null, vet: null,
@@ -241,6 +256,19 @@ export function planSums(p: FeedingPlan): PlanSums {
   };
 }
 
+export const isAdult = (stage: Stage | null): boolean => stage !== null && STAGE_FACTOR[stage] === "adult";
+const handbook = (p: Pick<FeedingPlan, "stage" | "adult">): [number, string] | null => {
+  const x = p.stage && STAGE_FACTOR[p.stage];
+  return !x ? null : x === "adult" ? p.adult && ADULT_FACTOR[p.adult] : x;
+};
+/** The energy factor WCF's handbook gives for this dog. null = it gives none (weaning), or nobody said yet which kind of dog it is. */
+export const handbookFactor = (p: Pick<FeedingPlan, "stage" | "adult">): number | null => handbook(p)?.[0] ?? null;
+/** The factor that is used and where it comes from. */
+export function factorWords(p: Pick<FeedingPlan, "stage" | "adult" | "factor">): string | null {
+  const h = handbook(p);
+  return p.factor === null ? null : h === null ? String(p.factor) : p.factor === h[0] ? `${p.factor}, from WCF\u2019s handbook for ${h[1]}` : `${p.factor}, typed in place of the handbook\u2019s ${h[0]} for ${h[1]}`;
+}
+
 /** The food and label version a plan copied: "FOOD-00012/3". */
 export const foodRef = (f: Pick<FoodItem, "ref" | "version">): string => `${f.ref}/${f.version}`;
 export const refOf = (r: string | null): { ref: string; version: number } | null => {
@@ -259,8 +287,9 @@ export function bookSums(b: Pick<FeedingBook, "plan">, foods: FoodItem[]): PlanS
 
 /** What is still missing, in the words of the form. */
 function missing(p: FeedingPlan): string {
+  const factor = p.vetKcal === null && p.factor === null && p.stage !== null;
   return [
-    p.stage === null && "life stage", p.weightLb === null && "weight", p.vetKcal === null && p.factor === null && "energy factor", p.foodKind === null && "what kind of food it is",
+    p.stage === null && "life stage", p.weightLb === null && "weight", factor && (isAdult(p.stage) ? "whether the dog is spayed or neutered" : "energy factor"), p.foodKind === null && "what kind of food it is",
     p.foodKcalKg === null && "the main food\u2019s calories in a kilogram", p.complete === null && "whether the label says it\u2019s complete for this dog\u2019s life stage", p.meals === null && "meals a day",
   ].filter(Boolean).join(", ");
 }

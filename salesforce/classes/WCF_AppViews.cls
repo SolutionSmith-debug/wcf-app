@@ -108,7 +108,7 @@ public with sharing class WCF_AppViews {
         if (isPhone && (term.startsWith('+') || digits.length() > 4)) digits = digits.removeStart('1');
         // Where someone stands with the Resiliency Program is shown only to staff who may read it; search works without.
         Boolean interest = Schema.SObjectType.Contact.fields.Interest_Status__c.isAccessible();
-        String pick = 'SELECT Id, Name, Email, Phone, MobilePhone, MailingCity, MailingState' + (interest ? ', Interest_Status__c' : '') + ' FROM Contact WHERE ';
+        String pick = 'SELECT Id, Name, Email, Phone, MobilePhone, MailingCity, MailingState' + WCF_AppApi.homePhone('') + (interest ? ', Interest_Status__c' : '') + ' FROM Contact WHERE ';
 
         Map<Id, Contact> found = new Map<Id, Contact>();
         List<Object> rows = new List<Object>();
@@ -148,7 +148,7 @@ public with sharing class WCF_AppViews {
             if (found.containsKey(c.Id)) continue;
             found.put(c.Id, c);
             String phone = null;
-            if (kind == 'phone') for (String p : new List<String>{ c.MobilePhone, c.Phone })
+            if (kind == 'phone') for (String p : new List<String>{ c.MobilePhone, c.Phone, c.isSet('HomePhone') ? c.HomePhone : null })
                 if (phone == null && p != null && p.replaceAll('[^0-9]', '').contains(digits)) phone = p;
             rows.add(new Map<String, Object>{
                 'id' => c.Id, 'name' => c.Name, 'email' => c.Email,

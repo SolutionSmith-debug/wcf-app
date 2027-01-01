@@ -45,7 +45,8 @@ export const FIRST_WORD_DAYS = 7;
 /** The first day people can be put in it, or offered a seat. */
 export const inviteDay = (c: SetupRow): string | null => c.dates[0] && addDays(c.dates[0], -FIRST_WORD_DAYS);
 /** Who "Put everyone in the class" would put in, longest wait first, and how many more are waiting. */
-export interface ClassWaiting { people: { id: string; name: string; since: string | null }[]; others: number }
+/** others: waiting, but the seats run out or their dates don’t fit. noEmail: waiting with no email address on their record, so nobody can put them in a class yet. */
+export interface ClassWaiting { people: { id: string; name: string; since: string | null }[]; others: number; noEmail: number }
 /** What Salesforce says about one person only. After anything else the rest wouldn't fit either, so the page stops there. */
 export const ONE_PERSON = ["not_waiting", "own_record", "not_found"];
 
@@ -131,7 +132,7 @@ export function nameFor(first: string, taken: string[]): string {
 
 export const datesSet = (c: SetupRow): boolean => c.dates.every((d) => d !== null) && !!c.time && !!c.minutes;
 export const classOver = (c: SetupRow, today: string): boolean => c.status !== "Planned" && c.status !== "Active" || (c.dates[6] !== null && c.dates[6] < today);
-/** When the reminder for a class day goes out, and a class starts by itself: one flow in Salesforce (WCF_Session_Reminder), at this time for every class. */
+/** When the reminder for a class day goes out, and a class starts by itself: one flow in Salesforce (WCF_Session_Reminder), at this time for every class. My class says the hour in words too (ClassPage.tsx). */
 export const REMINDER_AT = "17:00";
 /** A class at 5 PM or earlier has begun by the time its reminder goes out. */
 export const reminderLate = (c: SetupRow): boolean => c.time !== null && c.time <= REMINDER_AT;

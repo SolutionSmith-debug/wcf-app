@@ -158,7 +158,7 @@ private class WCF_PersonMergeTest {
     static List<SObject> kids(Contact them, String what) { List<SObject> rows = them.getSObjects(what); return rows == null ? new List<SObject>() : rows; }
 
     @IsTest
-    static void nothingMergesWithoutSomeoneElsesApproval() {
+    static void nothingMergesWithoutAnApproval() {
         Id k = keep().Id, g = gone().Id;
         Map<String, Object> r = ask(k, g, new Map<String, Object>{ 'email' => 'gone' });
         System.assertEquals(200, r.get('_status'), String.valueOf(r));
@@ -168,10 +168,13 @@ private class WCF_PersonMergeTest {
         System.assert(m.Request__r.After__c.contains('email'), m.Request__r.After__c);
         for (String s : new List<String>{ m.Request__r.Title__c, m.Request__r.Before__c, m.Request__r.After__c }) System.assert(!s.contains('@') && !s.contains('555'), 'no contact details on the request: ' + s);
         System.assertEquals('not_approved', post('Asker', 'run', new Map<String, Object>{ 'id' => mid }).get('error'));
+        // Someone who isn't an admin can't approve their own.
+        WCF_Admins.cache = new Set<Id>();
         System.runAs(u('Asker')) {
             try { update new WCF_Approval_Request__c(Id = m.Request__c, Status__c = 'Approved'); System.assert(false, 'approved their own request'); }
             catch (DmlException e) { System.assertEquals('own_request', e.getDmlMessage(0)); }
         }
+        WCF_Admins.reset();
         approve(mid);
         Test.startTest();
         // One request at a time about either person.
@@ -490,6 +493,30 @@ private class WCF_PersonMergeTest {
             System.assertEquals((String) mid, row.get('mergeId'));
             System.assertEquals(false, row.get('canMarkDone'));
         }
+    }
+
+    /** An admin does a whole merge alone (Seth, Dec 31 2026), still never of their own participant record. */
+    @IsTest
+    static void anAdminAsksApprovesAndMergesAlone() {
+        Id k = keep().Id, g = gone().Id;
+        System.runAs(u('Asker')) { System.assertEquals(true, pair(k, g).get('own')); }
+        Map<String, Object> r = ask(k, g, null);
+        System.assertEquals(true, r.get('own'), String.valueOf(r));
+        Id mid = (Id) r.get('id');
+        Id req = [SELECT Request__c FROM WCF_Merge__c WHERE Id = :mid].Request__c;
+        update new Contact(Id = g, WCF_Staff_User__c = u('Asker').Id);
+        WCF_AppSafety.reset();   // what the page looked up before the record was linked
+        System.runAs(u('Asker')) {
+            try { update new WCF_Approval_Request__c(Id = req, Status__c = 'Approved'); System.assert(false, 'approved a merge of their own record'); }
+            catch (DmlException e) { System.assertEquals('own_record', e.getDmlMessage(0)); }
+        }
+        update new Contact(Id = g, WCF_Staff_User__c = null);
+        WCF_AppSafety.reset();
+        Test.startTest();
+        System.runAs(u('Asker')) { update new WCF_Approval_Request__c(Id = req, Status__c = 'Approved'); }
+        r = post('Asker', 'run', new Map<String, Object>{ 'id' => mid });
+        System.assertEquals('merged', r.get('state'), String.valueOf(r));
+        Test.stopTest();
     }
 
     @IsTest

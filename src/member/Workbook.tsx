@@ -448,7 +448,7 @@ function LessonCard({ book, l, open, onTurn, mine, children }: { book: Book; l: 
 }
 
 /** On My class: a way into each week, and where an answer is waiting. */
-export function WorkbookPanel({ onEnd, pdf }: { onEnd: (why: string) => void; pdf: ReactNode }) {
+export function WorkbookPanel({ onEnd }: { onEnd: (why: string) => void }) {
   const places = useMemberRead(memberApi.workbook, onEnd).data?.places.filter((p) => p.side === "class") ?? [];
   const news = places.filter((p) => p.news > 0);
   return (
@@ -463,7 +463,6 @@ export function WorkbookPanel({ onEnd, pdf }: { onEnd: (why: string) => void; pd
         })}
       </nav>
       <p><a className="go" href={BOOK_HREF} onClick={onLink}>Open the whole workbook</a></p>
-      {pdf}
     </section>
   );
 }

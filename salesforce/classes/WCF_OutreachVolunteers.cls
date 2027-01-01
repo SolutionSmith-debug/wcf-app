@@ -121,7 +121,7 @@ public without sharing class WCF_OutreachVolunteers {
         return os.isEmpty() ? null : os[0];
     }
     static List<WCF_Outreach__c> followUps(Set<Id> ids) {
-        return Database.query('SELECT Id, Reason__c, Status__c, Details__c, Log__c, Opened_On__c, Contact__c, Contact__r.Name, Contact__r.Email, Contact__r.MobilePhone, Contact__r.Phone, Contact__r.DoNotCall, '
+        return Database.query('SELECT Id, Reason__c, Status__c, Details__c, Log__c, Opened_On__c, Contact__c, Contact__r.Name, Contact__r.Email, Contact__r.MobilePhone, Contact__r.Phone, Contact__r.HomePhone, Contact__r.DoNotCall, '
             + 'Contact__r.HasOptedOutOfEmail, Contact__r.npsp__Do_Not_Contact__c, Contact__r.npsp__Deceased__c, Lead__c, Lead__r.Name, Lead__r.Email, Lead__r.MobilePhone, Lead__r.Phone, Lead__r.DoNotCall, Lead__r.HasOptedOutOfEmail, '
             + WCF_OutreachRetry.FIELDS + ' FROM WCF_Outreach__c WHERE Id IN :ids');
     }
@@ -166,13 +166,13 @@ public without sharing class WCF_OutreachVolunteers {
     }
     static Map<String, Object> inquiryOut(WCF_Outreach__c o) {
         Boolean lead = o.Contact__c == null, noCall = lead ? o.Lead__r.DoNotCall == true : o.Contact__r.DoNotCall == true, noEmail = lead ? o.Lead__r.HasOptedOutOfEmail == true : o.Contact__r.HasOptedOutOfEmail == true;
-        String mobile = lead ? o.Lead__r.MobilePhone : o.Contact__r.MobilePhone, phone = lead ? o.Lead__r.Phone : o.Contact__r.Phone, email = lead ? o.Lead__r.Email : o.Contact__r.Email;
-        return new Map<String, Object>{ 'reason' => o.Reason__c, 'name' => lead ? o.Lead__r.Name : o.Contact__r.Name, 'phone' => noCall ? null : String.isNotBlank(mobile) ? mobile : phone, 'email' => noEmail ? null : email,
+        String phone = !lead ? WCF_AppApi.phoneOf(o.Contact__r) : String.isNotBlank(o.Lead__r.MobilePhone) ? o.Lead__r.MobilePhone : o.Lead__r.Phone, email = lead ? o.Lead__r.Email : o.Contact__r.Email;
+        return new Map<String, Object>{ 'reason' => o.Reason__c, 'name' => lead ? o.Lead__r.Name : o.Contact__r.Name, 'phone' => noCall ? null : phone, 'email' => noEmail ? null : email,
             'noCall' => noCall, 'noEmail' => noEmail, 'message' => words(o), 'on' => day(o.Opened_On__c) };
     }
     /** What the person wrote, as the volunteer reads it. Staff read the same words before they hand it over. The form's tick for a veteran or first responder stays with staff. */
     public static String words(WCF_Outreach__c o) {
-        return o.Details__c == null ? null : o.Details__c.replaceFirst('; Veteran or first responder( \\([^)]*\\))?(?=;| \\||$)', '').left(2000);
+        return o.Details__c == null ? null : o.Details__c.replaceFirst('; Veteran or first responder[^;|]*?(?=;| \\||$)', '').left(2000);
     }
     /** Which volunteer has each of these follow-ups now: their name, for staff lists. */
     public static Map<Id, String> holders(Set<Id> outreach) {
