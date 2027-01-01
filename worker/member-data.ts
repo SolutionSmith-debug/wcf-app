@@ -115,11 +115,11 @@ export async function serviceCall(env: Env, path: string, query: Record<string, 
  * Salesforce's answer as it came, whatever its status.
  */
 export function serviceFetch(
-  env: Env, path: string, opts: { base?: string; method?: "GET" | "POST"; query?: Record<string, string>; body?: unknown } = {},
+  env: Env, path: string, opts: { base?: string; method?: "GET" | "POST"; query?: Record<string, string>; body?: unknown; timeoutMs?: number } = {},
 ): Promise<Response> {
   const post = opts.method === "POST" || opts.body !== undefined;
   const body = post ? { type: "application/json", data: JSON.stringify(opts.body ?? {}) } : undefined;
-  return serviceCall(env, (opts.base ?? BASE) + path, opts.query ?? {}, body);
+  return serviceCall(env, (opts.base ?? BASE) + path, opts.query ?? {}, body, opts.timeoutMs);
 }
 
 /** WCF_MemberApi's JSON answer, or the error it stands for. */

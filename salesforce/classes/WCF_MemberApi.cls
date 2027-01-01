@@ -636,7 +636,8 @@ global without sharing class WCF_MemberApi {
         Program_Enrollment__c me = current(viewer);
         if (me != null && IN_CLASS.contains(me.Status__c) && ![SELECT Id FROM Program_Enrollment__c
                 WHERE Cohort__c = :me.Cohort__c AND Contact__c = :other AND Status__c IN :IN_CLASS LIMIT 1].isEmpty()) return true;
-        return (finished(viewer) && finished(other)) || WCF_Leaderboard.isOn(other) || WCF_ForumContacts.seen(viewer, other) || WCF_ForumFeatures.seen(viewer, other);
+        return (finished(viewer) && finished(other)) || WCF_Leaderboard.isOn(other) || WCF_ForumContacts.seen(viewer, other) || WCF_ForumFeatures.seen(viewer, other)
+            || WCF_BoardMeetings.together(viewer, other);
     }
 
     /** null = no such Contact; true = taken out of the program, so they see no one either. */

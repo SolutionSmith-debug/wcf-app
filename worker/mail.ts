@@ -19,7 +19,7 @@ import { GoogleMailError, adminBox, googleMail, mailState, sendByGoogle, senderA
 import { now } from "./session";
 import type { Env, OutboxMail } from "./types";
 
-export type MailKind = "invite" | "waiting" | "interest" | "held" | "intake" | "signup" | "exists" | "device" | "reset" | "changed" | "passkey" | "reminder" | "news" | "message";
+export type MailKind = "invite" | "board" | "waiting" | "interest" | "held" | "intake" | "signup" | "exists" | "device" | "reset" | "changed" | "passkey" | "reminder" | "news" | "message";
 
 /** A new-device code's one fact: the rough name of the device asking ("Chrome on Windows"), so someone who isn't asking can tell. */
 export interface DeviceFacts { device: string }
@@ -29,7 +29,9 @@ export interface ReminderFacts { dueOn: string; past: boolean }
 export interface ProgramFacts { followUps: number | null; asOf: string | null; improved: { ptsd: number | null; regulation: number | null; wellbeing: number | null } }
 /** The daily reminder's one fact: the page that stops it (worker/invite-reminders.ts). */
 export interface StopFacts { stop: string }
-type Facts = ReminderFacts | DeviceFacts | ProgramFacts | StopFacts;
+/** An invitation to WCF's board: who it is for, and the title WCF gives them. */
+export interface BoardFacts { person: string; title: string; /** "Chair" or "Secretary": they run the meetings there too. */ runs: string | null }
+type Facts = ReminderFacts | DeviceFacts | ProgramFacts | StopFacts | BoardFacts;
 
 const longDate = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 
@@ -106,6 +108,20 @@ function copy(kind: MailKind, origin: string, code: string, given?: Facts): Copy
         about: ABOUT,
         after: ["The code works for 7 days. If it runs out, use \"Send the code again\" on that page.", ignore],
       };
+    case "board": {
+      // To someone on WCF's board, in their own name (Seth, Dec 31 2026: "We should make each of the board members' accounts personalized.").
+      const to = given && "person" in given ? given : { person: "", title: "", runs: null };
+      return {
+        subject: "Your Warriors Choice Foundation board account",
+        title: "Your board account is ready",
+        hello: to.person ? `Hello ${to.person},` : undefined,
+        lead: `Warriors Choice Foundation has a new app, and its board now has its own pages there. Yours are set up for you${to.title ? ` as ${to.title}` : ""}. Creating your account takes about two minutes.`,
+        ...create,
+        steps: [...create.steps, "Open Board in the menu"],
+        about: `On your Board pages you can see the next meeting and join it on Zoom, read the agenda and the items to review, vote when a vote is open, read the minutes, and write to the rest of the board. My record there keeps your own votes, meetings and tasks together.${to.runs ? ` As ${to.runs}, you can also plan and run the board's meetings.` : ""} It opens in the web browser on your phone, tablet or computer.`,
+        after: ["The code works for 7 days. If it runs out, use \"Send the code again\" on that page.", "Questions? Email info@warriorschoice.org.", ignore],
+      };
+    }
     case "interest":
       // The reply to the website's interest form (worker/interest.ts): the invitation, in place of the emailed questionnaire (Seth, Dec 31 2026).
       return {

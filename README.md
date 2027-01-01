@@ -335,14 +335,17 @@ The page opens on the year as a timeline, where each line can be updated, and ha
 ## Board meetings
 `/board` in the Team Room runs WCF's board meetings from the first draft of an agenda to filed minutes, and `/member/board` is the board members' own side.
 
-- **Who.** The Board Secretary and the Chair run it (`WCF_Board_Secretary`, `WCF_Board_Chair`); the staff contact for the board reads. A board member signs in with an ordinary app account, and the pages open only when the
+- **Who.** The Board Secretary and the Chair run it, from either side: with a staff login in the Team Room (`WCF_Board_Secretary`, `WCF_Board_Chair`), or on their own board pages when their seat's office says "Secretary" or "Chair", with no
+  Salesforce login. Both sides use the same parts (`src/components/board/`). Only staff open a board member's pages. The staff contact for the board reads. A board member signs in with an ordinary app account, and the pages open only when the
   Secretary has verified their seat, picked their record on it and opened it (Board, then Members). Two people can't hold one seat, and one person can't hold two.
 - **In a meeting.** Plan it, share it with the board, set up Zoom, call it to order, take the roll, open one vote at a time, end it. A vote needs a quorum marked present, a mover and a second, and an answer from everyone present.
 - **Between meetings.** A written consent is in effect only when every voting director in office has signed it from their own account.
+- **Their accounts.** Under Board, then Members: each seat's title and bio, whether that person has an account yet, and "Invite them to their account", which shows the address before the one email goes out. On their side, a card with their
+  name, photo and title opens the page, "My record" has their own votes, meetings and tasks, and "People" has everyone on the board.
 - **After.** Send the minutes to the board, settle corrections, approve them by a motion at a later meeting (or type in how they were approved), file the signed copy, then record the outcome of each item.
-- **Switches.** `BOARD_ACCOUNTS` ("1" opens board members' pages) and `BOARD_WRITTEN_CONSENT` ("1" allows written consents). Both are "0" in `live-site.jsonc`: the first waits for WCF to name who gets an account, the second for
+- **Switches.** `BOARD_ACCOUNTS` ("1" opens board members' pages) and `BOARD_WRITTEN_CONSENT` ("1" allows written consents). The second is "0" in `live-site.jsonc`, waiting for
   counsel to check the bylaws and the words above the signature. With both off, the staff side works with votes typed in by the Secretary.
-- **Try it.** With sample data, `/api/member/sample/board/1` to `/4` sign in as three made-up directors and a trustee who doesn't vote.
+- **Try it.** With sample data, `/api/member/sample/board/1` to `/4` sign in as the made-up Chair, a director, the Secretary and a trustee who doesn't vote.
 
 ## Card statements
 Staff with `WCF_Spending_Admin` add each month's credit card statement at **Finances > Card statements**. They download the PDF from the card company's website and choose it on the page;
