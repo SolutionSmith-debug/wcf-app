@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Zoom_Asked__c</fullName>
+    <description>When the Chair or the Secretary asked, from their own page, for staff to set up Zoom or give it a new time. Blank once that is done.</description>
+    <label>Zoom Asked</label>
+    <externalId>false</externalId>
+    <required>false</required>
+    <type>DateTime</type>
+</CustomField>

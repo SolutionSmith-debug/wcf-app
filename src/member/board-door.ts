@@ -25,7 +25,7 @@ export const MY_BOARD: BoardDoor = {
     meeting: (ref) => keepPage(() => memberApi.boardMeeting(ref)),
     step: memberApi.boardRun,
     add: memberApi.boardRunNew,
-    host: memberApi.boardHost,
+    host: null,
     owners: () => keepPage(async () => (await memberApi.boardOwners()).owners),
   },
   says: boardSays, pdf: myBoardPdf, staff: false,

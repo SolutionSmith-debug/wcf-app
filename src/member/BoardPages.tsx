@@ -167,7 +167,7 @@ function Tasks({ tasks, seats, runs = false, load }: { tasks: BoardTask[]; seats
 // ── one meeting ──────────────────────────────────────────────────────────────
 
 function OneMeeting({ at, onEnd }: { at: Extract<BoardPlace, { at: "meeting" }>; onEnd: End }) {
-  const { d: m, err, load, first } = useBoard(() => memberApi.boardMeeting(at.ref), onEnd), [call, setCall] = useState<"guest" | "host" | null>(null);
+  const { d: m, err, load, first } = useBoard(() => memberApi.boardMeeting(at.ref), onEnd), [call, setCall] = useState(false);
   useLooking(() => void load().catch(() => undefined), m?.status === "In session");
   if (!m) return <Waiting title="Board meeting" err={err} retry={first} />;
   const voting = m.motions.filter((x) => x.state === "Open"), runs = runsIt(m.roles), out = m.minutesStatus !== "Draft";
@@ -177,13 +177,13 @@ function OneMeeting({ at, onEnd }: { at: Extract<BoardPlace, { at: "meeting" }>;
   return (
     <>
       {call && (
-        <ClassCall key={call} what="meeting" load={() => (call === "host" ? memberApi.boardHostRoom(m.id) : memberApi.boardRoom(m.id))} errorText={says}
-          outside={<><button type="button" className="link-btn" onClick={() => setCall(null)}>Close Zoom here</button>{join && <> <OutLink className="link-btn" href={join} what="opens Zoom in a new tab">Join on Zoom instead</OutLink></>}</>} />
+        <ClassCall what="meeting" load={() => memberApi.boardRoom(m.id)} errorText={says}
+          outside={<><button type="button" className="link-btn" onClick={() => setCall(false)}>Close Zoom here</button>{join && <> <OutLink className="link-btn" href={join} what="opens Zoom in a new tab">Join on Zoom instead</OutLink></>}</>} />
       )}
       <h1>{m.title}</h1>
       <p className="lede">{m.kind} meeting of WCF&rsquo;s board · {whenWhere(m)}</p>
-      {runs && <MeetingNow m={m} runs reload={load} inCall={!!call} onCall={() => setCall("host")} />}
-      <Now m={m} runs={runs} join={join} load={load} call={!!call} onCall={() => setCall("guest")} />
+      {runs && <MeetingNow m={m} runs reload={load} inCall={call} />}
+      <Now m={m} runs={runs} join={join} load={load} call={call} onCall={() => setCall(true)} />
       {runs ? (
         <>
           {voting.length > 0 && tab !== "votes" && <p className="notice">The board is voting now. <a className="go" href={link("votes", "").href} onClick={onLink}>Vote, and close the vote</a></p>}

@@ -9,7 +9,8 @@
  *   GET  .../owners?contact=       for the Secretary: who at WCF can be given something the board approved
  *   POST .../plan | here | vote | sign | reply | done | say | bio | seen      {"contact", ...}
  *
- *   POST .../run/<what>     for the Chair and the Secretary: everything staff can do in WCF_AppBoardMeetings but open someone's account
+ *   POST .../run/<what>     for the Chair and the Secretary: everything staff can do in WCF_AppBoardMeetings but open someone's account or
+ *                           call Zoom: run/zoom asks staff to set it up (WCF_BoardMeetings.zoom), and the host link stays in the Team Room
  *
  * The Chair and the Secretary run the board's meetings from here too (Seth, same day: "Chair and Secretary run them"). The office on their own
  * seat says so, each time.
@@ -51,19 +52,12 @@ global without sharing class WCF_MemberBoard {
     global static void doPost() {
         RestRequest req = RestContext.request;
         String what = WCF_Fitness.route(req, BASE);
-        // Salesforce refuses to call Zoom after a savepoint (see WCF_AppBoardMeetings).
-        Savepoint sp = what == 'run/zoom' || what == 'run/host' ? null : Database.setSavepoint();
+        Savepoint sp = Database.setSavepoint();
         try {
             Map<String, Object> b = WCF_Fitness.body(req);
             Id cid = person(b.get('contact'));
             WCF_BoardMeetings.Who w = WCF_BoardMeetings.member(cid);
             if (w == null) throw WCF_Fitness.stop(403, 'not_on_board');
-            if (what == 'run/host') {
-                Map<String, Object> link = WCF_BoardMeetings.hostLink(w, of_x(b, WCF_Board_Meeting__c.SObjectType));
-                link.put('contactId', cid);
-                WCF_Fitness.send(200, link);
-                return;
-            }
             Id made;
             if (what == 'plan') WCF_BoardMeetings.plan(w, of_x(b, WCF_Board_Meeting__c.SObjectType), b.get('plan'));
             else if (what == 'here') WCF_BoardMeetings.here(w, of_x(b, WCF_Board_Meeting__c.SObjectType));
@@ -76,15 +70,15 @@ global without sharing class WCF_MemberBoard {
             else if (what == 'seen') WCF_BoardMeetings.seen(w, WCF_BoardMeetings.timeOf(b.get('at')));
             else if (what.startsWith('run/')) {
                 String step = what.removeStart('run/');
-                // Writing in the chat and ticking off one's own are above; whose account opens is for staff.
+                // Writing in the chat and ticking off one's own are above; whose account opens, and starting Zoom as its host, are for staff.
                 if (!w.runs()) throw WCF_Fitness.stop(403, 'forbidden');
-                if (step == 'account' || step == 'say') throw WCF_Fitness.stop(404, 'not_found');
+                if (step == 'account' || step == 'say' || step == 'host') throw WCF_Fitness.stop(404, 'not_found');
                 made = WCF_AppBoardMeetings.run(step, w, b, WCF_SaveOnce.key(b.get('saveKey'), cid));
             }
             else throw WCF_Fitness.stop(404, 'not_found');
             WCF_Fitness.send(200, new Map<String, Object>{ 'contactId' => cid, 'ok' => true, 'id' => made });
         } catch (Exception e) {
-            if (sp != null) Database.rollback(sp);
+            Database.rollback(sp);
             WCF_Fitness.failed('WCF_MemberBoard', WCF_BoardMeetings.plain(e));
         }
     }

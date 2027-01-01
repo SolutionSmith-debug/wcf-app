@@ -390,6 +390,24 @@ describe("one made-up meeting, from its first draft to approved minutes", () => 
     expect(await step(sec, "file", { id: s.id, url: "https://example.org/minutes" })).toBe(s.id);
   });
 
+  it("lets the Chair ask staff for Zoom, which waits on staff until it is set up", async () => {
+    const chair = await director(1), two = await director(2);
+    const id = await step(chair, "meeting", { title: "Their meeting", kind: "Special", startsAt: new Date(Date.now() + 600_000).toISOString(), minutes: 30, agenda: newAgenda() });
+    expect(await step(chair, "status", { id, to: "Planned" })).toBe(id);
+    const m = () => read<MeetingFull>(chair, `/meeting/${id}`);
+    const waits = async () => (await (await call(e, `${LOCAL}/api/todo`, { cookie })).json<{ items: { area: string; title: string; detail: string | null; href: string }[] }>()).items.filter((x) => x.area === "boardMeetings" && x.title === "Their meeting");
+    expect([(await m()).zoomAsked, await waits()]).toEqual([false, []]);
+    expect(await step(two, "zoom", { id: await refOf(two, "Their meeting") })).toBe("403 forbidden");
+    expect(await step(chair, "zoom", { id })).toBe(id);
+    expect([(await m()).zoomAsked, (await m()).zoom]).toEqual([true, false]);
+    const [w] = await waits(), raw = (await staffGet<BoardHome>("")).meetings.find((x) => x.title === "Their meeting")!.id;
+    expect(w).toMatchObject({ detail: "The Chair or the Secretary asked for Zoom to be set up, or given a new time", href: `/board/meeting/${raw}` });
+    expect(await staff("zoom", { id: raw })).toBe(raw);
+    expect([(await m()).zoomAsked, (await m()).zoom, await waits()]).toEqual([false, true, []]);
+    expect(await step(chair, "zoom", { id })).toBe("409 bad_change");
+    for (const what of ["host", "room"]) expect(await step(chair, what, { id })).toBe("404 not_found");
+  });
+
   it("keeps each director's own record, and lets them write their own bio", async () => {
     const one = await director(1), two = await director(2), home = await read<BoardHome>(one, "");
     expect([home.me?.name, home.me?.title, home.me?.mine, home.me?.bio]).toEqual(["Sample Director One", "President & Founder", true, null]);

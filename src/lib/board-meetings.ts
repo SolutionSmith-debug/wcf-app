@@ -86,7 +86,7 @@ export interface ItemFull extends ItemHead {
 }
 export interface MinutesReply { id: string; seatId: string; version: number; answer: (typeof REPLIES)[number]; note: string | null; settled: boolean; at: string | null }
 export interface MeetingFull extends MeetingHead {
-  presidingId: string | null; recorder: string | null; zoomLink: string | null; zoomPass: string | null; /** Zoom still has the time from before the meeting moved. */ zoomOld: boolean;
+  presidingId: string | null; recorder: string | null; zoomLink: string | null; zoomPass: string | null; /** Zoom still has the time from before the meeting moved. */ zoomOld: boolean; /** The Chair or the Secretary asked staff to see to Zoom. */ zoomAsked: boolean;
   noticeOn: string | null; noticeHow: string | null; noticeRecord: string | null; inOffice: number; quorumNeeded: number; quorumSet: boolean; quorumBasis: string | null; openedAt: string | null; adjournedAt: string | null;
   guests: string | null; agenda: AgendaPart[]; nextAt: string | null; minutesBy: string | null; minutesSentOn: string | null; minutesApprovedOn: string | null; minutesBasis: string | null; minutesRecord: string | null; seen: string;
   attendance: { seatId: string; plan: Plan | null; hereAt: string | null; state: Attendance | null; how: How | null }[];

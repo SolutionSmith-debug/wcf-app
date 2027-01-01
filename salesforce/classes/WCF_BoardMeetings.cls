@@ -157,7 +157,7 @@ public without sharing class WCF_BoardMeetings {
         return new Map<String, Object>{ 'roles' => roles(w), 'votes' => votes, 'meetings' => there };
     }
 
-    static final String MEETING_FIELDS = 'SELECT Id, Name, Title__c, Kind__c, Status__c, Starts_At__c, Minutes__c, Place__c, Presiding__c, Recorder__c, Zoom_Meeting_Id__c, Zoom_Link__c, Zoom_Pass__c, Zoom_Starts_At__c, '
+    static final String MEETING_FIELDS = 'SELECT Id, Name, Title__c, Kind__c, Status__c, Starts_At__c, Minutes__c, Place__c, Presiding__c, Recorder__c, Zoom_Meeting_Id__c, Zoom_Link__c, Zoom_Pass__c, Zoom_Starts_At__c, Zoom_Asked__c, '
         + 'Notice_On__c, Notice_How__c, Notice_Record__c, In_Office__c, Quorum_Needed__c, Quorum_Basis__c, Opened_At__c, Adjourned_At__c, Guests__c, Agenda__c, Next_At__c, Minutes_Status__c, Minutes_By__c, '
         + 'Minutes_Version__c, Minutes_Sent_On__c, Minutes_Approved_On__c, Minutes_Basis__c, Minutes_Record__c, LastModifiedDate FROM WCF_Board_Meeting__c ';
 
@@ -189,7 +189,7 @@ public without sharing class WCF_BoardMeetings {
             replies.add(new Map<String, Object>{ 'id' => r.Id, 'seatId' => r.Seat__c, 'version' => count(r.Version__c), 'answer' => r.Answer__c, 'note' => r.Note__c, 'settled' => r.Settled__c, 'at' => iso(r.LastModifiedDate) });
         }
         Integer inOffice = m.In_Office__c == null ? directors().size() : m.In_Office__c.intValue();
-        out.putAll(new Map<String, Object>{ 'presidingId' => m.Presiding__c, 'recorder' => m.Recorder__c, 'zoomLink' => m.Zoom_Link__c, 'zoomPass' => m.Zoom_Pass__c, 'zoomOld' => m.Zoom_Meeting_Id__c != null && m.Zoom_Starts_At__c != m.Starts_At__c,
+        out.putAll(new Map<String, Object>{ 'presidingId' => m.Presiding__c, 'recorder' => m.Recorder__c, 'zoomLink' => m.Zoom_Link__c, 'zoomPass' => m.Zoom_Pass__c, 'zoomOld' => m.Zoom_Meeting_Id__c != null && m.Zoom_Starts_At__c != m.Starts_At__c, 'zoomAsked' => m.Zoom_Asked__c != null,
             'noticeOn' => day(m.Notice_On__c), 'noticeHow' => m.Notice_How__c, 'noticeRecord' => m.Notice_Record__c, 'inOffice' => inOffice, 'quorumNeeded' => quorum(m, inOffice), 'quorumSet' => m.Quorum_Needed__c != null,
             'quorumBasis' => m.Quorum_Basis__c, 'openedAt' => iso(m.Opened_At__c), 'adjournedAt' => iso(m.Adjourned_At__c), 'guests' => m.Guests__c, 'agenda' => agendaFor(m, minutesShown), 'nextAt' => iso(m.Next_At__c),
             'minutesBy' => m.Minutes_By__c, 'minutesSentOn' => iso(m.Minutes_Sent_On__c), 'minutesApprovedOn' => day(m.Minutes_Approved_On__c), 'minutesBasis' => m.Minutes_Basis__c, 'minutesRecord' => m.Minutes_Record__c,
@@ -506,30 +506,39 @@ public without sharing class WCF_BoardMeetings {
     }
 
     // =========================== Zoom ===========================
-    /** Makes the meeting in Zoom, or gives Zoom its new time. No registration, so Zoom emails nobody, and nothing is recorded by itself. The caller sets no savepoint: Salesforce refuses to call Zoom after one. */
+    /**
+     * Makes the meeting in Zoom, or gives Zoom its new time. No registration, so Zoom emails nobody, and nothing is recorded by itself. The caller sets no savepoint: Salesforce refuses to call Zoom after one.
+     * From a board member's own page it only asks staff to: those pages run as the app's service user, and Salesforce lets that kind of user use no outside connection (tried Dec 31 2026). Staff see it under Everything
+     * waiting. For the same reason nobody has to start the call as its host: the first person to join opens it.
+     */
     public static Id zoom(Who w, Id id) {
         need(w.runs());
         WCF_Board_Meeting__c m = meetingRow(id, w);
         if (m.Status__c != PLANNING && m.Status__c != PLANNED) throw no(409, 'bad_change');
         if (m.Starts_At__c == null) throw no(400, 'time_required');
+        if (!w.staff()) {
+            if (m.Zoom_Meeting_Id__c != null && m.Zoom_Starts_At__c == m.Starts_At__c) throw no(409, 'bad_change');
+            if (m.Zoom_Asked__c == null) put(new WCF_Board_Meeting__c(Id = id, Zoom_Asked__c = System.now()));
+            return id;
+        }
         Map<String, Object> at = new Map<String, Object>{ 'start_time' => iso(m.Starts_At__c), 'timezone' => 'America/New_York', 'duration' => m.Minutes__c == null ? 60 : m.Minutes__c.intValue() };
         if (m.Zoom_Meeting_Id__c != null) {
             if (ask('PATCH', '/meetings/' + m.Zoom_Meeting_Id__c, at).getStatusCode() != 204) throw no(409, 'zoom_down');
-            put(new WCF_Board_Meeting__c(Id = id, Zoom_Starts_At__c = m.Starts_At__c));
+            put(new WCF_Board_Meeting__c(Id = id, Zoom_Starts_At__c = m.Starts_At__c, Zoom_Asked__c = null));
             return id;
         }
         String pass = String.valueOf(100000 + Math.abs(Math.mod(Crypto.getRandomInteger(), 900000)));
-        at.putAll(new Map<String, Object>{ 'topic' => 'WCF board meeting', 'type' => 2, 'password' => pass, 'settings' => new Map<String, Object>{ 'approval_type' => 2, 'join_before_host' => false, 'waiting_room' => false, 'auto_recording' => 'none', 'meeting_authentication' => false, 'email_notification' => false } });
+        at.putAll(new Map<String, Object>{ 'topic' => 'WCF board meeting', 'type' => 2, 'password' => pass, 'settings' => new Map<String, Object>{ 'approval_type' => 2, 'join_before_host' => true, 'jbh_time' => 0, 'waiting_room' => false, 'auto_recording' => 'none', 'meeting_authentication' => false, 'email_notification' => false } });
         HttpResponse res = ask('POST', '/users/' + WCF_ZoomApi.user(WCF_ZoomApi.HOST_USER) + '/meetings', at);
         Map<String, Object> made = res.getStatusCode() == 201 ? WCF_ZoomApi.parse(res) : new Map<String, Object>();
         String zid = made.get('id') == null ? '' : String.valueOf(made.get('id')), url = made.get('join_url') instanceof String ? (String) made.get('join_url') : '';
         if (!Pattern.matches('[0-9]{9,12}', zid) || !Pattern.matches('https://([a-z0-9-]+\\.)*zoom\\.us/\\S{1,230}', url)) throw no(409, 'zoom_down');
-        put(new WCF_Board_Meeting__c(Id = id, Zoom_Meeting_Id__c = zid, Zoom_Link__c = url, Zoom_Pass__c = made.get('password') instanceof String ? ((String) made.get('password')).left(20) : pass, Zoom_Starts_At__c = m.Starts_At__c));
+        put(new WCF_Board_Meeting__c(Id = id, Zoom_Meeting_Id__c = zid, Zoom_Link__c = url, Zoom_Pass__c = made.get('password') instanceof String ? ((String) made.get('password')).left(20) : pass, Zoom_Starts_At__c = m.Starts_At__c, Zoom_Asked__c = null));
         return id;
     }
-    /** Zoom's link that opens it as host. Whoever has it runs the call: it is never saved or logged. */
+    /** Zoom's link that opens it as host, for the Team Room. Whoever has it runs the call: it is never saved or logged. */
     public static Map<String, Object> hostLink(Who w, Id id) {
-        need(w.runs());
+        need(w.staff() && w.runs());
         WCF_Board_Meeting__c m = meetingRow(id, w);
         if (m.Zoom_Meeting_Id__c == null) throw no(409, 'no_meeting');
         Datetime now = System.now();
@@ -1021,9 +1030,14 @@ public without sharing class WCF_BoardMeetings {
     }
     static Map<String, Object> todo(String kind, Id id, String title, Date due) { return new Map<String, Object>{ 'kind' => kind, 'id' => id, 'title' => title, 'due' => day(due) }; }
 
-    /** For Everything waiting (WCF_AppTodo), for the Secretary and the Chair: what a meeting that ended still needs. Names of meetings and counts only, never a motion's words. */
+    /** For Everything waiting (WCF_AppTodo), for the Secretary and the Chair: Zoom that someone asked for, and what a meeting that ended still needs. Names of meetings and counts only, never a motion's words. */
     public static List<Object> staffWaiting() {
-        return WCF_Board.secretary() || WCF_Board.chair() ? afterMeetings() : null;
+        if (!WCF_Board.secretary() && !WCF_Board.chair()) return null;
+        List<Object> out = new List<Object>();
+        for (WCF_Board_Meeting__c m : [SELECT Id, Title__c, Zoom_Asked__c FROM WCF_Board_Meeting__c WHERE Zoom_Asked__c != null AND Status__c IN (:PLANNING, :PLANNED) ORDER BY Starts_At__c LIMIT 50])
+            out.add(new Map<String, Object>{ 'id' => m.Id, 'title' => m.Title__c, 'what' => 'zoom', 'n' => null, 'since' => day(eastern(m.Zoom_Asked__c)) });
+        out.addAll(afterMeetings());
+        return out;
     }
     /** Filing, and what the board decided on each item, are the Secretary's. */
     static final Set<String> SECRETARYS = new Set<String>{ 'file', 'outcomes' };

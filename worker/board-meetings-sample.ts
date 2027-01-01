@@ -41,7 +41,7 @@ export function resetBoardMeetings(): void {
     seat("Sample Trustee", null, 3, { type: "Non-voting trustee", voting: false })];
   const [one, two, three, trustee] = seats;
   const meeting = (title: string, status: string, startsAt: string | null, more: Raw = {}): MeetingRow => ({
-    id: id(), ref: `BM-${String(1000 + seq)}`, title, kind: "Quarterly", status, startsAt, minutes: 60, place: "Zoom", presidingId: one.id, recorder: "Sample Secretary", zoomId: null, zoomLink: null, zoomPass: null, zoomAt: null,
+    id: id(), ref: `BM-${String(1000 + seq)}`, title, kind: "Quarterly", status, startsAt, minutes: 60, place: "Zoom", presidingId: one.id, recorder: "Sample Secretary", zoomId: null, zoomLink: null, zoomPass: null, zoomAt: null, zoomAsked: false,
     noticeOn: null, noticeHow: null, noticeRecord: null, inOffice: null, quorumNeeded: null, quorumBasis: null, openedAt: null, adjournedAt: null, guests: null, agenda: newAgenda(), nextAt: null,
     minutesStatus: "Draft", minutesVersion: 0, minutesBy: null, minutesSentOn: null, minutesApprovedOn: null, minutesBasis: null, minutesRecord: null, seen: stamp(), ...more,
   } as MeetingRow);
@@ -133,7 +133,8 @@ export function sampleMine(me: SeatRow): Raw[] {
 /** For Home and Everything waiting, as WCF_BoardMeetings.staffWaiting answers. */
 export function sampleBoardMeetingsWaiting(): Raw[] {
   start();
-  return meetings.filter((m) => m.status === "Ended").flatMap((m) => {
+  return meetings.filter((m) => m.status === "Ended" || m.zoomAsked).flatMap((m) => {
+    if (m.status !== "Ended") return m.status === "Planning" || m.status === "Planned" ? [{ id: m.id, title: m.title, what: "zoom", n: null, since: ymd(0) }] : [];
     const fixes = replies.filter((r) => r.meetingId === m.id && r.answer === "Correction" && !r.settled).length, left = motions.filter((x) => x.meetingId === m.id && x.state === "Closed" && x.itemId && !find(items, x.itemId).disposition).length;
     const what = m.minutesStatus === "Draft" ? "minutes" : m.minutesStatus === "With the board" && fixes ? "corrections" : m.minutesStatus === "Approved" ? "file" : m.minutesStatus === "Filed" && left ? "outcomes" : null;
     return what ? [{ id: m.id, title: m.title, what, n: what === "corrections" ? fixes : what === "outcomes" ? left : null, since: String(what === "file" ? m.minutesApprovedOn : m.adjournedAt).slice(0, 10) }] : [];
@@ -235,7 +236,7 @@ export function sampleBoardSave(what: string, b: Raw, me: Me = null): Raw {
       return { id: m.id };
     }
     return { id: once(b.saveKey, () => {
-      const m = { ...meetings[meetings.length - 1], id: id(), ref: `BM-${1000 + seq}`, title: "", kind: "Quarterly", status: "Planning", startsAt: null, minutes: 60, place: null, presidingId: null, recorder: null, zoomId: null, zoomLink: null, zoomPass: null, zoomAt: null, noticeOn: null, noticeHow: null,
+      const m = { ...meetings[meetings.length - 1], id: id(), ref: `BM-${1000 + seq}`, title: "", kind: "Quarterly", status: "Planning", startsAt: null, minutes: 60, place: null, presidingId: null, recorder: null, zoomId: null, zoomLink: null, zoomPass: null, zoomAt: null, zoomAsked: false, noticeOn: null, noticeHow: null,
         noticeRecord: null, inOffice: null, quorumNeeded: null, quorumBasis: null, openedAt: null, adjournedAt: null, guests: null, agenda: [], nextAt: null, minutesStatus: "Draft", minutesVersion: 0, minutesBy: null, minutesSentOn: null, minutesApprovedOn: null, minutesBasis: null, minutesRecord: null, ...boxes, seen: stamp() } as MeetingRow;
       meetings.push(m);
       return m.id;
@@ -270,6 +271,13 @@ export function sampleBoardSave(what: string, b: Raw, me: Me = null): Raw {
   if (what === "zoom") {
     const m = find(meetings, b.id);
     if (!m.startsAt) throw no(400, "time_required");
+    // From a board member's own page it asks staff, as in Salesforce.
+    if (me) {
+      if (m.zoomId && m.zoomAt === m.startsAt) throw no(409, "bad_change");
+      m.zoomAsked = true;
+      return { id: m.id };
+    }
+    m.zoomAsked = false;
     Object.assign(m, m.zoomId ? { zoomAt: m.startsAt } : { zoomId: "81234567891", zoomLink: "https://zoom.us/j/81234567891?pwd=sample", zoomPass: "135790", zoomAt: m.startsAt }, { seen: stamp() });
     return { id: m.id };
   }

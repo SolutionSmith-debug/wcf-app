@@ -130,7 +130,7 @@ export function shapeMeeting(raw: unknown, id: string, callHere: boolean): Meeti
   const o = obj(raw), head = shapeHead(o);
   if (!head || head.id.slice(0, 15) !== id.slice(0, 15) || !iso(o.seen)) throw missing("meeting");
   return {
-    ...head, presidingId: rid(o.presidingId), recorder: say(o.recorder, MAX.name), zoomLink: isJoinLink(o.zoomLink) ? o.zoomLink : null, zoomPass: typeof o.zoomPass === "string" && /^[\x21-\x7e]{1,20}$/.test(o.zoomPass) ? o.zoomPass : null, zoomOld: o.zoomOld === true,
+    ...head, presidingId: rid(o.presidingId), recorder: say(o.recorder, MAX.name), zoomLink: isJoinLink(o.zoomLink) ? o.zoomLink : null, zoomPass: typeof o.zoomPass === "string" && /^[\x21-\x7e]{1,20}$/.test(o.zoomPass) ? o.zoomPass : null, zoomOld: o.zoomOld === true, zoomAsked: o.zoomAsked === true,
     noticeOn: ymd(o.noticeOn), noticeHow: say(o.noticeHow, MAX.noticeHow), noticeRecord: webLink(o.noticeRecord), inOffice: n(o.inOffice), quorumNeeded: n(o.quorumNeeded), quorumSet: o.quorumSet === true, quorumBasis: say(o.quorumBasis, MAX.basis),
     openedAt: iso(o.openedAt), adjournedAt: iso(o.adjournedAt), guests: say(o.guests, MAX.guests), agenda: list(o.agenda).slice(0, MAX.parts).flatMap((p) => shapePart(p) ?? []), nextAt: iso(o.nextAt),
     minutesBy: say(o.minutesBy, MAX.name), minutesSentOn: iso(o.minutesSentOn), minutesApprovedOn: ymd(o.minutesApprovedOn), minutesBasis: say(o.minutesBasis, MAX.basis), minutesRecord: webLink(o.minutesRecord), seen: iso(o.seen)!,

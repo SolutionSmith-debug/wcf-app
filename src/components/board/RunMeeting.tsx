@@ -22,7 +22,7 @@ type Reload = () => Promise<void>;
 export const editable = (m: MeetingFull) => (m.roles.secretary || m.roles.chair) && m.status !== "Cancelled" && (m.minutesStatus === "Draft" || m.minutesStatus === "With the board");
 
 /** Where the meeting stands and the next thing to do about it. */
-export function MeetingNow({ m, runs, reload, inCall, onCall }: { m: MeetingFull; runs: boolean; reload: Reload; inCall: boolean; onCall: () => void }) {
+export function MeetingNow({ m, runs, reload, inCall, onCall }: { m: MeetingFull; runs: boolean; reload: Reload; inCall: boolean; /** Opening the call as its host inside the page: the Team Room only. */ onCall?: () => void }) {
   const { api, says, pdf, staff } = useBoardDoor();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 30_000); return () => window.clearInterval(t); }, []);
@@ -40,7 +40,7 @@ export function MeetingNow({ m, runs, reload, inCall, onCall }: { m: MeetingFull
       {m.status === "Planned" && (coming.length > 0 || not.length > 0) && <p>{[coming.length > 0 && `Coming: ${coming.map((a) => seatName(m.seats, a.seatId)).join(", ")}.`, not.length > 0 && `Not coming: ${not.map((a) => seatName(m.seats, a.seatId)).join(", ")}.`].filter(Boolean).join(" ")}</p>}
       {runs && (
         <div className="row-actions">
-          {m.zoom && canHost && !inCall && <HostZoom m={m} onCall={onCall} />}
+          {onCall && api.host && m.zoom && canHost && !inCall && <HostZoom m={m} host={api.host} onCall={onCall} />}
           {m.status === "Planning" && <OpButton {...btn} label="Share it with the board" red confirm="Board members whose pages are open will see it and can say whether they’re coming. No email goes out." run={to("Planned")} disabled={!m.startsAt} />}
           {m.status === "Planned" && <OpButton {...btn} label="Call it to order" red={canOpen} run={to("In session")} disabled={!canOpen} />}
           {m.status === "In session" && <OpButton {...btn} label="End the meeting" confirm="This notes the time it adjourned. Votes can’t be opened after it." run={to("Ended")} />}
@@ -52,7 +52,9 @@ export function MeetingNow({ m, runs, reload, inCall, onCall }: { m: MeetingFull
       )}
       {runs && m.status === "Planning" && !m.startsAt && <p className="hint">Set the day and time under Details first.</p>}
       {runs && m.status === "Planned" && !canOpen && <p className="hint">It can be called to order from 12 hours before it starts.</p>}
-      {!staff && runs && m.zoom && canHost && !inCall && <p className="hint">Only one person starts Zoom. If it is already going, join it below instead.</p>}
+      {!staff && runs && m.zoomAsked && <p className="hint">WCF staff have been asked to {m.zoom ? "give Zoom the new time. The link still works." : "set up Zoom. The link shows here once it’s ready."}</p>}
+      {!staff && runs && m.zoom && canHost && !inCall && <p className="hint">Nobody has to start Zoom: the first person to join opens it.</p>}
+      {staff && runs && m.zoomAsked && <p className="hint">Asked for from the Chair’s or the Secretary’s own page: {m.zoom ? "give Zoom the new time" : "set up Zoom"}.</p>}
       {staff && m.zoomLink && isJoinLink(m.zoomLink) && m.status !== "Ended" && m.status !== "Cancelled" && (
         <p className="row-meta">Zoom: <a className="link-btn" href={m.zoomLink} target="_blank" rel="noopener noreferrer">Join as a guest</a>{m.zoomPass && <> Passcode {m.zoomPass}.</>}</p>
       )}
@@ -62,15 +64,19 @@ export function MeetingNow({ m, runs, reload, inCall, onCall }: { m: MeetingFull
 }
 
 function ZoomSetUp({ m, btn }: { m: MeetingFull; btn: { onDone: () => void; text: (e: unknown) => string } }) {
-  const { api } = useBoardDoor();
+  const { api, staff } = useBoardDoor();
   const run = () => api.step("zoom", { id: m.id });
+  if (!staff) {
+    if (m.zoomAsked || (m.zoom && !m.zoomOld)) return null;
+    return <OpButton {...btn} label={m.zoom ? "Ask staff to give Zoom the new time" : "Ask staff to set up Zoom"} disabled={!m.startsAt} confirm="Zoom meetings are made in the Team Room. Staff see this under Everything waiting. No email goes out." run={run} />;
+  }
   if (m.zoom) return m.zoomOld ? <OpButton {...btn} label="Give Zoom the new time" run={run} done="Zoom has the new time." /> : null;
-  return <OpButton {...btn} label="Set up Zoom" disabled={!m.startsAt} confirm="This makes a Zoom meeting in WCF’s account, the same one the classes use, so it can’t overlap a class. It isn’t recorded and Zoom emails nobody: board members join from their own page." run={run} done="Zoom is ready." />;
+  return <OpButton {...btn} label="Set up Zoom" disabled={!m.startsAt} confirm="This makes a Zoom meeting in WCF’s account, the same one the classes use, so it can’t overlap a class. It isn’t recorded and Zoom emails nobody: board members join from their own page, and the first one in opens it." run={run} done="Zoom is ready." />;
 }
 
 /** Opening the call as its host, inside this page where that is switched on, and in Zoom itself always. */
-function HostZoom({ m, onCall }: { m: MeetingFull; onCall: () => void }) {
-  const { api, says } = useBoardDoor();
+function HostZoom({ m, host, onCall }: { m: MeetingFull; host: (id: string) => Promise<{ url: string }>; onCall: () => void }) {
+  const { says } = useBoardDoor();
   const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), [link, setLink] = useState<string | null>(null);
   const start = async () => {
     // The window has to open on the click itself, or the browser blocks it; its address comes a moment later.
@@ -79,7 +85,7 @@ function HostZoom({ m, onCall }: { m: MeetingFull; onCall: () => void }) {
     setErr(null);
     setLink(null);
     try {
-      const { url } = await api.host(m.id);
+      const { url } = await host(m.id);
       if (w) { w.opener = null; w.location.replace(url); } else setLink(url);
     } catch (e) {
       w?.close();

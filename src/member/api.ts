@@ -135,8 +135,6 @@ export const memberApi = {
   /** The Chair and the Secretary running the board: one step, something new (saved once), and the Zoom as its host. Salesforce refuses anyone else. */
   boardRun: (what: string, body: Record<string, unknown>) => post<{ id: string | null }>(`/board/run/${what}`, body),
   boardRunNew: (what: string, body: Record<string, unknown>) => postOnce<{ id: string | null }>(`/board/run/${what}`, body),
-  boardHost: (ref: string) => post<{ url: string }>("/board/run/host", { id: ref }),
-  boardHostRoom: (ref: string) => post<CallRoom>("/board/run/room", { id: ref }),
   /** Who on staff can carry out what the board decided, for the Secretary. */
   boardOwners: () => send<{ owners: { id: string; name: string }[] }>("/api/member/board/owners"),
   course: () => send<MemberCourse>("/api/member/course"),

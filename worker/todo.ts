@@ -72,6 +72,7 @@ type Ok = (x: unknown) => string | null;
 const RECORD_NEEDS: Record<WaitingFor, string> = { late: "No record of this class yet", count: "Check who was there against attendance", review: "Attendance is checked: read the record and review it", back: "Your record was sent back for a fix" };
 
 const MEETING_NEEDS: Record<string, string> = {
+  zoom: "The Chair or the Secretary asked for Zoom to be set up, or given a new time",
   minutes: "Its minutes haven\u2019t gone to the board yet", corrections: "A board member asked for a correction to the minutes", file: "The minutes are approved: file the signed copy", outcomes: "The minutes are filed: record what the board decided",
 };
 const INVOICE_NEEDS: Record<InvoiceWait, string> = { check: "hold it against the class records", hold: "on hold", again: "something on it no longer agrees", pay: "it agrees, and no payment is recorded" };
@@ -99,7 +100,7 @@ const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
   // Which meeting and what is left to do after it: never what was said or decided.
   boardMeetings: (r, ok) => {
     const id = ok(r.id), what = line(r.what, 20);
-    return id && Object.hasOwn(MEETING_NEEDS, what) ? { title: line(r.title, 120) || "Board meeting", detail: MEETING_NEEDS[what], href: `/board/meeting/${id}?tab=${what === "outcomes" ? "votes" : "minutes"}` } : null;
+    return id && Object.hasOwn(MEETING_NEEDS, what) ? { title: line(r.title, 120) || "Board meeting", detail: MEETING_NEEDS[what], href: `/board/meeting/${id}${what === "zoom" ? "" : `?tab=${what === "outcomes" ? "votes" : "minutes"}`}` } : null;
   },
   boardNotes: (r, ok) => ({ title: line(r.packet, 40) || "Board review", detail: `${some(count(r.n), "question", "questions")} from directors`, n: count(r.n), ...cycle(ok(r.id)) }),
   formErrors: (r) => counted(r, "form answer that didn’t reach Salesforce", "form answers that didn’t reach Salesforce"),

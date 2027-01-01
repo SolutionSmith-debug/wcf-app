@@ -15,8 +15,8 @@ export interface BoardDoor {
     step: (what: string, body: Record<string, unknown>) => Promise<{ id: string | null }>;
     /** Something new, saved once however often the button is pressed after a lost answer. */
     add: (what: string, body: Record<string, unknown>) => Promise<{ id: string | null }>;
-    /** What opens the Zoom meeting as its host. Asked for as it is pressed, never kept. */
-    host: (id: string) => Promise<{ url: string }>;
+    /** What opens the Zoom meeting as its host. Asked for as it is pressed, never kept. The Team Room only: a board member's own account can't reach Zoom, so there they ask staff to set it up. */
+    host: ((id: string) => Promise<{ url: string }>) | null;
     /** Who on staff can carry something out. */
     owners: () => Promise<{ id: string; name: string }[]>;
   };

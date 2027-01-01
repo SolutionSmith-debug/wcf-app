@@ -6,7 +6,7 @@
 //   POST /plan {ref, plan}  /here {ref}  /vote {ref, vote}  /sign {ref, version, yes, name}  /reply {ref, version, answer, note}
 //        /done {ref, done, answer}  /bio {bio}  /say {text, item, meeting}  /seen {at}  /room {ref}
 //   For the Chair and the Secretary, who run the board's meetings from here too (Seth, same day: "Chair and Secretary run them"):
-//   GET  /owners                    POST /run/<what>: every step of the staff side (STEPS in board-meetings.ts) but opening an account; /run/room
+//   GET  /owners                    POST /run/<what>: every step of the staff side (STEPS in board-meetings.ts) but opening an account and the host's link
 //
 // OFF unless BOARD_ACCOUNTS is "1". A board member has an ordinary app account; these pages answer only when that account's Contact is on
 // an active seat the Secretary verified and opened (WCF_MemberBoard asks every time). Everyone else hears "not on the board" and nothing more.
@@ -22,11 +22,11 @@
 import { Hono } from "hono";
 import { BOARD_NO, CONSENT_VERSION, CONSENT_WORDS, MAX, PLANS, REPLIES, VOTES, type BoardHome, type BoardMe, type BoardPeople, type ItemFull, type MeetingFull } from "../src/lib/board-meetings";
 import { agendaPdf, minutesPdf, pdfFile } from "./board-meeting-pdf";
-import { STEPS as BOARD_STEPS, ZOOM_MS, chatCount, small, why } from "./board-meetings";
+import { STEPS as BOARD_STEPS, chatCount, small, why } from "./board-meetings";
 import { clean, conceal, makeRef, oneOf, readRef, reveal, rid, shapeChat, shapeHome, shapeItem, shapeMeeting, shapeMine, shapePeople, shapeWho, shapeYours, timeOf, whole, words, yes } from "./board-meetings-data";
 import { sampleBoardAct, sampleBoardRead, sampleBoardSave, sampleMine, sampleOwners, sampleSeat } from "./board-meetings-sample";
 import { boardAccountsOpen, boardWrittenOpen } from "./board-open";
-import { callOpen, guestRoom, roomFor } from "./class-call";
+import { callOpen, guestRoom } from "./class-call";
 import { useMock } from "./data";
 import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
 import { log, noInput, requireMember, wait } from "./member";
@@ -34,7 +34,6 @@ import { line, list } from "./member-events";
 import { MemberServiceOff, mustBeFor, serviceFetch } from "./member-data";
 import { withPhotoRefs } from "./photo-data";
 import { slowDown, type MC } from "./member-store";
-import { hostLink } from "./run-class";
 import { SalesforceError } from "./salesforce";
 import { saveKey } from "./save-key";
 import type { Env, MemberVars } from "./types";
@@ -199,8 +198,8 @@ memberBoard.post("/:what", requireAppWrite, (c) => get(c, "save", async () => {
 
 // ── running the board, for the Chair and the Secretary ───────────────────────
 
-/** Whose account opens is for staff, and the chat has its own way in above. */
-const NOT_HERE = ["account", "say"];
+/** Whose account opens is for staff, and the chat has its own way in above. Nor can a board member's account reach Zoom: "zoom" from here asks staff to set it up. */
+const NOT_HERE = ["account", "say", "host"];
 /** One step, and its line in the log: what was done and to which record, never what was in it. */
 async function run(c: MC, what: string, body: Raw, detail?: string): Promise<Raw> {
   const said_ = (record: string | null, more?: string) => [`ran the board: ${what}`, detail, record, more].filter(Boolean).join(", ");
@@ -210,7 +209,7 @@ async function run(c: MC, what: string, body: Raw, detail?: string): Promise<Raw
       const seat = sampleSeat(me(c));
       if (!seat) throw new Refused("not_on_board");
       try { got = sampleBoardSave(what, body, seat); } catch (e) { throw e instanceof SalesforceError && e.apexCode && Object.hasOwn(BOARD_NO, e.apexCode) ? new Refused(e.apexCode) : e; }
-    } else got = await said(await serviceFetch(c.env, `/run/${what}`, { base: BOARD_BASE, body: { contact: me(c), ...body }, ...(what === "zoom" || what === "host" ? { timeoutMs: ZOOM_MS } : {}) }), me(c));
+    } else got = await said(await serviceFetch(c.env, `/run/${what}`, { base: BOARD_BASE, body: { contact: me(c), ...body } }), me(c));
     await log(c, "member.board", me(c), "ok", said_(rid(got.id) ?? rid(body.id)));
     return got;
   } catch (e) {
@@ -231,17 +230,6 @@ memberBoard.get("/owners", (c) => get(c, "owners", async () => {
   const raw = await ask(c, "owners");
   return c.json(await conceal(c.env, me(c), { owners: list(raw.owners).slice(0, 500).flatMap((o) => { const id = rid(o.id), name = line(o.name, 121); return id && name ? [{ id, name }] : []; }) }));
 }));
-/** The meeting's Zoom inside the page, as its host. The key goes to this browser for this call only. */
-memberBoard.post("/run/room", requireAppWrite, (c) => get(c, "run", async () => {
-  if (!callOpen(c.env)) throw new Refused("call_off");
-  const b = await sentStep(c, "host");
-  if (b instanceof Response) return b;
-  const got = await run(c, "host", b, "in the app"), url = hostLink(got.url), pass = typeof got.pass === "string" && /^[\x21-\x7e]{1,64}$/.test(got.pass) ? got.pass : "";
-  const m = await oneMeeting(c, String(b.id)), name = m.seats.find((s) => s.id === m.roles.seatId)?.name ?? "Warriors Choice Foundation";
-  const room = url && await roomFor(c.env, url, "host", { name, email: "" }, pass);
-  if (!room) throw new SalesforceError("upstream", "no host link");
-  return c.json(room);
-}));
 memberBoard.post("/run/:what", requireAppWrite, (c) => get(c, "run", async () => {
   const what = c.req.param("what");
   if (!Object.hasOwn(BOARD_STEPS, what) || NOT_HERE.includes(what)) return c.json({ error: "not_found" }, 404);
@@ -251,12 +239,7 @@ memberBoard.post("/run/:what", requireAppWrite, (c) => get(c, "run", async () =>
   if (what === "motion" && b.way === "Written" && !written(c)) throw new Refused("consent_off");
   // One already written stays closed to signatures while the switch is off.
   if (what === "open" && !written(c) && shapeHome(await ask(c, "home"), { written: false, accounts: true }).written.some((x) => x.id.slice(0, 15) === String(b.id).slice(0, 15))) throw new Refused("consent_off");
-  const got = await run(c, what, step.key ? { ...b, saveKey: key } : b, small(what, b));
-  if (what === "host") {
-    const url = hostLink(got.url);
-    if (!url) throw new SalesforceError("upstream", "no host link");
-    return c.json({ url });
-  }
+  const got = await run(c, what, step.key ? { ...b, saveKey: key } : b, what === "zoom" ? "asked staff" : small(what, b));
   const id = rid(got.id);
   return c.json({ id: id && await makeRef(c.env, me(c), id) });
 }));
