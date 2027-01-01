@@ -585,7 +585,7 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - **WCF_AppSchedules**: `/wcfapp/v1/schedules/*`, for everyone with the app. GET `all?from=&to=`; POST `hours`, `away`, `back`, `meeting`, `skip`, `drop`, `answer`. Only whoever set a meeting up, or an admin, changes it. It gives `WCF_AppTodo` the area
   `meetings`. Its answer holds every meeting: the Worker keeps one from whoever isn't in it, because Salesforce can't tell apart the people under one login.
 - **WCF_Bookings** and **WCF_Schedules** hold what the classes share.
-- **WCF_Booking_Kind__c**: something to ask for. **WCF_Booking__c**: one booking, with the parts of the week that suit the person and, once it is set, its time and host (`Contact__c` follows a record merge and its undo). **WCF_Booking_Closed__c**: a time
+- **WCF_Booking_Kind__c**: something to ask for. `Track__c` (whose) and `Who__c` (who can ask) hold one or several, "resiliency;k9", always in the order of `WCF_Bookings.TRACKS` and `WHO`. **WCF_Booking__c**: one booking, with the parts of the week that suit the person and, once it is set, its time and host (`Contact__c` follows a record merge and its undo). **WCF_Booking_Closed__c**: a time
   closed to calls. **WCF_Staff_Schedule__c**: one person's hours. **WCF_Staff_Away__c**: time away. **WCF_Staff_Meeting__c**: a meeting, once however often it repeats. All are private with no object or field access for anyone, so they are reached only
   through the classes. A Salesforce administrator can still read them.
 - Whose hours or meeting something is: `Key__c` and `Host_Key__c` hold a code the Worker makes from who signed in, next to the login. Salesforce never learns which person under a shared login it is.

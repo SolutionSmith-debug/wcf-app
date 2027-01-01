@@ -18,7 +18,7 @@
 
 import { Hono } from "hono";
 import {
-  BOOKING_LENGTHS, BOOKING_MAX, BOOKING_STATUSES, CALENDAR_SOURCES, isDayText, isHow, isMoment, isTrack, isWho, daysBetween,
+  BOOKING_LENGTHS, BOOKING_MAX, BOOKING_STATUSES, CALENDAR_SOURCES, daysBetween, fromKept, isDayText, isHow, isMoment, isTrack, keptAs, tracksIn, whoIn,
   type BookingSetup, type BookingTold, type CalendarData, type CalendarItem, type ClosedSaved, type ClosedTime, type StaffBooking, type StaffBookings, type StaffBookingSaved, type StaffKind,
 } from "../src/lib/booking";
 import { zoomLink } from "../src/lib/training-sessions";
@@ -42,7 +42,7 @@ bookings.use("*", requireSession, async (c, next) => {
 
 const PATH = "/bookings", RANGE_MAX = 62;
 /** Salesforce's reasons, passed on so the page can say them. */
-const REASONS = ["changed", "not_yet", "taken", "not_theirs", "bad_time", "bad_link", "same_name"];
+const REASONS = ["changed", "not_yet", "taken", "not_theirs", "bad_time", "bad_link", "same_name", "in_use"];
 type Raw = Record<string, unknown>;
 const obj = (x: unknown): Raw => (x && typeof x === "object" && !Array.isArray(x) ? (x as Raw) : {});
 const mock = (c: C) => useMock(c.env, c.req.url);
@@ -79,10 +79,10 @@ export async function shapeCalendar(raw: unknown, h: Hosts): Promise<CalendarDat
   return { today, from, to, admin: o.admin === true, items: await some(list(o.items).slice(0, 2000), (i) => shapeItem(i, h)) };
 }
 async function shapeBooking(o: Raw, h: Hosts): Promise<StaffBooking | null> {
-  const id = rid(o.id), kind = line(o.kind, BOOKING_MAX.name), startsAt = time(o.startsAt), s = status(o.status), minutes = o.minutes, personId = rid(o.personId);
-  if (!id || !kind || !s || (!startsAt && s !== "Asked" && s !== "Cancelled") || !isTrack(o.track) || !isHow(o.how) || typeof minutes !== "number" || !Number.isInteger(minutes) || minutes < 1 || minutes > 240 || typeof o.rev !== "string" || !REV.test(o.rev)) return null;
+  const id = rid(o.id), kind = line(o.kind, BOOKING_MAX.name), startsAt = time(o.startsAt), s = status(o.status), minutes = o.minutes, personId = rid(o.personId), tracks = tracksIn(fromKept(o.track));
+  if (!id || !kind || !s || (!startsAt && s !== "Asked" && s !== "Cancelled") || !tracks || !isHow(o.how) || typeof minutes !== "number" || !Number.isInteger(minutes) || minutes < 1 || minutes > 240 || typeof o.rev !== "string" || !REV.test(o.rev)) return null;
   return {
-    id, rev: o.rev, personId, person: personId ? line(o.person, 121) || null : null, phone: personId ? line(o.phone, 40) || null : null, kind, track: o.track, how: o.how, link: zoomLink(o.link), startsAt, minutes,
+    id, rev: o.rev, personId, person: personId ? line(o.person, 121) || null : null, phone: personId ? line(o.phone, 40) || null : null, kind, tracks, how: o.how, link: zoomLink(o.link), startsAt, minutes,
     note: details(o.note, BOOKING_MAX.note), good: goodOf(o.good), status: s, cancelledBy: o.cancelledBy === "Member" || o.cancelledBy === "WCF" ? o.cancelledBy : null, askedOn: time(o.askedOn), ...(await hostOf(o, h)),
   };
 }
@@ -93,9 +93,9 @@ export async function shapeBookings(raw: unknown, h: Hosts): Promise<StaffBookin
 }
 const whole = (x: unknown, least: number, most: number): number | null => (typeof x === "number" && Number.isInteger(x) && x >= least && x <= most ? x : null);
 function shapeKind(o: Raw): StaffKind | null {
-  const id = rid(o.id), name = line(o.name, BOOKING_MAX.name), minutes = whole(o.minutes, 5, 120);
-  if (!id || !name || !minutes || !isTrack(o.track) || !isWho(o.who) || !isHow(o.how) || typeof o.rev !== "string" || !REV.test(o.rev)) return null;
-  return { id, rev: o.rev, name, about: line(o.about, BOOKING_MAX.about), track: o.track, who: o.who, how: o.how, minutes, on: o.on === true };
+  const id = rid(o.id), name = line(o.name, BOOKING_MAX.name), minutes = whole(o.minutes, 5, 120), tracks = tracksIn(fromKept(o.track)), who = whoIn(fromKept(o.who));
+  if (!id || !name || !minutes || !tracks || !who || !isHow(o.how) || typeof o.rev !== "string" || !REV.test(o.rev)) return null;
+  return { id, rev: o.rev, name, about: line(o.about, BOOKING_MAX.about), tracks, who, how: o.how, minutes, on: o.on === true };
 }
 export function shapeSetup(raw: unknown): BookingSetup {
   const o = obj(raw);
@@ -161,11 +161,11 @@ const bad = (c: C, error = "bad_request") => c.json({ error }, 400);
 
 bookings.post("/kind", requireAppWrite, async (c) => {
   const b = await jsonObject(c);
-  if (!only(b, ["id", "rev", "name", "about", "track", "who", "how", "minutes", "on"])) return bad(c);
-  const { id, rev, track, who, how, on } = b, name = line(b.name, 1000), about = line(b.about, 1000), minutes = BOOKING_LENGTHS.find((m) => m === b.minutes);
+  if (!only(b, ["id", "rev", "name", "about", "tracks", "who", "how", "minutes", "on"])) return bad(c);
+  const { id, rev, how, on } = b, tracks = tracksIn(b.tracks), who = whoIn(b.who), name = line(b.name, 1000), about = line(b.about, 1000), minutes = BOOKING_LENGTHS.find((m) => m === b.minutes);
   if ((id !== null && (typeof id !== "string" || !validId(c, id) || typeof rev !== "string" || !REV.test(rev))) || (id === null && rev !== null) || !name || name.length > BOOKING_MAX.name || about.length > BOOKING_MAX.about
-    || !isTrack(track) || !isWho(who) || !isHow(how) || typeof on !== "boolean" || !minutes) return bad(c);
-  const r = await save(c, "kind", id, { id, rev, name, about: about || null, track, who, how, minutes, on }, shapeSetup);
+    || !tracks || !who || !isHow(how) || typeof on !== "boolean" || !minutes) return bad(c);
+  const r = await save(c, "kind", id, { id, rev, name, about: about || null, track: keptAs(tracks), who: keptAs(who), how, minutes, on }, shapeSetup);
   return r instanceof Response ? r : c.json(r.now);
 });
 bookings.post("/close", requireAppWrite, async (c) => {

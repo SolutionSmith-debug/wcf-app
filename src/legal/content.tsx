@@ -215,9 +215,9 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>The Calendar page and WCF&rsquo;s Google calendar</h2>
         <ul>
           <li>
-            Members can ask for a time to talk with WCF, with the parts of the week that suit them. Staff see what members of the program they
-            work with asked for and set the day and time: who, when, by phone or on
-            Zoom, and what the person wrote. Leadership sees all of them. Once a time is set, the member sees the first name of whoever takes the call, never a last name. Salesforce keeps whether each one happened. You can&rsquo;t see your own
+            Members can ask for a time to talk with WCF, with the parts of the week that suit them. Staff see what was asked of their own team
+            and set the day and time: who, when, by phone or on
+            Zoom, and what the person wrote. One kind of call can be for several teams, and then each of them sees it. Leadership sees all of them. Once a time is set, the member sees the first name of whoever takes the call, never a last name. Salesforce keeps whether each one happened. You can&rsquo;t see your own
             booking as a member there, and AI agents get none of it.
           </li>
           <li>

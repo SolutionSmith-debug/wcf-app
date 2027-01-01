@@ -2,7 +2,7 @@
 // WCF_AppBookings). One list for both sides, so what the sample member asks for waits in the Team Room, and a time set there shows on
 // the member's page. Nobody here is real.
 
-import { BOOKING_TRACKS, dayOfMoment, weekdayOf, type BookingHow, type BookingStatus, type BookingTrack, type BookingWho, type CalendarItem, type ClosedTime, type StaffKind } from "../src/lib/booking";
+import { BOOKING_TRACKS, dayOfMoment, fromKept, keptAs, tracksIn, weekdayOf, whoIn, type BookingHow, type BookingStatus, type BookingTrack, type BookingWho, type CalendarItem, type ClosedTime, type StaffKind } from "../src/lib/booking";
 import { addDays, todayEt } from "../src/lib/format";
 import { momentAt } from "../src/lib/schedule";
 import { isSampleSupporter } from "./member-me";
@@ -26,11 +26,11 @@ const refuse = (code: string): never => { throw new SalesforceError(code === "no
 
 let kinds: StaffKind[] | null = null, closed: ClosedTime[] | null = null;
 function kindList(): StaffKind[] {
-  const kind = (name: string, about: string, track: BookingTrack, who: BookingWho, how: BookingHow, minutes: number): StaffKind => ({ id: nextId(), rev: rev(), name, about, track, who, how, minutes, on: true });
+  const kind = (name: string, about: string, tracks: BookingTrack[], who: BookingWho[], how: BookingHow, minutes: number): StaffKind => ({ id: nextId(), rev: rev(), name, about, tracks, who, how, minutes, on: true });
   return (kinds ??= [
-    kind("Resiliency Program call", "Questions about the program, class dates or what comes next.", "resiliency", "program", "phone", 30),
-    kind("Service dog call", "Applying, training or your dog.", "k9", "program", "zoom", 30),
-    kind("Volunteering call", "Events, skills and how to help.", "community", "everyone", "phone", 20),
+    kind("Resiliency Program call", "Questions about the program, class dates or what comes next.", ["resiliency"], ["program"], "phone", 30),
+    kind("Service dog call", "Applying, training or your dog.", ["k9"], ["program"], "zoom", 30),
+    kind("Volunteering call", "Events, skills and how to help.", ["community", "leadership"], ["everyone"], "phone", 20),
   ]);
 }
 const rev = (): string => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -64,11 +64,11 @@ const change = (r: Row, x: Partial<Row>) => Object.assign(r, x, { rev: rev() });
 
 // ── the member's side ────────────────────────────────────────────────────────
 
-const mayAsk = (contact: string) => kindList().filter((k) => k.on && (k.who === "everyone" || !isSampleSupporter(contact)));
+const mayAsk = (contact: string) => kindList().filter((k) => k.on && k.who.some((w) => w === "everyone" || (w === "supporters") === isSampleSupporter(contact)));
 export async function sampleMine(contact: string): Promise<Raw> {
   const mine = (await rowList()).filter((r) => r.contact === contact && !over(r)), open = new Set(mine.filter((r) => r.status === "Asked" || r.status === "Booked").map((r) => r.kindId));
   return {
-    contactId: contact, kinds: mayAsk(contact).map((k) => ({ id: k.id, name: k.name, about: k.about, how: k.how, minutes: k.minutes, track: k.track })),
+    contactId: contact, kinds: mayAsk(contact).map((k) => ({ id: k.id, name: k.name, about: k.about, how: k.how, minutes: k.minutes, track: keptAs(k.tracks) })),
     bookings: mine.filter((r) => r.status === "Asked" || r.status === "Booked" || (r.status === "Cancelled" && r.cancelledBy === "WCF" && !open.has(r.kindId))).map((r) => {
       const k = kindOf(r.kindId);
       return { id: r.id, kindId: k.id, name: k.name, how: k.how, status: r.status, startsAt: r.startsAt, minutes: r.minutes, good: r.good, note: r.note, ...(r.status === "Booked" ? { link: r.link, host: r.host, hostLogin: r.hostLogin, hostFirst: "Sam" } : {}) };
@@ -113,11 +113,11 @@ export function sampleTracks(track: string | undefined): BookingTrack[] {
   const one = BOOKING_TRACKS.find((t) => t === track);
   return one ? [one] : [...BOOKING_TRACKS];
 }
-const seen = async (tracks: BookingTrack[]) => (await rowList()).filter((r) => tracks.includes(kindOf(r.kindId).track));
+const seen = async (tracks: BookingTrack[]) => (await rowList()).filter((r) => kindOf(r.kindId).tracks.some((t) => tracks.includes(t)));
 const nameOf = (login: string | null): string | null => STAFF.find((x) => x.id === login)?.name ?? null;
 const told = (r: Row): Raw => {
   const k = kindOf(r.kindId);
-  return { id: r.id, personId: r.contact, person: r.person, phone: r.phone, kind: k.name, track: k.track, how: k.how, link: r.link, startsAt: r.startsAt, minutes: r.minutes, note: r.note, good: r.good,
+  return { id: r.id, personId: r.contact, person: r.person, phone: r.phone, kind: k.name, track: keptAs(k.tracks), how: k.how, link: r.link, startsAt: r.startsAt, minutes: r.minutes, note: r.note, good: r.good,
     status: r.status, cancelledBy: r.cancelledBy, askedOn: r.askedOn, rev: r.rev, host: r.host, hostLogin: r.hostLogin, hostName: nameOf(r.hostLogin) };
 };
 const item = (source: CalendarItem["source"], id: string, title: string, startsAt: string | null, endsAt: string | null, day: string, more: Raw = {}): Raw =>
@@ -134,7 +134,7 @@ export async function sampleCalendar(tracks: BookingTrack[], from: string, to: s
 }
 export const sampleBookings = async (tracks: BookingTrack[]): Promise<Raw> => ({ bookings: (await seen(tracks)).sort((a, b) => (b.startsAt ?? "9").localeCompare(a.startsAt ?? "9")).map(told) });
 export const sampleSetup = (tracks: BookingTrack[]): Raw => ({
-  admin: tracks.length > 1, tracks, kinds: kindList().filter((k) => tracks.includes(k.track)).sort((a, b) => a.name.localeCompare(b.name)).map((k) => ({ ...k })),
+  admin: tracks.length > 1, tracks, kinds: kindList().filter((k) => k.tracks.some((t) => tracks.includes(t))).sort((a, b) => a.name.localeCompare(b.name)).map(({ tracks: theirs, who, ...k }) => ({ ...k, track: keptAs(theirs), who: keptAs(who) })),
   closed: closedList().filter((c) => (!c.track || tracks.includes(c.track)) && Date.parse(c.endsAt) > Date.now()).sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
 });
 export async function sampleStep(tracks: BookingTrack[], step: string, b: Raw): Promise<Raw> {
@@ -143,7 +143,9 @@ export async function sampleStep(tracks: BookingTrack[], step: string, b: Raw): 
     const had = b.id ? kindList().find((k) => k.id === b.id) ?? refuse("not_found") : null;
     if (had && had.rev !== b.rev) refuse("changed");
     if (kindList().some((k) => k.name === b.name && k !== had)) refuse("same_name");
-    const next = { ...b, about: b.about ?? "", id: had?.id ?? nextId(), rev: rev() } as unknown as StaffKind;
+    const { track, who, ...rest } = b, theirs = tracksIn(fromKept(track)) ?? refuse("bad_details");
+    if (had?.tracks.some((t) => !theirs.includes(t)) && (await rowList()).some((r) => r.kindId === had.id && (r.status === "Asked" || r.status === "Booked"))) refuse("in_use");
+    const next = { ...rest, tracks: theirs, who: whoIn(fromKept(who)) ?? refuse("bad_details"), about: b.about ?? "", id: had?.id ?? nextId(), rev: rev() } as unknown as StaffKind;
     if (had) Object.assign(had, next); else kindList().push(next);
     return sampleSetup(tracks);
   }
@@ -151,7 +153,7 @@ export async function sampleStep(tracks: BookingTrack[], step: string, b: Raw): 
     const track = b.track as BookingTrack | null;
     if (track ? !tracks.includes(track) : tracks.length < 2) refuse("forbidden");
     if (!closedList().some((c) => c.startsAt === b.startsAt && c.endsAt === b.endsAt && c.track === track)) closedList().push({ id: nextId(), startsAt: String(b.startsAt), endsAt: String(b.endsAt), track, reason: (b.reason as string | null) ?? null });
-    const booked = (await rowList()).filter(isSet).filter((r) => r.status === "Booked" && (!track || kindOf(r.kindId).track === track) && Date.parse(r.startsAt) < Date.parse(String(b.endsAt)) && ends(r) > Date.parse(String(b.startsAt))).length;
+    const booked = (await rowList()).filter(isSet).filter((r) => r.status === "Booked" && (!track || kindOf(r.kindId).tracks.includes(track)) && Date.parse(r.startsAt) < Date.parse(String(b.endsAt)) && ends(r) > Date.parse(String(b.startsAt))).length;
     return { ...sampleSetup(tracks), booked };
   }
   if (step === "reopen") { closed = closedList().filter((c) => c.id !== b.id); return sampleSetup(tracks); }
@@ -170,8 +172,8 @@ export async function sampleStep(tracks: BookingTrack[], step: string, b: Raw): 
   } else {
     const to = String(b.startsAt), a = Date.parse(to), link = kindOf(r.kindId).how === "zoom" ? String(b.link) : null;
     if ((!asked && r.status !== "Booked") || r.rev !== b.rev) refuse("changed");
-    const who = STAFF.find((x) => x.id === b.login), track = kindOf(r.kindId).track;
-    if (who?.track && who.track !== track) refuse("not_theirs");
+    const who = STAFF.find((x) => x.id === b.login);
+    if (who?.track && !kindOf(r.kindId).tracks.some((t) => t === who.track)) refuse("not_theirs");
     if ((await rowList()).filter(isSet).some((x) => x !== r && x.status === "Booked" && x.host === b.host && Date.parse(x.startsAt) < a + r.minutes * 60_000 && ends(x) > a)) refuse("taken");
     tell = asked ? "set" : r.startsAt !== to ? "moved" : null;
     change(r, { status: "Booked", startsAt: to, host: String(b.host), hostLogin: String(b.login), link });
