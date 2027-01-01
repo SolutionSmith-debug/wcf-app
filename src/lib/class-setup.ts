@@ -4,6 +4,8 @@
 import { addDays } from "./format";
 
 export const NIGHTS = 7, SETUP_NAME_MAX = 60, SEATS_MAX = 60, SPAN_DAYS = 183, MIN_MINUTES = 30, MAX_MINUTES = 480;
+/** What a new class starts out with, whatever the last one was (Seth, Jan 1 2027: 1 hour a class, not 90 minutes). Staff can pick another length. */
+export const CLASS_MINUTES = 60;
 export const CLASS_TYPES = ["Veteran", "Mixed", "Corporate"] as const;
 export type ClassType = (typeof CLASS_TYPES)[number];
 export const TYPE_LABEL: Record<ClassType, string> = { Veteran: "Veterans", Mixed: "Veterans and others together", Corporate: "A company’s own group" };
@@ -34,8 +36,8 @@ export interface SetupClass extends SetupRow {
 }
 export interface ClassSetup {
   asOf: string; today: string; classes: SetupRow[]; teachers: Teacher[]; cohort: SetupClass | null;
-  /** What the last class used. */
-  usual: { time: string | null; minutes: number | null; capacity: number | null; teacher: string | null };
+  /** What the last class used. Not its length: CLASS_MINUTES. */
+  usual: { time: string | null; capacity: number | null; teacher: string | null };
   /** The notices before a first class (7 days before and that morning) really go out: Salesforce's daily job for them is running. */
   firstNotices: boolean;
 }

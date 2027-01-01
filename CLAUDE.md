@@ -620,6 +620,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 ## Setting up a class (Seth, Dec 31 2026: "Full cohort set up in app")
 - `/resiliency/setup`, `/new` and `/<class>` (`src/pages/ClassSetupPage.tsx`, `src/components/class-setup/`, `src/lib/class-setup.ts`, `worker/class-setup.ts`, Apex `WCF_AppClassSetup`, the `WCF_Class_Staff` role): name, seven dates, time,
   teacher, seats, Zoom, class emails and starting it, without opening Salesforce. `WCF_AppClassSetup` holds every rule and works out what is left each time; Zoom still goes through Run a class, and who sits in it through Next class.
+- A class is 1 hour, not 90 minutes (Seth, Jan 1 2027): a new one starts at `CLASS_MINUTES`, whatever the last one was, and staff can pick another length.
 - Making a class offers no seat and emails nobody. Each step that emails real people or makes a Zoom meeting is its own button, and says who gets what before the last press: keep that true. Saying yes to a seat sends the
   welcome email even while class emails are off.
 - "Put everyone in the class" (Seth, same day, for January 4): from 7 days before the first class, the people waiting whose dates fit go in without being asked first, one after another, after the page names them. `WCF_CohortSeats.place` alone

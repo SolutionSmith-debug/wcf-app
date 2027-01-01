@@ -8,7 +8,7 @@ import { cleanAbout, cleanTimes, shapeSetup, shapeWaiting } from "../worker/clas
 import { samplePlace, sampleSetup, sampleStep, sampleWaiting } from "../worker/class-setup-sample";
 import { TOOLS } from "../worker/agent-tools";
 import { SalesforceError } from "../worker/salesforce";
-import { FIRST_WORD_DAYS, ONE_PERSON, SETUP_PROBLEM, clash, classOver, datesSet, holiday, inviteDay, isDay, nameFor, nameOk, openSeats, reminderLate, seatsOk, setupSteps, setupWords, skipWeek, tidyName, timesProblem, weeklyFrom, type ClassSetup, type ClassTimes, type SetupClass, type SetupRow } from "../src/lib/class-setup";
+import { CLASS_MINUTES, FIRST_WORD_DAYS, ONE_PERSON, SETUP_PROBLEM, clash, classOver, datesSet, holiday, inviteDay, isDay, nameFor, nameOk, openSeats, reminderLate, seatsOk, setupSteps, setupWords, skipWeek, tidyName, timesProblem, weeklyFrom, type ClassSetup, type ClassTimes, type SetupClass, type SetupRow } from "../src/lib/class-setup";
 import { addDays, todayEt } from "../src/lib/format";
 
 const APP = "https://app.warriorschoice.org", SF = "https://example--sandbox.sandbox.my.salesforce.com";
@@ -65,6 +65,9 @@ describe("setting up a class", () => {
     const raw = await (await get(cookie, `?id=${K}`)).text(), d = JSON.parse(raw) as ClassSetup;
     expect(d.classes.map((c) => c.id)).toEqual([K]);
     expect(d.teachers).toEqual([{ id: TEACH, name: "Casey Example" }]);
+    // The last class ran 90 minutes. A new one starts at WCF's hour all the same, so its length isn't passed on.
+    expect(d.usual).toEqual({ time: "19:00", capacity: 15, teacher: TEACH });
+    expect(CLASS_MINUTES).toBe(60);
     expect(d.cohort).toMatchObject({ stamp: STAMP, dates: DATES, people: 2, held: 3, linked: 1, waiting: 4, notice: null, canRemove: false });
     expect(Object.keys(d.cohort!).sort()).toEqual(["canRemove", "capacity", "dates", "dayTime", "emails", "held", "id", "linked", "list", "minutes", "name", "notice", "people", "seats", "stamp", "status", "teacher", "time", "type", "waiting", "zoom"]);
     expect(raw).not.toMatch(/LEAK|example\.org|555-010|005WK/);
