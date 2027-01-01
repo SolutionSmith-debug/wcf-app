@@ -90,6 +90,7 @@ export function CountedNow({ facts }: { facts: GrantFacts }) {
       <h3>Counted from Salesforce</h3>
       <p><span className="tag">Updates by itself</span> <span className="row-meta">{etTime(facts.asOf)}</span></p>
       <p className="hint">The same counts as on the Funder report. They hold only what is recorded in Salesforce. A veteran is someone with a military branch on their record.</p>
+      {cols.some((c) => c.o.veterans === null) && <p className="hint">Where it says &ldquo;Not known&rdquo;, the veterans or everyone else are fewer than 5, and a number that small could point to someone.</p>}
       <table className="dtable ga-table">
         <caption className="sr-only">Counted from Salesforce</caption>
         <thead><tr><th scope="col">Count</th>{cols.map((c) => <th key={c.y} scope="col">{c.y}</th>)}</tr></thead>

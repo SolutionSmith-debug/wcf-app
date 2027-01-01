@@ -26,12 +26,12 @@ private class WCF_GrantFactsTest {
     }
 
     @IsTest static void countsPeopleWithoutNamingAnyone() {
-        served(new List<String>{ 'Army', 'Army', 'Army', 'Army', 'Marines;First Responder', 'Army;Navy', null, null });
+        served(new List<String>{ 'Army', 'Army', 'Army', 'Army', 'Marines;First Responder', 'Army;Navy', null, null, null, null, null });
         Map<String, Object> d = counted();
         List<Object> counts = l(d.get('counts'));
         System.assertEquals(3, counts.size());
         System.assertEquals('ytd', m(counts[0]).get('period'));
-        System.assertEquals(8, m(m(counts[0]).get('people')).get('served'), 'the ZZTEST person is left out');
+        System.assertEquals(11, m(m(counts[0]).get('people')).get('served'), 'the ZZTEST person is left out');
         System.assertEquals(6, m(counts[0]).get('veterans'));
         System.assertEquals(0, m(counts[1]).get('veterans'), 'nobody last year');
         Map<String, Object> results = m(d.get('results'));
@@ -75,11 +75,19 @@ private class WCF_GrantFactsTest {
     }
 
     @IsTest static void neverGivesAwayASmallGroup() {
-        // One person has only another service: the number of veterans would say who that is.
+        // One person isn't a veteran: the number of veterans, next to how many were served, would say that there is one.
         served(new List<String>{ 'Army', 'Army', 'Army', 'Army', 'Army', 'Navy', 'First Responder' });
         Map<String, Object> year = m(l(counted().get('counts'))[0]);
         System.assertEquals(7, m(year.get('people')).get('served'));
         System.assertEquals(null, year.get('veterans'));
+    }
+
+    @IsTest static void aFewFirstRespondersDontHideTheVeterans() {
+        // One first responder among five who aren't known to be veterans: nobody can tell them apart, so the number is said.
+        served(new List<String>{ 'Army', 'Army', 'Army', 'Army', 'Navy', 'First Responder', null, null, null, null });
+        Map<String, Object> year = m(l(counted().get('counts'))[0]);
+        System.assertEquals(10, m(year.get('people')).get('served'));
+        System.assertEquals(5, year.get('veterans'));
     }
 
     @IsTest static void whoIsAVeteran() {
