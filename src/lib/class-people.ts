@@ -13,7 +13,7 @@ export interface ClassPerson {
   /** The day of the intake their scores come from, or null when there is none. */
   intakeOn: string | null;
   asked: number; waiting: number; wrote: number; notes: number;
-  /** A high-risk follow-up nobody has finished. Class facilitator track only; false for everyone else. */
+  /** A high-risk follow-up nobody has finished. Class facilitator and Resiliency tracks only; false for everyone else. */
   highRisk: boolean;
 }
 export interface ClassPeople {
@@ -39,7 +39,7 @@ export const PART_KEYS = SCALES.map((s) => s.key);
 export interface ClassPersonPage {
   asOf: string; id: string; name: string; team: string | null; buddies: string[]; cohort: { id: string; name: string };
   weeks: ClassWeek[] | null; intakeOn: string | null; scores: boolean;
-  /** These three are for the Class facilitator track: null or false for everyone else. */
+  /** These three are for the Class facilitator and Resiliency tracks: null or false for everyone else. */
   answers: boolean; contact: ClassContact | null; followUps: RiskFollowUp[] | null;
   questions: AskedQuestion[]; written: WrittenEntry[]; more: boolean; notes: StaffNote[];
 }

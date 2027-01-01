@@ -130,9 +130,37 @@ private class WCF_AppClassPeopleTest {
         }
     }
 
-    @IsTest static void onlyFacilitatorsAndTheScoreViewerGetScores() {
+    @IsTest static void theResiliencyTrackSeesTheSameInAClassOnly() {
+        Id ann = seat('Ann'), old = seat('Old'), bo = seat('Bo');
+        User u = WCF_AppTestRoles.onTrack('res', RES);
+        update new Contact(Id = who('Bo').Id, WCF_Staff_User__c = u.Id);
+        System.runAs(u) {
+            WCF_AppSafety.reset();
+            System.assert(JSON.serialize(get('class', null)).contains('"highRisk":true'));
+            Map<String, Object> d = get('person', ann);
+            System.assertEquals(200, d.get('_status'), JSON.serialize(d));
+            System.assertEquals(true, d.get('scores'));
+            System.assertEquals(true, d.get('answers'));
+            System.assertEquals('555-0100', ((Map<String, Object>) d.get('contact')).get('phone'));
+            System.assertEquals(1, ((List<Object>) d.get('followUps')).size(), 'high-risk ones only');
+            System.assert(!JSON.serialize(d).contains('what was said'));
+            for (String p : new List<String>{ 'intake', 'checkins', 'answers' }) System.assertEquals(200, get(p, ann).get('_status'), p);
+            Test.startTest();
+            for (String p : new List<String>{ 'person', 'intake', 'checkins', 'answers' }) {
+                System.assertEquals(404, get(p, old).get('_status'), 'a class that is over: ' + p);
+                System.assertEquals('own_record', get(p, bo).get('error'), p);
+            }
+            // No other way to a score: not the scores page, not a read of their own.
+            ask('wcfapp/v1/scores', new Map<String, String>{ 'id' => who('Ann').Id }, null);
+            WCF_AppApi.doGet();
+            System.assertEquals(403, RestContext.response.statusCode);
+            try { System.assertEquals(0, [SELECT PCL5_Total__c FROM Assessment_Result__c WITH USER_MODE].size()); } catch (QueryException e) { System.assertNotEquals(null, e); }
+        }
+    }
+
+    @IsTest static void classPlanningAloneAndOtherTracksGetNoScores() {
         Id ann = seat('Ann');
-        for (User u : new List<User>{ WCF_AppTestRoles.onTrack('res', RES), WCF_AppTestRoles.staff('plan', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Class_Staff' }) }) System.runAs(u) {
+        System.runAs(WCF_AppTestRoles.staff('plan', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Class_Staff' })) {
             WCF_AppSafety.reset();
             Map<String, Object> d = get('person', ann);
             System.assertEquals(200, d.get('_status'), JSON.serialize(d));
