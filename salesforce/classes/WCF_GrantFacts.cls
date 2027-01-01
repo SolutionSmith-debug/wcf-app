@@ -3,7 +3,8 @@
  * "stored there and constantly updating"). WCF_AppGrantAnswers calls it, after its role check. Not a REST class, and it saves nothing.
  *
  * Every count goes by the rule that is already there: people served by the Funder report (WCF_AppDevelopment.Outcomes), check-in results by
- * the public results page (WCF_PublicResults). A new count is added the same way, and only when WCF needs it.
+ * the public results page (WCF_PublicResults), so what goes into a grant is what the website says. A new count is added the same way, and only
+ * when WCF needs it.
  *
  * It reads in system mode, so only totals leave: never a name, an Id or one person's answer. How many of them are veterans isn't said for a
  * group under MIN_GROUP people, nor where one could be worked out from the others. A part that can't be counted is null, and never takes the
@@ -13,9 +14,14 @@ public without sharing class WCF_GrantFacts {
     static final Integer MIN_GROUP = 5;
     static final Set<String> MILITARY = new Set<String>{ 'Army', 'Marines', 'Navy', 'Air Force', 'Space Force', 'Coast Guard' };
 
-    public static Map<String, Object> now() {
+    /** Everything on "Facts for grants". */
+    public static Map<String, Object> now() { return worked(new List<String>{ 'counts', 'results' }); }
+    /** "Resiliency results" alone, which doesn't wait for the other counts. */
+    public static Map<String, Object> measured() { return worked(new List<String>{ 'results' }); }
+
+    static Map<String, Object> worked(List<String> parts) {
         Map<String, Object> out = new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso() };
-        for (String part : new List<String>{ 'counts', 'results' }) {
+        for (String part : parts) {
             Object found = null;
             try {
                 found = part == 'counts' ? (Object) counts() : (Object) results();
@@ -50,18 +56,50 @@ public without sharing class WCF_GrantFacts {
     }
     static Boolean few(Integer n) { return n > 0 && n < MIN_GROUP; }
 
-    /** How many people have a check-in after their first one, and the share who improved in each area: what the website's results page shows. */
+    /**
+     * What changed for the people who answered at intake and again later, as the website's results page has it: for each area how many people, the
+     * average at both times and the share who improved. With it, how many answered at intake, how many of the measured people have a service dog
+     * (only where the website gives the two groups apart), the months the answers are from and about how long lay between the two.
+     */
     static Map<String, Object> results() {
-        Map<String, Object> r = WCF_PublicResults.build(WCF_AppApi.todayEt());
-        Map<String, Object> everyone = (Map<String, Object>) ((Map<String, Object>) r.get('groups')).get('all');
+        Map<String, Object> r = WCF_PublicResults.build(WCF_AppApi.todayEt()), groups = (Map<String, Object>) r.get('groups'), counted = (Map<String, Object>) r.get('counts');
+        Map<String, Object> everyone = (Map<String, Object>) groups.get('all'), withDog = (Map<String, Object>) groups.get('withDog');
         List<Object> areas = new List<Object>();
         if (everyone != null) {
             Map<String, Object> measures = (Map<String, Object>) everyone.get('measures');
             for (String k : measures.keySet()) {
                 Map<String, Object> one = (Map<String, Object>) measures.get(k);
-                if (one != null) areas.add(new Map<String, Object>{ 'key' => k, 'n' => one.get('n'), 'improved' => one.get('improvedPct') });
+                if (one != null) areas.add(new Map<String, Object>{ 'key' => k, 'n' => one.get('n'), 'improved' => one.get('improvedPct'), 'start' => one.get('start'), 'latest' => one.get('latest') });
             }
         }
-        return new Map<String, Object>{ 'people' => ((Map<String, Object>) r.get('counts')).get('withFollowUp'), 'areas' => areas };
+        Map<String, Object> out = new Map<String, Object>{ 'people' => counted.get('withFollowUp'), 'started' => counted.get('startedWithIntake'), 'withDog' => withDog == null ? null : withDog.get('n'), 'areas' => areas };
+        out.putAll(span());
+        return out;
+    }
+
+    /**
+     * From which month to which, and the weeks between a person's first and latest answers for the middle person. The same rows, in the same
+     * order, as WCF_PublicResults reads. Months and whole weeks only, and nothing for fewer than MIN_GROUP people, so no one's day is given away.
+     */
+    static Map<String, Object> span() {
+        Map<Id, Date> first = new Map<Id, Date>(), latest = new Map<Id, Date>();
+        Set<Id> seen = new Set<Id>();
+        for (Assessment_Result__c a : [SELECT Contact__c, Assessment_Wave__c, Administration_Date__c, CreatedDate FROM Assessment_Result__c
+                WHERE Contact__c != null AND Assessment_Wave__c != null AND Assessment_Wave__c != 'Unspecified' AND (NOT Contact__r.Name LIKE 'ZZTEST%')
+                WITH SYSTEM_MODE ORDER BY Contact__c, Administration_Date__c NULLS LAST, CreatedDate LIMIT 10000]) {
+            Date given = a.Administration_Date__c == null ? a.CreatedDate.date() : a.Administration_Date__c;
+            if (seen.add(a.Contact__c)) { if (a.Assessment_Wave__c == 'Baseline') first.put(a.Contact__c, given); }
+            else if (first.containsKey(a.Contact__c)) latest.put(a.Contact__c, given);
+        }
+        if (latest.size() < MIN_GROUP) return new Map<String, Object>();
+        Date start, last;
+        List<Integer> days = new List<Integer>();
+        for (Id who : latest.keySet()) {
+            if (start == null || first.get(who) < start) start = first.get(who);
+            if (last == null || latest.get(who) > last) last = latest.get(who);
+            days.add(first.get(who).daysBetween(latest.get(who)));
+        }
+        days.sort();
+        return new Map<String, Object>{ 'start' => String.valueOf(start).left(7), 'end' => String.valueOf(last).left(7), 'weeks' => Math.round(days[days.size() / 2] / 7.0) };
     }
 }

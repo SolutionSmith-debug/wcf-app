@@ -619,11 +619,13 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - Deploy order: the two objects, `WCF_AppRegistrations` with `WCF_AppTodo`, `WCF_AppRegistrationsTest` and `WCF_AppTodoTest`, then the class access in `permissionsets/WCF_Super_Admin`.
 
 ## Grant answers (Seth, Dec 31 2026)
-- **WCF_AppGrantAnswers**: `/wcfapp/v1/grant-answers/*`. GET `list`, `now`, `earlier?key=`; POST `save`, `off`. The Development role (`WCF_AppDevelopment.allowed()`), checked on every call.
+- **WCF_AppGrantAnswers**: `/wcfapp/v1/grant-answers/*`. GET `list`, `now`, `results`, `earlier?key=`; POST `save`, `off`. The Development role (`WCF_AppDevelopment.allowed()`), checked on every call.
 - **WCF_Grant_Answer__c**: one for each version of an answer. `Current_Key__c` is on the newest one only and is unique, so two people can't both save the newest. An earlier version is never changed and nothing is deleted.
   The object is private with no object or field access for anyone, so it is reached only through the class. A Salesforce administrator can still read it.
 - **WCF_GrantFacts**: what `now` answers. Counts only, worked out each time and never saved: the Funder report's own (`WCF_AppDevelopment.Outcomes`) with how many are veterans (never for a group under 5),
   and the results on the website (`WCF_PublicResults`, which is in both orgs and not in this repo). A part that can't be read is null and the rest still answers.
+  `results` is the second part alone: for each area how many people, the averages at intake and at the latest check-in and the share who improved, with how many started, how many also have a dog, the first and last month
+  and the median weeks between the two. Nothing for a group under 5, and never one person's score.
 - `Confirmed__c` is on a version once someone said it is right. A save with it and no answer, or with "check first", is refused.
 - A save names the version that was on the screen (`seen`), so two people can't undo each other. `Save_Key__c` keeps a press that was sent twice from being saved twice.
 - `WCF_BoardShare.SENSITIVE` lists the object, so a director's own sign-in is checked for it.

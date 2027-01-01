@@ -13,18 +13,21 @@ import {
 import { Filter } from "../components/Filter";
 import { PageTabs } from "../components/PageTabs";
 import { GrantAnswers } from "../components/grants/GrantAnswers";
+import { ProgramResults } from "../components/grants/ProgramResults";
 import { isConfirmed, type GrantAnswerList } from "../lib/grant-answers";
 import { grantApi } from "../lib/grant-answers-api";
 
 /** The same number of days ahead as My work (WCF_AppTodo.GRANT_DAYS). */
 const GRANT_SOON_DAYS = 30;
 
-type View = "overview" | "grants" | "asks" | "report";
-const VIEWS: { key: Exclude<View, "asks"> | "giving" | "thanks"; href: string; label: string; what: string }[] = [
+type View = "overview" | "grants" | "results" | "asks" | "report";
+/** The tabs inside Grants. */
+const inGrants = (v: string): boolean => v === "grants" || v === "results" || v === "asks";
+const VIEWS: { key: Exclude<View, "results" | "asks"> | "giving" | "thanks"; href: string; label: string; what: string }[] = [
   { key: "overview", href: "/development", label: "Overview", what: "How giving is going, and what is waiting on someone." },
   { key: "giving", href: "/development/giving", label: "Giving histories", what: "Each donor\u2019s gifts by year, and their giving history to download." },
   { key: "thanks", href: "/development/thank-yous", label: "Thank-yous", what: "Who is waiting for a thank-you, and the rules that add them." },
-  { key: "grants", href: "/development/grants", label: "Grants", what: "What grant forms ask about WCF, kept up to date, and the grants WCF has asked for and won." },
+  { key: "grants", href: "/development/grants", label: "Grants", what: "What grant forms ask about WCF, the Resiliency Program\u2019s measured results, and the grants WCF has asked for and won." },
   { key: "report", href: "/development/report", label: "Funder report", what: "What WCF\u2019s programs did, in counts, to print for a funder." },
 ];
 
@@ -32,7 +35,7 @@ const VIEWS: { key: Exclude<View, "asks"> | "giving" | "thanks"; href: string; l
 export function DevelopmentTabs({ view }: { view: View | "giving" | "thanks" | "map" }) {
   return (
     <PageTabs className="no-print wrap" label="Development pages"
-      tabs={[...VIEWS.map((v) => ({ href: v.href, label: v.label, on: (view === "asks" ? "grants" : view) === v.key })), { href: "/donor-geography", label: "Donor map", on: view === "map" }]} />
+      tabs={[...VIEWS.map((v) => ({ href: v.href, label: v.label, on: (inGrants(view) ? "grants" : view) === v.key })), { href: "/donor-geography", label: "Donor map", on: view === "map" }]} />
   );
 }
 
@@ -42,7 +45,7 @@ export function DevelopmentHead({ view, title }: { view: View | "giving" | "than
     <>
       <div className="page-head no-print">
         <h1>{title ?? "Development"}</h1>
-        {!title && <p className="fresh">{VIEWS.find((v) => v.key === (view === "asks" ? "grants" : view))!.what}</p>}
+        {!title && <p className="fresh">{VIEWS.find((v) => v.key === (inGrants(view) ? "grants" : view))!.what}</p>}
       </div>
       <DevelopmentTabs view={view} />
     </>
@@ -55,8 +58,9 @@ export function DevelopmentPage({ view, period }: { view: View; period: Outcomes
     <>
       <DevelopmentHead view={view} />
       {view === "overview" && <Overview />}
-      {(view === "grants" || view === "asks") && <GrantTabs view={view} />}
+      {inGrants(view) && <GrantTabs view={view} />}
       {view === "grants" && <GrantAnswers />}
+      {view === "results" && <ProgramResults />}
       {view === "asks" && <Grants />}
       {view === "report" && <Report period={period} />}
     </>
@@ -183,9 +187,12 @@ function ShopBody({ s }: { s: ShopData }) {
 
 // ── grants ───────────────────────────────────────────────────────────────────
 
-/** The two halves of Grants: what to copy into a form, and the grants themselves. */
-const GrantTabs = ({ view }: { view: "grants" | "asks" }) => (
-  <PageTabs label="Grants" tabs={[{ href: "/development/grants", label: "Facts for grants", on: view === "grants" }, { href: "/development/grants/asks", label: "Asked for and won", on: view === "asks" }]} />
+/** The parts of Grants: what to copy into a form, what changed for people, and the grants themselves. */
+const GrantTabs = ({ view }: { view: View }) => (
+  <PageTabs label="Grants" tabs={[
+    { href: "/development/grants", label: "Facts for grants", on: view === "grants" }, { href: "/development/grants/results", label: "Resiliency results", on: view === "results" },
+    { href: "/development/grants/asks", label: "Asked for and won", on: view === "asks" },
+  ]} />
 );
 
 function Grants() {

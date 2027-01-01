@@ -2,15 +2,20 @@
 import { ApiError, errorText, staffSend } from "./api";
 import type { GrantAnswer, GrantAnswerList, GrantAnswerSave } from "./grant-answers";
 import type { GrantFacts, PublicReturns } from "./grant-live";
+import type { ProgramResultsPage } from "./grant-results";
 import { saveOnce } from "./save-once";
 
 const BASE = "/api/grant-answers";
 const post = <T,>(path: string, body: unknown, key?: string) => staffSend<T>(path, { method: "POST", body: JSON.stringify(body), ...(key ? { headers: { "X-WCF-Save": key } } : {}) });
 
+export const RESULTS_PDF = `${BASE}/results/pdf`;
+
 export const grantApi = {
   list: () => staffSend<GrantAnswerList>(BASE),
   /** Counted from WCF's own records right now. */
   facts: () => staffSend<GrantFacts>(`${BASE}/now`),
+  /** What changed for people in the Resiliency Program. */
+  results: () => staffSend<ProgramResultsPage>(`${BASE}/results`),
   /** WCF's tax returns as the public can read them. */
   returns: () => staffSend<PublicReturns>(`${BASE}/returns`),
   earlier: (key: string) => staffSend<{ answers: GrantAnswer[] }>(`${BASE}/earlier/${encodeURIComponent(key)}`),

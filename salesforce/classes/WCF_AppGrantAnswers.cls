@@ -3,6 +3,7 @@
  * Dec 31 2026: "we don't need the grant tab to be filling out any. We just need the information"). It applies for nothing and writes to no funder.
  *
  *   GET  /services/apexrest/wcfapp/v1/grant-answers/now           the numbers counted from WCF's own records right now (WCF_GrantFacts)
+ *   GET  /services/apexrest/wcfapp/v1/grant-answers/results       the Resiliency Program's check-in results alone, for their own page
  *   GET  /services/apexrest/wcfapp/v1/grant-answers/list          the newest version of every answer
  *   GET  /services/apexrest/wcfapp/v1/grant-answers/earlier?key=  the earlier versions of one, newest first
  *   POST .../save {key, part, question, answer, short, source, asOf, note, check, confirmed, seen, press}   confirmed: this person says it is right today
@@ -25,8 +26,8 @@ global with sharing class WCF_AppGrantAnswers {
         try {
             if (!WCF_AppDevelopment.allowed()) throw WCF_AppNextClass.stop(403, 'forbidden');
             String r = route(req);
-            if (r == 'now') {
-                WCF_AppNextClass.send(200, WCF_GrantFacts.now());
+            if (r == 'now' || r == 'results') {
+                WCF_AppNextClass.send(200, r == 'now' ? WCF_GrantFacts.now() : WCF_GrantFacts.measured());
                 return;
             }
             List<WCF_Grant_Answer__c> found;

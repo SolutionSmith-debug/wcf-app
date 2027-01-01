@@ -216,7 +216,7 @@ export type Route =
   | { name: "forum"; tab: ForumTab }
   | { name: "alerts"; area: string | null }
   | { name: "alertSettings" }
-  | { name: "development"; view: "overview" | "grants" | "asks" | "report"; period: OutcomesPeriod }
+  | { name: "development"; view: "overview" | "grants" | "results" | "asks" | "report"; period: OutcomesPeriod }
   /** Giving histories of a year, one donor, and the thank-you list. */
   | { name: "giving"; year: number | null }
   | { name: "givingDonor"; id: string }
@@ -386,9 +386,9 @@ export function parse(loc: Location): Route {
   if (p === "/member-community") return { name: "forum", tab: FORUM_TABS.find((t) => t === q.get("tab")) ?? "read" };
   if (p === "/alerts") return { name: "alerts", area: q.get("area") };
   if (p === "/alerts/settings") return { name: "alertSettings" };
-  if (p === "/development" || p === "/development/grants" || p === "/development/grants/asks" || p === "/development/report") {
+  if (p === "/development" || p === "/development/grants" || p === "/development/grants/results" || p === "/development/grants/asks" || p === "/development/report") {
     const period = OUTCOME_PERIODS.find((x) => x.key === q.get("period"))?.key ?? "ytd";
-    return { name: "development", view: p === "/development" ? "overview" : p === "/development/grants" ? "grants" : p === "/development/grants/asks" ? "asks" : "report", period };
+    return { name: "development", view: p === "/development" ? "overview" : p === "/development/grants" ? "grants" : p === "/development/grants/results" ? "results" : p === "/development/grants/asks" ? "asks" : "report", period };
   }
   if (p === "/development/giving") return { name: "giving", year: /^20\d{2}$/.test(q.get("year") ?? "") ? Number(q.get("year")) : null };
   const gd = /^\/development\/giving\/([A-Za-z0-9]{15,18})$/.exec(p);
