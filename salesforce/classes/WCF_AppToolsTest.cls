@@ -204,8 +204,8 @@ private class WCF_AppToolsTest {
             new Campaign(Name = 'ZZTEST Findme open', RecordTypeId = rt, StartDate = day, IsActive = true),
             new Campaign(Name = 'ZZTEST Findme quiet', RecordTypeId = rt, StartDate = day, IsActive = true, App_Listing__c = 'Private') };
         User crew = WCF_AppTestRoles.staff('crew', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Volunteer_Staff' });
-        // On the Minimum Access profile: an admin's profile can open the notes, or only part of them, and that differs from org to org.
-        User plain = WCF_AppTestRoles.account('plain', WCF_AppTestRoles.minimumAccess(), new List<String>{ WCF_AppTestRoles.APP });
+        // Someone on a track without event sign-ups, whose access is the same in every org. An admin's profile differs from org to org.
+        User plain = WCF_AppTestRoles.onTrack('toolk9', 'WCF_Canine_Track');
         Map<String, Object> ask = new Map<String, Object>{ 'q' => 'Findme' };
         List<Object> found = (List<Object>) call(crew, 'POST', 'find', null, ask).get('events');
         System.assertEquals(1, found.size(), JSON.serialize(found));
@@ -325,10 +325,10 @@ private class WCF_AppToolsTest {
         System.assertEquals(400, call('POST', 'stage', null, new Map<String, Object>{ 'id' => contactOf('ToolsDan'), 'stage' => 'Interview', 'reason' => 'Wrong id' }).get('_status'));
         System.assertEquals(400, call('POST', 'stage', null, null).get('_status'));
 
-        // Approving opens the lessons for them, and it can't be taken back here.
-        System.assertEquals(false, WCF_Training.mayTrain(contactOf('ToolsDan')));
+        // Approving is what opens the dog pages for them (WCF_Training.mayTrain), and it can't be taken back here.
+        System.assertEquals(false, WCF_Training.isApproved(contactOf('ToolsDan')));
         System.assertEquals(200, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => WCF_Training.APPROVED, 'reason' => 'The board said yes' }).get('_status'));
-        System.assertEquals(true, WCF_Training.mayTrain(contactOf('ToolsDan')));
+        System.assertEquals(true, WCF_Training.isApproved(contactOf('ToolsDan')));
         System.assertEquals(1, [SELECT COUNT() FROM Task WHERE Subject LIKE 'Service dog stage moved: Interview to Approved/Placed%' AND WhoId = :contactOf('ToolsDan')]);
         System.assertEquals(409, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Interview', 'reason' => 'Back again' }).get('_status'));
     }

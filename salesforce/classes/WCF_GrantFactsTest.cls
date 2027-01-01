@@ -9,7 +9,7 @@ private class WCF_GrantFactsTest {
     static void served(List<String> services, Date intake, Date later) {
         List<Contact> cs = new List<Contact>();
         for (Integer i = 0; i < services.size(); i++) cs.add(new Contact(FirstName = 'Pat', LastName = 'Grantfact' + i, Branch_or_Service__c = services[i]));
-        cs.add(new Contact(FirstName = 'Zed', LastName = 'ZZTEST Grantfact', Branch_or_Service__c = 'Navy'));
+        cs.add(new Contact(FirstName = 'ZZTEST', LastName = 'ZZTEST Grantfact', Branch_or_Service__c = 'Navy'));
         insert cs;
         List<Assessment_Result__c> rs = new List<Assessment_Result__c>();
         for (Integer i = 0; i < cs.size(); i++) {
