@@ -140,7 +140,20 @@
         <apexClass>WCF_MemberWorkbook</apexClass>
         <enabled>true</enabled>
     </classAccesses>
-    <description>For the "WCF App Member Service" integration user only. Grants the member Apex classes listed here and nothing else: no objects, no fields, no reports. Never assign it to a person.</description>
+    <description>For the "WCF App Member Service" integration user only. Grants the member Apex classes listed here and the Zoom connection for board meetings, nothing else: no records, no fields, no reports. Never assign it to a person.</description>
+    <externalCredentialPrincipalAccesses>
+        <enabled>true</enabled>
+        <externalCredentialPrincipal>Zoom_S2S-WCF_Zoom_Principal</externalCredentialPrincipal>
+    </externalCredentialPrincipalAccesses>
     <hasActivationRequired>false</hasActivationRequired>
     <label>WCF Member Service</label>
+    <objectPermissions>
+        <allowCreate>false</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>false</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>UserExternalCredential</object>
+        <viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
 </PermissionSet>

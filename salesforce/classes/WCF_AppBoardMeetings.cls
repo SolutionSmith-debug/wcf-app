@@ -1,7 +1,7 @@
 /**
  * WCF_AppBoardMeetings: the staff side of the board's meetings, for the Board pages of the WCF web app (Seth, Dec 31 2026). The rules are
  * in WCF_BoardMeetings; this class only opens the door: the Board Secretary and the Chair run it, a board responder reads meetings and
- * review items. Nobody votes here: staff logins are shared, and a vote is a director's own.
+ * review items. They can do the same from their own board account (WCF_MemberBoard). Nobody votes here: staff logins are shared, and a vote is a director's own.
  *
  *   GET  /services/apexrest/wcfapp/v1/board-meetings                       meetings, written consents, review items, who does what, the board
  *   GET  .../board-meetings/meeting/<Id> | item/<Id> | chat?n=&item=&meeting=
@@ -52,8 +52,8 @@ global with sharing class WCF_AppBoardMeetings {
     static Id item(Map<String, Object> b) { return WCF_BoardMeetings.given(b.get('id'), WCF_Board_Item__c.SObjectType); }
     static Id task(Map<String, Object> b) { return WCF_BoardMeetings.given(b.get('id'), WCF_Board_Task__c.SObjectType); }
 
-    /** Does it, and answers with the record it was about. */
-    static Id run(String what, WCF_BoardMeetings.Who w, Map<String, Object> b, String key) {
+    /** Does it, and answers with the record it was about. Also for a Chair or Secretary on their own board pages (WCF_MemberBoard): each rule asks who they are again. */
+    public static Id run(String what, WCF_BoardMeetings.Who w, Map<String, Object> b, String key) {
         if (what == 'meeting') return WCF_BoardMeetings.saveMeeting(w, b, key);
         if (what == 'status') return WCF_BoardMeetings.status(w, meeting(b), String.valueOf(b.get('to')));
         if (what == 'attend') return WCF_BoardMeetings.attend(w, meeting(b), b.get('seatId'), b.get('state'), b.get('how'));

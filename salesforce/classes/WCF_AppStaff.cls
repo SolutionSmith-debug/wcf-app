@@ -56,7 +56,7 @@ public without sharing class WCF_AppStaff {
         return tracks.containsKey(uid) ? tracks.get(uid) : new Set<String>();
     }
 
-    static List<User> users() {
+    public static List<User> users() {
         if (cache != null) return cache;
         Set<Id> ids = assigned(APP_PERMSET);
         cache = [SELECT Id, Name FROM User WHERE Id IN :ids AND IsActive = true ORDER BY Name LIMIT 500];

@@ -37,7 +37,10 @@ public without sharing class WCF_Board {
     /** The key of the press that is being saved (WCF_SaveOnce). The triggers write it: nobody has access to that field. */
     public static String saveKey;
 
-    public static Boolean secretary() { return FeatureManagement.checkPermission('WCF_Board_Secretary'); }
+    /** On while WCF_BoardMeetings saves one thing for the Secretary on their own board pages, where no permission set says who they are: it has read their seat. */
+    public static Boolean ownSecretary = false;
+
+    public static Boolean secretary() { return ownSecretary || FeatureManagement.checkPermission('WCF_Board_Secretary'); }
     public static Boolean chair() { return FeatureManagement.checkPermission('WCF_Board_Chair'); }
     public static Boolean responder() { return FeatureManagement.checkPermission('WCF_Board_Responder'); }
 

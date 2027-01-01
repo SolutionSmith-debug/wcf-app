@@ -16,6 +16,10 @@
  *  - A vote comes from the director's own account, or the Secretary types in one said out loud, which is marked. A signature can only
  *    be the director's own. Staff logins are shared, so no vote ever comes from one.
  *
+ * Who runs it: the Board Secretary and the Chair, from a staff login (permission sets WCF_Board_Secretary and WCF_Board_Chair) or from their own
+ * board account (Seth, same day: "Chair and Secretary run them"). There the office on their verified seat decides, and nothing else does: a
+ * Vice Chair, President or Treasurer runs nothing. Opening someone's board account stays with staff, and so does who each seat belongs to.
+ *
  * No permission set opens these objects, and the guard below refuses a change to a vote, a motion, a meeting or a message that doesn't come
  * from here. Nothing is deleted, except an assignment nobody has answered. Contract mirrored in the app's worker/board-meetings.ts.
  */
@@ -40,6 +44,8 @@ public without sharing class WCF_BoardMeetings {
         public WCF_Board_Seat__c me;
         public Boolean runs() { return secretary || chair; }
         Boolean staff() { return me == null; }
+        /** Sees what is still being prepared: staff, and whoever runs the board from their own account. */
+        Boolean sees() { return staff() || runs(); }
         String role() { return secretary ? 'Secretary' : 'Chair'; }
     }
     public static Who staff() {
@@ -50,13 +56,15 @@ public without sharing class WCF_BoardMeetings {
         if (!w.runs() && !w.responder) throw no(403, 'no_board_role');
         return w;
     }
-    /** The board member this person record belongs to: an active seat the Secretary has verified, with its pages opened. Anyone else gets nothing. */
+    /** The board member this person record belongs to: an active seat the Secretary has verified, with its pages opened. Anyone else gets nothing. The office on that seat says whether they run the board too. */
     public static Who member(Id contactId) {
         List<WCF_Board_Seat__c> s = [SELECT Id, Name, Office__c, Seat_Type__c, Voting__c, Chat_Seen_At__c FROM WCF_Board_Seat__c
             WHERE Contact__c = :contactId AND Contact__c != null AND Active__c = true AND App_Open__c = true AND Verified_On__c != null ORDER BY CreatedDate LIMIT 1];
         if (s.isEmpty()) return null;
         Who w = new Who();
         w.me = s[0];
+        w.secretary = w.me.Office__c == 'Secretary';
+        w.chair = w.me.Office__c == 'Chair';
         return w;
     }
 
@@ -64,11 +72,11 @@ public without sharing class WCF_BoardMeetings {
     static void need(Boolean ok) { if (ok != true) throw no(403, 'forbidden'); }
 
     // =========================== reading ===========================
-    /** Everything the board pages open on. Someone on the board never sees a meeting that is still being planned, or an item nobody has shared. */
+    /** Everything the board pages open on. Someone on the board who doesn't run it never sees a meeting that is still being planned, or an item nobody has shared. */
     public static Map<String, Object> home(Who w) {
         List<Object> meetings = new List<Object>(), writtenOnes = new List<Object>();
         for (WCF_Board_Meeting__c m : meetingsFor(w)) meetings.add(head(m));
-        for (WCF_Board_Motion__c x : motionsWhere(null, null)) if (w.staff() || x.State__c != DRAFT) writtenOnes.add(motion(x, w));
+        for (WCF_Board_Motion__c x : motionsWhere(null, null)) if (w.sees() || x.State__c != DRAFT) writtenOnes.add(motion(x, w));
         Map<String, Object> out = new Map<String, Object>{ 'roles' => roles(w), 'seats' => seats(w), 'meetings' => meetings, 'written' => writtenOnes, 'items' => items(w), 'tasks' => tasks(null, null, w) };
         out.put('replied', w.staff() ? new List<Object>() : repliedTo(w.me.Id));
         Datetime seen = w.staff() ? null : w.me.Chat_Seen_At__c;
@@ -97,13 +105,13 @@ public without sharing class WCF_BoardMeetings {
         + 'Minutes_Version__c, Minutes_Sent_On__c, Minutes_Approved_On__c, Minutes_Basis__c, Minutes_Record__c, LastModifiedDate FROM WCF_Board_Meeting__c ';
 
     static List<WCF_Board_Meeting__c> meetingsFor(Who w) {
-        Boolean all = w.staff();
+        Boolean all = w.sees();
         Integer most = MEETINGS_MOST;
         return Database.query(MEETING_FIELDS + (all ? '' : 'WHERE Status__c != \'Planning\' ') + 'ORDER BY Starts_At__c DESC NULLS FIRST, Name DESC LIMIT :most');
     }
     static WCF_Board_Meeting__c meetingRow(Id id, Who w) {
         List<WCF_Board_Meeting__c> ms = Database.query(MEETING_FIELDS + 'WHERE Id = :id');
-        if (ms.isEmpty() || (!w.staff() && ms[0].Status__c == PLANNING)) throw no(404, 'not_found');
+        if (ms.isEmpty() || (!w.sees() && ms[0].Status__c == PLANNING)) throw no(404, 'not_found');
         return ms[0];
     }
     static Map<String, Object> head(WCF_Board_Meeting__c m) {
@@ -114,13 +122,13 @@ public without sharing class WCF_BoardMeetings {
     public static Map<String, Object> meeting(Id id, Who w) {
         WCF_Board_Meeting__c m = meetingRow(id, w);
         Map<String, Object> out = head(m);
-        Boolean minutesShown = w.staff() || m.Minutes_Status__c != M_DRAFT;
+        Boolean minutesShown = w.sees() || m.Minutes_Status__c != M_DRAFT;
         List<Object> there = new List<Object>(), motions = new List<Object>(), replies = new List<Object>();
         for (WCF_Board_Attendance__c a : attendance(m.Id)) there.add(new Map<String, Object>{ 'seatId' => a.Seat__c, 'plan' => a.Plan__c, 'hereAt' => iso(a.Here_At__c), 'state' => a.State__c, 'how' => a.How__c });
         for (WCF_Board_Motion__c x : motionsWhere(m.Id, null)) motions.add(motion(x, w));
         for (WCF_Board_Minutes_Reply__c r : [SELECT Id, Seat__c, Version__c, Answer__c, Note__c, Settled__c, LastModifiedDate FROM WCF_Board_Minutes_Reply__c WHERE Meeting__c = :m.Id ORDER BY Version__c DESC, LastModifiedDate DESC LIMIT 200]) {
             // What someone asked to have corrected is for whoever keeps the minutes, and for them.
-            if (w.staff() ? !w.runs() : r.Seat__c != w.me.Id) continue;
+            if (!w.runs() && (w.staff() || r.Seat__c != w.me.Id)) continue;
             replies.add(new Map<String, Object>{ 'id' => r.Id, 'seatId' => r.Seat__c, 'version' => count(r.Version__c), 'answer' => r.Answer__c, 'note' => r.Note__c, 'settled' => r.Settled__c, 'at' => iso(r.LastModifiedDate) });
         }
         Integer inOffice = m.In_Office__c == null ? directors().size() : m.In_Office__c.intValue();
@@ -213,7 +221,7 @@ public without sharing class WCF_BoardMeetings {
     static List<Object> items(Who w) {
         List<Object> out = new List<Object>();
         Integer most = ITEMS_MOST;
-        for (WCF_Board_Item__c i : Database.query(ITEM_FIELDS + 'ORDER BY CreatedDate DESC LIMIT :most')) if (w.staff() || shared(i)) out.add(itemHead(i));
+        for (WCF_Board_Item__c i : Database.query(ITEM_FIELDS + 'ORDER BY CreatedDate DESC LIMIT :most')) if (w.sees() || shared(i)) out.add(itemHead(i));
         return out;
     }
     static List<Object> itemsOn(Id meetingId) {
@@ -235,14 +243,14 @@ public without sharing class WCF_BoardMeetings {
     }
     static WCF_Board_Item__c itemRow(Id id, Who w) {
         List<WCF_Board_Item__c> is = Database.query(ITEM_FIELDS + 'WHERE Id = :id');
-        if (is.isEmpty() || (!w.staff() && !shared(is[0]))) throw no(404, 'not_found');
+        if (is.isEmpty() || (!w.sees() && !shared(is[0]))) throw no(404, 'not_found');
         return is[0];
     }
     public static Map<String, Object> item(Id id, Who w) {
         WCF_Board_Item__c i = itemRow(id, w);
         Map<String, Object> out = itemHead(i);
         List<Object> motions = new List<Object>(), meetings = new List<Object>();
-        for (WCF_Board_Motion__c x : motionsWhere(null, i.Id)) if (w.staff() || x.State__c != DRAFT) motions.add(motion(x, w));
+        for (WCF_Board_Motion__c x : motionsWhere(null, i.Id)) if (w.sees() || x.State__c != DRAFT) motions.add(motion(x, w));
         for (WCF_Board_Meeting__c m : meetingsFor(w)) meetings.add(head(m));
         WCF_Board_Revision__c now = wording(i.Id);
         out.putAll(new Map<String, Object>{ 'sponsor' => i.Sponsor__c, 'requestedOutcome' => i.Requested_Outcome__c, 'recommendation' => i.Recommendation__c, 'alternatives' => i.Alternatives__c, 'impact' => i.Impact__c, 'evidenceUrl' => i.Evidence_Url__c,
@@ -583,6 +591,8 @@ public without sharing class WCF_BoardMeetings {
         need(w.secretary);
         WCF_Board_Motion__c x = motionHeld(id);
         Id seat = votingSeat(must(seatId));
+        // The Secretary's own vote is cast like anyone's, never typed in as one they heard.
+        if (!w.staff() && seat == w.me.Id) throw no(409, 'own_vote');
         if ([SELECT COUNT() FROM WCF_Board_Vote__c WHERE Motion__c = :id AND Seat__c = :seat AND By_Secretary__c = false] > 0) throw no(409, 'voted_already');
         cast_x(x, seat, oneOf(vote, VOTES), true);
         return id;
@@ -778,12 +788,13 @@ public without sharing class WCF_BoardMeetings {
             && [SELECT COUNT() FROM WCF_Board_Motion__c WHERE Item__c = :id AND (State__c = :OPENED OR (State__c = :CLOSED AND Result__c = :CARRIED))] > 0) throw no(409, 'wording_voted');
         Boolean was = WCF_Board.internal;
         WCF_Board.internal = id == null;   // the Chair may add one too; changing one stays with the Secretary
+        WCF_Board.ownSecretary = id != null && !w.staff();
         try {
             if (id == null) insert i; else update i;
             WCF_Board_Revision__c now = id == null ? null : wording(id);
             if (words != null && (now == null || !words.equals(now.Resolution_Text__c)))
                 insert new WCF_Board_Revision__c(Item__c = i.Id, Resolution_Text__c = words, What_Changed__c = now == null ? null : 'Changed on the item\'s page');
-        } finally { WCF_Board.internal = was; }
+        } finally { WCF_Board.internal = was; WCF_Board.ownSecretary = false; }
         return i.Id;
     }
     /** On a meeting's agenda, or off it. */
@@ -849,7 +860,7 @@ public without sharing class WCF_BoardMeetings {
     /** Done, with what they found or did. A board member does their own; whoever runs the board can do it for someone, or open it again. */
     public static Id taskDone(Who w, Id id, Object done, Object answer) {
         List<WCF_Board_Task__c> is = [SELECT Id, Seat__c, Kind__c, Done_On__c, Answer__c FROM WCF_Board_Task__c WHERE Id = :id FOR UPDATE];
-        if (is.isEmpty() || (!w.staff() && is[0].Seat__c != w.me.Id)) throw no(404, 'not_found');
+        if (is.isEmpty() || (!w.sees() && is[0].Seat__c != w.me.Id)) throw no(404, 'not_found');
         need(w.staff() ? w.runs() : true);
         if (!(done instanceof Boolean)) throw no(400, 'bad_details');
         WCF_Board_Task__c t = is[0];
@@ -881,7 +892,7 @@ public without sharing class WCF_BoardMeetings {
         Boolean wrote = x.Way__c == WRITTEN;
         if (wrote ? (x.Result__c != CARRIED || x.Record__c == null) : x.Meeting__r.Minutes_Status__c != M_FILED) throw no(409, 'record_not_filed');
         Boolean yes = x.Result__c == CARRIED;
-        WCF_Board_Item__c i = new WCF_Board_Item__c(Id = x.Item__c, Disposition__c = yes ? 'Approved' : 'Not approved', Disposition_Revision__c = x.Item_Revision__c, Verified_By_Name__c = UserInfo.getName().left(120), Verified_On__c = today(),
+        WCF_Board_Item__c i = new WCF_Board_Item__c(Id = x.Item__c, Disposition__c = yes ? 'Approved' : 'Not approved', Disposition_Revision__c = x.Item_Revision__c, Verified_By_Name__c = (w.staff() ? UserInfo.getName() : w.me.Name).left(120), Verified_On__c = today(),
             Action_Path__c = wrote ? 'Verified written action' : 'Formal meeting', Formal_Record_Url__c = wrote ? x.Record__c : x.Meeting__r.Minutes_Record__c, Effective_At__c = x.Closed_At__c);
         String counted = wrote ? 'signed by all ' + x.In_Office__c.intValue() + ' voting directors in office' : x.For__c.intValue() + ' for, ' + x.Against__c.intValue() + ' against, ' + x.Abstained__c.intValue() + ' abstained, ' + x.Recused__c.intValue() + ' recused, ' + x.Present__c.intValue() + ' present';
         i.Verification_Basis__c = (x.Name + ': ' + counted).left(255);
@@ -891,14 +902,22 @@ public without sharing class WCF_BoardMeetings {
             i.Due_On__c = WCF_Fitness.dayOf(dueOn);
         }
         WCF_Board.fromMeeting = true;
-        try { update i; } finally { WCF_Board.fromMeeting = false; }
+        WCF_Board.ownSecretary = !w.staff();
+        try { update i; } finally { WCF_Board.fromMeeting = false; WCF_Board.ownSecretary = false; }
         return x.Item__c;
+    }
+    /** Who at WCF can be given something the board approved, for a Secretary on their own pages: names only, and for nobody else on the board. */
+    public static List<Object> owners(Who w) {
+        need(w.secretary);
+        List<Object> out = new List<Object>();
+        for (User u : WCF_AppStaff.users()) out.add(new Map<String, Object>{ 'id' => u.Id, 'name' => u.Name });
+        return out;
     }
 
     // =========================== board members' own accounts ===========================
-    /** Whose person record a seat is, and whether the board pages are open in that person's own account. It sends nothing. */
+    /** Whose person record a seat is, and whether the board pages are open in that person's own account. It sends nothing. Staff only, also when the Secretary has pages of their own. */
     public static void seatAccount(Who w, Object seatId, Object contactId, Object open) {
-        need(w.secretary);
+        need(w.staff() && w.secretary);
         if (!(open instanceof Boolean)) throw no(400, 'bad_details');
         Id seat = given(seatId, WCF_Board_Seat__c.SObjectType), person = opt(contactId, Contact.SObjectType);
         List<WCF_Board_Seat__c> is = [SELECT Id, Active__c, Verified_On__c FROM WCF_Board_Seat__c WHERE Id = :seat FOR UPDATE];
@@ -935,13 +954,24 @@ public without sharing class WCF_BoardMeetings {
         }
         for (WCF_Board_Task__c t : [SELECT Id, Kind__c, Item__c, Item__r.Topic__c, Meeting__c, What__c, Due_On__c FROM WCF_Board_Task__c WHERE Seat__c = :seat AND Done_On__c = null ORDER BY Due_On__c NULLS LAST LIMIT 50])
             out.add(t.Kind__c == 'Review' ? todo('review', t.Item__c, t.Item__r.Topic__c, t.Due_On__c) : todo('action', t.Meeting__c, t.What__c, t.Due_On__c));
+        // And what a meeting that is over still needs from whoever runs the board.
+        if (w.runs()) for (Object o : afterMeetings()) {
+            Map<String, Object> one = (Map<String, Object>) o;
+            String what = (String) one.get('what');
+            if (w.secretary || !SECRETARYS.contains(what)) out.add(todo(KIND_OF.get(what), (Id) one.get('id'), (String) one.get('title'), null));
+        }
         return out;
     }
     static Map<String, Object> todo(String kind, Id id, String title, Date due) { return new Map<String, Object>{ 'kind' => kind, 'id' => id, 'title' => title, 'due' => day(due) }; }
 
     /** For Everything waiting (WCF_AppTodo), for the Secretary and the Chair: what a meeting that ended still needs. Names of meetings and counts only, never a motion's words. */
     public static List<Object> staffWaiting() {
-        if (!WCF_Board.secretary() && !WCF_Board.chair()) return null;
+        return WCF_Board.secretary() || WCF_Board.chair() ? afterMeetings() : null;
+    }
+    /** Filing, and what the board decided on each item, are the Secretary's. */
+    static final Set<String> SECRETARYS = new Set<String>{ 'file', 'outcomes' };
+    static final Map<String, String> KIND_OF = new Map<String, String>{ 'minutes' => 'write', 'corrections' => 'correct', 'file' => 'file', 'outcomes' => 'record' };
+    static List<Object> afterMeetings() {
         List<Object> out = new List<Object>();
         for (WCF_Board_Meeting__c m : [SELECT Id, Title__c, Status__c, Starts_At__c, Adjourned_At__c, Minutes_Status__c, Minutes_Approved_On__c, (SELECT Id FROM Minutes_Replies__r WHERE Answer__c = 'Correction' AND Settled__c = false),
                 (SELECT Id FROM Motions__r WHERE State__c = 'Closed' AND Item__c != null AND Item__r.Disposition__c = null) FROM WCF_Board_Meeting__c WHERE Status__c = :ENDED ORDER BY Starts_At__c DESC LIMIT 50]) {
