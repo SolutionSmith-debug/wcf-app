@@ -1,7 +1,7 @@
 import "../styles/classes.css";
 import "../styles/run-class.css";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { FIRST_WORD_DAYS, ONE_PERSON, REMINDER_AT, SETUP_PROBLEM, TYPE_LABEL, classOver, clockWords, datesSet, holiday, inviteDay, nameFor, openSeats, reminderLate, setupSteps, tidyName, isDay, type ClassSetup, type ClassWaiting, type SetupClass, type SetupRow } from "../lib/class-setup";
+import { CLASS_MINUTES, FIRST_WORD_DAYS, ONE_PERSON, REMINDER_AT, SETUP_PROBLEM, TYPE_LABEL, classOver, clockWords, datesSet, holiday, inviteDay, nameFor, openSeats, reminderLate, setupSteps, tidyName, isDay, type ClassSetup, type ClassWaiting, type SetupClass, type SetupRow } from "../lib/class-setup";
 import { lostAnswer, setupApi, setupErrorText } from "../lib/class-setup-api";
 import { ApiError } from "../lib/api";
 import { longDay, shortDate, timeOfDay } from "../lib/format";
@@ -76,7 +76,7 @@ function NewClass() {
 
 function NewForm({ d }: { d: ClassSetup }) {
   const u = d.usual;
-  const [t, setT] = useState<TimesTyped>({ dates: Array<string>(7).fill(""), time: u.time ?? "19:00", minutes: String(u.minutes ?? 90) });
+  const [t, setT] = useState<TimesTyped>({ dates: Array<string>(7).fill(""), time: u.time ?? "19:00", minutes: String(CLASS_MINUTES) });
   const [a, setA] = useState<AboutTyped>({ name: "", type: "Veteran", seats: u.capacity ? String(u.capacity) : "" });
   // The name follows the first date until someone types their own.
   const [named, setNamed] = useState(false);
@@ -229,7 +229,7 @@ function Ask({ label, yes, busy, onYes, onNo, stop, children }: { label: string;
 }
 
 function When({ d, c, busy, run, reload }: Panel & { reload: () => void }) {
-  const start = (): TimesTyped => ({ dates: c.dates.map((x) => x ?? ""), time: c.time ?? d.usual.time ?? "19:00", minutes: String(c.minutes ?? d.usual.minutes ?? 90) });
+  const start = (): TimesTyped => ({ dates: c.dates.map((x) => x ?? ""), time: c.time ?? d.usual.time ?? "19:00", minutes: String(c.minutes ?? CLASS_MINUTES) });
   const [t, setT] = useState<TimesTyped | null>(null), [ask, setAsk] = useState(false), [wrong, setWrong] = useState<string | null>(null);
   // Salesforce sets the time of that email in the background, so look again a few times.
   const [wait, setWait] = useState(0);
