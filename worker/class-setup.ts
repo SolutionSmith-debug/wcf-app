@@ -69,7 +69,7 @@ export function shapeWaiting(raw: unknown, id: string): ClassWaiting {
   const o = obj(raw);
   // A broken list must never read as "nobody is waiting", and never be about another class.
   if (!Array.isArray(o.people) || !classIn(o.cohort, true) || !same(o.cohort, id)) throw new SalesforceError("upstream", "waiting answer was not whole");
-  return { people: list(o.people).slice(0, SEATS_MAX).flatMap((x) => { const p = obj(x); return personIn(p.id, true) ? [{ id: p.id, name: line(p.name, 120) || "Name not shared", since: ymd(p.since) }] : []; }), others: count(o.others, 9999) };
+  return { people: list(o.people).slice(0, SEATS_MAX).flatMap((x) => { const p = obj(x); return personIn(p.id, true) ? [{ id: p.id, name: line(p.name, 120) || "Name not shared", since: ymd(p.since) }] : []; }), others: count(o.others, 9999), noEmail: count(o.noEmail, 9999) };
 }
 
 // ── checking what comes in ───────────────────────────────────────────────────
@@ -94,6 +94,8 @@ export function cleanTimes(b: Body, fresh: boolean): ClassTimes | string {
 
 // ── routes ───────────────────────────────────────────────────────────────────
 
+/** Putting the first person in a class after a change to Salesforce took it 17 seconds (Dec 31 2026), and half a second from then on. */
+const STEP_TIMEOUT_MS = 60_000;
 /** Salesforce's own words for a step that no longer fits, and for a name, date or length it can't take. */
 const REFUSED = ["changed", "name_taken", "seats_taken", "needs_teacher", "tell_people", "no_notice", "started", "not_ready", "not_yet", "in_use", "class_over", "begun", "too_early", "not_waiting"];
 const BAD = ["bad_name", "bad_length", "past_date", "date_order", "weekday", "too_long"];
@@ -123,7 +125,7 @@ function go(c: C, name: string, body: Body, detail?: string): Promise<Response> 
   const record = typeof body.cohort === "string" ? body.cohort : undefined;
   return step(c, `class_setup.${name}`, { record, detail }, async () => {
     try {
-      return c.json(shapeSetup(mock(c) ? sampleStep(name, body) : await apex<unknown>(c.env, c.get("session"), "POST", `/class-setup/${name}`, undefined, body)));
+      return c.json(shapeSetup(mock(c) ? sampleStep(name, body) : await apex<unknown>(c.env, c.get("session"), "POST", `/class-setup/${name}`, undefined, body, undefined, STEP_TIMEOUT_MS)));
     } catch (e) {
       // Refused by both counts the same: nothing was saved, the log says why, and the page has words for it.
       if (e instanceof SalesforceError && e.code === "bad_request" && e.apexCode && BAD.includes(e.apexCode)) throw new SalesforceError("upstream", "salesforce 409", null, { error: e.apexCode });
@@ -166,7 +168,7 @@ classSetup.post("/place", requireAppWrite, async (c) => {
   const at = only(b, ["cohort", "stamp", "person"]) ? shown(c, b) : null, person = b?.person;
   if (!at || !personIn(person, mock(c))) return no(c);
   return step(c, "class_setup.place", { record: person, detail: "emails them" }, async () => {
-    const body = { ...at, person }, o = obj(mock(c) ? samplePlace(body) : await apex<unknown>(c.env, c.get("session"), "POST", "/class-setup/place", undefined, body));
+    const body = { ...at, person }, o = obj(mock(c) ? samplePlace(body) : await apex<unknown>(c.env, c.get("session"), "POST", "/class-setup/place", undefined, body, undefined, STEP_TIMEOUT_MS));
     if (!personIn(o.placed, true) || !same(o.placed, person)) throw new SalesforceError("upstream", "answer was for someone else");
     return c.json({ placed: person });
   }, REFUSED);

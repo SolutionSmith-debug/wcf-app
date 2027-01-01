@@ -1,4 +1,4 @@
-// A dog's feeding record as a PDF, for a vet visit (WCF's workbook, Seth, Dec 31 2026): the plan, what came of WCF's look at it, and
+// A dog's feeding record as a PDF, for a vet visit (WCF's workbook, Seth, Dec 31 2026): the plan and
 // the daily log of the last 7, 30 or 90 days. Made when asked and kept nowhere. Only what someone typed: it says so, leaves blank days
 // blank, and never has what the food costs or who at WCF did anything.
 
@@ -8,7 +8,7 @@ import { note, table } from "./giving-pdf";
 import { M, W } from "./pdf-pages";
 import { KIND_WORDS, type FoodItem } from "../src/lib/dog-foods";
 import { clock } from "../src/lib/training-weather";
-import { HOW_WORKED_OUT, LB_PER_KG, bookSums, dayKcal, dayShare, mealWords, noExtras, oz, review, stateWords, timesOf, type FeedingBook, type FeedingDay, type FeedingPlan, type Share, type Span } from "../src/lib/feeding";
+import { HOW_WORKED_OUT, LB_PER_KG, bookSums, dayKcal, dayShare, factorWords, mealWords, noExtras, oz, review, stateWords, timesOf, type FeedingBook, type FeedingDay, type FeedingPlan, type Share, type Span } from "../src/lib/feeding";
 
 const GREY = "#555555", RIGHT = W - M;
 const n0 = (n: number) => Math.round(n).toLocaleString("en-US"), n1 = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-US");
@@ -77,7 +77,7 @@ function facts(p: FeedingPlan): [string, string | null][] {
   const treat = (name: string | null, g: number | null, k: number | null, inMain: boolean | null) =>
     (g === null ? null : [name, `${n0(g)} g`, k !== null && `${n0(k)} calories a kilogram`, inMain !== null && (inMain ? "out of the main food" : "on top of the main food")].filter(Boolean).join(", "));
   return [
-    ["Life stage", p.stage], ["Weight", lb(p.weightLb)], ["Goal weight", lb(p.goalLb)], ["Weight from the vet", lb(p.vetWeightLb)], ["Body condition", p.body === null ? null : `${p.body} of 9`], ["Muscle", p.muscle], ["Work", p.workload],
+    ["Life stage", p.stage], ["Weight", lb(p.weightLb)], ["Goal weight", lb(p.goalLb)], ["Weight from the vet", lb(p.vetWeightLb)], ["Body condition", p.body === null ? null : `${p.body} of 9`], ["Muscle", p.muscle], ["Work", p.workload], ["Energy factor", p.vetKcal === null ? factorWords(p) : null],
     ["Main food", [p.food, p.foodKind && KIND_WORDS[p.foodKind].toLowerCase(), p.foodKcalKg !== null && `${n0(p.foodKcalKg)} calories a kilogram`].filter(Boolean).join(", ") || null],
     ["Complete for this stage", p.complete === null ? null : p.complete ? "Yes, by its label" : "No"], ["Meal times", timesOf(p).map(clock).join(", ") || null],
     ["Supplements", p.supplement === null ? null : [p.supplement, cal(p.supplementKcal)].filter(Boolean).join(", ")],

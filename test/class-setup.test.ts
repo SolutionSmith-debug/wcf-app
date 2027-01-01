@@ -51,7 +51,7 @@ const STEPS: [string, Record<string, unknown>][] = [
   ["seats", { ...at, offer: true }], ["emails", { ...at, on: false }], ["start", at], ["remove", at],
 ];
 const PLACE = { ...at, person: ANN };
-const waiting = (over: Record<string, unknown> = {}) => ({ cohort: K, people: [{ id: ANN, name: "Ann Example", since: "2026-11-02", ...LEAK }, { id: K, name: "Not a person" }], others: 3, ...LEAK, ...over });
+const waiting = (over: Record<string, unknown> = {}) => ({ cohort: K, people: [{ id: ANN, name: "Ann Example", since: "2026-11-02", ...LEAK }, { id: K, name: "Not a person" }], others: 3, noEmail: 2, ...LEAK, ...over });
 
 beforeEach(async () => {
   for (const t of ["sessions", "audit_log", "throttle"]) await env.DB.exec(`DELETE FROM ${t}`);
@@ -149,7 +149,9 @@ describe("setting up a class", () => {
     const seen = world(), cookie = await signIn();
     answer = () => json(waiting());
     const raw = await (await get(cookie, `/waiting?id=${K}`)).text();
-    expect(JSON.parse(raw)).toEqual({ people: [{ id: ANN, name: "Ann Example", since: "2026-11-02" }], others: 3 });
+    expect(JSON.parse(raw)).toEqual({ people: [{ id: ANN, name: "Ann Example", since: "2026-11-02" }], others: 3, noEmail: 2 });
+    // Before that count is in Salesforce, the list still works.
+    expect(shapeWaiting(waiting({ noEmail: undefined }), K).noEmail).toBe(0);
     expect(asked(seen).map((s) => new URL(s.url).pathname + new URL(s.url).search)).toEqual([`${BASE}/class-setup/waiting?id=${K}`]);
     for (const q of ["", "?id=x", `?id=${ANN}`, `?id=${K}&x=1`]) expect((await get(cookie, `/waiting${q}`)).status, q).toBe(400);
     expect((await get(undefined, `/waiting?id=${K}`)).status).toBe(401);
@@ -237,6 +239,28 @@ describe("a class's name and where it stands", () => {
     expect([FIRST_WORD_DAYS, inviteDay({ ...c, dates: weeklyFrom("2027-01-11") }), inviteDay({ ...c, dates: Array(7).fill(null) as null[] })]).toEqual([7, "2027-01-04", null]);
     expect([openSeats(c), openSeats({ ...c, held: 99 }), datesSet({ ...c, time: null }), datesSet({ ...c, dates: [null, ...DATES.slice(1)] })]).toEqual([9, 0, false, false]);
   });
+  // Dec 31 2026, a made-up class on the test site: the first person took Salesforce 17 seconds, the page gave up at 15 and said nobody was added.
+  it("waits a minute for a step, and asks once more about someone when no answer came", async () => {
+    world();
+    const cookie = await signIn(), wait = vi.spyOn(AbortSignal, "timeout");
+    answer = () => json({ placed: ANN });
+    expect((await post(cookie, "place", PLACE)).status).toBe(200);
+    for (const [step, body] of STEPS) { answer = () => json(board()); await post(cookie, step, body); }
+    expect(wait.mock.calls.filter(([ms]) => ms === 60_000)).toHaveLength(1 + STEPS.length);
+
+    vi.restoreAllMocks();
+    const [load] = Object.values(import.meta.glob("../src/lib/class-setup-api.ts")), { setupApi, lostAnswer } = (await load()) as { setupApi: { place: (c: object, p: string) => Promise<unknown> }; lostAnswer: (x: unknown) => boolean };
+    const told: string[] = [], replies: (() => Response)[] = [], lost = () => json({ error: "salesforce_unavailable" }, 504), yes = () => json({ placed: ANN });
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_, init) => { told.push(String(init?.body)); return replies.shift()!(); });
+    const place = (...r: (() => Response)[]) => { told.length = 0; replies.splice(0, 9, ...r); return setupApi.place({ id: K, stamp: STAMP }, ANN).then(() => "in", (x: { code?: string }) => [x.code, lostAnswer(x)]); };
+    expect([await place(yes), told.length]).toEqual(["in", 1]);
+    expect([await place(lost, yes), told.length, told[0] === told[1]]).toEqual(["in", 2, true]);
+    expect([await place(() => { throw new TypeError("connection lost"); }, yes), told.length]).toEqual(["in", 2]);
+    expect([await place(lost, lost), told.length]).toEqual([["salesforce_unavailable", true], 2]);
+    // A plain no is a no: it is never asked again.
+    expect([await place(() => json({ error: "not_waiting" }, 409)), told.length]).toEqual([["not_waiting", false], 1]);
+  });
+
   it("promises the notices before a first class only when Salesforce says they go out, and knows a reminder that comes too late", () => {
     expect(shapeSetup(board()).firstNotices).toBe(true);
     for (const firstNotices of [false, undefined, "yes", 1]) expect(shapeSetup(board({ firstNotices })).firstNotices).toBe(false);
@@ -255,7 +279,7 @@ describe("the made-up classes", () => {
     expect([line.people.length, line.others]).toEqual([4, 2]);
     for (const p of line.people) expect(samplePlace({ cohort: id, stamp: was.stamp, person: p.id })).toEqual({ placed: p.id });
     expect(one()).toMatchObject({ stamp: was.stamp, people: was.people + 4, linked: was.linked + 4, waiting: 2 });
-    expect(shapeWaiting(sampleWaiting(id), id)).toEqual({ people: [], others: 2 });
+    expect(shapeWaiting(sampleWaiting(id), id)).toEqual({ people: [], others: 2, noEmail: 1 });
     expect(why(() => samplePlace({ cohort: id, stamp: was.stamp, person: line.people[0].id }))).toBe("not_waiting");
     const later = shapeSetup(sampleSetup("a0YSAMPLE000004")).cohort!;
     expect(why(() => samplePlace({ cohort: later.id, stamp: later.stamp, person: "003SAMPLE0000434" }))).toBe("too_early");

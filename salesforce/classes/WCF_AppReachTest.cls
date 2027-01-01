@@ -55,6 +55,16 @@ private class WCF_AppReachTest {
         return said();
     }
 
+    /** The intake saves the number someone types as Home Phone, and it may be the only one (found in the intake rehearsal, Dec 31 2026). */
+    @IsTest static void theNumberFromTheIntakeIsTheOneToCall() {
+        WCF_Outreach__c o = risk();
+        update new Contact(Id = o.Contact__c, npe01__PreferredPhone__c = 'Mobile', MobilePhone = null, Phone = null, HomePhone = '555-010-3000');
+        System.assertEquals('555-010-3000', ways(o.Id).get('phone'));
+        System.runAs(responder()) { System.assertEquals('555-010-3000', ((Map<String, Object>) WCF_AppApi.person(o.Contact__c).get('person')).get('phone')); }
+        System.assertEquals('555-010-1000', WCF_AppApi.phoneOf(new Contact(MobilePhone = '555-010-1000', HomePhone = '555-010-3000')), 'a mobile number still comes first');
+        System.assertEquals(null, WCF_AppApi.phoneOf(null));
+    }
+
     @IsTest static void anEmailIsLoggedAsATryAndTheFollowUpStaysOpen() {
         WCF_Outreach__c o = risk();
         Map<String, Object> w = ways(o.Id);

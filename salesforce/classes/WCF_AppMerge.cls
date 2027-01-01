@@ -119,10 +119,12 @@ global with sharing class WCF_AppMerge {
         String label = WCF_Approvals.TYPES.get('merge');
         List<WCF_Decision_Authority__c> a = [SELECT Approver__c, Approver__r.Name, Alternate__c, Alternate__r.Name, Any_Admin__c, Second_Review__c, Second_Approver__c FROM WCF_Decision_Authority__c
             WHERE Active__c = true AND Request_Type__c = :label WITH USER_MODE LIMIT 1];
-        Boolean mine = !a.isEmpty() && a[0].Approver__c == asker;
+        Boolean mine = !a.isEmpty() && a[0].Approver__c == asker, me = asker == UserInfo.getUserId();
         return new Map<String, Object>{
             'open' => !a.isEmpty(),
             'anyAdmin' => !a.isEmpty() && a[0].Any_Admin__c == true,
+            // The one asking is looking at it and may approve it alone: an admin.
+            'own' => me && !a.isEmpty() && WCF_Approvals.decides(a[0], asker, asker),
             'blocked' => a.isEmpty() ? 'type_not_open' : WCF_Approvals.blocked(a[0], new WCF_Approval_Request__c(Requested_By__c = asker)),
             'decider' => a.isEmpty() ? null : mine ? (a[0].Alternate__r == null ? null : a[0].Alternate__r.Name) : (a[0].Approver__r == null ? null : a[0].Approver__r.Name)
         };

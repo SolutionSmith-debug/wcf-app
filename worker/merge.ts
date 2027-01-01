@@ -1,5 +1,5 @@
 // One person, one record: /api/merge/*. Find records that may be the same person, put two side by side, ask for the
-// merge, carry it out once someone else approved it, and undo it. Runs as the signed-in staff user through the Apex class
+// merge, carry it out once it is approved, and undo it. Runs as the signed-in staff user through the Apex class
 // WCF_AppMerge; every rule (what counts as a match, which record stays, who may approve, merge and undo, the copy kept
 // from before) is enforced in Salesforce by WCF_PersonMerge. Two things only the app knows are added here: who has an
 // app account (an account is bound to one record, so that record has to stay), and how long a merge may take.
@@ -112,7 +112,7 @@ async function shapeCompare(env: Env, x: unknown): Promise<Compare> {
 }
 
 const shapeRule = (o: Record<string, unknown>) => ({
-  open: o.open === true, decider: str(o.decider, 121), anyAdmin: o.anyAdmin === true, stuck: o.blocked !== null && o.blocked !== undefined,
+  open: o.open === true, decider: str(o.decider, 121), anyAdmin: o.anyAdmin === true, own: o.own === true, stuck: o.blocked !== null && o.blocked !== undefined,
 });
 
 async function shapePair(env: Env, raw: unknown, keep: string, gone: string): Promise<MergePair> {
@@ -219,7 +219,7 @@ merges.get("/pair/:keep/:gone", async (c) => {
 });
 
 const readOne = async (c: C, mid: string): Promise<MergeOne> => {
-  const m = await shapeOne(c.env, mock(c) ? mockOneMerge(mid) : await sf(c, "GET", "/one", { id: mid }));
+  const m = await shapeOne(c.env, mock(c) ? mockOneMerge(c.get("session").displayName, mid) : await sf(c, "GET", "/one", { id: mid }));
   return m.id === mid || mid.length === 15 ? m : wrong("the right merge");
 };
 
