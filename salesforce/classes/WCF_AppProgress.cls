@@ -112,7 +112,7 @@ global with sharing class WCF_AppProgress {
             cohortRows = [SELECT Id, Name, Status__c, Start_Date__c FROM Cohort__c WITH SYSTEM_MODE ORDER BY Start_Date__c DESC NULLS LAST, Name LIMIT 200];
             enrollmentRows = [SELECT Contact__c, Cohort__c, Status__c FROM Program_Enrollment__c
                 WHERE Cohort__c != null AND Contact__c != null AND Status__c != 'Withdrawn' WITH SYSTEM_MODE LIMIT 10000];
-            dogRows = [SELECT Recipient__c FROM Dog__c WHERE Status__c = 'Placed' AND Recipient__c != null WITH SYSTEM_MODE LIMIT 5000];
+            dogRows = [SELECT Name, Earlier_Names__c, Recipient__c FROM Dog__c WHERE Status__c = 'Placed' AND Recipient__c != null WITH SYSTEM_MODE LIMIT 5000];
             Set<String> asked = new Set<String>(WAVES);
             Set<String> sent = new Set<String>{ 'Invited', 'Reminded', 'Lapsed', 'Completed' };
             checkinRows = [SELECT Source_Cohort__c, Wave__c, Status__c, Participant__r.Name FROM Wave_Schedule__c
@@ -120,20 +120,20 @@ global with sharing class WCF_AppProgress {
             asked.add(BASELINE);
             List<String> fields = new List<String>();
             for (Area a : AREAS) fields.add(a.field);
-            resultRows = Database.queryWithBinds('SELECT Contact__c, Contact__r.Name, Assessment_Wave__c, Administration_Date__c, CreatedDate, '
+            resultRows = Database.queryWithBinds('SELECT Contact__c, Contact__r.Name, Cohort__r.Name, Assessment_Wave__c, Administration_Date__c, CreatedDate, '
                 + String.join(fields, ', ') + ' FROM Assessment_Result__c WHERE Contact__c != null AND Assessment_Wave__c IN :asked '
                 + 'ORDER BY CreatedDate DESC LIMIT 20000', new Map<String, Object>{ 'asked' => asked }, AccessLevel.SYSTEM_MODE);
             return this;
         }
 
         /** ZZTEST people and cohorts, in or out. */
-        Boolean skip(String name) { return !tests && name != null && name.toUpperCase().startsWith('ZZTEST'); }
+        Boolean skip(String name) { return !tests && WCF_TestRecords.named(name); }
 
         @TestVisible Map<String, Object> report() {
             sortGroups();
             Map<Id, Person> byContact = new Map<Id, Person>();
             for (Assessment_Result__c r : resultRows) {
-                if (skip(r.Contact__r?.Name)) continue;
+                if (skip(r.Contact__r?.Name) || skip(r.Cohort__r?.Name)) continue;
                 if (!byContact.containsKey(r.Contact__c)) byContact.put(r.Contact__c, new Person());
                 byContact.get(r.Contact__c).rows.add(r);
             }
@@ -151,7 +151,7 @@ global with sharing class WCF_AppProgress {
                 if (!cohortsOf.containsKey(e.Contact__c)) cohortsOf.put(e.Contact__c, new List<Cohort__c>());
                 cohortsOf.get(e.Contact__c).add(cohorts.get(e.Cohort__c));
             }
-            for (Dog__c d : dogRows) dogPeople.add(d.Recipient__c);
+            for (Dog__c d : dogRows) if (tests || !WCF_TestRecords.dog(d)) dogPeople.add(d.Recipient__c);
         }
 
         Date day(Assessment_Result__c r) { return r.Administration_Date__c != null ? r.Administration_Date__c : r.CreatedDate.date(); }

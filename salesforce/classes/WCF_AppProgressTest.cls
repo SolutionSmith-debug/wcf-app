@@ -128,6 +128,7 @@ private class WCF_AppProgressTest {
         List<Id> people = new List<Id>();
         for (Integer i = 0; i < 10; i++) people.add(person(a, SPRING, 50, i < 5 ? 20 : 40));
         for (Integer i = 0; i < 4; i++) a.dogRows.add(new Dog__c(Recipient__c = people[i]));
+        a.dogRows.add(new Dog__c(Name = 'test-1', Recipient__c = people[4]));   // a tester's made-up dog is no fifth one
         Map<String, Map<String, Object>> c = cells(a);
         few(c.get('dog|pcl5|end'), 'four with a dog');
         few(c.get('nodog|pcl5|end'), 'hidden too, or the four could be worked out');
@@ -203,7 +204,7 @@ private class WCF_AppProgressTest {
     @IsTest static void realRecordsLeaveTestPeopleOutOfProduction() {
         List<Contact> cs = new List<Contact>();
         for (Integer i = 0; i < 5; i++) cs.add(new Contact(FirstName = 'Zz', LastName = 'ProgressPerson' + i));
-        cs.add(new Contact(FirstName = 'ZZTEST', LastName = 'ProgressTester'));
+        cs.add(new Contact(FirstName = 'Zz', LastName = 'ZZTEST ProgressTester'));
         insert cs;
         List<Assessment_Result__c> rs = new List<Assessment_Result__c>();
         for (Contact c : cs) {

@@ -740,7 +740,7 @@ global with sharing class WCF_AppDevelopment {
             Set<Id> intake = new Set<Id>(), checkinPeople = new Set<Id>();
             Integer checkins = 0;
             for (Assessment_Result__c a : [SELECT Contact__c, Assessment_Wave__c FROM Assessment_Result__c
-                    WHERE Contact__c != null AND (NOT Contact__r.Name LIKE '%ZZTEST%')
+                    WHERE Contact__c != null AND (NOT Contact__r.Name LIKE '%ZZTEST%') AND (Cohort__c = null OR (NOT Cohort__r.Name LIKE '%ZZTEST%'))
                     AND ((Administration_Date__c >= :fromDate AND Administration_Date__c <= :toDate)
                         OR (Administration_Date__c = null AND CreatedDate >= :fromDt AND CreatedDate < :toDt))
                     LIMIT 20000]) {
@@ -779,14 +779,18 @@ global with sharing class WCF_AppDevelopment {
             }
             Set<Id> handlers = new Set<Id>();
             Integer placed = 0;
-            for (Placement__c p : [SELECT Recipient__c FROM Placement__c WHERE Placement_Date__c >= :fromDate AND Placement_Date__c <= :toDate
+            for (Placement__c p : [SELECT Recipient__c, Dog__r.Name, Dog__r.Earlier_Names__c FROM Placement__c WHERE Placement_Date__c >= :fromDate AND Placement_Date__c <= :toDate
                     AND Placement_Status__c != 'Canceled' AND Dog__c != null AND (NOT Recipient__r.Name LIKE '%ZZTEST%') LIMIT 5000]) {
+                if (WCF_TestRecords.dog(p.Dog__r)) continue;
                 placed++;
                 if (p.Recipient__c != null) { handlers.add(p.Recipient__c); served.add(p.Recipient__c); }
             }
+            Integer placedNow = 0;
+            for (Placement__c p : [SELECT Dog__r.Name, Dog__r.Earlier_Names__c FROM Placement__c WHERE Placement_Status__c = 'Active' AND (NOT Recipient__r.Name LIKE '%ZZTEST%') LIMIT 5000])
+                if (!WCF_TestRecords.dog(p.Dog__r)) placedNow++;
             out.put('serviceDog', new Map<String, Object>{
                 'applications' => applications, 'placements' => placed, 'handlers' => handlers.size(),
-                'activePlacementsNow' => [SELECT COUNT() FROM Placement__c WHERE Placement_Status__c = 'Active' AND (NOT Recipient__r.Name LIKE '%ZZTEST%')],
+                'activePlacementsNow' => placedNow,
                 'dogsInTrainingNow' => [SELECT COUNT() FROM Dog__c WHERE Status__c IN ('In Training', 'In Kennel') AND (NOT Name LIKE 'ZZTEST%')]
             });
 

@@ -148,15 +148,24 @@ describe("every Salesforce class the app calls", () => {
   const givenBy = (cls: string) => Object.entries(sets)
     .filter(([, xml]) => new RegExp(`<apexClass>${cls}</apexClass>\\s*<enabled>true</enabled>`).test(xml)).map(([file]) => name(file)).sort();
 
+  // The public site calls these two itself: Stripe its own, and WCF's website the group numbers on its results page.
+  const SITE = ["WCF_PublicResults", "WCF_StripeWebhook"];
+
   it("is given to at least one role", () => {
     expect(rest.length).toBeGreaterThan(25);
-    // Stripe calls its class itself, through the public site.
-    expect(rest.filter((c) => c.cls !== "WCF_StripeWebhook" && givenBy(c.cls).length === 0).map((c) => c.cls)).toEqual([]);
+    expect(rest.filter((c) => !SITE.includes(c.cls) && givenBy(c.cls).length === 0).map((c) => c.cls)).toEqual([]);
   });
 
   it("belongs to the app's own service sign-in alone when it reads past sharing rules", () => {
-    for (const c of rest.filter((x) => !x.shares && x.cls !== "WCF_StripeWebhook")) {
+    for (const c of rest.filter((x) => !x.shares && !SITE.includes(x.cls))) {
       expect([c.cls, givenBy(c.cls)]).toEqual([c.cls, [c.cls === "WCF_ChatAlerts" ? "WCF_Alert_Service" : "WCF_Member_Service"]]);
     }
+  });
+
+  it("is for no role when the public site calls it, and the results page's class only answers: it takes nothing from whoever asks", () => {
+    for (const cls of SITE) expect([cls, givenBy(cls)]).toEqual([cls, []]);
+    const src = classes["../salesforce/classes/WCF_PublicResults.cls"] as string;
+    expect(src.match(/@Http\w+/g)).toEqual(["@HttpGet"]);
+    expect(src).not.toMatch(/RestContext\.request|\b(insert|update|upsert|delete)\s+\w|Database\.(insert|update|upsert|delete)/);
   });
 });
