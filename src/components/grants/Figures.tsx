@@ -22,7 +22,7 @@ export function YearFiguresTable({ years, today, onSaved }: { years: YearShown[]
   return (
     <div className="ga-years">
       <h3>Money by year</h3>
-      <p className="hint">Press a number to copy it. It copies as plain digits, without the dollar sign. When the public can read a new tax return, its revenue shows up here, and the other lines are typed.</p>
+      <p className="hint">Press a number to copy it. It copies as plain digits, without the dollar sign. When ProPublica lists the figures of a new tax return, its revenue shows up here. The other lines are typed.</p>
       {known.length > 0 && (
         <table className="dtable ga-table">
           <caption className="sr-only">Money by year</caption>
