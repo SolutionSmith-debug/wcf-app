@@ -472,7 +472,7 @@ private class WCF_MemberApiTest {
         update new List<Contact>{ new Contact(Id = one.Id, Interest_Date__c = Date.today().addDays(-3)), new Contact(Id = two.Id, Interest_Date__c = Date.today().addDays(-30)) };
         insert new Contact(FirstName = 'Zz', LastName = 'MemberApiNoAccount', Interest_Date__c = Date.today());
         Map<String, Object> lately = call('newcomers', new Map<String, String>{ 'since' => String.valueOf(Date.today().addDays(-9)) });
-        System.assertEquals(new List<Object>{ new Map<String, Object>{ 'contactId' => one.Id, 'on' => String.valueOf(Date.today().addDays(-3)) } }, (List<Object>) lately.get('people'));
+        System.assertEquals(new List<Object>{ new Map<String, Object>{ 'contactId' => String.valueOf(one.Id), 'on' => String.valueOf(Date.today().addDays(-3)) } }, (List<Object>) lately.get('people'));
         System.assertEquals(400, call('newcomers', new Map<String, String>{ 'since' => 'x' }).get('_status'));
         System.assertEquals(400, call('newcomers', new Map<String, String>{ 'since' => day, 'more' => '1' }).get('_status'));
     }
