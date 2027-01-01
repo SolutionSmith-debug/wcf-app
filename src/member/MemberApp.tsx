@@ -117,8 +117,8 @@ export default function MemberApp({ page: at, n, all, event, tab, lift, mine, vi
     left.current = null;
     const now = await enter();
     if (was && was.mark === now.page) return navigate(was.path);
-    // Signing in on the application page carries on with the application.
-    if (page !== "apply") navigate("/member");
+    // Signing in on the application page carries on with the application, and on the check-in page with the check-in: an email's button opens it.
+    if (page !== "apply" && page !== "checkin") navigate("/member");
   }, [enter, page]);
   const end = useCallback((why: string) => {
     if (why === "out" || why === "everywhere") tabs.current?.postMessage("out");

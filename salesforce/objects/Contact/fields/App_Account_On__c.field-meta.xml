@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>App_Account_On__c</fullName>
+    <description>The day this person made their account in the WCF web app. Filled in by the app (WCF_MemberApi) about a minute later, never by hand. Salesforce's emails about the Resiliency intake open the app for anyone who has a date here.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Filled in by the WCF web app. Blank = no account.</inlineHelpText>
+    <label>App Account Since</label>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>Date</type>
+</CustomField>

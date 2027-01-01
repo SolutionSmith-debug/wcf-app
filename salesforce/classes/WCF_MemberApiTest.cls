@@ -444,13 +444,37 @@ private class WCF_MemberApiTest {
         System.assertEquals(false, b.get('remind'), 'answered already');
         System.assertEquals(null, b.get('email'), 'no address without a reason');
 
-        for (Contact stop : new List<Contact>{ new Contact(Id = one.Id, HasOptedOutOfEmail = true), new Contact(Id = one.Id, HasOptedOutOfEmail = false, npsp__Do_Not_Contact__c = true),
-                new Contact(Id = one.Id, npsp__Do_Not_Contact__c = false, Interest_Notes__c = WCF_Outreach.BRIDGE_NOTE + ' 12/01') }) {
+        update new Contact(Id = one.Id, Interest_Notes__c = WCF_Outreach.BRIDGE_NOTE + ' 12/01');
+        System.assertEquals(true, call('intake', new Map<String, String>{ 'contact' => one.Id }).get('remind'), 'a service dog applicant answers it in the app too');
+        for (Contact stop : new List<Contact>{ new Contact(Id = one.Id, HasOptedOutOfEmail = true), new Contact(Id = one.Id, HasOptedOutOfEmail = false, npsp__Do_Not_Contact__c = true) }) {
             update stop;
             System.assertEquals(false, call('intake', new Map<String, String>{ 'contact' => one.Id }).get('remind'), String.valueOf(stop));
         }
         System.assertEquals(400, call('intake', new Map<String, String>{ 'contact' => 'x' }).get('_status'));
         System.assertEquals(400, call('intake', new Map<String, String>{ 'contact' => one.Id, 'more' => '1' }).get('_status'));
+    }
+
+    @IsTest static void knowsWhoHasAnAppAccount() {
+        Contact one = who('MemberApiOne'), two = who('MemberApiTwo');
+        String day = String.valueOf(Date.today().addDays(-20));
+        List<Object> both = new List<Object>{ new Map<String, Object>{ 'contact' => one.Id, 'on' => day }, new Map<String, Object>{ 'contact' => two.Id, 'on' => day } };
+        Map<String, Object> said = post('accounts', new Map<String, Object>{ 'accounts' => both });
+        System.assertEquals(new List<Object>{ 200, 2, 0 }, new List<Object>{ said.get('_status'), said.get('marked'), said.get('left') });
+        System.assertEquals(Date.today().addDays(-20), [SELECT App_Account_On__c FROM Contact WHERE Id = :one.Id].App_Account_On__c);
+        both.add(new Map<String, Object>{ 'contact' => who('MemberApiTwin').Id, 'on' => day });
+        System.assertEquals(1, post('accounts', new Map<String, Object>{ 'accounts' => both }).get('marked'), 'the same ones again change nothing');
+        for (Map<String, Object> bad : new List<Map<String, Object>>{ new Map<String, Object>(), new Map<String, Object>{ 'accounts' => new List<Object>() },
+                new Map<String, Object>{ 'accounts' => new List<Object>{ one.Id } }, new Map<String, Object>{ 'accounts' => new List<Object>{ new Map<String, Object>{ 'contact' => one.Id, 'on' => 'soon' } } },
+                new Map<String, Object>{ 'accounts' => new List<Object>{ new Map<String, Object>{ 'contact' => 'x', 'on' => day } } }, new Map<String, Object>{ 'accounts' => both, 'more' => 1 } })
+            System.assertEquals(400, post('accounts', bad).get('_status'), String.valueOf(bad));
+
+        // Who came into Resiliency lately, among people with an account.
+        update new List<Contact>{ new Contact(Id = one.Id, Interest_Date__c = Date.today().addDays(-3)), new Contact(Id = two.Id, Interest_Date__c = Date.today().addDays(-30)) };
+        insert new Contact(FirstName = 'Zz', LastName = 'MemberApiNoAccount', Interest_Date__c = Date.today());
+        Map<String, Object> lately = call('newcomers', new Map<String, String>{ 'since' => String.valueOf(Date.today().addDays(-9)) });
+        System.assertEquals(new List<Object>{ new Map<String, Object>{ 'contactId' => one.Id, 'on' => String.valueOf(Date.today().addDays(-3)) } }, (List<Object>) lately.get('people'));
+        System.assertEquals(400, call('newcomers', new Map<String, String>{ 'since' => 'x' }).get('_status'));
+        System.assertEquals(400, call('newcomers', new Map<String, String>{ 'since' => day, 'more' => '1' }).get('_status'));
     }
 
     // =========================== "Ask WCF to call me" ===========================

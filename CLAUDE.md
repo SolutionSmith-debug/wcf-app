@@ -183,6 +183,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - The website's interest form leads to an app invitation instead of the emailed questionnaire (Seth, Dec 31 2026; `worker/interest.ts`, `worker/intake-reminders.ts`; Apex `WCF_Outreach`, `WCF_MemberApi`): the
   intake is answered in the app after the account is made. Two switches, and the order matters (README, "Member accounts"): a person gets one email or the other, never both, never neither. Someone held for staff
   hears only that WCF got the form. An account with the intake unanswered is reminded on days 3, 5 and 7, then never again; it is no sign of how someone is, and makes no follow-up.
+- Dog applicants answer the intake in the app too (Seth, Dec 31 2026: "they will be doing the intake for the resiliency program and the dog application at the same time in the app"): neither waits for the other. The app
+  tells Salesforce who has an account (`worker/account-marks.ts`, `Contact.App_Account_On__c`), and for them Salesforce's email after an application and its weekly reminder open `/member/checkin`. Its own day 3, 5 and 7
+  reminders leave them out: the app's count from the account, or from the day they came into Resiliency if that is later. The weekly one starts a week after those and has a switch of its own (`WCF_Weekly_Intake_Reminder`).
 - How emails look (Seth, Dec 29 2026: "branded emails with branded buttons" and "a short description of the app"): one layout, `layout` in `worker/mail.ts`, for members and staff. The header and buttons are pictures
   (`npm run email-pictures`), because Gmail's dark mode turns CSS red pink: never red in an email's own styles. A page to open is a button, never an address in a sentence; its words are in `worker/email-buttons.json`.
   An email whose code belongs to the page that asked (sign-up, new device, new password) says so and has no main button. The invitation says what the app is and names no program,

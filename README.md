@@ -127,7 +127,11 @@ Cloudflare absorbs large network attacks for every site on it. The app adds its 
      Salesforce hands each form to the app (`WCF_Outreach__c.App_Invite_On__c`) instead of emailing the old questionnaire, and its day 3, 5 and 7
      reminders stop. To go back, switch the label off first.
    - The form sent again gets a new code. Whoever makes an account and leaves the first questions unanswered is reminded 3, 5 and 7 days later, from
-     9 AM Eastern (`worker/intake-reminders.ts`).
+     9 AM Eastern (`worker/intake-reminders.ts`). For an account that was there first, such as a volunteer who applies for a service dog, the days
+     count from when they came into Resiliency.
+   - Salesforce knows who has an account from `Contact.App_Account_On__c`: every minute the app tells it about new ones (`worker/account-marks.ts`), and the first
+     run covers everyone who had one before. With the label on, Salesforce's emails to service dog applicants about the intake open the app for them.
+     Save the field and `WCF_MemberApi` to Salesforce before the Worker that has this.
 2. **Create the account** at `/join`: email address, 6-digit code (7 days, can be sent again),
    password typed twice (8+ characters with a number and a capital letter, no spaces, checked against known data leaks), photo, terms. Every problem
    shows beside its box. Then a passkey is offered, with "Not now" beside it; not on a shared device.
