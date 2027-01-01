@@ -410,13 +410,14 @@ global with sharing class WCF_AppTodo {
     static final Records SYS = new Records();
     /** Community posts and unsent applications are private records: read in system mode, only after the check in rowsFor. */
     without sharing class Records {
-        /** Service dog applications whose fee is paid and that wouldn't save (WCF_MemberApplication). Who, since when and what Salesforce refused, never an answer. */
+        /** Service dog applications that wouldn't save (WCF_MemberApplication): the fee paid, or not sent at all. Who, since when and what Salesforce refused, never an answer. */
         List<Object> paidApps() {
             List<Object> rows = new List<Object>();
-            for (WCF_App_Draft__c d : [SELECT Id, Contact__c, Contact__r.Name, Stuck_Since__c, Stuck_Why__c FROM WCF_App_Draft__c
-                    WHERE Status__c = :WCF_MemberApplication.PAYING AND Stuck_Since__c != null ORDER BY Stuck_Since__c LIMIT :MAX_ROWS]) {
+            for (WCF_App_Draft__c d : [SELECT Id, Contact__c, Contact__r.Name, Status__c, Stuck_Since__c, Stuck_Why__c FROM WCF_App_Draft__c
+                    WHERE Status__c IN (:WCF_MemberApplication.PAYING, :WCF_MemberApplication.DRAFT) AND Stuck_Since__c != null ORDER BY Stuck_Since__c LIMIT :MAX_ROWS]) {
                 if (WCF_AppSafety.isOwn(d.Contact__c)) continue;
-                rows.add(new Map<String, Object>{ 'id' => d.Id, 'personId' => d.Contact__c, 'who' => d.Contact__r.Name, 'why' => d.Stuck_Why__c, 'since' => day(d.Stuck_Since__c) });
+                rows.add(new Map<String, Object>{ 'id' => d.Id, 'personId' => d.Contact__c, 'who' => d.Contact__r.Name, 'why' => d.Stuck_Why__c, 'since' => day(d.Stuck_Since__c),
+                    'paid' => d.Status__c == WCF_MemberApplication.PAYING });
             }
             return rows;
         }

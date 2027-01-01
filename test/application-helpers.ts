@@ -60,7 +60,7 @@ export class FakeSalesforce {
     const contact = (body?.contact as string | undefined) ?? u.searchParams.get("contact");
     this.calls.push({ op, contact, body });
     if (op === "form") return json(FORM);
-    if (op === "paying") return json({ items: [...this.drafts].filter(([, d]) => d.status === "paying").map(([contactId, d]) => ({ contactId, ref: d.ref })), stuck: [...this.drafts.values()].flatMap((d) => (d.status === "paying" && d.stuck ? [d.stuck] : [])) });
+    if (op === "paying") return json({ items: [...this.drafts].filter(([, d]) => d.status === "paying").map(([contactId, d]) => ({ contactId, ref: d.ref })), stuck: [...this.drafts.values()].flatMap((d) => (d.status === "paying" && d.stuck ? [d.stuck] : [])), refused: [...this.drafts.values()].flatMap((d) => (d.status === "draft" && d.stuck ? [d.stuck] : [])) });
     if (!contact) return json({ error: "bad_id" }, 400);
     const d = this.of(contact);
     if (op === "waiver") return json({ contactId: this.lie ?? contact, waiver: this.waiver });
@@ -77,10 +77,11 @@ export class FakeSalesforce {
     if (op === "file") Object.assign(d, { status: "draft", files: [...d.files.filter((f) => f.slot !== u.searchParams.get("slot")), { slot: u.searchParams.get("slot"), type: u.searchParams.get("type"), size: (init!.body as Uint8Array).byteLength }] });
     if (op === "remove") d.files = d.files.filter((f) => f.slot !== body!.slot);
     if (op === "discard") this.drafts.delete(contact);
-    if (op === "pay") Object.assign(d, { status: "paying", answers: body!.answers, ref: body!.ref });
+    if (op === "pay") Object.assign(d, { status: "paying", answers: body!.answers, ref: body!.ref, stuck: null });
     if (op === "unpay" && d.ref === body!.ref) Object.assign(d, { status: "draft", ref: null });
     if (op === "try" && this.refuses && this.refusesTrial) return json(this.refuses, 409);
     if (op === "stuck" && d.status === "paying" && d.ref === body!.ref) Object.assign(d, { stuck: d.stuck ?? new Date().toISOString(), why: body!.why });
+    if (op === "refused" && d.status === "draft") Object.assign(d, { stuck: d.stuck ?? new Date().toISOString(), why: body!.why });
     if (op === "submit") {
       if (this.refuses) return json(this.refuses, 409);
       const pay = body!.payment as { ref: string } | undefined;
@@ -93,7 +94,7 @@ export class FakeSalesforce {
     const d = this.of(contact), open = d.status === "draft" || d.status === "paying";
     return {
       contactId: this.lie ?? contact, status: d.status, answers: open ? { ...d.answers, _sign: { ip: "leak" } } : {}, files: open ? d.files : [], draftId: open ? DRAFT_ID : null,
-      paymentRef: d.status === "paying" ? d.ref : null, stuckSince: d.stuck ?? null, savedOn: open ? "2026-12-21T20:00:00Z" : null, rev: open ? d.rev ?? null : null, sentOn: d.status === "submitted" ? "2026-12-21T21:00:00Z" : null, again: d.status !== "submitted" && d.again === true,
+      paymentRef: d.status === "paying" ? d.ref : null, stuckSince: d.status === "paying" ? d.stuck ?? null : null, savedOn: open ? "2026-12-21T20:00:00Z" : null, rev: open ? d.rev ?? null : null, sentOn: d.status === "submitted" ? "2026-12-21T21:00:00Z" : null, again: d.status !== "submitted" && d.again === true,
       stage: "staff leak", me: { firstName: contact, lastName: "Example", email: "ann@example.org", phone: null, notes: "staff leak" },
     };
   }

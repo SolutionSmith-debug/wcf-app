@@ -18,8 +18,8 @@ cp .dev.vars.example .dev.vars        # set TOKEN_ENC_KEY and MEMBER_KEY (openss
 npm run db:migrate:local
 npm run dev                            # open http://localhost:5173
 ```
-For the member side, open `/api/member/sample` (someone in a program), `/api/member/sample/new` (new: the intake still to do, no class yet) or `/api/member/sample/supporter` (a
-volunteer or donor), both sample data only, or invite someone from a person's
+For the member side, open `/api/member/sample` (someone in a program), `/api/member/sample/new` (new: the intake still to do, no class yet), `/api/member/sample/supporter` (a
+volunteer or donor) or `/api/member/sample/applicant` (in no program, asked to apply for a service dog), sample data only, or invite someone from a person's
 page and read the code under Systems & Governance > Held emails.
 
 ## Test

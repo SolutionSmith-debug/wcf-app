@@ -6,7 +6,7 @@ import { useMemberRead } from "./parts";
 /** Whether WCF has them in a program. Where Salesforce isn't connected yet, the pages show as they always have, and say so. */
 export function useMe(onEnd: (why: string) => void) {
   const r = useMemberRead(memberApi.me, onEnd);
-  const [off] = useState<MemberMe>({ firstName: null, program: true, outreach: false });
+  const [off] = useState<MemberMe>({ firstName: null, program: true, outreach: false, application: null });
   return { me: r.data ?? (r.problem === "off" ? off : null), down: r.problem === "down", retry: r.retry };
 }
 

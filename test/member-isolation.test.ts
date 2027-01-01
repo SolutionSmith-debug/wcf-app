@@ -2974,8 +2974,8 @@ describe("Test your Zoom, events and volunteering: the member's own, and nothing
   it("a volunteer or donor learns only that they're in no program, and nothing program-only opens for them", async () => {
     const seen = salesforce();
     const a = await join(CONTACT_A, "ann@example.org"), s = await join(CONTACT_S, "sam@example.org");
-    expect(await (await s.go("/api/member/me")).json()).toEqual({ firstName: "Sam", program: false, outreach: false });
-    expect(await (await a.go("/api/member/me")).json()).toEqual({ firstName: "Sam", program: true, outreach: false });
+    expect(await (await s.go("/api/member/me")).json()).toEqual({ firstName: "Sam", program: false, outreach: false, application: null });
+    expect(await (await a.go("/api/member/me")).json()).toEqual({ firstName: "Sam", program: true, outreach: false, application: null });
     for (const p of ["course", "call", "checkin"]) expect(await (await s.go(`/api/member/${p}`)).json(), p).toEqual({ error: "not_in_program" });
     for (const [p, body] of [["call", { about: "class", when: "any" }], ["checkin/draft", { wave: "Baseline", step: 1, answers: {} }], ["checkin/submit", { wave: "Baseline", step: 1, answers: {} }]] as const)
       expect(await s.post(`/api/member/${p}`, body), p).toEqual({ status: 404, body: { error: "not_in_program" } });
