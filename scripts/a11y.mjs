@@ -1073,7 +1073,7 @@ const memberSteps = (t) => [
   ["/staff-access (finding a person's own record, emails under the names)", async () => {
     await t.go("/staff-access?tab=profiles");
     await t.page.locator("button", { hasText: "Add a person" }).first().click();
-    await t.page.getByLabel("Their own record (optional)").fill("sam");
+    await t.page.getByLabel("Their own record (optional)").fill("okafor");
     await t.page.waitForSelector(".profile-edit .found-email");
   }],
   ["/staff-access (a role that is saved on its own)", async () => {
