@@ -116,7 +116,7 @@ export const PRACTICE_SPANS = [4, 8, 13] as const;
 export type PracticeSpan = (typeof PRACTICE_SPANS)[number];
 
 /** state: on the county map, the state whose counties are open, or "all" for the whole country. Null leaves it to the page. */
-export interface VolunteersView { tab: "people" | "hours" | "approve" | "map" | "outreach"; where: "fl" | "us" | "county"; state: string | null; group: string | null; skill: string | null; area: string | null }
+export interface VolunteersView { tab: "people" | "hours" | "approve" | "map" | "outreach" | "add"; where: "fl" | "us" | "county"; state: string | null; group: string | null; skill: string | null; area: string | null }
 
 /** The address of a Volunteers tab with these picked. */
 export function volunteersHref(v: Partial<VolunteersView>): string {
@@ -407,7 +407,7 @@ export function parse(loc: Location): Route {
   if (p === "/volunteers") {
     const tab = q.get("tab"), area = q.get("area"), where = q.get("where");
     return {
-      name: "volunteers", tab: tab === "hours" || tab === "map" || tab === "approve" || tab === "outreach" ? tab : "people", where: where === "us" || where === "county" ? where : "fl",
+      name: "volunteers", tab: tab === "hours" || tab === "map" || tab === "approve" || tab === "outreach" || tab === "add" ? tab : "people", where: where === "us" || where === "county" ? where : "fl",
       state: (where === "county" && /^([A-Z]{2}|all)$/.exec(q.get("state") ?? "")?.[0]) || null,
       group: q.get("group")?.slice(0, 80) || null, skill: q.get("skill")?.slice(0, 80) || null, area: area && isAreaId(area) ? area : null,
     };

@@ -9,7 +9,7 @@ export function PersonPicker({ who, forWhat, onPick }: { who: Picked | null; for
   if (who) return <p className="picked">Volunteer: <strong>{who.name}</strong> <button type="button" className="link-btn" onClick={() => onPick(null)}>Change</button></p>;
   return (
     <PersonFind id={id} label="Find the volunteer" named={`Find the volunteer, ${forWhat}`} rowClass="vol-row"
-      none="Add new volunteers in Salesforce, or as a walk-in at an event.">
+      none="Add someone new under Add someone on the Volunteers page, or as a walk-in at an event.">
       {(p, name) => (
         <>
           <div className="vol-who"><span className="vol-name">{name}</span><span className="row-meta">{[whyFound(p), p.place, p.status].filter(Boolean).join(" · ")}</span></div>

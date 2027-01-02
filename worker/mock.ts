@@ -92,7 +92,21 @@ function seed(): MockOutreach[] {
 
 let store: MockOutreach[] = seed();
 /** Test hook: restore the sample set. */
+let addedPeople: string[] = [];
+/** Someone added on the Volunteers page, until the sample data starts over. */
+export function mockNewPerson(id: string, p: { name: string; email: string; phone: string }): void {
+  PEOPLE[id] = { ...p, city: "", state: "" };
+  addedPeople.push(id);
+}
+export const mockSame = (name: string, email: string | null, phone: string | null): { id: string; name: string; by: "email" | "phone" | "name" }[] =>
+  Object.entries(PEOPLE).flatMap(([id, p]) => {
+    const by = email && p.email.toLowerCase() === email ? "email" as const : phone && p.phone.replace(/\D/g, "") === phone ? "phone" as const : p.name.toLowerCase() === name.toLowerCase() ? "name" as const : null;
+    return by ? [{ id, name: p.name, by }] : [];
+  });
+
 export function resetMock(): void {
+  for (const id of addedPeople) delete PEOPLE[id];
+  addedPeople = [];
   held.clear();
   store = seed();
   sampleStages.clear();
@@ -189,7 +203,7 @@ export function mockPerson(id: string, track: TrackKey | null = null): PersonDat
   const mine = store.filter((o) => o.personId === id).filter(onTrack(track));
   const hasDog = mine.some((o) => o.track === "k9");
   // A donor: nothing on file in a program.
-  const none = id === "003SAMPLE0000031";
+  const none = id === "003SAMPLE0000031" || addedPeople.includes(id);
   // The same days and steps as participants-sample.ts, so the Participants list and a person's page agree.
   const form = { "1": 12, "3": 21, "4": 1, "5": 5 }[id.slice(-1)] ?? 110;
   const inClass = id.endsWith("2"), intake = inClass ? 100 : id.endsWith("1") ? 2 : id.endsWith("3") ? 15 : null;

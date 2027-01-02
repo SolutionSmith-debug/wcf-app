@@ -2,7 +2,7 @@
 // Behaves like WCF_AppEvents closely enough to click through every screen; nothing is saved anywhere.
 
 import { SAMPLE_TYPES, samplePeople } from "./event-signups";
-import { mockSearch } from "./mock";
+import { mockNewPerson, mockSame, mockSearch } from "./mock";
 import type { CheckInMethod, EventDetail, EventPerson, EventsList, EventSummary, HoursLog, VolunteerOptions } from "../src/lib/events-types";
 import type { WorkEntry } from "../src/lib/volunteer-hours";
 
@@ -235,6 +235,16 @@ export function mockWalkIn(eventId: string, w: { firstName: string; lastName: st
   walkIns.push(p);
   checkIn(e, p.id, "Walk-in");
   return mockEvent(eventId, p.id)!;
+}
+
+export function mockAddPerson(w: { firstName: string; lastName: string; email: string | null; phone: string | null; volunteer: boolean; not: string[] }) {
+  const name = `${w.firstName} ${w.lastName}`;
+  const same = mockSame(name, w.email, w.phone).filter((p) => !w.not.includes(p.id) && (p.by !== "name" || w.not.length === 0));
+  if (same.length) return { same };
+  const id = `003SAMPLE${String(200 + ++seq).padStart(7, "0")}`;
+  mockNewPerson(id, { name, email: w.email ?? "", phone: w.phone ?? "" });
+  if (w.volunteer) walkIns.push({ id, first: w.firstName, last: w.lastName, skills: [], availability: [], status: "Active", hours: 0, lastDay: null });
+  return { added: id };
 }
 
 export function mockAddHours(contactId: string, eventId: string, day: string, h: number): HoursLog | { status: 400 | 404; error: string } {

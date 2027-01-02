@@ -65,7 +65,7 @@ export function AppAccount({ personId, name, email, account: first }: { personId
       {s === "invited" && account.reminders && <ReminderLine r={account.reminders} busy={busy} onStep={(x) => void remind(x)} />}
       {approving && <p><strong>Waiting for approval.</strong> {own && <>{account.typedName ?? "Someone"} signed up on {shortDate(account.since)}. </>}{own && account.reason === "other_name" ? "This record has another name. Check that it's the same person." : REVIEW_REASON[account.reason ?? ""] ?? ""}</p>}
       {approving && !others && email && <p>If this is their record, approve it. We&rsquo;ll email a code to {email}, and the account they make with it opens this record.</p>}
-      {own && !others && <p className="hint">If they&rsquo;re someone else, don&rsquo;t approve it here. Add them in Salesforce as a new Contact with the same email address, then send the invitation from their page.</p>}
+      {own && !others && <p className="hint">If they&rsquo;re someone else, don&rsquo;t approve it here. Community relations or an admin can add them as a new person with the same email address, under Add someone on the Volunteers page, and invite them there.</p>}
       {s === "none" && <p className="muted">No account yet.{email ? " The invitation is an email with a code to create one." : " Add an email address in Salesforce to invite them."}</p>}
       {others && (
         <div ref={ref} tabIndex={-1} className="error" role="alert">
