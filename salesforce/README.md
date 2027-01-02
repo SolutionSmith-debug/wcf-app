@@ -629,7 +629,8 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - **WCF_AppGrantAnswers**: `/wcfapp/v1/grant-answers/*`. GET `list`, `now`, `results`, `earlier?key=`; POST `save`, `off`. The Development role (`WCF_AppDevelopment.allowed()`), checked on every call.
 - **WCF_Grant_Answer__c**: one for each version of an answer. `Current_Key__c` is on the newest one only and is unique, so two people can't both save the newest. An earlier version is never changed and nothing is deleted.
   The object is private with no object or field access for anyone, so it is reached only through the class. A Salesforce administrator can still read it.
-- **WCF_GrantFacts**: what `now` answers. Counts only, worked out each time and never saved: the Funder report's own (`WCF_AppDevelopment.Outcomes`) with how many are veterans (never when they, or everyone else served, are 1 to 4),
+- **WCF_GrantFacts**: what `now` answers. Counts only, worked out each time and never saved: the Funder report's own (`WCF_AppDevelopment.Outcomes`) with how many are veterans (never when they, or everyone else served, are 1 to 4;
+  when only everyone else is, `veteransAtLeast` is how many were served less 4, the same whichever of the four it is),
   and the results on the website (`WCF_PublicResults`, below). A part that can't be read is null and the rest still answers.
   `results` is the second part alone: for each area how many people, the averages at intake and at the latest check-in and the share who improved, with how many started, how many also have a dog, the first and last month
   and the median weeks between the two. Nothing for a group under 5, and never one person's score.

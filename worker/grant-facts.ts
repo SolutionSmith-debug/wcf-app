@@ -7,8 +7,7 @@
 // ProPublica is asked for WCF's own public record by its tax ID and hears nothing else, never who asked. Their answer is kept for a day in
 // Cloudflare's cache and nowhere else. Nothing here is logged, because no record is read or changed. Never an agent tool.
 
-import type { OutcomesData } from "../src/lib/development";
-import { FACT_PERIODS, type FactPeriod, type GrantFacts, type PublicReturn, type PublicReturns } from "../src/lib/grant-live";
+import { FACT_PERIODS, type GrantFacts, type PublicReturn, type PublicReturns } from "../src/lib/grant-live";
 import { RESULT_AREAS, resultArea, type ProgramResults, type ProgramResultsPage, type ResultArea, type ResultRow } from "../src/lib/grant-results";
 import { cleanOutcomes, sampleOutcomes } from "./development";
 import { line, list } from "./member-events";
@@ -42,9 +41,9 @@ export function cleanFacts(raw: unknown, today: string): GrantFacts {
     asOf: line(o.asOf, 40), today,
     // A group under 5 never leaves Salesforce. One that did is dropped here.
     counts: counts.every(([, c]) => c) ? Object.fromEntries(counts.map(([k, c]) => {
-      const v = whole(c!.veterans);
-      return [k, { ...cleanOutcomes(c, k), veterans: v !== null && (v === 0 || v >= 5) ? v : null }];
-    })) as Record<FactPeriod, OutcomesData & { veterans: number | null }> : null,
+      const v = whole(c!.veterans), said = v !== null && (v === 0 || v >= 5) ? v : null;
+      return [k, { ...cleanOutcomes(c, k), veterans: said, veteransAtLeast: said === null ? whole(c!.veteransAtLeast, 5) : null }];
+    })) as NonNullable<GrantFacts["counts"]> : null,
     results: o.results ? cleanResults(o.results) : null,
   };
 }
@@ -98,7 +97,7 @@ const SAMPLE_RESULTS = {
 export const sampleProgramResults = (today: string): ProgramResultsPage => cleanProgramResults({ asOf: new Date().toISOString(), results: SAMPLE_RESULTS }, today, true);
 export const sampleFacts = (today: string): GrantFacts => cleanFacts({
   asOf: new Date().toISOString(),
-  counts: FACT_PERIODS.map((k) => ({ ...(sampleOutcomes(k, today) as object), period: k, veterans: k === "all" ? 300 : 96 })),
+  counts: FACT_PERIODS.map((k) => ({ ...(sampleOutcomes(k, today) as object), period: k, ...(k === "ytd" ? { veterans: null, veteransAtLeast: 127 } : { veterans: k === "all" ? 300 : 96 }) })),
   results: SAMPLE_RESULTS,
 }, today);
 export const sampleReturns = (today: string): PublicReturns => {

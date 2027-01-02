@@ -12,8 +12,8 @@ export type FactPeriod = (typeof FACT_PERIODS)[number];
 /** Counted in Salesforce when the page opened (WCF_GrantFacts). A part that couldn't be counted is null. */
 export interface GrantFacts {
   asOf: string; today: string;
-  /** veterans: people with a military branch on their record; null when a group is too small to say. */
-  counts: Record<FactPeriod, OutcomesData & { veterans: number | null }> | null;
+  /** veterans: people with a military branch on their record; null when a group is too small to say. veteransAtLeast: what can still be said when only the others are. */
+  counts: Record<FactPeriod, OutcomesData & { veterans: number | null; veteransAtLeast: number | null }> | null;
   results: ProgramResults | null;
 }
 /** WCF's tax returns as the public can read them. */
@@ -33,8 +33,11 @@ export function liveAnswers({ facts, returns }: LiveData, today: string): Partia
   const put = (key: string, answer: string, source: string, note: string | null = null) => { out[key] = { answer, source, day: today, note }; };
 
   const last = facts?.counts?.["last-year"];
-  if (last?.veterans) put("served", n(last.veterans), "Salesforce: people served last year with a military branch on their record",
-    `${last.people.served === 1 ? "1 person was" : `${n(last.people.served)} people were`} served in ${Number(today.slice(0, 4)) - 1} in all. The others are first responders, or have no branch on their record.`);
+  const veterans = last?.veterans ? n(last.veterans) : last?.veteransAtLeast ? `At least ${n(last.veteransAtLeast)}` : null;
+  if (last && veterans) put("served", veterans, "Salesforce: people served last year with a military branch on their record",
+    `${last.people.served === 1 ? "1 person was" : `${n(last.people.served)} people were`} served in ${Number(today.slice(0, 4)) - 1} in all. ${last.veterans
+      ? "The others are first responders, or have no branch on their record."
+      : "Fewer than 5 of them have no military branch on their record. The exact number could point to someone, so it isn't said."}`);
   const r = facts?.results;
   if (isMeasured(r)) put("outcomes", shortWords(r), "Participants' check-ins, the same results as on the website", "Each score, how it is measured and a one-page PDF are on the Resiliency results tab.");
   // No years named: their list of figures runs months behind the returns themselves, so "the last three" from it would leave out the newest.
