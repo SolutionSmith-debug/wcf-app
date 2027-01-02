@@ -37,20 +37,32 @@ public without sharing class WCF_GrantFacts {
         for (String period : new List<String>{ 'ytd', 'last-year', 'all' }) {
             WCF_AppDevelopment.Outcomes o = new WCF_AppDevelopment.Outcomes();
             Map<String, Object> r = o.report(period);
-            r.put('veterans', veterans(o.served));
+            Integer n = countVeterans(o.served);
+            r.put('veterans', veterans(n, o.served.size()));
+            r.put('veteransAtLeast', veteransAtLeast(n, o.served.size()));
             out.add(r);
         }
         return out;
     }
 
-    /**
-     * People with a military branch on their record. Null when they, or everyone else who was served, are too few to say: next to how many
-     * were served, the number would point to someone. Everyone else is first responders and people with no service on their record together.
-     */
-    static Integer veterans(Set<Id> who) {
+    /** People with a military branch on their record. */
+    static Integer countVeterans(Set<Id> who) {
         Integer n = 0;
         for (Contact c : [SELECT Branch_or_Service__c FROM Contact WHERE Id IN :who AND Branch_or_Service__c != null]) if (isVeteran(c.Branch_or_Service__c)) n++;
-        return few(n) || few(who.size() - n) ? null : n;
+        return n;
+    }
+    /**
+     * How many of everyone served are veterans. Null when they, or everyone else, are too few to say: next to how many were served, the number
+     * would point to someone. Everyone else is first responders and people with no service on their record together.
+     */
+    @TestVisible static Integer veterans(Integer n, Integer served) { return few(n) || few(served - n) ? null : n; }
+    /**
+     * When only everyone else is too few: the number there are at least, worked out from how many were served and never from who they are. It
+     * says that the others are fewer than MIN_GROUP, which is all that a missing number says too. Null whenever the number itself is said.
+     */
+    @TestVisible static Integer veteransAtLeast(Integer n, Integer served) {
+        Integer least = served - (MIN_GROUP - 1);
+        return few(served - n) && !few(n) && least >= MIN_GROUP ? least : null;
     }
     @TestVisible static Boolean isVeteran(String picked) {
         for (String p : picked.split(';')) if (MILITARY.contains(p)) return true;

@@ -233,7 +233,7 @@ describe("what updates by itself", () => {
     expect(asked).toEqual([{ method: "GET", path: "now", body: null }]);
     expect(text).not.toContain("leak-me");
     expect(d.counts!.ytd.veterans).toBeNull();
-    expect(d.counts!["last-year"]).toMatchObject({ veterans: 44, people: { served: 60, states: 4 } });
+    expect(d.counts!["last-year"]).toMatchObject({ veterans: 44, veteransAtLeast: null, people: { served: 60, states: 4 } });
     expect(d.results!.areas.map((x) => x.key)).toEqual(["ptsd", "wellbeing"]);
     expect(await log()).toEqual([]);
   });
@@ -245,6 +245,15 @@ describe("what updates by itself", () => {
     const l = liveAnswers({ ...NONE, facts: facts() }, TWENTY6);
     expect(l.served).toMatchObject({ answer: "44", day: TWENTY6, note: `60 people were served in ${THIS_YEAR - 1} in all. The others are first responders, or have no branch on their record.` });
     expect(l.outcomes!.answer).toBe(shortWords(facts().results as Measured));
+  });
+  it("says how many at least when only the others are too few to count, and never both", () => {
+    const counts = (last: Record<string, unknown>) => facts({ counts: FACTS.counts.map((c) => (c.period === "last-year" ? { ...c, ...last } : c)) });
+    const least = counts({ veterans: null, veteransAtLeast: 56 }), l = liveAnswers({ ...NONE, facts: least }, TWENTY6);
+    expect(least.counts!["last-year"]).toMatchObject({ veterans: null, veteransAtLeast: 56 });
+    expect(l.served!.answer).toBe("At least 56");
+    expect(l.served!.note).toBe(`60 people were served in ${THIS_YEAR - 1} in all. Fewer than 5 of them have no military branch on their record. The exact number could point to someone, so it isn't said.`);
+    expect(counts({ veterans: 44, veteransAtLeast: 40 }).counts!["last-year"].veteransAtLeast).toBeNull();
+    for (const odd of [4, 0, -1, 7.5, "56", undefined]) expect(liveAnswers({ ...NONE, facts: counts({ veterans: null, veteransAtLeast: odd }) }, TWENTY6).served, String(odd)).toBeUndefined();
   });
   it("links the public tax returns without naming years, because their list of figures runs behind the returns", () => {
     const l = liveAnswers({ ...NONE, returns: { page: "https://x.example", returns: [{ year: 2024, revenue: 800 }] } }, TWENTY6);

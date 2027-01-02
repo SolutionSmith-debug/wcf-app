@@ -72,9 +72,10 @@ export function YearFiguresTable({ years, today, onSaved }: { years: YearShown[]
 }
 
 type Counted = NonNullable<GrantFacts["counts"]>["all"];
-const COUNTED: { label: string; of: (o: Counted) => number | null }[] = [
+/** least: what is said when the number itself can't be. */
+const COUNTED: { label: string; of: (o: Counted) => number | null; least?: (o: Counted) => number | null }[] = [
   { label: "People served in a program", of: (o) => o.people.served },
-  { label: "Veterans among them", of: (o) => o.veterans },
+  { label: "Veterans among them", of: (o) => o.veterans, least: (o) => o.veteransAtLeast },
   { label: "People who finished a Resiliency class", of: (o) => o.resiliency.finished },
   { label: "Dogs placed with a handler", of: (o) => o.serviceDog.placements },
 ];
@@ -90,12 +91,16 @@ export function CountedNow({ facts }: { facts: GrantFacts }) {
       <h3>Counted from Salesforce</h3>
       <p><span className="tag">Updates by itself</span> <span className="row-meta">{etTime(facts.asOf)}</span></p>
       <p className="hint">The same counts as on the Funder report. They hold only what is recorded in Salesforce. A veteran is someone with a military branch on their record.</p>
-      {cols.some((c) => c.o.veterans === null) && <p className="hint">Where it says &ldquo;Not known&rdquo;, the veterans or everyone else are fewer than 5, and a number that small could point to someone.</p>}
+      {cols.some((c) => c.o.veteransAtLeast !== null) && <p className="hint">Where it says &ldquo;At least&rdquo;, fewer than 5 of the people served have no military branch on their record. The exact number could point to someone, so it isn&rsquo;t said.</p>}
+      {cols.some((c) => c.o.veterans === null && c.o.veteransAtLeast === null) && <p className="hint">Where it says &ldquo;Not known&rdquo;, the veterans or everyone else are fewer than 5, and a number that small could point to someone.</p>}
       <table className="dtable ga-table">
         <caption className="sr-only">Counted from Salesforce</caption>
         <thead><tr><th scope="col">Count</th>{cols.map((c) => <th key={c.y} scope="col">{c.y}</th>)}</tr></thead>
         <tbody>
-          {COUNTED.map((l) => <tr key={l.label}><th scope="row">{l.label}</th>{cols.map((c) => <td key={c.y} data-label={c.y}><Num n={l.of(c.o)} what={`${l.label}, ${c.y}`} show={count} /></td>)}</tr>)}
+          {COUNTED.map((l) => <tr key={l.label}><th scope="row">{l.label}</th>{cols.map((c) => {
+            const what = `${l.label}, ${c.y}`, least = l.least?.(c.o) ?? null, words = least === null ? "" : `At least ${count(least)}`;
+            return <td key={c.y} data-label={c.y}>{words ? <CopyButton look="number" text={words} what={`: ${what}`}>{words}</CopyButton> : <Num n={l.of(c.o)} what={what} show={count} />}</td>;
+          })}</tr>)}
         </tbody>
       </table>
     </div>
