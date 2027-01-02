@@ -20,7 +20,7 @@ import { maybeSaved, saveOnce } from "./save-once";
 import type { ApprovalAsk, ApprovalQueue, ApprovalRequest } from "./approvals-types";
 import type { MergeAsk, MergeOne, MergePair, MergePerson } from "./merge-types";
 import type { AccessCheck, BoardCycle, BoardOverview, BoardRoles, Register, Roster } from "./board-types";
-import type { AddressCheck, FindData, SinceData, StageRules, TimelineData } from "./tools-types";
+import type { AddressCheck, CloseWhy, FindData, SinceData, StageRules, TimelineData } from "./tools-types";
 import type { StaffPractice } from "./practice";
 import type { AttendanceData } from "./attendance-types";
 import type { StoreData, StoreOrder } from "./store";
@@ -253,8 +253,8 @@ export const api = {
   sinceSeen: () => req<{ ok: true }>("/api/tools/since/seen", { method: "POST" }),
   timeline: (personId: string) => req<TimelineData>(`/api/tools/timeline/${encodeURIComponent(personId)}`),
   stageRules: () => req<StageRules>("/api/tools/k9-stage"),
-  moveStage: (programId: string, stage: string, reason: string) =>
-    req<K9Data>(`/api/tools/k9-stage/${encodeURIComponent(programId)}`, { method: "POST", body: JSON.stringify({ stage, reason }) }),
+  moveStage: (programId: string, stage: string, reason: string, why?: CloseWhy) =>
+    req<K9Data>(`/api/tools/k9-stage/${encodeURIComponent(programId)}`, { method: "POST", body: JSON.stringify({ stage, reason, ...(why ? { why } : {}) }) }),
   dogReview: (programId: string) => req<DogReview>(`/api/dog-review/${encodeURIComponent(programId)}`),
   /** Each opening is written to the activity log. */
   dogHealth: (programId: string) => req<DogHealth>(`/api/dog-review/${encodeURIComponent(programId)}/health`),

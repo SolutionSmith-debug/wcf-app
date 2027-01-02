@@ -322,14 +322,26 @@ public with sharing class WCF_AppViews {
         } catch (Exception e) { refs = null; }
 
         Map<String, Integer> byStage = new Map<String, Integer>();
-        List<Object> open = new List<Object>();
+        List<Object> open = new List<Object>(), closed = new List<Object>();
+        // Why one was closed in the app, from the move itself: which of the choices, never the note. Newest first, so the last close counts.
+        Map<String, String> closedWhy = new Map<String, String>();
+        try {
+            String closes = WCF_AppTools.STAGE_TASK + ': % to ' + WCF_AppTools.CLOSED + ' (%';
+            for (Task t : [SELECT Subject, Description FROM Task WHERE Subject LIKE :closes WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 1000]) {
+                String ref = t.Subject.substringAfterLast('(').removeEnd(')');
+                if (closedWhy.containsKey(ref)) continue;
+                closedWhy.put(ref, null);
+                for (String k : WCF_AppTools.CLOSE_WHY.keySet()) if (t.Description != null && t.Description.startsWith(WCF_AppTools.CLOSE_WHY.get(k) + ': ')) closedWhy.put(ref, k);
+            }
+        } catch (Exception e) { closedWhy.clear(); }
         for (WCF_Program__c p : apps) {
             String st = String.isBlank(p.Service_Dog_Stage__c) ? '(no stage)' : p.Service_Dog_Stage__c;
             byStage.put(st, (byStage.containsKey(st) ? byStage.get(st) : 0) + 1);
-            if (WCF_ServiceDogReport.CLOSED_STAGES.contains(st)) continue;
+            Boolean done = WCF_ServiceDogReport.CLOSED_STAGES.contains(st);
             DateTime sub = WCF_ServiceDogReport.submitted(p);
             WCF_Outreach__c o = latest.get(p.Contact__c);
-            open.add(new Map<String, Object>{
+            (done ? closed : open).add(new Map<String, Object>{
+                'why' => st == WCF_AppTools.CLOSED ? closedWhy.get(p.Name) : null,
                 'id' => p.Id, 'ref' => p.Name, 'personId' => p.Contact__c,
                 'name' => p.Contact__r == null ? 'Unknown person' : p.Contact__r.Name, 'stage' => st,
                 'submittedOn' => sub == null ? null : ymd(WCF_AppReports.dayEt(sub)),
@@ -350,6 +362,7 @@ public with sharing class WCF_AppViews {
             stages.add(new Map<String, Object>{ 'stage' => s, 'count' => byStage.get(s), 'closed' => WCF_ServiceDogReport.CLOSED_STAGES.contains(s) });
         out.put('stages', stages);
         out.put('open', open);
+        out.put('closed', closed);
         out.put('total', apps.size());
         return out;
     }

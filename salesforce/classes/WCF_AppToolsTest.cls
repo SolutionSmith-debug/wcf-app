@@ -285,7 +285,7 @@ private class WCF_AppToolsTest {
     @IsTest static void movesAStageWithAReason() {
         Map<String, Object> rules = call('GET', 'stage', null, null);
         System.assertEquals(true, rules.get('canMove'));
-        System.assertEquals(new List<Object>{ 'Interview', 'Board Review', 'Approved/Placed' }, rules.get('to'));
+        System.assertEquals(new List<Object>{ 'Registration Started', 'Application Submitted', 'Fee Paid', 'Interview', 'Board Review', 'Approved/Placed', 'Withdrawn' }, rules.get('to'));
 
         Id pid = programOf('ToolsDan');
         Map<String, Object> r = call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Interview', 'reason' => '  Fee in;\n set the interview ' });
@@ -315,9 +315,10 @@ private class WCF_AppToolsTest {
         System.assertEquals(200, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Interview', 'reason' => 'Again' }).get('_status'));
         System.assertEquals(1, [SELECT COUNT() FROM Task WHERE Subject LIKE 'Service dog stage moved%']);
 
-        // Only review stages, a real reason, and only applications in review.
+        // Only the app's stages, a real reason, and only a step that fits.
         System.assertEquals(400, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Declined', 'reason' => 'Declined' }).get('_status'));
-        System.assertEquals(400, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Application Submitted', 'reason' => 'Back' }).get('_status'));
+        System.assertEquals(400, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Withdrawn', 'reason' => 'No why' }).get('_status'));
+        System.assertEquals(400, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Board Review', 'why' => 'resolved', 'reason' => 'Not a close' }).get('_status'));
         System.assertEquals(400, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Board Review', 'reason' => 'ok' }).get('_status'));
         System.assertEquals(400, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Board Review', 'reason' => 'x'.repeat(501) }).get('_status'));
         System.assertEquals(409, call('POST', 'stage', null,
@@ -325,12 +326,82 @@ private class WCF_AppToolsTest {
         System.assertEquals(400, call('POST', 'stage', null, new Map<String, Object>{ 'id' => contactOf('ToolsDan'), 'stage' => 'Interview', 'reason' => 'Wrong id' }).get('_status'));
         System.assertEquals(400, call('POST', 'stage', null, null).get('_status'));
 
-        // Approving is what opens the dog pages for them (WCF_Training.mayTrain), and it can't be taken back here.
+        Test.startTest();   // its own share of queries
+        // Approving is what opens the dog pages for them (WCF_Training.mayTrain), and moving back closes them again.
         System.assertEquals(false, WCF_Training.isApproved(contactOf('ToolsDan')));
         System.assertEquals(200, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => WCF_Training.APPROVED, 'reason' => 'The board said yes' }).get('_status'));
         System.assertEquals(true, WCF_Training.isApproved(contactOf('ToolsDan')));
         System.assertEquals(1, [SELECT COUNT() FROM Task WHERE Subject LIKE 'Service dog stage moved: Interview to Approved/Placed%' AND WhoId = :contactOf('ToolsDan')]);
-        System.assertEquals(409, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Interview', 'reason' => 'Back again' }).get('_status'));
+        System.assertEquals(409, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Withdrawn', 'why' => 'resolved', 'reason' => 'Not from here' }).get('_status'));
+        System.assertEquals(200, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Interview', 'reason' => 'Back again' }).get('_status'));
+        System.assertEquals(false, WCF_Training.isApproved(contactOf('ToolsDan')));
+        Test.stopTest();
+    }
+
+    /** Seth, Jan 2 2027: back as well as forward, and nobody is emailed. Entering "Fee Paid" any other way opens a follow-up and emails them. */
+    @IsTest static void movesBackWithoutTellingAnyone() {
+        Id pid = programOf('ToolsDan'), cid = contactOf('ToolsDan');
+        update new Contact(Id = cid, Interest_Status__c = null);
+        System.assertEquals(200, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Interview', 'reason' => 'On it goes' }).get('_status'));
+        Integer before = [SELECT COUNT() FROM WCF_Outreach__c WHERE Contact__c = :cid];
+        WCF_ServiceDogPipeline.runJobInTests = true;
+        Test.startTest();
+        System.assertEquals(200, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Fee Paid', 'reason' => 'Too soon' }).get('_status'));
+        System.assertEquals(0, Limits.getQueueableJobs(), 'nothing waits to email them');
+        System.assertEquals(false, WCF_ProgramRemoval.applying, 'quiet for this move only');
+        // Someone who never started Resiliency would get its email at this one stage, so it is refused.
+        Map<String, Object> no = call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Application Submitted', 'reason' => 'Further back' });
+        System.assertEquals(409, no.get('_status'));
+        System.assertEquals('would_email', no.get('error'));
+        Test.stopTest();
+        System.assertEquals(before, [SELECT COUNT() FROM WCF_Outreach__c WHERE Contact__c = :cid]);
+        System.assertEquals('Fee Paid', [SELECT Service_Dog_Stage__c FROM WCF_Program__c WHERE Id = :pid].Service_Dog_Stage__c);
+        update new Contact(Id = cid, Interest_Status__c = 'Awaiting Cohort');
+        System.assertEquals(200, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Application Submitted', 'reason' => 'Further back' }).get('_status'));
+    }
+
+    /** Closing keeps the record, ends the service dog follow-up (and with it the "We tried to reach you" emails), and can be undone. */
+    @IsTest static void closesAnOldOneAndPutsItBack() {
+        Id pid = programOf('ToolsDan'), cid = contactOf('ToolsDan');
+        Id fu = [SELECT Id FROM WCF_Outreach__c WHERE Contact__c = :cid AND Reason__c = 'Service Dog Application' LIMIT 1].Id;
+        update new WCF_Outreach__c(Id = fu, Status__c = 'Unable to Reach', Last_Update_On__c = System.now());
+        System.assertEquals('emailing', [SELECT Retry_State__c FROM WCF_Outreach__c WHERE Id = :fu].Retry_State__c);
+        WCF_Outreach__c risk = new WCF_Outreach__c(Contact__c = cid, Reason__c = 'High-Risk Result', Status__c = 'Pending Outreach', Opened_On__c = System.now());
+        insert risk;
+
+        Map<String, Object> r = call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Withdrawn', 'why' => 'unreached', 'reason' => 'Called in May and June' });
+        System.assertEquals(200, r.get('_status'));
+        Map<String, Object> row;
+        for (Object o : (List<Object>) r.get('closed')) if ((Id) ((Map<String, Object>) o).get('id') == pid) row = (Map<String, Object>) o;
+        System.assertEquals('unreached', row.get('why'));
+        for (Object o : (List<Object>) r.get('open')) System.assertNotEquals(pid, (Id) ((Map<String, Object>) o).get('id'));
+        Task t = [SELECT Subject, Description FROM Task WHERE WhoId = :cid AND Subject LIKE 'Service dog stage moved: Fee Paid to Withdrawn%'];
+        System.assertEquals('Couldn\u2019t reach them: Called in May and June', t.Description);
+        WCF_Outreach__c o = [SELECT Status__c, Retry_State__c, Log__c FROM WCF_Outreach__c WHERE Id = :fu];
+        System.assertEquals('Closed - Removed', o.Status__c);
+        System.assertEquals(null, o.Retry_State__c);
+        System.assert(!o.Log__c.contains('May and June'), 'the note is kept once, on the move');
+        System.assertEquals('Pending Outreach', [SELECT Status__c FROM WCF_Outreach__c WHERE Id = :risk.Id].Status__c, 'a high-risk follow-up is still owed');
+        Test.startTest();
+        // They can apply again: nothing holds a new application back.
+        WCF_Program__c again = new WCF_Program__c(Contact__c = cid, Program_Type__c = WCF_ServiceDogPipeline.DOG_TYPE, Service_Dog_Stage__c = 'Registration Started');
+        insert again;
+        System.assertEquals('Registration Started', [SELECT Service_Dog_Stage__c FROM WCF_Program__c WHERE Id = :again.Id].Service_Dog_Stage__c);
+
+        System.assertEquals(200, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Interview', 'reason' => 'They called back' }).get('_status'));
+        System.assertEquals('Interview', [SELECT Service_Dog_Stage__c FROM WCF_Program__c WHERE Id = :pid].Service_Dog_Stage__c);
+        // One that was never sent can be closed too.
+        System.assertEquals(200, call('POST', 'stage', null, new Map<String, Object>{ 'id' => programOf('ToolsReg'), 'stage' => 'Withdrawn', 'why' => 'deleted', 'reason' => 'A duplicate' }).get('_status'));
+        Test.stopTest();
+    }
+
+    @IsTest static void leavesARemovalMadeInSalesforceAlone() {
+        Id pid = programOf('ToolsDan');
+        insert new WCF_Program_Removal__c(Contact__c = contactOf('ToolsDan'), WCF_Program__c = pid, Program__c = WCF_ProgramRemoval.DOG, Outcome__c = 'Withdrew',
+            Reason__c = 'Asked to leave the program', Note__c = 'Test removal');
+        Map<String, Object> r = call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Interview', 'reason' => 'Back in' });
+        System.assertEquals(409, r.get('_status'));
+        System.assertEquals('removed', r.get('error'));
     }
 
     @IsTest static void binderAddressForTheCheck() {

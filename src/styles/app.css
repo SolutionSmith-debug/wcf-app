@@ -1183,6 +1183,7 @@ dialog.find::backdrop { background: rgba(0, 0, 0, .6); }
 .move-row td::before, .dtable td.move-cell::before { content: none !important; }
 .move-form fieldset { margin: 4px 0 8px; display: flex; flex-direction: column; gap: 10px; }
 .move-form .note { max-width: 560px; }
+.move-label { margin: 0 0 6px; font-weight: 700; }
 
 /* binders: USPS address check */
 .usps { margin-top: 4px; }

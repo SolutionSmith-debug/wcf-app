@@ -51,11 +51,25 @@ export interface TimelineData {
   hidden: string[];
 }
 
-/** Where an applicant can be moved from the Service Dog board, and from which stages. */
-export const STAGE_TO = ["Interview", "Board Review", "Approved/Placed"] as const;
 /** The stage that says yes. It has its own button on the application, never a choice in a list of moves. */
 export const APPROVED = "Approved/Placed";
-export const STAGE_FROM = ["Application Submitted", "Fee Paid", "Interview", "Board Review"] as const;
+/** Closed without a decision (Seth, Jan 2 2027). Salesforce's word for it is Withdrawn; staff read "Closed". Nothing is deleted, and it can be put back. */
+export const CLOSED = "Withdrawn";
+export const STARTED = "Registration Started";
+const REVIEW = ["Application Submitted", "Fee Paid", "Interview", "Board Review"] as const;
+/** Every stage an application can be moved to and from in the app. Which fits which is movesFrom. */
+export const STAGE_TO = [STARTED, ...REVIEW, APPROVED, CLOSED] as const;
+export const STAGE_FROM = [STARTED, ...REVIEW, APPROVED, "Declined", CLOSED] as const;
+/** Why one is closed. The note goes with it on their record. */
+export const CLOSE_WHY = ["resolved", "unreached", "deleted"] as const;
+export type CloseWhy = (typeof CLOSE_WHY)[number];
+/** The same list as WCF_AppTools.movesFrom. One that was never sent can only be closed: moving it on would stop them finishing it. */
+export function movesFrom(stage: string): string[] {
+  if (stage === STARTED) return [CLOSED];
+  if (!(STAGE_FROM as readonly string[]).includes(stage)) return [];
+  const review = (REVIEW as readonly string[]).includes(stage);
+  return [...(stage === CLOSED ? [STARTED] : []), ...REVIEW.filter((s) => s !== stage), ...(review ? [APPROVED, CLOSED] : [])];
+}
 export interface StageRules { canMove: boolean; from: string[]; to: string[] }
 
 /**
