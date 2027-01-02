@@ -326,6 +326,7 @@ private class WCF_AppToolsTest {
         System.assertEquals(400, call('POST', 'stage', null, new Map<String, Object>{ 'id' => contactOf('ToolsDan'), 'stage' => 'Interview', 'reason' => 'Wrong id' }).get('_status'));
         System.assertEquals(400, call('POST', 'stage', null, null).get('_status'));
 
+        Test.startTest();   // its own share of queries
         // Approving is what opens the dog pages for them (WCF_Training.mayTrain), and moving back closes them again.
         System.assertEquals(false, WCF_Training.isApproved(contactOf('ToolsDan')));
         System.assertEquals(200, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => WCF_Training.APPROVED, 'reason' => 'The board said yes' }).get('_status'));
@@ -334,6 +335,7 @@ private class WCF_AppToolsTest {
         System.assertEquals(409, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Withdrawn', 'why' => 'resolved', 'reason' => 'Not from here' }).get('_status'));
         System.assertEquals(200, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Interview', 'reason' => 'Back again' }).get('_status'));
         System.assertEquals(false, WCF_Training.isApproved(contactOf('ToolsDan')));
+        Test.stopTest();
     }
 
     /** Seth, Jan 2 2027: back as well as forward, and nobody is emailed. Entering "Fee Paid" any other way opens a follow-up and emails them. */
@@ -380,6 +382,7 @@ private class WCF_AppToolsTest {
         System.assertEquals(null, o.Retry_State__c);
         System.assert(!o.Log__c.contains('May and June'), 'the note is kept once, on the move');
         System.assertEquals('Pending Outreach', [SELECT Status__c FROM WCF_Outreach__c WHERE Id = :risk.Id].Status__c, 'a high-risk follow-up is still owed');
+        Test.startTest();
         // They can apply again: nothing holds a new application back.
         WCF_Program__c again = new WCF_Program__c(Contact__c = cid, Program_Type__c = WCF_ServiceDogPipeline.DOG_TYPE, Service_Dog_Stage__c = 'Registration Started');
         insert again;
@@ -389,6 +392,7 @@ private class WCF_AppToolsTest {
         System.assertEquals('Interview', [SELECT Service_Dog_Stage__c FROM WCF_Program__c WHERE Id = :pid].Service_Dog_Stage__c);
         // One that was never sent can be closed too.
         System.assertEquals(200, call('POST', 'stage', null, new Map<String, Object>{ 'id' => programOf('ToolsReg'), 'stage' => 'Withdrawn', 'why' => 'deleted', 'reason' => 'A duplicate' }).get('_status'));
+        Test.stopTest();
     }
 
     @IsTest static void leavesARemovalMadeInSalesforceAlone() {
