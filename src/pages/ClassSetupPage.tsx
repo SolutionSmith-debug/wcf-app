@@ -9,7 +9,7 @@ import { navigate, onLink } from "../lib/router";
 import { runApi, runErrorText } from "../lib/run-class-api";
 import { useData } from "../lib/useData";
 import { LoadError } from "../components/LoadError";
-import { PersonFind } from "../components/PersonFind";
+import { FoundEmail, PersonFind } from "../components/PersonFind";
 import { Said } from "../components/Said";
 import { JumpTo, Section } from "../components/Section";
 import { AboutFields, TimesFields, aboutWrong, timeWords, timesOf, timesWrong, type AboutTyped, type TimesTyped } from "../components/class-setup/ClassFields";
@@ -340,7 +340,7 @@ function TeacherPanel({ d, c, busy, run }: Panel) {
             </div>
           )}
           <PersonFind id="cs-find" label="Someone else" named="Find a teacher" none="They need a record in Salesforce first.">
-            {(p, name) => <><span>{name}</span><button type="button" className="btn-line" disabled={busy} onClick={() => void pick(p.id, p.name)}>Pick<span className="sr-only"> {p.name}</span></button></>}
+            {(p, name, q) => <><span>{name}<FoundEmail p={p} q={q} place /></span><button type="button" className="btn-line" disabled={busy} onClick={() => void pick(p.id, p.name)}>Pick<span className="sr-only"> {p.name}</span></button></>}
           </PersonFind>
           <p className="form-actions">
             {c.teacher && !c.emails && <button type="button" className="btn-line" disabled={busy} onClick={() => void pick(null, "")}>Nobody for now</button>}

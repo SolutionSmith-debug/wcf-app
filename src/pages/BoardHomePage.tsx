@@ -4,7 +4,7 @@ import { ChatBox, ItemList, MeetingRows, TaskRows, VoteRules } from "../componen
 import { LinkCaution } from "../components/LinkCaution";
 import { LoadError } from "../components/LoadError";
 import { OpButton } from "../components/OpForm";
-import { PersonFind } from "../components/PersonFind";
+import { FoundEmail, PersonFind } from "../components/PersonFind";
 import { PersonLink, Section } from "../components/Section";
 import { Consents, NewItem, PlanMeeting } from "../components/board/RunBoard";
 import { SeatAbout } from "../components/board/SeatAbout";
@@ -115,7 +115,7 @@ function Member({ s, p, on, secretary, reload }: { s: Seat; /** What the board r
         {s.personId && s.open && <SeatAccountLine s={s} on={on && secretary} reload={reload} />}
         {finding && (
           <PersonFind id={`seat-${s.id}`} label={`Find ${s.name} in Salesforce`} none="Nobody found. Try their email address.">
-            {(p) => <OpButton label={`Link ${p.name}`} run={() => save({ contactId: p.id, open: false })} onDone={reload} text={boardErrorText} />}
+            {(p, _name, q) => <><OpButton label={`Link ${p.name}`} run={() => save({ contactId: p.id, open: false })} onDone={reload} text={boardErrorText} /><FoundEmail p={p} q={q} place /></>}
           </PersonFind>
         )}
       </div>

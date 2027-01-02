@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { ApiError, api } from "../lib/api";
 import { NAME_MAX, PIN_WORDS, START_DAYS, plainName, profileWords, type ProfileLogin, type ProfileSaved, type ProfilesData, type StaffProfile } from "../lib/staff-profiles";
 import { TRACK_LABEL } from "../lib/tracks";
-import { PersonFind } from "./PersonFind";
+import { FoundEmail, PersonFind } from "./PersonFind";
 import { Section } from "./Section";
 
 const words = (e: unknown) => (e instanceof ApiError ? profileWords(e.code) : "The app couldn't be reached. Check your connection and try again.");
@@ -125,7 +125,7 @@ function Editor({ login, p, others, onSave, onCancel }: { login: ProfileLogin; p
   const [first, setFirst] = useState(p?.first ?? ""), [last, setLast] = useState(p?.last ?? "");
   /** null: goes along with the last name until someone types one. */
   const [typed, setTyped] = useState<string | null>(p?.signIn ?? null);
-  const [own, setOwn] = useState<{ id: string; name: string } | null>(p?.contactId ? { id: p.contactId, name: "linked" } : null);
+  const [own, setOwn] = useState<{ id: string; name: string; email?: string | null } | null>(p?.contactId ? { id: p.contactId, name: "linked" } : null);
   const [busy, setBusy] = useState(false), [wrong, setWrong] = useState<string | null>(null);
   const uid = p?.id ?? login.id;
   const taken = (s: string) => others.some((o) => o.id !== p?.id && plainName(o.signIn) === plainName(s));
@@ -153,12 +153,12 @@ function Editor({ login, p, others, onSave, onCancel }: { login: ProfileLogin; p
         {field("signin", "Sign-in name", signIn, setTyped, "Their last name. When two people share one, add a first initial, like Smith A.")}
       </form>
       {p?.me ? null : own ? (
-        <p>Own record: <strong>{own.name}</strong> <button type="button" className="link-btn" onClick={() => setOwn(null)}>Unlink</button></p>
+        <p>Own record: <strong>{own.name}</strong>{own.email && <span className="muted"> ({own.email})</span>} <button type="button" className="link-btn" onClick={() => setOwn(null)}>Unlink</button></p>
       ) : (
         <>
           <p className="hint">If they are also a participant or a volunteer, link their own record. The app then keeps it closed to them on the staff side.</p>
           <PersonFind id={`${uid}-find`} label="Their own record (optional)" named="Find their own record" none="Leave it out if they have none.">
-            {(x, name) => <button type="button" className="link-btn" onClick={() => setOwn({ id: x.id, name: x.name })}>{name}</button>}
+            {(x, name, q) => <><button type="button" className="link-btn" onClick={() => setOwn({ id: x.id, name: x.name, email: x.email })}>{name}</button><FoundEmail p={x} q={q} place /></>}
           </PersonFind>
         </>
       )}

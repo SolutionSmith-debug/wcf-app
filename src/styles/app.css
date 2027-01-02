@@ -470,6 +470,7 @@ details[open] > summary:not(:has(h2, h3)) { margin-bottom: 8px; }
 .work-main > .work-name { align-self: flex-start; margin-bottom: 3px; }
 @media (max-width: 560px) { :is(.work-row, .today-row) .work-name { min-height: 44px; } }
 .row-meta { font-size: 14px; color: var(--muted); }
+.found-email { display: block; flex-basis: 100%; overflow-wrap: anywhere; }
 .row-note, .link-caution { flex-basis: 100%; font-size: 14px; }
 .link-caution { margin: 2px 0 6px; }
 .tag { display: inline-block; font-size: 12px; font-weight: 700; line-height: 1.3; border: 1px solid var(--edge); border-radius: var(--r1); padding: 2px 7px; }

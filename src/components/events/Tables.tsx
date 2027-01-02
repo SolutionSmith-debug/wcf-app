@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { planErrorText } from "../../lib/event-plan-api";
 import { PLAN_MAX as MAX, atTable, type PlanGuest, type PlanPerson, type PlanSave, type PlanTable } from "../../lib/event-plan";
 import { OpForm, type Field } from "../OpForm";
-import { PersonFind, whyFound } from "../PersonFind";
+import { FoundEmail, PersonFind, whyFound } from "../PersonFind";
 import { Section } from "../Section";
 import { Face } from "./EventTabs";
 import { Adder, Remove } from "./PlanParts";
@@ -108,9 +108,9 @@ export function AddGuest({ t }: { t: Tools }) {
   return (
     <Section id="ep-add" title="Add someone" hint="Someone added from Salesforce joins the event's sign-up list too.">
       <PersonFind id={id} label="Find a person" none="Add just their name below." rowClass="ep-row">
-        {(x, name) => (
+        {(x, name, q) => (
           <>
-            <div><strong>{name}</strong><span className="row-meta">{[whyFound(x), x.place].filter(Boolean).join(" · ")}</span></div>
+            <div><strong>{name}</strong><FoundEmail p={x} q={q} /><span className="row-meta">{[whyFound(x), x.place].filter(Boolean).join(" · ")}</span></div>
             {here.has(x.id) ? <span className="row-meta">Already on this event</span> : <button type="button" className="btn-line" disabled={t.busy} onClick={() => t.tap({ what: "seat", personId: x.id, tableId: null, seat: null }, `${x.name} is on the event.${t.p.large ? " Give them a table under \"No table yet\"." : ""}`)}>Add<span className="sr-only"> {x.name}</span></button>}
           </>
         )}

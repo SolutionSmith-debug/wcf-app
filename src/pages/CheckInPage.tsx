@@ -6,7 +6,7 @@ import { onLink } from "../lib/router";
 import { EventTabs, Face, useEventPhotos } from "../components/events/EventTabs";
 import { LoadError } from "../components/LoadError";
 import { useData } from "../lib/useData";
-import { PersonFind, whyFound } from "../components/PersonFind";
+import { FoundEmail, PersonFind, whyFound } from "../components/PersonFind";
 import { PersonLink, Section } from "../components/Section";
 import "../styles/events.css";
 import { Filter } from "../components/Filter";
@@ -316,10 +316,11 @@ function WalkIns({ d, busy, act, children }: { d: EventDetail; busy: string | nu
   return (
     <Section id="walk-ins" title="Someone not on the list" hint="Search first, so nobody gets a second Salesforce record.">
       <PersonFind id="walkin-q" label="Find a person" none="Add them below." rowClass="vol-row">
-        {(p, name) => (
+        {(p, name, q) => (
           <>
             <div className="vol-who">
               <span className="vol-name">{name}</span>
+              <FoundEmail p={p} q={q} />
               <span className="row-meta">{[whyFound(p), p.place, p.status].filter(Boolean).join(" · ")}</span>
             </div>
             <div className="vol-acts">
