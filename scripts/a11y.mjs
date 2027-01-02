@@ -439,7 +439,19 @@ const memberSteps = (t) => [
   }],
   ["/service-dog (move stage form)", async () => {
     await t.go("/service-dog");
-    await t.page.click("button:has-text('Move stage')");
+    await t.page.click("button:has-text('Move or close')");
+    await t.page.waitForSelector(".move-form textarea");
+  }],
+  ["/service-dog (closing an application, without a note yet)", async () => {
+    await t.go("/service-dog");
+    await t.page.click("button:has-text('Move or close')");
+    await t.page.click(".move-form label:has-text('reach them')");
+    await t.page.click(".move-form .btn-stop");
+    await t.page.waitForSelector(".move-form .error");
+  }],
+  ["/service-dog?stage=Withdrawn (putting one back)", async () => {
+    await t.go("/service-dog?stage=Withdrawn");
+    await t.page.click("button:has-text('Put back')");
     await t.page.waitForSelector(".move-form textarea");
   }],
   ["/resiliency (USPS address check)", async () => {
