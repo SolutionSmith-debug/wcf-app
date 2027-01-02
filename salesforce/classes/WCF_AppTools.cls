@@ -24,17 +24,33 @@
  */
 @RestResource(urlMapping='/wcfapp/v1/tools/*')
 global with sharing class WCF_AppTools {
+    static final String STARTED = 'Registration Started', SENT = 'Application Submitted', PAID = 'Fee Paid', DECLINED = 'Declined';
+    /** Closed without a decision. Nothing is deleted: the record, its answers and files stay, and it can be put back. */
+    public static final String CLOSED = 'Withdrawn';
+    /** The steps of a review, in order. */
+    static final List<String> REVIEW = new List<String>{ SENT, PAID, 'Interview', 'Board Review' };
     /**
-     * Where an applicant can be moved in the app: the review steps, and approved (Seth, Dec 31 2026, on a card: "Service dog staff and admins").
-     * Approving opens the dog pages for them in the member app (WCF_Training.isApproved) and emails nobody. Declining stays in Salesforce.
+     * Where an application can go in the app: forward or back among the review steps, approved (Seth, Dec 31 2026, on a card: "Service dog
+     * staff and admins"), or closed (Seth, Jan 2 2027: "forward or backwards in the stage and also mark as deleted or resolved").
+     * Nobody is emailed about any of it. Approving opens the dog pages for them in the member app (WCF_Training.isApproved); moving back from
+     * it closes them again. Declining stays in Salesforce, and so does Disqualified. movesFrom() says which fits which stage.
      */
-    public static final List<String> MOVE_TO = new List<String>{ 'Interview', 'Board Review', WCF_Training.APPROVED };
-    /**
-     * Submitted applications still in review. Not "Registration Started" (the applicant hasn't sent it). Never INTO
-     * "Application Submitted" or "Fee Paid": entering those sends the applicant a confirmation and opens outreach
-     * (WCF_ServiceDogPipeline). Closed stages are decisions; Disqualified and Withdrawn go through the removal feature.
-     */
-    public static final List<String> MOVE_FROM = new List<String>{ 'Application Submitted', 'Fee Paid', 'Interview', 'Board Review' };
+    public static final List<String> MOVE_TO = new List<String>{ STARTED, SENT, PAID, 'Interview', 'Board Review', WCF_Training.APPROVED, CLOSED };
+    public static final List<String> MOVE_FROM = new List<String>{ STARTED, SENT, PAID, 'Interview', 'Board Review', WCF_Training.APPROVED, DECLINED, CLOSED };
+    /** Why one was closed, as it starts the note on their record. The list of closed ones reads it back. */
+    public static final Map<String, String> CLOSE_WHY = new Map<String, String>{ 'resolved' => 'Resolved', 'unreached' => 'Couldn\u2019t reach them',
+        'deleted' => 'Deleted (a duplicate, a test or not a real application)' };
+
+    /** The same list as movesFrom in the app's tools-types.ts. One that was never sent can only be closed: moving it on would stop them finishing it. */
+    public static List<String> movesFrom(String stage) {
+        List<String> out = new List<String>();
+        if (!MOVE_FROM.contains(stage)) return out;
+        if (stage == STARTED) return new List<String>{ CLOSED };
+        if (stage == CLOSED) out.add(STARTED);
+        for (String s : REVIEW) if (s != stage) out.add(s);
+        if (REVIEW.contains(stage)) { out.add(WCF_Training.APPROVED); out.add(CLOSED); }
+        return out;
+    }
     /** Subject of the Task that records a move and its reason. The timeline and "since" read it back. */
     public static final String STAGE_TASK = 'Service dog stage moved';
     public static final String READY = 'Ready to Mail';
@@ -392,7 +408,7 @@ global with sharing class WCF_AppTools {
                     if (onTrack || internal(subj)) continue;
                     events.add(new Entry(atTime(t.CreatedDate), 'email', 'Email sent: ' + subj.removeStart('Email: ').left(200), null, null));
                 } else if (subj.startsWith(STAGE_TASK)) {
-                    events.add(new Entry(atTime(t.CreatedDate), 'dog', subj.left(200), t.Description == null ? null : t.Description.left(500),
+                    events.add(new Entry(atTime(t.CreatedDate), 'dog', subj.left(200), t.Description == null ? null : t.Description.left(600),
                         t.CreatedBy == null ? null : t.CreatedBy.Name));
                 }
             }
@@ -473,7 +489,8 @@ global with sharing class WCF_AppTools {
         Id pid = toId(body.get('id') instanceof String ? (String) body.get('id') : null, WCF_Program__c.SObjectType);
         String stage = body.get('stage') instanceof String ? (String) body.get('stage') : null;
         String reason = body.get('reason') instanceof String ? ((String) body.get('reason')).replaceAll('[\\x00-\\x1F\\x7F]', ' ').normalizeSpace() : '';
-        if (pid == null || !MOVE_TO.contains(stage) || reason.length() < 3 || reason.length() > 500) { send(400, err('bad_request')); return; }
+        String why = body.get('why') instanceof String ? (String) body.get('why') : null;
+        if (pid == null || !MOVE_TO.contains(stage) || (stage == CLOSED) != CLOSE_WHY.containsKey(why) || (stage != CLOSED && body.containsKey('why')) || reason.length() < 3 || reason.length() > 500) { send(400, err('bad_request')); return; }
         if (!canMove()) { send(403, err('forbidden')); return; }
         List<WCF_Program__c> ps = Database.query('SELECT Id, Name, Contact__c, Program_Type__c, Service_Dog_Stage__c FROM WCF_Program__c WHERE Id = :pid LIMIT 1',
             AccessLevel.USER_MODE);
@@ -482,22 +499,66 @@ global with sharing class WCF_AppTools {
         if (!WCF_ServiceDogPipeline.isDog(p) || p.Contact__c == null) { send(400, err('bad_request')); return; }
         if (WCF_AppSafety.isOwn(p.Contact__c)) { send(403, err('own_record')); return; }
         String fromStage = p.Service_Dog_Stage__c;
-        // Someone else moved it meanwhile, or it isn't in review: the page reloads and shows where it is now.
-        if (!MOVE_FROM.contains(fromStage)) { send(409, err('bad_state')); return; }
-        if (fromStage == stage) { send(200, WCF_AppViews.k9()); return; }
+        if (fromStage == stage && MOVE_FROM.contains(stage)) { send(200, WCF_AppViews.k9()); return; }
+        // Someone else moved it meanwhile, or this step doesn't fit where it is: the page reloads and shows where it is now.
+        if (!movesFrom(fromStage).contains(stage)) { send(409, err('bad_state')); return; }
         List<UserRecordAccess> acc = [SELECT RecordId, HasEditAccess FROM UserRecordAccess WHERE UserId = :UserInfo.getUserId() AND RecordId = :pid];
         if (acc.isEmpty() || !acc[0].HasEditAccess) { send(403, err('forbidden')); return; }
+        StageHelp help = new StageHelp();
+        // Taken out of the program in Salesforce: that is undone there, with its own note, or the record would say both.
+        if (fromStage == CLOSED && help.removed(p)) { send(409, err('removed')); return; }
+        if (stage == SENT && help.wouldEmail(p.Contact__c)) { send(409, err('would_email')); return; }
+        if (stage == CLOSED) reason = CLOSE_WHY.get(why) + ': ' + reason;
         Savepoint sp = Database.setSavepoint();
+        // The same quiet WCF_ProgramRemoval uses for its own changes: no "We received your application" email, no new follow-up, and a closed one can open again.
+        Boolean was = WCF_ProgramRemoval.applying;
+        WCF_ProgramRemoval.applying = true;
         try {
             Database.update(new WCF_Program__c(Id = pid, Service_Dog_Stage__c = stage), AccessLevel.USER_MODE);
+            if (stage == CLOSED) help.closeFollowUps(p);
             Database.insert(new Task(WhoId = p.Contact__c, OwnerId = UserInfo.getUserId(), Status = 'Completed', Priority = 'Normal',
                 ActivityDate = WCF_AppApi.todayEt(), Subject = (STAGE_TASK + ': ' + fromStage + ' to ' + stage + ' (' + p.Name + ')').left(255),
                 Description = reason), AccessLevel.USER_MODE);
         } catch (Exception e) {
             Database.rollback(sp);
             throw e;
-        }
+        } finally { WCF_ProgramRemoval.applying = was; }
         send(200, WCF_AppViews.k9());
+    }
+
+    /** What a stage move has to know or settle whatever the person moving it can open. moveStage has checked they may change this application. */
+    without sharing class StageHelp {
+        Boolean removed(WCF_Program__c p) {
+            return [SELECT COUNT() FROM WCF_Program_Removal__c WHERE Contact__c = :p.Contact__c AND Program__c = :WCF_ProgramRemoval.DOG AND Is_Active__c = true
+                AND (WCF_Program__c = null OR WCF_Program__c = :p.Id)] > 0;
+        }
+        /**
+         * Reaching "Application Submitted" starts Resiliency for someone who never was in it, with an email (WCF_ServiceDogResiliencyBridge, which
+         * isn't in this repository). Nobody is emailed from here, so that one step is refused for them. Stricter than the bridge, never looser.
+         */
+        Boolean wouldEmail(Id cid) {
+            Contact c = [SELECT Interest_Status__c FROM Contact WHERE Id = :cid];
+            return String.isBlank(c.Interest_Status__c) || c.Interest_Status__c == 'Unresponsive';
+        }
+        /**
+         * Their service dog follow-ups close with it, so nobody is asked to call them and the emails to people WCF couldn't reach stop.
+         * Not while another application of theirs is open. Every other follow-up, high-risk above all, stays as it is.
+         */
+        void closeFollowUps(WCF_Program__c p) {
+            for (WCF_Program__c x : [SELECT Service_Dog_Stage__c FROM WCF_Program__c WHERE Contact__c = :p.Contact__c AND Is_Service_Dog_Program__c = true AND Id != :p.Id])
+                if (!WCF_ServiceDogReport.CLOSED_STAGES.contains(x.Service_Dog_Stage__c)) return;
+            Id cid = p.Contact__c;
+            String dog = WCF_Outreach.REASON_SERVICE_DOG;
+            List<WCF_Outreach__c> ups = Database.query('SELECT Id, Log__c FROM WCF_Outreach__c WHERE Contact__c = :cid AND Reason__c = :dog AND '
+                + WCF_OutreachRetry.WORK_WHERE + ' FOR UPDATE');
+            for (WCF_Outreach__c o : ups) {
+                o.Status__c = WCF_ProgramRemoval.OUT_CLOSED;
+                o.Last_Update_On__c = System.now();
+                o.Last_Update_By__c = UserInfo.getName().left(80);
+                o.Log__c = WCF_AppApi.withLine(o.Log__c, WCF_Outreach.stamp(System.now()) + ' | ' + UserInfo.getName().left(80) + ' | Closed with their application, ' + p.Name);
+            }
+            update ups;
+        }
     }
 
     // =========================== binder address (for the USPS check) ===========================

@@ -645,6 +645,8 @@ export interface DogApp {
   outreachStatus: string | null; owner: string | null;
   /** How far contacting their references has got; null when this person can't see it. */
   references: ReferenceCounts | null;
+  /** Why it was closed in the app, when it was. Never the note. */
+  why: "resolved" | "unreached" | "deleted" | null;
 }
 
 export interface K9Data {
@@ -654,6 +656,8 @@ export interface K9Data {
   total: number;
   stages: { stage: string; count: number; closed: boolean }[];
   open: DogApp[];
+  /** Decided or closed ones, so a closed one can be found and put back. */
+  closed: DogApp[];
 }
 
 export interface AuditRow {

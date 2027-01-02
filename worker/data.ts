@@ -5,6 +5,7 @@
 // contract (types.ts), so an extra or renamed Salesforce field can never leak through
 // to the browser by accident.
 
+import { CLOSE_WHY } from "./tools-types";
 import { pictureFrom } from "./photo-data";
 import { APEX_BASE, apex, apexFile, SalesforceError } from "./salesforce";
 import { isTrackKey, type TrackKey } from "../src/lib/tracks";
@@ -425,6 +426,7 @@ function cleanDogApp(x: unknown): DogApp {
     stage: str(o.stage, 60), submittedOn: ymdOrNull(o.submittedOn), daysWaiting: intOrNull(o.daysWaiting),
     feePaid: o.feePaid === true, feeWaived: o.feeWaived === true, outreachStatus: strOrNull(o.outreachStatus, 40), owner: strOrNull(o.owner, 120),
     references: refs.total === undefined ? null : { total: n(refs.total), tried: n(refs.tried), confirmed: n(refs.confirmed), concern: n(refs.concern) },
+    why: CLOSE_WHY.find((w) => w === o.why) ?? null,
   };
 }
 
@@ -438,6 +440,7 @@ export function cleanK9(x: unknown): K9Data {
       return { stage: str(r.stage, 60), count: Math.max(0, intOrNull(r.count) ?? 0), closed: r.closed === true };
     }),
     open: arr(o.open).slice(0, 1000).map(cleanDogApp).filter((a) => a.id !== ""),
+    closed: arr(o.closed).slice(0, 1000).map(cleanDogApp).filter((a) => a.id !== ""),
   };
 }
 

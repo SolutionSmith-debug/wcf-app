@@ -6,7 +6,7 @@
 //   POST /since/seen                start "since" from now
 //   GET  /timeline/:id              one person's timeline (Salesforce, plus their app account from D1)
 //   GET  /k9-stage                  may this user move service dog applicants, and from and to which stages
-//   POST /k9-stage/:id         {stage, reason}  move one applicant from the board; answers the Service Dog page
+//   POST /k9-stage/:id         {stage, reason, why when closing}  move or close one application; answers the Service Dog page
 //   POST /address-check/:id         a ready-to-mail binder's address, checked with USPS (nothing is saved)
 //
 // Every answer is re-shaped field by field. The activity log gets stage moves and address checks: who, which record,
@@ -21,7 +21,7 @@ import { mockMyTrack, myTrack } from "./my-track";
 import { apex, OWN_RECORD, SalesforceError } from "./salesforce";
 import { audit, now } from "./session";
 import {
-  SINCE_KEYS, STAGE_FROM, STAGE_TO, TIMELINE_KINDS, TIMELINE_PAGES,
+  CLOSED, CLOSE_WHY, SINCE_KEYS, STAGE_FROM, STAGE_TO, TIMELINE_KINDS, TIMELINE_PAGES,
   type AddressCheck, type FindData, type SinceData, type SinceItem, type SinceKey, type StageRules, type TimelineData, type TimelineEvent,
 } from "./tools-types";
 import { checkAddress, UspsError, verdictFrom, type PlainAddress } from "./usps";
@@ -380,26 +380,30 @@ tools.post("/k9-stage/:id", requireAppWrite, async (c) => {
   const b = await jsonObject(c);
   const stage = STAGE_TO.find((x) => x === b?.stage);
   const reason = line(b?.reason, 1000);
-  if (!b || Object.keys(b).some((k) => k !== "stage" && k !== "reason") || !stage) return c.json({ error: "bad_request" }, 400);
+  const why = CLOSE_WHY.find((x) => x === b?.why);
+  // Closing says why, and only closing does.
+  if (!b || Object.keys(b).some((k) => k !== "stage" && k !== "reason" && k !== "why") || !stage || (stage === CLOSED ? !why : b.why !== undefined)) return c.json({ error: "bad_request" }, 400);
   if (reason.length < REASON_MIN || reason.length > REASON_MAX) return c.json({ error: "bad_reason" }, 400);
   const s = c.get("session");
   const log = (outcome: "ok" | "denied" | "error", detail: string) => audit(c.env, { ...logAs(s), action: "k9.stage", recordId: id, outcome, detail });
   if (useMock(c.env, c.req.url)) {
-    const r = mockMoveStage(id, stage, STAGE_FROM);
+    const r = mockMoveStage(id, stage, why ?? null);
     if (r === "not_found") return c.json({ error: "not_found" }, 404);
     if (r === "bad_state") return c.json({ error: "bad_state" }, 409);
     await log("ok", stage);
     return c.json(r);
   }
   try {
-    const data = cleanK9(await apex<unknown>(c.env, s, "POST", "/tools/stage", undefined, { id, stage, reason }));
+    const data = cleanK9(await apex<unknown>(c.env, s, "POST", "/tools/stage", undefined, { id, stage, reason, ...(why ? { why } : {}) }));
     await log("ok", stage);
     return c.json(data);
   } catch (e) {
     const sf = e instanceof SalesforceError;
     await log(sf && e.code === "forbidden" ? "denied" : "error", sf ? (e.message === OWN_RECORD ? OWN_RECORD : e.code) : "error");
-    // Salesforce answers 409 when the applicant isn't in a review stage any more (someone else moved them).
-    if (sf && e.code === "upstream" && e.message.endsWith("409")) return c.json({ error: "bad_state" }, 409);
+    // Salesforce answers 409 when this step doesn't fit where the application is now (someone else moved it), or is refused with its own reason.
+    if (sf && e.code === "upstream" && e.message.endsWith("409")) {
+      return c.json({ error: e.apexCode === "removed" || e.apexCode === "would_email" ? e.apexCode : "bad_state" }, 409);
+    }
     return handleSfError(c, e);
   }
 });

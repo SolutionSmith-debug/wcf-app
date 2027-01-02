@@ -1,6 +1,8 @@
 // Staff tools (worker/staff-tools.ts): the quick search key, "since you were last here", one timeline per person,
 // service dog stage moves from the board, and the USPS check for binder addresses. Salesforce (WCF_AppTools) decides
 // what each person may see and change; these tests check what the Worker passes on, refuses, sends and logs.
+import { movesFrom } from "../worker/tools-types";
+import { movesFrom as movesFromHere } from "../src/lib/tools-types";
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
@@ -250,16 +252,16 @@ describe("one timeline per person", () => {
 describe("service dog stage moves from the board", () => {
   const k9 = { asOf: "x", available: true, outreachAvailable: true, total: 1, stages: [{ stage: "Interview", count: 1, closed: false }], open: [{ id: PROGRAM, ref: "PROG-1", personId: PERSON, name: "Ann Example", stage: "Interview", Notes__c: "x" }] };
   const answer = (status = 200): Answer => (u, init) => {
-    if (u.pathname.endsWith("/tools/stage") && (init?.method ?? "GET") === "GET") return json({ canMove: true, from: ["Fee Paid", "Interview", "Approved/Placed"], to: ["Interview", "Board Review", "Approved/Placed", "Declined"] });
+    if (u.pathname.endsWith("/tools/stage") && (init?.method ?? "GET") === "GET") return json({ canMove: true, from: ["Fee Paid", "Interview", "Disqualified"], to: ["Application Submitted", "Interview", "Approved/Placed", "Declined", "Withdrawn"] });
     if (u.pathname.endsWith("/tools/stage")) return status === 200 ? json(k9) : json({ error: status === 403 ? "own_record" : "bad_state" }, status);
     return null;
   };
 
-  it("passes on only the review stages and the yes", async () => {
+  it("passes on only the stages the app moves between", async () => {
     fake(answer());
     const ck = await signIn();
     const r = await (await call(e, `${BASE}/api/tools/k9-stage`, { cookie: ck })).json();
-    expect(r).toEqual({ canMove: true, from: ["Fee Paid", "Interview"], to: ["Interview", "Board Review", "Approved/Placed"] });
+    expect(r).toEqual({ canMove: true, from: ["Fee Paid", "Interview"], to: ["Application Submitted", "Interview", "Approved/Placed", "Withdrawn"] });
   });
 
   it("moves with a reason, logs the stage but never the reason", async () => {
@@ -288,12 +290,47 @@ describe("service dog stage moves from the board", () => {
     expect(await wholeLog()).not.toContain("board said");
   });
 
+  // Seth, Jan 2 2027: "forward or backwards in the stage and also mark as deleted or resolved. With notes if we cannot reach them."
+  it("moves back, and closes with why and a note that stays out of the log", async () => {
+    const seen = fake(answer());
+    const ck = await signIn();
+    const post = (b: unknown) => call(e, `${BASE}/api/tools/k9-stage/${PROGRAM}`, { cookie: ck, write: true, method: "POST", body: JSON.stringify(b) });
+    expect((await post({ stage: "Application Submitted", reason: "Moved on too soon" })).status).toBe(200);
+    expect((await post({ stage: "Withdrawn", why: "unreached", reason: "Called three times in May" })).status).toBe(200);
+    const sent = seen.filter((s) => s.url.endsWith("/tools/stage") && s.method === "POST").map((s) => JSON.parse(s.body!));
+    expect(sent).toEqual([{ id: PROGRAM, stage: "Application Submitted", reason: "Moved on too soon" },
+      { id: PROGRAM, stage: "Withdrawn", reason: "Called three times in May", why: "unreached" }]);
+    expect((await logFor("k9.stage")).map((x) => x.detail)).toEqual(["Application Submitted", "Withdrawn"]);
+    expect(await wholeLog()).not.toMatch(/three times|unreached/);
+  });
+
+  it("says why Salesforce refused a step, when it isn't that someone else moved it", async () => {
+    for (const code of ["removed", "would_email"]) {
+      fake((u) => (u.pathname.endsWith("/tools/stage") ? json({ error: code }, 409) : null));
+      const ck = await signIn();
+      const r = await call(e, `${BASE}/api/tools/k9-stage/${PROGRAM}`, { cookie: ck, write: true, method: "POST", body: JSON.stringify({ stage: "Application Submitted", reason: "Put back" }) });
+      expect([r.status, (await r.json<{ error: string }>()).error]).toEqual([409, code]);
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("knows which step fits where an application is, the same in Salesforce", () => {
+    expect(movesFrom("Registration Started")).toEqual(["Withdrawn"]);   // never sent: moving it on would stop them finishing it
+    expect(movesFrom("Interview")).toEqual(["Application Submitted", "Fee Paid", "Board Review", "Approved/Placed", "Withdrawn"]);
+    expect(movesFrom("Approved/Placed")).toEqual(["Application Submitted", "Fee Paid", "Interview", "Board Review"]);
+    expect(movesFrom("Withdrawn")).toEqual(["Registration Started", "Application Submitted", "Fee Paid", "Interview", "Board Review"]);
+    expect(movesFrom("Disqualified")).toEqual([]);
+    expect(movesFromHere("Withdrawn")).toEqual(movesFrom("Withdrawn"));
+  });
+
   it("refuses other stages, a missing reason and extra fields", async () => {
     const seen = fake(answer());
     const ck = await signIn();
     const post = (b: unknown, write = true) => call(e, `${BASE}/api/tools/k9-stage/${PROGRAM}`, { cookie: ck, write, method: "POST", body: JSON.stringify(b) });
     expect((await post({ stage: "Declined", reason: "Declined" })).status).toBe(400);
-    expect((await post({ stage: "Application Submitted", reason: "Back" })).status).toBe(400);
+    expect((await post({ stage: "Withdrawn", reason: "No reason picked" })).status).toBe(400);
+    expect((await post({ stage: "Withdrawn", reason: "Made up", why: "erased" })).status).toBe(400);
+    expect((await post({ stage: "Interview", reason: "Not a close", why: "resolved" })).status).toBe(400);
     const short = await post({ stage: "Interview", reason: " a " });
     expect(short.status).toBe(400);
     expect((await short.json<{ error: string }>()).error).toBe("bad_reason");
@@ -430,6 +467,13 @@ describe("sample data (localhost only)", () => {
     const k9 = await (await call(mockEnv, `${LOCAL}/api/k9`, { cookie: ck })).json<{ stages: { stage: string; count: number }[] }>();
     expect(k9.stages.find((s) => s.stage === "Interview")!.count).toBe(1);
     expect((await call(mockEnv, `${LOCAL}/api/tools/k9-stage/a0ZSAMPLE000003`, { cookie: ck, write: true, method: "POST", body: JSON.stringify({ stage: "Interview", reason: "Too early" }) })).status).toBe(409);
+    const move = (body: unknown) => call(mockEnv, `${LOCAL}/api/tools/k9-stage/a0ZSAMPLE000003`, { cookie: ck, write: true, method: "POST", body: JSON.stringify(body) });
+    type Board = { open: { id: string }[]; closed: { id: string; why: string | null }[] };
+    const shut = await (await move({ stage: "Withdrawn", why: "deleted", reason: "A test" })).json<Board>();
+    expect(shut.open.some((a) => a.id === "a0ZSAMPLE000003")).toBe(false);
+    expect(shut.closed.find((a) => a.id === "a0ZSAMPLE000003")!.why).toBe("deleted");
+    const again = await (await move({ stage: "Registration Started", reason: "Not a test" })).json<Board>();
+    expect(again.open.some((a) => a.id === "a0ZSAMPLE000003")).toBe(true);
     const usps = await (await call(mockEnv, `${LOCAL}/api/tools/address-check/a0XSAMPLE0000102`, { cookie: ck, write: true, method: "POST" })).json<{ verdict: string }>();
     expect(usps.verdict).toBe("match");
   });
