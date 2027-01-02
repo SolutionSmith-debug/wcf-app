@@ -76,7 +76,7 @@ global without sharing class WCF_MemberSignup {
      * seconds. So Email is asked by itself, which also finds a record made a moment ago, and Salesforce's search finds the other
      * three. The search also finds addresses that only look alike, so what it found is read again and only the exact address counts.
      */
-    static List<Contact> withAddress(String email) {
+    public static List<Contact> withAddress(String email) {
         Set<Id> ids = new Map<Id, Contact>([SELECT Id FROM Contact WHERE Email = :email ORDER BY LastModifiedDate DESC LIMIT 2]).keySet().clone();
         String words = '"' + email + '"';
         List<SObject> found = [FIND :words IN EMAIL FIELDS RETURNING Contact(Id LIMIT :FOUND_MAX)][0];
@@ -116,7 +116,7 @@ global without sharing class WCF_MemberSignup {
         // Letters, spaces and what names have in them. No digits, links or markup end up in a Contact's name.
         return s.length() <= max && Pattern.matches('[\\p{L}\\p{M}][\\p{L}\\p{M} .\'\\u2019-]*', s) ? s : null;
     }
-    static String emailOf(Object o) {
+    public static String emailOf(Object o) {
         if (!(o instanceof String)) return null;
         String s = ((String) o).trim().toLowerCase();
         return s.length() <= 80 && Pattern.matches('[a-z0-9._%+\'\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,63}', s) ? s : null;

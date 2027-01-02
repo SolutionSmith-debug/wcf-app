@@ -98,14 +98,14 @@ global with sharing class WCF_AppEvents {
         try {
             if (notTheirs()) { send(403, err('forbidden')); return; }
             String r = route(req.requestURI);
-            if (!new Set<String>{ 'checkin', 'undo', 'checkout', 'hours', 'hoursall', 'walkin', 'log', 'people' }.contains(r)) { send(404, err('not_found')); return; }
+            if (!new Set<String>{ 'checkin', 'undo', 'checkout', 'hours', 'hoursall', 'walkin', 'log', 'people', 'addperson' }.contains(r)) { send(404, err('not_found')); return; }
             Map<String, Object> body;
             try {
                 body = (Map<String, Object>) JSON.deserializeUntyped(req.requestBody == null ? '' : req.requestBody.toString());
             } catch (Exception e) { send(400, err('bad_json')); return; }
             if (body == null) { send(400, err('bad_json')); return; }
             if (r == 'people') { send(200, people(body)); return; }
-            Answer a = r == 'log' ? logHours(body) : write(r, body);
+            Answer a = r == 'log' ? logHours(body) : r == 'addperson' ? addPerson(body) : write(r, body);
             if (a.status >= 400) Database.rollback(sp);
             send(a.status, a.body);
         } catch (System.DmlException e) {
@@ -440,6 +440,60 @@ global with sharing class WCF_AppEvents {
         GW_Volunteers__Volunteer_Hours__c h = hoursOn(c.Id, new Set<Id>{ p }).get(p);
         if (!isHere(h)) checkIn(c, p, h, 'Walk-in', d0);
         return new Answer(200, detail(c, p));
+    }
+
+    // =========================== adding someone, outside an event ===========================
+
+    /** Who may add a volunteer or donor: the community relations track and admins (Seth, Jan 2 2027). */
+    static Boolean adds() { return WCF_AppTracks.held().contains(WCF_AppTracks.COMMUNITY) || WCF_Admins.me(); }
+
+    static final Integer MAX_SEEN = 60, MAX_NAMED = 5;
+
+    /**
+     * A new Contact for a volunteer or donor. Anyone WCF may already have (the email in any of the four email fields, the mobile, or the same
+     * full name) comes back instead, and nobody is added. "not" holds the ones staff looked at and said are someone else. So when an answer is
+     * lost after the save, pressing again shows the record just made, never a second one.
+     */
+    static Answer addPerson(Map<String, Object> body) {
+        if (!adds()) return fail(403, 'forbidden');
+        String first = clean(body.get('firstName'), 40), last = clean(body.get('lastName'), 80), phone = clean(body.get('phone'), 20);
+        String email = WCF_MemberSignup.emailOf(body.get('email'));
+        if (first == null || last == null) return fail(400, 'bad_name');
+        if (body.get('email') != null && email == null) return fail(400, 'bad_email');
+        if (body.get('phone') != null && (phone == null || !Pattern.matches('[0-9]{10,15}', phone))) return fail(400, 'bad_phone');
+        if (email == null && phone == null) return fail(400, 'need_contact');
+        Object raw = body.get('not');
+        if (!(raw instanceof List<Object>) || ((List<Object>) raw).size() > MAX_SEEN) return fail(400, 'bad_request');
+        Set<Id> seen = new Set<Id>();
+        for (Object o : (List<Object>) raw) {
+            Id i = toId(o, Contact.SObjectType);
+            if (i == null) return fail(400, 'bad_request');
+            seen.add(i);
+        }
+
+        Map<Id, String> why = new Map<Id, String>();
+        if (email != null) for (Contact x : WCF_MemberSignup.withAddress(email)) why.put(x.Id, 'email');
+        if (phone != null) for (Contact x : withMobile(phone)) if (!why.containsKey(x.Id)) why.put(x.Id, 'phone');
+        // A name is only a hint, so it is asked about once.
+        if (seen.isEmpty()) for (Contact x : [SELECT Id FROM Contact WHERE FirstName = :first AND LastName = :last WITH USER_MODE ORDER BY LastModifiedDate DESC LIMIT :MAX_NAMED])
+            if (!why.containsKey(x.Id)) why.put(x.Id, 'name');
+        why.keySet().removeAll(seen);
+        if (!why.isEmpty()) {
+            Set<Id> ids = why.keySet();
+            Map<Id, Contact> open = new Map<Id, Contact>([SELECT Id, Name FROM Contact WHERE Id IN :ids WITH USER_MODE]);
+            List<Object> same = new List<Object>();
+            // Without a name when this person's own Salesforce access doesn't reach the record.
+            for (Id i : ids) same.add(new Map<String, Object>{ 'id' => i, 'name' => open.containsKey(i) ? open.get(i).Name : null, 'by' => why.get(i) });
+            return new Answer(200, new Map<String, Object>{ 'same' => same });
+        }
+
+        Contact n = new Contact(FirstName = first, LastName = last, Email = email, MobilePhone = phone);
+        if (body.get('volunteer') == true) n.GW_Volunteers__Volunteer_Status__c = 'Active';
+        Database.DMLOptions o = new Database.DMLOptions();
+        o.DuplicateRuleHeader.allowSave = true;   // the look-alikes were shown above
+        o.optAllOrNone = true;
+        Database.insert(n, o, AccessLevel.USER_MODE);
+        return new Answer(200, new Map<String, Object>{ 'added' => n.Id });
     }
 
     // =========================== hours added afterwards ===========================

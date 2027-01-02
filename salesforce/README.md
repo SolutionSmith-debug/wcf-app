@@ -1430,6 +1430,11 @@ Salesforce (V4S, namespace `GW_Volunteers`), which WCF already has.
   email, phone number or note. A staff member can't check themselves
   in or give themselves hours (`WCF_AppSafety.isOwn`). Walk-ins match an existing Contact only when the email (or
   mobile) AND last name agree; an address someone else uses sends staff back to search.
+- Adding someone outside an event (Seth, Jan 2 2027): POST `addperson` {firstName, lastName, email, phone, volunteer, not}, for the community relations
+  track and admins (`WCF_Admins`). Whoever WCF may already have (the email in any of the four email fields, the mobile, or once the same full name) comes back as
+  `same`, and nobody is added; `not` holds the Ids staff said are someone else. A volunteer gets Volunteer Status Active, so they are on the People list and no
+  "Volunteer Application" follow-up or email starts. Salesforce has no mark for a donor before a first gift, so none is made. Deploy `WCF_MemberSignup`
+  (its email search is shared), `WCF_AppEvents`, both tests, then `WCF_Volunteer_Staff` (Volunteer Status can now be set by it).
 - Skills map: `map` sends one row per active volunteer (skills, skill groups, rough place) with no name or Id, and
   `volunteers?place=1` adds the rough place to each match. A rough place is a mailing ZIP code and state and a phone's
   3-digit area code, nothing else. It is read in system mode, because `WCF_Volunteer_Staff` has no address fields, but

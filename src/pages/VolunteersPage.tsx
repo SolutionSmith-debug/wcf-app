@@ -4,9 +4,10 @@ import type { HoursLog } from "../lib/events-types";
 import { dueDate, timeOfDay } from "../lib/format";
 import { useMyTrack } from "../lib/my-track";
 import { onLink, volunteersHref, type VolunteersView } from "../lib/router";
-import { namesOutreach } from "../lib/tracks";
+import { addsPeople, namesOutreach } from "../lib/tracks";
 import { FirstRows } from "../components/FirstRows";
 import { PersonLink, Section } from "../components/Section";
+import { AddPerson } from "../components/volunteers/AddPerson";
 import { OneVolunteer } from "../components/volunteers/OneVolunteer";
 import { OutreachTab } from "../components/volunteers/OutreachTab";
 import { PeopleList } from "../components/volunteers/PeopleList";
@@ -19,7 +20,7 @@ import { PageTabs } from "../components/PageTabs";
 /** Volunteers: who to ask, hours given (and what staff do for one volunteer), hours to approve, outreach volunteers, and where people and their skills are. */
 export function VolunteersPage(view: VolunteersView) {
   const { tab } = view;
-  const waiting = useWaiting(), outreach = namesOutreach(useMyTrack());
+  const waiting = useWaiting(), me = useMyTrack(), outreach = namesOutreach(me);
   return (
     <>
       <div className="page-head">
@@ -32,11 +33,13 @@ export function VolunteersPage(view: VolunteersView) {
         ...(waiting.d || waiting.err || tab === "approve" ? [{ href: "/volunteers?tab=approve", label: `To approve${waiting.d ? ` (${waiting.d.waiting.length}${waiting.d.more ? "+" : ""})` : ""}`, on: tab === "approve" }] : []),
         ...(outreach || tab === "outreach" ? [{ href: "/volunteers?tab=outreach", label: "Outreach", on: tab === "outreach" }] : []),
         { href: "/volunteers?tab=map", label: "Map", on: tab === "map" },
+        ...(addsPeople(me) ? [{ href: "/volunteers?tab=add", label: "Add someone", on: tab === "add" }] : []),
       ]} />
       {tab === "people" && <PeopleList key={volunteersHref(view)} {...view} />}
       {tab === "hours" && <Hours waiting={waiting} />}
       {tab === "approve" && <ToApprove w={waiting} />}
       {tab === "outreach" && <OutreachTab />}
+      {tab === "add" && <AddPerson />}
       {tab === "map" && <SkillsMap {...view} />}
     </>
   );

@@ -386,6 +386,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   and what the volunteer did is a line in its history. Staff read the person's words in the hand-over form before they press the button, because they may hold something private; the form's tick for a veteran or first responder is
   left out of what the volunteer reads (`WCF_OutreachVolunteers.words`). In `/work` what they asked for is area `volunteerOutreach`: the volunteer's name only, never whom they met.
 
+- Adding a volunteer or donor (Seth, Jan 2 2027: "Community relations should be able to create new volunteer or donor contacts and issue the donor account sign-up links to their emails"; `/volunteers?tab=add`,
+  `src/components/volunteers/AddPerson.tsx`, `POST /api/volunteers/add`, Apex `WCF_AppEvents.addPerson`): community relations and admins. Whoever WCF may already have shows first and nobody is added until staff say it is someone
+  else. The invitation is the one a person's page sends, with its daily reminders. It opens no gifts or giving histories. A donor gets no mark: a first gift makes one. Never an agent tool. The log gets the record and the step.
+
 - Everyday events stay simple (Seth, Dec 23 2026): an event has Sign-ups, Check-in, and Costs and results (`/events/<id>/door`, `/costs`,
   `worker/event-plan.ts`, Apex `WCF_AppEventPlan`). Plans and tables are only for an event inside a large one; Salesforce refuses them elsewhere (`not_large`).
 - Large events (`/large-events`, `worker/large-event.ts`, Apex `WCF_AppLargeEvent`; Seth, Dec 23 2026: "our annual gala, where we manage a full

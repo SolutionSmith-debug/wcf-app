@@ -62,6 +62,8 @@ export function offered(m: MyTrack, route: string): boolean {
 }
 
 /** Who looks after outreach volunteers: super admins and community relations. With nothing known about someone it shows, as the menu does: Salesforce decides. */
+/** Who may add a volunteer or donor: community relations and admins. Salesforce decides who is an admin; this leaves out the other tracks. */
+export const addsPeople = (m: MyTrack): boolean => !m.track || m.track === "community";
 export const namesOutreach = (m: MyTrack): boolean => m.track === "community" || m.roles.includes("WCF_Super_Admin") || (!m.track && m.roles.length === 0);
 
 /** Which roles open each Finances tab. Keep in step with what Salesforce answers: it decides, this only leaves out a tab it would refuse. */

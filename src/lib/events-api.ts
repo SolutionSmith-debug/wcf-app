@@ -1,6 +1,6 @@
 // Event check-in and volunteer hours: the staff pages' calls. Same sign-in and error handling as src/lib/api.ts.
 import { ApiError, SIGNED_OUT_EVENT, errorText, send } from "./api";
-import type { EventDetail, EventsList, HoursLog, PeopleAsk, VolunteerMap, VolunteerMatches } from "./events-types";
+import type { AddAnswer, EventDetail, EventsList, HoursLog, NewPerson, PeopleAsk, VolunteerMap, VolunteerMatches } from "./events-types";
 
 async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {
@@ -28,6 +28,7 @@ export const eventsApi = {
   walkIn: (id: string, w: WalkIn) => post<EventDetail>(`${ev(id)}/walkin`, { ...w, email: w.email.trim() || null, phone: w.phone.trim() || null }),
   hoursLog: () => req<HoursLog>("/api/volunteers/hours"),
   addHours: (contactId: string, eventId: string, day: string, hours: number) => post<HoursLog>("/api/volunteers/hours", { contactId, eventId, day, hours }),
+  addPerson: (p: NewPerson) => post<AddAnswer>("/api/volunteers/add", p),
   map: () => req<VolunteerMap>("/api/volunteers/map"),
   /** A POST, so that a name someone searched for is never in a web address or a log. */
   people: (ask: PeopleAsk) => post<VolunteerMatches>("/api/volunteers/people", ask),
@@ -46,6 +47,7 @@ export function eventErrorText(e: unknown): string {
       case "bad_email": return "That email address doesn't look right.";
       case "bad_phone": return "Type a mobile number with 10 to 15 digits.";
       case "need_contact": return "Add an email address or a mobile number, so we can find this person again.";
+      case "need_email": return "Type their email address, so the invitation has somewhere to go. Or untick the invitation.";
       case "ambiguous": return "That email or number already belongs to someone with a different name. Search for them by name instead, or check the record in Salesforce.";
       case "not_a_pass": return "That isn't a WCF volunteer pass. Find the person by name instead.";
       case "own_record": return "This is your own record. Ask another staff member to check you in or change your hours.";

@@ -29,6 +29,7 @@
 .walkin-form { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px; }
 .walkin-form h3 { font-size: 13px; margin: 0 0 4px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 .walkin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 10px 0 14px; }
+.add-invite { margin: 14px 0; }
 .find-row input { flex: 1 1 auto; }
 
 /* Scanner */

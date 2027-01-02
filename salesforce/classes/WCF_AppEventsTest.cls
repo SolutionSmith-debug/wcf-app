@@ -233,6 +233,52 @@ private class WCF_AppEventsTest {
         System.assert(!WCF_AppEvents.sameNumber(null, '5615550142'));
     }
 
+    static Map<String, Object> adding(String first, String last, String email, String phone, Boolean volunteer, List<Object> seen) {
+        return new Map<String, Object>{ 'firstName' => first, 'lastName' => last, 'email' => email, 'phone' => phone, 'volunteer' => volunteer, 'not' => seen };
+    }
+
+    @IsTest static void addsAVolunteerOrDonorOnlyOnce() {
+        Id ava = who('ZZTESTVolOne');
+        update new Contact(Id = who('ZZTESTVolTwo'), npe01__WorkEmail__c = 'ben.work@example.org', npe01__Preferred_Email__c = 'Work');
+        Test.setFixedSearchResults(new List<Id>{ who('ZZTESTVolTwo') });
+        System.runAs(staff()) {
+            // Someone WCF has, by email or by full name: shown, and nobody is added.
+            List<Object> same = (List<Object>) call('POST', 'addperson', null, adding('Zed', 'ZZTESTNew', 'AVA.zztestvol@example.org', null, false, new List<Object>()), 200).get('same');
+            System.assertEquals(ava + ' email', ((Map<String, Object>) same[0]).get('id') + ' ' + ((Map<String, Object>) same[0]).get('by'));
+            System.assertEquals('Ava ZZTESTVolOne', ((Map<String, Object>) same[0]).get('name'));
+            same = (List<Object>) call('POST', 'addperson', null, adding('Ava', 'ZZTESTVolOne', 'other.ava@example.org', null, false, new List<Object>()), 200).get('same');
+            System.assertEquals('name', ((Map<String, Object>) same[0]).get('by'));
+            same = (List<Object>) call('POST', 'addperson', null, adding('Zed', 'ZZTESTNew', 'ben.work@example.org', null, false, new List<Object>()), 200).get('same');
+            System.assertEquals('email', ((Map<String, Object>) same[0]).get('by'), 'a work email counts too');
+            // Looked at, and someone else: added. Pressed again after a lost answer: the record just made, not a second one.
+            Map<String, Object> wife = adding('Zed', 'ZZTESTNew', 'ava.zztestvol@example.org', null, true, new List<Object>{ ava });
+            Object made = call('POST', 'addperson', null, wife, 200).get('added');
+            System.assertNotEquals(null, made);
+            same = (List<Object>) call('POST', 'addperson', null, wife, 200).get('same');
+            System.assertEquals(made, ((Map<String, Object>) same[0]).get('id'));
+            // A donor, with a mobile number only.
+            System.assertNotEquals(null, call('POST', 'addperson', null, adding('Dot', 'ZZTESTDonor', null, '5615550177', false, new List<Object>()), 200).get('added'));
+            for (Map<String, Object> bad : new List<Map<String, Object>>{
+                adding(null, 'X', 'x@example.org', null, false, new List<Object>()), adding('X', 'X', 'nope', null, false, new List<Object>()),
+                adding('X', 'X', null, '12', false, new List<Object>()), adding('X', 'X', null, null, false, new List<Object>()),
+                adding('X', 'X', 'x@example.org', null, false, null), adding('X', 'X', 'x@example.org', null, false, new List<Object>{ 'x' })
+            }) call('POST', 'addperson', null, bad, 400);
+        }
+        System.assertEquals('Active', [SELECT GW_Volunteers__Volunteer_Status__c FROM Contact WHERE LastName = 'ZZTESTNew'].GW_Volunteers__Volunteer_Status__c);
+        System.assertNotEquals('Active', [SELECT GW_Volunteers__Volunteer_Status__c FROM Contact WHERE LastName = 'ZZTESTDonor'].GW_Volunteers__Volunteer_Status__c);
+    }
+
+    @IsTest static void onlyCommunityRelationsAndAdminsAddSomeone() {
+        User cr = WCF_AppTestRoles.onTrack('crAdd', 'WCF_Community_Track'), dog = WCF_AppTestRoles.onTrack('dogAdd', 'WCF_Canine_Track');
+        // The event role alone, on a profile that is no admin's.
+        User door = WCF_AppTestRoles.account('doorAdd', WCF_AppTestRoles.minimumAccess(), PERMS);
+        Map<String, Object> one = adding('Tia', 'ZZTESTTrack', 'tia.zztest@example.org', null, true, new List<Object>());
+        System.runAs(dog) { call('POST', 'addperson', null, one, 403); }
+        System.runAs(door) { call('POST', 'addperson', null, one, 403); }
+        System.runAs(cr) { System.assertNotEquals(null, call('POST', 'addperson', null, one, 200).get('added')); }
+        System.assertEquals('Active', [SELECT GW_Volunteers__Volunteer_Status__c FROM Contact WHERE LastName = 'ZZTESTTrack'].GW_Volunteers__Volunteer_Status__c);
+    }
+
     @IsTest static void nobodyChecksThemselvesIn() {
         User u = staff();
         Id ava = who('ZZTESTVolOne'), e = ev('ZZTEST Pantry Today');

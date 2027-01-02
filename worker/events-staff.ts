@@ -13,10 +13,16 @@ import { Hono } from "hono";
 import { useMock } from "./data";
 import { readPass } from "./event-pass";
 import {
-  mockAddHours, mockEvent, mockEventWrite, mockEvents, mockHoursAll, mockLog, mockMap, mockPeople, mockWalkIn, type MockAnswer,
+  mockAddHours, mockAddPerson, mockEvent, mockEventWrite, mockEvents, mockHoursAll, mockLog, mockMap, mockPeople, mockWalkIn, type MockAnswer,
 } from "./events-mock";
-import { CHECKIN_METHODS, type CheckInMethod, type EventDetail, type EventInfo, type EventPerson, type EventsList, type EventSummary, type HoursLog, type VolunteerMap, type VolunteerMatches, type VolunteerOptions } from "../src/lib/events-types";
+import { CHECKIN_METHODS, type AddAnswer, type InviteEnd, type SamePerson, type CheckInMethod, type EventDetail, type EventInfo, type EventPerson, type EventsList, type EventSummary, type HoursLog, type VolunteerMap, type VolunteerMatches, type VolunteerOptions } from "../src/lib/events-types";
 import { NO_COUNTY, fipsOf, inArea, isAreaId, isCountyAsk } from "../src/lib/volunteer-areas";
+import { addsPeople } from "../src/lib/tracks";
+import { invitePerson } from "./accounts";
+import { canReach } from "./mail";
+import { cleanEmail, emailMac } from "./member-store";
+import { onlyFor } from "./my-track";
+import { inSandbox } from "./shared-account";
 import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, type C } from "./guard";
 import { SalesforceError, apex } from "./salesforce";
 import { audit } from "./session";
@@ -379,6 +385,57 @@ volunteersStaff.post("/people", requireAppWrite, async (c) => {
     return handleSfError(c, e);
   }
 });
+
+const ADD = ["firstName", "lastName", "email", "phone", "volunteer", "invite", "seen"];
+/**
+ * Add a volunteer or donor, and invite them to the app (Seth, Jan 2 2027: "Community relations should be able to create new volunteer or donor
+ * contacts and issue the donor account sign-up links to their emails"). Anyone WCF may already have comes back instead, and nobody is added.
+ * The invitation is the same one a person's page sends. Salesforce decides who may (WCF_AppEvents.adds); it is asked here first because whether
+ * an address has an account is the app's own to know. The activity log gets the record and the step only.
+ */
+volunteersStaff.post("/add", requireAppWrite, onlyFor(addsPeople), async (c) => {
+  const b = await jsonObject(c);
+  if (!b || Object.keys(b).length !== ADD.length || Object.keys(b).some((k) => !ADD.includes(k)) || typeof b.volunteer !== "boolean" || typeof b.invite !== "boolean"
+    || !Array.isArray(b.seen) || b.seen.length > 60 || !b.seen.every((x) => okId(c, x, "003"))) return c.json({ error: "bad_request" }, 400);
+  const firstName = cleanText(b.firstName, 40), lastName = cleanText(b.lastName, 80);
+  if (!firstName || !lastName) return c.json({ error: "bad_name" }, 400);
+  const typed = b.email === null || b.email === "" ? null : b.email, email = typed === null ? null : cleanEmail(typed);
+  if (typed !== null && (!email || email.length > 80)) return c.json({ error: "bad_email" }, 400);
+  const phone = cleanPhone(b.phone);
+  if (phone === false) return c.json({ error: "bad_phone" }, 400);
+  if (b.invite && !email) return c.json({ error: "need_email" }, 400);
+  if (!email && !phone) return c.json({ error: "need_contact" }, 400);
+  if (b.invite && !c.env.MEMBER_KEY) return c.json({ error: "not_set_up" }, 503);
+  const who = { firstName, lastName, email, phone, volunteer: b.volunteer, not: b.seen as string[] };
+  let added: string;
+  try {
+    // Before anyone is added: the invitation would be refused, and the record would be a second one for that account.
+    if (b.invite && await c.env.DB.prepare("SELECT 1 FROM members WHERE email_mac = ?").bind(await emailMac(c.env, email!)).first()) return c.json({ error: "email_in_use" }, 409);
+    const raw = (mock(c) ? mockAddPerson(who) : await sf<Record<string, unknown>>(c, "POST", "/addperson", undefined, who)) as Record<string, unknown> | null;
+    if (Array.isArray(raw?.same)) return c.json({ same: raw.same.flatMap((x) => shapeSame(c, x)) } satisfies AddAnswer);
+    if (!okId(c, raw?.added, "003")) throw new SalesforceError("upstream", "could not read who was added");
+    added = raw!.added as string;
+  } catch (e) {
+    const why = reason(e);
+    return why ? c.json({ error: why }, 400) : handleSfError(c, e);
+  }
+  await log(c, "person.add", added, "ok");
+  let invite: InviteEnd = "no";
+  if (b.invite) {
+    // A held email is what should happen where everyone is made up. Anywhere else they would count as invited and never hear from WCF.
+    if (!mock(c) && !inSandbox(c.env.SF_MEMBER_URL) && !(await canReach(c.env, email!))) invite = "not_yet";
+    else {
+      // Look-alikes were shown before the record was made, so it isn't asked again. Whatever goes wrong now, the record is there.
+      const r = await invitePerson(c, added, true).catch(() => null);
+      invite = r?.ok ? ((await r.json<{ held?: unknown }>()).held === true ? "held" : "sent") : "failed";
+    }
+  }
+  return c.json({ added, invite } satisfies AddAnswer);
+});
+function shapeSame(c: C, x: unknown): SamePerson[] {
+  const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+  return okId(c, o.id, "003") ? [{ id: o.id, name: cleanText(o.name, 121), by: o.by === "email" || o.by === "phone" ? o.by : "name" }] : [];
+}
 
 /** Hours given in the last 90 days, the year's totals and the top volunteers. */
 volunteersStaff.get("/hours", async (c) => {

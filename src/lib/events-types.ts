@@ -197,3 +197,14 @@ export interface VolunteerMap {
 export const PASS_PREFIX = "WCFP1.";
 /** A pass is never longer than this. */
 export const MAX_PASS = 200;
+
+// ── adding a volunteer or donor (/volunteers?tab=add) ────────────────────────
+
+/** seen: records staff looked at and said are someone else. */
+export interface NewPerson { firstName: string; lastName: string; email: string | null; phone: string | null; volunteer: boolean; invite: boolean; seen: string[] }
+/** Someone WCF may already have. name is null when this staff member's Salesforce access doesn't reach the record. */
+export interface SamePerson { id: string; name: string | null; by: "email" | "phone" | "name" }
+/** What became of the invitation: no = not asked for, held = kept here because nobody gets real email, not_yet = the app can't email that address yet. */
+export const INVITE_ENDS = ["no", "sent", "held", "not_yet", "failed"] as const;
+export type InviteEnd = (typeof INVITE_ENDS)[number];
+export type AddAnswer = { same: SamePerson[] } | { added: string; invite: InviteEnd };

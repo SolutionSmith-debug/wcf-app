@@ -170,6 +170,42 @@ describe("event check-in (sample data)", () => {
     expect(JSON.stringify(log)).not.toMatch(/Wren|Walker|555|example\.org|Alicia/);
   });
 
+  it("adds a volunteer or donor once, after showing whoever WCF may already have, and invites them", async () => {
+    for (const t of ["members", "member_invites", "outbox"]) await env.DB.exec(`DELETE FROM ${t}`);
+    const ck = await signIn();
+    const P = { firstName: " Wynn ", lastName: "Newcomer", email: "Wynn@Example.org", phone: null, volunteer: true, invite: true, seen: [] as string[] };
+    const add = async (x: Partial<typeof P> | Record<string, unknown>) => { const r = await post(ck, "/api/volunteers/add", { ...P, ...x }); return [r.status, await r.json<Record<string, unknown>>()] as const; };
+    for (const [x, code] of [[{ firstName: "" }, "bad_name"], [{ email: "nope" }, "bad_email"], [{ phone: "12" }, "bad_phone"], [{ email: null, phone: "5615550188" }, "need_email"],
+      [{ email: null, invite: false }, "need_contact"], [{ seen: ["x"] }, "bad_request"], [{ extra: 1 }, "bad_request"], [{ volunteer: "yes" }, "bad_request"]] as const)
+      expect(await add(x), code).toEqual([400, { error: code }]);
+    // Someone on file, by address, number or name: shown, and nothing is added or sent.
+    expect((await add({ email: "jordan.reyes@example.com" }))[1]).toEqual({ same: [{ id: "003SAMPLE0000001", name: "Jordan Reyes", by: "email" }] });
+    expect((await add({ firstName: "Jordan", lastName: "Reyes" }))[1]).toMatchObject({ same: [{ by: "name" }, { by: "name" }] });
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM member_invites").first<{ n: number }>())!.n).toBe(0);
+    const [status, made] = await add({});
+    expect([status, made.invite]).toEqual([200, "held"]);
+    const row = await env.DB.prepare("SELECT contact_id, status, source FROM member_invites").all();
+    expect(row.results).toEqual([{ contact_id: made.added, status: "sent", source: "staff" }]);
+    expect((await (await post(ck, "/api/volunteers/people", { q: "Newcomer" })).text())).toContain(String(made.added));
+    // The answer got lost and they press again: the record just made, never a second one or a second email.
+    expect((await add({}))[1]).toEqual({ same: [{ id: made.added, name: "Wynn Newcomer", by: "email" }] });
+    // A donor without an invitation isn't on the volunteers list. An address that already opens an account adds nobody.
+    const [, donor] = await add({ firstName: "Dot", email: null, phone: "(561) 555-0188", volunteer: false, invite: false });
+    expect(donor.invite).toBe("no");
+    expect((await (await post(ck, "/api/volunteers/people", { q: "Dot" })).text())).not.toContain(String(donor.added));
+    const lines = await env.DB.prepare("SELECT action, record_id, detail FROM audit_log WHERE action IN ('person.add', 'account.invite') ORDER BY id").all();
+    expect(lines.results.map((l) => [l.action, l.record_id])).toEqual([["person.add", made.added], ["account.invite", made.added], ["person.add", donor.added]]);
+    expect(JSON.stringify(lines.results)).not.toMatch(/Wynn|example|555/i);
+  });
+
+  it("lets the other tracks add nobody", async () => {
+    for (const track of ["k9", "resiliency", "facilitator"]) {
+      const e = makeEnv({ DEV_MOCK: "1", ASSETS, DEV_MOCK_TRACK: track }), ck = cookieFrom(await call(e, `${LOCAL}/auth/login?return=/`));
+      const r = await call(e, `${LOCAL}/api/volunteers/add`, { method: "POST", cookie: ck, write: true, body: "{}" });
+      expect(r.status, track).toBe(403);
+    }
+  });
+
   it("allows the camera only on the check-in pages", async () => {
     const scan = await call(mockEnv, `${LOCAL}/check-in/${TODAY_EV}/scan`);
     expect(scan.headers.get("Permissions-Policy")).toContain("camera=(self)");
