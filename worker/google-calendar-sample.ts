@@ -13,8 +13,10 @@ const tag = () => `"${++version}"`;
 const at = (day: string, hm: string): string => new Date(fromEtInput(`${day}T${hm}`) ?? 0).toISOString().replace(".000Z", "Z");
 function store(): GoogleEvent[] {
   const t = todayEt(), blank = { place: null, notes: null, repeats: false, url: null, lastDay: null };
+  // The calendar opens on this week, Sunday to Saturday: on a Saturday tomorrow is already the next one, and the week would show nothing from Google.
+  const soon = new Date(`${t}T12:00:00Z`).getUTCDay() === 6 ? t : addDays(t, 1);
   return (events ??= [
-    { ...blank, id: "sampleevent1", etag: tag(), title: "Staff meeting", day: addDays(t, 1), startsAt: at(addDays(t, 1), "10:00"), endsAt: at(addDays(t, 1), "11:00"), place: "Office", notes: "Bring the January list." },
+    { ...blank, id: "sampleevent1", etag: tag(), title: "Staff meeting", day: soon, startsAt: at(soon, "10:00"), endsAt: at(soon, "11:00"), place: "Office", notes: "Bring the January list." },
     { ...blank, id: "sampleevent2_20270104T150000Z", etag: tag(), title: "Weekly check of the van", day: addDays(t, 3), startsAt: at(addDays(t, 3), "09:00"), endsAt: at(addDays(t, 3), "09:30"), repeats: true, url: "https://calendar.google.com/calendar/event?eid=sample" },
     { ...blank, id: "sampleevent3", etag: tag(), title: "Conference in Orlando", day: addDays(t, 10), lastDay: addDays(t, 12), startsAt: null, endsAt: null },
   ]);

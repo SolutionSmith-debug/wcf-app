@@ -80,6 +80,28 @@ private class WCF_GrantFactsTest {
         Map<String, Object> year = m(l(counted().get('counts'))[0]);
         System.assertEquals(7, m(year.get('people')).get('served'));
         System.assertEquals(null, year.get('veterans'));
+        System.assertEquals(null, year.get('veteransAtLeast'), 'at least 3 would be a small group again');
+    }
+
+    @IsTest static void saysHowManyAtLeastWhenOnlyTheOthersAreFew() {
+        served(new List<String>{ 'Army', 'Army', 'Army', 'Army', 'Army', 'Navy', 'Navy', 'Marines', 'First Responder', null });
+        Map<String, Object> year = m(l(counted().get('counts'))[0]);
+        System.assertEquals(10, m(year.get('people')).get('served'));
+        System.assertEquals(null, year.get('veterans'));
+        System.assertEquals(6, year.get('veteransAtLeast'), '10 served, and the others are 4 at most');
+    }
+
+    /** For every mix up to 30 people: never both numbers, never more than there are, and the same words for 1, 2, 3 or 4 others. */
+    @IsTest static void whatIsSaidNeverTellsOneMixFromAnother() {
+        for (Integer all = 0; all <= 30; all++) {
+            for (Integer n = 0; n <= all; n++) {
+                Integer said = WCF_GrantFacts.veterans(n, all), least = WCF_GrantFacts.veteransAtLeast(n, all), others = all - n;
+                String mix = n + ' of ' + all;
+                System.assert(said == null || (said == n && !(n > 0 && n < 5) && !(others > 0 && others < 5)), mix);
+                System.assert(least == null || (said == null && least <= n && least == all - 4 && least >= 5), mix);
+                if (others > 0 && others < 5) System.assertEquals(WCF_GrantFacts.veteransAtLeast(all - 4, all), least, mix);
+            }
+        }
     }
 
     @IsTest static void aFewFirstRespondersDontHideTheVeterans() {

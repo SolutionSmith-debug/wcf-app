@@ -806,6 +806,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   their own with "Add a question". A question that comes off keeps its answers in Salesforce: they just aren't shown.
 - What WCF already records updates by itself, worked out each time the page opens and never saved: people and veterans served, results, and the revenue on the public copy of the tax returns (ProPublica, from the
   Worker, WCF's tax ID only). Each uses the rule its own page uses; a new count needs no rule of its own. Nothing for a group under 5. One that can't be read says so and never shows an old number.
+  Where fewer than 5 of the people served have no military branch on their record, it says "At least" and a number: everyone served less 4, never the exact count (`WCF_GrantFacts.veteransAtLeast`).
 - "Resiliency results" (`/development/grants/results`; Seth, same day: "a documentation or a section showing the real improvements of the resiliency program, as those are real measured results"; `src/lib/grant-results.ts`,
   `src/components/grants/ProgramResults.tsx`, `worker/grant-results-pdf.ts`): each score at intake and at the latest check-in, a Copy button for each, all of it or a short version, and a one-page PDF to attach. The numbers are the
   website's own (`WCF_PublicResults`, through `WCF_GrantFacts.measured`): never work them out a second way. Every area shows, also one that got worse, and a short version names them all. How it is measured and what the numbers don't
