@@ -31,6 +31,14 @@ export function PhoneHit({ phone, q }: { phone: string; q: string }) {
 /** On a list without contact details: why someone is on it when it isn't their name. */
 export const whyFound = (p: Pick<SearchRow, "by">): string | null => (p.by === "email" ? "email matches" : p.by === "phone" ? "phone number matches" : null);
 
+/**
+ * The email address under a name, in gray, so two people with the same name can be told apart (Seth, Jan 2 2027: "This should have email
+ * address, so we can find who is who"). Without one it says so. place: a row that doesn't show the city itself gives it here instead.
+ */
+export const FoundEmail = ({ p, q, place }: { p: Pick<SearchRow, "email" | "place" | "by">; q: string; place?: boolean }) => (
+  <span className="row-meta found-email">{p.email ? (p.by === "email" ? <Hit text={p.email} q={q} /> : p.email) : ["No email address", place && p.place].filter(Boolean).join(" · ")}</span>
+);
+
 interface Shown<T> {
   id: string; label: string; none: string; named?: string; rowClass?: string; titled?: boolean;
   children: (p: T, name: ReactNode, q: string) => ReactNode;

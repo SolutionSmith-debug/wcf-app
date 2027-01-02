@@ -16,7 +16,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   and links from `src/legal/links.ts`, never `content.tsx`. A list that can grow past 25 rows uses `src/components/FirstRows.tsx`,
   never for high-risk follow-ups or anything someone has to act on today.
 - Search answers as you type (Seth, Dec 23 2026), with no Search button: names from the 1st letter, email and phone from the 2nd. Looking someone up in
-  Salesforce uses `src/components/PersonFind.tsx`; anything else that asks a server uses `src/lib/useLiveSearch.ts`. The text goes in a POST body, never an
+  Salesforce uses `src/components/PersonFind.tsx`, with the email address in gray under each name (`FoundEmail`; Seth, Jan 2 2027: "so we can find who is who"); anything else that asks a server uses `src/lib/useLiveSearch.ts`. The text goes in a POST body, never an
   address. `WCF_AppViews.search` matches the start of a name, email part or phone part. Agents keep a 2-character minimum.
 - Buttons (Seth, Dec 24 2026: "make all of our buttons different. Branded."): one set, described at "BUTTONS" in `src/styles/app.css`, with the cut corners and
   the arrow of WCF's mark. Use its classes and never restyle a button on a page. `.btn-stop` is only the last step of taking something away.

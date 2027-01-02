@@ -5,7 +5,7 @@ import { Adder } from "../components/events/PlanParts";
 import { LinkCaution } from "../components/LinkCaution";
 import { LoadError } from "../components/LoadError";
 import { OpForm, type Field } from "../components/OpForm";
-import { PersonFind, whyFound } from "../components/PersonFind";
+import { FoundEmail, PersonFind, whyFound } from "../components/PersonFind";
 import { Said } from "../components/Said";
 import { PersonLink, Section } from "../components/Section";
 import { ApiError } from "../lib/api";
@@ -203,7 +203,7 @@ function Person({ c, saved }: PartProps) {
             </>
           )}
           <PersonFind id="soc-find" label="Find them" named="Find who this is in Salesforce" none="Leave it if they aren’t in Salesforce.">
-            {(p, shown) => <><span className="open-who">{shown}<span className="row-meta">{[whyFound(p), p.place, p.status].filter(Boolean).join(" · ")}</span></span><button type="button" className="btn-line rec" disabled={busy} aria-label={`This is ${p.name}`} onClick={() => link(p.id, p.name)}>This is them</button></>}
+            {(p, shown, q) => <><span className="open-who">{shown}<FoundEmail p={p} q={q} /><span className="row-meta">{[whyFound(p), p.place, p.status].filter(Boolean).join(" · ")}</span></span><button type="button" className="btn-line rec" disabled={busy} aria-label={`This is ${p.name}`} onClick={() => link(p.id, p.name)}>This is them</button></>}
           </PersonFind>
         </>
       )}

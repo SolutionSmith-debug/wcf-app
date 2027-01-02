@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { PersonFind, whyFound } from "../PersonFind";
+import { FoundEmail, PersonFind, whyFound } from "../PersonFind";
 
 export interface Picked { id: string; name: string }
 
@@ -10,9 +10,9 @@ export function PersonPicker({ who, forWhat, onPick }: { who: Picked | null; for
   return (
     <PersonFind id={id} label="Find the volunteer" named={`Find the volunteer, ${forWhat}`} rowClass="vol-row"
       none="Add new volunteers in Salesforce, or as a walk-in at an event.">
-      {(p, name) => (
+      {(p, name, q) => (
         <>
-          <div className="vol-who"><span className="vol-name">{name}</span><span className="row-meta">{[whyFound(p), p.place, p.status].filter(Boolean).join(" · ")}</span></div>
+          <div className="vol-who"><span className="vol-name">{name}</span><FoundEmail p={p} q={q} /><span className="row-meta">{[whyFound(p), p.place, p.status].filter(Boolean).join(" · ")}</span></div>
           <div className="vol-acts"><button type="button" className="btn-line" aria-label={`Pick ${p.name}`} onClick={() => onPick({ id: p.id, name: p.name })}>Pick</button></div>
         </>
       )}

@@ -17,7 +17,7 @@ import {
 } from "../lib/forum-api";
 import { LinkCaution } from "../components/LinkCaution";
 import { DayTable } from "../components/LiftViews";
-import { PersonFind, whyFound } from "../components/PersonFind";
+import { FoundEmail, PersonFind, whyFound } from "../components/PersonFind";
 import { PostGift, PostTitle } from "../components/PostFeature";
 import { PageTabs } from "../components/PageTabs";
 import { PersonLink, Section } from "../components/Section";
@@ -461,7 +461,7 @@ function Coaches({ coaches, act }: { coaches: Coach[]; act: Act }) {
       {adding ? (
         <div className="forum-write">
           <PersonFind id="mc-coach-find" label="Find the coach" named="Find a class coach" none="They need to be in a class, or to have finished one.">
-            {(p, shown) => <><span className="open-who">{shown}<span className="row-meta">{[whyFound(p), p.place, p.status].filter(Boolean).join(" · ")}</span></span><button type="button" className="btn-line rec" disabled={busy} aria-label={`Make ${p.name} a coach`} onClick={() => void run(p, true)}>Make a coach</button></>}
+            {(p, shown, q) => <><span className="open-who">{shown}<FoundEmail p={p} q={q} /><span className="row-meta">{[whyFound(p), p.place, p.status].filter(Boolean).join(" · ")}</span></span><button type="button" className="btn-line rec" disabled={busy} aria-label={`Make ${p.name} a coach`} onClick={() => void run(p, true)}>Make a coach</button></>}
           </PersonFind>
           <p><button type="button" className="link-btn" onClick={() => setAdding(false)}>Cancel</button></p>
         </div>

@@ -4,7 +4,7 @@ import {
   ALT_MAX, DOG_MAX, GIFT_MAX, POST_MAX, TITLE_MAX, extrasProblem, monthName, monthNow, type Feature, type SpaceKey, type StaffGroup, type WcfExtras,
 } from "../lib/forum";
 import type { NewWcfPost } from "../lib/forum-api";
-import { PersonFind, whyFound } from "./PersonFind";
+import { FoundEmail, PersonFind, whyFound } from "./PersonFind";
 import { ready, type Ready } from "./pick-media";
 
 /** What goes in "From WCF". */
@@ -93,7 +93,7 @@ export function WcfPostForm({ space, name, topics, send }: {
           <span className="wcf-label">{kind === "reward" ? "Who earned it?" : "Who is it about? Leave this empty for a dog."}</span>
           {who ? <p><strong>{who.name}</strong> <button type="button" className="link-btn" onClick={() => setWho(null)}>Change<span className="sr-only"> who it&rsquo;s about</span></button></p> : (
             <PersonFind id={`${id}-w`} label="Find the person" named="Find who the post is about" none="They need to be in a class, or to have finished one.">
-              {(p, shown) => <><span className="open-who">{shown}<span className="row-meta">{[whyFound(p), p.place, p.status].filter(Boolean).join(" · ")}</span></span><button type="button" className="btn-line rec" aria-label={`Pick ${p.name}`} onClick={() => setWho({ id: p.id, name: p.name })}>Pick</button></>}
+              {(p, shown, q) => <><span className="open-who">{shown}<FoundEmail p={p} q={q} /><span className="row-meta">{[whyFound(p), p.place, p.status].filter(Boolean).join(" · ")}</span></span><button type="button" className="btn-line rec" aria-label={`Pick ${p.name}`} onClick={() => setWho({ id: p.id, name: p.name })}>Pick</button></>}
             </PersonFind>
           )}
           {who && <p className="notice-plain">Members see {who.name.split(" ")[0]}&rsquo;s first name and last initial. {who.name.split(" ")[0]} sees the whole post first, on My steps and in Community, and nobody else does until they say yes. If they say no, it never shows.</p>}
